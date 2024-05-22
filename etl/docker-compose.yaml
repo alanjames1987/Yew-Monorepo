@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.8.3-management
+    container_name: rabbitmq
+    restart: always
+    ports:
+      - 5672:5672
+      - 15672:15672
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin
+      - RABBITMQ_DEFAULT_VHOST=alan
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq.config:/etc/rabbitmq/rabbitmq.config
+
+  # run the local ETL
+
+  etl:
+    build: .
+    container_name: etl
+    restart: always
+    environment:
+      - RABBITMQ_URL=amqp://admin:admin@rabbitmq:5672
+      - RABBITMQ_EXCHANGE=tasks
+      - RABBITMQ_QUEUE=tasks
+    depends_on:
+      - rabbitmq

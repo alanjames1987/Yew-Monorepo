@@ -1,0 +1,35 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+
+import { IsArray, IsOptional, IsMongoId } from 'class-validator';
+
+// system libs
+
+import { BaseReadManyQueryDTO } from '../../../dto/requests';
+
+import { BaseReadManyResponseDTO } from '../../../dto/responses';
+
+export class SessionReadManyQueryDTO extends BaseReadManyQueryDTO {
+  @ApiPropertyOptional({
+    description: 'userIds to include in the filtered results.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsMongoId({
+    each: true,
+  })
+  inUserIds: string[];
+
+  @ApiPropertyOptional({
+    description: 'userIds to exclude from the filtered results.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsMongoId({
+    each: true,
+  })
+  ninUserIds: string[];
+}
+
+export class SessionReadManyResponseDTO extends BaseReadManyResponseDTO {
+  public operation: string = 'readMany.session';
+}

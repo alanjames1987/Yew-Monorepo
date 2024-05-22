@@ -1,0 +1,171 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+
+import { Type } from 'class-transformer';
+
+import { FilterQuery } from 'mongoose';
+
+import {
+  IsArray,
+  IsDate,
+  IsNumber,
+  IsOptional,
+  Min,
+  Max,
+  IsMongoId,
+  IsIn,
+} from 'class-validator';
+
+import { SORT_VALUE_OPTIONS } from './enums';
+
+import { ToSort, ToDate } from './transforms';
+
+export class BaseRequest {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  public user: any;
+}
+
+export class BaseReadManyQueryDTO {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  @ApiPropertyOptional({
+    description: 'ids to include in the filtered results.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsMongoId({
+    each: true,
+  })
+  inIds: string[];
+
+  @ApiPropertyOptional({
+    description: 'ids to exclude from the filtered results.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsMongoId({
+    each: true,
+  })
+  ninIds: string[];
+
+  @ApiPropertyOptional({
+    description: 'The amount of records to skip.',
+    type: 'integer',
+    default: 0,
+    minimum: 0,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  public skip = 0;
+
+  @ApiPropertyOptional({
+    description: 'The amount of records to return.',
+    type: 'integer',
+    default: 10,
+    minimum: 1,
+    maximum: 100,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  @Type(() => Number)
+  public limit = 10;
+
+  @ApiPropertyOptional({
+    description: 'The property to sort the records on.',
+  })
+  @IsOptional()
+  public sortKey: string;
+
+  @ApiPropertyOptional({
+    description: 'The direction of sorting the results.',
+    enum: SORT_VALUE_OPTIONS,
+  })
+  @IsOptional()
+  @ToSort()
+  @IsIn(SORT_VALUE_OPTIONS)
+  public sortValue: string;
+
+  @ApiPropertyOptional({
+    description: 'Earliest date in the createdAt date filter range.',
+  })
+  @IsOptional()
+  @IsDate()
+  @ToDate()
+  public createdAtFrom: Date;
+
+  @ApiPropertyOptional({
+    description: 'Latest date in the createdAt date filter range.',
+  })
+  @IsOptional()
+  @IsDate()
+  @ToDate()
+  public createdAtTo: Date;
+
+  @ApiPropertyOptional({
+    description: 'Earliest date in the updatedAt date filter range.',
+  })
+  @IsOptional()
+  @IsDate()
+  @ToDate()
+  public updatedAtFrom: Date;
+
+  @ApiPropertyOptional({
+    description: 'Latest date in the updatedAt date filter range.',
+  })
+  @IsOptional()
+  @IsDate()
+  @ToDate()
+  public updatedAtTo: Date;
+
+  public get filterQuery(): any {
+    const filterQuery: FilterQuery<any> = {};
+
+    if (Array.isArray(this.inIds) && this.inIds.length > 0) {
+      filterQuery._id = { $in: this.inIds };
+    }
+
+    if (Array.isArray(this.ninIds) && this.ninIds.length > 0) {
+      filterQuery._id = { $nin: this.ninIds };
+    }
+
+    if (this.createdAtFrom || this.createdAtTo) {
+      filterQuery.createdAt = {};
+      if (this.createdAtFrom) {
+        filterQuery.createdAt['$gte'] = this.createdAtFrom;
+      }
+      if (this.createdAtTo) {
+        filterQuery.createdAt['$lte'] = this.createdAtTo;
+      }
+    }
+
+    if (this.updatedAtFrom || this.updatedAtTo) {
+      filterQuery.updatedAt = {};
+      if (this.updatedAtFrom) {
+        filterQuery.updatedAt['$gte'] = this.updatedAtFrom;
+      }
+      if (this.updatedAtTo) {
+        filterQuery.updatedAt['$lte'] = this.updatedAtTo;
+      }
+    }
+
+    return filterQuery;
+  }
+
+  public get sortQuery(): any {
+    if (this.sortKey && this.sortValue) {
+      const sortQuery = {};
+      sortQuery[this.sortKey] = this.sortValue;
+      return sortQuery;
+    } else {
+      return null;
+    }
+  }
+}
