@@ -9,12 +9,14 @@ import { BaseCreateOneResponseDTO } from '../../../dto/responses';
 export class SessionCreateOneBodyDTO {
   @ApiProperty({
     type: String,
+    example: 'test@test.com',
   })
   @IsEmail()
   email: string;
 
   @ApiProperty({
     type: String,
+    example: 'password',
   })
   @IsString()
   password: string;

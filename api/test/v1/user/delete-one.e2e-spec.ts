@@ -1,0 +1,54 @@
+import { INestApplication } from '@nestjs/common';
+
+import * as request from 'supertest';
+
+import { uuidv7 } from 'uuidv7';
+
+// app module
+
+// this is a App class made just for testing
+// it should mimic the real app module
+import { App } from './../../util/app.module';
+
+describe('UserController (e2e)', () => {
+  let app: INestApplication;
+
+  beforeEach(async () => {
+    app = await App.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('DELETE /v1/user', () => {
+    const mockData = {
+      user: {
+        _id: uuidv7(),
+        name: 'test',
+        email: 'test@test.com',
+        password: 'password',
+      },
+    };
+
+    beforeEach(async () => {
+      // clean up
+      // create some users
+    });
+
+    afterEach(async () => {
+      // clean up
+    });
+
+    it('(DELETE) /v1/user/:id', async () => {
+      const response = await request(app.getHttpServer())
+        .delete(`/v1/user/${mockData.user._id}`)
+        .expect(204);
+
+        expect(response.body).toBeDefined();
+
+        // supertest interprets an empty body as an empty object
+        expect(response.body).toStrictEqual({});
+    });
+  });
+});

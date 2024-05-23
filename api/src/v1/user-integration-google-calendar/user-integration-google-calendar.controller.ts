@@ -7,6 +7,7 @@ import {
   Req,
   HttpCode,
   NotFoundException,
+  HttpStatus
 } from '@nestjs/common';
 
 import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
@@ -104,7 +105,7 @@ export class UserIntegrationGoogleCalendarController {
 
   @Delete(':id')
   @ApiParam({ name: 'id', type: String })
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') _id: string,

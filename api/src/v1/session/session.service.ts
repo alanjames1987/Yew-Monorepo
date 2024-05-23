@@ -32,15 +32,10 @@ export class ServiceOptionsSessionDeleteOne extends ServiceOptionsDeleteOne {}
 @Injectable()
 export class SessionService {
   createOne(options: ServiceOptionsSessionCreateOne) {
-    console.log(options.user);
-    console.log(options.dto);
     return 'This action adds a new user record';
   }
 
   async readMany(options: ServiceOptionsSessionReadMany): Promise<any> {
-    console.log(options.user);
-    console.log(options.dto);
-
     return {
       current: 1,
       total: 10,
@@ -50,12 +45,10 @@ export class SessionService {
   }
 
   readOne(options: ServiceOptionsSessionReadOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user record`;
   }
 
   deleteOne(options: ServiceOptionsSessionDeleteOne) {
-    console.log(options.user);
     return `This action removes a #${options._id} user record`;
   }
 }

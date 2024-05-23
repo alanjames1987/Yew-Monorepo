@@ -32,15 +32,10 @@ export class ServiceOptionsUserIntegrationRsyncDeleteOne extends ServiceOptionsD
 @Injectable()
 export class UserIntegrationRsyncService {
   createOne(options: ServiceOptionsUserIntegrationRsyncCreateOne) {
-    console.log(options.user);
-    console.log(options.dto);
     return 'This action adds a new user-integration-rsync record';
   }
 
   readMany(options: ServiceOptionsUserIntegrationRsyncReadMany) {
-    console.log(options.user);
-    console.log(options.dto);
-
     return {
       current: 1,
       total: 10,
@@ -50,12 +45,10 @@ export class UserIntegrationRsyncService {
   }
 
   readOne(options: ServiceOptionsUserIntegrationRsyncReadOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-rsync record`;
   }
 
   deleteOne(options: ServiceOptionsUserIntegrationRsyncDeleteOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-rsync record`;
   }
 }

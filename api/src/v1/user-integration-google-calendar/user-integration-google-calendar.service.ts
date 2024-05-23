@@ -32,15 +32,10 @@ export class ServiceOptionsUserIntegrationGoogleCalendarDeleteOne extends Servic
 @Injectable()
 export class UserIntegrationGoogleCalendarService {
   createOne(options: ServiceOptionsUserIntegrationGoogleCalendarCreateOne) {
-    console.log(options.user);
-    console.log(options.dto);
     return 'This action adds a new user-integration-google-calendar record';
   }
 
   readMany(options: ServiceOptionsUserIntegrationGoogleCalendarReadMany) {
-    console.log(options.user);
-    console.log(options.dto);
-
     return {
       current: 1,
       total: 10,
@@ -50,12 +45,10 @@ export class UserIntegrationGoogleCalendarService {
   }
 
   readOne(options: ServiceOptionsUserIntegrationGoogleCalendarReadOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-google-calendar record`;
   }
 
   deleteOne(options: ServiceOptionsUserIntegrationGoogleCalendarDeleteOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-google-calendar record`;
   }
 }

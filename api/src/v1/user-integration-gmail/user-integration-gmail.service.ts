@@ -32,15 +32,10 @@ export class ServiceOptionsUserIntegrationGmailDeleteOne extends ServiceOptionsD
 @Injectable()
 export class UserIntegrationGmailService {
   createOne(options: ServiceOptionsUserIntegrationGmailCreateOne) {
-    console.log(options.user);
-    console.log(options.dto);
     return 'This action adds a new user-integration-gmail record';
   }
 
   readMany(options: ServiceOptionsUserIntegrationGmailReadMany) {
-    console.log(options.user);
-    console.log(options.dto);
-
     return {
       current: 1,
       total: 10,
@@ -50,12 +45,10 @@ export class UserIntegrationGmailService {
   }
 
   readOne(options: ServiceOptionsUserIntegrationGmailReadOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-gmail record`;
   }
 
   deleteOne(options: ServiceOptionsUserIntegrationGmailDeleteOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-gmail record`;
   }
 }

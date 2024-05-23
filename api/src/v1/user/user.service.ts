@@ -39,15 +39,10 @@ export class ServiceOptionsUserDeleteOne extends ServiceOptionsDeleteOne {}
 @Injectable()
 export class UserService {
   createOne(options: ServiceOptionsUserCreateOne) {
-    console.log(options.user);
-    console.log(options.dto);
     return 'This action adds a new user record';
   }
 
   readMany(options: ServiceOptionsUserReadMany) {
-    console.log(options.user);
-    console.log(options.dto);
-
     return {
       current: 1,
       total: 10,
@@ -57,17 +52,14 @@ export class UserService {
   }
 
   readOne(options: ServiceOptionsUserReadOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user record`;
   }
 
   updateOne(options: ServiceOptionsUserUpdateOne) {
-    console.log(options.user);
     return `This action updates a #${options._id} user record`;
   }
 
   deleteOne(options: ServiceOptionsUserDeleteOne) {
-    console.log(options.user);
     return `This action removes a #${options._id} user record`;
   }
 }

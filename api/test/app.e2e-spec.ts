@@ -6,7 +6,7 @@ import * as request from 'supertest';
 
 import { AppModule } from './../src/app.module';
 
-describe('UserController (e2e)', () => {
+describe('HealthCheckController (e2e)', () => {
   let app: INestApplication;
 
   beforeEach(async () => {
@@ -18,7 +18,16 @@ describe('UserController (e2e)', () => {
     await app.init();
   });
 
-  it('(GET) /v1/user', () => {
-    return request(app.getHttpServer()).get('/v1/user').expect(200);
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('(GET) /healthcheck ', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/healthcheck')
+      .expect(200);
+    // .expect('Content-Type', 'text/html; charset=utf-8');
+
+    expect(response.text).toBe('OK');
   });
 });

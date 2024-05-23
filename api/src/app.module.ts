@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 
+// modules
+
+import { HealthCheckController } from './app.controller';
+
 import { SessionModule } from './v1/session/session.module';
 
 import { UserModule } from './v1/user/user.module';
@@ -20,5 +24,6 @@ import { UserIntegrationSFTPModule } from './v1/user-integration-sftp/user-integ
     UserIntegrationRsyncModule,
     UserIntegrationSFTPModule,
   ],
+  controllers: [HealthCheckController],
 })
 export class AppModule {}

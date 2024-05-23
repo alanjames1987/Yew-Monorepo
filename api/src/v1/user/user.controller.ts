@@ -10,6 +10,7 @@ import {
   Req,
   HttpCode,
   NotFoundException,
+  HttpStatus
 } from '@nestjs/common';
 
 import {
@@ -147,7 +148,7 @@ export class UserController {
 
   @Delete(':id')
   @ApiParam({ name: 'id', type: String })
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   async deleteOne(
     @Param('id') _id: string,
     @Req() req: BaseRequest,
@@ -160,5 +161,7 @@ export class UserController {
     if (!result) {
       throw new NotFoundException(`record with id ${_id} not found`);
     }
+  
+    return '';
   }
 }

@@ -32,15 +32,10 @@ export class ServiceOptionsUserIntegrationSFTPDeleteOne extends ServiceOptionsDe
 @Injectable()
 export class UserIntegrationSFTPService {
   createOne(options: ServiceOptionsUserIntegrationSFTPCreateOne) {
-    console.log(options.user);
-    console.log(options.dto);
     return 'This action adds a new user-integration-sftp record';
   }
 
   readMany(options: ServiceOptionsUserIntegrationSFTPReadMany) {
-    console.log(options.user);
-    console.log(options.dto);
-
     return {
       current: 1,
       total: 10,
@@ -50,12 +45,10 @@ export class UserIntegrationSFTPService {
   }
 
   readOne(options: ServiceOptionsUserIntegrationSFTPReadOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-sftp record`;
   }
 
   deleteOne(options: ServiceOptionsUserIntegrationSFTPDeleteOne) {
-    console.log(options.user);
     return `This action returns a #${options._id} user-integration-sftp record`;
   }
 }
