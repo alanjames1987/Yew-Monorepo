@@ -62,13 +62,15 @@ export const UserSchema = SchemaFactory.createForClass(UserEntity);
 
 UserSchema.index(
   { email: 1 },
-  {
-    unique: true,
-    partialFilterExpression: {
-      deleted: false,
-    },
-  },
+  // {
+  //   unique: true,
+  //   partialFilterExpression: {
+  //     deleted: false,
+  //   },
+  // },
 );
+
+UserSchema.index({ lastActiveAt: 1 });
 
 // plugins
 

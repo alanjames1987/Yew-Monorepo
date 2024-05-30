@@ -107,7 +107,7 @@ export class SessionController {
     });
 
     if (!result) {
-      throw new NotFoundException(`User with id ${_id} not found`);
+      throw new NotFoundException(`record with id ${_id} not found`);
     }
 
     return new SessionReadOneResponseDTO({

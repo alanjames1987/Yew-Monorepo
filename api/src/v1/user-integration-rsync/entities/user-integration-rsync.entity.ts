@@ -45,6 +45,11 @@ export const UserIntegrationRsyncSchema = SchemaFactory.createForClass(
   UserIntegrationRsyncModel,
 );
 
+// indexes
+
+UserIntegrationRsyncSchema.index({ userId: 1 });
+UserIntegrationRsyncSchema.index({ workspaceId: 1 });
+
 // plugins
 
 UserIntegrationRsyncSchema.plugin(mongooseDelete, {

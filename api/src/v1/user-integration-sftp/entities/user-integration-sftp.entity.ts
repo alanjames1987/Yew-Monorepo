@@ -45,6 +45,11 @@ export const UserIntegrationSFTPSchema = SchemaFactory.createForClass(
   UserIntegrationSFTPModel,
 );
 
+// indexes
+
+UserIntegrationSFTPSchema.index({ userId: 1 });
+UserIntegrationSFTPSchema.index({ workspaceId: 1 });
+
 // plugins
 
 UserIntegrationSFTPSchema.plugin(mongooseDelete, {

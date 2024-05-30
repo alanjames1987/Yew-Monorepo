@@ -53,6 +53,11 @@ export const UserIntegrationGoogleCalendarSchema = SchemaFactory.createForClass(
   UserIntegrationGoogleCalendarModel,
 );
 
+// indexes
+
+UserIntegrationGoogleCalendarSchema.index({ userId: 1 });
+UserIntegrationGoogleCalendarSchema.index({ workspaceId: 1 });
+
 // plugins
 
 UserIntegrationGoogleCalendarSchema.plugin(mongooseDelete, {

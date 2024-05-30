@@ -24,6 +24,8 @@ export class SessionEntity extends ModelBaseSoftDelete {
     required: true,
   })
   public userId: MongooseSchema.Types.ObjectId;
+
+  // TODO: add a sessionId field of some sort
 }
 
 // document

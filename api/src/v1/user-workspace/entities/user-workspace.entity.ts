@@ -66,6 +66,12 @@ export type UserWorkspaceDocument = HydratedDocument<UserWorkspaceEntity>;
 export const UserWorkspaceSchema =
   SchemaFactory.createForClass(UserWorkspaceEntity);
 
+// indexes
+
+UserWorkspaceSchema.index({ userFromId: 1 });
+UserWorkspaceSchema.index({ userToId: 1 });
+UserWorkspaceSchema.index({ workspaceId: 1 });
+
 // plugins
 
 UserWorkspaceSchema.plugin(mongooseDelete, {
