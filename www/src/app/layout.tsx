@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   description: "Search your life.",
 };
 
+import { Footer } from './_component/footer'
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -17,7 +19,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={inter.className}>{children}</body>
+      <body className={inter.className}>{children}
+        <Footer />
+      </body>
     </html>
   );
 }
