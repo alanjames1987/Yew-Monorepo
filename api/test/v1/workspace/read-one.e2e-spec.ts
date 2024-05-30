@@ -1,0 +1,61 @@
+import { INestApplication } from '@nestjs/common';
+
+import * as request from 'supertest';
+
+import { uuidv7 } from 'uuidv7';
+
+// app module
+
+// this is a App class made just for testing
+// it should mimic the real app module
+import { App } from './../../util/app.module';
+
+describe('WorkspaceController (e2e)', () => {
+  let app: INestApplication;
+
+  beforeEach(async () => {
+    app = await App.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('POST /v1/workspace', () => {
+    const mockData = {
+      workspace: {
+        _id: uuidv7(),
+        name: 'test',
+        email: 'test@test.com',
+        password: 'password',
+      },
+    };
+
+    beforeEach(async () => {
+      // clean up
+      // create some workspaces
+    });
+
+    afterEach(async () => {
+      // clean up
+    });
+
+    it('(GET) /v1/workspace/:id', async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/v1/workspace/${mockData.workspace._id}`)
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+      expect(response.body.operation).toBeDefined();
+      expect(response.body.result).toBeDefined();
+
+      // body values
+
+      expect(response.body.operation).toEqual('readOne.workspace');
+
+      // expect(response.body.result.userId).toEqual(mockData.user._id);
+      // expect(response.body.result.name).toEqual(...);
+    });
+  });
+});

@@ -2,16 +2,22 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
 import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
 
+import * as mongooseDelete from 'mongoose-delete';
+
 // system libs
 
-import { ModelBaseSoftDelete } from '../../../database/mongoose-model';
+import {
+  BaseSchema,
+  ModelBaseSoftDelete,
+} from '../../../database/mongoose-model';
 
-export type UserIntegrationRsyncDocument =
-  HydratedDocument<UserIntegrationRsyncModel>;
+// entity
 
-@Schema({
-  timestamps: true,
-})
+@Schema(
+  new BaseSchema({
+    collection: 'user-integration-rsync',
+  }),
+)
 export class UserIntegrationRsyncModel extends ModelBaseSoftDelete {
   @Prop({
     type: MongooseSchema.Types.ObjectId,
@@ -20,16 +26,28 @@ export class UserIntegrationRsyncModel extends ModelBaseSoftDelete {
   public userId: MongooseSchema.Types.ObjectId;
 
   @Prop({
+    type: MongooseSchema.Types.ObjectId,
     required: true,
   })
-  public accessToken: string;
+  public workspaceId: MongooseSchema.Types.ObjectId;
 
-  @Prop({
-    required: true,
-  })
-  public refreshToken: string;
+  // TODO: add fields
 }
+
+// document
+
+export type UserIntegrationRsyncDocument =
+  HydratedDocument<UserIntegrationRsyncModel>;
+
+// schema
 
 export const UserIntegrationRsyncSchema = SchemaFactory.createForClass(
   UserIntegrationRsyncModel,
 );
+
+// plugins
+
+UserIntegrationRsyncSchema.plugin(mongooseDelete, {
+  overrideMethods: 'all',
+  deletedAt: true,
+});

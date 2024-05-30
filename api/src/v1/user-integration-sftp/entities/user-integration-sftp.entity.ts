@@ -2,16 +2,22 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
 import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
 
+import * as mongooseDelete from 'mongoose-delete';
+
 // system libs
 
-import { ModelBaseSoftDelete } from '../../../database/mongoose-model';
+import {
+  BaseSchema,
+  ModelBaseSoftDelete,
+} from '../../../database/mongoose-model';
 
-export type UserIntegrationSFTPDocument =
-  HydratedDocument<UserIntegrationSFTPModel>;
+// entity
 
-@Schema({
-  timestamps: true,
-})
+@Schema(
+  new BaseSchema({
+    collection: 'user-integration-sftp',
+  }),
+)
 export class UserIntegrationSFTPModel extends ModelBaseSoftDelete {
   @Prop({
     type: MongooseSchema.Types.ObjectId,
@@ -20,16 +26,28 @@ export class UserIntegrationSFTPModel extends ModelBaseSoftDelete {
   public userId: MongooseSchema.Types.ObjectId;
 
   @Prop({
+    type: MongooseSchema.Types.ObjectId,
     required: true,
   })
-  public accessToken: string;
+  public workspaceId: MongooseSchema.Types.ObjectId;
 
-  @Prop({
-    required: true,
-  })
-  public refreshToken: string;
+  // TODO: add fields
 }
+
+// document
+
+export type UserIntegrationSFTPDocument =
+  HydratedDocument<UserIntegrationSFTPModel>;
+
+// schema
 
 export const UserIntegrationSFTPSchema = SchemaFactory.createForClass(
   UserIntegrationSFTPModel,
 );
+
+// plugins
+
+UserIntegrationSFTPSchema.plugin(mongooseDelete, {
+  overrideMethods: 'all',
+  deletedAt: true,
+});

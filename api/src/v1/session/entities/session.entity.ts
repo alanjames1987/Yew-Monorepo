@@ -1,7 +1,7 @@
-// Mongoose
-
-import { Document, Schema as MongooseSchema } from 'mongoose';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+
+import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
+
 import * as mongooseDelete from 'mongoose-delete';
 
 // system libs
@@ -10,6 +10,8 @@ import {
   BaseSchema,
   ModelBaseSoftDelete,
 } from '../../../database/mongoose-model';
+
+// entity
 
 @Schema(
   new BaseSchema({
@@ -24,7 +26,11 @@ export class SessionEntity extends ModelBaseSoftDelete {
   public userId: MongooseSchema.Types.ObjectId;
 }
 
-export type SessionDocument = SessionEntity & Document;
+// document
+
+export type SessionDocument = HydratedDocument<SessionEntity>;
+
+// schema
 
 export const SessionSchema = SchemaFactory.createForClass(SessionEntity);
 

@@ -2,22 +2,34 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
 import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
 
+import * as mongooseDelete from 'mongoose-delete';
+
 // system libs
 
-import { ModelBaseSoftDelete } from '../../../database/mongoose-model';
+import {
+  BaseSchema,
+  ModelBaseSoftDelete,
+} from '../../../database/mongoose-model';
 
-export type UserIntegrationGmailDocument =
-  HydratedDocument<UserIntegrationGmailModel>;
+// entity
 
-@Schema({
-  timestamps: true,
-})
+@Schema(
+  new BaseSchema({
+    collection: 'user-integration-gmail',
+  }),
+)
 export class UserIntegrationGmailModel extends ModelBaseSoftDelete {
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     required: true,
   })
   public userId: MongooseSchema.Types.ObjectId;
+
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    required: true,
+  })
+  public workspaceId: MongooseSchema.Types.ObjectId;
 
   @Prop({
     required: true,
@@ -30,6 +42,20 @@ export class UserIntegrationGmailModel extends ModelBaseSoftDelete {
   public refreshToken: string;
 }
 
+// document
+
+export type UserIntegrationGmailDocument =
+  HydratedDocument<UserIntegrationGmailModel>;
+
+// schema
+
 export const UserIntegrationGmailSchema = SchemaFactory.createForClass(
   UserIntegrationGmailModel,
 );
+
+// plugins
+
+UserIntegrationGmailSchema.plugin(mongooseDelete, {
+  overrideMethods: 'all',
+  deletedAt: true,
+});

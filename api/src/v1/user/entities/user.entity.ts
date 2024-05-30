@@ -1,7 +1,7 @@
-// Mongoose
-
-import { Document } from 'mongoose';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+
+import { HydratedDocument } from 'mongoose';
+
 import * as mongooseDelete from 'mongoose-delete';
 
 import { isEmail } from 'class-validator';
@@ -12,6 +12,8 @@ import {
   BaseSchema,
   ModelBaseSoftDelete,
 } from '../../../database/mongoose-model';
+
+// entity
 
 @Schema(
   new BaseSchema({
@@ -48,7 +50,11 @@ export class UserEntity extends ModelBaseSoftDelete {
   public lastActiveAt: Date;
 }
 
-export type UserDocument = UserEntity & Document;
+// document
+
+export type UserDocument = HydratedDocument<UserEntity>;
+
+// schema
 
 export const UserSchema = SchemaFactory.createForClass(UserEntity);
 
