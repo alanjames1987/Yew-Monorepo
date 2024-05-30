@@ -1,3 +1,7 @@
+// this app module should be used in every test
+// this module sets up the app correctly for testing
+// we don't want to replicate this app module code in every test
+
 import { Test, TestingModule } from '@nestjs/testing';
 
 import {
@@ -13,8 +17,6 @@ import { AppModule } from './../../src/app.module';
 let _app: INestApplication;
 
 export class App {
-  public app: INestApplication;
-
   static async init() {
     let app: INestApplication;
 

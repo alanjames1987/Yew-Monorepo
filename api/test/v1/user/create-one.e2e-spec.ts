@@ -22,14 +22,14 @@ describe('UserController (e2e)', () => {
   });
 
   describe('POST /v1/user', () => {
-    const mockData = {
-      user: {
-        _id: uuidv7(),
-        name: 'test',
-        email: 'test@test.com',
-        password: 'password',
-      },
-    };
+    // const mockData = {
+    //   user: {
+    //     _id: uuidv7(),
+    //     name: 'test',
+    //     email: 'test@test.com',
+    //     password: 'password',
+    //   },
+    // };
 
     beforeEach(async () => {
       // clean up

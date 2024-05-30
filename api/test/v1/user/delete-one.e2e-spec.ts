@@ -45,10 +45,10 @@ describe('UserController (e2e)', () => {
         .delete(`/v1/user/${mockData.user._id}`)
         .expect(204);
 
-        expect(response.body).toBeDefined();
+      expect(response.body).toBeDefined();
 
-        // supertest interprets an empty body as an empty object
-        expect(response.body).toStrictEqual({});
+      // supertest interprets an empty body as an empty object
+      expect(response.body).toStrictEqual({});
     });
   });
 });

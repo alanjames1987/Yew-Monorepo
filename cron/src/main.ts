@@ -1,12 +1,52 @@
 // import axios from 'axios';
 
+// query the API for which integrations need to be pulled to run
+
+// pull the integration data and add it to RabbitMQ
+
+// TODO: stream over the data
+
 import { CronJob } from 'cron';
 
-function main() {
+import { init } from '../../etl/src/database/db';
+
+import {
+  TaskPayload,
+  TaskPayloadIntegrationEnums,
+} from '../../_payloads/src/task.payload';
+
+let channel;
+let queue;
+
+async function sendPayload() {
+  const payload = new TaskPayload({
+    userId: 'test',
+    accessToken: 'test',
+    refreshToken: 'test',
+    integration: TaskPayloadIntegrationEnums.Gmail,
+    responseURL: 'test',
+  });
+
+  console.log(`sending payload ${payload.id}`);
+
+  await channel.sendToQueue(queue.queue, payload.toBuffer());
+}
+
+async function main() {
+  const value = await init();
+
+  channel = value.channel;
+
+  queue = value.queue;
+
+  sendPayload();
+
   // cron job for every 15 minutes
+  // TODO: make this configurable
   const job = CronJob.from({
     cronTime: '*/15 * * * *',
-    onTick: function () {
+    onTick: async function () {
+      // sendPayload();
       console.log('You will see this message every 15 minutes');
     },
   });

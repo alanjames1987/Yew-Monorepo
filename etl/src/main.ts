@@ -45,13 +45,17 @@ It will then send the response back to the main process (here)
 The main process will then make the call to the responseURL
 */
 
+// dotenv should be imported first
+
 import * as dotenv from 'dotenv';
 
-import * as amqp from 'amqplib/callback_api';
-
-import axios from 'axios';
-
 dotenv.config();
+
+// import axios from 'axios';
+
+import { TaskPayload } from '../../_payloads/src/task.payload';
+
+import { init } from './database/db';
 
 // integrations
 
@@ -73,58 +77,46 @@ const integrations = {
 };
 
 async function main() {
-  // connect to the amqp queue
-  const connection = await amqp.connect(process.env.AMQP_URL);
+  const value = await init();
 
-  // create the channel
-  const channel = await connection.createChannel();
+  const channel = value.channel;
 
-  // create the exchange
-  const exchange = await channel.assertExchange(
-    process.env.AMQP_CHANNEL,
-    'direct',
-    {
-      durable: true,
-    },
-  );
-
-  /// create the queue
-  const queue = await channel.assertQueue(process.env.AMQP_QUEUE, {
-    durable: true,
-    exclusive: false,
-    arguments: {
-      'x-message-deduplication': true,
-      'x-max-priority': 10,
-      'x-queue-mode': 'lazy',
-    },
-  });
+  const queue = value.queue;
 
   // listen for messages on the queue
   channel.consume(queue.queue, async (message) => {
-    const data = JSON.parse(message.content.toString());
+    const payload = TaskPayload.fromBuffer(message.content);
+
+    console.log(`receiving payload ${payload.id}`);
 
     // select the integration to run
 
+    console.log(`running integration ${payload.integration}`);
+
     // if the integration is not found, nack the message
-    if (!integrations[data.integration]) {
-      channel.nack(message);
+    if (!integrations[payload.integration]) {
+      channel.ack(message);
+      // TODO: log the error
       return;
     }
 
     // if the integration is found, select it and run it
-    const integration = integrations[data.integration];
+    // const integration = integrations[payload.integration];
 
-    const response = await integration.run(data);
+    // const response = await integration.run(payload);
 
     // wait for the response to be sent back to the main process
 
-    if (response.status === 'failed') {
-      // requeue the message
-      channel.nack(message);
-    }
+    // if (response.status === 'failed') {
+    //   channel.nack(message);
+    //   // TODO: log the error
+    //   return;
+    // }
+
+    console.log(`completing payload ${payload.id}`);
 
     // send the response to the responseURL with axios
-    await axios.post(data.responseURL, response);
+    // await axios.post(payload.responseURL, response);
 
     channel.ack(message);
   });

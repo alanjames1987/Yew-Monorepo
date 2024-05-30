@@ -1,3 +1,9 @@
+// dotenv should be imported first
+
+import * as dotenv from 'dotenv';
+
+dotenv.config();
+
 import { NestFactory } from '@nestjs/core';
 
 import { ValidationPipe, VersioningType } from '@nestjs/common';
@@ -32,7 +38,7 @@ async function bootstrap() {
 
   SwaggerModule.setup('api', app, document);
 
-  await app.listen(3000);
+  await app.listen(process.env.HTTP_PORT || 8443);
 }
 
 bootstrap();

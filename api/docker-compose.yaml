@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   mongo:
     image: mongo:latest
@@ -22,16 +20,16 @@ services:
 
   # run the local API
 
-  api:
-    build: .
-    ports:
-      - "3000:3000"
-    environment:
-      - MONGO_URI=mongo://mongo:27017
-      - REDIS_URL=redis://redis:6379
-    depends_on:
-      - mongo
-      - redis
+  # api:
+  #   build: .
+  #   ports:
+  #     - "8443:8443"
+  #   environment:
+  #     - MONGO_URI=mongo://mongo:27017
+  #     - REDIS_URL=redis://redis:6379
+  #   depends_on:
+  #     - mongo
+  #     - redis
 
 volumes:
   mongo-data:

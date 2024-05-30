@@ -26,6 +26,7 @@
     "@nestjs/swagger": "^7.3.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
+    "dotenv": "^16.4.5",
     "lodash": "^4.17.21",
     "mongoose": "^8.3.5",
     "mongoose-delete": "^1.0.2",

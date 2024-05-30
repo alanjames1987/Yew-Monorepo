@@ -7,7 +7,7 @@ import {
   Req,
   HttpCode,
   NotFoundException,
-  HttpStatus
+  HttpStatus,
 } from '@nestjs/common';
 
 import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';

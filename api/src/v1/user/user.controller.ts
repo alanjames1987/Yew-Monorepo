@@ -10,7 +10,7 @@ import {
   Req,
   HttpCode,
   NotFoundException,
-  HttpStatus
+  HttpStatus,
 } from '@nestjs/common';
 
 import {
@@ -161,7 +161,7 @@ export class UserController {
     if (!result) {
       throw new NotFoundException(`record with id ${_id} not found`);
     }
-  
+
     return '';
   }
 }
