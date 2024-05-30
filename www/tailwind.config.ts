@@ -1,5 +1,7 @@
 import type { Config } from "tailwindcss";
 
+import daisyui from "daisyui"
+
 const config: Config = {
   mode: "jit",
   purge: [
@@ -18,6 +20,8 @@ const config: Config = {
   variants: {
     extend: {},
   },
-  plugins: [],
+  plugins: [
+    daisyui
+  ],
 };
 export default config;
