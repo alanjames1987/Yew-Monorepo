@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -15,27 +15,30 @@ import { UserIntegrationGmailCreateOneBodyDTO } from './dto/create-one.dto';
 
 import { UserIntegrationGmailReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsUserIntegrationGmailCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesUserIntegrationGmailCreateOne extends ServiceValuesCreateOne {
   dto: UserIntegrationGmailCreateOneBodyDTO;
 }
 
-export class ServiceOptionsUserIntegrationGmailReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesUserIntegrationGmailReadMany extends ServiceValuesReadMany {
   dto: UserIntegrationGmailReadManyQueryDTO;
 }
 
-export class ServiceOptionsUserIntegrationGmailReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesUserIntegrationGmailReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsUserIntegrationGmailDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesUserIntegrationGmailDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserIntegrationGmailService {
-  createOne(options: ServiceOptionsUserIntegrationGmailCreateOne) {
+  createOne(values: ServiceValuesUserIntegrationGmailCreateOne) {
+    console.log(values);
     return 'This action adds a new user-integration-gmail record';
   }
 
-  readMany(options: ServiceOptionsUserIntegrationGmailReadMany) {
+  readMany(values: ServiceValuesUserIntegrationGmailReadMany) {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -44,11 +47,11 @@ export class UserIntegrationGmailService {
     };
   }
 
-  readOne(options: ServiceOptionsUserIntegrationGmailReadOne) {
-    return `This action returns a #${options._id} user-integration-gmail record`;
+  readOne(values: ServiceValuesUserIntegrationGmailReadOne) {
+    return `This action returns a #${values._id} user-integration-gmail record`;
   }
 
-  deleteOne(options: ServiceOptionsUserIntegrationGmailDeleteOne) {
-    return `This action returns a #${options._id} user-integration-gmail record`;
+  deleteOne(values: ServiceValuesUserIntegrationGmailDeleteOne) {
+    return `This action returns a #${values._id} user-integration-gmail record`;
   }
 }

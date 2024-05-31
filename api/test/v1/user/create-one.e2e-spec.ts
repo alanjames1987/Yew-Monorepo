@@ -2,19 +2,29 @@ import { INestApplication } from '@nestjs/common';
 
 import * as request from 'supertest';
 
-import { uuidv7 } from 'uuidv7';
+import { Model } from 'mongoose';
 
 // app module
 
 // this is a App class made just for testing
 // it should mimic the real app module
-import { App } from './../../util/app.module';
+import { App } from '../../util/app.module';
+
+// schemas
+
+import { UserEntity } from '../../../src/v1/user/entities/user.entity';
 
 describe('UserController (e2e)', () => {
   let app: INestApplication;
 
-  beforeEach(async () => {
+  const MODELS: any = {};
+
+  beforeAll(async () => {
     app = await App.init();
+
+    const userModel = app.get<Model<UserEntity>>(UserEntity.name);
+
+    MODELS.user = userModel;
   });
 
   afterAll(async () => {
@@ -22,18 +32,17 @@ describe('UserController (e2e)', () => {
   });
 
   describe('POST /v1/user', () => {
-    // const mockData = {
-    //   user: {
-    //     _id: uuidv7(),
-    //     name: 'test',
-    //     email: 'test@test.com',
-    //     password: 'password',
-    //   },
-    // };
+    const mockData = {
+      user: {
+        name: 'test',
+        email: 'test@test.com',
+        password: 'password',
+      },
+    };
 
-    beforeEach(async () => {
-      // clean up
+    beforeAll(async () => {
       // create some users
+      await MODELS.user.create(mockData.user);
     });
 
     afterEach(async () => {

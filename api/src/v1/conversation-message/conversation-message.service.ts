@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -15,40 +15,43 @@ import { ConversationMessageCreateOneBodyDTO } from './dto/create-one.dto';
 
 import { ConversationMessageReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsConversationMessageCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesConversationMessageCreateOne extends ServiceValuesCreateOne {
   dto: ConversationMessageCreateOneBodyDTO;
 }
 
-export class ServiceOptionsConversationMessageReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesConversationMessageReadMany extends ServiceValuesReadMany {
   dto: ConversationMessageReadManyQueryDTO;
 }
 
-export class ServiceOptionsConversationMessageReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesConversationMessageReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsConversationMessageDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesConversationMessageDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class ConversationMessageService {
-  createOne(options: ServiceOptionsConversationMessageCreateOne) {
-    console.log(options);
+  createOne(values: ServiceValuesConversationMessageCreateOne) {
+    console.log(values);
 
     // if the conversationMessage was created by the user
 
     // store the message in the database
 
-    // collect the RAG information of the conversation
     // collect the RAG information of the workspace
+
+    // collect the RAG information of the conversation
+
     // send the RAG information to the selected agent as an async event
 
     return 'This action adds a new user record';
   }
 
   async readMany(
-    options: ServiceOptionsConversationMessageReadMany,
+    values: ServiceValuesConversationMessageReadMany,
   ): Promise<any> {
-    console.log(options);
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -57,11 +60,11 @@ export class ConversationMessageService {
     };
   }
 
-  readOne(options: ServiceOptionsConversationMessageReadOne) {
-    return `This action returns a #${options._id} user record`;
+  readOne(values: ServiceValuesConversationMessageReadOne) {
+    return `This action returns a #${values._id} user record`;
   }
 
-  deleteOne(options: ServiceOptionsConversationMessageDeleteOne) {
-    return `This action removes a #${options._id} user record`;
+  deleteOne(values: ServiceValuesConversationMessageDeleteOne) {
+    return `This action removes a #${values._id} user record`;
   }
 }

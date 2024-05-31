@@ -3,11 +3,11 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsUpdateOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesUpdateOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -18,31 +18,34 @@ import { UserUpdateOneBodyDTO } from './dto/update-one.dto';
 
 import { UserReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsUserCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesUserCreateOne extends ServiceValuesCreateOne {
   dto: UserCreateOneBodyDTO;
 }
 
-export class ServiceOptionsUserReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesUserReadMany extends ServiceValuesReadMany {
   dto: UserReadManyQueryDTO;
 }
 
-export class ServiceOptionsUserReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesUserReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsUserUpdateOne extends ServiceOptionsUpdateOne {
+export class ServiceValuesUserUpdateOne extends ServiceValuesUpdateOne {
   dto: UserUpdateOneBodyDTO;
 }
 
-export class ServiceOptionsUserDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesUserDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserService {
-  createOne(options: ServiceOptionsUserCreateOne) {
+  createOne(values: ServiceValuesUserCreateOne) {
+    console.log(values);
     return 'This action adds a new user record';
   }
 
-  readMany(options: ServiceOptionsUserReadMany) {
+  readMany(values: ServiceValuesUserReadMany) {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -51,15 +54,15 @@ export class UserService {
     };
   }
 
-  readOne(options: ServiceOptionsUserReadOne) {
-    return `This action returns a #${options._id} user record`;
+  readOne(values: ServiceValuesUserReadOne) {
+    return `This action returns a #${values._id} user record`;
   }
 
-  updateOne(options: ServiceOptionsUserUpdateOne) {
-    return `This action updates a #${options._id} user record`;
+  updateOne(values: ServiceValuesUserUpdateOne) {
+    return `This action updates a #${values._id} user record`;
   }
 
-  deleteOne(options: ServiceOptionsUserDeleteOne) {
-    return `This action removes a #${options._id} user record`;
+  deleteOne(values: ServiceValuesUserDeleteOne) {
+    return `This action removes a #${values._id} user record`;
   }
 }

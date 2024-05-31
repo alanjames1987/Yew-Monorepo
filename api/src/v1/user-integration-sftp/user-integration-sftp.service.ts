@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -15,27 +15,30 @@ import { UserIntegrationSFTPCreateOneBodyDTO } from './dto/create-one.dto';
 
 import { UserIntegrationSFTPReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsUserIntegrationSFTPCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesUserIntegrationSFTPCreateOne extends ServiceValuesCreateOne {
   dto: UserIntegrationSFTPCreateOneBodyDTO;
 }
 
-export class ServiceOptionsUserIntegrationSFTPReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesUserIntegrationSFTPReadMany extends ServiceValuesReadMany {
   dto: UserIntegrationSFTPReadManyQueryDTO;
 }
 
-export class ServiceOptionsUserIntegrationSFTPReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesUserIntegrationSFTPReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsUserIntegrationSFTPDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesUserIntegrationSFTPDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserIntegrationSFTPService {
-  createOne(options: ServiceOptionsUserIntegrationSFTPCreateOne) {
+  createOne(values: ServiceValuesUserIntegrationSFTPCreateOne) {
+    console.log(values);
     return 'This action adds a new user-integration-sftp record';
   }
 
-  readMany(options: ServiceOptionsUserIntegrationSFTPReadMany) {
+  readMany(values: ServiceValuesUserIntegrationSFTPReadMany) {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -44,11 +47,13 @@ export class UserIntegrationSFTPService {
     };
   }
 
-  readOne(options: ServiceOptionsUserIntegrationSFTPReadOne) {
-    return `This action returns a #${options._id} user-integration-sftp record`;
+  readOne(values: ServiceValuesUserIntegrationSFTPReadOne) {
+    console.log(values);
+    return `This action returns a #${values._id} user-integration-sftp record`;
   }
 
-  deleteOne(options: ServiceOptionsUserIntegrationSFTPDeleteOne) {
-    return `This action returns a #${options._id} user-integration-sftp record`;
+  deleteOne(values: ServiceValuesUserIntegrationSFTPDeleteOne) {
+    console.log(values);
+    return `This action returns a #${values._id} user-integration-sftp record`;
   }
 }

@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -15,27 +15,30 @@ import { UserIntegrationRsyncCreateOneBodyDTO } from './dto/create-one.dto';
 
 import { UserIntegrationRsyncReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsUserIntegrationRsyncCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesUserIntegrationRsyncCreateOne extends ServiceValuesCreateOne {
   dto: UserIntegrationRsyncCreateOneBodyDTO;
 }
 
-export class ServiceOptionsUserIntegrationRsyncReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesUserIntegrationRsyncReadMany extends ServiceValuesReadMany {
   dto: UserIntegrationRsyncReadManyQueryDTO;
 }
 
-export class ServiceOptionsUserIntegrationRsyncReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesUserIntegrationRsyncReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsUserIntegrationRsyncDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesUserIntegrationRsyncDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserIntegrationRsyncService {
-  createOne(options: ServiceOptionsUserIntegrationRsyncCreateOne) {
+  createOne(values: ServiceValuesUserIntegrationRsyncCreateOne) {
+    console.log(values);
     return 'This action adds a new user-integration-rsync record';
   }
 
-  readMany(options: ServiceOptionsUserIntegrationRsyncReadMany) {
+  readMany(values: ServiceValuesUserIntegrationRsyncReadMany) {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -44,11 +47,11 @@ export class UserIntegrationRsyncService {
     };
   }
 
-  readOne(options: ServiceOptionsUserIntegrationRsyncReadOne) {
-    return `This action returns a #${options._id} user-integration-rsync record`;
+  readOne(values: ServiceValuesUserIntegrationRsyncReadOne) {
+    return `This action returns a #${values._id} user-integration-rsync record`;
   }
 
-  deleteOne(options: ServiceOptionsUserIntegrationRsyncDeleteOne) {
-    return `This action returns a #${options._id} user-integration-rsync record`;
+  deleteOne(values: ServiceValuesUserIntegrationRsyncDeleteOne) {
+    return `This action returns a #${values._id} user-integration-rsync record`;
   }
 }

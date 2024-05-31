@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -15,27 +15,30 @@ import { UserIntegrationGoogleCalendarCreateOneBodyDTO } from './dto/create-one.
 
 import { UserIntegrationGoogleCalendarReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsUserIntegrationGoogleCalendarCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesUserIntegrationGoogleCalendarCreateOne extends ServiceValuesCreateOne {
   dto: UserIntegrationGoogleCalendarCreateOneBodyDTO;
 }
 
-export class ServiceOptionsUserIntegrationGoogleCalendarReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesUserIntegrationGoogleCalendarReadMany extends ServiceValuesReadMany {
   dto: UserIntegrationGoogleCalendarReadManyQueryDTO;
 }
 
-export class ServiceOptionsUserIntegrationGoogleCalendarReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesUserIntegrationGoogleCalendarReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsUserIntegrationGoogleCalendarDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesUserIntegrationGoogleCalendarDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserIntegrationGoogleCalendarService {
-  createOne(options: ServiceOptionsUserIntegrationGoogleCalendarCreateOne) {
+  createOne(values: ServiceValuesUserIntegrationGoogleCalendarCreateOne) {
+    console.log(values);
     return 'This action adds a new user-integration-google-calendar record';
   }
 
-  readMany(options: ServiceOptionsUserIntegrationGoogleCalendarReadMany) {
+  readMany(values: ServiceValuesUserIntegrationGoogleCalendarReadMany) {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -44,11 +47,11 @@ export class UserIntegrationGoogleCalendarService {
     };
   }
 
-  readOne(options: ServiceOptionsUserIntegrationGoogleCalendarReadOne) {
-    return `This action returns a #${options._id} user-integration-google-calendar record`;
+  readOne(values: ServiceValuesUserIntegrationGoogleCalendarReadOne) {
+    return `This action returns a #${values._id} user-integration-google-calendar record`;
   }
 
-  deleteOne(options: ServiceOptionsUserIntegrationGoogleCalendarDeleteOne) {
-    return `This action returns a #${options._id} user-integration-google-calendar record`;
+  deleteOne(values: ServiceValuesUserIntegrationGoogleCalendarDeleteOne) {
+    return `This action returns a #${values._id} user-integration-google-calendar record`;
   }
 }

@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -15,29 +15,30 @@ import { SessionCreateOneBodyDTO } from './dto/create-one.dto';
 
 import { SessionReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsSessionCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesSessionCreateOne extends ServiceValuesCreateOne {
   dto: SessionCreateOneBodyDTO;
 }
 
-export class ServiceOptionsSessionReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesSessionReadMany extends ServiceValuesReadMany {
   dto: SessionReadManyQueryDTO;
 }
 
-export class ServiceOptionsSessionReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesSessionReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsSessionDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesSessionDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class SessionService {
-  createOne(options: ServiceOptionsSessionCreateOne) {
-    console.log(options);
+  createOne(values: ServiceValuesSessionCreateOne) {
+    console.log(values);
     return 'This action adds a new user record';
   }
 
-  async readMany(options: ServiceOptionsSessionReadMany): Promise<any> {
-    console.log(options);
+  async readMany(values: ServiceValuesSessionReadMany): Promise<any> {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -46,11 +47,11 @@ export class SessionService {
     };
   }
 
-  readOne(options: ServiceOptionsSessionReadOne) {
-    return `This action returns a #${options._id} user record`;
+  readOne(values: ServiceValuesSessionReadOne) {
+    return `This action returns a #${values._id} user record`;
   }
 
-  deleteOne(options: ServiceOptionsSessionDeleteOne) {
-    return `This action removes a #${options._id} user record`;
+  deleteOne(values: ServiceValuesSessionDeleteOne) {
+    return `This action removes a #${values._id} user record`;
   }
 }

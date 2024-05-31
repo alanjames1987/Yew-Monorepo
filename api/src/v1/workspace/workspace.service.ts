@@ -3,11 +3,11 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsUpdateOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesUpdateOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -18,33 +18,34 @@ import { WorkspaceUpdateOneBodyDTO } from './dto/update-one.dto';
 
 import { WorkspaceReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsWorkspaceCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesWorkspaceCreateOne extends ServiceValuesCreateOne {
   dto: WorkspaceCreateOneBodyDTO;
 }
 
-export class ServiceOptionsWorkspaceReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesWorkspaceReadMany extends ServiceValuesReadMany {
   dto: WorkspaceReadManyQueryDTO;
 }
 
-export class ServiceOptionsWorkspaceReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesWorkspaceReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsWorkspaceUpdateOne extends ServiceOptionsUpdateOne {
+export class ServiceValuesWorkspaceUpdateOne extends ServiceValuesUpdateOne {
   dto: WorkspaceUpdateOneBodyDTO;
 }
 
-export class ServiceOptionsWorkspaceDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesWorkspaceDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class WorkspaceService {
-  createOne(options: ServiceOptionsWorkspaceCreateOne) {
-    console.log(options);
+  createOne(values: ServiceValuesWorkspaceCreateOne) {
+    console.log(values);
     return 'This action adds a new workspace record';
   }
 
-  readMany(options: ServiceOptionsWorkspaceReadMany) {
-    console.log(options);
+  readMany(values: ServiceValuesWorkspaceReadMany) {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -53,15 +54,15 @@ export class WorkspaceService {
     };
   }
 
-  readOne(options: ServiceOptionsWorkspaceReadOne) {
-    return `This action returns a #${options._id} workspace record`;
+  readOne(values: ServiceValuesWorkspaceReadOne) {
+    return `This action returns a #${values._id} workspace record`;
   }
 
-  updateOne(options: ServiceOptionsWorkspaceUpdateOne) {
-    return `This action updates a #${options._id} workspace record`;
+  updateOne(values: ServiceValuesWorkspaceUpdateOne) {
+    return `This action updates a #${values._id} workspace record`;
   }
 
-  deleteOne(options: ServiceOptionsWorkspaceDeleteOne) {
-    return `This action removes a #${options._id} workspace record`;
+  deleteOne(values: ServiceValuesWorkspaceDeleteOne) {
+    return `This action removes a #${values._id} workspace record`;
   }
 }
