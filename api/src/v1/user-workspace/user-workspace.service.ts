@@ -3,11 +3,11 @@ import { Injectable } from '@nestjs/common';
 // system libs
 
 import {
-  ServiceOptionsCreateOne,
-  ServiceOptionsReadMany,
-  ServiceOptionsReadOne,
-  ServiceOptionsUpdateOne,
-  ServiceOptionsDeleteOne,
+  ServiceValuesCreateOne,
+  ServiceValuesReadMany,
+  ServiceValuesReadOne,
+  ServiceValuesUpdateOne,
+  ServiceValuesDeleteOne,
 } from '../../dto/services';
 
 // DTOs
@@ -18,33 +18,34 @@ import { UserWorkspaceUpdateOneBodyDTO } from './dto/update-one.dto';
 
 import { UserWorkspaceReadManyQueryDTO } from './dto/read-many.dto';
 
-// service options
+// service values
+// these classes are for type hinting when passing in values to service functions
 
-export class ServiceOptionsUserWorkspaceCreateOne extends ServiceOptionsCreateOne {
+export class ServiceValuesUserWorkspaceCreateOne extends ServiceValuesCreateOne {
   dto: UserWorkspaceCreateOneBodyDTO;
 }
 
-export class ServiceOptionsUserWorkspaceReadMany extends ServiceOptionsReadMany {
+export class ServiceValuesUserWorkspaceReadMany extends ServiceValuesReadMany {
   dto: UserWorkspaceReadManyQueryDTO;
 }
 
-export class ServiceOptionsUserWorkspaceReadOne extends ServiceOptionsReadOne {}
+export class ServiceValuesUserWorkspaceReadOne extends ServiceValuesReadOne {}
 
-export class ServiceOptionsUserWorkspaceUpdateOne extends ServiceOptionsUpdateOne {
+export class ServiceValuesUserWorkspaceUpdateOne extends ServiceValuesUpdateOne {
   dto: UserWorkspaceUpdateOneBodyDTO;
 }
 
-export class ServiceOptionsUserWorkspaceDeleteOne extends ServiceOptionsDeleteOne {}
+export class ServiceValuesUserWorkspaceDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserWorkspaceService {
-  createOne(options: ServiceOptionsUserWorkspaceCreateOne) {
-    console.log(options);
+  createOne(values: ServiceValuesUserWorkspaceCreateOne) {
+    console.log(values);
     return 'This action adds a new userWorkspace record';
   }
 
-  readMany(options: ServiceOptionsUserWorkspaceReadMany) {
-    console.log(options);
+  readMany(values: ServiceValuesUserWorkspaceReadMany) {
+    console.log(values);
     return {
       current: 1,
       total: 10,
@@ -53,15 +54,15 @@ export class UserWorkspaceService {
     };
   }
 
-  readOne(options: ServiceOptionsUserWorkspaceReadOne) {
-    return `This action returns a #${options._id} userWorkspace record`;
+  readOne(values: ServiceValuesUserWorkspaceReadOne) {
+    return `This action returns a #${values._id} userWorkspace record`;
   }
 
-  updateOne(options: ServiceOptionsUserWorkspaceUpdateOne) {
-    return `This action updates a #${options._id} userWorkspace record`;
+  updateOne(values: ServiceValuesUserWorkspaceUpdateOne) {
+    return `This action updates a #${values._id} userWorkspace record`;
   }
 
-  deleteOne(options: ServiceOptionsUserWorkspaceDeleteOne) {
-    return `This action removes a #${options._id} userWorkspace record`;
+  deleteOne(values: ServiceValuesUserWorkspaceDeleteOne) {
+    return `This action removes a #${values._id} userWorkspace record`;
   }
 }

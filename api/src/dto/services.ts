@@ -1,28 +1,28 @@
-export class ServiceOptions {
+export class ServiceValues {
   public user: any;
 
   public dto: any;
 }
 
-export class ServiceOptionsCreateOne {
+export class ServiceValuesCreateOne {
   public user: any;
 
   public dto: any;
 }
 
-export class ServiceOptionsReadMany {
+export class ServiceValuesReadMany {
   public user: any;
 
   public dto: any;
 }
 
-export class ServiceOptionsReadOne {
+export class ServiceValuesReadOne {
   public user: any;
 
   public _id: string;
 }
 
-export class ServiceOptionsUpdateOne {
+export class ServiceValuesUpdateOne {
   public user: any;
 
   public _id: string;
@@ -30,7 +30,7 @@ export class ServiceOptionsUpdateOne {
   public dto: any;
 }
 
-export class ServiceOptionsDeleteOne {
+export class ServiceValuesDeleteOne {
   public user: any;
 
   public _id: string;

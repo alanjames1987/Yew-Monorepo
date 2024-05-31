@@ -1,3 +1,7 @@
+import * as dotenv from 'dotenv';
+
+dotenv.config();
+
 // this app module should be used in every test
 // this module sets up the app correctly for testing
 // we don't want to replicate this app module code in every test
@@ -18,13 +22,11 @@ let _app: INestApplication;
 
 export class App {
   static async init() {
-    let app: INestApplication;
-
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    const app = moduleFixture.createNestApplication();
 
     app.enableVersioning({
       type: VersioningType.URI,

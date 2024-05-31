@@ -2,8 +2,6 @@ import { INestApplication } from '@nestjs/common';
 
 import * as request from 'supertest';
 
-import { uuidv7 } from 'uuidv7';
-
 // app module
 
 // this is a App class made just for testing
@@ -33,7 +31,7 @@ describe('UserController (e2e)', () => {
 
     beforeEach(async () => {
       // clean up
-      // create some users
+      // create mock data
     });
 
     afterEach(async () => {
@@ -47,27 +45,23 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.requestId).toBeDefined();
       expect(response.body.timestamp).toBeDefined();
-      expect(response.body.operation).toBeDefined();
-      expect(response.body.query).toBeDefined();
-      expect(response.body.pagination).toBeDefined();
-      expect(response.body.results).toBeDefined();
 
       // body values
 
       expect(response.body.operation).toEqual('readMany.user');
 
-      // expect(response.body.query).toEqual({
-      //   skip: 0,
-      //   limit: 10,
-      // });
+      expect(response.body.query).toEqual({
+        skip: 0,
+        limit: 10,
+      });
 
-      // expect(response.body.pagination).toEqual({
-      //   currentPage: 1,
-      //   totalPages: 10,
-      //   totalItems: 10,
-      // });
+      expect(response.body.pagination).toEqual({
+        currentPage: 1,
+        totalPages: 10,
+        totalItems: 10,
+      });
 
-      // expect(response.body.results).toEqual([]);
+      expect(response.body.results).toEqual([]);
     });
   });
 });
