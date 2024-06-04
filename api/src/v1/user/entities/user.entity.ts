@@ -23,25 +23,35 @@ import {
 export class UserEntity extends ModelBaseSoftDelete {
   @Prop({
     type: String,
+    trim: true,
+    default: '',
+  })
+  public name: string;
+  
+  @Prop({
+    type: String,
     lowercase: true,
     trim: true,
     required: true,
+    unique: true,
     set: (value: string) => {
       // remove all whitespace
-      return value.replace(/[\t\s]+/g, ' ');
+      return value.replace(/[\t\s]+/g, '');
     },
     validate: (value: string) => {
+      console.log(value);
       return isEmail(value);
     },
   })
   public email: string;
 
+  // TODO: hash this
   @Prop({
     type: String,
     trim: true,
-    default: '',
+    required: true,
   })
-  public name: string;
+  public password: string;
 
   @Prop({
     type: Date,

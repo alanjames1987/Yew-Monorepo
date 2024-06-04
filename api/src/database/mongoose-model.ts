@@ -6,6 +6,8 @@ export class BaseSchema {
   constructor(options: any) {
     Object.assign(this, options);
 
+    this.id = false;
+
     this.versionKey = false;
 
     this.timestamps = {
@@ -23,9 +25,15 @@ export class BaseSchema {
   }
 
   public collection: string;
+
+  public id: boolean;
+
   public versionKey: false;
+  
   public timestamps: any;
+  
   public toObject: any;
+  
   public toJSON: any;
 }
 

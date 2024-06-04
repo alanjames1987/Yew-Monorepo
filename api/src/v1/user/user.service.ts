@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import { Model } from 'mongoose';
+
 // system libs
 
 import {
@@ -17,6 +19,11 @@ import { UserCreateOneBodyDTO } from './dto/create-one.dto';
 import { UserUpdateOneBodyDTO } from './dto/update-one.dto';
 
 import { UserReadManyQueryDTO } from './dto/read-many.dto';
+
+// schemas
+
+import { UserEntity } from './entities/user.entity';
+import { InjectModel } from '@nestjs/mongoose';
 
 // service values
 // these classes are for type hinting when passing in values to service functions
@@ -39,9 +46,17 @@ export class ServiceValuesUserDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserService {
+  // import the user model
+  constructor(
+    @InjectModel(UserEntity.name)
+    private readonly userModel: Model<UserEntity>,
+  ) {}
+
   createOne(values: ServiceValuesUserCreateOne) {
-    console.log(values);
-    return 'This action adds a new user record';
+    // console.log(values);
+    const user = new this.userModel(values.dto);
+    return user.save();
+    // return 'This action adds a new user record';
   }
 
   readMany(values: ServiceValuesUserReadMany) {

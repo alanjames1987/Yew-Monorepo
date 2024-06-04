@@ -8,6 +8,8 @@ import { NestFactory } from '@nestjs/core';
 
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 
+import { NestExpressApplication } from '@nestjs/platform-express';
+
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 // modules
@@ -15,7 +17,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.enableVersioning({
     type: VersioningType.URI,

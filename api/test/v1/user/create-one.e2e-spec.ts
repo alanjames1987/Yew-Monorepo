@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 
+import { getModelToken } from '@nestjs/mongoose';
+
 import * as request from 'supertest';
 
 import { Model } from 'mongoose';
@@ -22,7 +24,7 @@ describe('UserController (e2e)', () => {
   beforeAll(async () => {
     app = await App.init();
 
-    const userModel = app.get<Model<UserEntity>>(UserEntity.name);
+    const userModel = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
 
     MODELS.user = userModel;
   });
