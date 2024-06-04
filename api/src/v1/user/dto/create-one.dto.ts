@@ -1,16 +1,17 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-import { IsString, IsEmail } from 'class-validator';
+import { IsString, IsEmail, IsOptional } from 'class-validator';
 
 // system libs
 
 import { BaseCreateOneResponseDTO } from '../../../dto/responses';
 
 export class UserCreateOneBodyDTO {
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: String,
     example: 'Yew',
   })
+  @IsOptional()
   @IsString()
   name: string;
 
