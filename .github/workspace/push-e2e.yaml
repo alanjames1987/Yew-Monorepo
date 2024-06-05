@@ -1,0 +1,28 @@
+name: Push -> E2E Tests
+
+on: [push]
+
+services:
+  mongodb:
+    image: mongo:latest
+    env:
+      MONGO_INITDB_ROOT_USERNAME: cicd
+      MONGO_INITDB_ROOT_PASSWORD: cicd
+    ports:
+      - 27017:27017
+
+jobs:
+  e2e-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      - name: Run e2e tests
+        working-directory: ./api
+        run: |
+          npm install
+          npm run test:e2e
+        env:
+          MONGO_URL: localhost
+          MONGO_PORT: 27017
+          MONGO_DB: test
