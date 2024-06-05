@@ -18,18 +18,9 @@ import { UserModule } from './v1/user/user.module';
 import { UserWorkspaceModule } from './v1/user-workspace/user-workspace.module';
 import { WorkspaceModule } from './v1/workspace/workspace.module';
 
-// TODO: eventually implement this better
-// https://docs.nestjs.com/techniques/mongodb
+// MongoDB connection
 
-let MONGODB_CONNECTION_URL;
-
-if (!process.env.MONGO_USERNAME && !process.env.MONGO_PASSWORD) {
-  MONGODB_CONNECTION_URL = `mongodb://${process.env.MONGO_URL}:${process.env.MONGO_PORT}`;
-} else {
-  MONGODB_CONNECTION_URL = `mongodb://${process.env.MONGO_USERNAME}:${process.env.MONGO_PASSWORD}@${process.env.MONGO_URL}:${process.env.MONGO_PORT}/${process.env.MONGO_DATABASE}`;
-}
-
-console.log(MONGODB_CONNECTION_URL);
+import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
 
 @Module({
   imports: [
