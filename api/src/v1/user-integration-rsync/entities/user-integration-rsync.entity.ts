@@ -18,7 +18,7 @@ import {
     collection: 'user-integration-rsync',
   }),
 )
-export class UserIntegrationRsyncModel extends ModelBaseSoftDelete {
+export class UserIntegrationRsyncEntity extends ModelBaseSoftDelete {
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     required: true,
@@ -37,12 +37,12 @@ export class UserIntegrationRsyncModel extends ModelBaseSoftDelete {
 // document
 
 export type UserIntegrationRsyncDocument =
-  HydratedDocument<UserIntegrationRsyncModel>;
+  HydratedDocument<UserIntegrationRsyncEntity>;
 
 // schema
 
 export const UserIntegrationRsyncSchema = SchemaFactory.createForClass(
-  UserIntegrationRsyncModel,
+  UserIntegrationRsyncEntity,
 );
 
 // indexes

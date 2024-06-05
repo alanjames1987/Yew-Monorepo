@@ -18,7 +18,7 @@ import {
     collection: 'user-integration-gmail',
   }),
 )
-export class UserIntegrationGmailModel extends ModelBaseSoftDelete {
+export class UserIntegrationGmailEntity extends ModelBaseSoftDelete {
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     required: true,
@@ -45,12 +45,12 @@ export class UserIntegrationGmailModel extends ModelBaseSoftDelete {
 // document
 
 export type UserIntegrationGmailDocument =
-  HydratedDocument<UserIntegrationGmailModel>;
+  HydratedDocument<UserIntegrationGmailEntity>;
 
 // schema
 
 export const UserIntegrationGmailSchema = SchemaFactory.createForClass(
-  UserIntegrationGmailModel,
+  UserIntegrationGmailEntity,
 );
 
 // indexes

@@ -1,6 +1,6 @@
-import { INestApplication } from '@nestjs/common';
+// import { INestApplication } from '@nestjs/common';
 
-import * as request from 'supertest';
+// import * as request from 'supertest';
 
 // app module
 
@@ -9,13 +9,13 @@ import * as request from 'supertest';
 import { App } from './../../util/app.module';
 
 describe('WorkspaceController (e2e)', () => {
-  let app: INestApplication;
-  let MODELS: any = {};
+  // let app: INestApplication;
+  // let MODELS: any = {};
 
   beforeAll(async () => {
-    const options = await App.init();
-    app = options.app;
-    MODELS = options.MODELS;
+    // const options = await App.init();
+    // app = options.app;
+    // MODELS = options.MODELS;
   });
 
   afterAll(async () => {

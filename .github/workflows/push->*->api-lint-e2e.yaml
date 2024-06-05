@@ -1,12 +1,14 @@
 # this workflow will run the e2e tests on every push to any branch
 
-name: Push -> * -> E2E Tests
+name: Push -> * -> API - Lint + E2E Tests
 
 on:
   push:
 
 jobs:
   api-e2e-tests:
+    name: API Lint + E2E Tests
+
     runs-on: ubuntu-latest
 
     steps:
@@ -24,6 +26,10 @@ jobs:
       - name: Install dependencies
         working-directory: ./api
         run: npm install
+
+      - name: Run linting
+        working-directory: ./api
+        run: npm run lint
 
       # run tests
       - name: Run e2e tests
