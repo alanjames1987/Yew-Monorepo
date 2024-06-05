@@ -29,11 +29,11 @@ export class BaseSchema {
   public id: boolean;
 
   public versionKey: false;
-  
+
   public timestamps: any;
-  
+
   public toObject: any;
-  
+
   public toJSON: any;
 }
 

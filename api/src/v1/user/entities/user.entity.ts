@@ -27,7 +27,7 @@ export class UserEntity extends ModelBaseSoftDelete {
     default: '',
   })
   public name: string;
-  
+
   @Prop({
     type: String,
     lowercase: true,

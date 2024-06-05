@@ -14,11 +14,26 @@ import {
   VersioningType,
 } from '@nestjs/common';
 
+import { getModelToken } from '@nestjs/mongoose';
+
+// mongoose
+
+import * as mongoose from 'mongoose';
+import { Model } from 'mongoose';
+
+mongoose.set('autoIndex', process.env.MONGOOSE_AUTO_INDEX === 'TRUE');
+
 // app module
 
 import { AppModule } from './../../src/app.module';
 
 let _app: INestApplication;
+
+let MODELS: any = {};
+
+// schemas
+
+import { UserEntity } from '../../src/v1/user/entities/user.entity';
 
 export class App {
   static async init() {
@@ -41,9 +56,16 @@ export class App {
 
     await app.init();
 
+    // TODO: load all the models
+    // load app the models so we can use them in tests
+    MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
+
     _app = app;
 
-    return _app;
+    return {
+      app: _app,
+      MODELS: MODELS,
+    };
   }
 
   static async close() {

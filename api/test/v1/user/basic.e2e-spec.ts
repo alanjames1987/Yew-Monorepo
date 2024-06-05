@@ -4,10 +4,7 @@ dotenv.config();
 
 import { INestApplication } from '@nestjs/common';
 
-import {
-  ValidationPipe,
-  VersioningType,
-} from '@nestjs/common';
+import { ValidationPipe, VersioningType } from '@nestjs/common';
 
 import { MongooseModule, getModelToken } from '@nestjs/mongoose';
 
@@ -36,7 +33,7 @@ describe('UserController (e2e)', () => {
       imports: [
         MongooseModule.forRoot(MONGODB_CONNECTION_URL),
         // AppModule,
-        UserModule
+        UserModule,
       ],
     }).compile();
 
@@ -55,7 +52,9 @@ describe('UserController (e2e)', () => {
 
     await app.init();
 
-    const userModel = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
+    const userModel = app.get<Model<UserEntity>>(
+      getModelToken(UserEntity.name),
+    );
 
     userModel.create({
       name: 'test',
@@ -68,12 +67,9 @@ describe('UserController (e2e)', () => {
     console.log(userModel);
   });
 
-  afterAll(async () => {
-  });
+  afterAll(async () => {});
 
   describe('POST /v1/user', () => {
-
-    it('(POST) /v1/user', async () => {
-    });
+    it('(POST) /v1/user', async () => {});
   });
 });

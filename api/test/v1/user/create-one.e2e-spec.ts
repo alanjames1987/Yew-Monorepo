@@ -1,10 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 
-import { getModelToken } from '@nestjs/mongoose';
-
 import * as request from 'supertest';
-
-import { Model } from 'mongoose';
 
 // app module
 
@@ -12,52 +8,53 @@ import { Model } from 'mongoose';
 // it should mimic the real app module
 import { App } from '../../util/app.module';
 
-// schemas
-
-import { UserEntity } from '../../../src/v1/user/entities/user.entity';
-
 describe('UserController (e2e)', () => {
   let app: INestApplication;
-
-  const MODELS: any = {};
+  let MODELS: any = {};
 
   beforeAll(async () => {
-    app = await App.init();
+    const options = await App.init();
+    app = options.app;
+    MODELS = options.MODELS;
 
-    const userModel = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
-
-    MODELS.user = userModel;
+    // clean up from any previous tests
+    await MODELS.user.deleteMany({});
   });
 
   afterAll(async () => {
     await app.close();
+
+    // clean up
+    await MODELS.user.deleteMany({});
   });
 
   describe('POST /v1/user', () => {
+    // TODO: move this to a central place
     const mockData = {
       user: {
         name: 'test',
         email: 'test@test.com',
         password: 'password',
       },
+      userDuplicate: {
+        name: 'duplicate',
+        email: 'duplicate@test.com',
+        password: 'password',
+      },
     };
-
-    beforeAll(async () => {
-      // create some users
-      await MODELS.user.create(mockData.user);
-    });
 
     afterEach(async () => {
       // clean up
+      await MODELS.user.deleteMany({});
     });
 
     it('(POST) /v1/user', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user')
         .send({
-          name: 'test',
-          email: 'test@test.com',
-          password: 'password',
+          name: mockData.user.name,
+          email: mockData.user.email,
+          password: mockData.user.password,
         })
         .expect(201);
 
@@ -70,8 +67,35 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.operation).toEqual('createOne.user');
 
-      // expect(response.body.result.name).toEqual(mockData.user.name);
-      // expect(response.body.result.email).toEqual(mockData.user.email);
+      expect(response.body.result.name).toEqual(mockData.user.name);
+      expect(response.body.result.email).toEqual(mockData.user.email);
+      // expect(response.body.result.password).toBeUndefined();
+    });
+
+    it.skip('(POST) /v1/user (duplicate)', async () => {
+      // create a duplicate user to test unique indexes
+      await MODELS.user.create(mockData.userDuplicate);
+
+      const response = await request(app.getHttpServer())
+        .post('/v1/user')
+        .send({
+          name: mockData.userDuplicate.name,
+          email: mockData.userDuplicate.email,
+          password: mockData.userDuplicate.password,
+        })
+        .expect(400);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+      expect(response.body.operation).toBeDefined();
+      expect(response.body.result).toBeDefined();
+
+      // body values
+
+      expect(response.body.operation).toEqual('createOne.user');
+
+      expect(response.body.result.name).toEqual(mockData.userDuplicate.name);
+      expect(response.body.result.email).toEqual(mockData.userDuplicate.email);
       // expect(response.body.result.password).toBeUndefined();
     });
   });
