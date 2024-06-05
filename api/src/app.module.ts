@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { MongoMemoryServer } from 'mongodb-memory-server';
+
 // modules
 
 import { HealthCheckController } from './app.controller';
@@ -20,11 +22,39 @@ import { WorkspaceModule } from './v1/workspace/workspace.module';
 
 // MongoDB connection
 
+// in memory mongo server
+let mongoServer: MongoMemoryServer;
+
 import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
+
+export async function mongoClose(): Promise<any> {
+  if (mongoServer) {
+    await mongoServer.stop();
+  }
+}
 
 @Module({
   imports: [
-    MongooseModule.forRoot(MONGODB_CONNECTION_URL),
+    // MongooseModule.forRoot(MONGODB_CONNECTION_URL),
+
+    MongooseModule.forRootAsync({
+      useFactory: async () => {
+        // MongoDB is running in memory
+
+        if (process.env.MONGO_MEMORY === 'TRUE') {
+          mongoServer = await MongoMemoryServer.create();
+          return {
+            uri: mongoServer.getUri(),
+          };
+        }
+
+        // MongoDB is running on a server
+
+        return {
+          uri: MONGODB_CONNECTION_URL,
+        };
+      },
+    }),
 
     AgentModule,
     ConversationModule,

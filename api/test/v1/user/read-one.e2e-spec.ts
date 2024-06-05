@@ -21,7 +21,9 @@ describe('UserController (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    // close the app to close the database connection
+    // this will allow the tests to finish
+    await App.close();
   });
 
   describe('POST /v1/user', () => {

@@ -25,7 +25,7 @@ mongoose.set('autoIndex', process.env.MONGOOSE_AUTO_INDEX === 'TRUE');
 
 // app module
 
-import { AppModule } from './../../src/app.module';
+import { AppModule, mongoClose } from './../../src/app.module';
 
 let _app: INestApplication;
 
@@ -70,6 +70,13 @@ export class App {
     // load app the models so we can use them in tests
     MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
 
+    // this is a workaround for a bug in mongodb-memory-server
+    // https://github.com/nodkz/mongodb-memory-server/issues/102
+    // https://github.com/nodkz/mongodb-memory-server/issues/102#issuecomment-464667997
+
+    // this needs to be combined with creating indexes outside of @Prop
+    await MODELS.user.ensureIndexes();
+
     _app = app;
 
     return {
@@ -79,6 +86,7 @@ export class App {
   }
 
   static async close() {
+    mongoClose();
     _app.close();
     return _app;
   }
