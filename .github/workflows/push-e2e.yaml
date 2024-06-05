@@ -1,0 +1,46 @@
+name: Push -> E2E Tests
+
+on:
+  push:
+
+jobs:
+  e2e-tests:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:latest
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongo --eval 'db.runCommand({ping:1})'"
+          --health-interval 30s
+          --health-timeout 10s
+          --health-retries 10
+          --memory 4g
+          --ulimit nofile=64000:64000
+
+    steps:
+      # checkout the code
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      # set up Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v2
+        with:
+          node-version: '14'
+
+      # install dependencies
+      - name: Install dependencies
+        run: npm install
+
+      # run tests
+      - name: Run e2e tests
+        working-directory: ./api
+        run: |
+          npm run test:e2e
+        env:
+          MONGO_URL: localhost
+          MONGO_PORT: 27017
+          MONGO_DB: test
