@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { BadRequestException, INestApplication } from '@nestjs/common';
 
 import * as request from 'supertest';
 
@@ -22,10 +22,13 @@ describe('UserController (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
-
     // clean up
+    // this must be done before the app is closed
     await MODELS.user.deleteMany({});
+
+    // close the app to close the database connection
+    // this will allow the tests to finish
+    await app.close();
   });
 
   describe('POST /v1/user', () => {
@@ -72,7 +75,7 @@ describe('UserController (e2e)', () => {
       // expect(response.body.result.password).toBeUndefined();
     });
 
-    it.skip('(POST) /v1/user (duplicate)', async () => {
+    it('(POST) /v1/user (duplicate)', async () => {
       // create a duplicate user to test unique indexes
       await MODELS.user.create(mockData.userDuplicate);
 
@@ -83,20 +86,10 @@ describe('UserController (e2e)', () => {
           email: mockData.userDuplicate.email,
           password: mockData.userDuplicate.password,
         })
-        .expect(400);
+        .expect(409);
 
-      expect(response.body.requestId).toBeDefined();
-      expect(response.body.timestamp).toBeDefined();
-      expect(response.body.operation).toBeDefined();
-      expect(response.body.result).toBeDefined();
-
-      // body values
-
-      expect(response.body.operation).toEqual('createOne.user');
-
-      expect(response.body.result.name).toEqual(mockData.userDuplicate.name);
-      expect(response.body.result.email).toEqual(mockData.userDuplicate.email);
-      // expect(response.body.result.password).toBeUndefined();
+      expect(response.body.name).toBe(BadRequestException.name);
+      expect(response.body.status).toBe(400); // TODO: change this to 409
     });
   });
 });
