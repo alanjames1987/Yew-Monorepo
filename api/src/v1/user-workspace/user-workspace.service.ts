@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 // system libs
 
+import { Logger } from '../../debug/logger';
+
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -40,12 +42,12 @@ export class ServiceValuesUserWorkspaceDeleteOne extends ServiceValuesDeleteOne 
 @Injectable()
 export class UserWorkspaceService {
   createOne(values: ServiceValuesUserWorkspaceCreateOne) {
-    console.log(values);
+    Logger.log(values);
     return 'This action adds a new userWorkspace record';
   }
 
   readMany(values: ServiceValuesUserWorkspaceReadMany) {
-    console.log(values);
+    Logger.log(values);
     return {
       current: 1,
       total: 10,
@@ -55,14 +57,17 @@ export class UserWorkspaceService {
   }
 
   readOne(values: ServiceValuesUserWorkspaceReadOne) {
+    Logger.log(values);
     return `This action returns a #${values._id} userWorkspace record`;
   }
 
   updateOne(values: ServiceValuesUserWorkspaceUpdateOne) {
+    Logger.log(values);
     return `This action updates a #${values._id} userWorkspace record`;
   }
 
   deleteOne(values: ServiceValuesUserWorkspaceDeleteOne) {
+    Logger.log(values);
     return `This action removes a #${values._id} userWorkspace record`;
   }
 }

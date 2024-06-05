@@ -6,13 +6,7 @@ dotenv.config();
 
 import { NestFactory } from '@nestjs/core';
 
-import {
-  ArgumentsHost,
-  Catch,
-  BadRequestException,
-  ValidationPipe,
-  VersioningType,
-} from '@nestjs/common';
+import { ValidationPipe, VersioningType } from '@nestjs/common';
 
 import { NestExpressApplication } from '@nestjs/platform-express';
 
@@ -29,7 +23,9 @@ import { MongoErrorFilter } from './database/mongoose-error';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // logger: false,
+  });
 
   app.disable('x-powered-by');
 

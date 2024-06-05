@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 // system libs
 
+import { Logger } from '../../debug/logger';
+
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -33,12 +35,12 @@ export class ServiceValuesUserIntegrationGoogleCalendarDeleteOne extends Service
 @Injectable()
 export class UserIntegrationGoogleCalendarService {
   createOne(values: ServiceValuesUserIntegrationGoogleCalendarCreateOne) {
-    console.log(values);
+    Logger.log(values);
     return 'This action adds a new user-integration-google-calendar record';
   }
 
   readMany(values: ServiceValuesUserIntegrationGoogleCalendarReadMany) {
-    console.log(values);
+    Logger.log(values);
     return {
       current: 1,
       total: 10,

@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 // system libs
 
+import { Logger } from '../../debug/logger';
+
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -33,12 +35,12 @@ export class ServiceValuesUserIntegrationGmailDeleteOne extends ServiceValuesDel
 @Injectable()
 export class UserIntegrationGmailService {
   createOne(values: ServiceValuesUserIntegrationGmailCreateOne) {
-    console.log(values);
+    Logger.log(values);
     return 'This action adds a new user-integration-gmail record';
   }
 
   readMany(values: ServiceValuesUserIntegrationGmailReadMany) {
-    console.log(values);
+    Logger.log(values);
     return {
       current: 1,
       total: 10,
@@ -48,10 +50,12 @@ export class UserIntegrationGmailService {
   }
 
   readOne(values: ServiceValuesUserIntegrationGmailReadOne) {
+    Logger.log(values);
     return `This action returns a #${values._id} user-integration-gmail record`;
   }
 
   deleteOne(values: ServiceValuesUserIntegrationGmailDeleteOne) {
+    Logger.log(values);
     return `This action returns a #${values._id} user-integration-gmail record`;
   }
 }

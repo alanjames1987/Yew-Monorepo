@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 // system libs
 
+import { Logger } from '../../debug/logger';
+
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -33,12 +35,12 @@ export class ServiceValuesUserIntegrationSFTPDeleteOne extends ServiceValuesDele
 @Injectable()
 export class UserIntegrationSFTPService {
   createOne(values: ServiceValuesUserIntegrationSFTPCreateOne) {
-    console.log(values);
+    Logger.log(values);
     return 'This action adds a new user-integration-sftp record';
   }
 
   readMany(values: ServiceValuesUserIntegrationSFTPReadMany) {
-    console.log(values);
+    Logger.log(values);
     return {
       current: 1,
       total: 10,
@@ -48,12 +50,12 @@ export class UserIntegrationSFTPService {
   }
 
   readOne(values: ServiceValuesUserIntegrationSFTPReadOne) {
-    console.log(values);
+    Logger.log(values);
     return `This action returns a #${values._id} user-integration-sftp record`;
   }
 
   deleteOne(values: ServiceValuesUserIntegrationSFTPDeleteOne) {
-    console.log(values);
+    Logger.log(values);
     return `This action returns a #${values._id} user-integration-sftp record`;
   }
 }

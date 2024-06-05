@@ -39,7 +39,6 @@ export class UserEntity extends ModelBaseSoftDelete {
       return value.replace(/[\t\s]+/g, '');
     },
     validate: (value: string) => {
-      console.log(value);
       return isEmail(value);
     },
   })
