@@ -10,9 +10,12 @@ import { App } from './../../util/app.module';
 
 describe('UserController (e2e)', () => {
   let app: INestApplication;
+  let MODELS: any = {};
 
-  beforeEach(async () => {
-    app = await App.init();
+  beforeAll(async () => {
+    const options = await App.init();
+    app = options.app;
+    MODELS = options.MODELS;
   });
 
   afterAll(async () => {

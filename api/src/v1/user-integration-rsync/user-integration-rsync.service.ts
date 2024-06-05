@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 // system libs
 
+import { Logger } from '../../debug/logger';
+
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -33,12 +35,12 @@ export class ServiceValuesUserIntegrationRsyncDeleteOne extends ServiceValuesDel
 @Injectable()
 export class UserIntegrationRsyncService {
   createOne(values: ServiceValuesUserIntegrationRsyncCreateOne) {
-    console.log(values);
+    Logger.log(values);
     return 'This action adds a new user-integration-rsync record';
   }
 
   readMany(values: ServiceValuesUserIntegrationRsyncReadMany) {
-    console.log(values);
+    Logger.log(values);
     return {
       current: 1,
       total: 10,
@@ -48,10 +50,12 @@ export class UserIntegrationRsyncService {
   }
 
   readOne(values: ServiceValuesUserIntegrationRsyncReadOne) {
+    Logger.log(values);
     return `This action returns a #${values._id} user-integration-rsync record`;
   }
 
   deleteOne(values: ServiceValuesUserIntegrationRsyncDeleteOne) {
+    Logger.log(values);
     return `This action returns a #${values._id} user-integration-rsync record`;
   }
 }

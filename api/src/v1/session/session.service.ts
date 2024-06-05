@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 // system libs
 
+import { Logger } from '../../debug/logger';
+
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -33,12 +35,12 @@ export class ServiceValuesSessionDeleteOne extends ServiceValuesDeleteOne {}
 @Injectable()
 export class SessionService {
   createOne(values: ServiceValuesSessionCreateOne) {
-    console.log(values);
+    Logger.log(values);
     return 'This action adds a new user record';
   }
 
   async readMany(values: ServiceValuesSessionReadMany): Promise<any> {
-    console.log(values);
+    Logger.log(values);
     return {
       current: 1,
       total: 10,
@@ -48,10 +50,12 @@ export class SessionService {
   }
 
   readOne(values: ServiceValuesSessionReadOne) {
+    Logger.log(values);
     return `This action returns a #${values._id} user record`;
   }
 
   deleteOne(values: ServiceValuesSessionDeleteOne) {
+    Logger.log(values);
     return `This action removes a #${values._id} user record`;
   }
 }

@@ -4,6 +4,8 @@ import { Model } from 'mongoose';
 
 // system libs
 
+import { Logger } from '../../debug/logger';
+
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -46,21 +48,20 @@ export class ServiceValuesUserDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class UserService {
-  // import the user model
   constructor(
     @InjectModel(UserEntity.name)
     private readonly userModel: Model<UserEntity>,
   ) {}
 
   createOne(values: ServiceValuesUserCreateOne) {
-    // console.log(values);
+    Logger.log(values);
     const user = new this.userModel(values.dto);
     return user.save();
     // return 'This action adds a new user record';
   }
 
   readMany(values: ServiceValuesUserReadMany) {
-    console.log(values);
+    Logger.log(values);
     return {
       current: 1,
       total: 10,
@@ -70,14 +71,17 @@ export class UserService {
   }
 
   readOne(values: ServiceValuesUserReadOne) {
+    Logger.log(values);
     return `This action returns a #${values._id} user record`;
   }
 
   updateOne(values: ServiceValuesUserUpdateOne) {
+    Logger.log(values);
     return `This action updates a #${values._id} user record`;
   }
 
   deleteOne(values: ServiceValuesUserDeleteOne) {
+    Logger.log(values);
     return `This action removes a #${values._id} user record`;
   }
 }

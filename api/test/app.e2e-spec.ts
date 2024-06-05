@@ -1,21 +1,18 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 
 // app module
 
-import { AppModule } from './../src/app.module';
+// this is a App class made just for testing
+// it should mimic the real app module
+import { App } from './util/app.module';
 
 describe('HealthCheckController (e2e)', () => {
   let app: INestApplication;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    const options = await App.init();
+    app = options.app;
   });
 
   afterAll(async () => {
@@ -26,7 +23,6 @@ describe('HealthCheckController (e2e)', () => {
     const response = await request(app.getHttpServer())
       .get('/healthcheck')
       .expect(200);
-    // .expect('Content-Type', 'text/html; charset=utf-8');
 
     expect(response.text).toBe('OK');
   });
