@@ -75,7 +75,7 @@ UserSchema.index(
   {
     unique: true,
     // partialFilterExpression: {
-      // deleted: false,
+    // deleted: false,
     // },
   },
 );

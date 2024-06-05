@@ -29,7 +29,7 @@ import { AppModule, mongoClose } from './../../src/app.module';
 
 let _app: INestApplication;
 
-let MODELS: any = {};
+const MODELS: any = {};
 
 // configure mongoose error filters
 
@@ -39,7 +39,17 @@ import { MongoErrorFilter } from '../../src/database/mongoose-error';
 
 // schemas
 
+// import { AgentEntity } from '../../src/v1/agent/entities/agent.entity';
+// import { ConversationEntity } from '../../src/v1/conversation/entities/conversation.entity';
+// import { ConversationMessageEntity } from '../../src/v1/conversation-message/entities/conversation-message.entity';
+// import { SessionEntity } from '../../src/v1/session/entities/session.entity';
 import { UserEntity } from '../../src/v1/user/entities/user.entity';
+// import { UserIntegrationGmailEntity } from '../../src/v1/user-integration-gmail/entities/user-integration-gmail.entity';
+// import { UserIntegrationGoogleCalendarEntity } from '../../src/v1/user-integration-google-calendar/entities/user-integration-google-calendar.entity';
+// import { UserIntegrationRsyncEntity } from '../../src/v1/user-integration-rsync/entities/user-integration-rsync.entity';
+// import { UserIntegrationSFTPEntity } from '../../src/v1/user-integration-sftp/entities/user-integration-sftp.entity';
+// import { UserWorkspaceEntity } from '../../src/v1/user-workspace/entities/user-workspace.entity';
+// import { WorkspaceEntity } from '../../src/v1/workspace/entities/workspace.entity';
 
 export class App {
   static async init() {
@@ -68,6 +78,46 @@ export class App {
 
     // TODO: load all the models
     // load app the models so we can use them in tests
+
+    // MODELS.agent = app.get<Model<AgentEntity>>(getModelToken(AgentEntity.name));
+
+    // MODELS.conversation = app.get<Model<ConversationEntity>>(
+    //   getModelToken(ConversationEntity.name),
+    // );
+
+    // MODELS.conversationMessage = app.get<Model<ConversationMessageEntity>>(
+    //   getModelToken(ConversationMessageEntity.name),
+    // );
+
+    // MODELS.session = app.get<Model<SessionEntity>>(
+    //   getModelToken(SessionEntity.name),
+    // );
+
+    // MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
+
+    // MODELS.userIntegrationGmail = app.get<Model<UserIntegrationGmailEntity>>(
+    //   getModelToken(UserIntegrationGmailEntity.name),
+    // );
+    // MODELS.userIntegrationGoogleCalendar = app.get<
+    //   Model<UserIntegrationGoogleCalendarEntity>
+    // >(getModelToken(UserIntegrationGoogleCalendarEntity.name));
+
+    // MODELS.userIntegrationRsync = app.get<Model<UserIntegrationRsyncEntity>>(
+    //   getModelToken(UserIntegrationRsyncEntity.name),
+    // );
+
+    // MODELS.userIntegrationSFTP = app.get<Model<UserIntegrationSFTPEntity>>(
+    //   getModelToken(UserIntegrationSFTPEntity.name),
+    // );
+
+    // MODELS.userWorkspace = app.get<Model<UserWorkspaceEntity>>(
+    //   getModelToken(UserWorkspaceEntity.name),
+    // );
+
+    // MODELS.workspace = app.get<Model<WorkspaceEntity>>(
+    //   getModelToken(WorkspaceEntity.name),
+    // );
+
     MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
 
     // this is a workaround for a bug in mongodb-memory-server
@@ -87,7 +137,11 @@ export class App {
 
   static async close() {
     mongoClose();
-    _app.close();
+
+    if (_app) {
+      _app.close();
+    }
+
     return _app;
   }
 }

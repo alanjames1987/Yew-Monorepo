@@ -18,7 +18,7 @@ import {
     collection: 'user-integration-sftp',
   }),
 )
-export class UserIntegrationSFTPModel extends ModelBaseSoftDelete {
+export class UserIntegrationSFTPEntity extends ModelBaseSoftDelete {
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     required: true,
@@ -37,12 +37,12 @@ export class UserIntegrationSFTPModel extends ModelBaseSoftDelete {
 // document
 
 export type UserIntegrationSFTPDocument =
-  HydratedDocument<UserIntegrationSFTPModel>;
+  HydratedDocument<UserIntegrationSFTPEntity>;
 
 // schema
 
 export const UserIntegrationSFTPSchema = SchemaFactory.createForClass(
-  UserIntegrationSFTPModel,
+  UserIntegrationSFTPEntity,
 );
 
 // indexes

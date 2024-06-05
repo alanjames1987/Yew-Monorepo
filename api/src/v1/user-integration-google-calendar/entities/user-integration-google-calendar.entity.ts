@@ -18,7 +18,7 @@ import {
     collection: 'user-integration-google-calendar',
   }),
 )
-export class UserIntegrationGoogleCalendarModel extends ModelBaseSoftDelete {
+export class UserIntegrationGoogleCalendarEntity extends ModelBaseSoftDelete {
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     required: true,
@@ -45,12 +45,12 @@ export class UserIntegrationGoogleCalendarModel extends ModelBaseSoftDelete {
 // document
 
 export type UserIntegrationGoogleCalendarDocument =
-  HydratedDocument<UserIntegrationGoogleCalendarModel>;
+  HydratedDocument<UserIntegrationGoogleCalendarEntity>;
 
 // schema
 
 export const UserIntegrationGoogleCalendarSchema = SchemaFactory.createForClass(
-  UserIntegrationGoogleCalendarModel,
+  UserIntegrationGoogleCalendarEntity,
 );
 
 // indexes

@@ -1,8 +1,8 @@
-import { INestApplication } from '@nestjs/common';
+// import { INestApplication } from '@nestjs/common';
 
-import * as request from 'supertest';
+// import * as request from 'supertest';
 
-import { uuidv7 } from 'uuidv7';
+// import { uuidv7 } from 'uuidv7';
 
 // app module
 
@@ -11,13 +11,13 @@ import { uuidv7 } from 'uuidv7';
 import { App } from './../../util/app.module';
 
 describe('WorkspaceController (e2e)', () => {
-  let app: INestApplication;
-  let MODELS: any = {};
+  // let app: INestApplication;
+  // let MODELS: any = {};
 
   beforeAll(async () => {
-    const options = await App.init();
-    app = options.app;
-    MODELS = options.MODELS;
+    // const options = await App.init();
+    // app = options.app;
+    // MODELS = options.MODELS;
   });
 
   afterAll(async () => {
@@ -27,14 +27,14 @@ describe('WorkspaceController (e2e)', () => {
   });
 
   describe('POST /v1/workspace', () => {
-    const mockData = {
-      workspace: {
-        _id: uuidv7(),
-        name: 'test',
-        email: 'test@test.com',
-        password: 'password',
-      },
-    };
+    // const mockData = {
+    //   workspace: {
+    //     _id: uuidv7(),
+    //     name: 'test',
+    //     email: 'test@test.com',
+    //     password: 'password',
+    //   },
+    // };
 
     beforeEach(async () => {
       // clean up
