@@ -33,7 +33,6 @@ export class UserEntity extends ModelBaseSoftDelete {
     lowercase: true,
     trim: true,
     required: true,
-    unique: true,
     set: (value: string) => {
       // remove all whitespace
       return value.replace(/[\t\s]+/g, '');
@@ -69,14 +68,16 @@ export const UserSchema = SchemaFactory.createForClass(UserEntity);
 
 // indexes
 
+// indexes have to be applied like this in order to pass e2e tests
+// e2e tests run in an in memory database, and Mongoose does not automatically create indexes
 UserSchema.index(
   { email: 1 },
-  // {
-  //   unique: true,
-  //   partialFilterExpression: {
-  //     deleted: false,
-  //   },
-  // },
+  {
+    unique: true,
+    // partialFilterExpression: {
+      // deleted: false,
+    // },
+  },
 );
 
 UserSchema.index({ lastActiveAt: 1 });

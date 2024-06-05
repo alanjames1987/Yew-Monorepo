@@ -16,7 +16,7 @@ describe('HealthCheckController (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await App.close();
   });
 
   it('(GET) /healthcheck ', async () => {
