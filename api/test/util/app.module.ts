@@ -31,6 +31,12 @@ let _app: INestApplication;
 
 let MODELS: any = {};
 
+// configure mongoose error filters
+
+import { MongooseValidationErrorFilter } from '../../src/database/mongoose-error';
+import { MongooseCastErrorFilter } from '../../src/database/mongoose-error';
+import { MongoErrorFilter } from '../../src/database/mongoose-error';
+
 // schemas
 
 import { UserEntity } from '../../src/v1/user/entities/user.entity';
@@ -53,6 +59,10 @@ export class App {
         transform: true,
       }),
     );
+
+    app.useGlobalFilters(new MongooseValidationErrorFilter());
+    app.useGlobalFilters(new MongooseCastErrorFilter());
+    app.useGlobalFilters(new MongoErrorFilter());
 
     await app.init();
 
