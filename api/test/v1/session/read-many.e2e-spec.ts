@@ -107,7 +107,7 @@ describe('SessionController (e2e)', () => {
       const response = await request(app.getHttpServer())
         .get('/v1/session')
         .query({
-          'inUserIds[]': user._id,
+          'inUserIds[]': user._id.toString(),
         })
         .expect(200);
 
@@ -121,7 +121,7 @@ describe('SessionController (e2e)', () => {
       expect(response.body.query).toEqual({
         skip: 0,
         limit: 10,
-        inUserIds: [user._id],
+        inUserIds: [user._id.toString()],
       });
 
       expect(response.body.total).toBe(1);
@@ -151,7 +151,7 @@ describe('SessionController (e2e)', () => {
       const response = await request(app.getHttpServer())
         .get('/v1/session')
         .query({
-          'ninUserIds[]': user._id,
+          'ninUserIds[]': user2._id.toString(),
         })
         .expect(200);
 
@@ -165,7 +165,7 @@ describe('SessionController (e2e)', () => {
       expect(response.body.query).toEqual({
         skip: 0,
         limit: 10,
-        ninUserIds: [user2._id],
+        ninUserIds: [user2._id.toString()],
       });
 
       expect(response.body.total).toBe(1);
