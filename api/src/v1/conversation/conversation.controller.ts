@@ -78,18 +78,14 @@ export class ConversationController {
     @Query() query: ConversationReadManyQueryDTO,
     @Req() req: BaseRequest,
   ): Promise<ConversationReadManyResponseDTO | any> {
-    const { current, total, items, results } = await this.userService.readMany({
+    const { total, results } = await this.userService.readMany({
       user: req.user,
       dto: query,
     });
 
     return new ConversationReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

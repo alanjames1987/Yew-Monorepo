@@ -65,7 +65,7 @@ export class UserIntegrationGoogleCalendarController {
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationGoogleCalendarReadManyQueryDTO,
   ): Promise<UserIntegrationGoogleCalendarReadManyResponseDTO | any> {
-    const { current, total, items, results } =
+    const { total, results } =
       await this.userIntegrationGoogleCalendarService.readMany({
         user: req.user,
         dto: query,
@@ -73,11 +73,7 @@ export class UserIntegrationGoogleCalendarController {
 
     return new UserIntegrationGoogleCalendarReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

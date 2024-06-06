@@ -60,19 +60,14 @@ export class UserIntegrationGmailController {
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationGmailReadManyQueryDTO,
   ): Promise<UserIntegrationGmailReadManyResponseDTO | any> {
-    const { current, total, items, results } =
-      await this.userIntegrationGmailService.readMany({
-        user: req.user,
-        dto: query,
-      });
+    const { total, results } = await this.userIntegrationGmailService.readMany({
+      user: req.user,
+      dto: query,
+    });
 
     return new UserIntegrationGmailReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

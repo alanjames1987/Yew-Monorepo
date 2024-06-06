@@ -47,11 +47,11 @@ describe('UserController (e2e)', () => {
     };
 
     afterEach(async () => {
-      // clean up
+      // clean up between tests
       await MODELS.user.deleteMany({});
     });
 
-    it('(POST) /v1/user', async () => {
+    it('(success)', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user')
         .send({
@@ -63,8 +63,6 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.requestId).toBeDefined();
       expect(response.body.timestamp).toBeDefined();
-      expect(response.body.operation).toBeDefined();
-      expect(response.body.result).toBeDefined();
 
       // body values
 
@@ -72,10 +70,48 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.result.name).toEqual(mockData.user.name);
       expect(response.body.result.email).toEqual(mockData.user.email);
-      // expect(response.body.result.password).toBeUndefined();
+
+      expect(response.body.result.password).toBeUndefined();
+
+      expect(response.body.result.lastActiveAt).toBe(null);
+
+      expect(response.body.result.createdAt).toBeDefined();
+      expect(response.body.result.updatedAt).toBeDefined();
     });
 
-    it('(POST) /v1/user (duplicate)', async () => {
+    it('(error) invalid email', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/v1/user')
+        .send({
+          name: mockData.user.name,
+          email: 'testtest.com',
+          password: mockData.user.password,
+        })
+        .expect(400);
+
+      // body values
+
+      expect(response.body.message).toStrictEqual(['email must be an email']);
+    });
+
+    it('(error) invalid password', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/v1/user')
+        .send({
+          name: mockData.user.name,
+          email: mockData.user.email,
+          password: '123',
+        })
+        .expect(400);
+
+      // body values
+
+      expect(response.body.message).toStrictEqual([
+        'password must be longer than or equal to 8 characters',
+      ]);
+    });
+
+    it('(error) email already exists', async () => {
       // create a duplicate user to test unique indexes
       await MODELS.user.create(mockData.userDuplicate);
 
@@ -88,8 +124,11 @@ describe('UserController (e2e)', () => {
         })
         .expect(409);
 
-      expect(response.body.name).toBe(BadRequestException.name);
+      // body values
+
       expect(response.body.status).toBe(400); // TODO: change this to 409
+
+      expect(response.body.name).toBe(BadRequestException.name);
     });
   });
 });

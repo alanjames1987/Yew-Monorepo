@@ -42,9 +42,7 @@ export class UserIntegrationGmailService {
   readMany(values: ServiceValuesUserIntegrationGmailReadMany) {
     Logger.log(values);
     return {
-      current: 1,
       total: 10,
-      items: 10,
       results: [],
     };
   }
