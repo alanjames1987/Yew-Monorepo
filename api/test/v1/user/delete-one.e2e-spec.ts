@@ -32,6 +32,7 @@ describe('UserController (e2e)', () => {
   });
 
   describe('DELETE /v1/user/:id', () => {
+    // TODO: move this to a central place
     const mockData = {
       user: {
         name: 'test',

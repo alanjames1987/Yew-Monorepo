@@ -1,8 +1,6 @@
-// import { INestApplication } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 
-// import * as request from 'supertest';
-
-// import { uuidv7 } from 'uuidv7';
+import * as request from 'supertest';
 
 // app module
 
@@ -11,50 +9,81 @@
 import { App } from './../../util/app.module';
 
 describe('WorkspaceController (e2e)', () => {
-  // let app: INestApplication;
-  // let MODELS: any = {};
+  let app: INestApplication;
+  let MODELS: any = {};
 
   beforeAll(async () => {
-    // const options = await App.init();
-    // app = options.app;
-    // MODELS = options.MODELS;
+    const options = await App.init();
+    app = options.app;
+    MODELS = options.MODELS;
+
+    // clean up from any previous tests
+    await MODELS.user.deleteMany({});
+    await MODELS.workspace.deleteMany({});
   });
 
   afterAll(async () => {
+    // clean up
+    // this must be done before the app is closed
+    await MODELS.user.deleteMany({});
+    await MODELS.workspace.deleteMany({});
+
     // close the app to close the database connection
     // this will allow the tests to finish
     await App.close();
   });
 
   describe('DELETE /v1/workspace', () => {
-    // const mockData = {
-    //   workspace: {
-    //     _id: uuidv7(),
-    //     name: 'test',
-    //     email: 'test@test.com',
-    //     password: 'password',
-    //   },
-    // };
-
-    beforeEach(async () => {
-      // clean up
-      // create some workspaces
-    });
+    const mockData = {
+      user: {
+        name: 'test',
+        email: 'test@test.com',
+        password: 'password',
+      },
+      workspace: {
+        name: 'test',
+      },
+    };
 
     afterEach(async () => {
       // clean up
+      await MODELS.user.deleteMany({});
+      await MODELS.workspace.deleteMany({});
     });
 
-    it('(DELETE) /v1/workspace/:id', async () => {
-      expect(true).toBeTruthy();
-      // const response = await request(app.getHttpServer())
-      //   .delete(`/v1/workspace/${mockData.workspace._id}`)
-      //   .expect(204);
+    it('(success) valid values', async () => {
+      // create a user
+      const user = await MODELS.user.create(mockData.user);
 
-      // expect(response.body).toBeDefined();
+      // create a workspace for the user
+      const workspace = await MODELS.workspace.create({
+        userId: user._id,
+        name: mockData.workspace.name,
+      });
+
+      const response = await request(app.getHttpServer())
+        .delete(`/v1/workspace/${workspace._id}`)
+        .expect(204);
+
+      expect(response.body).toBeDefined();
 
       // // supertest interprets an empty body as an empty object
-      // expect(response.body).toStrictEqual({});
+      expect(response.body).toStrictEqual({});
+
+      // check that the record was deleted
+      const recordAfterDelete = await MODELS.workspace.findOneDeleted(
+        workspace._id,
+      );
+
+      expect(recordAfterDelete.userId.toString()).toEqual(user._id.toString());
+
+      expect(recordAfterDelete.name).toBe(mockData.workspace.name);
+
+      expect(recordAfterDelete.createdAt).toBeDefined();
+      expect(recordAfterDelete.updatedAt).toBeDefined();
+
+      expect(recordAfterDelete.deleted).toBe(true);
+      expect(recordAfterDelete.deletedAt).toBeDefined();
     });
   });
 });
