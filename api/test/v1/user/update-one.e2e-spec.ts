@@ -28,7 +28,7 @@ describe('UserController (e2e)', () => {
     await App.close();
   });
 
-  describe('POST /v1/user', () => {
+  describe('POST /v1/user/:id', () => {
     const mockData = {
       user: {
         name: 'test',
