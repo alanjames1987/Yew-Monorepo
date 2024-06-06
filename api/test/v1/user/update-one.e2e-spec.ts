@@ -47,7 +47,7 @@ describe('UserController (e2e)', () => {
       await MODELS.user.deleteMany({});
     });
 
-    it('(success)', async () => {
+    it('(success) valid values', async () => {
       // create a user
       const user = await MODELS.user.create(mockData.user);
 
@@ -65,7 +65,7 @@ describe('UserController (e2e)', () => {
       expect(response.body.operation).toBeDefined();
       expect(response.body.result).toBeDefined();
 
-      // body values
+      // api unique values
 
       expect(response.body.operation).toEqual('updateOne.user');
 

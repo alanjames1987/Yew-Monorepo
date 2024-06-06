@@ -57,7 +57,7 @@ describe('WorkspaceController (e2e)', () => {
       // expect(response.body.operation).toBeDefined();
       // expect(response.body.result).toBeDefined();
 
-      // // body values
+      // // api unique values
 
       // expect(response.body.operation).toEqual('readOne.workspace');
 

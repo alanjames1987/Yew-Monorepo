@@ -42,7 +42,7 @@ import { MongoErrorFilter } from '../../src/database/mongoose-error';
 // import { AgentEntity } from '../../src/v1/agent/entities/agent.entity';
 // import { ConversationEntity } from '../../src/v1/conversation/entities/conversation.entity';
 // import { ConversationMessageEntity } from '../../src/v1/conversation-message/entities/conversation-message.entity';
-// import { SessionEntity } from '../../src/v1/session/entities/session.entity';
+import { SessionEntity } from '../../src/v1/session/entities/session.entity';
 import { UserEntity } from '../../src/v1/user/entities/user.entity';
 // import { UserIntegrationGmailEntity } from '../../src/v1/user-integration-gmail/entities/user-integration-gmail.entity';
 // import { UserIntegrationGoogleCalendarEntity } from '../../src/v1/user-integration-google-calendar/entities/user-integration-google-calendar.entity';
@@ -89,9 +89,9 @@ export class App {
     //   getModelToken(ConversationMessageEntity.name),
     // );
 
-    // MODELS.session = app.get<Model<SessionEntity>>(
-    //   getModelToken(SessionEntity.name),
-    // );
+    MODELS.session = app.get<Model<SessionEntity>>(
+      getModelToken(SessionEntity.name),
+    );
 
     // MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
 

@@ -51,7 +51,7 @@ describe('UserController (e2e)', () => {
       await MODELS.user.deleteMany({});
     });
 
-    it('(success)', async () => {
+    it('(success) valid values', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user')
         .send({
@@ -64,7 +64,7 @@ describe('UserController (e2e)', () => {
       expect(response.body.requestId).toBeDefined();
       expect(response.body.timestamp).toBeDefined();
 
-      // body values
+      // api unique values
 
       expect(response.body.operation).toEqual('createOne.user');
 
@@ -89,7 +89,7 @@ describe('UserController (e2e)', () => {
         })
         .expect(400);
 
-      // body values
+      // api unique values
 
       expect(response.body.message).toStrictEqual(['email must be an email']);
     });
@@ -104,7 +104,7 @@ describe('UserController (e2e)', () => {
         })
         .expect(400);
 
-      // body values
+      // api unique values
 
       expect(response.body.message).toStrictEqual([
         'password must be longer than or equal to 8 characters',
@@ -124,7 +124,7 @@ describe('UserController (e2e)', () => {
         })
         .expect(409);
 
-      // body values
+      // api unique values
 
       expect(response.body.status).toBe(400); // TODO: change this to 409
 

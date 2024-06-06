@@ -16,6 +16,9 @@ describe('UserController (e2e)', () => {
     const options = await App.init();
     app = options.app;
     MODELS = options.MODELS;
+
+    // clean up from any previous tests
+    await MODELS.user.deleteMany({});
   });
 
   afterAll(async () => {
@@ -42,7 +45,7 @@ describe('UserController (e2e)', () => {
       await MODELS.user.deleteMany({});
     });
 
-    it('(success)', async () => {
+    it('(success) valid values', async () => {
       // create a user
       const user = await MODELS.user.create(mockData.user);
 
@@ -55,22 +58,22 @@ describe('UserController (e2e)', () => {
       // supertest interprets an empty body as an empty object
       expect(response.body).toStrictEqual({});
 
-      // check that the user was deleted
-      const userAfterDelete = await MODELS.user.findOneDeleted(user._id);
+      // check that the record was deleted
+      const recordAfterDelete = await MODELS.user.findOneDeleted(user._id);
 
-      expect(userAfterDelete.name).toEqual(mockData.user.name);
-      expect(userAfterDelete.email).toEqual(mockData.user.email);
+      expect(recordAfterDelete.name).toEqual(mockData.user.name);
+      expect(recordAfterDelete.email).toEqual(mockData.user.email);
 
       // this should be defined because it came from the database
-      expect(userAfterDelete.password).toBeDefined;
+      expect(recordAfterDelete.password).toBeDefined;
 
-      expect(userAfterDelete.lastActiveAt).toBe(null);
+      expect(recordAfterDelete.lastActiveAt).toBe(null);
 
-      expect(userAfterDelete.createdAt).toBeDefined();
-      expect(userAfterDelete.updatedAt).toBeDefined();
+      expect(recordAfterDelete.createdAt).toBeDefined();
+      expect(recordAfterDelete.updatedAt).toBeDefined();
 
-      expect(userAfterDelete.deleted).toBe(true);
-      expect(userAfterDelete.deletedAt).toBeDefined();
+      expect(recordAfterDelete.deleted).toBe(true);
+      expect(recordAfterDelete.deletedAt).toBeDefined();
     });
   });
 });

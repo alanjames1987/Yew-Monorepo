@@ -1,5 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
+import { FilterQuery } from 'mongoose';
+
 import { IsArray, IsOptional, IsMongoId } from 'class-validator';
 
 // system libs
@@ -28,6 +30,20 @@ export class SessionReadManyQueryDTO extends BaseReadManyQueryDTO {
     each: true,
   })
   ninUserIds: string[];
+
+  get filterQuery(): any {
+    const filterQuery: FilterQuery<any> = super.filterQuery;
+
+    if (Array.isArray(this.inUserIds) && this.inUserIds.length > 0) {
+      filterQuery.userId = { $in: this.inUserIds };
+    }
+
+    if (Array.isArray(this.ninUserIds) && this.ninUserIds.length > 0) {
+      filterQuery.userId = { $nin: this.ninUserIds };
+    }
+
+    return filterQuery;
+  }
 }
 
 export class SessionReadManyResponseDTO extends BaseReadManyResponseDTO {

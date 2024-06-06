@@ -20,20 +20,6 @@ import {
 @Schema(
   new BaseSchema({
     collection: 'user',
-    toJSON: {
-      transform: (doc, ret) => {
-        delete ret.password;
-        console.log('toJSON');
-        return ret;
-      },
-    },
-    toObject: {
-      transform: (doc, ret) => {
-        delete ret.password;
-        console.log('toObject');
-        return ret;
-      },
-    },
   }),
 )
 export class UserEntity extends ModelBaseSoftDelete {
