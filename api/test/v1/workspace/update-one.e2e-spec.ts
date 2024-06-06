@@ -1,8 +1,6 @@
-// import { INestApplication } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 
-// import * as request from 'supertest';
-
-// import { uuidv7 } from 'uuidv7';
+import * as request from 'supertest';
 
 // app module
 
@@ -11,63 +9,79 @@
 import { App } from './../../util/app.module';
 
 describe('WorkspaceController (e2e)', () => {
-  // let app: INestApplication;
-  // let MODELS: any = {};
+  let app: INestApplication;
+  let MODELS: any = {};
 
   beforeAll(async () => {
-    // const options = await App.init();
-    // app = options.app;
-    // MODELS = options.MODELS;
+    const options = await App.init();
+    app = options.app;
+    MODELS = options.MODELS;
+
+    // clean up from any previous tests
+    await MODELS.user.deleteMany({});
+    await MODELS.workspace.deleteMany({});
   });
 
   afterAll(async () => {
+    // clean up
+    // this must be done before the app is closed
+    await MODELS.user.deleteMany({});
+    await MODELS.workspace.deleteMany({});
+
     // close the app to close the database connection
     // this will allow the tests to finish
     await App.close();
   });
 
   describe('POST /v1/workspace', () => {
-    // const mockData = {
-    //   workspace: {
-    //     _id: uuidv7(),
-    //     name: 'test',
-    //     email: 'test@test.com',
-    //     password: 'password',
-    //   },
-    // };
-
-    beforeEach(async () => {
-      // clean up
-      // create some workspaces
-    });
+    const mockData = {
+      user: {
+        name: 'test',
+        email: 'test@test.com',
+        password: 'password',
+      },
+      workspace: {
+        name: 'test',
+      },
+      workspaceUpdate: {
+        name: 'test updated',
+      },
+    };
 
     afterEach(async () => {
-      // clean up
+      // clean up between tests
+      await MODELS.user.deleteMany({});
+      await MODELS.workspace.deleteMany({});
     });
 
     it('(PATCH) /v1/workspace/:id', async () => {
-      expect(true).toBeTruthy();
+      // create a user
+      const user = await MODELS.user.create(mockData.user);
 
-      // const response = await request(app.getHttpServer())
-      //   .patch(`/v1/workspace/${mockData.workspace._id}`)
-      //   .send({
-      //     name: mockData.workspace.name,
-      //     email: mockData.workspace.email,
-      //     password: mockData.workspace.password,
-      //   })
-      //   .expect(200);
+      // create a workspace for the user
+      const workspace = await MODELS.workspace.create({
+        userId: user._id,
+        name: mockData.workspace.name,
+      });
 
-      // expect(response.body.requestId).toBeDefined();
-      // expect(response.body.timestamp).toBeDefined();
-      // expect(response.body.operation).toBeDefined();
-      // expect(response.body.result).toBeDefined();
+      const response = await request(app.getHttpServer())
+        .patch(`/v1/workspace/${workspace._id}`)
+        .send({
+          name: mockData.workspaceUpdate.name,
+        })
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
 
       // // api unique values
 
-      // expect(response.body.operation).toEqual('updateOne.workspace');
+      expect(response.body.operation).toEqual('updateOne.workspace');
 
-      // expect(response.body.result.userId).toEqual(mockData.user._id);
-      // expect(response.body.result.name).toEqual(...);
+      expect(response.body.result.name).toBe(mockData.workspaceUpdate.name);
+
+      expect(response.body.result.createdAt).toBeDefined();
+      expect(response.body.result.updatedAt).toBeDefined();
     });
   });
 });

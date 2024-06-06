@@ -52,7 +52,7 @@ import {
 @ApiTags('UserWorkspace')
 @Controller({
   version: '1',
-  path: 'workspace',
+  path: 'user-workspace',
 })
 export class UserWorkspaceController {
   constructor(private readonly workspaceService: UserWorkspaceService) {}

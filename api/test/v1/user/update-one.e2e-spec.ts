@@ -16,6 +16,9 @@ describe('UserController (e2e)', () => {
     const options = await App.init();
     app = options.app;
     MODELS = options.MODELS;
+
+    // clean up from any previous tests
+    await MODELS.user.deleteMany({});
   });
 
   afterAll(async () => {
@@ -29,6 +32,7 @@ describe('UserController (e2e)', () => {
   });
 
   describe('POST /v1/user/:id', () => {
+    // TODO: move this to a central place
     const mockData = {
       user: {
         name: 'test',

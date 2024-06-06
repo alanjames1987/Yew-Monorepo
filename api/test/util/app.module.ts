@@ -49,7 +49,7 @@ import { UserEntity } from '../../src/v1/user/entities/user.entity';
 // import { UserIntegrationRsyncEntity } from '../../src/v1/user-integration-rsync/entities/user-integration-rsync.entity';
 // import { UserIntegrationSFTPEntity } from '../../src/v1/user-integration-sftp/entities/user-integration-sftp.entity';
 // import { UserWorkspaceEntity } from '../../src/v1/user-workspace/entities/user-workspace.entity';
-// import { WorkspaceEntity } from '../../src/v1/workspace/entities/workspace.entity';
+import { WorkspaceEntity } from '../../src/v1/workspace/entities/workspace.entity';
 
 export class App {
   static async init() {
@@ -93,7 +93,7 @@ export class App {
       getModelToken(SessionEntity.name),
     );
 
-    // MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
+    MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
 
     // MODELS.userIntegrationGmail = app.get<Model<UserIntegrationGmailEntity>>(
     //   getModelToken(UserIntegrationGmailEntity.name),
@@ -114,11 +114,9 @@ export class App {
     //   getModelToken(UserWorkspaceEntity.name),
     // );
 
-    // MODELS.workspace = app.get<Model<WorkspaceEntity>>(
-    //   getModelToken(WorkspaceEntity.name),
-    // );
-
-    MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
+    MODELS.workspace = app.get<Model<WorkspaceEntity>>(
+      getModelToken(WorkspaceEntity.name),
+    );
 
     // this is a workaround for a bug in mongodb-memory-server
     // https://github.com/nodkz/mongodb-memory-server/issues/102
