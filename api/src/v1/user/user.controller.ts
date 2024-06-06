@@ -85,18 +85,14 @@ export class UserController {
     @Query() query: UserReadManyQueryDTO,
     @Req() req: BaseRequest,
   ): Promise<UserReadManyResponseDTO | any> {
-    const { current, total, items, results } = await this.userService.readMany({
+    const { total, results } = await this.userService.readMany({
       user: req.user,
       dto: query,
     });
 
     return new UserReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

@@ -78,18 +78,14 @@ export class SessionController {
     @Query() query: SessionReadManyQueryDTO,
     @Req() req: BaseRequest,
   ): Promise<SessionReadManyResponseDTO | any> {
-    const { current, total, items, results } = await this.userService.readMany({
+    const { total, results } = await this.userService.readMany({
       user: req.user,
       dto: query,
     });
 
     return new SessionReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

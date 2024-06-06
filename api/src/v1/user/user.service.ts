@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import { InjectModel } from '@nestjs/mongoose';
+
 import { Model } from 'mongoose';
 
 // system libs
@@ -25,10 +27,10 @@ import { UserReadManyQueryDTO } from './dto/read-many.dto';
 // schemas
 
 import { UserEntity } from './entities/user.entity';
-import { InjectModel } from '@nestjs/mongoose';
 
 // service values
 // these classes are for type hinting when passing in values to service functions
+// and for filter queries and sort queries
 
 export class ServiceValuesUserCreateOne extends ServiceValuesCreateOne {
   dto: UserCreateOneBodyDTO;
@@ -54,25 +56,30 @@ export class UserService {
   ) {}
 
   createOne(values: ServiceValuesUserCreateOne) {
-    Logger.log(values);
     const user = new this.userModel(values.dto);
+
+    // TODO add error handling
+
     return user.save();
-    // return 'This action adds a new user record';
   }
 
-  readMany(values: ServiceValuesUserReadMany) {
-    Logger.log(values);
+  async readMany(values: ServiceValuesUserReadMany) {
+    const total = await this.userModel.countDocuments(values.dto.filterQuery);
+
+    const results = await this.userModel
+      .find(values.dto.filterQuery)
+      .sort(values.dto.sortQuery)
+      .skip(values.dto.skip)
+      .limit(values.dto.limit);
+
     return {
-      current: 1,
-      total: 10,
-      items: 10,
-      results: [],
+      total: total,
+      results: results,
     };
   }
 
   readOne(values: ServiceValuesUserReadOne) {
-    Logger.log(values);
-    return `This action returns a #${values._id} user record`;
+    return this.userModel.findById(values._id);
   }
 
   updateOne(values: ServiceValuesUserUpdateOne) {

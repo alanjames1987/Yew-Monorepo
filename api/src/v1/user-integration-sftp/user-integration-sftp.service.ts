@@ -42,9 +42,7 @@ export class UserIntegrationSFTPService {
   readMany(values: ServiceValuesUserIntegrationSFTPReadMany) {
     Logger.log(values);
     return {
-      current: 1,
       total: 10,
-      items: 10,
       results: [],
     };
   }

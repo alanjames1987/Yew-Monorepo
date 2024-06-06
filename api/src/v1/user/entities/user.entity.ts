@@ -6,6 +6,8 @@ import * as mongooseDelete from 'mongoose-delete';
 
 import { isEmail } from 'class-validator';
 
+import * as argon2 from 'argon2';
+
 // system libs
 
 import {
@@ -18,6 +20,20 @@ import {
 @Schema(
   new BaseSchema({
     collection: 'user',
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        console.log('toJSON');
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        console.log('toObject');
+        return ret;
+      },
+    },
   }),
 )
 export class UserEntity extends ModelBaseSoftDelete {
@@ -28,6 +44,8 @@ export class UserEntity extends ModelBaseSoftDelete {
   })
   public name: string;
 
+  // eventually we want to allow users to have multiple emails
+  // we will create another collection for a user's emails
   @Prop({
     type: String,
     lowercase: true,
@@ -43,11 +61,25 @@ export class UserEntity extends ModelBaseSoftDelete {
   })
   public email: string;
 
-  // TODO: hash this
+  // eventually we would like to keep a short history of the user's passwords
+  // this is in case we want to for users to change their passwords every X days
+  // we will create another collection for a user's passwords
+
+  // we might consider saving hash passwords in a separate collection
+  // this would also allow for better security
   @Prop({
     type: String,
     trim: true,
     required: true,
+    validate: (value: string) => {
+      const minLength = 8;
+      if (value.length < minLength) {
+        return new Error(
+          `password must be longer than or equal to ${minLength} characters`,
+        );
+      }
+      return true;
+    },
   })
   public password: string;
 
@@ -65,6 +97,23 @@ export type UserDocument = HydratedDocument<UserEntity>;
 // schema
 
 export const UserSchema = SchemaFactory.createForClass(UserEntity);
+
+// hooks
+
+UserSchema.pre('save', async function () {
+  const user = this as UserEntity;
+
+  // hash the password
+  // this has to be done in a pre save and not pre validate
+  // this also has to be done outside of a `set` hook on the prop
+
+  // this is because the `validate` hook on the prop checks the raw value of the property
+  // `set` runs before `validate` and would create a password that always passes the validation
+
+  // this needs to be run after a pre validate hook
+  // because we don't want to hash the password if it is not valid
+  user.password = await argon2.hash(user.password);
+});
 
 // indexes
 

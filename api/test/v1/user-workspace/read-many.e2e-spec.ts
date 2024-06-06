@@ -65,11 +65,7 @@ describe('UserWorkspaceController (e2e)', () => {
       //   limit: 10,
       // });
 
-      // expect(response.body.pagination).toEqual({
-      //   currentPage: 1,
-      //   totalPages: 10,
-      //   totalItems: 10,
-      // });
+      // expect(response.body.total).toBe(10)
 
       // expect(response.body.results).toEqual([]);
     });

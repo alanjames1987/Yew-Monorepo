@@ -81,19 +81,14 @@ export class UserIntegrationSFTPController {
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationSFTPReadManyQueryDTO,
   ): Promise<UserIntegrationSFTPReadManyResponseDTO | any> {
-    const { current, total, items, results } =
-      await this.userIntegrationSFTPService.readMany({
-        user: req.user,
-        dto: query,
-      });
+    const { total, results } = await this.userIntegrationSFTPService.readMany({
+      user: req.user,
+      dto: query,
+    });
 
     return new UserIntegrationSFTPReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

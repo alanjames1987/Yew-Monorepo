@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-import { IsString, IsEmail, IsOptional } from 'class-validator';
+import { IsString, IsEmail, IsOptional, MinLength } from 'class-validator';
 
 // system libs
 
@@ -27,9 +27,20 @@ export class UserCreateOneBodyDTO {
     example: 'password',
   })
   @IsString()
+  @MinLength(8)
   password: string;
 }
 
 export class UserCreateOneResponseDTO extends BaseCreateOneResponseDTO {
   operation: string = 'createOne.user';
+
+  constructor(value: any) {
+    super(value);
+
+    if (value.result) {
+      // remove the password from the response
+      this.result = JSON.parse(JSON.stringify(value.result));
+      delete this.result.password;
+    }
+  }
 }

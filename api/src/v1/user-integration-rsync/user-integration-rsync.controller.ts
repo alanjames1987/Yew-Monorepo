@@ -81,19 +81,14 @@ export class UserIntegrationRsyncController {
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationRsyncReadManyQueryDTO,
   ): Promise<UserIntegrationRsyncReadManyResponseDTO | any> {
-    const { current, total, items, results } =
-      await this.userIntegrationRsyncService.readMany({
-        user: req.user,
-        dto: query,
-      });
+    const { total, results } = await this.userIntegrationRsyncService.readMany({
+      user: req.user,
+      dto: query,
+    });
 
     return new UserIntegrationRsyncReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

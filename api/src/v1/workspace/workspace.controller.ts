@@ -85,19 +85,14 @@ export class WorkspaceController {
     @Query() query: WorkspaceReadManyQueryDTO,
     @Req() req: BaseRequest,
   ): Promise<WorkspaceReadManyResponseDTO | any> {
-    const { current, total, items, results } =
-      await this.workspaceService.readMany({
-        user: req.user,
-        dto: query,
-      });
+    const { total, results } = await this.workspaceService.readMany({
+      user: req.user,
+      dto: query,
+    });
 
     return new WorkspaceReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }

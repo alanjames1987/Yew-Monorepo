@@ -78,18 +78,14 @@ export class AgentController {
     @Query() query: AgentReadManyQueryDTO,
     @Req() req: BaseRequest,
   ): Promise<AgentReadManyResponseDTO | any> {
-    const { current, total, items, results } = await this.userService.readMany({
+    const { total, results } = await this.userService.readMany({
       user: req.user,
       dto: query,
     });
 
     return new AgentReadManyResponseDTO({
       query: query,
-      pagination: {
-        currentPage: current,
-        totalPages: total,
-        totalItems: items,
-      },
+      total: total,
       results: results,
     });
   }
