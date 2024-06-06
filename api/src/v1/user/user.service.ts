@@ -6,8 +6,6 @@ import { Model } from 'mongoose';
 
 // system libs
 
-import { Logger } from '../../debug/logger';
-
 import {
   ServiceValuesCreateOne,
   ServiceValuesReadMany,
@@ -30,7 +28,6 @@ import { UserEntity } from './entities/user.entity';
 
 // service values
 // these classes are for type hinting when passing in values to service functions
-// and for filter queries and sort queries
 
 export class ServiceValuesUserCreateOne extends ServiceValuesCreateOne {
   dto: UserCreateOneBodyDTO;
@@ -89,6 +86,8 @@ export class UserService {
   async updateOne(values: ServiceValuesUserUpdateOne) {
     const record = await this.userModel.findById(values._id);
 
+    // TODO: determine if user can update record
+
     Object.assign(record, values.dto);
 
     const result = await record.save();
@@ -96,8 +95,11 @@ export class UserService {
     return result;
   }
 
-  deleteOne(values: ServiceValuesUserDeleteOne) {
-    Logger.log(values);
-    return `This action removes a #${values._id} user record`;
+  async deleteOne(values: ServiceValuesUserDeleteOne) {
+    const record = await this.userModel.findById(values._id);
+
+    // TODO: determine if user can delete record
+
+    await record.delete();
   }
 }

@@ -149,15 +149,9 @@ export class UserController {
     @Param('id') _id: string,
     @Req() req: BaseRequest,
   ): Promise<void | any> {
-    const result = await this.userService.deleteOne({
+    await this.userService.deleteOne({
       user: req.user,
       _id: _id,
     });
-
-    if (!result) {
-      throw new NotFoundException(`record with id ${_id} not found`);
-    }
-
-    return '';
   }
 }
