@@ -1,4 +1,4 @@
-import { PartialType } from '@nestjs/mapped-types';
+import { OmitType } from '@nestjs/swagger';
 
 // DTOs
 
@@ -7,7 +7,10 @@ import {
   UserCreateOneResponseDTO,
 } from './create-one.dto';
 
-export class UserUpdateOneBodyDTO extends PartialType(UserCreateOneBodyDTO) {}
+export class UserUpdateOneBodyDTO extends OmitType(UserCreateOneBodyDTO, [
+  'email',
+  'password',
+]) {}
 
 export class UserUpdateOneResponseDTO extends UserCreateOneResponseDTO {
   operation: string = 'updateOne.user';

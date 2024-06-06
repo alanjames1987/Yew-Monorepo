@@ -78,13 +78,22 @@ export class UserService {
     };
   }
 
-  readOne(values: ServiceValuesUserReadOne) {
-    return this.userModel.findById(values._id);
+  async readOne(values: ServiceValuesUserReadOne) {
+    const record = await this.userModel.findById(values._id);
+
+    // TODO: throw error if record is not found
+
+    return record;
   }
 
-  updateOne(values: ServiceValuesUserUpdateOne) {
-    Logger.log(values);
-    return `This action updates a #${values._id} user record`;
+  async updateOne(values: ServiceValuesUserUpdateOne) {
+    const record = await this.userModel.findById(values._id);
+
+    Object.assign(record, values.dto);
+
+    const result = await record.save();
+
+    return result;
   }
 
   deleteOne(values: ServiceValuesUserDeleteOne) {
