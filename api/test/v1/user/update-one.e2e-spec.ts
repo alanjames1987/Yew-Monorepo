@@ -2,8 +2,6 @@ import { INestApplication } from '@nestjs/common';
 
 import * as request from 'supertest';
 
-import { uuidv7 } from 'uuidv7';
-
 // app module
 
 // this is a App class made just for testing
@@ -12,15 +10,19 @@ import { App } from './../../util/app.module';
 
 describe('UserController (e2e)', () => {
   let app: INestApplication;
-  // let MODELS: any = {};
+  let MODELS: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    // MODELS = options.MODELS;
+    MODELS = options.MODELS;
   });
 
   afterAll(async () => {
+    // clean up
+    // this must be done before the app is closed
+    await MODELS.user.deleteMany({});
+
     // close the app to close the database connection
     // this will allow the tests to finish
     await App.close();
@@ -29,29 +31,32 @@ describe('UserController (e2e)', () => {
   describe('POST /v1/user', () => {
     const mockData = {
       user: {
-        _id: uuidv7(),
         name: 'test',
         email: 'test@test.com',
         password: 'password',
       },
+      userUpdate: {
+        name: 'test updated',
+        email: 'test-updated@test.com',
+        password: 'password-updated',
+      },
     };
 
-    beforeEach(async () => {
-      // clean up
-      // create some users
-    });
-
     afterEach(async () => {
-      // clean up
+      // clean up between tests
+      await MODELS.user.deleteMany({});
     });
 
-    it('(PATCH) /v1/user/:id', async () => {
+    it('(success)', async () => {
+      // create a user
+      const user = await MODELS.user.create(mockData.user);
+
       const response = await request(app.getHttpServer())
-        .patch(`/v1/user/${mockData.user._id}`)
+        .patch(`/v1/user/${user._id}`)
         .send({
-          name: mockData.user.name,
-          email: mockData.user.email,
-          password: mockData.user.password,
+          name: mockData.userUpdate.name,
+          email: mockData.userUpdate.email,
+          password: mockData.userUpdate.password,
         })
         .expect(200);
 
@@ -64,9 +69,15 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.operation).toEqual('updateOne.user');
 
-      // expect(response.body.result.name).toEqual(mockData.user.name);
-      // expect(response.body.result.email).toEqual(mockData.user.email);
-      // expect(response.body.result.password).toBeUndefined();
+      expect(response.body.result.name).toEqual(mockData.userUpdate.name);
+      expect(response.body.result.email).toEqual(mockData.user.email);
+
+      expect(response.body.result.password).toBeUndefined();
+
+      expect(response.body.result.lastActiveAt).toBe(null);
+
+      expect(response.body.result.createdAt).toBeDefined();
+      expect(response.body.result.updatedAt).toBeDefined();
     });
   });
 });
