@@ -1,5 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
+import { FilterQuery } from 'mongoose';
+
+import { IsArray, IsEmail, IsOptional } from 'class-validator';
+
 // system libs
 
 import { BaseReadManyQueryDTO } from '../../../dto/requests';
@@ -15,13 +19,33 @@ export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
     description: 'emails to include in the filtered results.',
     example: ['test@test.com'],
   })
-  inEmails: string[];
+  @IsOptional()
+  @IsArray()
+  @IsEmail({}, { each: true })
+  inEmails?: string[];
 
   @ApiPropertyOptional({
     description: 'emails to exclude from the filtered results.',
     example: ['test@test.com'],
   })
-  ninEmails: string[];
+  @IsOptional()
+  @IsArray()
+  @IsEmail({}, { each: true })
+  ninEmails?: string[];
+
+  get filterQuery(): any {
+    const filterQuery: FilterQuery<any> = super.filterQuery;
+
+    if (Array.isArray(this.inEmails) && this.inEmails.length > 0) {
+      filterQuery.email = { $in: this.inEmails };
+    }
+
+    if (Array.isArray(this.ninEmails) && this.ninEmails.length > 0) {
+      filterQuery.email = { $nin: this.ninEmails };
+    }
+
+    return filterQuery;
+  }
 }
 
 export class UserReadManyResponseDTO extends BaseReadManyResponseDTO {

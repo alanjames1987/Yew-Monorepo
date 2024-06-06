@@ -2,6 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 
 import { IsString, IsEmail } from 'class-validator';
 
+import { Transform } from 'class-transformer';
+
 // system libs
 
 import { BaseCreateOneResponseDTO } from '../../../dto/responses';
@@ -12,6 +14,7 @@ export class SessionCreateOneBodyDTO {
     example: 'test@test.com',
   })
   @IsEmail()
+  @Transform((prop) => prop.value.trim().toLowerCase())
   email: string;
 
   @ApiProperty({

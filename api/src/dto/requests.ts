@@ -40,7 +40,7 @@ export class BaseReadManyQueryDTO {
   @IsMongoId({
     each: true,
   })
-  inIds: string[];
+  public inIds?: string[];
 
   @ApiPropertyOptional({
     description: 'ids to exclude from the filtered results.',
@@ -50,7 +50,7 @@ export class BaseReadManyQueryDTO {
   @IsMongoId({
     each: true,
   })
-  ninIds: string[];
+  public ninIds?: string[];
 
   @ApiPropertyOptional({
     description: 'The amount of records to skip.',
@@ -62,7 +62,7 @@ export class BaseReadManyQueryDTO {
   @IsNumber()
   @Min(0)
   @Type(() => Number)
-  public skip = 0;
+  public skip? = 0;
 
   @ApiPropertyOptional({
     description: 'The amount of records to return.',
@@ -76,13 +76,13 @@ export class BaseReadManyQueryDTO {
   @Min(1)
   @Max(100)
   @Type(() => Number)
-  public limit = 10;
+  public limit? = 10;
 
   @ApiPropertyOptional({
     description: 'The property to sort the records on.',
   })
   @IsOptional()
-  public sortKey: string;
+  public sortKey?: string;
 
   @ApiPropertyOptional({
     description: 'The direction of sorting the results.',
@@ -91,7 +91,7 @@ export class BaseReadManyQueryDTO {
   @IsOptional()
   @ToSort()
   @IsIn(SORT_VALUE_OPTIONS)
-  public sortValue: string;
+  public sortValue?: string;
 
   @ApiPropertyOptional({
     description: 'Earliest date in the createdAt date filter range.',
@@ -99,7 +99,7 @@ export class BaseReadManyQueryDTO {
   @IsOptional()
   @IsDate()
   @ToDate()
-  public createdAtFrom: Date;
+  public createdAtFrom?: Date;
 
   @ApiPropertyOptional({
     description: 'Latest date in the createdAt date filter range.',
@@ -107,7 +107,7 @@ export class BaseReadManyQueryDTO {
   @IsOptional()
   @IsDate()
   @ToDate()
-  public createdAtTo: Date;
+  public createdAtTo?: Date;
 
   @ApiPropertyOptional({
     description: 'Earliest date in the updatedAt date filter range.',
@@ -115,7 +115,7 @@ export class BaseReadManyQueryDTO {
   @IsOptional()
   @IsDate()
   @ToDate()
-  public updatedAtFrom: Date;
+  public updatedAtFrom?: Date;
 
   @ApiPropertyOptional({
     description: 'Latest date in the updatedAt date filter range.',
@@ -123,7 +123,7 @@ export class BaseReadManyQueryDTO {
   @IsOptional()
   @IsDate()
   @ToDate()
-  public updatedAtTo: Date;
+  public updatedAtTo?: Date;
 
   public get filterQuery(): any {
     const filterQuery: FilterQuery<any> = {};

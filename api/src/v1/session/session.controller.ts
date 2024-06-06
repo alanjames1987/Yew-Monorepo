@@ -55,10 +55,8 @@ export class SessionController {
   @ApiCreatedResponse({ type: SessionCreateOneResponseDTO })
   async createOne(
     @Body() body: SessionCreateOneBodyDTO,
-    @Req() req: BaseRequest,
   ): Promise<SessionCreateOneResponseDTO | any> {
     const result = await this.userService.createOne({
-      user: req.user,
       dto: body,
     });
 
@@ -118,13 +116,9 @@ export class SessionController {
     @Param('id') _id: string,
     @Req() req: BaseRequest,
   ): Promise<void | any> {
-    const result = await this.userService.deleteOne({
+    await this.userService.deleteOne({
       user: req.user,
       _id: _id,
     });
-
-    if (!result) {
-      throw new NotFoundException(`record with id ${_id} not found`);
-    }
   }
 }

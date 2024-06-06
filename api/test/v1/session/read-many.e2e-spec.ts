@@ -1,0 +1,181 @@
+import { INestApplication } from '@nestjs/common';
+
+import * as request from 'supertest';
+
+// app module
+
+// this is a App class made just for testing
+// it should mimic the real app module
+import { App } from './../../util/app.module';
+
+describe('SessionController (e2e)', () => {
+  let app: INestApplication;
+  let MODELS: any = {};
+
+  beforeAll(async () => {
+    const options = await App.init();
+    app = options.app;
+    MODELS = options.MODELS;
+
+    // clean up from any previous tests
+    await MODELS.user.deleteMany({});
+    await MODELS.session.deleteMany({});
+  });
+
+  afterAll(async () => {
+    // clean up
+    // this must be done before the app is closed
+    await MODELS.user.deleteMany({});
+    await MODELS.session.deleteMany({});
+
+    // close the app to close the database connection
+    // this will allow the tests to finish
+    await App.close();
+  });
+
+  describe('GET /v1/session', () => {
+    // TODO: move this to a central place
+    const mockData = {
+      user: {
+        name: 'test',
+        email: 'test@test.com',
+        password: 'password',
+      },
+      user2: {
+        name: 'test2',
+        email: 'test2@test.com',
+        password: 'password',
+      },
+    };
+
+    afterEach(async () => {
+      // clean up between tests
+      await MODELS.user.deleteMany({});
+      await MODELS.session.deleteMany({});
+    });
+
+    it('(success) no filters', async () => {
+      // create some users
+      const user = await MODELS.user.create(mockData.user);
+      await MODELS.user.create(mockData.user2);
+
+      // create a session for the user
+      await MODELS.session.create({
+        userId: user._id,
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/session')
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+
+      // api unique values
+
+      expect(response.body.operation).toBe('readMany.session');
+
+      expect(response.body.query).toEqual({
+        skip: 0,
+        limit: 10,
+      });
+
+      expect(response.body.total).toBe(1);
+
+      // record 0
+
+      expect(response.body.results[0].userId).toBe(user._id.toString());
+
+      expect(response.body.results[0].createdAt).toBeDefined();
+      expect(response.body.results[0].updatedAt).toBeDefined();
+    });
+
+    it('(success) filter by inUserIds', async () => {
+      // create some users
+      const user = await MODELS.user.create(mockData.user);
+      const user2 = await MODELS.user.create(mockData.user2);
+
+      // create a session for the user
+      await MODELS.session.create({
+        userId: user._id,
+      });
+
+      await MODELS.session.create({
+        userId: user2._id,
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/session')
+        .query({
+          'inUserIds[]': user._id,
+        })
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+
+      // api unique values
+
+      expect(response.body.operation).toBe('readMany.session');
+
+      expect(response.body.query).toEqual({
+        skip: 0,
+        limit: 10,
+        inUserIds: [user._id],
+      });
+
+      expect(response.body.total).toBe(1);
+
+      // record 0
+
+      expect(response.body.results[0].userId).toBe(user._id.toString());
+
+      expect(response.body.results[0].createdAt).toBeDefined();
+      expect(response.body.results[0].updatedAt).toBeDefined();
+    });
+
+    it('(success) filter by ninUserIds', async () => {
+      // create some users
+      const user = await MODELS.user.create(mockData.user);
+      const user2 = await MODELS.user.create(mockData.user2);
+
+      // create a session for the user
+      await MODELS.session.create({
+        userId: user._id,
+      });
+
+      await MODELS.session.create({
+        userId: user2._id,
+      });
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/session')
+        .query({
+          'ninUserIds[]': user._id,
+        })
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+
+      // api unique values
+
+      expect(response.body.operation).toBe('readMany.session');
+
+      expect(response.body.query).toEqual({
+        skip: 0,
+        limit: 10,
+        ninUserIds: [user2._id],
+      });
+
+      expect(response.body.total).toBe(1);
+
+      // record 0
+
+      expect(response.body.results[0].userId).toBe(user._id.toString());
+
+      expect(response.body.results[0].createdAt).toBeDefined();
+      expect(response.body.results[0].updatedAt).toBeDefined();
+    });
+  });
+});

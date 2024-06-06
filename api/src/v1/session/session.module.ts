@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 
 import { MongooseModule } from '@nestjs/mongoose';
 
+// modules
+
+import { UserModule } from '../user/user.module';
+
 // controllers
 
 import { SessionController } from './session.controller';
@@ -22,6 +26,7 @@ import { SessionService } from './session.service';
         schema: SessionSchema,
       },
     ]),
+    UserModule,
   ],
   controllers: [SessionController],
   providers: [SessionService],

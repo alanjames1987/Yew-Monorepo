@@ -61,6 +61,8 @@ export class UserService {
   }
 
   async readMany(values: ServiceValuesUserReadMany) {
+    // TODO: add security
+
     const total = await this.userModel.countDocuments(values.dto.filterQuery);
 
     const results = await this.userModel
@@ -78,6 +80,8 @@ export class UserService {
   async readOne(values: ServiceValuesUserReadOne) {
     const record = await this.userModel.findById(values._id);
 
+    // TODO: add security
+
     // TODO: throw error if record is not found
 
     return record;
@@ -86,6 +90,7 @@ export class UserService {
   async updateOne(values: ServiceValuesUserUpdateOne) {
     const record = await this.userModel.findById(values._id);
 
+    // TODO: add security
     // TODO: determine if user can update record
 
     Object.assign(record, values.dto);
@@ -98,6 +103,7 @@ export class UserService {
   async deleteOne(values: ServiceValuesUserDeleteOne) {
     const record = await this.userModel.findById(values._id);
 
+    // TODO: add security
     // TODO: determine if user can delete record
 
     await record.delete();
