@@ -23,13 +23,15 @@ import { Model } from 'mongoose';
 
 mongoose.set('autoIndex', process.env.MONGOOSE_AUTO_INDEX === 'TRUE');
 
+// session
+
+import { default as expressSession } from 'express-session';
+import { default as RedisClient } from 'ioredis';
+import RedisStore from 'connect-redis';
+
 // app module
 
 import { AppModule, mongoClose } from './../../src/app.module';
-
-let _app: INestApplication;
-
-const MODELS: any = {};
 
 // configure mongoose error filters
 
@@ -51,6 +53,14 @@ import { UserEntity } from '../../src/v1/user/entities/user.entity';
 // import { UserWorkspaceEntity } from '../../src/v1/user-workspace/entities/user-workspace.entity';
 import { WorkspaceEntity } from '../../src/v1/workspace/entities/workspace.entity';
 
+// variables
+
+let _app: INestApplication;
+
+const MODELS: any = {};
+
+let _redisClient: RedisClient;
+
 export class App {
   static async init() {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -58,6 +68,27 @@ export class App {
     }).compile();
 
     const app = moduleFixture.createNestApplication();
+
+    const redis = new RedisClient({
+      host: process.env.REDIS_URL,
+      port: parseInt(process.env.REDIS_PORT),
+      db: parseInt(process.env.REDIS_DB),
+    });
+  
+    app.use(
+      expressSession({
+        secret: 'secret',
+        resave: false,
+        saveUninitialized: false,
+        store: new RedisStore({
+          client: redis,
+        }),
+        // leaving here for reference
+        // store: new MongoStore({
+        //   mongoUrl: MONGODB_CONNECTION_URL,
+        // }),
+      }),
+    );
 
     app.enableVersioning({
       type: VersioningType.URI,
@@ -127,6 +158,8 @@ export class App {
 
     _app = app;
 
+    _redisClient = redis;
+
     return {
       app: _app,
       MODELS: MODELS,
@@ -138,6 +171,7 @@ export class App {
 
     if (_app) {
       _app.close();
+      _redisClient.quit();
     }
 
     return _app;

@@ -1,10 +1,8 @@
 import {
   Injectable,
-  Inject,
   CanActivate,
   ExecutionContext,
 } from '@nestjs/common';
-import { Observable } from 'rxjs';
 
 // schemas
 
@@ -17,7 +15,11 @@ export class AuthorizationGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
-    if (!request.session.userId) {
+    if (!request.session) {
+      return false;
+    }
+
+    if(!request.session.userId) {
       return false;
     }
 
