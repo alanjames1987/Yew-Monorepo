@@ -75,18 +75,14 @@ export class App {
       db: parseInt(process.env.REDIS_DB),
     });
 
+    // tests don't need to persist data between tests
+    // so we can use the in memory store
+    // we don't want to use a Redis store because that is not what our tests are testing for
     app.use(
       expressSession({
         secret: 'secret',
         resave: false,
         saveUninitialized: false,
-        store: new RedisStore({
-          client: redis,
-        }),
-        // leaving here for reference
-        // store: new MongoStore({
-        //   mongoUrl: MONGODB_CONNECTION_URL,
-        // }),
       }),
     );
 
@@ -170,8 +166,19 @@ export class App {
     mongoClose();
 
     if (_app) {
-      _app.close();
-      _redisClient.quit();
+      try {
+        _app.close();
+      } catch (e) {
+        console.log(e);
+      }
+    }
+
+    if (_redisClient) {
+      try {
+        _redisClient.quit();
+      } catch (e) {
+        console.log(e);
+      }
     }
 
     return _app;

@@ -48,7 +48,6 @@ export class ServiceValuesWorkspaceDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class WorkspaceService {
-
   constructor(
     @InjectModel(WorkspaceEntity.name)
     private readonly workspaceModel: Model<WorkspaceEntity>,

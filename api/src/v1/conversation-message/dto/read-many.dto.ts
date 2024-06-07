@@ -9,6 +9,7 @@ import { BaseReadManyQueryDTO } from '../../../dto/requests';
 import { BaseReadManyResponseDTO } from '../../../dto/responses';
 
 export class ConversationMessageReadManyQueryDTO extends BaseReadManyQueryDTO {
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description:
       'userIds to include in the filtered results. This is the user who created the conversationMessage.',
@@ -20,6 +21,7 @@ export class ConversationMessageReadManyQueryDTO extends BaseReadManyQueryDTO {
   })
   inUserIds: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description:
       'userIds to exclude from the filtered results. This is the user who created the conversationMessage.',
@@ -31,6 +33,7 @@ export class ConversationMessageReadManyQueryDTO extends BaseReadManyQueryDTO {
   })
   ninUserIds: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description:
       'agentIds to include in the filtered results. This is the agent who created the conversationMessage.',
@@ -42,6 +45,7 @@ export class ConversationMessageReadManyQueryDTO extends BaseReadManyQueryDTO {
   })
   inAgentIds: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description:
       'agentIds to exclude from the filtered results. This is the agent who created the conversationMessage.',
@@ -53,6 +57,7 @@ export class ConversationMessageReadManyQueryDTO extends BaseReadManyQueryDTO {
   })
   ninAgentIds: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description:
       'userIds to include in the filtered results. This is the workspace the conversationMessage uses for its RAG context.',
@@ -64,6 +69,7 @@ export class ConversationMessageReadManyQueryDTO extends BaseReadManyQueryDTO {
   })
   inWorkspaceIds: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description:
       'userIds to exclude from the filtered results. This is the workspace the conversationMessage uses for its RAG context.',

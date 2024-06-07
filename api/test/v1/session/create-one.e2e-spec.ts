@@ -54,7 +54,7 @@ describe('SessionController (POST)', () => {
       await MODELS.session.deleteMany({});
     });
 
-    it.skip('(success)', async () => {
+    it('(success)', async () => {
       // create a user
       const user = await MODELS.user.create(mockData.user);
 

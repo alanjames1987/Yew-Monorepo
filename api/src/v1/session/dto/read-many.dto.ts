@@ -11,6 +11,7 @@ import { BaseReadManyQueryDTO } from '../../../dto/requests';
 import { BaseReadManyResponseDTO } from '../../../dto/responses';
 
 export class SessionReadManyQueryDTO extends BaseReadManyQueryDTO {
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description: 'userIds to include in the filtered results.',
   })
@@ -21,6 +22,7 @@ export class SessionReadManyQueryDTO extends BaseReadManyQueryDTO {
   })
   inUserIds: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description: 'userIds to exclude from the filtered results.',
   })

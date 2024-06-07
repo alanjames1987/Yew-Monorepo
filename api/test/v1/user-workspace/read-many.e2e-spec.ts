@@ -43,7 +43,7 @@ describe('UserWorkspaceController (e2e)', () => {
       // clean up
     });
 
-    it('(GET) /v1/user-workspace', async () => {
+    it.skip('(GET) /v1/user-workspace', async () => {
       expect(true).toBeTruthy();
       // const response = await request(app.getHttpServer())
       //   .get('/v1/user-workspace')

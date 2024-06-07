@@ -9,6 +9,7 @@ import {
   Req,
   HttpCode,
   NotFoundException,
+  UseGuards,
 } from '@nestjs/common';
 
 import {
@@ -21,6 +22,8 @@ import {
 } from '@nestjs/swagger';
 
 // system libs
+
+import { AuthorizationGuard } from '../../auth/authorization.guard';
 
 import { BaseRequest } from '../../dto/requests';
 
@@ -48,7 +51,7 @@ import {
   path: 'session',
 })
 export class SessionController {
-  constructor(private readonly userService: SessionService) {}
+  constructor(private readonly sessionService: SessionService) {}
 
   @Post()
   @ApiBody({ type: SessionCreateOneBodyDTO })
@@ -57,7 +60,7 @@ export class SessionController {
     @Body() body: SessionCreateOneBodyDTO,
     @Req() req: any,
   ): Promise<SessionCreateOneResponseDTO | any> {
-    const result = await this.userService.createOne({
+    const result = await this.sessionService.createOne({
       dto: body,
       sessionId: req.sessionID,
     });
@@ -67,7 +70,7 @@ export class SessionController {
     }
 
     // set the userId in the session
-    req.session.userId = result.userId;
+    req.session.userId = result.userId.toString();
 
     return new SessionCreateOneResponseDTO({
       result: result,
@@ -75,13 +78,14 @@ export class SessionController {
   }
 
   @Get()
+  @UseGuards(AuthorizationGuard)
   @ApiQuery({ type: SessionReadManyQueryDTO })
   @ApiOkResponse({ type: SessionReadManyResponseDTO })
   async readMany(
     @Query() query: SessionReadManyQueryDTO,
     @Req() req: BaseRequest,
   ): Promise<SessionReadManyResponseDTO | any> {
-    const { total, results } = await this.userService.readMany({
+    const { total, results } = await this.sessionService.readMany({
       user: req.user,
       dto: query,
     });
@@ -94,13 +98,14 @@ export class SessionController {
   }
 
   @Get(':id')
+  @UseGuards(AuthorizationGuard)
   @ApiParam({ name: 'id', type: String })
   @ApiOkResponse({ type: SessionReadOneResponseDTO })
   async readOne(
     @Param('id') _id: string,
     @Req() req: BaseRequest,
   ): Promise<SessionReadOneResponseDTO | any> {
-    const result = await this.userService.readOne({
+    const result = await this.sessionService.readOne({
       user: req.user,
       _id: _id,
     });
@@ -115,13 +120,14 @@ export class SessionController {
   }
 
   @Delete(':id')
+  @UseGuards(AuthorizationGuard)
   @ApiParam({ name: 'id', type: String })
   @HttpCode(204)
   async deleteOne(
     @Param('id') _id: string,
     @Req() req: BaseRequest,
   ): Promise<void | any> {
-    await this.userService.deleteOne({
+    await this.sessionService.deleteOne({
       user: req.user,
       _id: _id,
     });

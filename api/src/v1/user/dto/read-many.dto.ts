@@ -15,6 +15,7 @@ import { BaseReadManyResponseDTO } from '../../../dto/responses';
 import { UserEntity } from '../entities/user.entity';
 
 export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description: 'emails to include in the filtered results.',
     example: ['test@test.com'],
@@ -24,6 +25,7 @@ export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsEmail({}, { each: true })
   inEmails?: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description: 'emails to exclude from the filtered results.',
     example: ['test@test.com'],

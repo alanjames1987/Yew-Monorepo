@@ -35,9 +35,8 @@ describe('WorkspaceController (e2e)', () => {
 
   describe('POST /v1/workspace', () => {
     // TODO: move this to a central place
-    let mockData = {
+    const mockData = {
       user: {
-        _id: null,
         name: 'test',
         email: 'test@test.com',
         password: 'password',
@@ -47,12 +46,14 @@ describe('WorkspaceController (e2e)', () => {
       },
     };
 
-    let cookies = '';
+    let user;
+    let cookie;
 
     beforeEach(async () => {
       // create a user
-      const record = await new MODELS.user(mockData.user)
-      console.log(record);
+      user = await MODELS.user.create(mockData.user);
+
+      await request(app.getHttpServer()).get(`/v1/user/${user._id}`);
 
       // create a session
       const sess = await request(app.getHttpServer()).post('/v1/session').send({
@@ -60,7 +61,7 @@ describe('WorkspaceController (e2e)', () => {
         password: mockData.user.password,
       });
 
-      cookies = sess.headers['set-cookie'];
+      cookie = sess.headers['set-cookie'];
     });
 
     afterEach(async () => {
@@ -70,12 +71,9 @@ describe('WorkspaceController (e2e)', () => {
     });
 
     it('(success) valid values', async () => {
-
-      console.log(mockData.user._id);
-
       const response = await request(app.getHttpServer())
         .post('/v1/workspace')
-        .set('Cookie', cookies)
+        .set('Cookie', cookie)
         .send({
           name: mockData.workspace.name,
         })
@@ -89,7 +87,7 @@ describe('WorkspaceController (e2e)', () => {
 
       expect(response.body.result.name).toBe(mockData.workspace.name);
 
-      expect(response.body.result.userId).toEqual(mockData.user._id);
+      expect(response.body.result.userId).toBe(user._id.toString());
 
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();
