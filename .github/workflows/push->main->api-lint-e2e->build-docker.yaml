@@ -1,0 +1,74 @@
+# this workflow will run the e2e tests on every push to any branch
+
+name: Push -> Main -> API - Lint + E2E Tests -> Build Docker
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  api-e2e-tests:
+    name: API Lint + E2E Tests
+
+    runs-on: ubuntu-latest
+
+    steps:
+      # checkout the code
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      # set up Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v2
+        with:
+          node-version: '18.17.1'
+
+      # install dependencies
+      - name: Install dependencies
+        working-directory: ./api
+        run: npm install
+
+      - name: Run linting
+        working-directory: ./api
+        run: npm run lint
+
+      # run tests
+      - name: Run e2e tests
+        working-directory: ./api
+        run: |
+          npm run test:e2e
+        env:
+          MONGO_MEMORY: 'TRUE'
+          REDIS_URL: 'localhost'
+          REDIS_PORT: 6379
+          REDIS_DB: 0
+
+  build-docker:
+    name: Build Docker
+
+    runs-on: ubuntu-latest
+
+    needs: api-e2e-tests
+
+    steps:
+      # checkout the code
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      # set up Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v2
+        with:
+          node-version: '18.17.1'
+
+      # install dependencies
+      - name: Install dependencies
+        working-directory: ./api
+        run: npm install
+
+      # build the docker image
+      - name: Build Docker image
+        working-directory: ./api
+        run: |
+          docker build -t yew-api-image .
