@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
+import { InjectModel } from '@nestjs/mongoose';
+
+import { Model } from 'mongoose';
+
 // system libs
 
 import { Logger } from '../../debug/logger';
@@ -20,8 +24,11 @@ import { WorkspaceUpdateOneBodyDTO } from './dto/update-one.dto';
 
 import { WorkspaceReadManyQueryDTO } from './dto/read-many.dto';
 
+// schemas
+
+import { WorkspaceEntity } from './entities/workspace.entity';
+
 // service values
-// these classes are for type hinting when passing in values to service functions
 
 export class ServiceValuesWorkspaceCreateOne extends ServiceValuesCreateOne {
   dto: WorkspaceCreateOneBodyDTO;
@@ -41,9 +48,20 @@ export class ServiceValuesWorkspaceDeleteOne extends ServiceValuesDeleteOne {}
 
 @Injectable()
 export class WorkspaceService {
+
+  constructor(
+    @InjectModel(WorkspaceEntity.name)
+    private readonly workspaceModel: Model<WorkspaceEntity>,
+  ) {}
+
   createOne(values: ServiceValuesWorkspaceCreateOne) {
-    Logger.log(values);
-    return 'This action adds a new workspace record';
+    const record = new this.workspaceModel(values.dto);
+
+    // TODO: add error handling
+
+    record.userId = values.user._id;
+
+    return record.save();
   }
 
   readMany(values: ServiceValuesWorkspaceReadMany) {

@@ -74,7 +74,7 @@ export class App {
       port: parseInt(process.env.REDIS_PORT),
       db: parseInt(process.env.REDIS_DB),
     });
-  
+
     app.use(
       expressSession({
         secret: 'secret',

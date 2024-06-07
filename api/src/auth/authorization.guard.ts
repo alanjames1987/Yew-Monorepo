@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  CanActivate,
-  ExecutionContext,
-} from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 
 // schemas
 
@@ -19,7 +15,7 @@ export class AuthorizationGuard implements CanActivate {
       return false;
     }
 
-    if(!request.session.userId) {
+    if (!request.session.userId) {
       return false;
     }
 
