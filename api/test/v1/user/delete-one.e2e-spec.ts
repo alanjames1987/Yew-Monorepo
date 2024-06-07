@@ -68,8 +68,6 @@ describe('UserController (e2e)', () => {
       // this should be defined because it came from the database
       expect(recordAfterDelete.password).toBeDefined;
 
-      expect(recordAfterDelete.lastActiveAt).toBe(null);
-
       expect(recordAfterDelete.createdAt).toBeDefined();
       expect(recordAfterDelete.updatedAt).toBeDefined();
 

@@ -41,6 +41,8 @@ import { UserService, ServiceValuesUserReadMany } from '../user/user.service';
 // because this is used to log the user in
 export class ServiceValuesSessionCreateOne {
   dto: SessionCreateOneBodyDTO;
+  // this is the sessionId that express-session creates and uses with Redis to store the session
+  sessionId: string;
 }
 
 export class ServiceValuesSessionReadMany extends ServiceValuesReadMany {
@@ -62,6 +64,16 @@ export class SessionService {
   ) {}
 
   async createOne(values: ServiceValuesSessionCreateOne) {
+    // look for any existing sessions with the same sessionId
+    const existingSession = await this.sessionModel.findOne({
+      sessionId: values.sessionId,
+    });
+
+    // if the session already exists return the existing session
+    if (existingSession) {
+      return existingSession;
+    }
+
     // get a user by their email
     const results = await this.userService.readMany(
       new ServiceValuesUserReadMany({
@@ -100,6 +112,7 @@ export class SessionService {
 
     const session = new this.sessionModel({
       userId: user._id,
+      sessionId: values.sessionId,
     });
 
     return session.save();

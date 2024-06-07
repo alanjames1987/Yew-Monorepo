@@ -81,8 +81,6 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.results[0].password).toBeUndefined();
 
-      expect(response.body.results[0].lastActiveAt).toBe(null);
-
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
 
@@ -92,8 +90,6 @@ describe('UserController (e2e)', () => {
       expect(response.body.results[1].email).toBe(mockData.user2.email);
 
       expect(response.body.results[1].password).toBeUndefined();
-
-      expect(response.body.results[1].lastActiveAt).toBe(null);
 
       expect(response.body.results[1].createdAt).toBeDefined();
       expect(response.body.results[1].updatedAt).toBeDefined();
@@ -133,8 +129,6 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.results[0].password).toBeUndefined();
 
-      expect(response.body.results[0].lastActiveAt).toBe(null);
-
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
     });
@@ -172,8 +166,6 @@ describe('UserController (e2e)', () => {
       expect(response.body.results[0].email).toBe(mockData.user.email);
 
       expect(response.body.results[0].password).toBeUndefined();
-
-      expect(response.body.results[0].lastActiveAt).toBe(null);
 
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();

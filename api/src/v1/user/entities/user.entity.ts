@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
 import { HydratedDocument } from 'mongoose';
 
-import * as mongooseDelete from 'mongoose-delete';
+import { default as mongooseDelete } from 'mongoose-delete';
 
 import { isEmail } from 'class-validator';
 
@@ -47,7 +47,7 @@ export class UserEntity extends ModelBaseSoftDelete {
   })
   public email: string;
 
-  // eventually we would like to keep a short history of the user's passwords
+  // TODO: eventually we would like to keep a short history of the user's passwords
   // this is in case we want to for users to change their passwords every X days
   // we will create another collection for a user's passwords
 
@@ -68,12 +68,6 @@ export class UserEntity extends ModelBaseSoftDelete {
     },
   })
   public password: string;
-
-  @Prop({
-    type: Date,
-    default: null,
-  })
-  public lastActiveAt: Date;
 }
 
 // document
@@ -114,8 +108,6 @@ UserSchema.index(
     // },
   },
 );
-
-UserSchema.index({ lastActiveAt: 1 });
 
 // plugins
 

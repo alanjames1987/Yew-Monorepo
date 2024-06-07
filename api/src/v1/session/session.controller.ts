@@ -55,14 +55,19 @@ export class SessionController {
   @ApiCreatedResponse({ type: SessionCreateOneResponseDTO })
   async createOne(
     @Body() body: SessionCreateOneBodyDTO,
+    @Req() req: any,
   ): Promise<SessionCreateOneResponseDTO | any> {
     const result = await this.userService.createOne({
       dto: body,
+      sessionId: req.sessionID,
     });
 
     if (!result) {
       // TODO: throw error
     }
+
+    // set the userId in the session
+    req.session.userId = result.userId;
 
     return new SessionCreateOneResponseDTO({
       result: result,

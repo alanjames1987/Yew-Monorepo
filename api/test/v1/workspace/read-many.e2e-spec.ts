@@ -59,7 +59,7 @@ describe('WorkspaceController (e2e)', () => {
       const user = await MODELS.user.create(mockData.user);
 
       // create a workspace for the user
-      const workspace = await MODELS.workspace.create({
+      await MODELS.workspace.create({
         userId: user._id,
         name: mockData.workspace.name,
       });

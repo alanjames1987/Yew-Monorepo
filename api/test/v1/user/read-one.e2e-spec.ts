@@ -67,8 +67,6 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.result.password).toBeUndefined();
 
-      expect(response.body.result.lastActiveAt).toBe(null);
-
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();
     });

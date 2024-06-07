@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
 import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
 
-import * as mongooseDelete from 'mongoose-delete';
+import { default as mongooseDelete } from 'mongoose-delete';
 
 // system libs
 
@@ -25,7 +25,13 @@ export class SessionEntity extends ModelBaseSoftDelete {
   })
   public userId: MongooseSchema.Types.ObjectId;
 
-  // TODO: add a sessionId field of some sort
+  // this is not a foreign key within Mongo
+  // this points to a key in Redis
+  @Prop({
+    type: String,
+    default: '',
+  })
+  public sessionId: string;
 
   // TODO: add other fields like IP address, browser, os, etc.
 }
