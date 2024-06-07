@@ -1,6 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 
 import { MongooseModule } from '@nestjs/mongoose';
+
+// modules
+
+import { AuthorizationModule } from '../../auth/authorization.module';
 
 // controllers
 
@@ -25,6 +29,7 @@ import { UserIntegrationGoogleCalendarService } from './user-integration-google-
         schema: UserIntegrationGoogleCalendarSchema,
       },
     ]),
+    forwardRef(() => AuthorizationModule),
   ],
   controllers: [UserIntegrationGoogleCalendarController],
   providers: [UserIntegrationGoogleCalendarService],
