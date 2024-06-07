@@ -24,7 +24,11 @@ export class BaseRequest {
     Object.assign(this, value);
   }
 
-  public user: any;
+  public session: any;
+
+  get user(): any {
+    return this.session.userId;
+  }
 }
 
 export class BaseReadManyQueryDTO {

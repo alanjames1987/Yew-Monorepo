@@ -18,14 +18,50 @@ import { MongooseValidationErrorFilter } from './database/mongoose-error';
 import { MongooseCastErrorFilter } from './database/mongoose-error';
 import { MongoErrorFilter } from './database/mongoose-error';
 
+// configure express session
+
+import { default as expressSession } from 'express-session';
+
+// MongoStore
+// leaving here for reference
+// import { default as MongoStore } from 'connect-mongo';
+// import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
+
+// RedisStore
+
+import { default as RedisClient } from 'ioredis';
+
+import RedisStore from 'connect-redis';
+
 // modules
 
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    // logger: false,
+    logger: false,
   });
+
+  const redis = new RedisClient({
+    host: process.env.REDIS_URL,
+    port: parseInt(process.env.REDIS_PORT),
+    db: parseInt(process.env.REDIS_DB),
+  });
+
+  app.use(
+    expressSession({
+      secret: 'secret',
+      resave: false,
+      saveUninitialized: false,
+      // leaving here for reference
+      // store: new MongoStore({
+      //   mongoUrl: MONGODB_CONNECTION_URL,
+      // }),
+      store: new RedisStore({
+        client: redis,
+      }),
+    }),
+  );
 
   app.disable('x-powered-by');
 

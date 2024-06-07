@@ -4,7 +4,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
 import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
 
-import * as mongooseDelete from 'mongoose-delete';
+import { default as mongooseDelete } from 'mongoose-delete';
 
 // system libs
 
