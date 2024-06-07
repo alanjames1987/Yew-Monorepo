@@ -65,7 +65,7 @@ describe('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toEqual('readMany.user');
+      expect(response.body.operation).toBe('readMany.user');
 
       expect(response.body.query).toEqual({
         skip: 0,
@@ -112,7 +112,7 @@ describe('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toEqual('readMany.user');
+      expect(response.body.operation).toBe('readMany.user');
 
       expect(response.body.query).toEqual({
         skip: 0,
@@ -150,7 +150,7 @@ describe('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toEqual('readMany.user');
+      expect(response.body.operation).toBe('readMany.user');
 
       expect(response.body.query).toEqual({
         skip: 0,

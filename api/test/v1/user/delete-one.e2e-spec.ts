@@ -62,8 +62,8 @@ describe('UserController (e2e)', () => {
       // check that the record was deleted
       const recordAfterDelete = await MODELS.user.findOneDeleted(user._id);
 
-      expect(recordAfterDelete.name).toEqual(mockData.user.name);
-      expect(recordAfterDelete.email).toEqual(mockData.user.email);
+      expect(recordAfterDelete.name).toBe(mockData.user.name);
+      expect(recordAfterDelete.email).toBe(mockData.user.email);
 
       // this should be defined because it came from the database
       expect(recordAfterDelete.password).toBeDefined;

@@ -53,8 +53,6 @@ describe('WorkspaceController (e2e)', () => {
       // create a user
       user = await MODELS.user.create(mockData.user);
 
-      await request(app.getHttpServer()).get(`/v1/user/${user._id}`);
-
       // create a session
       const sess = await request(app.getHttpServer()).post('/v1/session').send({
         email: mockData.user.email,
@@ -83,7 +81,7 @@ describe('WorkspaceController (e2e)', () => {
       expect(response.body.timestamp).toBeDefined();
 
       // // api unique values
-      expect(response.body.operation).toEqual('createOne.workspace');
+      expect(response.body.operation).toBe('createOne.workspace');
 
       expect(response.body.result.name).toBe(mockData.workspace.name);
 
