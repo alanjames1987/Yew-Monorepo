@@ -43,6 +43,3 @@ jobs:
           npm run test:e2e
         env:
           MONGO_MEMORY: 'TRUE'
-          REDIS_URL: 'localhost'
-          REDIS_PORT: 6379
-          REDIS_DB: 0

@@ -26,8 +26,6 @@ mongoose.set('autoIndex', process.env.MONGOOSE_AUTO_INDEX === 'TRUE');
 // session
 
 import { default as expressSession } from 'express-session';
-import { default as RedisClient } from 'ioredis';
-import RedisStore from 'connect-redis';
 
 // app module
 
@@ -59,8 +57,6 @@ let _app: INestApplication;
 
 const MODELS: any = {};
 
-let _redisClient: RedisClient;
-
 export class App {
   static async init() {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -68,12 +64,6 @@ export class App {
     }).compile();
 
     const app = moduleFixture.createNestApplication();
-
-    const redis = new RedisClient({
-      host: process.env.REDIS_URL,
-      port: parseInt(process.env.REDIS_PORT),
-      db: parseInt(process.env.REDIS_DB),
-    });
 
     // tests don't need to persist data between tests
     // so we can use the in memory store
@@ -154,8 +144,6 @@ export class App {
 
     _app = app;
 
-    _redisClient = redis;
-
     return {
       app: _app,
       MODELS: MODELS,
@@ -168,14 +156,6 @@ export class App {
     if (_app) {
       try {
         _app.close();
-      } catch (e) {
-        console.log(e);
-      }
-    }
-
-    if (_redisClient) {
-      try {
-        _redisClient.quit();
       } catch (e) {
         console.log(e);
       }
