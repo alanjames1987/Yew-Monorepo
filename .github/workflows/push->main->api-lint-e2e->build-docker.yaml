@@ -22,7 +22,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v2
         with:
-          node-version: '18.17.1'
+          node-version: '20.0.0'
 
       # install dependencies
       - name: Install dependencies
@@ -40,12 +40,9 @@ jobs:
           npm run test:e2e
         env:
           MONGO_MEMORY: 'TRUE'
-          REDIS_URL: 'localhost'
-          REDIS_PORT: 6379
-          REDIS_DB: 0
 
   build-docker:
-    name: Build Docker
+    name: Build Docker Image
 
     runs-on: ubuntu-latest
 
@@ -60,15 +57,39 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v2
         with:
-          node-version: '18.17.1'
+          node-version: '20.0.0'
 
       # install dependencies
       - name: Install dependencies
         working-directory: ./api
         run: npm install
 
+      # Configure AWS credentials
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      # Log in to Amazon ECR
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+        with:
+          registries: ${{ steps.login-ecr.outputs.registry }}
+          mask-password: false
+          registry-type: private
+          skip-logout: false
+
       # build the docker image
       - name: Build Docker image
         working-directory: ./api
         run: |
           docker build -t yew-api-image .
+          docker tag yew-api-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:latest
+
+      # push the Docker image to ECR
+      - name: Push Docker image to ECR
+        run: |
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:latest
