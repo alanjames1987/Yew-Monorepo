@@ -15,7 +15,7 @@ COPY src src
 RUN \
 	npm i \
 	&& \
-	npm run build:prod \
+	npm run build \
 	&& \
 	npm prune --production
 
