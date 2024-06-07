@@ -48,24 +48,37 @@ describe('SessionController (e2e)', () => {
       },
     };
 
+    let user;
+    let cookie;
+    let session;
+
+    beforeEach(async () => {
+      // create a user
+      user = await MODELS.user.create(mockData.user);
+
+      await request(app.getHttpServer()).get(`/v1/user/${user._id}`);
+
+      // create a session
+      const sess = await request(app.getHttpServer()).post('/v1/session').send({
+        email: mockData.user.email,
+        password: mockData.user.password,
+      });
+
+      cookie = sess.headers['set-cookie'];
+
+      session = sess.body.result;
+    });
+
     afterEach(async () => {
       // clean up between tests
       await MODELS.user.deleteMany({});
       await MODELS.session.deleteMany({});
     });
 
-    it.skip('(success) no filters', async () => {
-      // create some users
-      const user = await MODELS.user.create(mockData.user);
-      await MODELS.user.create(mockData.user2);
-
-      // create a session for the user
-      await MODELS.session.create({
-        userId: user._id,
-      });
-
+    it('(success) no filters', async () => {
       const response = await request(app.getHttpServer())
         .get('/v1/session')
+        .set('Cookie', cookie)
         .expect(200);
 
       expect(response.body.requestId).toBeDefined();
@@ -90,6 +103,7 @@ describe('SessionController (e2e)', () => {
       expect(response.body.results[0].updatedAt).toBeDefined();
     });
 
+    // TODO: fix this test
     it.skip('(success) filter by inUserIds', async () => {
       // create some users
       const user = await MODELS.user.create(mockData.user);
@@ -106,6 +120,7 @@ describe('SessionController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .get('/v1/session')
+        .set('Cookie', cookie)
         .query({
           'inUserIds[]': user._id.toString(),
         })
@@ -134,6 +149,7 @@ describe('SessionController (e2e)', () => {
       expect(response.body.results[0].updatedAt).toBeDefined();
     });
 
+    // TODO: fix this test
     it.skip('(success) filter by ninUserIds', async () => {
       // create some users
       const user = await MODELS.user.create(mockData.user);
@@ -150,6 +166,7 @@ describe('SessionController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .get('/v1/session')
+        .set('Cookie', cookie)
         .query({
           'ninUserIds[]': user2._id.toString(),
         })

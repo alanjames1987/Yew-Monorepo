@@ -97,7 +97,7 @@ export class SessionService {
 
     const user = results.results[0];
 
-    // validate the password
+    // // validate the password
 
     // TODO: move this to the user service... possibly
     // the session service should not have to know what hashing algorithm is used
@@ -115,7 +115,9 @@ export class SessionService {
       sessionId: values.sessionId,
     });
 
-    return session.save();
+    const record = await session.save();
+
+    return record;
   }
 
   async readMany(values: ServiceValuesSessionReadMany): Promise<any> {

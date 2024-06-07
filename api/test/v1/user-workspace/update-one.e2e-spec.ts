@@ -45,7 +45,7 @@ describe('UserWorkspaceController (e2e)', () => {
       // clean up
     });
 
-    it('(PATCH) /v1/user-workspace/:id', async () => {
+    it.skip('(PATCH) /v1/user-workspace/:id', async () => {
       expect(true).toBeTruthy();
       // const response = await request(app.getHttpServer())
       //   .patch(`/v1/user-workspace/${mockData.user._id}`)

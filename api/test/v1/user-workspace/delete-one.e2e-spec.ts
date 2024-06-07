@@ -45,7 +45,7 @@ describe('UserWorkspaceController (e2e)', () => {
       // clean up
     });
 
-    it('(DELETE) /v1/user-workspace/:id', async () => {
+    it.skip('(DELETE) /v1/user-workspace/:id', async () => {
       expect(true).toBeTruthy();
       // const response = await request(app.getHttpServer())
       //   .delete(`/v1/user-workspace/${mockData.user._id}`)

@@ -36,6 +36,7 @@ export class BaseReadManyQueryDTO {
     Object.assign(this, value);
   }
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description: 'ids to include in the filtered results.',
   })
@@ -46,6 +47,7 @@ export class BaseReadManyQueryDTO {
   })
   public inIds?: string[];
 
+  // TODO: add a maximum size for this array
   @ApiPropertyOptional({
     description: 'ids to exclude from the filtered results.',
   })
