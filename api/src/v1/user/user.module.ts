@@ -1,6 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 
 import { MongooseModule } from '@nestjs/mongoose';
+
+// modules
+
+import { AuthorizationModule } from '../../auth/authorization.module';
 
 // controllers
 
@@ -22,6 +26,7 @@ import { UserService } from './user.service';
         schema: UserSchema,
       },
     ]),
+    forwardRef(() => AuthorizationModule),
   ],
   controllers: [UserController],
   providers: [UserService],

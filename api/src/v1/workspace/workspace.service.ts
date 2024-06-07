@@ -42,7 +42,6 @@ export class ServiceValuesWorkspaceDeleteOne extends ServiceValuesDeleteOne {}
 @Injectable()
 export class WorkspaceService {
   createOne(values: ServiceValuesWorkspaceCreateOne) {
-    Logger.log(values);
     return 'This action adds a new workspace record';
   }
 

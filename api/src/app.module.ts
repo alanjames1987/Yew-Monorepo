@@ -8,6 +8,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 import { HealthCheckController } from './app.controller';
 
+import { AuthorizationModule } from './auth/authorization.module';
+
 import { AgentModule } from './v1/agent/agent.module';
 import { ConversationModule } from './v1/conversation/conversation.module';
 import { ConversationMessageModule } from './v1/conversation-message/conversation-message.module';
@@ -19,6 +21,8 @@ import { UserIntegrationSFTPModule } from './v1/user-integration-sftp/user-integ
 import { UserModule } from './v1/user/user.module';
 import { UserWorkspaceModule } from './v1/user-workspace/user-workspace.module';
 import { WorkspaceModule } from './v1/workspace/workspace.module';
+
+// services
 
 // MongoDB connection
 
@@ -35,8 +39,6 @@ export async function mongoClose(): Promise<any> {
 
 @Module({
   imports: [
-    // MongooseModule.forRoot(MONGODB_CONNECTION_URL),
-
     MongooseModule.forRootAsync({
       useFactory: async () => {
         // MongoDB is running in memory
@@ -55,6 +57,8 @@ export async function mongoClose(): Promise<any> {
         };
       },
     }),
+
+    AuthorizationModule,
 
     AgentModule,
     ConversationModule,

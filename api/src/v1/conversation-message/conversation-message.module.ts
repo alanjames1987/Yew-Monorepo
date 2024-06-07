@@ -1,6 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 
 import { MongooseModule } from '@nestjs/mongoose';
+
+// modules
+
+import { AuthorizationModule } from '../../auth/authorization.module';
 
 // controllers
 
@@ -25,6 +29,7 @@ import { ConversationMessageService } from './conversation-message.service';
         schema: ConversationMessageSchema,
       },
     ]),
+    forwardRef(() => AuthorizationModule),
   ],
   controllers: [ConversationMessageController],
   providers: [ConversationMessageService],

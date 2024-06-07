@@ -24,11 +24,11 @@ export class BaseRequest {
     Object.assign(this, value);
   }
 
+  // this property is attached to the request by express-session
   public session: any;
 
-  get user(): any {
-    return this.session.userId;
-  }
+  // this property is attached to the request by AuthorizationGuard
+  public user: any;
 }
 
 export class BaseReadManyQueryDTO {

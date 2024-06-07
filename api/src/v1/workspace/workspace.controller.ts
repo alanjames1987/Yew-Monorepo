@@ -11,6 +11,7 @@ import {
   HttpCode,
   NotFoundException,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 
 import {
@@ -23,6 +24,8 @@ import {
 } from '@nestjs/swagger';
 
 // system libs
+
+import { AuthorizationGuard } from '../../auth/authorization.guard';
 
 import { BaseRequest } from '../../dto/requests';
 
@@ -54,6 +57,7 @@ import {
   version: '1',
   path: 'workspace',
 })
+@UseGuards(AuthorizationGuard)
 export class WorkspaceController {
   constructor(private readonly workspaceService: WorkspaceService) {}
 
