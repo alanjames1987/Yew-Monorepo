@@ -11,6 +11,15 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    services:
+      redis:
+        image: redis
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       # checkout the code
       - name: Checkout code
@@ -38,3 +47,6 @@ jobs:
           npm run test:e2e
         env:
           MONGO_MEMORY: 'TRUE'
+          REDIS_URL: 'localhost'
+          REDIS_PORT: 6379
+          REDIS_DB: 0
