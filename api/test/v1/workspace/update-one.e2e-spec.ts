@@ -79,6 +79,7 @@ describe('WorkspaceController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .patch(`/v1/workspace/${workspace._id}`)
+        .set('Cookie', cookie)
         .send({
           name: mockData.workspaceUpdate.name,
         })

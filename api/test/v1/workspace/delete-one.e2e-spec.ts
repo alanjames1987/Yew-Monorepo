@@ -76,6 +76,7 @@ describe('WorkspaceController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .delete(`/v1/workspace/${workspace._id}`)
+        .set('Cookie', cookie)
         .expect(204);
 
       expect(response.body).toBeDefined();
