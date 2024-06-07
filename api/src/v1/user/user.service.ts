@@ -53,11 +53,11 @@ export class UserService {
   ) {}
 
   createOne(values: ServiceValuesUserCreateOne) {
-    const user = new this.userModel(values.dto);
+    const record = new this.userModel(values.dto);
 
-    // TODO add error handling
+    // TODO: add error handling
 
-    return user.save();
+    return record.save();
   }
 
   async readMany(values: ServiceValuesUserReadMany) {
