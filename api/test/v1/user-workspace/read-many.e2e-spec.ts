@@ -58,7 +58,7 @@ describe('UserWorkspaceController (e2e)', () => {
 
       // // api unique values
 
-      // expect(response.body.operation).toEqual('readMany.userWorkspace');
+      // expect(response.body.operation).toBe('readMany.userWorkspace');
 
       // expect(response.body.query).toEqual({
       //   skip: 0,

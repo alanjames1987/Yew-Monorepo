@@ -63,26 +63,53 @@ export class WorkspaceService {
     return record.save();
   }
 
-  readMany(values: ServiceValuesWorkspaceReadMany) {
-    Logger.log(values);
+  async readMany(values: ServiceValuesWorkspaceReadMany) {
+    // TODO: add security
+
+    const total = await this.workspaceModel.countDocuments(
+      values.dto.filterQuery,
+    );
+
+    const results = await this.workspaceModel
+      .find(values.dto.filterQuery)
+      .sort(values.dto.sortQuery)
+      .skip(values.dto.skip)
+      .limit(values.dto.limit);
+
     return {
-      total: 10,
-      results: [],
+      total: total,
+      results: results,
     };
   }
 
-  readOne(values: ServiceValuesWorkspaceReadOne) {
-    Logger.log(values);
-    return `This action returns a #${values._id} workspace record`;
+  async readOne(values: ServiceValuesWorkspaceReadOne) {
+    const record = await this.workspaceModel.findById(values._id);
+
+    // TODO: add security
+    // TODO: throw error if record is not found
+
+    return record;
   }
 
-  updateOne(values: ServiceValuesWorkspaceUpdateOne) {
-    Logger.log(values);
-    return `This action updates a #${values._id} workspace record`;
+  async updateOne(values: ServiceValuesWorkspaceUpdateOne) {
+    const record = await this.workspaceModel.findById(values._id);
+
+    // TODO: add security
+    // TODO: determine if user can update record
+
+    Object.assign(record, values.dto);
+
+    const result = await record.save();
+
+    return result;
   }
 
-  deleteOne(values: ServiceValuesWorkspaceDeleteOne) {
-    Logger.log(values);
-    return `This action removes a #${values._id} workspace record`;
+  async deleteOne(values: ServiceValuesWorkspaceDeleteOne) {
+    const record = await this.workspaceModel.findById(values._id);
+
+    // TODO: add security
+    // TODO: determine if user can delete record
+
+    await record.delete();
   }
 }

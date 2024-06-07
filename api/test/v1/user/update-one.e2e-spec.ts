@@ -71,10 +71,10 @@ describe('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toEqual('updateOne.user');
+      expect(response.body.operation).toBe('updateOne.user');
 
-      expect(response.body.result.name).toEqual(mockData.userUpdate.name);
-      expect(response.body.result.email).toEqual(mockData.user.email);
+      expect(response.body.result.name).toBe(mockData.userUpdate.name);
+      expect(response.body.result.email).toBe(mockData.user.email);
 
       expect(response.body.result.password).toBeUndefined();
 

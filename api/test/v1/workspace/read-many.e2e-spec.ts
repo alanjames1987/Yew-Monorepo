@@ -48,16 +48,29 @@ describe('WorkspaceController (e2e)', () => {
       },
     };
 
+    let user;
+    let cookie;
+
+    beforeEach(async () => {
+      // create a user
+      user = await MODELS.user.create(mockData.user);
+
+      // create a session
+      const sess = await request(app.getHttpServer()).post('/v1/session').send({
+        email: mockData.user.email,
+        password: mockData.user.password,
+      });
+
+      cookie = sess.headers['set-cookie'];
+    });
+
     afterEach(async () => {
       // clean up between tests
       await MODELS.user.deleteMany({});
       await MODELS.workspace.deleteMany({});
     });
 
-    it.skip('(success) no filters', async () => {
-      // create a user
-      const user = await MODELS.user.create(mockData.user);
-
+    it('(success) no filters', async () => {
       // create a workspace for the user
       await MODELS.workspace.create({
         userId: user._id,
@@ -66,6 +79,7 @@ describe('WorkspaceController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .get('/v1/workspace')
+        .set('Cookie', cookie)
         .expect(200);
 
       expect(response.body.requestId).toBeDefined();
@@ -73,7 +87,7 @@ describe('WorkspaceController (e2e)', () => {
 
       // // api unique values
 
-      expect(response.body.operation).toEqual('readMany.workspace');
+      expect(response.body.operation).toBe('readMany.workspace');
 
       expect(response.body.query).toEqual({
         skip: 0,
@@ -84,7 +98,7 @@ describe('WorkspaceController (e2e)', () => {
 
       expect(response.body.results[0].name).toBe(mockData.workspace.name);
 
-      expect(response.body.results[0].userId).toEqual(user._id);
+      expect(response.body.results[0].userId).toBe(user._id.toString());
 
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();

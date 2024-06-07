@@ -45,16 +45,29 @@ describe('WorkspaceController (e2e)', () => {
       },
     };
 
+    let user;
+    let cookie;
+
+    beforeEach(async () => {
+      // create a user
+      user = await MODELS.user.create(mockData.user);
+
+      // create a session
+      const sess = await request(app.getHttpServer()).post('/v1/session').send({
+        email: mockData.user.email,
+        password: mockData.user.password,
+      });
+
+      cookie = sess.headers['set-cookie'];
+    });
+
     afterEach(async () => {
       // clean up
       await MODELS.user.deleteMany({});
       await MODELS.workspace.deleteMany({});
     });
 
-    it.skip('(success) valid values', async () => {
-      // create a user
-      const user = await MODELS.user.create(mockData.user);
-
+    it('(success) valid values', async () => {
       // create a workspace for the user
       const workspace = await MODELS.workspace.create({
         userId: user._id,
@@ -75,7 +88,7 @@ describe('WorkspaceController (e2e)', () => {
         workspace._id,
       );
 
-      expect(recordAfterDelete.userId.toString()).toEqual(user._id.toString());
+      expect(recordAfterDelete.userId.toString()).toBe(user._id.toString());
 
       expect(recordAfterDelete.name).toBe(mockData.workspace.name);
 

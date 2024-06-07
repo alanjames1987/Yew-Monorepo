@@ -153,15 +153,9 @@ export class WorkspaceController {
     @Param('id') _id: string,
     @Req() req: BaseRequest,
   ): Promise<void | any> {
-    const result = await this.workspaceService.deleteOne({
+    await this.workspaceService.deleteOne({
       user: req.user,
       _id: _id,
     });
-
-    if (!result) {
-      throw new NotFoundException(`record with id ${_id} not found`);
-    }
-
-    return '';
   }
 }

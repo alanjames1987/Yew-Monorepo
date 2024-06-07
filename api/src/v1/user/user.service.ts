@@ -81,7 +81,6 @@ export class UserService {
     const record = await this.userModel.findById(values._id);
 
     // TODO: add security
-
     // TODO: throw error if record is not found
 
     return record;

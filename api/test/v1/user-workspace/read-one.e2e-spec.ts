@@ -58,7 +58,7 @@ describe('UserController (e2e)', () => {
 
       // // api unique values
 
-      // expect(response.body.operation).toEqual('readOne.userWorkspace');
+      // expect(response.body.operation).toBe('readOne.userWorkspace');
 
       // expect(response.body.result.userId).toEqual(mockData.user._id);
       // expect(response.body.result.name).toEqual(mockData.user.name);
