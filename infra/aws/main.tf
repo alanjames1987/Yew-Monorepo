@@ -11,6 +11,16 @@ provider "aws" {
   region = "us-east-1"
 }
 
+///////// CloudWatch //////////
+
+resource "aws_cloudwatch_log_group" "yew-api-log-group" {
+  name              = "/ecs/yew-api-log-group"
+  retention_in_days = 7  # Adjust the retention period as needed
+  tags = {
+    Name = "yew-api-log-group"
+  }
+}
+
 ///////// Networking //////////
 
 // VPC
@@ -230,6 +240,21 @@ resource "aws_ecs_task_definition" "yew-api-task" {
           hostPort      = 8443  # Mapping the same port
         }
       ]
+      healthCheck = {
+        command     = ["CMD-SHELL", "curl -f http://localhost:8443/healthcheck || exit 1"]
+        interval    = 30   # Interval between health checks (in seconds)
+        timeout     = 5    # Time before health check times out (in seconds)
+        retries     = 3    # Number of retries before considering the container unhealthy
+        startPeriod = 0    # Grace period before starting health checks (in seconds)
+      }
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = "/ecs/yew-api-log-group"  # Log group name
+          awslogs-region        = "us-east-1"  # Region where the logs should be stored
+          awslogs-stream-prefix = "yew-api"    # Stream prefix for logs
+        }
+      }
     }
   ])
 
@@ -262,6 +287,8 @@ resource "aws_ecs_service" "yew-api-service" {
     container_name   = "yew-api-container"
     container_port   = 8443
   }
+
+  force_new_deployment = true
 
   tags = {
     Name = "yew-api-service"
