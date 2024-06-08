@@ -13,11 +13,8 @@ provider "aws" {
 
 ///////// Networking //////////
 
-locals {
-  availability_zones = ["us-east-1a", "us-east-1b"]
-}
-
 // VPC
+// this is the main network for the application
 
 resource "aws_vpc" "yew-vpc" {
   cidr_block = "10.0.0.0/16"
@@ -26,16 +23,69 @@ resource "aws_vpc" "yew-vpc" {
   }
 }
 
-// Subnet
+// Internet Gateway
+// this provides a way to access the internet via the VPC
+// allows inbound and outbound traffic to the internet
 
-resource "aws_subnet" "yew-subnet" {
-  count             = 2
-  vpc_id            = aws_vpc.yew-vpc.id
-  cidr_block        = cidrsubnet(aws_vpc.yew-vpc.cidr_block, 4, count.index)
-  availability_zone = local.availability_zones[count.index]
+resource "aws_internet_gateway" "yew-api-internet-gateway" {
+  vpc_id = aws_vpc.yew-vpc.id
+  tags = {
+    Name = "yew-api-internet-gateway"
+  }
 }
 
-# Security Group
+// Subnets
+// multiple subnets for higher availability and to span multiple AZs
+
+resource "aws_subnet" "yew-subnet-a" {
+  vpc_id            = aws_vpc.yew-vpc.id
+  cidr_block        = "10.0.1.0/24"
+  availability_zone = "us-east-1a"
+  tags = {
+    Name = "yew-subnet-a"
+  }
+}
+
+resource "aws_subnet" "yew-subnet-b" {
+  vpc_id            = aws_vpc.yew-vpc.id
+  cidr_block        = "10.0.2.0/24"
+  availability_zone = "us-east-1b"
+  tags = {
+    Name = "yew-subnet-b"
+  }
+}
+
+// Route Table
+// allows traffic to be routed to specific destinations within the VPC
+
+resource "aws_route_table" "yew-api-route-table" {
+  vpc_id = aws_vpc.yew-vpc.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.yew-api-internet-gateway.id
+  }
+
+  tags = {
+    Name = "yew-api-route-table"
+  }
+}
+
+// Route Table Associations
+// connects the subnets to the route table
+
+resource "aws_route_table_association" "yew-api-route-table-association-a" {
+  subnet_id      = aws_subnet.yew-subnet-a.id
+  route_table_id = aws_route_table.yew-api-route-table.id
+}
+
+resource "aws_route_table_association" "yew-api-route-table-association-b" {
+  subnet_id      = aws_subnet.yew-subnet-b.id
+  route_table_id = aws_route_table.yew-api-route-table.id
+}
+
+// Security Group
+// acts as a firewall to control traffic to the VPC
 
 resource "aws_security_group" "yew-api-security-group" {
   vpc_id = aws_vpc.yew-vpc.id
@@ -59,29 +109,132 @@ resource "aws_security_group" "yew-api-security-group" {
   }
 }
 
-// S3 Bucket
+///////// Load Balancer //////////
 
-resource "aws_s3_bucket" "yew-api-s3-bucket" {
-  bucket = "yew-api-s3-bucket"
-}
+// Application Load Balancer
+
+# resource "aws_lb" "yew-api-load-balancer" {
+#   name               = "yew-api-load-balancer"
+#   internal           = false
+#   load_balancer_type = "application"
+#   security_groups    = [aws_security_group.yew-api-security-group.id]
+#   subnets            = [
+#     aws_subnet.yew-subnet-a.id,
+#     aws_subnet.yew-subnet-b.id
+#   ]
+#   tags = {
+#     Name = "yew-api-load-balancer"
+#   }
+# }
+
+// Target Group for the Load Balancer
+
+# resource "aws_lb_target_group" "yew-api-target-group" {
+#   name     = "yew-api-target-group"
+#   port     = 80  # The port the load balancer will use to forward traffic
+#   protocol = "HTTP"
+#   vpc_id   = aws_vpc.yew-vpc.id
+#   tags = {
+#     Name = "yew-api-target-group"
+#   }
+# }
+
+// Listener for the Load Balancer
+
+# resource "aws_lb_listener" "yew-api-listener" {
+#   load_balancer_arn = aws_lb.yew-api-load-balancer.arn
+#   port              = 80  # The port the load balancer listens on
+#   protocol          = "HTTP"
+
+#   default_action {
+#     type             = "forward"
+#     target_group_arn = aws_lb_target_group.yew-api-target-group.arn
+#   }
+# }
 
 ///////// ECR //////////
 
 // ECR Repository
+// this is where we store our Docker images
 
-resource "aws_ecr_repository" "yew-api-ecr-repository" {
-  name = "yew-api-ecr-repository"
-}
+# resource "aws_ecr_repository" "yew-api-ecr-repository" {
+#   name = "yew-api-ecr-repository"
+#   tags = {
+#     Name = "yew-api-ecr-repository"
+#   }
+# }
 
 ///////// ECS //////////
 
 // Fargate Cluster
 
-resource "aws_ecs_cluster" "yew-api-ecs-cluster" {
-  name = "yew-api-ecs-cluster"
-}
+# resource "aws_ecs_cluster" "yew-api-ecs-cluster" {
+#   name = "yew-api-ecs-cluster"
+#   tags = {
+#     Name = "yew-api-ecs-cluster"
+#   }
+# }
 
-// Fargate service
+// IAM Role for ECS Task Execution
+// needed to allow ECS tasks to pull images from ECR and send logs to CloudWatch
+
+# resource "aws_iam_role" "ecs_task_execution_role" {
+#   name = "ecsTaskExecutionRole"
+
+#   assume_role_policy = jsonencode({
+#     Version = "2012-10-17",
+#     Statement = [{
+#       Effect = "Allow",
+#       Principal = {
+#         Service = "ecs-tasks.amazonaws.com"
+#       },
+#       Action = "sts:AssumeRole"
+#     }]
+#   })
+
+#   tags = {
+#     Name = "ecsTaskExecutionRole"
+#   }
+# }
+
+# resource "aws_iam_role_policy_attachment" "ecs_task_execution_role_policy" {
+#   role       = aws_iam_role.ecs_task_execution_role.name
+#   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+# }
+
+// Fargate Task Definition
+// defines the Docker container settings for the application
+
+# resource "aws_ecs_task_definition" "yew-api-task" {
+#   family                   = "yew-api-task"
+#   network_mode             = "awsvpc"
+#   requires_compatibilities = ["FARGATE"]
+#   cpu                      = "256"  # Smallest possible
+#   memory                   = "512"  # Smallest possible
+#   execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
+#   task_role_arn            = aws_iam_role.ecs_task_execution_role.arn
+
+#   container_definitions = jsonencode([
+#     {
+#       name      = "yew-api-container"
+#       image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:latest"
+#       essential = true
+#       portMappings = [
+#         {
+#           containerPort = 8443
+#           hostPort      = 8443  # Mapping the same port
+#         }
+#       ]
+#     }
+#   ])
+
+#   tags = {
+#     Name = "yew-api-task"
+#   }
+# }
+
+// Fargate Service
+// runs and manages the Fargate tasks using the defined task definition
 
 # resource "aws_ecs_service" "yew-api-service" {
 #   name            = "yew-api-service"
@@ -91,42 +244,21 @@ resource "aws_ecs_cluster" "yew-api-ecs-cluster" {
 #   launch_type     = "FARGATE"
 
 #   network_configuration {
-#     subnets         = aws_subnet.yew-subnet[*].id
-#     security_groups = [aws_security_group.yew-api-sg.id]
+#     subnets         = [
+#       aws_subnet.yew-subnet-a.id,
+#       aws_subnet.yew-subnet-b.id
+#     ]
+#     security_groups = [aws_security_group.yew-api-security-group.id]
 #     assign_public_ip = true
+#   }
+
+#   load_balancer {
+#     target_group_arn = aws_lb_target_group.yew-api-target-group.arn
+#     container_name   = "yew-api-container"
+#     container_port   = 8443
 #   }
 
 #   tags = {
 #     Name = "yew-api-service"
-#   }
-# }
-
-// Fargate task
-
-# resource "aws_ecs_task_definition" "yew-api-task" {
-#   family                   = "yew-api-task"
-#   network_mode             = "awsvpc"
-#   requires_compatibilities = ["FARGATE"]
-#   cpu                      = "256"  # Adjust CPU as needed
-#   memory                   = "512"  # Adjust memory as needed
-#   execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
-#   task_role_arn            = aws_iam_role.ecs_task_execution_role.arn
-
-#   container_definitions = jsonencode([
-#     {
-#       name      = "yew-api-container"
-#       image     = "739923678554.dkr.ecr.us-east-1.amazonaws.com/yew-api-ecr-repository:latest"
-#       essential = true
-#       portMappings = [
-#         {
-#           containerPort = 80
-#           hostPort      = 80
-#         }
-#       ]
-#     }
-#   ])
-
-#   tags = {
-#     Name = "yew-api-task"
 #   }
 # }
