@@ -1,6 +1,10 @@
 FROM node:20-alpine
 
-ENV PORT_HTTP 8443
+# install curl for AWS health check
+RUN apk add --no-cache curl
+
+# install curl for AWS health check
+RUN apk add --no-cache curl
 
 WORKDIR /api
 

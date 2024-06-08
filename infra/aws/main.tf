@@ -109,6 +109,13 @@ resource "aws_security_group" "yew-api-security-group" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  ingress {
+    from_port   = 8443
+    to_port     = 8443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -141,10 +148,20 @@ resource "aws_lb" "yew-api-load-balancer" {
 
 resource "aws_lb_target_group" "yew-api-target-group" {
   name        = "yew-api-target-group"
-  port        = 80  # The port the load balancer will use to forward traffic
+  port        = 8443  # The port the load balancer will use to forward traffic
   protocol    = "HTTP"
   vpc_id      = aws_vpc.yew-vpc.id
   target_type = "ip"  # Must be 'ip' for awsvpc network mode
+
+  health_check {
+    path                = "/healthcheck"  # Path for the health check
+    interval            = 60              # Interval between health checks (in seconds)
+    timeout             = 30              # Time before health check times out (in seconds)
+    healthy_threshold   = 2               # Number of consecutive health checks before considering the target healthy
+    unhealthy_threshold = 2               # Number of consecutive health checks before considering the target unhealthy
+    matcher             = 200       # Expected HTTP response codes
+  }
+
   tags = {
     Name = "yew-api-target-group"
   }
@@ -160,18 +177,6 @@ resource "aws_lb_listener" "yew-api-listener" {
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.yew-api-target-group.arn
-  }
-}
-
-///////// ECR //////////
-
-// ECR Repository
-// this is where we store our Docker images
-
-resource "aws_ecr_repository" "yew-api-ecr-repository" {
-  name = "yew-api-ecr-repository"
-  tags = {
-    Name = "yew-api-ecr-repository"
   }
 }
 
@@ -206,6 +211,18 @@ resource "aws_iam_role_policy_attachment" "yew-api-ecs-task-execution-role-polic
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+///////// ECR //////////
+
+// ECR Repository
+// this is where we store our Docker images
+
+resource "aws_ecr_repository" "yew-api-ecr-repository" {
+  name = "yew-api-ecr-repository"
+  tags = {
+    Name = "yew-api-ecr-repository"
+  }
+}
+
 ///////// ECS //////////
 
 // Fargate Cluster
@@ -237,15 +254,15 @@ resource "aws_ecs_task_definition" "yew-api-task" {
       portMappings = [
         {
           containerPort = 8443
-          hostPort      = 8443  # Mapping the same port
+          hostPort      = 8443
         }
       ]
       healthCheck = {
-        command     = ["CMD-SHELL", "curl -f http://localhost:8443/healthcheck || exit 1"]
+        command     = ["CMD-SHELL", "wget -q --timeout=1 http://127.0.0.1:8443/healthcheck || exit 1"]
         interval    = 30   # Interval between health checks (in seconds)
-        timeout     = 5    # Time before health check times out (in seconds)
+        timeout     = 30    # Time before health check times out (in seconds)
         retries     = 3    # Number of retries before considering the container unhealthy
-        startPeriod = 0    # Grace period before starting health checks (in seconds)
+        startPeriod = 60    # Grace period before starting health checks (in seconds)
       }
       logConfiguration = {
         logDriver = "awslogs"
