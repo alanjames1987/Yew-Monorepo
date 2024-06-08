@@ -84,6 +84,8 @@ resource "aws_route_table_association" "yew-api-route-table-association-b" {
   route_table_id = aws_route_table.yew-api-route-table.id
 }
 
+///////// EC2 //////////
+
 // Security Group
 // acts as a firewall to control traffic to the VPC
 
@@ -109,156 +111,159 @@ resource "aws_security_group" "yew-api-security-group" {
   }
 }
 
-///////// Load Balancer //////////
-
 // Application Load Balancer
 
-# resource "aws_lb" "yew-api-load-balancer" {
-#   name               = "yew-api-load-balancer"
-#   internal           = false
-#   load_balancer_type = "application"
-#   security_groups    = [aws_security_group.yew-api-security-group.id]
-#   subnets            = [
-#     aws_subnet.yew-subnet-a.id,
-#     aws_subnet.yew-subnet-b.id
-#   ]
-#   tags = {
-#     Name = "yew-api-load-balancer"
-#   }
-# }
+resource "aws_lb" "yew-api-load-balancer" {
+  name               = "yew-api-load-balancer"
+  internal           = false
+  load_balancer_type = "application"
+  security_groups    = [aws_security_group.yew-api-security-group.id]
+  subnets            = [
+    aws_subnet.yew-subnet-a.id,
+    aws_subnet.yew-subnet-b.id
+  ]
+  tags = {
+    Name = "yew-api-load-balancer"
+  }
+}
 
 // Target Group for the Load Balancer
 
-# resource "aws_lb_target_group" "yew-api-target-group" {
-#   name     = "yew-api-target-group"
-#   port     = 80  # The port the load balancer will use to forward traffic
-#   protocol = "HTTP"
-#   vpc_id   = aws_vpc.yew-vpc.id
-#   tags = {
-#     Name = "yew-api-target-group"
-#   }
-# }
+resource "aws_lb_target_group" "yew-api-target-group" {
+  name        = "yew-api-target-group"
+  port        = 80  # The port the load balancer will use to forward traffic
+  protocol    = "HTTP"
+  vpc_id      = aws_vpc.yew-vpc.id
+  target_type = "ip"  # Must be 'ip' for awsvpc network mode
+  tags = {
+    Name = "yew-api-target-group"
+  }
+}
 
 // Listener for the Load Balancer
 
-# resource "aws_lb_listener" "yew-api-listener" {
-#   load_balancer_arn = aws_lb.yew-api-load-balancer.arn
-#   port              = 80  # The port the load balancer listens on
-#   protocol          = "HTTP"
+resource "aws_lb_listener" "yew-api-listener" {
+  load_balancer_arn = aws_lb.yew-api-load-balancer.arn
+  port              = 80  # The port the load balancer listens on
+  protocol          = "HTTP"
 
-#   default_action {
-#     type             = "forward"
-#     target_group_arn = aws_lb_target_group.yew-api-target-group.arn
-#   }
-# }
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.yew-api-target-group.arn
+  }
+}
 
 ///////// ECR //////////
 
 // ECR Repository
 // this is where we store our Docker images
 
-# resource "aws_ecr_repository" "yew-api-ecr-repository" {
-#   name = "yew-api-ecr-repository"
-#   tags = {
-#     Name = "yew-api-ecr-repository"
-#   }
-# }
+resource "aws_ecr_repository" "yew-api-ecr-repository" {
+  name = "yew-api-ecr-repository"
+  tags = {
+    Name = "yew-api-ecr-repository"
+  }
+}
+
+///////// IAM //////////
+
+// IAM Role for ECS Task Execution
+// needed to allow ECS tasks to pull images from ECR and send logs to CloudWatch
+
+resource "aws_iam_role" "yew-api-ecs-task-execution-role" {
+  name = "yew-api-ecs-task-execution-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [{
+      Effect = "Allow",
+      Principal = {
+        Service = "ecs-tasks.amazonaws.com"
+      },
+      Action = "sts:AssumeRole"
+    }]
+  })
+
+  tags = {
+    Name = "yew-api-ecs-task-execution-role"
+  }
+}
+
+// IAM Role Policy Attachment for ECS Task Execution Role
+
+resource "aws_iam_role_policy_attachment" "yew-api-ecs-task-execution-role-policy" {
+  role       = aws_iam_role.yew-api-ecs-task-execution-role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
 
 ///////// ECS //////////
 
 // Fargate Cluster
 
-# resource "aws_ecs_cluster" "yew-api-ecs-cluster" {
-#   name = "yew-api-ecs-cluster"
-#   tags = {
-#     Name = "yew-api-ecs-cluster"
-#   }
-# }
-
-// IAM Role for ECS Task Execution
-// needed to allow ECS tasks to pull images from ECR and send logs to CloudWatch
-
-# resource "aws_iam_role" "ecs_task_execution_role" {
-#   name = "ecsTaskExecutionRole"
-
-#   assume_role_policy = jsonencode({
-#     Version = "2012-10-17",
-#     Statement = [{
-#       Effect = "Allow",
-#       Principal = {
-#         Service = "ecs-tasks.amazonaws.com"
-#       },
-#       Action = "sts:AssumeRole"
-#     }]
-#   })
-
-#   tags = {
-#     Name = "ecsTaskExecutionRole"
-#   }
-# }
-
-# resource "aws_iam_role_policy_attachment" "ecs_task_execution_role_policy" {
-#   role       = aws_iam_role.ecs_task_execution_role.name
-#   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
-# }
+resource "aws_ecs_cluster" "yew-api-ecs-cluster" {
+  name = "yew-api-ecs-cluster"
+  tags = {
+    Name = "yew-api-ecs-cluster"
+  }
+}
 
 // Fargate Task Definition
 // defines the Docker container settings for the application
 
-# resource "aws_ecs_task_definition" "yew-api-task" {
-#   family                   = "yew-api-task"
-#   network_mode             = "awsvpc"
-#   requires_compatibilities = ["FARGATE"]
-#   cpu                      = "256"  # Smallest possible
-#   memory                   = "512"  # Smallest possible
-#   execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
-#   task_role_arn            = aws_iam_role.ecs_task_execution_role.arn
+resource "aws_ecs_task_definition" "yew-api-task" {
+  family                   = "yew-api-task"
+  network_mode             = "awsvpc"
+  requires_compatibilities = ["FARGATE"]
+  cpu                      = "256"  # Smallest possible
+  memory                   = "512"  # Smallest possible
+  execution_role_arn       = aws_iam_role.yew-api-ecs-task-execution-role.arn
+  task_role_arn            = aws_iam_role.yew-api-ecs-task-execution-role.arn
 
-#   container_definitions = jsonencode([
-#     {
-#       name      = "yew-api-container"
-#       image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:latest"
-#       essential = true
-#       portMappings = [
-#         {
-#           containerPort = 8443
-#           hostPort      = 8443  # Mapping the same port
-#         }
-#       ]
-#     }
-#   ])
+  container_definitions = jsonencode([
+    {
+      name      = "yew-api-container"
+      image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:latest"
+      essential = true
+      portMappings = [
+        {
+          containerPort = 8443
+          hostPort      = 8443  # Mapping the same port
+        }
+      ]
+    }
+  ])
 
-#   tags = {
-#     Name = "yew-api-task"
-#   }
-# }
+  tags = {
+    Name = "yew-api-task"
+  }
+}
 
 // Fargate Service
 // runs and manages the Fargate tasks using the defined task definition
 
-# resource "aws_ecs_service" "yew-api-service" {
-#   name            = "yew-api-service"
-#   cluster         = aws_ecs_cluster.yew-api-ecs-cluster.id
-#   task_definition = aws_ecs_task_definition.yew-api-task.arn
-#   desired_count   = 1
-#   launch_type     = "FARGATE"
+resource "aws_ecs_service" "yew-api-service" {
+  name            = "yew-api-service"
+  cluster         = aws_ecs_cluster.yew-api-ecs-cluster.id
+  task_definition = aws_ecs_task_definition.yew-api-task.arn
+  desired_count   = 1
+  launch_type     = "FARGATE"
 
-#   network_configuration {
-#     subnets         = [
-#       aws_subnet.yew-subnet-a.id,
-#       aws_subnet.yew-subnet-b.id
-#     ]
-#     security_groups = [aws_security_group.yew-api-security-group.id]
-#     assign_public_ip = true
-#   }
+  network_configuration {
+    subnets         = [
+      aws_subnet.yew-subnet-a.id,
+      aws_subnet.yew-subnet-b.id
+    ]
+    security_groups = [aws_security_group.yew-api-security-group.id]
+    assign_public_ip = true
+  }
 
-#   load_balancer {
-#     target_group_arn = aws_lb_target_group.yew-api-target-group.arn
-#     container_name   = "yew-api-container"
-#     container_port   = 8443
-#   }
+  load_balancer {
+    target_group_arn = aws_lb_target_group.yew-api-target-group.arn
+    container_name   = "yew-api-container"
+    container_port   = 8443
+  }
 
-#   tags = {
-#     Name = "yew-api-service"
-#   }
-# }
+  tags = {
+    Name = "yew-api-service"
+  }
+}

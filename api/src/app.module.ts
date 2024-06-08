@@ -43,12 +43,12 @@ export async function mongoClose(): Promise<any> {
       useFactory: async () => {
         // MongoDB is running in memory
 
-        if (process.env.MONGO_MEMORY === 'TRUE') {
-          mongoServer = await MongoMemoryServer.create();
-          return {
-            uri: mongoServer.getUri(),
-          };
-        }
+        // if (process.env.MONGO_MEMORY === 'TRUE') {
+        //   mongoServer = await MongoMemoryServer.create();
+        //   return {
+        //     uri: mongoServer.getUri(),
+        //   };
+        // }
 
         // MongoDB is running on a server
 
