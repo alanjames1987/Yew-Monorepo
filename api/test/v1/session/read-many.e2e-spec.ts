@@ -104,7 +104,7 @@ describe('SessionController (e2e)', () => {
     });
 
     // TODO: fix this test
-    it.skip('(success) filter by inUserIds', async () => {
+    it('(success) filter by inUserIds', async () => {
       // create some users
       const user = await MODELS.user.create(mockData.user);
       const user2 = await MODELS.user.create(mockData.user2);
@@ -150,7 +150,7 @@ describe('SessionController (e2e)', () => {
     });
 
     // TODO: fix this test
-    it.skip('(success) filter by ninUserIds', async () => {
+    it('(success) filter by ninUserIds', async () => {
       // create some users
       const user = await MODELS.user.create(mockData.user);
       const user2 = await MODELS.user.create(mockData.user2);
