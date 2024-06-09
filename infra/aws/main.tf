@@ -155,8 +155,8 @@ resource "aws_lb_target_group" "yew-api-target-group" {
 
   health_check {
     path                = "/healthcheck"  # Path for the health check
-    interval            = 60              # Interval between health checks (in seconds)
-    timeout             = 30              # Time before health check times out (in seconds)
+    interval            = 30              # Interval between health checks (in seconds)
+    timeout             = 20              # Time before health check times out (in seconds)
     healthy_threshold   = 2               # Number of consecutive health checks before considering the target healthy
     unhealthy_threshold = 2               # Number of consecutive health checks before considering the target unhealthy
     matcher             = 200       # Expected HTTP response codes
@@ -258,11 +258,11 @@ resource "aws_ecs_task_definition" "yew-api-task" {
         }
       ]
       healthCheck = {
-        command     = ["CMD-SHELL", "wget -q --timeout=1 http://127.0.0.1:8443/healthcheck || exit 1"]
+        command     = ["CMD-SHELL", "curl -f http://127.0.0.1:8443/healthcheck || exit 1"]
         interval    = 30   # Interval between health checks (in seconds)
-        timeout     = 30    # Time before health check times out (in seconds)
-        retries     = 3    # Number of retries before considering the container unhealthy
-        startPeriod = 60    # Grace period before starting health checks (in seconds)
+        timeout     = 20    # Time before health check times out (in seconds)
+        retries     = 1    # Number of retries before considering the container unhealthy
+        startPeriod = 30    # Grace period before starting health checks (in seconds)
       }
       logConfiguration = {
         logDriver = "awslogs"
@@ -296,7 +296,7 @@ resource "aws_ecs_service" "yew-api-service" {
       aws_subnet.yew-subnet-b.id
     ]
     security_groups = [aws_security_group.yew-api-security-group.id]
-    assign_public_ip = true
+    # assign_public_ip = true
   }
 
   load_balancer {

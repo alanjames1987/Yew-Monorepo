@@ -8,6 +8,39 @@ on:
       - main
 
 jobs:
+  api-e2e-tests:
+    name: API Lint + E2E Tests
+
+    runs-on: ubuntu-latest
+
+    steps:
+      # checkout the code
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      # set up Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v2
+        with:
+          node-version: '20.0.0'
+
+      # install dependencies
+      - name: Install dependencies
+        working-directory: ./api
+        run: npm install
+
+      - name: Run linting
+        working-directory: ./api
+        run: npm run lint
+
+      # run tests
+      - name: Run e2e tests
+        working-directory: ./api
+        run: |
+          npm run test:e2e
+        env:
+          MONGO_MEMORY: 'TRUE'
+
   build-docker:
     name: Build Docker Image
 
@@ -60,37 +93,3 @@ jobs:
       - name: Push Docker image to ECR
         run: |
           docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:latest
-
-  # api-e2e-tests:
-  #   name: API Lint + E2E Tests
-
-  #   runs-on: ubuntu-latest
-
-  #   steps:
-  #     # checkout the code
-  #     - name: Checkout code
-  #       uses: actions/checkout@v2
-
-  #     # set up Node.js
-  #     - name: Set up Node.js
-  #       uses: actions/setup-node@v2
-  #       with:
-  #         node-version: '20.0.0'
-
-  #     # install dependencies
-  #     - name: Install dependencies
-  #       working-directory: ./api
-  #       run: npm install
-
-  #     - name: Run linting
-  #       working-directory: ./api
-  #       run: npm run lint
-
-  #     # run tests
-  #     - name: Run e2e tests
-  #       working-directory: ./api
-  #       run: |
-  #         npm run test:e2e
-  #       env:
-  #         MONGO_MEMORY: 'TRUE'
-
