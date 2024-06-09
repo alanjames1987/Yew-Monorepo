@@ -10,7 +10,7 @@ This is the API for the RAG Company Monorepo.
 
 This set of APIs are designed to be the data backend for the RAG Company Monorepo.
 
-The APIs mostly consiste of the following:
+The APIs mostly consist of the following:
 
 - User CRUD
 - Session CRUD
