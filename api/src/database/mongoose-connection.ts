@@ -3,7 +3,7 @@
 
 let MONGODB_CONNECTION_URL: string = '';
 
-if(process.env.MONGO_URL && process.env.MONGO_PORT && process.env.MONGO_DB) {
+if (process.env.MONGO_URL && process.env.MONGO_PORT && process.env.MONGO_DB) {
   if (!process.env.MONGO_USERNAME || !process.env.MONGO_PASSWORD) {
     MONGODB_CONNECTION_URL = `mongodb://${process.env.MONGO_URL}:${process.env.MONGO_PORT}/${process.env.MONGO_DB}`;
   } else {

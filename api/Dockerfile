@@ -1,10 +1,11 @@
-FROM node:20-alpine
+# currently using Ubuntu 24.04 because of the mongodb-memory-server
+# TODO: use a smaller image in the future when we can optimize it
+FROM ubuntu:24.04
 
-# install curl for AWS health check
-RUN apk add --no-cache curl
-
-# install curl for AWS health check
-RUN apk add --no-cache curl
+RUN apt-get update && \
+  apt-get install -y curl && \
+  apt-get install -y nodejs && \
+  apt-get install -y npm
 
 WORKDIR /api
 

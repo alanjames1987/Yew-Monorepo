@@ -23,7 +23,10 @@ import { Model } from 'mongoose';
 
 let autoIndex = false;
 
-if(process.env.MONGOOSE_AUTO_INDEX && process.env.MONGOOSE_AUTO_INDEX === 'TRUE') {
+if (
+  process.env.MONGOOSE_AUTO_INDEX &&
+  process.env.MONGOOSE_AUTO_INDEX === 'TRUE'
+) {
   autoIndex = true;
 }
 
