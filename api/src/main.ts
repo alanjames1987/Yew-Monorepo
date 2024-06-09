@@ -21,8 +21,8 @@ import { MongoErrorFilter } from './database/mongoose-error';
 // session
 
 import { default as expressSession } from 'express-session';
-import { default as RedisClient } from 'ioredis';
-import RedisStore from 'connect-redis';
+// import { default as RedisClient } from 'ioredis';
+// import RedisStore from 'connect-redis';
 
 // MongoStore
 // leaving here for reference
@@ -38,20 +38,20 @@ async function bootstrap() {
     // logger: false,
   });
 
-  const redisClient = new RedisClient({
-    host: process.env.REDIS_URL,
-    port: parseInt(process.env.REDIS_PORT),
-    db: parseInt(process.env.REDIS_DB),
-  });
+  // const redisClient = new RedisClient({
+  //   host: process.env.REDIS_URL,
+  //   port: parseInt(process.env.REDIS_PORT),
+  //   db: parseInt(process.env.REDIS_DB),
+  // });
 
   app.use(
     expressSession({
       secret: 'secret',
       resave: false,
       saveUninitialized: false,
-      store: new RedisStore({
-        client: redisClient,
-      }),
+      // store: new RedisStore({
+      //   client: redisClient,
+      // }),
       // leaving here for reference
       // store: new MongoStore({
       //   mongoUrl: MONGODB_CONNECTION_URL,
