@@ -7,7 +7,11 @@
 #   apt-get install -y nodejs && \
 #   apt-get install -y npm
 
-FROM node:20
+# FROM node:20
+
+FROM node:20-alpine
+
+RUN apk add --no-cache curl
 
 WORKDIR /api
 
