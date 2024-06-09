@@ -21,7 +21,13 @@ import { getModelToken } from '@nestjs/mongoose';
 import * as mongoose from 'mongoose';
 import { Model } from 'mongoose';
 
-mongoose.set('autoIndex', process.env.MONGOOSE_AUTO_INDEX === 'TRUE');
+let autoIndex = false;
+
+if(process.env.MONGOOSE_AUTO_INDEX && process.env.MONGOOSE_AUTO_INDEX === 'TRUE') {
+  autoIndex = true;
+}
+
+mongoose.set('autoIndex', autoIndex);
 
 // session
 
