@@ -27,13 +27,13 @@ import { WorkspaceModule } from './v1/workspace/workspace.module';
 // MongoDB connection
 
 // in memory mongo server
-let mongoServer: MongoMemoryServer;
+let mongoMemoryServer: MongoMemoryServer;
 
-import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
+// import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
 
 export async function mongoClose(): Promise<any> {
-  if (mongoServer) {
-    await mongoServer.stop();
+  if (mongoMemoryServer) {
+    await mongoMemoryServer.stop();
   }
 }
 
@@ -44,17 +44,17 @@ export async function mongoClose(): Promise<any> {
         // MongoDB is running in memory
 
         // if (process.env.MONGO_MEMORY === 'TRUE') {
-        //   mongoServer = await MongoMemoryServer.create();
-        //   return {
-        //     uri: mongoServer.getUri(),
-        //   };
+        mongoMemoryServer = await MongoMemoryServer.create();
+        return {
+          uri: mongoMemoryServer.getUri(),
+        };
         // }
 
         // MongoDB is running on a server
 
-        return {
-          uri: MONGODB_CONNECTION_URL,
-        };
+        // return {
+        //   uri: MONGODB_CONNECTION_URL,
+        // };
       },
     }),
 

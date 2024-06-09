@@ -46,6 +46,11 @@ describe('SessionController (e2e)', () => {
         email: 'test2@test.com',
         password: 'password',
       },
+      user3: {
+        name: 'test3',
+        email: 'test3@test.com',
+        password: 'password',
+      },
     };
 
     let user;
@@ -103,26 +108,26 @@ describe('SessionController (e2e)', () => {
       expect(response.body.results[0].updatedAt).toBeDefined();
     });
 
-    // TODO: fix this test
     it('(success) filter by inUserIds', async () => {
-      // create some users
-      const user = await MODELS.user.create(mockData.user);
+      // create additional users
       const user2 = await MODELS.user.create(mockData.user2);
+      const user3 = await MODELS.user.create(mockData.user3);
 
-      // create a session for the user
-      await MODELS.session.create({
-        userId: user._id,
-      });
-
+      // create a session for the additional users
       await MODELS.session.create({
         userId: user2._id,
       });
 
+      await MODELS.session.create({
+        userId: user3._id,
+      });
+
+      // use the first user to get all sessions
       const response = await request(app.getHttpServer())
         .get('/v1/session')
         .set('Cookie', cookie)
         .query({
-          'inUserIds[]': user._id.toString(),
+          'inUserIds[]': user2._id.toString(),
         })
         .expect(200);
 
@@ -136,34 +141,34 @@ describe('SessionController (e2e)', () => {
       expect(response.body.query).toEqual({
         skip: 0,
         limit: 10,
-        inUserIds: [user._id.toString()],
+        inUserIds: [user2._id.toString()],
       });
 
       expect(response.body.total).toBe(1);
 
       // record 0
 
-      expect(response.body.results[0].userId).toBe(user._id.toString());
+      expect(response.body.results[0].userId).toBe(user2._id.toString());
 
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
     });
 
-    // TODO: fix this test
     it('(success) filter by ninUserIds', async () => {
-      // create some users
-      const user = await MODELS.user.create(mockData.user);
+      // create additional users
       const user2 = await MODELS.user.create(mockData.user2);
+      const user3 = await MODELS.user.create(mockData.user3);
 
-      // create a session for the user
-      await MODELS.session.create({
-        userId: user._id,
-      });
-
+      // create a session for the additional users
       await MODELS.session.create({
         userId: user2._id,
       });
 
+      await MODELS.session.create({
+        userId: user3._id,
+      });
+
+      // use the first user to get all sessions
       const response = await request(app.getHttpServer())
         .get('/v1/session')
         .set('Cookie', cookie)
@@ -185,7 +190,7 @@ describe('SessionController (e2e)', () => {
         ninUserIds: [user2._id.toString()],
       });
 
-      expect(response.body.total).toBe(1);
+      expect(response.body.total).toBe(2);
 
       // record 0
 
@@ -193,6 +198,13 @@ describe('SessionController (e2e)', () => {
 
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
+
+      // record 1
+
+      expect(response.body.results[1].userId).toBe(user3._id.toString());
+
+      expect(response.body.results[1].createdAt).toBeDefined();
+      expect(response.body.results[1].updatedAt).toBeDefined();
     });
   });
 });
