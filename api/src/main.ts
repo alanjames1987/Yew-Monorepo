@@ -105,6 +105,6 @@ app.get('/healthcheck', (req, res) => {
   res.send('OK');
 });
 
-app.listen(3000, () => {
-  console.log('Example app listening on port 3000!');
+app.listen(8443, () => {
+  console.log('Example app listening on port 8443!');
 });
