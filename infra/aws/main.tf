@@ -159,7 +159,7 @@ resource "aws_lb_target_group" "yew-api-target-group" {
     timeout             = 20              # Time before health check times out (in seconds)
     healthy_threshold   = 2               # Number of consecutive health checks before considering the target healthy
     unhealthy_threshold = 2               # Number of consecutive health checks before considering the target unhealthy
-    matcher             = 200       # Expected HTTP response codes
+    matcher             = 200             # Expected HTTP response codes
   }
 
   tags = {
@@ -249,7 +249,7 @@ resource "aws_ecs_task_definition" "yew-api-task" {
   container_definitions = jsonencode([
     {
       name      = "yew-api-container"
-      image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:0.0.2"
+      image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:0.0.3"
       essential = true
       portMappings = [
         {
@@ -260,9 +260,9 @@ resource "aws_ecs_task_definition" "yew-api-task" {
       healthCheck = {
         command     = ["CMD-SHELL", "curl -f http://127.0.0.1:8443/healthcheck || exit 1"]
         interval    = 30   # Interval between health checks (in seconds)
-        timeout     = 20    # Time before health check times out (in seconds)
-        retries     = 1    # Number of retries before considering the container unhealthy
-        startPeriod = 30    # Grace period before starting health checks (in seconds)
+        timeout     = 20   # Time before health check times out (in seconds)
+        retries     = 5    # Number of retries before considering the container unhealthy
+        startPeriod = 60   # Grace period before starting health checks (in seconds)
       }
       logConfiguration = {
         logDriver = "awslogs"
