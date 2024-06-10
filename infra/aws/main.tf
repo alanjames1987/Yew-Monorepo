@@ -135,6 +135,16 @@ resource "aws_lb_target_group" "yew-api-target-group" {
   protocol    = "HTTP"
   vpc_id      = aws_vpc.yew-vpc.id
   target_type = "ip"  # Must be 'ip' for awsvpc network mode
+
+  health_check {
+    path                = "/healthcheck"  # Path for the health check
+    interval            = 30              # Interval between health checks (in seconds)
+    timeout             = 20              # Time before health check times out (in seconds)
+    healthy_threshold   = 2               # Number of consecutive health checks before considering the target healthy
+    unhealthy_threshold = 2               # Number of consecutive health checks before considering the target unhealthy
+    matcher             = 200             # Expected HTTP response codes
+  }
+
   tags = {
     Name = "yew-api-target-group"
   }
@@ -222,7 +232,7 @@ resource "aws_ecs_task_definition" "yew-api-task" {
   container_definitions = jsonencode([
     {
       name      = "yew-api-container"
-      image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:latest"
+      image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:v0.0.4"
       essential = true
       portMappings = [
         {
