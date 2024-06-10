@@ -11,6 +11,16 @@ provider "aws" {
   region = "us-east-1"
 }
 
+///////// CloudWatch //////////
+
+resource "aws_cloudwatch_log_group" "yew-api-log-group" {
+  name              = "/ecs/yew-api-log-group"
+  retention_in_days = 7  # Adjust the retention period as needed
+  tags = {
+    Name = "yew-api-log-group"
+  }
+}
+
 ///////// Networking //////////
 
 // VPC
@@ -46,14 +56,14 @@ resource "aws_subnet" "yew-subnet-a" {
   }
 }
 
-resource "aws_subnet" "yew-subnet-b" {
-  vpc_id            = aws_vpc.yew-vpc.id
-  cidr_block        = "10.0.2.0/24"
-  availability_zone = "us-east-1b"
-  tags = {
-    Name = "yew-subnet-b"
-  }
-}
+# resource "aws_subnet" "yew-subnet-b" {
+#   vpc_id            = aws_vpc.yew-vpc.id
+#   cidr_block        = "10.0.2.0/24"
+#   availability_zone = "us-east-1b"
+#   tags = {
+#     Name = "yew-subnet-b"
+#   }
+# }
 
 // Route Table
 // allows traffic to be routed to specific destinations within the VPC
@@ -79,10 +89,10 @@ resource "aws_route_table_association" "yew-api-route-table-association-a" {
   route_table_id = aws_route_table.yew-api-route-table.id
 }
 
-resource "aws_route_table_association" "yew-api-route-table-association-b" {
-  subnet_id      = aws_subnet.yew-subnet-b.id
-  route_table_id = aws_route_table.yew-api-route-table.id
-}
+# resource "aws_route_table_association" "yew-api-route-table-association-b" {
+#   subnet_id      = aws_subnet.yew-subnet-b.id
+#   route_table_id = aws_route_table.yew-api-route-table.id
+# }
 
 ///////// EC2 //////////
 
@@ -111,6 +121,18 @@ resource "aws_security_group" "yew-api-security-group" {
   }
 }
 
+// Network interface
+
+resource "aws_network_interface" "yew-api-nic" {
+  subnet_id = aws_subnet.yew-subnet-a.id
+  security_groups = [
+    aws_security_group.yew-api-security-group.id
+  ]
+  tags = {
+    Name = "yew-api-nic"
+  }
+}
+
 // Application Load Balancer
 
 resource "aws_lb" "yew-api-load-balancer" {
@@ -120,7 +142,7 @@ resource "aws_lb" "yew-api-load-balancer" {
   security_groups    = [aws_security_group.yew-api-security-group.id]
   subnets            = [
     aws_subnet.yew-subnet-a.id,
-    aws_subnet.yew-subnet-b.id
+    # aws_subnet.yew-subnet-b.id
   ]
   tags = {
     Name = "yew-api-load-balancer"
@@ -163,18 +185,6 @@ resource "aws_lb_listener" "yew-api-listener" {
   }
 }
 
-///////// ECR //////////
-
-// ECR Repository
-// this is where we store our Docker images
-
-resource "aws_ecr_repository" "yew-api-ecr-repository" {
-  name = "yew-api-ecr-repository"
-  tags = {
-    Name = "yew-api-ecr-repository"
-  }
-}
-
 ///////// IAM //////////
 
 // IAM Role for ECS Task Execution
@@ -204,6 +214,18 @@ resource "aws_iam_role" "yew-api-ecs-task-execution-role" {
 resource "aws_iam_role_policy_attachment" "yew-api-ecs-task-execution-role-policy" {
   role       = aws_iam_role.yew-api-ecs-task-execution-role.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+///////// ECR //////////
+
+// ECR Repository
+// this is where we store our Docker images
+
+resource "aws_ecr_repository" "yew-api-ecr-repository" {
+  name = "yew-api-ecr-repository"
+  tags = {
+    Name = "yew-api-ecr-repository"
+  }
 }
 
 ///////// ECS //////////
@@ -240,6 +262,21 @@ resource "aws_ecs_task_definition" "yew-api-task" {
           hostPort      = 8443  # Mapping the same port
         }
       ]
+      healthCheck = {
+        command     = ["CMD-SHELL", "curl -f http://localhost:8443/healthcheck || exit 1"]
+        interval    = 30   # Interval between health checks (in seconds)
+        timeout     = 20   # Time before health check times out (in seconds)
+        retries     = 5    # Number of retries before considering the container unhealthy
+        startPeriod = 60   # Grace period before starting health checks (in seconds)
+      }
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = "/ecs/yew-api-log-group"  # Log group name
+          awslogs-region        = "us-east-1"  # Region where the logs should be stored
+          awslogs-stream-prefix = "yew-api"    # Stream prefix for logs
+        }
+      }
     }
   ])
 
@@ -261,10 +298,10 @@ resource "aws_ecs_service" "yew-api-service" {
   network_configuration {
     subnets         = [
       aws_subnet.yew-subnet-a.id,
-      aws_subnet.yew-subnet-b.id
+      # aws_subnet.yew-subnet-b.id
     ]
     security_groups = [aws_security_group.yew-api-security-group.id]
-    assign_public_ip = true
+    # assign_public_ip = true
   }
 
   load_balancer {
