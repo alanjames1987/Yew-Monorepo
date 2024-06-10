@@ -65,27 +65,6 @@ resource "aws_internet_gateway" "yew_api_internet_gateway" {
   }
 }
 
-// Elastic IP for NAT Gateway
-// needed for the NAT Gateway to have an internet-facing IP address
-
-resource "aws_eip" "yew_nat_eip" {
-  vpc = true
-  tags = {
-    Name = "yew-nat-eip"
-  }
-}
-
-// NAT Gateway
-// allows instances in the private subnet to connect to the internet via the public subnet
-
-resource "aws_nat_gateway" "yew_nat_gw" {
-  allocation_id = aws_eip.yew_nat_eip.id
-  subnet_id     = aws_subnet.yew_subnet_a.id  # Public subnet
-  tags = {
-    Name = "yew-nat-gateway"
-  }
-}
-
 // Public Route Table
 // routes traffic to the internet gateway for public subnet
 
@@ -102,22 +81,6 @@ resource "aws_route_table" "yew_public_rt" {
   }
 }
 
-// Private Route Table
-// routes traffic to the NAT Gateway for private subnet
-
-resource "aws_route_table" "yew_private_rt" {
-  vpc_id = aws_vpc.yew_vpc.id
-
-  route {
-    cidr_block = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.yew_nat_gw.id
-  }
-
-  tags = {
-    Name = "yew-private-rt"
-  }
-}
-
 // Route Table Associations
 // associates each subnet with its appropriate route table
 
@@ -126,9 +89,9 @@ resource "aws_route_table_association" "yew_public_rt_assoc" {
   route_table_id = aws_route_table.yew_public_rt.id
 }
 
-resource "aws_route_table_association" "yew_private_rt_assoc" {
+resource "aws_route_table_association" "yew_public_rt" {
   subnet_id      = aws_subnet.yew_subnet_b.id
-  route_table_id = aws_route_table.yew_private_rt.id
+  route_table_id = aws_route_table.yew_public_rt.id
 }
 
 ///////// EC2 //////////
@@ -142,6 +105,13 @@ resource "aws_security_group" "yew_api_security_group" {
   ingress {
     from_port   = 80
     to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    from_port   = 443
+    to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
@@ -325,7 +295,7 @@ resource "aws_ecs_task_definition" "yew_api_task" {
   container_definitions = jsonencode([
     {
       name      = "yew-api-container"
-      image     = "${aws_ecr_repository.yew_api_ecr_repository.repository_url}:v0.0.6"
+      image     = "${aws_ecr_repository.yew_api_ecr_repository.repository_url}:v0.0.7"
       essential = true
       portMappings = [
         {
@@ -372,7 +342,7 @@ resource "aws_ecs_service" "yew_api_service" {
       aws_subnet.yew_subnet_b.id
     ]
     security_groups = [aws_security_group.yew_api_security_group.id]
-    # assign_public_ip = true
+    assign_public_ip = true
   }
 
   load_balancer {

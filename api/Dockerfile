@@ -1,13 +1,13 @@
 # currently using Ubuntu 24.04 because of the mongodb-memory-server
 # TODO: use a smaller image in the future when we can optimize it
-# FROM ubuntu:24.04
+FROM ubuntu:24.04
 
-# RUN apt-get update && \
-#   apt-get install -y curl && \
-#   apt-get install -y nodejs && \
-#   apt-get install -y npm
+RUN apt-get update && \
+  apt-get install -y curl && \
+  apt-get install -y nodejs && \
+  apt-get install -y npm
 
-FROM node:20
+# FROM node:20
 
 # FROM node:20-alpine
 
