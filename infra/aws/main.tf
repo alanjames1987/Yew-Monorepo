@@ -146,6 +146,13 @@ resource "aws_security_group" "yew_api_security_group" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  ingress {
+    from_port   = 8443
+    to_port     = 8443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -185,11 +192,11 @@ resource "aws_lb_target_group" "yew_api_target_group" {
 
   health_check {
     path                = "/healthcheck"  # Path for the health check
-    interval            = 60              # Interval between health checks (in seconds)
-    timeout             = 30              # Time before health check times out (in seconds)
-    healthy_threshold   = 5               # Number of consecutive health checks before considering the target healthy
-    unhealthy_threshold = 5               # Number of consecutive health checks before considering the target unhealthy
-    matcher             = 200             # Expected HTTP response codes
+    interval            = 60                   # Interval between health checks (in seconds)
+    timeout             = 30                   # Time before health check times out (in seconds)
+    healthy_threshold   = 5                    # Number of consecutive health checks before considering the target healthy
+    unhealthy_threshold = 5                    # Number of consecutive health checks before considering the target unhealthy
+    matcher             = 200                  # Expected HTTP response codes
   }
 
   tags = {
