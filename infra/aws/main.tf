@@ -109,13 +109,6 @@ resource "aws_security_group" "yew-api-security-group" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  ingress {
-    from_port   = 8443
-    to_port     = 8443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
   egress {
     from_port   = 0
     to_port     = 0
@@ -249,7 +242,7 @@ resource "aws_ecs_task_definition" "yew-api-task" {
   container_definitions = jsonencode([
     {
       name      = "yew-api-container"
-      image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:0.0.3"
+      image     = "${aws_ecr_repository.yew-api-ecr-repository.repository_url}:latest"
       essential = true
       portMappings = [
         {
