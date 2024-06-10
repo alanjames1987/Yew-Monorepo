@@ -325,7 +325,7 @@ resource "aws_ecs_task_definition" "yew_api_task" {
   container_definitions = jsonencode([
     {
       name      = "yew-api-container"
-      image     = "${aws_ecr_repository.yew_api_ecr_repository.repository_url}:v0.0.4"
+      image     = "${aws_ecr_repository.yew_api_ecr_repository.repository_url}:v0.0.5"
       essential = true
       portMappings = [
         {
