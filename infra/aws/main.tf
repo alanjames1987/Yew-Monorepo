@@ -8,8 +8,15 @@ terraform {
 }
 
 provider "aws" {
-  region = "us-east-1"
+  region = "us-east-2"
 }
+
+# resource "aws_ecr_repository" "yew-api-ecr-repository" {
+#   name = "yew-api-ecr-repository"
+#   tags = {
+#     Name = "yew-api-ecr-repository"
+#   }
+# }
 
 ///////// CloudWatch //////////
 
