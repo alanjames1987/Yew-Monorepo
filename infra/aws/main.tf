@@ -56,14 +56,14 @@ resource "aws_subnet" "yew-subnet-a" {
   }
 }
 
-# resource "aws_subnet" "yew-subnet-b" {
-#   vpc_id            = aws_vpc.yew-vpc.id
-#   cidr_block        = "10.0.2.0/24"
-#   availability_zone = "us-east-1b"
-#   tags = {
-#     Name = "yew-subnet-b"
-#   }
-# }
+resource "aws_subnet" "yew-subnet-b" {
+  vpc_id            = aws_vpc.yew-vpc.id
+  cidr_block        = "10.0.2.0/24"
+  availability_zone = "us-east-1b"
+  tags = {
+    Name = "yew-subnet-b"
+  }
+}
 
 // Route Table
 // allows traffic to be routed to specific destinations within the VPC
@@ -89,10 +89,10 @@ resource "aws_route_table_association" "yew-api-route-table-association-a" {
   route_table_id = aws_route_table.yew-api-route-table.id
 }
 
-# resource "aws_route_table_association" "yew-api-route-table-association-b" {
-#   subnet_id      = aws_subnet.yew-subnet-b.id
-#   route_table_id = aws_route_table.yew-api-route-table.id
-# }
+resource "aws_route_table_association" "yew-api-route-table-association-b" {
+  subnet_id      = aws_subnet.yew-subnet-b.id
+  route_table_id = aws_route_table.yew-api-route-table.id
+}
 
 ///////// EC2 //////////
 
@@ -121,18 +121,6 @@ resource "aws_security_group" "yew-api-security-group" {
   }
 }
 
-// Network interface
-
-resource "aws_network_interface" "yew-api-nic" {
-  subnet_id = aws_subnet.yew-subnet-a.id
-  security_groups = [
-    aws_security_group.yew-api-security-group.id
-  ]
-  tags = {
-    Name = "yew-api-nic"
-  }
-}
-
 // Application Load Balancer
 
 resource "aws_lb" "yew-api-load-balancer" {
@@ -142,7 +130,7 @@ resource "aws_lb" "yew-api-load-balancer" {
   security_groups    = [aws_security_group.yew-api-security-group.id]
   subnets            = [
     aws_subnet.yew-subnet-a.id,
-    # aws_subnet.yew-subnet-b.id
+    aws_subnet.yew-subnet-b.id
   ]
   tags = {
     Name = "yew-api-load-balancer"
@@ -209,11 +197,41 @@ resource "aws_iam_role" "yew-api-ecs-task-execution-role" {
   }
 }
 
+resource "aws_iam_policy" "yew-api-ecr-pull-policy" {
+  name        = "yew-api-ecr-pull-policy"
+  description = "Policy to allow ECS tasks to pull images from yew-api ECR repository"
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = [
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:BatchGetImage",
+          "ecr:BatchCheckLayerAvailability"
+        ],
+        Resource = aws_ecr_repository.yew-api-ecr-repository.arn
+      },
+      {
+        Effect = "Allow",
+        Action = "ecr:GetAuthorizationToken",
+        Resource = "*"
+      }
+    ]
+  })
+}
+
 // IAM Role Policy Attachment for ECS Task Execution Role
 
 resource "aws_iam_role_policy_attachment" "yew-api-ecs-task-execution-role-policy" {
   role       = aws_iam_role.yew-api-ecs-task-execution-role.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+resource "aws_iam_role_policy_attachment" "yew-api-ecr-pull-policy-attachment" {
+  role       = aws_iam_role.yew-api-ecs-task-execution-role.name
+  policy_arn = aws_iam_policy.yew-api-ecr-pull-policy.arn
 }
 
 ///////// ECR //////////
@@ -298,7 +316,7 @@ resource "aws_ecs_service" "yew-api-service" {
   network_configuration {
     subnets         = [
       aws_subnet.yew-subnet-a.id,
-      # aws_subnet.yew-subnet-b.id
+      aws_subnet.yew-subnet-b.id
     ]
     security_groups = [aws_security_group.yew-api-security-group.id]
     # assign_public_ip = true
