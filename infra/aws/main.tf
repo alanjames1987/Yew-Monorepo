@@ -178,17 +178,17 @@ resource "aws_lb" "yew_api_load_balancer" {
 
 resource "aws_lb_target_group" "yew_api_target_group" {
   name        = "yew-api-target-group"
-  port        = 80  # The port the load balancer will use to forward traffic
+  port        = 8443  # The port the load balancer will use to forward traffic
   protocol    = "HTTP"
   vpc_id      = aws_vpc.yew_vpc.id
   target_type = "ip"  # Must be 'ip' for awsvpc network mode
 
   health_check {
     path                = "/healthcheck"  # Path for the health check
-    interval            = 30              # Interval between health checks (in seconds)
-    timeout             = 20              # Time before health check times out (in seconds)
-    healthy_threshold   = 2               # Number of consecutive health checks before considering the target healthy
-    unhealthy_threshold = 2               # Number of consecutive health checks before considering the target unhealthy
+    interval            = 60              # Interval between health checks (in seconds)
+    timeout             = 30              # Time before health check times out (in seconds)
+    healthy_threshold   = 5               # Number of consecutive health checks before considering the target healthy
+    unhealthy_threshold = 5               # Number of consecutive health checks before considering the target unhealthy
     matcher             = 200             # Expected HTTP response codes
   }
 
@@ -328,8 +328,8 @@ resource "aws_ecs_task_definition" "yew_api_task" {
       ]
       healthCheck = {
         command     = ["CMD-SHELL", "curl -f http://localhost:8443/healthcheck || exit 1"]
-        interval    = 30   # Interval between health checks (in seconds)
-        timeout     = 20   # Time before health check times out (in seconds)
+        interval    = 60   # Interval between health checks (in seconds)
+        timeout     = 30   # Time before health check times out (in seconds)
         retries     = 5    # Number of retries before considering the container unhealthy
         startPeriod = 60   # Grace period before starting health checks (in seconds)
       }
