@@ -1,4 +1,5 @@
-# this workflow will run the e2e tests on every push to any branch
+# this workflow will run the e2e tests on every push to te main branch
+# this is usually when merging a PR
 
 name: Push -> Main -> API - Lint + E2E Tests -> Build Docker
 
