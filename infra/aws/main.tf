@@ -137,8 +137,8 @@ resource "aws_security_group" "yew_api_security_group" {
 
 // Application Load Balancer
 
-resource "aws_lb" "yew_api_load_balancer" {
-  name               = "yew-api-load-balancer"
+resource "aws_lb" "yew_load_balancer" {
+  name               = "yew-load-balancer"
   internal           = false
   load_balancer_type = "application"
   security_groups    = [aws_security_group.yew_api_security_group.id]
@@ -147,9 +147,85 @@ resource "aws_lb" "yew_api_load_balancer" {
     aws_subnet.yew_subnet_b.id
   ]
   tags = {
-    Name = "yew-api-load-balancer"
+    Name = "yew-load-balancer"
   }
 }
+
+// Listener for the Load Balancer
+
+resource "aws_lb_listener" "yew_http_load_balancer_listener" {
+  load_balancer_arn = aws_lb.yew_load_balancer.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  # default_action {
+  #   type = "redirect"
+  #   redirect {
+  #     protocol = "HTTPS"
+  #     port     = "443"
+  #     status_code = "HTTP_301"
+  #   }
+  # }
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.yew_api_target_group.arn
+  }
+}
+
+# resource "aws_lb_listener" "yew_https_load_balancer_listener" {
+#   load_balancer_arn = aws_lb.yew_load_balancer.arn
+#   port              = 443  # The port the load balancer listens on
+#   protocol          = "HTTPS"
+
+#   default_action {
+#     type             = "forward"
+#     target_group_arn = aws_lb_target_group.yew_api_target_group.arn
+#   }
+# }
+
+// Listener rules
+
+# resource "aws_lb_listener_rule" "yew_api_load_balancer_listener_rule" {
+#   listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
+#   priority     = 10
+#   action {
+#     type             = "forward"
+#     target_group_arn = aws_lb_target_group.yew_api_target_group.arn
+#   }
+#   condition {
+#     host_header {
+#       values = ["api.yewsearch.com"]
+#     }
+#   }
+# }
+
+# resource "aws_lb_listener_rule" "yew_app_load_balancer_listener_rule" {
+#   listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
+#   priority     = 11
+#   action {
+#     type             = "forward"
+#     target_group_arn = aws_lb_target_group.yew_app_target_group.arn
+#   }
+#   condition {
+#     host_header {
+#       values = ["app.yewsearch.com"]
+#     }
+#   }
+# }
+
+# resource "aws_lb_listener_rule" "yew_www_load_balancer_listener_rule" {
+#   listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
+#   priority     = 12
+#   action {
+#     type             = "forward"
+#     target_group_arn = aws_lb_target_group.yew_www_target_group.arn
+#   }
+#   condition {
+#     host_header {
+#       values = ["www.yewsearch.com"]
+#     }
+#   }
+# }
 
 // Target Group for the Load Balancer
 
@@ -161,7 +237,7 @@ resource "aws_lb_target_group" "yew_api_target_group" {
   target_type = "ip"  # Must be 'ip' for awsvpc network mode
 
   health_check {
-    path                = "/healthcheck"  # Path for the health check
+    path                = "/healthcheck"       # Path for the health check
     interval            = 60                   # Interval between health checks (in seconds)
     timeout             = 30                   # Time before health check times out (in seconds)
     healthy_threshold   = 5                    # Number of consecutive health checks before considering the target healthy
@@ -174,16 +250,45 @@ resource "aws_lb_target_group" "yew_api_target_group" {
   }
 }
 
-// Listener for the Load Balancer
+resource "aws_lb_target_group" "yew_app_target_group" {
+  name     = "yew-app-target-group"
+  port     = 8443 # The port the load balancer will use to forward traffic
+  protocol = "HTTP"
+  vpc_id   = aws_vpc.yew_vpc.id
+  target_type = "ip"  # Must be 'ip' for awsvpc network mode
 
-resource "aws_lb_listener" "yew_api_listener" {
-  load_balancer_arn = aws_lb.yew_api_load_balancer.arn
-  port              = 80  # The port the load balancer listens on
-  protocol          = "HTTP"
+  health_check {
+    path                = "/healthcheck"       # Path for the health check
+    interval            = 60                   # Interval between health checks (in seconds)
+    timeout             = 30                   # Time before health check times out (in seconds)
+    healthy_threshold   = 5                    # Number of consecutive health checks before considering the target healthy
+    unhealthy_threshold = 5                    # Number of consecutive health checks before considering the target unhealthy
+    matcher             = 200                  # Expected HTTP response codes
+  }
 
-  default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.yew_api_target_group.arn
+  tags = {
+    Name = "yew-app-target-group"
+  }
+}
+
+resource "aws_lb_target_group" "yew_www_target_group" {
+  name     = "yew-www-target-group"
+  port     = 8443 # The port the load balancer will use to forward traffic
+  protocol = "HTTP"
+  vpc_id   = aws_vpc.yew_vpc.id
+  target_type = "ip"  # Must be 'ip' for awsvpc network mode
+
+  health_check {
+    path                = "/healthcheck"       # Path for the health check
+    interval            = 60                   # Interval between health checks (in seconds)
+    timeout             = 30                   # Time before health check times out (in seconds)
+    healthy_threshold   = 5                    # Number of consecutive health checks before considering the target healthy
+    unhealthy_threshold = 5                    # Number of consecutive health checks before considering the target unhealthy
+    matcher             = 200                  # Expected HTTP response codes
+  }
+
+  tags = {
+    Name = "yew-www-target-group"
   }
 }
 
@@ -342,6 +447,11 @@ resource "aws_ecs_service" "yew_api_service" {
       aws_subnet.yew_subnet_b.id
     ]
     security_groups = [aws_security_group.yew_api_security_group.id]
+
+    // this is needed for ECS to be able to pull the image from ECR
+    // I don't know why this is needed
+    // the subnets should allow traffic to the internet
+    // so this should not be needed
     assign_public_ip = true
   }
 
@@ -354,4 +464,34 @@ resource "aws_ecs_service" "yew_api_service" {
   tags = {
     Name = "yew-api-service"
   }
+}
+
+///////// Route 53 //////////
+
+resource "aws_route53_zone" "yew_hosted_zone" {
+  name = "yewsearch.com"
+}
+
+resource "aws_route53_record" "api_yewsearch_com_route53" {
+  zone_id = aws_route53_zone.yew_hosted_zone.zone_id
+  name    = "api.yewsearch.com"
+  type    = "CNAME"
+  ttl     = 300
+  records = [aws_lb.yew_load_balancer.dns_name]
+}
+
+resource "aws_route53_record" "app_yewsearch_com_route53" {
+  zone_id = aws_route53_zone.yew_hosted_zone.zone_id
+  name    = "app.yewsearch.com"
+  type    = "CNAME"
+  ttl     = 300
+  records = [aws_lb.yew_load_balancer.dns_name]
+}
+
+resource "aws_route53_record" "www_yewsearch_com_route53" {
+  zone_id = aws_route53_zone.yew_hosted_zone.zone_id
+  name    = "www.yewsearch.com"
+  type    = "CNAME"
+  ttl     = 300
+  records = [aws_lb.yew_load_balancer.dns_name]
 }
