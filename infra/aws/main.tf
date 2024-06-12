@@ -11,15 +11,50 @@ provider "aws" {
   region = "us-east-1"
 }
 
+
+// the following resources are not allowed to be destroyed
+
 ///////// CloudWatch //////////
 
-resource "aws_cloudwatch_log_group" "yew_api_log_group" {
-  name              = "/ecs/yew_api_log_group"
-  retention_in_days = 7  # Adjust the retention period as needed
-  tags = {
-    Name = "yew_api_log_group"
-  }
-}
+# resource "aws_cloudwatch_log_group" "yew_api_log_group" {
+#   name              = "/ecs/yew_api_log_group"
+#   retention_in_days = 7  # Adjust the retention period as needed
+#   tags = {
+#     Name = "yew_api_log_group"
+#   }
+
+#   lifecycle {
+#     prevent_destroy = true
+#   }
+# }
+
+///////// ECR //////////
+
+// ECR Repository
+// this is where we store our Docker images
+
+# resource "aws_ecr_repository" "yew_api_ecr_repository" {
+#   name = "yew-api-ecr-repository"
+#   tags = {
+#     Name = "yew-api-ecr-repository"
+#   }
+
+#   lifecycle {
+#     prevent_destroy = true
+#   }
+# }
+
+///////// Route 53 //////////
+
+# resource "aws_route53_zone" "yew_hosted_zone" {
+#   name = "yewsearch.com"
+
+#   lifecycle {
+#     prevent_destroy = true
+#   }
+# }
+
+// the following resources are allowed to be destroyed
 
 ///////// Networking //////////
 
@@ -159,73 +194,75 @@ resource "aws_lb_listener" "yew_http_load_balancer_listener" {
   protocol          = "HTTP"
 
   # default_action {
-  #   type = "redirect"
-  #   redirect {
-  #     protocol = "HTTPS"
-  #     port     = "443"
-  #     status_code = "HTTP_301"
-  #   }
+  #   type             = "forward"
+  #   target_group_arn = aws_lb_target_group.yew_api_target_group.arn
   # }
+
+  default_action {
+    type = "redirect"
+    redirect {
+      protocol = "HTTPS"
+      port     = "443"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+resource "aws_lb_listener" "yew_https_load_balancer_listener" {
+  load_balancer_arn = aws_lb.yew_load_balancer.arn
+  port              = 443  # The port the load balancer listens on
+  protocol          = "HTTPS"
+  certificate_arn   = aws_acm_certificate.yew_certificate.arn
+
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.yew_api_target_group.arn
   }
 }
 
-# resource "aws_lb_listener" "yew_https_load_balancer_listener" {
-#   load_balancer_arn = aws_lb.yew_load_balancer.arn
-#   port              = 443  # The port the load balancer listens on
-#   protocol          = "HTTPS"
-
-#   default_action {
-#     type             = "forward"
-#     target_group_arn = aws_lb_target_group.yew_api_target_group.arn
-#   }
-# }
-
 // Listener rules
 
-# resource "aws_lb_listener_rule" "yew_api_load_balancer_listener_rule" {
-#   listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
-#   priority     = 10
-#   action {
-#     type             = "forward"
-#     target_group_arn = aws_lb_target_group.yew_api_target_group.arn
-#   }
-#   condition {
-#     host_header {
-#       values = ["api.yewsearch.com"]
-#     }
-#   }
-# }
+resource "aws_lb_listener_rule" "yew_api_load_balancer_listener_rule" {
+  listener_arn = aws_lb_listener.yew_https_load_balancer_listener.arn
+  priority     = 10
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.yew_api_target_group.arn
+  }
+  condition {
+    host_header {
+      values = ["api.yewsearch.com"]
+    }
+  }
+}
 
-# resource "aws_lb_listener_rule" "yew_app_load_balancer_listener_rule" {
-#   listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
-#   priority     = 11
-#   action {
-#     type             = "forward"
-#     target_group_arn = aws_lb_target_group.yew_app_target_group.arn
-#   }
-#   condition {
-#     host_header {
-#       values = ["app.yewsearch.com"]
-#     }
-#   }
-# }
+resource "aws_lb_listener_rule" "yew_app_load_balancer_listener_rule" {
+  listener_arn = aws_lb_listener.yew_https_load_balancer_listener.arn
+  priority     = 11
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.yew_app_target_group.arn
+  }
+  condition {
+    host_header {
+      values = ["app.yewsearch.com"]
+    }
+  }
+}
 
-# resource "aws_lb_listener_rule" "yew_www_load_balancer_listener_rule" {
-#   listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
-#   priority     = 12
-#   action {
-#     type             = "forward"
-#     target_group_arn = aws_lb_target_group.yew_www_target_group.arn
-#   }
-#   condition {
-#     host_header {
-#       values = ["www.yewsearch.com"]
-#     }
-#   }
-# }
+resource "aws_lb_listener_rule" "yew_www_load_balancer_listener_rule" {
+  listener_arn = aws_lb_listener.yew_https_load_balancer_listener.arn
+  priority     = 12
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.yew_www_target_group.arn
+  }
+  condition {
+    host_header {
+      values = ["www.yewsearch.com"]
+    }
+  }
+}
 
 // Target Group for the Load Balancer
 
@@ -330,7 +367,7 @@ resource "aws_iam_policy" "yew_api_ecr_pull_policy" {
           "ecr:BatchGetImage",
           "ecr:BatchCheckLayerAvailability"
         ],
-        Resource = aws_ecr_repository.yew_api_ecr_repository.arn
+        Resource = "arn:aws:ecr:us-east-1:739923678554:repository/yew-api-ecr-repository" ## resource was manually created
       },
       {
         Effect = "Allow",
@@ -362,18 +399,6 @@ resource "aws_iam_role_policy_attachment" "yew_api_ecs_task_full_access_policy_a
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
-///////// ECR //////////
-
-// ECR Repository
-// this is where we store our Docker images
-
-resource "aws_ecr_repository" "yew_api_ecr_repository" {
-  name = "yew-api-ecr-repository"
-  tags = {
-    Name = "yew-api-ecr-repository"
-  }
-}
-
 ///////// ECS //////////
 
 // Fargate Cluster
@@ -400,7 +425,7 @@ resource "aws_ecs_task_definition" "yew_api_task" {
   container_definitions = jsonencode([
     {
       name      = "yew-api-container"
-      image     = "${aws_ecr_repository.yew_api_ecr_repository.repository_url}:v0.0.7"
+      image     = "739923678554.dkr.ecr.us-east-1.amazonaws.com/yew-api-ecr-repository:v0.0.7" # resource was manually created
       essential = true
       portMappings = [
         {
@@ -418,9 +443,9 @@ resource "aws_ecs_task_definition" "yew_api_task" {
       logConfiguration = {
         logDriver = "awslogs"
         options = {
-          awslogs-group         = "/ecs/yew_api_log_group"  # Log group name
-          awslogs-region        = "us-east-1"  # Region where the logs should be stored
-          awslogs-stream-prefix = "yew-api"    # Stream prefix for logs
+          awslogs-group         = "/ecs/yew_api_log_group"  # resource was manually created
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "yew-api"
         }
       }
     }
@@ -466,32 +491,58 @@ resource "aws_ecs_service" "yew_api_service" {
   }
 }
 
-///////// Route 53 //////////
-
-resource "aws_route53_zone" "yew_hosted_zone" {
-  name = "yewsearch.com"
+// ACM Certificate Request
+// ACM Certificate Request
+resource "aws_acm_certificate" "yew_certificate" {
+  domain_name               = "yewsearch.com"
+  subject_alternative_names = ["*.yewsearch.com"]
+  validation_method         = "DNS"
+  tags = {
+    Name = "yew-certificate"
+  }
 }
 
+// DNS Validation Record for yewsearch.com and *.yewsearch.com
+resource "aws_route53_record" "yewsearch_com_validation" {
+  zone_id = "Z02743202KGYEXXRMFM6K" // Your hosted zone ID
+  name    = "_8ec5cf8fc76268cae2ecd34eb9c5f23c.yewsearch.com" // CNAME name from the screenshot
+  type    = "CNAME"
+  ttl     = 300
+  records = ["_fb452babab4e30dca75e36e09e204645.sdgjtddhdhz.acm-validations.aws"] // CNAME value from the screenshot
+}
+
+// Existing Route 53 Records for Application Traffic
 resource "aws_route53_record" "api_yewsearch_com_route53" {
-  zone_id = aws_route53_zone.yew_hosted_zone.zone_id
+  zone_id = "Z02743202KGYEXXRMFM6K" // Your hosted zone ID
   name    = "api.yewsearch.com"
   type    = "CNAME"
   ttl     = 300
+  allow_overwrite = true
   records = [aws_lb.yew_load_balancer.dns_name]
 }
 
 resource "aws_route53_record" "app_yewsearch_com_route53" {
-  zone_id = aws_route53_zone.yew_hosted_zone.zone_id
+  zone_id = "Z02743202KGYEXXRMFM6K" // Your hosted zone ID
   name    = "app.yewsearch.com"
   type    = "CNAME"
   ttl     = 300
+  allow_overwrite = true
   records = [aws_lb.yew_load_balancer.dns_name]
 }
 
 resource "aws_route53_record" "www_yewsearch_com_route53" {
-  zone_id = aws_route53_zone.yew_hosted_zone.zone_id
+  zone_id = "Z02743202KGYEXXRMFM6K" // Your hosted zone ID
   name    = "www.yewsearch.com"
   type    = "CNAME"
   ttl     = 300
+  allow_overwrite = true
   records = [aws_lb.yew_load_balancer.dns_name]
+}
+
+// ACM Certificate Validation
+resource "aws_acm_certificate_validation" "yew_certificate_validation" {
+  certificate_arn = aws_acm_certificate.yew_certificate.arn
+  validation_record_fqdns = [
+    aws_route53_record.yewsearch_com_validation.fqdn
+  ]
 }
