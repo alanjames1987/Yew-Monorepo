@@ -1,0 +1,11 @@
+{
+    "name": "app",
+    "version": "0.0.1",
+    "private": true,
+    "scripts": {
+        "start:prod": "npx serve src/ -p 8443"
+    },
+    "dependencies": {
+        "serve": "^14.2.3"
+    }
+}

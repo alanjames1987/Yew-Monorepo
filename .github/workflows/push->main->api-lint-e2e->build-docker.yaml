@@ -42,8 +42,8 @@ jobs:
         env:
           MONGO_MEMORY: 'TRUE'
 
-  build-docker:
-    name: Build Docker Image
+  build-docker-api:
+    name: API - Build Docker Image
 
     runs-on: ubuntu-latest
 
@@ -94,3 +94,56 @@ jobs:
       - name: Push Docker image to ECR
         run: |
           docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:v0.0.7
+
+  build-docker-app:
+    name: Build Docker Image
+
+    runs-on: ubuntu-latest
+
+    # needs: api-e2e-tests
+
+    steps:
+      # checkout the code
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      # set up Node.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v2
+        with:
+          node-version: '20.0.0'
+
+      # install dependencies
+      - name: Install dependencies
+        working-directory: ./api
+        run: npm install
+
+      # Configure AWS credentials
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      # Log in to Amazon ECR
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+        with:
+          registries: ${{ steps.login-ecr.outputs.registry }}
+          mask-password: false
+          registry-type: private
+          skip-logout: false
+
+      # build the docker image
+      - name: Build Docker image
+        working-directory: ./app
+        run: |
+          docker build -t yew-app-image .
+          docker tag yew-app-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:v0.0.1
+
+      # push the Docker image to ECR
+      - name: Push Docker image to ECR
+        run: |
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:v0.0.1
