@@ -80,7 +80,7 @@ resource "aws_ecs_service" "yew_api_service" {
   }
 
   load_balancer {
-    target_group_arn = var.load_balancer_target_group_arn
+    target_group_arn = var.api_load_balancer_target_group_arn
     container_name   = "yew-api-container"
     container_port   = 8443
   }

@@ -25,7 +25,7 @@ module "compute" {
   subnet_a_id        = module.network.yew_subnet_a.id
   subnet_b_id        = module.network.yew_subnet_b.id
   security_group_id  = module.network.yew_security_group.id
-  load_balancer_target_group_arn = module.network.yew_api_target_group.arn
+  api_load_balancer_target_group_arn = module.network.yew_api_target_group.arn
 }
 
 # output "vpc_id" {

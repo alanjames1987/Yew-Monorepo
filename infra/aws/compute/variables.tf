@@ -23,7 +23,7 @@ variable "security_group_id" {
   type        = string
 }
 
-variable "load_balancer_target_group_arn" {
+variable "api_load_balancer_target_group_arn" {
   description = "The ARN of the target group for the load balancer"
   type        = string
 }

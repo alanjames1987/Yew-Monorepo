@@ -131,37 +131,37 @@ resource "aws_lb_listener" "yew_http_load_balancer_listener" {
   port              = 80
   protocol          = "HTTP"
 
+  # default_action {
+  #   type             = "forward"
+  #   target_group_arn = aws_lb_target_group.yew_api_target_group.arn
+  # }
+
+  default_action {
+    type = "redirect"
+    redirect {
+      protocol    = "HTTPS"
+      port        = "443"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+resource "aws_lb_listener" "yew_https_load_balancer_listener" {
+  load_balancer_arn = aws_lb.yew_load_balancer.arn
+  port              = 443 # The port the load balancer listens on
+  protocol          = "HTTPS"
+  certificate_arn   = var.certificate_arn
+
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.yew_api_target_group.arn
   }
-
-  # default_action {
-  #   type = "redirect"
-  #   redirect {
-  #     protocol    = "HTTPS"
-  #     port        = "443"
-  #     status_code = "HTTP_301"
-  #   }
-  # }
 }
-
-# resource "aws_lb_listener" "yew_https_load_balancer_listener" {
-#   load_balancer_arn = aws_lb.yew_load_balancer.arn
-#   port              = 443 # The port the load balancer listens on
-#   protocol          = "HTTPS"
-#   certificate_arn   = var.certificate_arn
-
-#   default_action {
-#     type             = "forward"
-#     target_group_arn = aws_lb_target_group.yew_api_target_group.arn
-#   }
-# }
 
 // Listener rules
 
 resource "aws_lb_listener_rule" "yew_api_load_balancer_listener_rule" {
-  listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
+  listener_arn = aws_lb_listener.yew_https_load_balancer_listener.arn
   priority     = 10
   action {
     type             = "forward"
@@ -175,7 +175,7 @@ resource "aws_lb_listener_rule" "yew_api_load_balancer_listener_rule" {
 }
 
 resource "aws_lb_listener_rule" "yew_app_load_balancer_listener_rule" {
-  listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
+  listener_arn = aws_lb_listener.yew_https_load_balancer_listener.arn
   priority     = 11
   action {
     type             = "forward"
@@ -189,7 +189,7 @@ resource "aws_lb_listener_rule" "yew_app_load_balancer_listener_rule" {
 }
 
 resource "aws_lb_listener_rule" "yew_www_load_balancer_listener_rule" {
-  listener_arn = aws_lb_listener.yew_http_load_balancer_listener.arn
+  listener_arn = aws_lb_listener.yew_https_load_balancer_listener.arn
   priority     = 12
   action {
     type             = "forward"

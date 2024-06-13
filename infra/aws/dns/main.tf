@@ -7,13 +7,28 @@ resource "aws_acm_certificate" "yew_certificate" {
   }
 }
 
-// DNS Validation Record for yewsearch.com and *.yewsearch.com
+# Define a local variable to hold unique validation records
+locals {
+  unique_domain_validation_records = distinct([
+    for dvo in aws_acm_certificate.yew_certificate.domain_validation_options : {
+      name         = dvo.resource_record_name
+      type         = dvo.resource_record_type
+      record_value = dvo.resource_record_value
+    }
+  ])
+}
+
+# Iterate over unique validation records to create Route 53 records
 resource "aws_route53_record" "yewsearch_com_validation" {
+  for_each = {
+    for idx, record in local.unique_domain_validation_records : idx => record
+  }
+
   zone_id = "Z02743202KGYEXXRMFM6K"
-  name    = "_8ec5cf8fc76268cae2ecd34eb9c5f23c.yewsearch.com" // CNAME name from the screenshot
-  type    = "CNAME"
+  name    = each.value.name
+  type    = each.value.type
   ttl     = 300
-  records = ["_fb452babab4e30dca75e36e09e204645.sdgjtddhdhz.acm-validations.aws"] // CNAME value from the screenshot
+  records = [each.value.record_value]
 }
 
 // Existing Route 53 Records for Application Traffic
@@ -45,9 +60,7 @@ resource "aws_route53_record" "www_yewsearch_com_route53" {
 }
 
 // ACM Certificate Validation
-# resource "aws_acm_certificate_validation" "yew_certificate_validation" {
-#   certificate_arn = aws_acm_certificate.yew_certificate.arn
-#   validation_record_fqdns = [
-#     aws_route53_record.yewsearch_com_validation.fqdn
-#   ]
-# }
+resource "aws_acm_certificate_validation" "yew_certificate_validation" {
+  certificate_arn         = aws_acm_certificate.yew_certificate.arn
+  validation_record_fqdns = [for record in aws_route53_record.yewsearch_com_validation : record.fqdn]
+}
