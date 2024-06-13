@@ -55,3 +55,15 @@ The CRON system will stream over all the data and add it to a RabbitMQ queue. It
 The ETL system will pull the data from the RabbitMQ queue and run the corresponding integrations. The integrations will then send the data back to the API for storage.
 
 At this point the data is stored in the API database and can be queried by the APP.
+
+# Story
+
+You struggle with completing task that come so easy to everyone else. You struggle to drink enough water and often forget to eat. Household chores tend to pile up around you and you struggle to break down the task in to manageable steps.
+
+It makes you feel overwhelmed and triggers episodes of depression and anxiety.
+
+If only you had a buddy or friend to complete all these task with.
+
+You think this as you are carving a cute animal figure into a piece of yew wood.
+
+As soon as you finish carving your cute little yew wood creature it comes to life. Now it's your responsibility to help Yew survive by completing the your everyday task together, helping each other along the way.
