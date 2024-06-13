@@ -8,7 +8,8 @@ RUN npm install
 
 COPY . .
 
+RUN npm run build
+
 EXPOSE 8443
 
-# TODO: change this to a production build
-CMD [ "npm", "run", "dev" ]
+CMD [ "npm", "run", "start" ]
