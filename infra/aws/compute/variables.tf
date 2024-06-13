@@ -27,3 +27,13 @@ variable "api_load_balancer_target_group_arn" {
   description = "The ARN of the target group for the load balancer"
   type        = string
 }
+
+variable "app_load_balancer_target_group_arn" {
+  description = "The ARN of the target group for the load balancer"
+  type        = string
+}
+
+variable "www_load_balancer_target_group_arn" {
+  description = "The ARN of the target group for the load balancer"
+  type        = string
+}

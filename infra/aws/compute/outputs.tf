@@ -1,5 +1,5 @@
-output "yew_api_ecs_cluster" {
-  value = aws_ecs_cluster.yew_api_ecs_cluster
+output "yew_ecs_cluster" {
+  value = aws_ecs_cluster.yew_ecs_cluster
 }
 
 output "yew_api_ecs_task_definition" {
