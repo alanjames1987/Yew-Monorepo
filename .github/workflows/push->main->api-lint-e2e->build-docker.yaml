@@ -194,9 +194,9 @@ jobs:
         working-directory: ./www
         run: |
           docker build -t yew-www-image .
-          docker tag yew-www-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:v0.0.3
+          docker tag yew-www-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:v0.0.4
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:v0.0.3
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:v0.0.4
