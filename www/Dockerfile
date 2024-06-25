@@ -1,8 +1,13 @@
-FROM node:20-alpine
+FROM ubuntu:24.04
+
+RUN apt-get update && \
+  apt-get install -y nodejs && \
+  apt-get install -y npm
 
 WORKDIR /www
 
-COPY package*.json ./
+COPY package.json package.json
+COPY package-lock.json package-lock.json
 
 RUN npm install
 
