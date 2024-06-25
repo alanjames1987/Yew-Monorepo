@@ -1,8 +1,12 @@
 import { Controller, Get } from '@nestjs/common';
 
-import mongoose, { mongo } from 'mongoose';
+import mongoose from 'mongoose';
 
 import * as argon2 from 'argon2';
+
+// DTOs
+
+import { BaseOneResponseDTO } from './dto/responses';
 
 @Controller('healthcheck')
 export class HealthCheckController {
@@ -16,21 +20,19 @@ export class HealthCheckController {
 export class SecretCheckController {
   @Get()
   async secretCheck(): Promise<any> {
-    let mongodb_uri_hash = '';
+    let mongoDBURIHash = '';
 
-    // try {
-    //   const mongoDBJSON = JSON.parse(process.env.MONGODB_URI);
-    //   mongodb_uri_hash = await argon2.hash(mongoDBJSON.MONGODB_URI);
-    // } catch (e) {}
+    try {
+      const mongoDBJSON = JSON.parse(process.env.MONGODB_URI);
+      mongoDBURIHash = await argon2.hash(mongoDBJSON.MONGODB_URI);
+    } catch (e) {}
 
-    return {
-      mongodb: process.env.MONGODB_URI,
-      typeof: typeof process.env.MONGODB_URI,
-    };
-
-    // return {
-    //   MONGODB_URI: mongodb_uri_hash,
-    // };
+    return new BaseOneResponseDTO({
+      operation: 'check.secret',
+      result: {
+        mongoDBURIHash: mongoDBURIHash,
+      },
+    });
   }
 }
 
@@ -38,9 +40,12 @@ export class SecretCheckController {
 export class StatusCheckController {
   @Get()
   async statusCheck(): Promise<any> {
-    return {
-      mongooseConnectionReadyState: mongoose.connection.readyState,
-    };
+    return new BaseOneResponseDTO({
+      operation: 'check.status',
+      result: {
+        mongooseConnectionReadyState: mongoose.connection.readyState,
+      },
+    });
   }
 }
 
@@ -48,6 +53,6 @@ export class StatusCheckController {
 export class RootController {
   @Get()
   async root(): Promise<any> {
-    return 'yew search';
+    return '';
   }
 }
