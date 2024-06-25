@@ -88,12 +88,12 @@ jobs:
         working-directory: ./api
         run: |
           docker build -t yew-api-image .
-          docker tag yew-api-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:v0.0.7
+          docker tag yew-api-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.8
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:v0.0.7
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.8
 
   build-docker-app:
     name: Build Docker Image
@@ -141,12 +141,12 @@ jobs:
         working-directory: ./app
         run: |
           docker build -t yew-app-image .
-          docker tag yew-app-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:v0.0.1
+          docker tag yew-app-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.1
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:v0.0.1
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.1
 
   build-docker-www:
     name: Build Docker Image
@@ -194,9 +194,9 @@ jobs:
         working-directory: ./www
         run: |
           docker build -t yew-www-image .
-          docker tag yew-www-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:v0.0.6
+          docker tag yew-www-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:www-0.0.6
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:v0.0.6
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:www-0.0.6

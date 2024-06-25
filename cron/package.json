@@ -1,8 +1,6 @@
 {
     "name": "cron",
     "version": "0.0.1",
-    "description": "",
-    "author": "",
     "private": true,
     "scripts": {
         "build": "rimraf dist && tsc -p tsconfig.build.json",

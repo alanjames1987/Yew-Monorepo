@@ -7,3 +7,16 @@ export class HealthCheckController {
     return 'OK';
   }
 }
+
+@Controller('secret-check')
+export class SecretCheckController {
+  @Get()
+  secretCheck(): any {
+    return {
+      // TODO: remove this
+      // at this stage of deployment the secret is not set
+      // this is to test that the secret is being injected by the ECS task
+      MONGODB_URI: process.env.MONGODB_URI,
+    };
+  }
+}

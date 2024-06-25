@@ -6,7 +6,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 // modules
 
-import { HealthCheckController } from './app.controller';
+import { HealthCheckController, SecretCheckController } from './app.controller';
 
 import { AuthorizationModule } from './auth/authorization.module';
 
@@ -72,6 +72,6 @@ export async function mongoClose(): Promise<any> {
     UserWorkspaceModule,
     WorkspaceModule,
   ],
-  controllers: [HealthCheckController],
+  controllers: [HealthCheckController, SecretCheckController],
 })
 export class AppModule {}

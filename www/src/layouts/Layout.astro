@@ -60,7 +60,13 @@ const makeTitle = title
   </head>
   <body>
     <Navbar />
-    <slot />
+    <div
+      class="
+      max-w-5xl
+      mx-auto
+    ">
+      <slot />
+    </div>
     <Cta />
     <Footer />
   </body>
