@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 
-import mongoose from 'mongoose';
+import mongoose, { mongo } from 'mongoose';
 
 import * as argon2 from 'argon2';
 
@@ -18,14 +18,19 @@ export class SecretCheckController {
   async secretCheck(): Promise<any> {
     let mongodb_uri_hash = '';
 
-    try {
-      const mongoDBJSON = JSON.parse(process.env.MONGODB_URI);
-      mongodb_uri_hash = await argon2.hash(mongoDBJSON);
-    } catch (e) {}
+    // try {
+    //   const mongoDBJSON = JSON.parse(process.env.MONGODB_URI);
+    //   mongodb_uri_hash = await argon2.hash(mongoDBJSON.MONGODB_URI);
+    // } catch (e) {}
 
     return {
-      MONGODB_URI: mongodb_uri_hash,
+      mongodb: process.env.MONGODB_URI,
+      typeof: typeof process.env.MONGODB_URI,
     };
+
+    // return {
+    //   MONGODB_URI: mongodb_uri_hash,
+    // };
   }
 }
 
