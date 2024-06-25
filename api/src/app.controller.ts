@@ -1,9 +1,13 @@
 import { Controller, Get } from '@nestjs/common';
 
+import mongoose from 'mongoose';
+
+import * as argon2 from 'argon2';
+
 @Controller('healthcheck')
 export class HealthCheckController {
   @Get()
-  healthcheck(): any {
+  async healthcheck(): Promise<any> {
     return 'OK';
   }
 }
@@ -11,12 +15,26 @@ export class HealthCheckController {
 @Controller('secretcheck')
 export class SecretCheckController {
   @Get()
-  secretCheck(): any {
+  async secretCheck(): Promise<any> {
+    let mongodb_uri_hash = '';
+
+    try {
+      const mongoDBJSON = JSON.parse(process.env.MONGODB_URI);
+      mongodb_uri_hash = await argon2.hash(mongoDBJSON);
+    } catch (e) {}
+
     return {
-      // TODO: remove this
-      // at this stage of deployment the secret is not set
-      // this is to test that the secret is being injected by the ECS task
-      MONGODB_URI: process.env.MONGODB_URI,
+      MONGODB_URI: mongodb_uri_hash,
+    };
+  }
+}
+
+@Controller('statuscheck')
+export class StatusCheckController {
+  @Get()
+  async statusCheck(): Promise<any> {
+    return {
+      mongooseConnectionReadyState: mongoose.connection.readyState,
     };
   }
 }
@@ -24,7 +42,7 @@ export class SecretCheckController {
 @Controller('')
 export class RootController {
   @Get()
-  root(): any {
+  async root(): Promise<any> {
     return 'yew search';
   }
 }
