@@ -8,7 +8,7 @@ export class HealthCheckController {
   }
 }
 
-@Controller('secret-check')
+@Controller('secretcheck')
 export class SecretCheckController {
   @Get()
   secretCheck(): any {
@@ -18,5 +18,13 @@ export class SecretCheckController {
       // this is to test that the secret is being injected by the ECS task
       MONGODB_URI: process.env.MONGODB_URI,
     };
+  }
+}
+
+@Controller('')
+export class RootController {
+  @Get()
+  root(): any {
+    return 'yew search';
   }
 }

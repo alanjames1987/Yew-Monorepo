@@ -88,12 +88,12 @@ jobs:
         working-directory: ./api
         run: |
           docker build -t yew-api-image .
-          docker tag yew-api-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.8
+          docker tag yew-api-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.9
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.8
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.9
 
   build-docker-app:
     name: Build Docker Image
