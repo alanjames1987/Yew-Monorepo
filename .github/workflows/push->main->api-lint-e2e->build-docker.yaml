@@ -96,7 +96,7 @@ jobs:
           docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.14
 
   build-docker-app:
-    name: Build Docker Image
+    name: App - Build Docker Image
 
     runs-on: ubuntu-latest
 
@@ -149,7 +149,7 @@ jobs:
           docker push ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.1
 
   build-docker-www:
-    name: Build Docker Image
+    name: WWW - Build Docker Image
 
     runs-on: ubuntu-latest
 
