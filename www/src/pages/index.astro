@@ -1,0 +1,43 @@
+---
+import { Picture } from "astro:assets";
+
+import Layout from "@layouts/Layout.astro";
+
+import Container from "@components/container.astro";
+
+import Features from "@components/features.astro";
+
+import heroImage from "assets/hero.png";
+---
+
+<Layout title="">
+  <Container>
+
+    <main
+      class="grid lg:grid-cols-2 place-items-center pt-16 pb-8 md:pt-12 md:pb-24">
+      <div class="
+      sm:order-1 sm:block
+      md:order-1 md:block
+      lg:order-1 lg:block
+      ">
+        <Picture
+          src={heroImage}
+          alt="Yew Search"
+          loading="eager"
+          class="rounded-[110px] shadow-xl"
+        />
+      </div>
+      <div>
+        <h1
+          class="text-5xl lg:text-6xl xl:text-7xl font-bold lg:tracking-tight xl:tracking-tighter">
+          Your privacy focused personal search engine and AI friend.
+        </h1>
+        <p class="text-lg mt-4 text-slate-600 max-w-xl">
+          <!-- Your privacy focused personal search engine. -->
+        </p>
+      </div>
+    </main>
+
+    <Features />
+  </Container>
+</Layout>
