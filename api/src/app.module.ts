@@ -34,7 +34,7 @@ import { WorkspaceModule } from './v1/workspace/workspace.module';
 // in memory mongo server
 let mongoMemoryServer: MongoMemoryServer;
 
-// import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
+import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
 
 export async function mongoClose(): Promise<any> {
   if (mongoMemoryServer) {
@@ -48,18 +48,18 @@ export async function mongoClose(): Promise<any> {
       useFactory: async () => {
         // MongoDB is running in memory
 
-        // if (process.env.MONGO_MEMORY === 'TRUE') {
-        mongoMemoryServer = await MongoMemoryServer.create();
-        return {
-          uri: mongoMemoryServer.getUri(),
-        };
-        // }
+        if (process.env.MONGO_MEMORY === 'TRUE') {
+          mongoMemoryServer = await MongoMemoryServer.create();
+          return {
+            uri: mongoMemoryServer.getUri(),
+          };
+        }
 
         // MongoDB is running on a server
 
-        // return {
-        //   uri: MONGODB_CONNECTION_URL,
-        // };
+        return {
+          uri: MONGODB_CONNECTION_URL,
+        };
       },
     }),
 

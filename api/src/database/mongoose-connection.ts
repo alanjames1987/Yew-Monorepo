@@ -3,12 +3,9 @@
 
 let MONGODB_CONNECTION_URL: string = '';
 
-if (process.env.MONGO_URL && process.env.MONGO_PORT && process.env.MONGO_DB) {
-  if (!process.env.MONGO_USERNAME || !process.env.MONGO_PASSWORD) {
-    MONGODB_CONNECTION_URL = `mongodb://${process.env.MONGO_URL}:${process.env.MONGO_PORT}/${process.env.MONGO_DB}`;
-  } else {
-    MONGODB_CONNECTION_URL = `mongodb://${process.env.MONGO_USERNAME}:${process.env.MONGO_PASSWORD}@${process.env.MONGO_URL}:${process.env.MONGO_PORT}/${process.env.MONGO_DB}`;
-  }
-}
+try {
+  const mongoDBJSON = JSON.parse(process.env.MONGODB_URI);
+  MONGODB_CONNECTION_URL = mongoDBJSON.MONGODB_URI;
+} catch (e) {}
 
 export { MONGODB_CONNECTION_URL };

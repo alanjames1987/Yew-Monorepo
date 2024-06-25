@@ -8,6 +8,10 @@ import * as argon2 from 'argon2';
 
 import { BaseOneResponseDTO } from './dto/responses';
 
+// MongoDB connection
+
+import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
+
 @Controller('healthcheck')
 export class HealthCheckController {
   @Get()
@@ -20,12 +24,7 @@ export class HealthCheckController {
 export class SecretCheckController {
   @Get()
   async secretCheck(): Promise<any> {
-    let mongoDBURIHash = '';
-
-    try {
-      const mongoDBJSON = JSON.parse(process.env.MONGODB_URI);
-      mongoDBURIHash = await argon2.hash(mongoDBJSON.MONGODB_URI);
-    } catch (e) {}
+    let mongoDBURIHash = await argon2.hash(MONGODB_CONNECTION_URL);
 
     return new BaseOneResponseDTO({
       operation: 'check.secret',
