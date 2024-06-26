@@ -25,11 +25,23 @@ export class UserIntegrationGmailEntity extends ModelBaseSoftDelete {
   })
   public userId: MongooseSchema.Types.ObjectId;
 
+  // this is the id token
+  // this is used to identify the user on the Google servers
+  // TODO: consider renaming this to something that matches our style
   @Prop({
-    type: MongooseSchema.Types.ObjectId,
     required: true,
   })
-  public workspaceId: MongooseSchema.Types.ObjectId;
+  public idToken: string;
+
+  @Prop({
+    required: true,
+  })
+  public tokenType: string;
+
+  @Prop({
+    required: true,
+  })
+  public scope: string;
 
   @Prop({
     required: true,
@@ -37,9 +49,17 @@ export class UserIntegrationGmailEntity extends ModelBaseSoftDelete {
   public accessToken: string;
 
   @Prop({
-    required: true,
+    // required: true,
+    // TODO: this is temporary while testing
+    // refresh tokens are only sent the first time a user links their account
+    default: '',
   })
   public refreshToken: string;
+
+  @Prop({
+    required: true,
+  })
+  public expiresAt: number;
 }
 
 // document

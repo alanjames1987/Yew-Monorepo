@@ -19,6 +19,7 @@ import { SORT_VALUE_OPTIONS } from './enums';
 
 import { ToSort, ToDate } from './transforms';
 
+// TODO: possibly extend the base Express Request class
 export class BaseRequest {
   constructor(value: any) {
     Object.assign(this, value);

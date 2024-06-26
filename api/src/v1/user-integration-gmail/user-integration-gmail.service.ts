@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
+import { InjectModel } from '@nestjs/mongoose';
+
+import { Model, Types } from 'mongoose';
+
 // system libs
 
 import { Logger } from '../../debug/logger';
@@ -17,11 +21,23 @@ import { UserIntegrationGmailCreateOneBodyDTO } from './dto/create-one.dto';
 
 import { UserIntegrationGmailReadManyQueryDTO } from './dto/read-many.dto';
 
+// schemas
+
+import { UserIntegrationGmailEntity } from '../user-integration-gmail/entities/user-integration-gmail.entity';
+
 // service values
 // these classes are for type hinting when passing in values to service functions
 
 export class ServiceValuesUserIntegrationGmailCreateOne extends ServiceValuesCreateOne {
-  dto: UserIntegrationGmailCreateOneBodyDTO;
+  // TODO: move this class definition to a DTO
+  dto: {
+    idToken: string;
+    tokenType: string;
+    scope: string;
+    accessToken: string;
+    refreshToken: string;
+    expiresAt: number;
+  };
 }
 
 export class ServiceValuesUserIntegrationGmailReadMany extends ServiceValuesReadMany {
@@ -34,9 +50,26 @@ export class ServiceValuesUserIntegrationGmailDeleteOne extends ServiceValuesDel
 
 @Injectable()
 export class UserIntegrationGmailService {
+  constructor(
+    @InjectModel(UserIntegrationGmailEntity.name)
+    private readonly userIntegrationGmailModel: Model<UserIntegrationGmailEntity>,
+  ) {}
+
   createOne(values: ServiceValuesUserIntegrationGmailCreateOne) {
-    Logger.log(values);
-    return 'This action adds a new user-integration-gmail record';
+    const tempUserId = new Types.ObjectId();
+
+    const record = new this.userIntegrationGmailModel({
+      // userId: values.user._id,
+      userId: tempUserId,
+      idToken: values.dto.idToken,
+      tokenType: values.dto.tokenType,
+      scope: values.dto.scope,
+      accessToken: values.dto.accessToken,
+      refreshToken: values.dto.refreshToken,
+      expiresAt: values.dto.expiresAt,
+    });
+
+    return record.save();
   }
 
   readMany(values: ServiceValuesUserIntegrationGmailReadMany) {
