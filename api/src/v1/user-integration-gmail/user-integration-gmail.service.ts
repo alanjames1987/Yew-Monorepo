@@ -35,7 +35,7 @@ export class ServiceValuesUserIntegrationGmailCreateOne extends ServiceValuesCre
     tokenType: string;
     scope: string;
     accessToken: string;
-    refreshToken: string;
+    // refreshToken: string;
     expiresAt: number;
   };
 }
@@ -65,7 +65,7 @@ export class UserIntegrationGmailService {
       tokenType: values.dto.tokenType,
       scope: values.dto.scope,
       accessToken: values.dto.accessToken,
-      refreshToken: values.dto.refreshToken,
+      // refreshToken: values.dto.refreshToken,
       expiresAt: values.dto.expiresAt,
     });
 

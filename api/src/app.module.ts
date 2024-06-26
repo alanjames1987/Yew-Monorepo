@@ -9,7 +9,6 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import {
   HealthCheckController,
   SecretCheckController,
-  StatusCheckController,
   RootController,
 } from './app.controller';
 
@@ -80,7 +79,6 @@ export async function mongoClose(): Promise<any> {
   controllers: [
     HealthCheckController,
     SecretCheckController,
-    StatusCheckController,
     RootController,
   ],
 })

@@ -33,6 +33,8 @@ import { UserIntegrationGmailService } from './user-integration-gmail.service';
 
 // DTOs
 
+import { BaseOneResponseDTO } from '../../dto/responses';
+
 import {
   UserIntegrationGmailReadManyQueryDTO,
   UserIntegrationGmailReadManyResponseDTO,
@@ -84,7 +86,7 @@ export class UserIntegrationGmailController {
     try {
       const { tokens } = await oauth2Client.getToken({
         code: code as string,
-        redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+        redirect_uri: GOOGLE_REDIRECT_URI,
       });
 
       record = await this.userIntegrationGmailService.createOne({
@@ -94,7 +96,7 @@ export class UserIntegrationGmailController {
           tokenType: tokens.token_type,
           scope: tokens.scope,
           accessToken: tokens.access_token,
-          refreshToken: tokens.refresh_token,
+          // refreshToken: tokens.refresh_token,
           expiresAt: tokens.expiry_date,
         },
       });
@@ -105,8 +107,12 @@ export class UserIntegrationGmailController {
     }
 
     // TODO: redirect to a URL
-    // showing the record is just for testing
-    return record;
+    return new BaseOneResponseDTO({
+      operation: 'createOne.userIntegrationGmail',
+      result: {
+        success: true,
+      },
+    });
   }
 
   @Get()
