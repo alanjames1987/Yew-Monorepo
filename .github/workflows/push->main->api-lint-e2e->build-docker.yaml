@@ -141,12 +141,12 @@ jobs:
         working-directory: ./app
         run: |
           docker build -t yew-app-image .
-          docker tag yew-app-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.1
+          docker tag yew-app-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.2
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.1
+          docker push ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.2
 
   build-docker-www:
     name: WWW - Build Docker Image
