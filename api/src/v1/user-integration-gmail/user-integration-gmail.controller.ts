@@ -43,10 +43,7 @@ import { UserIntegrationGmailReadOneResponseDTO } from './dto/read-one.dto';
 // TODO: move this to a service
 import { OAuth2Client } from 'google-auth-library';
 
-const oauth2Client = new OAuth2Client(
-  GOOGLE_CLIENT_ID,
-  GOOGLE_CLIENT_SECRET,
-);
+const oauth2Client = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET);
 
 @ApiTags('User Integration Gmail')
 @Controller({
