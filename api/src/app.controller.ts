@@ -10,7 +10,7 @@ import { BaseOneResponseDTO } from './dto/responses';
 
 // MongoDB connection
 
-import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
+import { MONGODB_CONNECTION_URL } from './config/secrets';
 
 @Controller('healthcheck')
 export class HealthCheckController {
