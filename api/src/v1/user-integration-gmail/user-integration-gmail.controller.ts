@@ -99,6 +99,7 @@ export class UserIntegrationGmailController {
         },
       });
     } catch (error) {
+      console.error(error);
       // TODO: log the error
       // TODO: determine how we should handle this error
     }
