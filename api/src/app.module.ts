@@ -34,7 +34,7 @@ import { WorkspaceModule } from './v1/workspace/workspace.module';
 // in memory mongo server
 let mongoMemoryServer: MongoMemoryServer;
 
-import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
+import { MONGODB_CONNECTION_URL } from './config/secrets';
 
 export async function mongoClose(): Promise<any> {
   if (mongoMemoryServer) {

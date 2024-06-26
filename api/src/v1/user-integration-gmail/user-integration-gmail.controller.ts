@@ -19,6 +19,14 @@ import { Response } from 'express';
 
 import { BaseRequest } from '../../dto/requests';
 
+// config
+
+import {
+  GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET,
+  GOOGLE_REDIRECT_URI,
+} from '../../config/secrets';
+
 // services
 
 import { UserIntegrationGmailService } from './user-integration-gmail.service';
@@ -34,13 +42,10 @@ import { UserIntegrationGmailReadOneResponseDTO } from './dto/read-one.dto';
 
 // TODO: move this to a service
 import { OAuth2Client } from 'google-auth-library';
-import { access } from 'fs';
-import exp from 'constants';
-import { UserIntegrationGmailDocument } from './entities/user-integration-gmail.entity';
 
 const oauth2Client = new OAuth2Client(
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
+  GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET,
 );
 
 @ApiTags('User Integration Gmail')
@@ -63,7 +68,7 @@ export class UserIntegrationGmailController {
     const url = oauth2Client.generateAuthUrl({
       access_type: 'offline',
       scope: ['https://www.googleapis.com/auth/plus.login', 'email'],
-      redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+      redirect_uri: GOOGLE_REDIRECT_URI,
     });
     res.redirect(url);
   }
@@ -77,7 +82,7 @@ export class UserIntegrationGmailController {
   ): Promise<UserIntegrationGmailReadManyResponseDTO | any> {
     const code = query.code;
 
-    let record: UserIntegrationGmailDocument;
+    let record;
 
     try {
       const { tokens } = await oauth2Client.getToken({
