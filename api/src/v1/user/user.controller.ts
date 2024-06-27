@@ -109,8 +109,6 @@ export class UserController {
   async readOneMe(
     @Req() req: BaseRequest,
   ): Promise<UserReadOneMeResponseDTO | any> {
-    console.log(req.user);
-
     const result = await this.userService.readOneMe({
       user: req.user,
     });

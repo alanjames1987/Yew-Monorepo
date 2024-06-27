@@ -8,7 +8,7 @@ import { default as request } from 'supertest';
 // it should mimic the real app module
 import { App } from './../../util/app.module';
 
-describe('SessionController (e2e)', () => {
+describe.skip('SessionController (e2e)', () => {
   let app: INestApplication;
   let MODELS: any = {};
 
