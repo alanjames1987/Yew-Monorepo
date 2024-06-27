@@ -11,6 +11,8 @@ export class AuthorizationGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
+    console.log(request.session);
+
     if (!request.session) {
       return false;
     }

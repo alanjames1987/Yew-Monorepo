@@ -20,6 +20,13 @@ import {
 @Schema(
   new BaseSchema({
     collection: 'user',
+    toJSON: {
+      virtuals: true,
+      transform: (doc: any, ret: UserDocument) => {
+        delete ret.password;
+        return ret;
+      },
+    },
   }),
 )
 export class UserEntity extends ModelBaseSoftDelete {

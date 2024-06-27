@@ -11,6 +11,7 @@ import {
   HttpCode,
   NotFoundException,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 
 import {
@@ -23,6 +24,8 @@ import {
 } from '@nestjs/swagger';
 
 // system libs
+
+import { AuthorizationGuard } from '../../auth/authorization.guard';
 
 import { BaseRequest } from '../../dto/requests';
 
@@ -43,6 +46,8 @@ import {
 } from './dto/update-one.dto';
 
 import { UserReadOneResponseDTO } from './dto/read-one.dto';
+
+import { UserReadOneMeResponseDTO } from './dto/read-one-me.dto';
 
 import {
   UserReadManyQueryDTO,
@@ -79,6 +84,7 @@ export class UserController {
   }
 
   @Get()
+  @UseGuards(AuthorizationGuard)
   @ApiQuery({ type: UserReadManyQueryDTO })
   @ApiOkResponse({ type: UserReadManyResponseDTO })
   async readMany(
@@ -97,7 +103,29 @@ export class UserController {
     });
   }
 
+  @Get('me')
+  @UseGuards(AuthorizationGuard)
+  @ApiOkResponse({ type: UserReadOneMeResponseDTO })
+  async readOneMe(
+    @Req() req: BaseRequest,
+  ): Promise<UserReadOneMeResponseDTO | any> {
+    console.log(req.user);
+
+    const result = await this.userService.readOneMe({
+      user: req.user,
+    });
+
+    if (!result) {
+      throw new NotFoundException(`record not found`);
+    }
+
+    return new UserReadOneMeResponseDTO({
+      result: result,
+    });
+  }
+
   @Get(':id')
+  @UseGuards(AuthorizationGuard)
   @ApiParam({ name: 'id', type: String })
   @ApiOkResponse({ type: UserReadOneResponseDTO })
   async readOne(
@@ -119,6 +147,7 @@ export class UserController {
   }
 
   @Patch(':id')
+  @UseGuards(AuthorizationGuard)
   @ApiParam({ name: 'id', type: String })
   @ApiBody({ type: UserUpdateOneBodyDTO })
   @ApiOkResponse({ type: UserUpdateOneResponseDTO })
@@ -143,6 +172,7 @@ export class UserController {
   }
 
   @Delete(':id')
+  @UseGuards(AuthorizationGuard)
   @ApiParam({ name: 'id', type: String })
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteOne(

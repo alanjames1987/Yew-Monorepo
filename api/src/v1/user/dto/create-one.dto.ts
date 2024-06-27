@@ -4,7 +4,7 @@ import { IsString, IsEmail, IsOptional, MinLength } from 'class-validator';
 
 import { Transform } from 'class-transformer';
 
-// system libs
+// DTOs
 
 import { BaseCreateOneResponseDTO } from '../../../dto/responses';
 
@@ -36,14 +36,4 @@ export class UserCreateOneBodyDTO {
 
 export class UserCreateOneResponseDTO extends BaseCreateOneResponseDTO {
   operation: string = 'createOne.user';
-
-  constructor(value: any) {
-    super(value);
-
-    if (value.result) {
-      // remove the password from the response
-      this.result = JSON.parse(JSON.stringify(value.result));
-      delete this.result.password;
-    }
-  }
 }

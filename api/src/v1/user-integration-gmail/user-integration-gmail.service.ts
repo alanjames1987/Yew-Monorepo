@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { InjectModel } from '@nestjs/mongoose';
 
-import { Model, Types } from 'mongoose';
+import { FilterQuery, Model } from 'mongoose';
 
 // system libs
 
@@ -35,7 +35,7 @@ export class ServiceValuesUserIntegrationGmailCreateOne extends ServiceValuesCre
     tokenType: string;
     scope: string;
     accessToken: string;
-    // refreshToken: string;
+    refreshToken: string;
     expiresAt: number;
   };
 }
@@ -55,37 +55,55 @@ export class UserIntegrationGmailService {
     private readonly userIntegrationGmailModel: Model<UserIntegrationGmailEntity>,
   ) {}
 
-  createOne(values: ServiceValuesUserIntegrationGmailCreateOne) {
-    const tempUserId = new Types.ObjectId();
-
+  async createOne(values: ServiceValuesUserIntegrationGmailCreateOne) {
     const record = new this.userIntegrationGmailModel({
-      // userId: values.user._id,
-      userId: tempUserId,
+      userId: values.user._id,
       idToken: values.dto.idToken,
       tokenType: values.dto.tokenType,
       scope: values.dto.scope,
       accessToken: values.dto.accessToken,
-      // refreshToken: values.dto.refreshToken,
+      refreshToken: values.dto.refreshToken,
       expiresAt: values.dto.expiresAt,
     });
 
     return record.save();
   }
 
-  readMany(values: ServiceValuesUserIntegrationGmailReadMany) {
-    Logger.log(values);
+  async readMany(values: ServiceValuesUserIntegrationGmailReadMany) {
+    const query: FilterQuery<any> = values.dto.filterQuery;
+
+    query.userId = values.user._id;
+
+    const total = await this.userIntegrationGmailModel.countDocuments(
+      values.dto.filterQuery,
+    );
+
+    const results = await this.userIntegrationGmailModel
+      .find(values.dto.filterQuery)
+      .sort(values.dto.sortQuery)
+      .skip(values.dto.skip)
+      .limit(values.dto.limit);
+
     return {
-      total: 10,
-      results: [],
+      total: total,
+      results: results,
     };
   }
 
-  readOne(values: ServiceValuesUserIntegrationGmailReadOne) {
-    Logger.log(values);
-    return `This action returns a #${values._id} user-integration-gmail record`;
+  async readOne(values: ServiceValuesUserIntegrationGmailReadOne) {
+    const query: FilterQuery<any> = { _id: values._id };
+
+    query.userId = values.user._id;
+
+    const record = await this.userIntegrationGmailModel.findOne(query);
+
+    // TODO: add security
+    // TODO: throw error if record is not found
+
+    return record;
   }
 
-  deleteOne(values: ServiceValuesUserIntegrationGmailDeleteOne) {
+  async deleteOne(values: ServiceValuesUserIntegrationGmailDeleteOne) {
     Logger.log(values);
     return `This action returns a #${values._id} user-integration-gmail record`;
   }

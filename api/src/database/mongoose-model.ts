@@ -22,6 +22,14 @@ export class BaseSchema {
     this.toJSON = {
       virtuals: true,
     };
+
+    if (options.toObject) {
+      this.toObject = options.toObject;
+    }
+
+    if (options.toJSON) {
+      this.toJSON = options.toJSON;
+    }
   }
 
   public collection: string;

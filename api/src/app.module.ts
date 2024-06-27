@@ -76,10 +76,6 @@ export async function mongoClose(): Promise<any> {
     UserWorkspaceModule,
     WorkspaceModule,
   ],
-  controllers: [
-    HealthCheckController,
-    SecretCheckController,
-    RootController,
-  ],
+  controllers: [HealthCheckController, SecretCheckController, RootController],
 })
 export class AppModule {}

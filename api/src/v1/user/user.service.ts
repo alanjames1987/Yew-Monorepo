@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { InjectModel } from '@nestjs/mongoose';
 
-import { Model } from 'mongoose';
+import { FilterQuery, Model } from 'mongoose';
 
 // system libs
 
@@ -39,6 +39,10 @@ export class ServiceValuesUserReadMany extends ServiceValuesReadMany {
 
 export class ServiceValuesUserReadOne extends ServiceValuesReadOne {}
 
+export class ServiceValuesUserReadOneMe {
+  user: any;
+}
+
 export class ServiceValuesUserUpdateOne extends ServiceValuesUpdateOne {
   dto: UserUpdateOneBodyDTO;
 }
@@ -61,12 +65,14 @@ export class UserService {
   }
 
   async readMany(values: ServiceValuesUserReadMany) {
+    const query: FilterQuery<any> = values.dto.filterQuery;
+
     // TODO: add security
 
-    const total = await this.userModel.countDocuments(values.dto.filterQuery);
+    const total = await this.userModel.countDocuments(query);
 
     const results = await this.userModel
-      .find(values.dto.filterQuery)
+      .find(query)
       .sort(values.dto.sortQuery)
       .skip(values.dto.skip)
       .limit(values.dto.limit);
@@ -78,18 +84,28 @@ export class UserService {
   }
 
   async readOne(values: ServiceValuesUserReadOne) {
-    const record = await this.userModel.findById(values._id);
+    const query: FilterQuery<any> = { _id: values._id };
 
     // TODO: add security
+
+    const record = await this.userModel.findOne(query);
+
     // TODO: throw error if record is not found
 
     return record;
   }
 
+  async readOneMe(values: ServiceValuesUserReadOneMe) {
+    return await this.userModel.findById(values.user._id);
+  }
+
   async updateOne(values: ServiceValuesUserUpdateOne) {
-    const record = await this.userModel.findById(values._id);
+    const query: FilterQuery<any> = { _id: values._id };
 
     // TODO: add security
+
+    const record = await this.userModel.findOne(query);
+
     // TODO: determine if user can update record
 
     Object.assign(record, values.dto);
@@ -100,9 +116,12 @@ export class UserService {
   }
 
   async deleteOne(values: ServiceValuesUserDeleteOne) {
-    const record = await this.userModel.findById(values._id);
+    const query: FilterQuery<any> = { _id: values._id };
 
     // TODO: add security
+
+    const record = await this.userModel.findOne(query);
+
     // TODO: determine if user can delete record
 
     await record.delete();

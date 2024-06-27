@@ -5,17 +5,26 @@ import {
   Delete,
   Query,
   Req,
+  Res,
   HttpCode,
   NotFoundException,
   HttpStatus,
-  Res,
+  UseGuards,
 } from '@nestjs/common';
 
-import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiResponse,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { Response } from 'express';
 
 // system libs
+
+import { AuthorizationGuard } from '../../auth/authorization.guard';
 
 import { BaseRequest } from '../../dto/requests';
 
@@ -43,11 +52,14 @@ import {
 import { UserIntegrationGmailReadOneResponseDTO } from './dto/read-one.dto';
 
 // TODO: move this to a service
-import { OAuth2Client } from 'google-auth-library';
-
-const oauth2Client = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET);
+import { google } from 'googleapis';
+const googleOAuth2Client = new google.auth.OAuth2(
+  GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET,
+);
 
 @ApiTags('User Integration Gmail')
+@UseGuards(AuthorizationGuard)
 @Controller({
   version: '1',
   path: 'user-integration-gmail',
@@ -58,13 +70,14 @@ export class UserIntegrationGmailController {
   ) {}
 
   @Get('create-one/start')
-  @ApiQuery({ type: UserIntegrationGmailReadManyQueryDTO })
-  @ApiOkResponse({ type: UserIntegrationGmailReadManyResponseDTO })
+  @ApiResponse({
+    status: 301,
+  })
   async connect(
     // @Req() req: BaseRequest,
     @Res() res: Response,
   ): Promise<void | any> {
-    const url = oauth2Client.generateAuthUrl({
+    const url = googleOAuth2Client.generateAuthUrl({
       access_type: 'offline',
       scope: ['https://www.googleapis.com/auth/plus.login', 'email'],
       redirect_uri: GOOGLE_REDIRECT_URI,
@@ -73,40 +86,39 @@ export class UserIntegrationGmailController {
   }
 
   @Get('create-one/complete')
-  @ApiQuery({ type: UserIntegrationGmailReadManyQueryDTO })
-  @ApiOkResponse({ type: UserIntegrationGmailReadManyResponseDTO })
+  @ApiQuery({ type: Object }) // TODO: change this to a custom DTO
+  @ApiOkResponse({ type: BaseOneResponseDTO })
   async createOne(
-    @Req() req: BaseRequest,
-    @Query() query: any, // TODO: change this to a DTO
-  ): Promise<UserIntegrationGmailReadManyResponseDTO | any> {
+    @Req() req: BaseRequest, // TODO: change this to a custom DTO
+    @Query() query: any, // TODO: change this to a custom DTO
+  ): Promise<BaseOneResponseDTO> {
     const code = query.code;
 
-    let record;
-
     try {
-      const { tokens } = await oauth2Client.getToken({
-        code: code as string,
+      const { tokens } = await googleOAuth2Client.getToken({
+        code: code,
         redirect_uri: GOOGLE_REDIRECT_URI,
       });
 
-      record = await this.userIntegrationGmailService.createOne({
+      await this.userIntegrationGmailService.createOne({
         user: req.user,
         dto: {
           idToken: tokens.id_token,
           tokenType: tokens.token_type,
           scope: tokens.scope,
           accessToken: tokens.access_token,
-          // refreshToken: tokens.refresh_token,
+          refreshToken: tokens.refresh_token,
           expiresAt: tokens.expiry_date,
         },
       });
     } catch (error) {
-      console.error(error);
       // TODO: log the error
+      console.error(error);
       // TODO: determine how we should handle this error
     }
 
-    // TODO: redirect to a URL
+    // TODO: potentially redirect to a URL
+    // TODO: change this to a custom DTO
     return new BaseOneResponseDTO({
       operation: 'createOne.userIntegrationGmail',
       result: {

@@ -49,6 +49,9 @@ async function bootstrap() {
       secret: 'secret',
       resave: false,
       saveUninitialized: false,
+      cookie: {
+        domain: process.env.SESSION_DOMAIN || '.yewsearch.com',
+      },
       // store: new RedisStore({
       //   client: redisClient,
       // }),
