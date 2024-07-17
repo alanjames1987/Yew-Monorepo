@@ -1,0 +1,32 @@
+import React from 'react';
+
+// Metadata
+import type { Metadata } from 'next';
+
+// styles
+import '@/styles/globals.css';
+
+// setup utilities
+
+export const metadata: Metadata = {
+  title: 'Yew Search',
+  description: 'Search for all your data in one place.',
+};
+
+// components
+
+import Sidebar from '@/components/Sidebar';
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head />
+      <body className="flex items-center justify-between">
+        <Sidebar />
+        <main className="min-h-screen w-full p-2">{children}</main>
+      </body>
+    </html>
+  );
+}
