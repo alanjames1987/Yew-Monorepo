@@ -48,9 +48,9 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-import * as chalk from "chalk";
-
 // import axios from 'axios';
+
+import * as chalk from 'chalk';
 
 import { TaskPayload } from '../../_payloads/src/task.payload';
 
@@ -84,9 +84,10 @@ async function main() {
 
   // listen for messages on the queue
   channel.consume(queue.queue, async (message) => {
+    console.log('__________');
+
     const payload = TaskPayload.fromBuffer(message.content);
 
-    console.log('__________')
     console.log(`receiving payload ${chalk.yellow(payload.id)}`);
 
     // select the integration to run
@@ -107,7 +108,9 @@ async function main() {
     if (!integrations[integration]) {
       channel.ack(message);
       // TODO: log the error
-      console.log(`${chalk.red('error:')} integration ${chalk.cyan(integration)} not found`);
+      console.log(
+        `${chalk.red('error:')} integration ${chalk.cyan(integration)} not found`,
+      );
       return;
     }
 
@@ -119,13 +122,17 @@ async function main() {
     if (!integrations[integration][action]) {
       channel.ack(message);
       // TODO: log the error
-      console.log(`${chalk.red('error:')} action ${chalk.blue(action)} not found in integration ${chalk.cyan(integration)}`);
+      console.log(
+        `${chalk.red('error:')} action ${chalk.blue(action)} not found in integration ${chalk.cyan(integration)}`,
+      );
       return;
     }
 
     console.log(`selecting action ${chalk.blue(action)}`);
 
-    console.log(`running integration ${chalk.cyan(integration)}.${chalk.blue(action)}`);
+    console.log(
+      `running integration ${chalk.cyan(integration)}.${chalk.blue(action)}`,
+    );
 
     // if the integration is found, select it and run it
     // const response = await integrations[integration][action](payload);

@@ -1,10 +1,10 @@
 // import axios from 'axios';
 
+import * as chalk from 'chalk';
+
 // query the API for which integrations need to be pulled to run
 
 // pull the integration data and add it to RabbitMQ
-
-// TODO: stream over the data
 
 import { CronJob } from 'cron';
 
@@ -21,6 +21,8 @@ let channel;
 let queue;
 
 async function sendPayload() {
+  console.log('__________');
+
   // const payload = new TaskPayload({
   //   userId: 'test',
   //   integration: TaskPayloadIntegrationEnums.GmailGetIds,
@@ -28,11 +30,14 @@ async function sendPayload() {
 
   const payload = new TaskPayloadGmailGetIds({
     userId: 'test',
+    page: '',
   });
 
-  console.log(`sending payload ${payload.id}`);
+  console.log(`queuing payload ${chalk.yellow(payload.id)}`);
 
   await channel.sendToQueue(queue.queue, payload.toBuffer());
+
+  console.log(`queued payload ${chalk.green(payload.id)}`);
 }
 
 async function main() {

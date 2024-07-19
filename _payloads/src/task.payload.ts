@@ -34,6 +34,8 @@ export class TaskPayload extends TaskPayloadData {
 export class TaskPayloadGmailGetIds extends TaskPayload {
   public integration: TaskPayloadIntegrationEnums.GmailGetIds = TaskPayloadIntegrationEnums.GmailGetIds;
 
+  public page: string;
+
   constructor(value: any) {
     super(value);
   }
@@ -41,6 +43,8 @@ export class TaskPayloadGmailGetIds extends TaskPayload {
 
 export class TaskPayloadGmailGetMessages extends TaskPayload {
   public integration: TaskPayloadIntegrationEnums.GmailGetMessages = TaskPayloadIntegrationEnums.GmailGetMessages;
+
+  public messageId: string;
 
   constructor(value: any) {
     super(value);
