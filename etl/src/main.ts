@@ -79,8 +79,20 @@ async function main() {
   const value = await init();
 
   const channel = value.channel;
-
   const queue = value.queue;
+
+  // configure the integrations with the channel and queue
+  // this is so integrations can queue follow up tasks
+  for (const integration in integrations) {
+    integrations[integration].configure({
+      channel: channel,
+      queue: queue.queue,
+    });
+  }
+
+  // handle only one message at a time
+  // TODO: make this configurable
+  // channel.prefetch(1);
 
   // listen for messages on the queue
   channel.consume(queue.queue, async (message) => {
@@ -135,23 +147,23 @@ async function main() {
     );
 
     // if the integration is found, select it and run it
-    const response = await integrations[integration][action](payload);
+    // const response = await integrations[integration][action](payload);
 
     // wait for the response to be sent back to the main process
 
-    if (response.status === 'failed') {
-      channel.nack(message);
-      // TODO: log the error
-      console.log(
-        `${chalk.red('error:')} failed to run integration ${chalk.cyan(integration)}.${chalk.blue(action)} for payload ${chalk.yellow(payload.id)}`,
-      );
-      return;
-    }
+    // if (response.status === 'failed') {
+    //   channel.nack(message);
+    //   // TODO: log the error
+    //   console.log(
+    //     `${chalk.red('error:')} failed to run integration ${chalk.cyan(integration)}.${chalk.blue(action)} for payload ${chalk.yellow(payload.id)}`,
+    //   );
+    //   return;
+    // }
 
     console.log(`completing payload ${chalk.green(payload.id)}`);
 
-    // send the response to the responseURL with axios
-    // await axios.post(payload.responseURL, response);
+    // send the response to API server with axios
+    // await axios.post(????, response);
 
     channel.ack(message);
   });
