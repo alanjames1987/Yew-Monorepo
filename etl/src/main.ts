@@ -59,21 +59,21 @@ import { init } from './database/db';
 
 // integrations
 
-import { Integration as GmailIntegration } from './integrations/gmail';
-import { Integration as GoogleCalendarIntegration } from './integrations/google_calendar';
-import { Integration as SFTPIntegration } from './integrations/sftp';
-import { Integration as RSyncIntegration } from './integrations/rsync';
+// import { Integration as GmailIntegration } from './integrations/gmail';
+// import { Integration as GoogleCalendarIntegration } from './integrations/google_calendar';
+// import { Integration as SFTPIntegration } from './integrations/sftp';
+// import { Integration as RSyncIntegration } from './integrations/rsync';
 
-const gmailIntegration = new GmailIntegration({});
-const googleCalendarIntegration = new GoogleCalendarIntegration({});
-const sftpIntegration = new SFTPIntegration({});
-const rsyncIntegration = new RSyncIntegration({});
+// const gmailIntegration = new GmailIntegration({});
+// const googleCalendarIntegration = new GoogleCalendarIntegration({});
+// const sftpIntegration = new SFTPIntegration({});
+// const rsyncIntegration = new RSyncIntegration({});
 
 const integrations = {
-  gmail: gmailIntegration,
-  google_calendar: googleCalendarIntegration,
-  sftp: sftpIntegration,
-  rsync: rsyncIntegration,
+  // gmail: gmailIntegration,
+  // google_calendar: googleCalendarIntegration,
+  // sftp: sftpIntegration,
+  // rsync: rsyncIntegration,
 };
 
 async function main() {

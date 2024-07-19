@@ -6,7 +6,7 @@ dotenv.config();
 
 import * as amqp from 'amqplib';
 
-export const RABBIT_MQ_CONNECTION_URL = `amqp://${process.env.AMQP_USERNAME}:${process.env.AMQP_PASSWORD}@${process.env.AMQP_URL}:${process.env.AMQP_PORT}`;
+export const RABBIT_MQ_CONNECTION_URL = `${process.env.AMQP_PROTOCOL}://${process.env.AMQP_USERNAME}:${process.env.AMQP_PASSWORD}@${process.env.AMQP_URL}:${process.env.AMQP_PORT}`;
 
 export async function init() {
   const connection = await amqp.connect(RABBIT_MQ_CONNECTION_URL);
