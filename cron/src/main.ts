@@ -13,18 +13,21 @@ import { init } from '../../etl/src/database/db';
 import {
   TaskPayload,
   TaskPayloadIntegrationEnums,
+  TaskPayloadGmailGetIds,
+  TaskPayloadGmailGetMessages,
 } from '../../_payloads/src/task.payload';
 
 let channel;
 let queue;
 
 async function sendPayload() {
-  const payload = new TaskPayload({
+  // const payload = new TaskPayload({
+  //   userId: 'test',
+  //   integration: TaskPayloadIntegrationEnums.GmailGetIds,
+  // });
+
+  const payload = new TaskPayloadGmailGetIds({
     userId: 'test',
-    accessToken: 'test',
-    refreshToken: 'test',
-    integration: TaskPayloadIntegrationEnums.Gmail,
-    responseURL: 'test',
   });
 
   console.log(`sending payload ${payload.id}`);
@@ -44,10 +47,10 @@ async function main() {
   // cron job for every 15 minutes
   // TODO: make this configurable
   const job = CronJob.from({
-    cronTime: '*/15 * * * *',
+    cronTime: '*/1 * * * *',
     onTick: async function () {
-      // sendPayload();
-      console.log('You will see this message every 15 minutes');
+      sendPayload();
+      console.log('You will see this message every 1 minutes');
     },
   });
 

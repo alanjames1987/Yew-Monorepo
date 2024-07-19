@@ -1,24 +1,22 @@
 import { uuidv7 } from 'uuidv7';
 
 export enum TaskPayloadIntegrationEnums {
-  Gmail = 'gmail',
-  GoogleCalendar = 'google_calendar',
-  SFTP = 'sftp',
-  RSync = 'rsync',
+  GmailGetIds = 'gmail.getIds',
+  GmailGetMessages = 'gmail.getMessages',
+  // GoogleCalendar = 'google_calendar',
+  // SFTP = 'sftp',
+  // RSync = 'rsync',
 }
 
-export class TaskPayloadOptions {
+export class TaskPayloadData {
   public userId: string;
-  public accessToken: string;
-  public refreshToken: string;
-  public integration: TaskPayloadIntegrationEnums;
-  public responseURL: string;
+  public integration: any;
 }
 
-export class TaskPayload extends TaskPayloadOptions {
+export class TaskPayload extends TaskPayloadData {
   public id: string;
 
-  constructor(value: TaskPayloadOptions) {
+  constructor(value: TaskPayloadData) {
     super();
     this.id = uuidv7();
     Object.assign(this, value);
@@ -30,5 +28,21 @@ export class TaskPayload extends TaskPayloadOptions {
 
   static fromBuffer(buffer: Buffer): TaskPayload {
     return JSON.parse(buffer.toString());
+  }
+}
+
+export class TaskPayloadGmailGetIds extends TaskPayload {
+  public integration: TaskPayloadIntegrationEnums.GmailGetIds = TaskPayloadIntegrationEnums.GmailGetIds;
+
+  constructor(value: any) {
+    super(value);
+  }
+}
+
+export class TaskPayloadGmailGetMessages extends TaskPayload {
+  public integration: TaskPayloadIntegrationEnums.GmailGetMessages = TaskPayloadIntegrationEnums.GmailGetMessages;
+
+  constructor(value: any) {
+    super(value);
   }
 }

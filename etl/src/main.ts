@@ -1,48 +1,45 @@
 /*
 The purpose of this file is start the ETL process
 The process will listen on a AMQP queue and pull in the tasks to run
+Currently this system is only using one queue
+Each task will trigger a specific integration
+TODO: once we need it we should have a separate queue for each integration
 */
 
 /*
-Each task will have the following format:
+Each task will have a slightly different format
+This is the base format
 {
     "id": String,
     "data": {
         integration: String,
         user_id: String,
-        userAccessToken: String,
-        userRefreshToken: String,
-        responseURL: String,
     }
     "created": "2020-01-01T00:00:00.000Z",
     "updated": "2020-01-01T00:00:00.000Z",
 }
 
+To determine the exact structure of the data for a specific integration
+Check the integrations directory
+
 data.integration are limited to the directories in the integrations directory
 and current can have the following values:
-"gmail",
-"google_calendar",
+"gmail.getIds",
+"gmail.getMessages",
 
 data.user_id is the user id of the user that is running the integration
-
-data.userAccessToken is the access token for the user
-
-data.userRefreshToken is the refresh token for the user
-
-data.responseURL is the URL to send the response of the integration to
-this will usually be an API in out main API system
 */
 
 /*
 The process will listen for tasks
 It will then select an integration to run based on the data.integration
-It will pass the integration the user id, access token, refresh token, and responseURL
+It will pass the integration the data object
 
-The integration will then run, pulling in the data from the user
+The integration will then run, pulling in needed data from the API server using references in the data object
 
 It will then send the response back to the main process (here)
 
-The main process will then make the call to the responseURL
+The main process will then call the API server with the response
 */
 
 // dotenv should be imported first
@@ -50,6 +47,8 @@ The main process will then make the call to the responseURL
 import * as dotenv from 'dotenv';
 
 dotenv.config();
+
+import * as chalk from "chalk";
 
 // import axios from 'axios';
 
@@ -59,21 +58,21 @@ import { init } from './database/db';
 
 // integrations
 
-// import { Integration as GmailIntegration } from './integrations/gmail';
-// import { Integration as GoogleCalendarIntegration } from './integrations/google_calendar';
-// import { Integration as SFTPIntegration } from './integrations/sftp';
-// import { Integration as RSyncIntegration } from './integrations/rsync';
+import { Integration as GmailIntegration } from './integrations/gmail';
+import { Integration as GoogleCalendarIntegration } from './integrations/google-calendar';
+import { Integration as SFTPIntegration } from './integrations/sftp';
+import { Integration as RSyncIntegration } from './integrations/rsync';
 
-// const gmailIntegration = new GmailIntegration({});
-// const googleCalendarIntegration = new GoogleCalendarIntegration({});
-// const sftpIntegration = new SFTPIntegration({});
-// const rsyncIntegration = new RSyncIntegration({});
+const gmailIntegration = new GmailIntegration({});
+const googleCalendarIntegration = new GoogleCalendarIntegration({});
+const sftpIntegration = new SFTPIntegration({});
+const rsyncIntegration = new RSyncIntegration({});
 
 const integrations = {
-  // gmail: gmailIntegration,
-  // google_calendar: googleCalendarIntegration,
-  // sftp: sftpIntegration,
-  // rsync: rsyncIntegration,
+  gmail: gmailIntegration,
+  google_calendar: googleCalendarIntegration,
+  sftp: sftpIntegration,
+  rsync: rsyncIntegration,
 };
 
 async function main() {
@@ -87,23 +86,49 @@ async function main() {
   channel.consume(queue.queue, async (message) => {
     const payload = TaskPayload.fromBuffer(message.content);
 
-    console.log(`receiving payload ${payload.id}`);
+    console.log('__________')
+    console.log(`receiving payload ${chalk.yellow(payload.id)}`);
 
     // select the integration to run
 
-    console.log(`running integration ${payload.integration}`);
-
-    // if the integration is not found, nack the message
-    if (!integrations[payload.integration]) {
+    if (!payload.integration) {
       channel.ack(message);
       // TODO: log the error
+      console.log(`${chalk.red('error:')} no integration found`);
       return;
     }
 
-    // if the integration is found, select it and run it
-    // const integration = integrations[payload.integration];
+    const integration = payload.integration.split('.')[0];
+    const action = payload.integration.split('.')[1];
 
-    // const response = await integration.run(payload);
+    console.log(`searching for integration ${chalk.cyan(integration)}`);
+
+    // if the integration is not found, nack the message
+    if (!integrations[integration]) {
+      channel.ack(message);
+      // TODO: log the error
+      console.log(`${chalk.red('error:')} integration ${chalk.cyan(integration)} not found`);
+      return;
+    }
+
+    console.log(`selecting integration ${chalk.cyan(integration)}`);
+
+    console.log(`searching for action ${chalk.blue(action)}`);
+
+    // check if the action is is found within the integration
+    if (!integrations[integration][action]) {
+      channel.ack(message);
+      // TODO: log the error
+      console.log(`${chalk.red('error:')} action ${chalk.blue(action)} not found in integration ${chalk.cyan(integration)}`);
+      return;
+    }
+
+    console.log(`selecting action ${chalk.blue(action)}`);
+
+    console.log(`running integration ${chalk.cyan(integration)}.${chalk.blue(action)}`);
+
+    // if the integration is found, select it and run it
+    // const response = await integrations[integration][action](payload);
 
     // wait for the response to be sent back to the main process
 
@@ -113,7 +138,7 @@ async function main() {
     //   return;
     // }
 
-    console.log(`completing payload ${payload.id}`);
+    console.log(`completing payload ${chalk.green(payload.id)}`);
 
     // send the response to the responseURL with axios
     // await axios.post(payload.responseURL, response);
