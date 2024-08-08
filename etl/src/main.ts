@@ -147,25 +147,27 @@ async function main() {
     );
 
     // if the integration is found, select it and run it
-    // const response = await integrations[integration][action](payload);
+    const response = await integrations[integration][action](payload);
 
     // wait for the response to be sent back to the main process
 
-    // if (response.status === 'failed') {
-    //   channel.nack(message);
-    //   // TODO: log the error
-    //   console.log(
-    //     `${chalk.red('error:')} failed to run integration ${chalk.cyan(integration)}.${chalk.blue(action)} for payload ${chalk.yellow(payload.id)}`,
-    //   );
-    //   return;
-    // }
+    if (response.status === 'failed') {
+      channel.nack(message);
+      // TODO: log the error
+      console.log(
+        `${chalk.red('error:')} failed to run integration ${chalk.cyan(integration)}.${chalk.blue(action)} for payload ${chalk.yellow(payload.id)}`,
+      );
+      return;
+    }
 
     console.log(`completing payload ${chalk.green(payload.id)}`);
 
     // send the response to API server with axios
     // await axios.post(????, response);
 
-    channel.ack(message);
+    // if(integration === 'gmail' && action === 'getIds') {
+      channel.ack(message);
+    // }
   });
 }
 
