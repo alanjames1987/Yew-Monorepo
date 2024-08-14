@@ -8,6 +8,8 @@ import { NestFactory } from '@nestjs/core';
 
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 
+import { Transport } from '@nestjs/microservices';
+
 import { NestExpressApplication } from '@nestjs/platform-express';
 
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -36,6 +38,17 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // logger: false,
+  });
+
+  app.connectMicroservice({
+    transport: Transport.RMQ,
+    options: {
+      urls: [process.env.RABBITMQ_URL],
+      queue: 'integration',
+      queueOptions: {
+        durable: false,
+      },
+    },
   });
 
   // const redisClient = new RedisClient({
@@ -88,6 +101,8 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
 
   SwaggerModule.setup('swagger', app, document);
+
+  await app.startAllMicroservices();
 
   await app.listen(process.env.HTTP_PORT || 8443);
 }

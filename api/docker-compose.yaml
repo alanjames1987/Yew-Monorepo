@@ -15,5 +15,19 @@ services:
     ports:
       - 6379:6379
 
+  rabbitmq:
+    image: rabbitmq:3.8.3-management
+    container_name: api_rabbitmq
+    restart: always
+    ports:
+      - 5672:5672
+      - 15672:15672
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin
+    volumes:
+      - 'rabbitmq-data:/data'
+
 volumes:
   mongo-data:
+  rabbitmq-data:
