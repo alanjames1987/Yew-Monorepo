@@ -13,7 +13,15 @@ This is the base format
     "id": String,
     "data": {
         integration: String,
-        user_id: String,
+        accessToken: String,
+        refreshToken: String,
+        // the id of the record to stop at.
+        // the ETL system will download records from the current time until it reaches this ID
+        stopId: String,
+        // the URL of the server to send the response back to
+        // the ETL system will create a response payload and sent it to this URL
+        // this URL will be a server that stores the data
+        responseURL: String,
     }
     "created": "2020-01-01T00:00:00.000Z",
     "updated": "2020-01-01T00:00:00.000Z",
@@ -26,8 +34,6 @@ data.integration are limited to the directories in the integrations directory
 and current can have the following values:
 "gmail.getIds",
 "gmail.getMessages",
-
-data.user_id is the user id of the user that is running the integration
 */
 
 /*
@@ -37,9 +43,13 @@ It will pass the integration the data object
 
 The integration will then run, pulling in needed data from the API server using references in the data object
 
+It will run until it reaches the stopId
+
+If there is no stopId, it will run until it reaches the end of the data
+
 It will then send the response back to the main process (here)
 
-The main process will then call the API server with the response
+The main process will then call the responseURL with the response
 */
 
 // dotenv should be imported first
