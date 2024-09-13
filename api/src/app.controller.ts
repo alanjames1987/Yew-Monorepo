@@ -36,23 +36,23 @@ export class SecretCheckController {
 
     try {
       mongoDBURIHash = await argon2.hash(MONGODB_CONNECTION_URL);
-    }catch(e) {}
+    } catch (e) {}
 
     try {
       rabbitmqURIHash = await argon2.hash(RABBITMQ_CONNECTION_URL);
-    }catch(e) {}
+    } catch (e) {}
 
     try {
       googleClientIDHash = await argon2.hash(GOOGLE_CLIENT_ID);
-    }catch(e) {}
+    } catch (e) {}
 
     try {
       googleClientSecretHash = await argon2.hash(GOOGLE_CLIENT_SECRET);
-    }catch(e) {}
+    } catch (e) {}
 
     try {
       googleRedirectURIHash = await argon2.hash(GOOGLE_REDIRECT_URI);
-    }catch(e) {}
+    } catch (e) {}
 
     return new BaseOneResponseDTO({
       operation: 'check.secret',

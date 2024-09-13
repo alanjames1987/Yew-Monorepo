@@ -14,6 +14,8 @@ import {
 
 import { AuthorizationModule } from './auth/authorization.module';
 
+import { TestingModule } from './v1/testing/testing.module';
+
 import { AgentModule } from './v1/agent/agent.module';
 import { ConversationModule } from './v1/conversation/conversation.module';
 import { ConversationMessageModule } from './v1/conversation-message/conversation-message.module';
@@ -70,6 +72,8 @@ export async function mongoClose(): Promise<any> {
     }),
 
     AuthorizationModule,
+
+    TestingModule,
 
     AgentModule,
     ConversationModule,

@@ -35,6 +35,8 @@ import { default as expressSession } from 'express-session';
 
 import { RABBITMQ_CONNECTION_URL } from './config/secrets';
 
+console.log(RABBITMQ_CONNECTION_URL);
+
 // modules
 
 import { AppModule } from './app.module';
@@ -51,14 +53,16 @@ async function bootstrap() {
     app.connectMicroservice({
       transport: Transport.RMQ,
       options: {
-        urls: [process.env.RABBITMQ_URL],
-        queue: 'integration',
+        urls: [RABBITMQ_CONNECTION_URL],
+        queue: 'your_queue_name',
         queueOptions: {
           durable: false,
         },
       },
     });
   }
+
+
 
   // const redisClient = new RedisClient({
   //   host: process.env.REDIS_URL,
