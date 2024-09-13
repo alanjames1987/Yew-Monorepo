@@ -37,20 +37,22 @@ export class TestingController {
 export class RabbitMQListenerController {
   @EventPattern('your_queue_name')
   async handleMessage(@Payload() data: any, @Ctx() context: RmqContext) {
-    const channel = context.getChannelRef();
-    const originalMsg = context.getMessage();
+    // const channel = context.getChannelRef();
+    // const originalMsg = context.getMessage();
 
-    try {
-      // Process the message
-      console.log('Received message:', data);
-      await this.processMessage(data);
+    console.log('Received message:', data);
 
-      // Acknowledge the message
-      channel.ack(originalMsg);
-    } catch (error) {
-      // Negative acknowledge the message if processing fails
-      channel.nack(originalMsg);
-    }
+    // try {
+    //   // Process the message
+    //   console.log('Received message:', data);
+    //   await this.processMessage(data);
+
+    //   // Acknowledge the message
+    //   channel.ack(originalMsg);
+    // } catch (error) {
+    //   // Negative acknowledge the message if processing fails
+    //   channel.nack(originalMsg);
+    // }
   }
 
   private async processMessage(data: any) {
