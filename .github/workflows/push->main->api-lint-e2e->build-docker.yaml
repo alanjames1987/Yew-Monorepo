@@ -88,13 +88,13 @@ jobs:
       - name: Build Docker image
         working-directory: ./api
         run: |
-          docker build -t yew-api-image .
-          docker tag yew-api-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.21
+          docker build -t yewsearch-api-image .
+          docker tag yewsearch-api-image:latest ${{ steps.login-ecr.outputs.registry }}/yewsearch-api-ecr-repository:api-0.0.21
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-api-ecr-repository:api-0.0.21
+          docker push ${{ steps.login-ecr.outputs.registry }}/yewsearch-api-ecr-repository:api-0.0.21
 
   build-docker-app:
     name: App - Build Docker Image
@@ -141,13 +141,13 @@ jobs:
       - name: Build Docker image
         working-directory: ./app
         run: |
-          docker build -t yew-app-image .
-          docker tag yew-app-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.2
+          docker build -t yewsearch-app-image .
+          docker tag yewsearch-app-image:latest ${{ steps.login-ecr.outputs.registry }}/yewsearch-app-ecr-repository:app-0.0.2
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-app-ecr-repository:app-0.0.2
+          docker push ${{ steps.login-ecr.outputs.registry }}/yewsearch-app-ecr-repository:app-0.0.2
 
   build-docker-www:
     name: WWW - Build Docker Image
@@ -194,10 +194,10 @@ jobs:
       - name: Build Docker image
         working-directory: ./www
         run: |
-          docker build -t yew-www-image .
-          docker tag yew-www-image:latest ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:www-0.0.6
+          docker build -t yewsearch-www-image .
+          docker tag yewsearch-www-image:latest ${{ steps.login-ecr.outputs.registry }}/yewsearch-www-ecr-repository:www-0.0.6
 
       # push the Docker image to ECR
       - name: Push Docker image to ECR
         run: |
-          docker push ${{ steps.login-ecr.outputs.registry }}/yew-www-ecr-repository:www-0.0.6
+          docker push ${{ steps.login-ecr.outputs.registry }}/yewsearch-www-ecr-repository:www-0.0.6
