@@ -28,11 +28,31 @@ export class HealthCheckController {
 export class SecretCheckController {
   @Get()
   async secretCheck(): Promise<any> {
-    const mongoDBURIHash = await argon2.hash(MONGODB_CONNECTION_URL);
-    const rabbitmqURIHash = await argon2.hash(RABBITMQ_CONNECTION_URL);
-    const googleClientIDHash = await argon2.hash(GOOGLE_CLIENT_ID);
-    const googleClientSecretHash = await argon2.hash(GOOGLE_CLIENT_SECRET);
-    const googleRedirectURIHash = await argon2.hash(GOOGLE_REDIRECT_URI);
+    let mongoDBURIHash = '';
+    let rabbitmqURIHash = '';
+    let googleClientIDHash = '';
+    let googleClientSecretHash = '';
+    let googleRedirectURIHash = '';
+
+    try {
+      mongoDBURIHash = await argon2.hash(MONGODB_CONNECTION_URL);
+    }catch(e) {}
+
+    try {
+      rabbitmqURIHash = await argon2.hash(RABBITMQ_CONNECTION_URL);
+    }catch(e) {}
+
+    try {
+      googleClientIDHash = await argon2.hash(GOOGLE_CLIENT_ID);
+    }catch(e) {}
+
+    try {
+      googleClientSecretHash = await argon2.hash(GOOGLE_CLIENT_SECRET);
+    }catch(e) {}
+
+    try {
+      googleRedirectURIHash = await argon2.hash(GOOGLE_REDIRECT_URI);
+    }catch(e) {}
 
     return new BaseOneResponseDTO({
       operation: 'check.secret',
