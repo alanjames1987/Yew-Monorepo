@@ -47,7 +47,14 @@ export async function mongoClose(): Promise<any> {
       useFactory: async () => {
         // MongoDB is running in memory
 
-        if (process.env.MONGO_MEMORY === 'TRUE') {
+        // if there is no MONGODB_CONNECTION_URL provided
+        // then we are testing a cloud deploy deployment
+        // and we should use the in memory database to not cause errors
+
+        // if MONGO_MEMORY is TRUE
+        // then we are testing a locally
+        // and don't need a full database
+        if (!MONGODB_CONNECTION_URL || process.env.MONGO_MEMORY === 'TRUE') {
           mongoMemoryServer = await MongoMemoryServer.create();
           return {
             uri: mongoMemoryServer.getUri(),

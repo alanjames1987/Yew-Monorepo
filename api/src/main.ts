@@ -31,6 +31,10 @@ import { default as expressSession } from 'express-session';
 // import { default as MongoStore } from 'connect-mongo';
 // import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
 
+// secrets
+
+import { RABBITMQ_CONNECTION_URL } from './config/secrets';
+
 // modules
 
 import { AppModule } from './app.module';
@@ -40,16 +44,21 @@ async function bootstrap() {
     // logger: false,
   });
 
-  app.connectMicroservice({
-    transport: Transport.RMQ,
-    options: {
-      urls: [process.env.RABBITMQ_URL],
-      queue: 'integration',
-      queueOptions: {
-        durable: false,
+  // if RABBITMQ_CONNECTION_URL is not set
+  // then we are running on a cloud deploy
+  // and we should not connect to RabbitMQ
+  if (RABBITMQ_CONNECTION_URL) {
+    app.connectMicroservice({
+      transport: Transport.RMQ,
+      options: {
+        urls: [process.env.RABBITMQ_URL],
+        queue: 'integration',
+        queueOptions: {
+          durable: false,
+        },
       },
-    },
-  });
+    });
+  }
 
   // const redisClient = new RedisClient({
   //   host: process.env.REDIS_URL,

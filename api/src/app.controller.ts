@@ -6,10 +6,11 @@ import * as argon2 from 'argon2';
 
 import { BaseOneResponseDTO } from './dto/responses';
 
-// MongoDB connection
+// secrets
 
 import {
   MONGODB_CONNECTION_URL,
+  RABBITMQ_CONNECTION_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   GOOGLE_REDIRECT_URI,
@@ -28,6 +29,7 @@ export class SecretCheckController {
   @Get()
   async secretCheck(): Promise<any> {
     const mongoDBURIHash = await argon2.hash(MONGODB_CONNECTION_URL);
+    const rabbitmqURIHash = await argon2.hash(RABBITMQ_CONNECTION_URL);
     const googleClientIDHash = await argon2.hash(GOOGLE_CLIENT_ID);
     const googleClientSecretHash = await argon2.hash(GOOGLE_CLIENT_SECRET);
     const googleRedirectURIHash = await argon2.hash(GOOGLE_REDIRECT_URI);
@@ -36,6 +38,7 @@ export class SecretCheckController {
       operation: 'check.secret',
       result: {
         mongoDBURIHash: mongoDBURIHash,
+        rabbitmqURIHash: rabbitmqURIHash,
         googleClientIDHash: googleClientIDHash,
         googleClientSecretHash: googleClientSecretHash,
         googleRedirectURIHash: googleRedirectURIHash,
