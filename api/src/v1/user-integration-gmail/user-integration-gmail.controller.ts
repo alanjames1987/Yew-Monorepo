@@ -135,16 +135,6 @@ export class UserIntegrationGmailController {
       },
     });
 
-    // send the message to the the queue to start the processing
-    // this.queueClient.emit(
-    //   USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
-    //   new UserIntegrationGmailContentGetIdsPayload({
-    //     userId: req.user._id,
-    //     integrationId: record._id,
-    //     pageToken: '',
-    //   }),
-    // );
-
     // TODO: potentially redirect to a URL
     // TODO: change this to a custom DTO
     return new BaseOneResponseDTO({
