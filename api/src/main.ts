@@ -62,8 +62,6 @@ async function bootstrap() {
     });
   }
 
-
-
   // const redisClient = new RedisClient({
   //   host: process.env.REDIS_URL,
   //   port: parseInt(process.env.REDIS_PORT),

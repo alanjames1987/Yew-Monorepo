@@ -1,5 +1,11 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import { EventPattern, Payload, Ctx, RmqContext, ClientProxy } from '@nestjs/microservices';
+import {
+  EventPattern,
+  Payload,
+  Ctx,
+  RmqContext,
+  ClientProxy,
+} from '@nestjs/microservices';
 import { ApiTags } from '@nestjs/swagger';
 
 // services
@@ -13,7 +19,7 @@ import { TestingService } from './testing.service';
 export class TestingController {
   constructor(
     private readonly testingService: TestingService,
-    @Inject('RABBITMQ_SERVICE') private readonly rabbitMQClient: ClientProxy
+    @Inject('RABBITMQ_SERVICE') private readonly rabbitMQClient: ClientProxy,
   ) {}
 
   @Get()

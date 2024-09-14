@@ -1,4 +1,5 @@
 import {
+  Inject,
   Controller,
   Get,
   Param,
@@ -11,6 +12,14 @@ import {
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
+
+import {
+  EventPattern,
+  Payload,
+  Ctx,
+  RmqContext,
+  ClientProxy,
+} from '@nestjs/microservices';
 
 import {
   ApiOkResponse,
@@ -66,6 +75,7 @@ const googleOAuth2Client = new google.auth.OAuth2(
 })
 export class UserIntegrationGmailController {
   constructor(
+    @Inject('RABBITMQ_SERVICE') private readonly queueClient: ClientProxy,
     private readonly userIntegrationGmailService: UserIntegrationGmailService,
   ) {}
 
@@ -73,7 +83,7 @@ export class UserIntegrationGmailController {
   @ApiResponse({
     status: 301,
   })
-  async connect(
+  async createOneStart(
     // @Req() req: BaseRequest,
     @Res() res: Response,
   ): Promise<void | any> {
@@ -88,7 +98,7 @@ export class UserIntegrationGmailController {
   @Get('create-one/complete')
   @ApiQuery({ type: Object }) // TODO: change this to a custom DTO
   @ApiOkResponse({ type: BaseOneResponseDTO })
-  async createOne(
+  async createOneComplete(
     @Req() req: BaseRequest, // TODO: change this to a custom DTO
     @Query() query: any, // TODO: change this to a custom DTO
   ): Promise<BaseOneResponseDTO> {
@@ -116,6 +126,14 @@ export class UserIntegrationGmailController {
       console.error(error);
       // TODO: determine how we should handle this error
     }
+
+    // send the message to the the queue to start the integration
+    // TODO: determine the name of the queue
+    // TODO: should it be the name of the event
+    this.queueClient.emit('userIntegrationGmail.start', {
+      userId: req.user._id,
+      // TODO: determine the other fields
+    });
 
     // TODO: potentially redirect to a URL
     // TODO: change this to a custom DTO
@@ -182,5 +200,23 @@ export class UserIntegrationGmailController {
     if (!result) {
       throw new NotFoundException(`record with id ${_id} not found`);
     }
+  }
+}
+
+@Controller()
+export class UserIntegrationGmailListenerController {
+  constructor(
+    @Inject('RABBITMQ_SERVICE') private readonly queueClient: ClientProxy,
+  ){}
+
+  @EventPattern('userIntegrationGmail.start')
+  async start(
+    @Ctx() context: RmqContext,
+    @Payload() data: any, // TODO: replace this with a custom DTO
+  ) {
+    const channel = context.getChannelRef();
+    const message = context.getMessage();
+
+    console.log('Received message:', data);
   }
 }
