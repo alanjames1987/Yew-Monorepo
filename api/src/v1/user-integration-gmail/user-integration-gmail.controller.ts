@@ -209,8 +209,32 @@ export class UserIntegrationGmailListenerController {
     @Inject('RABBITMQ_SERVICE') private readonly queueClient: ClientProxy,
   ){}
 
-  @EventPattern('userIntegrationGmail.start')
-  async start(
+  // this event is triggered when a user adds access to a gmail account to their account
+  // the purpose of this event is to get ids of the emails
+  // if a page is provided a new userIntegrationGmail.getIds task will be created
+  // this which will then get more ids from the gmail account
+  // at each step the function checks if the ids are already in the database
+  // once it finds an id that is in the database no more events are created
+  // this is because we step backwards through the emails
+  // so once an id is found it means we have gotten all previous ids
+  // this event also creates a userIntegrationGmail.getContent task for each id that it found
+  @EventPattern('userIntegrationGmail.getIds')
+  async getIds(
+    @Ctx() context: RmqContext,
+    @Payload() data: any, // TODO: replace this with a custom DTO
+  ) {
+    const channel = context.getChannelRef();
+    const message = context.getMessage();
+
+    console.log('Received message:', data);
+  }
+
+  // this event is when the userIntegrationGmail.getContent finds an id
+  // the purpose of this event is to get the content of the email by its id
+  // once the content is found the event writes the content to the database
+  // no other events are createe
+  @EventPattern('userIntegrationGmail.getContent')
+  async getContent(
     @Ctx() context: RmqContext,
     @Payload() data: any, // TODO: replace this with a custom DTO
   ) {

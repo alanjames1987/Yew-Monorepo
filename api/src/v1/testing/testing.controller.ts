@@ -1,4 +1,5 @@
 import { Controller, Get, Inject } from '@nestjs/common';
+
 import {
   EventPattern,
   Payload,
@@ -6,6 +7,7 @@ import {
   RmqContext,
   ClientProxy,
 } from '@nestjs/microservices';
+
 import { ApiTags } from '@nestjs/swagger';
 
 // services
