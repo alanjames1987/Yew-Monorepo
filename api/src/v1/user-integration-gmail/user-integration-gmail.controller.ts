@@ -13,8 +13,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { ClientProxy } from '@nestjs/microservices';
-
 import {
   ApiOkResponse,
   ApiResponse,
@@ -42,10 +40,6 @@ import {
 // services
 
 import { UserIntegrationGmailService } from './user-integration-gmail.service';
-
-// queues
-
-import { USER_INTEGRATION_GMAIL_QUEUE } from '../user-integration-gmail-content/queue/user-integration-gmail.queue';
 
 // DTOs
 
@@ -77,8 +71,6 @@ const googleOAuth2Client = new google.auth.OAuth2(
 })
 export class UserIntegrationGmailController {
   constructor(
-    @Inject(USER_INTEGRATION_GMAIL_QUEUE)
-    private readonly queueClient: ClientProxy,
     private readonly userIntegrationGmailService: UserIntegrationGmailService,
   ) {}
 

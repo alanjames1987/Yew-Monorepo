@@ -34,7 +34,7 @@ import { UserIntegrationGmailContentGetIdsPayload } from '../user-integration-gm
 
 // queues
 
-import { USER_INTEGRATION_GMAIL_QUEUE } from '../user-integration-gmail-content/queue/user-integration-gmail.queue';
+import { USER_INTEGRATION_GMAIL_CONTENT_QUEUE } from '../user-integration-gmail-content/queue/user-integration-gmail.queue';
 
 // service values
 // these classes are for type hinting when passing in values to service functions
@@ -62,7 +62,7 @@ export class ServiceValuesUserIntegrationGmailDeleteOne extends ServiceValuesDel
 @Injectable()
 export class UserIntegrationGmailService {
   constructor(
-    @Inject(USER_INTEGRATION_GMAIL_QUEUE)
+    @Inject(USER_INTEGRATION_GMAIL_CONTENT_QUEUE)
     private readonly queueClient: ClientProxy,
     @InjectModel(UserIntegrationGmailEntity.name)
     private readonly userIntegrationGmailModel: Model<UserIntegrationGmailEntity>,
@@ -81,7 +81,7 @@ export class UserIntegrationGmailService {
 
     // send the message to the the queue to start the processing
     this.queueClient.emit(
-      USER_INTEGRATION_GMAIL_QUEUE,
+      USER_INTEGRATION_GMAIL_CONTENT_QUEUE,
       new UserIntegrationGmailContentGetIdsPayload({
         userId: record.userId + '',
         integrationId: record._id,
