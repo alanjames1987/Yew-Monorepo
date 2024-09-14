@@ -21,6 +21,7 @@ import { ConversationModule } from './v1/conversation/conversation.module';
 import { ConversationMessageModule } from './v1/conversation-message/conversation-message.module';
 import { SessionModule } from './v1/session/session.module';
 import { UserIntegrationGmailModule } from './v1/user-integration-gmail/user-integration-gmail.module';
+// import { UserIntegrationGmailContentModule } from './v1/user-integration-gmail-content/user-integration-gmail-content.module';
 import { UserIntegrationGoogleCalendarModule } from './v1/user-integration-google-calendar/user-integration-google-calendar.module';
 import { UserIntegrationRsyncModule } from './v1/user-integration-rsync/user-integration-rsync.module';
 import { UserIntegrationSFTPModule } from './v1/user-integration-sftp/user-integration-sftp.module';
@@ -80,6 +81,7 @@ export async function mongoClose(): Promise<any> {
     ConversationMessageModule,
     SessionModule,
     UserIntegrationGmailModule,
+    // UserIntegrationGmailContentModule,
     UserIntegrationGoogleCalendarModule,
     UserIntegrationRsyncModule,
     UserIntegrationSFTPModule,

@@ -76,7 +76,6 @@ export const UserIntegrationGmailSchema = SchemaFactory.createForClass(
 // indexes
 
 UserIntegrationGmailSchema.index({ userId: 1 });
-UserIntegrationGmailSchema.index({ workspaceId: 1 });
 
 // plugins
 

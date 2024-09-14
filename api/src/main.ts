@@ -35,8 +35,6 @@ import { default as expressSession } from 'express-session';
 
 import { RABBITMQ_CONNECTION_URL } from './config/secrets';
 
-console.log(RABBITMQ_CONNECTION_URL);
-
 // modules
 
 import { AppModule } from './app.module';

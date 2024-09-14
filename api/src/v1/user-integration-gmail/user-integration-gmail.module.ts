@@ -17,6 +17,10 @@ import {
   UserIntegrationGmailSchema,
 } from './entities/user-integration-gmail.entity';
 
+// queues
+
+import { userIntegrationGmailQueue } from '../user-integration-gmail-content/queue/user-integration-gmail.queue';
+
 // services
 
 import { UserIntegrationGmailService } from './user-integration-gmail.service';
@@ -32,6 +36,6 @@ import { UserIntegrationGmailService } from './user-integration-gmail.service';
     forwardRef(() => AuthorizationModule),
   ],
   controllers: [UserIntegrationGmailController],
-  providers: [UserIntegrationGmailService],
+  providers: [UserIntegrationGmailService, userIntegrationGmailQueue],
 })
 export class UserIntegrationGmailModule {}

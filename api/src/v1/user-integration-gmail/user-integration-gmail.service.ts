@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
+
+import { ClientProxy } from '@nestjs/microservices';
 
 import { InjectModel } from '@nestjs/mongoose';
 
@@ -17,6 +19,7 @@ import {
 
 // DTOs
 
+// TODO: add this once the fields are finished
 // import { UserIntegrationGmailCreateOneBodyDTO } from './dto/create-one.dto';
 
 import { UserIntegrationGmailReadManyQueryDTO } from './dto/read-many.dto';
@@ -24,6 +27,14 @@ import { UserIntegrationGmailReadManyQueryDTO } from './dto/read-many.dto';
 // schemas
 
 import { UserIntegrationGmailEntity } from '../user-integration-gmail/entities/user-integration-gmail.entity';
+
+// payloads
+
+import { UserIntegrationGmailContentGetIdsPayload } from '../user-integration-gmail-content/payload/get-ids.payload';
+
+// queues
+
+import { USER_INTEGRATION_GMAIL_QUEUE } from '../user-integration-gmail-content/queue/user-integration-gmail.queue';
 
 // service values
 // these classes are for type hinting when passing in values to service functions
@@ -51,6 +62,8 @@ export class ServiceValuesUserIntegrationGmailDeleteOne extends ServiceValuesDel
 @Injectable()
 export class UserIntegrationGmailService {
   constructor(
+    @Inject(USER_INTEGRATION_GMAIL_QUEUE)
+    private readonly queueClient: ClientProxy,
     @InjectModel(UserIntegrationGmailEntity.name)
     private readonly userIntegrationGmailModel: Model<UserIntegrationGmailEntity>,
   ) {}
@@ -65,6 +78,16 @@ export class UserIntegrationGmailService {
       refreshToken: values.dto.refreshToken,
       expiresAt: values.dto.expiresAt,
     });
+
+    // send the message to the the queue to start the processing
+    this.queueClient.emit(
+      USER_INTEGRATION_GMAIL_QUEUE,
+      new UserIntegrationGmailContentGetIdsPayload({
+        userId: record.userId + '',
+        integrationId: record._id,
+        pageToken: '',
+      }),
+    );
 
     return record.save();
   }
@@ -97,7 +120,6 @@ export class UserIntegrationGmailService {
 
     const record = await this.userIntegrationGmailModel.findOne(query);
 
-    // TODO: add security
     // TODO: throw error if record is not found
 
     return record;

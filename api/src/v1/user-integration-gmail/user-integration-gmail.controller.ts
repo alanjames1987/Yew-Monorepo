@@ -13,13 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import {
-  EventPattern,
-  Payload,
-  Ctx,
-  RmqContext,
-  ClientProxy,
-} from '@nestjs/microservices';
+import { ClientProxy } from '@nestjs/microservices';
 
 import {
   ApiOkResponse,
@@ -49,6 +43,10 @@ import {
 
 import { UserIntegrationGmailService } from './user-integration-gmail.service';
 
+// queues
+
+import { USER_INTEGRATION_GMAIL_QUEUE } from '../user-integration-gmail-content/queue/user-integration-gmail.queue';
+
 // DTOs
 
 import { BaseOneResponseDTO } from '../../dto/responses';
@@ -59,6 +57,8 @@ import {
 } from './dto/read-many.dto';
 
 import { UserIntegrationGmailReadOneResponseDTO } from './dto/read-one.dto';
+
+// payloads
 
 // TODO: move this to a service
 // or put it in the constructor
@@ -77,7 +77,8 @@ const googleOAuth2Client = new google.auth.OAuth2(
 })
 export class UserIntegrationGmailController {
   constructor(
-    @Inject('RABBITMQ_SERVICE') private readonly queueClient: ClientProxy,
+    @Inject(USER_INTEGRATION_GMAIL_QUEUE)
+    private readonly queueClient: ClientProxy,
     private readonly userIntegrationGmailService: UserIntegrationGmailService,
   ) {}
 
@@ -106,36 +107,43 @@ export class UserIntegrationGmailController {
   ): Promise<BaseOneResponseDTO> {
     const code = query.code;
 
+    let tokens;
+
     try {
-      const { tokens } = await googleOAuth2Client.getToken({
+      const values = await googleOAuth2Client.getToken({
         code: code,
         redirect_uri: GOOGLE_REDIRECT_URI,
       });
 
-      await this.userIntegrationGmailService.createOne({
-        user: req.user,
-        dto: {
-          idToken: tokens.id_token,
-          tokenType: tokens.token_type,
-          scope: tokens.scope,
-          accessToken: tokens.access_token,
-          refreshToken: tokens.refresh_token,
-          expiresAt: tokens.expiry_date,
-        },
-      });
+      tokens = values.tokens;
     } catch (error) {
       // TODO: log the error
       console.error(error);
       // TODO: determine how we should handle this error
     }
 
-    // send the message to the the queue to start the integration
-    // TODO: determine the name of the queue
-    // TODO: should it be the name of the event
-    this.queueClient.emit('userIntegrationGmail.start', {
-      userId: req.user._id,
-      // TODO: determine the other fields
+    // save the integration record
+    const record = await this.userIntegrationGmailService.createOne({
+      user: req.user,
+      dto: {
+        idToken: tokens.id_token,
+        tokenType: tokens.token_type,
+        scope: tokens.scope,
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        expiresAt: tokens.expiry_date,
+      },
     });
+
+    // send the message to the the queue to start the processing
+    // this.queueClient.emit(
+    //   USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
+    //   new UserIntegrationGmailContentGetIdsPayload({
+    //     userId: req.user._id,
+    //     integrationId: record._id,
+    //     pageToken: '',
+    //   }),
+    // );
 
     // TODO: potentially redirect to a URL
     // TODO: change this to a custom DTO
@@ -202,118 +210,5 @@ export class UserIntegrationGmailController {
     if (!result) {
       throw new NotFoundException(`record with id ${_id} not found`);
     }
-  }
-}
-
-// TODO: move this to a DTO file
-class UserIntegrationGmailGetIdsPayload {
-  public userId: string;
-  public integrationId: string;
-  public pageToken: string;
-}
-
-// TODO: move this to a DTO file
-class UserIntegrationGmailGetContentPayload {
-  public userId: string;
-  public integrationId: string;
-  public messageId: string;
-}
-
-@Controller()
-export class UserIntegrationGmailListenerController {
-  private oAuth2Client: any;
-  private gmailClient: any;
-
-  constructor(
-    @Inject('RABBITMQ_SERVICE') private readonly queueClient: ClientProxy,
-    private readonly userIntegrationGmailService: UserIntegrationGmailService,
-  ) {
-    // create the Google oAuth2 client
-    this.oAuth2Client = new google.auth.OAuth2();
-
-    // create the Gmail API client
-    this.gmailClient = google.gmail({
-      version: 'v1',
-      auth: this.oAuth2Client,
-    });
-  }
-
-  // this event is triggered when a user creates a UserIntegrationGmail record
-  // it is also triggered on a cron job every 15 minutes
-  // this event uses the Gmail API to get a paginated list of email ids
-  // if a pageToken exists in the response
-  // then event creates a new userIntegrationGmail.getIds task to get the next page of ids
-  // at each step the function gets the access token and refresh token from the database
-  // if the access token is expired it will refresh the token with the refresh token
-  // and then update the integration record with the new access token and refresh token
-  // it will also check if all ids found are already in the database
-  // if they are then no more events are created since we have all the ids already
-  // then event finishes by creating a userIntegrationGmail.getContent task for each id that it found
-  @EventPattern('userIntegrationGmail.getIds')
-  async getIds(
-    @Ctx() context: RmqContext,
-    @Payload() data: UserIntegrationGmailGetIdsPayload,
-  ) {
-    const { userId, integrationId, pageToken } = data;
-
-    // get the accessToken and refreshToken from the database
-    const resultIntegration = await this.userIntegrationGmailService.readOne({
-      user: userId,
-      _id: integrationId,
-    });
-
-    // set the access token and refresh token in the Gmail API client for this specific user
-    this.oAuth2Client.setCredentials({
-      access_token: resultIntegration.accessToken,
-      refresh_token: resultIntegration.refreshToken,
-    });
-
-    // create the query to send to the Gmail API
-    // set the userId to 'me' to get the emails of the user
-    // set the maxResults to 500 to get as many emails as possible
-    const query: any = {};
-    query.userId = 'me';
-    query.maxResults = 500;
-
-    if (pageToken) {
-      query.pageToken = pageToken;
-    }
-
-    // get the emails from the Gmail API
-    const response = await this.gmailClient.users.messages.list(query);
-
-    const messageIds = response.data.messages.map((message) => message.id);
-
-    // check if all the ids are already in the database
-
-    // TODO: user a correct datatype for the DTO
-    const dto: any = {};
-    dto.userId = userId;
-    dto.inIds = messageIds;
-
-    // use the userGmail service or whatever I call it
-
-    // create gmail.getMessages tasks for each message
-
-    // await this.channel.sendToQueue(this.queue, task.toBuffer());
-  }
-
-  // this event is triggered when the userIntegrationGmail.getContent event finds an id
-  // this event uses the Gmail API to get the content of the email by its id
-  // once the content is pulled from the Gmail API the event writes the content to the database
-  // if the access token is expired it will refresh the token with the refresh token
-  // and then update the integration record with the new access token and refresh token
-  // no additional events are created
-  @EventPattern('userIntegrationGmail.getContent')
-  async getContent(
-    @Ctx() context: RmqContext,
-    @Payload() data: UserIntegrationGmailGetContentPayload,
-  ) {
-    const channel = context.getChannelRef();
-    const message = context.getMessage();
-
-    console.log('Received channel:', channel);
-    console.log('Received message:', message);
-    console.log('Received data:', data);
   }
 }
