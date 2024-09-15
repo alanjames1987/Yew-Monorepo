@@ -37,7 +37,7 @@ export class TestingController {
   @Get('emit')
   async emitEvent() {
     const eventData = { message: 'Hello from NestJS!' };
-    return this.rabbitMQClient.emit('your_queue_name', eventData);
+    // return this.rabbitMQClient.emit('your_queue_name', eventData);
   }
 }
 

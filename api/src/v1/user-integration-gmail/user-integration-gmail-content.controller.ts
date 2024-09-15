@@ -26,6 +26,8 @@ import { google } from 'googleapis';
 
 import * as lodash from 'lodash';
 
+import * as chalk from 'chalk';
+
 // system libs
 
 import { AuthorizationGuard } from '../../auth/authorization.guard';
@@ -152,15 +154,13 @@ export class UserIntegrationGmailContentListenerController {
   @EventPattern(USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE)
   async getIds(
     @Ctx() context: RmqContext,
-    @Payload() data: UserIntegrationGmailContentGetIdsPayload,
+    @Payload() payload: UserIntegrationGmailContentGetIdsPayload,
   ) {
     const channel = context.getChannelRef();
     const message = context.getMessage();
 
     // TODO: add validation for the payload
-    const { userId, integrationId, nextPageToken } = data;
-
-    console.log(data);
+    const { userId, integrationId, nextPageToken } = payload;
 
     // get the accessToken and refreshToken from the database
     const resultIntegration = await this.userIntegrationGmailService.readOne({
@@ -176,8 +176,6 @@ export class UserIntegrationGmailContentListenerController {
         `user integration gmail record with id ${integrationId} not found`,
       );
     }
-
-    console.log(resultIntegration);
 
     // create the Google oAuth2 client
     const oAuth2Client = new google.auth.OAuth2();
@@ -208,10 +206,6 @@ export class UserIntegrationGmailContentListenerController {
     // get the emails from the Gmail API
     const response = await gmailClient.users.messages.list(query);
 
-    console.log(response.data);
-
-    return;
-
     const messageIds = response.data.messages.map((message) => message.id);
 
     // check if all the ids are already in the database
@@ -234,12 +228,12 @@ export class UserIntegrationGmailContentListenerController {
     const diffIds = lodash.difference(messageIds, foundIds);
 
     // TODO: use a correct datatype for the payload
-    const payload: any = {};
-    payload.userId = userId;
-    payload.integrationId = integrationId;
-    payload.nextPageToken = '';
-
     if (response.data.nextPageToken) {
+      const payload: any = {};
+      payload.userId = userId;
+      payload.integrationId = integrationId;
+      payload.nextPageToken = '';
+
       payload.nextPageToken = response.data.nextPageToken;
 
       //  send each id to the the queue to start the processing
@@ -275,8 +269,8 @@ export class UserIntegrationGmailContentListenerController {
     const channel = context.getChannelRef();
     const message = context.getMessage();
 
-    console.log('Received channel:', channel);
-    console.log('Received message:', message);
-    console.log('Received data:', data);
+    // console.log('Received channel:', channel);
+    // console.log('Received message:', message);
+    // console.log('Received data:', data);
   }
 }

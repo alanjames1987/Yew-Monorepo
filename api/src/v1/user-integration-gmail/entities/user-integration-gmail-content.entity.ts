@@ -32,6 +32,13 @@ export class UserIntegrationGmailContentEntity extends ModelBaseSoftDelete {
   })
   public integrationId: MongooseSchema.Types.ObjectId;
 
+  // this is the id of the email in the Gmail API
+  @Prop({
+    type: String,
+    required: true,
+  })
+  public externalId: String;
+
   @Prop({
     type: String,
     required: true,

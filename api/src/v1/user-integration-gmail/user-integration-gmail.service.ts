@@ -119,8 +119,6 @@ export class UserIntegrationGmailService {
 
     query.userId = values.user._id;
 
-    console.log(query);
-
     const record = await this.userIntegrationGmailModel.findOne(query);
 
     // TODO: throw error if record is not found
