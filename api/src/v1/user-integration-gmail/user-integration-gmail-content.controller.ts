@@ -120,9 +120,6 @@ export class UserIntegrationGmailContentController {
 
 @Controller()
 export class UserIntegrationGmailContentListenerController {
-  private oAuth2Client: any;
-  private gmailClient: any;
-
   constructor(
     @Inject(USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE)
     private readonly userIntegrationGmailContentGetIdsClient: ClientProxy,
@@ -138,16 +135,7 @@ export class UserIntegrationGmailContentListenerController {
 
     private readonly userIntegrationGmailService: UserIntegrationGmailService,
     private readonly userIntegrationGmailContentService: UserIntegrationGmailContentService,
-  ) {
-    // create the Google oAuth2 client
-    this.oAuth2Client = new google.auth.OAuth2();
-
-    // create the Gmail API client
-    this.gmailClient = google.gmail({
-      version: 'v1',
-      auth: this.oAuth2Client,
-    });
-  }
+  ) {}
 
   // trigger: this event is triggered when a user creates a UserIntegrationGmailContent record
   // trigger: it is also triggered on a cron job every 15 minutes
@@ -159,7 +147,7 @@ export class UserIntegrationGmailContentListenerController {
   // the function then checks if all ids found are already in the database
   //   if they are then no more processing is needed since we have all the ids already
   // for each id a userIntegrationGmailContent.getContent task is created
-  // if a pageToken exists in the response
+  // if a nextPageToken exists in the response
   //   then a userIntegrationGmailContent.getIds task is created to get the next page of ids
   @EventPattern(USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE)
   async getIds(
@@ -170,12 +158,16 @@ export class UserIntegrationGmailContentListenerController {
     const message = context.getMessage();
 
     // TODO: add validation for the payload
-    const { userId, integrationId, pageToken } = data;
+    const { userId, integrationId, nextPageToken } = data;
+
+    console.log(data);
 
     // get the accessToken and refreshToken from the database
     const resultIntegration = await this.userIntegrationGmailService.readOne({
-      user: userId,
       _id: integrationId,
+      user: {
+        _id: userId,
+      },
     });
 
     if (!resultIntegration) {
@@ -185,10 +177,21 @@ export class UserIntegrationGmailContentListenerController {
       );
     }
 
+    console.log(resultIntegration);
+
+    // create the Google oAuth2 client
+    const oAuth2Client = new google.auth.OAuth2();
+
     // set the access token and refresh token in the Gmail API client for this specific user
-    this.oAuth2Client.setCredentials({
+    oAuth2Client.setCredentials({
       access_token: resultIntegration.accessToken,
       refresh_token: resultIntegration.refreshToken,
+    });
+
+    // create the Gmail API client
+    const gmailClient = google.gmail({
+      version: 'v1',
+      auth: oAuth2Client,
     });
 
     // create the query to send to the Gmail API
@@ -198,12 +201,12 @@ export class UserIntegrationGmailContentListenerController {
     query.userId = 'me';
     query.maxResults = 500;
 
-    if (pageToken) {
-      query.pageToken = pageToken;
+    if (nextPageToken) {
+      query.nextPageToken = nextPageToken;
     }
 
     // get the emails from the Gmail API
-    const response = await this.gmailClient.users.messages.list(query);
+    const response = await gmailClient.users.messages.list(query);
 
     console.log(response.data);
 
@@ -234,10 +237,10 @@ export class UserIntegrationGmailContentListenerController {
     const payload: any = {};
     payload.userId = userId;
     payload.integrationId = integrationId;
-    payload.pageToken = '';
+    payload.nextPageToken = '';
 
     if (response.data.nextPageToken) {
-      payload.pageToken = response.data.nextPageToken;
+      payload.nextPageToken = response.data.nextPageToken;
 
       //  send each id to the the queue to start the processing
       this.userIntegrationGmailContentGetIdsClient.emit(

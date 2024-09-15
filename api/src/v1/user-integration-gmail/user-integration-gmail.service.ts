@@ -86,7 +86,7 @@ export class UserIntegrationGmailService {
       new UserIntegrationGmailContentGetIdsPayload({
         userId: record.userId + '',
         integrationId: record._id,
-        pageToken: '',
+        nextPageToken: '',
       }),
     );
 
@@ -118,6 +118,8 @@ export class UserIntegrationGmailService {
     const query: FilterQuery<any> = { _id: values._id };
 
     query.userId = values.user._id;
+
+    console.log(query);
 
     const record = await this.userIntegrationGmailModel.findOne(query);
 

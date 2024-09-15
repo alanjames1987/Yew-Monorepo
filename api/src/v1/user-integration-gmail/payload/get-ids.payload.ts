@@ -9,5 +9,5 @@ export class UserIntegrationGmailContentGetIdsPayload {
 
   public userId: string;
   public integrationId: string;
-  public pageToken: string;
+  public nextPageToken: string;
 }
