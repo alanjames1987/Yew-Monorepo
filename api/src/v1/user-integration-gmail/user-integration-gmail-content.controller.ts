@@ -58,14 +58,14 @@ import { UserIntegrationGmailContentEntity } from './entities/user-integration-g
 // payloads
 
 import {
-  USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE,
-  UserIntegrationGmailContentGetContentPayload,
-} from './payload/get-content.payload';
-
-import {
   USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
   UserIntegrationGmailContentGetIdsPayload,
 } from './payload/get-ids.payload';
+
+import {
+  USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE,
+  UserIntegrationGmailContentGetContentPayload,
+} from './payload/get-content.payload';
 
 @ApiTags('User Integration Gmail')
 @UseGuards(AuthorizationGuard)
@@ -206,6 +206,8 @@ export class UserIntegrationGmailContentListenerController {
     // get the emails from the Gmail API
     const response = await gmailClient.users.messages.list(query);
 
+    // TODO: add error handling
+
     const messageIds = response.data.messages.map((message) => message.id);
 
     // check if all the ids are already in the database
@@ -258,19 +260,71 @@ export class UserIntegrationGmailContentListenerController {
     channel.ack(message);
   }
 
-  // this event is triggered when the userIntegrationGmailContent.getContent event finds an id
-  // this event uses the Gmail API to get the content of the email by its id
+  // trigger: this event is triggered when the userIntegrationGmailContent.getIds event finds an id
+  // summary:
+  // the function gets the access token and refresh token from the database
+  //   these tokens are refreshed by a cron job every 15 minutes so they are always up to date
+  // the function uses the Gmail API to get the content of the email by its id
   // once the content is pulled from the Gmail API the event writes the content to the database
-  // if the access token is expired it will refresh the token with the refresh token
-  // and then update the integration record with the new access token and refresh token
   // no additional events are created
   @EventPattern(USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE)
-  async getContent(@Ctx() context: RmqContext, @Payload() data: any) {
+  async getContent(
+    @Ctx() context: RmqContext,
+    @Payload() payload: UserIntegrationGmailContentGetContentPayload,
+  ) {
     const channel = context.getChannelRef();
     const message = context.getMessage();
 
-    // console.log('Received channel:', channel);
-    // console.log('Received message:', message);
-    // console.log('Received data:', data);
+    // TODO: add validation for the payload
+    const { userId, integrationId, messageId } = payload;
+
+    // get the accessToken and refreshToken from the database
+    const resultIntegration = await this.userIntegrationGmailService.readOne({
+      _id: integrationId,
+      user: {
+        _id: userId,
+      },
+    });
+
+    if (!resultIntegration) {
+      // TODO: determine if this is the right error
+      throw new NotFoundException(
+        `user integration gmail record with id ${integrationId} not found`,
+      );
+    }
+
+    // create the Google oAuth2 client
+    const oAuth2Client = new google.auth.OAuth2();
+
+    // set the access token and refresh token in the Gmail API client for this specific user
+    oAuth2Client.setCredentials({
+      access_token: resultIntegration.accessToken,
+      refresh_token: resultIntegration.refreshToken,
+    });
+
+       // create the Gmail API client
+       const gmailClient = google.gmail({
+        version: 'v1',
+        auth: oAuth2Client,
+      });
+
+    // get the email from the Gmail API
+    const response = await gmailClient.users.messages.get({
+      userId: 'me',
+      id: messageId,
+    });
+
+    // TODO: add error handling
+
+    const record = new this.userIntegrationGmailContentModel({
+      userId: userId,
+      integrationId: integrationId,
+      externalId: messageId,
+      content: response.data.payload.parts[0].body.data,
+    });
+
+    await record.save();
+
+    channel.ack(message);
   }
 }
