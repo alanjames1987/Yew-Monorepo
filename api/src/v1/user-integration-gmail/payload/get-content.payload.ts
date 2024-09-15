@@ -1,3 +1,6 @@
+export const USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE =
+  'user-integration-gmail-content.getContent';
+
 // TODO: build a base payload class
 export class UserIntegrationGmailContentGetContentPayload {
   constructor(value: any) {

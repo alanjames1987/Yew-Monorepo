@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
 import { InjectModel } from '@nestjs/mongoose';
-
 import { FilterQuery, Model } from 'mongoose';
 
 // system libs
@@ -19,11 +18,11 @@ import {
 
 // import { UserIntegrationGmailContentCreateOneBodyDTO } from './dto/create-one.dto';
 
-import { UserIntegrationGmailContentReadManyQueryDTO } from './dto/read-many.dto';
+import { UserIntegrationGmailContentReadManyQueryDTO } from './dto/content-read-many.dto';
 
 // schemas
 
-import { UserIntegrationGmailContentEntity } from '../user-integration-gmail-content/entities/user-integration-gmail-content.entity';
+import { UserIntegrationGmailContentEntity } from './entities/user-integration-gmail-content.entity';
 
 // service values
 // these classes are for type hinting when passing in values to service functions

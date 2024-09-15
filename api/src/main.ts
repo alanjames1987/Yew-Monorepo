@@ -31,6 +31,11 @@ import { default as expressSession } from 'express-session';
 // import { default as MongoStore } from 'connect-mongo';
 // import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
 
+// queues
+
+import { USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE } from './v1/user-integration-gmail/payload/get-ids.payload';
+import { USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE } from './v1/user-integration-gmail/payload/get-content.payload';
+
 // secrets
 
 import { RABBITMQ_CONNECTION_URL } from './config/secrets';
@@ -52,10 +57,31 @@ async function bootstrap() {
       transport: Transport.RMQ,
       options: {
         urls: [RABBITMQ_CONNECTION_URL],
-        queue: 'your_queue_name',
+        queue: USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
         queueOptions: {
           durable: false,
         },
+        // stops NestJS from automatically acking the message
+        noAck: false,
+        // only allow NestJS to handle X count of messages at a time
+        // TODO: make this configurable
+        prefetchCount: 50,
+      },
+    });
+
+    app.connectMicroservice({
+      transport: Transport.RMQ,
+      options: {
+        urls: [RABBITMQ_CONNECTION_URL],
+        queue: USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE,
+        queueOptions: {
+          durable: false,
+        },
+        // stops NestJS from automatically acking the message
+        noAck: false,
+        // only allow NestJS to handle X count of messages at a time
+        // TODO: make this configurable
+        prefetchCount: 50,
       },
     });
   }

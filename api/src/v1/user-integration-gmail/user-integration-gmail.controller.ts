@@ -23,6 +23,8 @@ import {
 
 import { Response } from 'express';
 
+import { google } from 'googleapis';
+
 // system libs
 
 import { AuthorizationGuard } from '../../auth/authorization.guard';
@@ -52,17 +54,6 @@ import {
 
 import { UserIntegrationGmailReadOneResponseDTO } from './dto/read-one.dto';
 
-// payloads
-
-// TODO: move this to a service
-// or put it in the constructor
-// unknown now
-import { google } from 'googleapis';
-const googleOAuth2Client = new google.auth.OAuth2(
-  GOOGLE_CLIENT_ID,
-  GOOGLE_CLIENT_SECRET,
-);
-
 @ApiTags('User Integration Gmail')
 @UseGuards(AuthorizationGuard)
 @Controller({
@@ -70,9 +61,16 @@ const googleOAuth2Client = new google.auth.OAuth2(
   path: 'user-integration-gmail',
 })
 export class UserIntegrationGmailController {
+  private googleOAuth2Client: any;
+
   constructor(
     private readonly userIntegrationGmailService: UserIntegrationGmailService,
-  ) {}
+  ) {
+    this.googleOAuth2Client = new google.auth.OAuth2(
+      GOOGLE_CLIENT_ID,
+      GOOGLE_CLIENT_SECRET,
+    );
+  }
 
   @Get('create-one/start')
   @ApiResponse({
@@ -82,7 +80,7 @@ export class UserIntegrationGmailController {
     // @Req() req: BaseRequest,
     @Res() res: Response,
   ): Promise<void | any> {
-    const url = googleOAuth2Client.generateAuthUrl({
+    const url = this.googleOAuth2Client.generateAuthUrl({
       access_type: 'offline',
       scope: ['https://www.googleapis.com/auth/plus.login', 'email'],
       redirect_uri: GOOGLE_REDIRECT_URI,
@@ -102,7 +100,7 @@ export class UserIntegrationGmailController {
     let tokens;
 
     try {
-      const values = await googleOAuth2Client.getToken({
+      const values = await this.googleOAuth2Client.getToken({
         code: code,
         redirect_uri: GOOGLE_REDIRECT_URI,
       });
@@ -115,7 +113,7 @@ export class UserIntegrationGmailController {
     }
 
     // save the integration record
-    const record = await this.userIntegrationGmailService.createOne({
+    await this.userIntegrationGmailService.createOne({
       user: req.user,
       dto: {
         idToken: tokens.id_token,
