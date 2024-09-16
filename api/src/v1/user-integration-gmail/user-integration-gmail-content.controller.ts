@@ -201,7 +201,7 @@ export class UserIntegrationGmailContentListenerController {
     query.maxResults = 500;
 
     if (nextPageToken) {
-      query.nextPageToken = nextPageToken;
+      query.pageToken = nextPageToken;
     }
 
     let response;
@@ -242,8 +242,6 @@ export class UserIntegrationGmailContentListenerController {
       const payload: any = {};
       payload.userId = userId;
       payload.integrationId = integrationId;
-      payload.nextPageToken = '';
-
       payload.nextPageToken = response.data.nextPageToken;
 
       //  send each id to the the queue to start the processing
@@ -352,6 +350,7 @@ export class UserIntegrationGmailContentListenerController {
     try {
       parsed = buildEmail(response.data);
     } catch (e) {
+      console.error(`user integration gmail record with id ${integrationId} was unable to parse email`);
       console.error(e);
     }
 
@@ -381,6 +380,6 @@ export class UserIntegrationGmailContentListenerController {
       await record.save();
     }
 
-    channel.ack(message);
+    // channel.ack(message);
   }
 }

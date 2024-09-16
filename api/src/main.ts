@@ -65,7 +65,7 @@ async function bootstrap() {
         noAck: false,
         // only allow NestJS to handle X count of messages at a time
         // TODO: make this configurable
-        prefetchCount: 1,
+        prefetchCount: 50,
       },
     });
 
