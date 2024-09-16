@@ -26,7 +26,7 @@ import { google } from 'googleapis';
 
 import * as lodash from 'lodash';
 
-import * as chalk from 'chalk';
+import { buildEmail, Email } from '@dubdubdublabs/gmailer';
 
 // system libs
 
@@ -172,7 +172,7 @@ export class UserIntegrationGmailContentListenerController {
 
     if (!resultIntegration) {
       // TODO: determine if this is the right error
-      throw new NotFoundException(
+      throw new Error(
         `user integration gmail record with id ${integrationId} not found`,
       );
     }
@@ -288,7 +288,7 @@ export class UserIntegrationGmailContentListenerController {
 
     if (!resultIntegration) {
       // TODO: determine if this is the right error
-      throw new NotFoundException(
+      console.log(
         `user integration gmail record with id ${integrationId} not found`,
       );
     }
@@ -302,28 +302,59 @@ export class UserIntegrationGmailContentListenerController {
       refresh_token: resultIntegration.refreshToken,
     });
 
-       // create the Gmail API client
-       const gmailClient = google.gmail({
-        version: 'v1',
-        auth: oAuth2Client,
-      });
+    // create the Gmail API client
+    const gmailClient = google.gmail({
+      version: 'v1',
+      auth: oAuth2Client,
+    });
 
     // get the email from the Gmail API
     const response = await gmailClient.users.messages.get({
       userId: 'me',
       id: messageId,
+      format: 'full',
     });
 
-    // TODO: add error handling
+    // // TODO: add error handling
 
-    const record = new this.userIntegrationGmailContentModel({
+    const existingRecord = await this.userIntegrationGmailContentModel.findOne({
       userId: userId,
       integrationId: integrationId,
       externalId: messageId,
-      content: response.data.payload.parts[0].body.data,
     });
 
-    await record.save();
+    if (existingRecord) {
+      console.error(
+        `user integration gmail content record with id ${messageId} already exists`,
+      );
+    }
+
+    let parsed: Email;
+
+    // TODO: remove this try catch and add error handling
+    try {
+      parsed = buildEmail(response.data);
+    } catch (e) {
+      console.error(e);
+    }
+
+    if (parsed) {
+      // save the record
+      const record = new this.userIntegrationGmailContentModel({
+        userId: userId,
+        integrationId: integrationId,
+        messageId: messageId,
+        threadId: parsed.threadId,
+        subject: parsed.subject,
+        fromEmail: parsed.from[0].address,
+        fromName: parsed.from[0].name,
+        bodyPlain: parsed.body.plainText,
+        bodyHtml: parsed.body.plainTextAsHtml,
+        deliveredAt: parsed.date,
+      });
+
+      await record.save();
+    }
 
     channel.ack(message);
   }

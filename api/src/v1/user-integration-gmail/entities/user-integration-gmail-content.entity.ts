@@ -10,7 +10,6 @@ import {
   BaseSchema,
   ModelBaseSoftDelete,
 } from '../../../database/mongoose-model';
-import { IS_STRING } from 'class-validator';
 
 // entity
 
@@ -37,13 +36,55 @@ export class UserIntegrationGmailContentEntity extends ModelBaseSoftDelete {
     type: String,
     required: true,
   })
-  public externalId: String;
+  public messageId: String;
 
+  // this is the id of the thread in the Gmail API
   @Prop({
     type: String,
     required: true,
   })
-  public content: string;
+  public threadId: String;
+
+  @Prop({
+    type: String,
+    default: '',
+    trim: true,
+  })
+  public subject: string;
+
+  @Prop({
+    type: String,
+    required: true,
+    trim: true,
+  })
+  public fromEmail: string;
+
+  @Prop({
+    type: String,
+    default: '',
+    trim: true,
+  })
+  public fromName: string;
+
+  @Prop({
+    type: String,
+    default: '',
+    trim: true,
+  })
+  public bodyPlain: string;
+
+  @Prop({
+    type: String,
+    default: '',
+    trim: true,
+  })
+  public bodyHtml: string;
+
+  @Prop({
+    type: Date,
+    required: true,
+  })
+  public deliveredAt: Date;
 }
 
 // document

@@ -53,21 +53,21 @@ async function bootstrap() {
   // then we are running on a cloud deploy
   // and we should not connect to RabbitMQ
   if (RABBITMQ_CONNECTION_URL) {
-    app.connectMicroservice({
-      transport: Transport.RMQ,
-      options: {
-        urls: [RABBITMQ_CONNECTION_URL],
-        queue: USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
-        queueOptions: {
-          durable: false,
-        },
-        // stops NestJS from automatically acking the message
-        noAck: false,
-        // only allow NestJS to handle X count of messages at a time
-        // TODO: make this configurable
-        prefetchCount: 50,
-      },
-    });
+    // app.connectMicroservice({
+    //   transport: Transport.RMQ,
+    //   options: {
+    //     urls: [RABBITMQ_CONNECTION_URL],
+    //     queue: USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
+    //     queueOptions: {
+    //       durable: false,
+    //     },
+    //     // stops NestJS from automatically acking the message
+    //     noAck: false,
+    //     // only allow NestJS to handle X count of messages at a time
+    //     // TODO: make this configurable
+    //     prefetchCount: 1,
+    //   },
+    // });
 
     app.connectMicroservice({
       transport: Transport.RMQ,
