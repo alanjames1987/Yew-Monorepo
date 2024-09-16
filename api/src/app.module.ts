@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 
+import { ScheduleModule } from '@nestjs/schedule';
+
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -46,6 +48,8 @@ export async function mongoClose(): Promise<any> {
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
+
     MongooseModule.forRootAsync({
       useFactory: async () => {
         // MongoDB is running in memory

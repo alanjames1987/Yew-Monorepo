@@ -51,3 +51,13 @@ $ npm run test:e2e
 # test coverage
 $ npm run test:cov
 ```
+
+## RabbitMQ
+
+TODO
+
+## Cron
+
+This project also runs as a cron job server. If cron ran on all servers then the cron jobs could interfere with each other.
+
+To avoid this we run the cron job on only one server. This is controlled by an environment variable `CRON_SERVER`, which if set to `TRUE` will run the cron job on the server. That way we can control which server the cron job runs on.

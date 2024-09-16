@@ -12,6 +12,10 @@ import { AuthorizationModule } from '../../auth/authorization.module';
 
 import { RABBITMQ_CONNECTION_URL } from '../../config/secrets';
 
+// cron
+
+import { UserIntegrationGmailCron } from './user-integration-gmail.cron';
+
 // controllers
 
 import { UserIntegrationGmailController } from './user-integration-gmail.controller';
@@ -36,6 +40,7 @@ import {
 // queues
 
 import { USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE } from './payload/get-ids.payload';
+
 import { USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE } from './payload/get-content.payload';
 
 // services
@@ -91,6 +96,10 @@ import { UserIntegrationGmailContentService } from './user-integration-gmail-con
     UserIntegrationGmailContentController,
     UserIntegrationGmailContentListenerController,
   ],
-  providers: [UserIntegrationGmailService, UserIntegrationGmailContentService],
+  providers: [
+    UserIntegrationGmailCron,
+    UserIntegrationGmailService,
+    UserIntegrationGmailContentService,
+  ],
 })
 export class UserIntegrationGmailModule {}

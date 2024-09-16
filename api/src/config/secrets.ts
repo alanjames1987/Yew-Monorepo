@@ -1,3 +1,4 @@
+let CRON_ENABLED: boolean = false;
 let MONGODB_CONNECTION_URL: string = '';
 let RABBITMQ_CONNECTION_URL: string = '';
 let GOOGLE_CLIENT_ID: string = '';
@@ -8,6 +9,7 @@ let GOOGLE_REDIRECT_URI: string = '';
 // this happens when running on AWS
 try {
   const secrets = JSON.parse(process.env.YEW_SECRETS);
+  CRON_ENABLED = secrets.CRON_ENABLED === 'TRUE';
   MONGODB_CONNECTION_URL = secrets.MONGODB_CONNECTION_URL;
   RABBITMQ_CONNECTION_URL = secrets.RABBITMQ_CONNECTION_URL;
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
@@ -16,6 +18,7 @@ try {
 } catch (e) {
   // parse the .env file
   // this happens when running locally
+  CRON_ENABLED = process.env.CRON_ENABLED === 'TRUE';
   MONGODB_CONNECTION_URL = process.env.MONGODB_CONNECTION_URL;
   RABBITMQ_CONNECTION_URL = process.env.RABBITMQ_CONNECTION_URL;
   GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
@@ -24,6 +27,7 @@ try {
 }
 
 export {
+  CRON_ENABLED,
   MONGODB_CONNECTION_URL,
   RABBITMQ_CONNECTION_URL,
   GOOGLE_CLIENT_ID,

@@ -55,7 +55,7 @@ import {
 import { UserIntegrationGmailReadOneResponseDTO } from './dto/read-one.dto';
 
 @ApiTags('User Integration Gmail')
-// @UseGuards(AuthorizationGuard)
+@UseGuards(AuthorizationGuard)
 @Controller({
   version: '1',
   path: 'user-integration-gmail',
@@ -106,17 +106,14 @@ export class UserIntegrationGmailController {
       });
 
       tokens = values.tokens;
-    } catch (error) {
-      // TODO: log the error
-      console.error(error);
-      // TODO: determine how we should handle this error
+    } catch (e) {
+      // TODO: determine how do log this error
+      console.error(e);
     }
-
-    console.log('got to here');
 
     // save the integration record
     await this.userIntegrationGmailService.createOne({
-      user: '667c50bcfd26f8dce1deedd6', // req.user,
+      user: req.user,
       dto: {
         idToken: tokens.id_token,
         tokenType: tokens.token_type,

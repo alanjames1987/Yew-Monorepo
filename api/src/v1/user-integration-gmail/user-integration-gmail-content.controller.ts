@@ -140,11 +140,11 @@ export class UserIntegrationGmailContentListenerController {
   ) {}
 
   // trigger: this event is triggered when a user creates a UserIntegrationGmailContent record
-  // trigger: it is also triggered on a cron job every 15 minutes
+  // trigger: it is also triggered on a cron job every X minutes (configurable)
 
   // summary:
   // the function gets the access token and refresh token from the database
-  //   these tokens are refreshed by a cron job every 15 minutes so they are always up to date
+  //   these tokens are refreshed by a cron job every X minutes (configurable) so they are always up to date
   // the function uses the Gmail API to get a paginated list of email ids
   // the function then checks if all ids found are already in the database
   //   if they are then no more processing is needed since we have all the ids already
@@ -171,8 +171,8 @@ export class UserIntegrationGmailContentListenerController {
     });
 
     if (!resultIntegration) {
-      // TODO: determine if this is the right error
-      throw new Error(
+      // TODO: determine how do log this error
+      console.error(
         `user integration gmail record with id ${integrationId} not found`,
       );
     }
@@ -185,7 +185,6 @@ export class UserIntegrationGmailContentListenerController {
       access_token: resultIntegration.accessToken,
       refresh_token: resultIntegration.refreshToken,
     });
-
     // create the Gmail API client
     const gmailClient = google.gmail({
       version: 'v1',
@@ -203,10 +202,17 @@ export class UserIntegrationGmailContentListenerController {
       query.nextPageToken = nextPageToken;
     }
 
-    // get the emails from the Gmail API
-    const response = await gmailClient.users.messages.list(query);
+    let response;
 
-    // TODO: add error handling
+    try {
+      // get the emails from the Gmail API
+      response = await gmailClient.users.messages.list(query);
+    } catch (e) {
+      // TODO: determine how do log this error
+      console.error(
+        `user integration gmail record with id ${integrationId} was unable to retrieve email`,
+      );
+    }
 
     const messageIds = response.data.messages.map((message) => message.id);
 
@@ -263,7 +269,7 @@ export class UserIntegrationGmailContentListenerController {
   // trigger: this event is triggered when the userIntegrationGmailContent.getIds event finds an id
   // summary:
   // the function gets the access token and refresh token from the database
-  //   these tokens are refreshed by a cron job every 15 minutes so they are always up to date
+  //   these tokens are refreshed by a cron job every X minutes (configurable) so they are always up to date
   // the function uses the Gmail API to get the content of the email by its id
   // once the content is pulled from the Gmail API the event writes the content to the database
   // no additional events are created
@@ -287,8 +293,8 @@ export class UserIntegrationGmailContentListenerController {
     });
 
     if (!resultIntegration) {
-      // TODO: determine if this is the right error
-      console.log(
+      // TODO: determine how do log this error
+      console.error(
         `user integration gmail record with id ${integrationId} not found`,
       );
     }
@@ -308,14 +314,21 @@ export class UserIntegrationGmailContentListenerController {
       auth: oAuth2Client,
     });
 
-    // get the email from the Gmail API
-    const response = await gmailClient.users.messages.get({
-      userId: 'me',
-      id: messageId,
-      format: 'full',
-    });
+    let response;
 
-    // // TODO: add error handling
+    try {
+      // get the email from the Gmail API
+      const response = await gmailClient.users.messages.get({
+        userId: 'me',
+        id: messageId,
+        format: 'full',
+      });
+    } catch (e) {
+      // TODO: determine how do log this error
+      console.error(
+        `user integration gmail record with id ${integrationId} was unable to retrieve email`,
+      );
+    }
 
     const existingRecord = await this.userIntegrationGmailContentModel.findOne({
       userId: userId,
