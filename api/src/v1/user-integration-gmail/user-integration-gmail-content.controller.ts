@@ -18,7 +18,7 @@ import {
 } from '@nestjs/microservices';
 
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, set } from 'mongoose';
 
 import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 
@@ -26,7 +26,7 @@ import { google } from 'googleapis';
 
 import * as lodash from 'lodash';
 
-import { buildEmail, Email } from '@dubdubdublabs/gmailer';
+import { ParseGmailApi, IEmail } from 'gmail-api-parse-message-ts';
 
 // system libs
 
@@ -156,7 +156,9 @@ export class UserIntegrationGmailContentListenerController {
     @Ctx() context: RmqContext,
     @Payload() payload: UserIntegrationGmailContentGetIdsPayload,
   ) {
-    console.info(`user integration gmail content get ids with payload ${payload.id}`);
+    console.info(
+      `user integration gmail content get ids with payload ${payload.id}`,
+    );
 
     const channel = context.getChannelRef();
     const message = context.getMessage();
@@ -187,6 +189,7 @@ export class UserIntegrationGmailContentListenerController {
       access_token: resultIntegration.accessToken,
       refresh_token: resultIntegration.refreshToken,
     });
+
     // create the Gmail API client
     const gmailClient = google.gmail({
       version: 'v1',
@@ -198,7 +201,7 @@ export class UserIntegrationGmailContentListenerController {
     // set the maxResults to 500 to get as many emails as possible
     const query: any = {};
     query.userId = 'me';
-    query.maxResults = 500;
+    query.maxResults = 500; // TODO: make this configurable
 
     if (nextPageToken) {
       query.pageToken = nextPageToken;
@@ -216,13 +219,20 @@ export class UserIntegrationGmailContentListenerController {
       );
     }
 
+    if (!response) {
+      console.error(
+        `user integration gmail record with id ${integrationId} was unable to retrieve email`,
+      );
+      return;
+    }
+
     const messageIds = response.data.messages.map((message) => message.id);
 
     // check if all the ids are already in the database
 
     const records = await this.userIntegrationGmailContentModel.find({
       // TODO: possible rename this feature to something more descriptive
-      externalId: {
+      gmail_messageId: {
         $in: messageIds,
       },
     });
@@ -278,7 +288,9 @@ export class UserIntegrationGmailContentListenerController {
     @Ctx() context: RmqContext,
     @Payload() payload: UserIntegrationGmailContentGetContentPayload,
   ) {
-    console.info(`user integration gmail content get content with payload ${payload.id}`);
+    console.info(
+      `user integration gmail content get content with payload ${payload.id}`,
+    );
 
     const channel = context.getChannelRef();
     const message = context.getMessage();
@@ -320,7 +332,7 @@ export class UserIntegrationGmailContentListenerController {
 
     try {
       // get the email from the Gmail API
-      const response = await gmailClient.users.messages.get({
+      response = await gmailClient.users.messages.get({
         userId: 'me',
         id: messageId,
         format: 'full',
@@ -332,10 +344,17 @@ export class UserIntegrationGmailContentListenerController {
       );
     }
 
+    if (!response) {
+      console.error(
+        `user integration gmail record with id ${integrationId} was unable to retrieve email`,
+      );
+      return;
+    }
+
     const existingRecord = await this.userIntegrationGmailContentModel.findOne({
       userId: userId,
       integrationId: integrationId,
-      externalId: messageId,
+      gmail_messageId: response.id,
     });
 
     if (existingRecord) {
@@ -344,15 +363,8 @@ export class UserIntegrationGmailContentListenerController {
       );
     }
 
-    let parsed: Email;
-
-    // TODO: remove this try catch and add error handling
-    try {
-      parsed = buildEmail(response.data);
-    } catch (e) {
-      console.error(`user integration gmail record with id ${integrationId} was unable to parse email`);
-      console.error(e);
-    }
+    const parser = new ParseGmailApi();
+    const parsed: IEmail = parser.parseMessage(response.data);
 
     if (!parsed) {
       console.error(
@@ -362,24 +374,45 @@ export class UserIntegrationGmailContentListenerController {
       return;
     }
 
+    let toEmail = [];
+
+    parsed.to.forEach((to) => {
+      toEmail.push({
+        email: to.email,
+        name: to.name,
+      });
+    });
+
     if (parsed) {
       // save the record
       const record = new this.userIntegrationGmailContentModel({
         userId: userId,
         integrationId: integrationId,
-        messageId: messageId,
-        threadId: parsed.threadId,
+        // raw: parsed,
+        gmail_messageId: parsed.id,
+        gmail_threadId: parsed.threadId,
         subject: parsed.subject,
-        fromEmail: parsed.from[0].address,
-        fromName: parsed.from[0].name,
-        bodyPlain: parsed.body.plainText,
-        bodyHtml: parsed.body.plainTextAsHtml,
-        deliveredAt: parsed.date,
+        toEmail: toEmail,
+        fromEmail: parsed.from.email,
+        fromName: parsed.from.name,
+        bodyPlain: parsed.textPlain,
+        bodyHtml: parsed.textHtml,
       });
 
-      await record.save();
+      try {
+        await record.save();
+      } catch (e) {
+        // the most likely error that will be thrown is a duplicate key error
+        console.error(
+          `user integration gmail record with id ${integrationId} has an error`,
+        );
+        console.error(parsed);
+        console.error(e);
+        channel.ack(message);
+        return;
+      }
     }
 
-    // channel.ack(message);
+    channel.ack(message);
   }
 }

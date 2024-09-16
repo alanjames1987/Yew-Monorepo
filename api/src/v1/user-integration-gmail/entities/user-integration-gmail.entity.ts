@@ -77,6 +77,9 @@ export const UserIntegrationGmailSchema = SchemaFactory.createForClass(
 
 UserIntegrationGmailSchema.index({ userId: 1 });
 
+UserIntegrationGmailSchema.index({ createdAt: 1 });
+UserIntegrationGmailSchema.index({ updatedAt: 1 });
+
 // plugins
 
 UserIntegrationGmailSchema.plugin(mongooseDelete, {

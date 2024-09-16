@@ -65,7 +65,7 @@ async function bootstrap() {
         noAck: false,
         // only allow NestJS to handle X count of messages at a time
         // TODO: make this configurable
-        prefetchCount: 50,
+        prefetchCount: 100,
       },
     });
 
@@ -81,7 +81,7 @@ async function bootstrap() {
         noAck: false,
         // only allow NestJS to handle X count of messages at a time
         // TODO: make this configurable
-        prefetchCount: 50,
+        prefetchCount: 100,
       },
     });
   }

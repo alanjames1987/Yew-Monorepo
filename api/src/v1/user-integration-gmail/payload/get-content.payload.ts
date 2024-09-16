@@ -8,8 +8,10 @@ export class UserIntegrationGmailContentGetContentPayload {
   public id?: string;
 
   constructor(value: UserIntegrationGmailContentGetContentPayload) {
-    Object.assign(this, value);
     this.id = uuidv7();
+    this.userId = value.userId + '';
+    this.integrationId = value.integrationId + '';
+    this.messageId = value.messageId + '';
   }
 
   public userId: string;

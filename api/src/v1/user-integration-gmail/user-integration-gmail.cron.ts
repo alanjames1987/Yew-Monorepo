@@ -110,7 +110,7 @@ export class UserIntegrationGmailCron {
       // create a payload
       const payload: UserIntegrationGmailContentGetIdsPayload = {
         userId: record.userId + '',
-        integrationId: record._id,
+        integrationId: record._id + '',
         nextPageToken: '',
       };
 
