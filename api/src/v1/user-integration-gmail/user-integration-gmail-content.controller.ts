@@ -156,6 +156,8 @@ export class UserIntegrationGmailContentListenerController {
     @Ctx() context: RmqContext,
     @Payload() payload: UserIntegrationGmailContentGetIdsPayload,
   ) {
+    console.info(`user integration gmail content get ids with payload ${payload.id}`);
+
     const channel = context.getChannelRef();
     const message = context.getMessage();
 
@@ -278,6 +280,8 @@ export class UserIntegrationGmailContentListenerController {
     @Ctx() context: RmqContext,
     @Payload() payload: UserIntegrationGmailContentGetContentPayload,
   ) {
+    console.info(`user integration gmail content get content with payload ${payload.id}`);
+
     const channel = context.getChannelRef();
     const message = context.getMessage();
 
@@ -349,6 +353,14 @@ export class UserIntegrationGmailContentListenerController {
       parsed = buildEmail(response.data);
     } catch (e) {
       console.error(e);
+    }
+
+    if (!parsed) {
+      console.error(
+        `user integration gmail record with id ${integrationId} was unable to parse email`,
+      );
+      channel.ack(message);
+      return;
     }
 
     if (parsed) {
