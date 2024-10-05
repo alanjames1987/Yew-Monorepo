@@ -1,11 +1,7 @@
-// import Image from "next/image";
-
-import { Button } from '@/components/ui/button';
-
-export default function Home() {
+export default function LoginPage() {
   return (
     <main>
-      <Button>Click me</Button>
+      <h1>Login Page</h1>
     </main>
   );
 }

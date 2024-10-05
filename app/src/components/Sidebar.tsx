@@ -1,9 +1,17 @@
-import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 export default function Sidebar() {
   return (
-    <div className="min-h-screen min-w-[250px] bg-green-500 p-2">
-      <Button>Toggle</Button>
+    <div>
+      <Link href="/account">Account</Link>
+      <br />
+      <Link href="/workspace">Workspace</Link>
+      <br />
+      <Link href="/integration">Integration</Link>
+      <br />
+      <Link href="/conversation">Conversation</Link>
+      <br />
+      <Link href="/">Login</Link>
     </div>
   );
 }

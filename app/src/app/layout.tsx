@@ -1,10 +1,12 @@
 import React from 'react';
 
-// Metadata
-import type { Metadata } from 'next';
-
 // styles
+
 import '@/styles/globals.css';
+
+// Metadata
+
+import type { Metadata } from 'next';
 
 // setup utilities
 
@@ -25,7 +27,9 @@ export default function RootLayout({
       <head />
       <body className="flex items-center justify-between">
         <Sidebar />
-        <main className="min-h-screen w-full p-2">{children}</main>
+        <main className="min-h-screen w-full p-2">
+          {children}
+        </main>
       </body>
     </html>
   );
