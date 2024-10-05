@@ -3,7 +3,7 @@ import Link from 'next/link';
 export default function Sidebar() {
   return (
     <div>
-      <Link href="/">Login</Link>
+      {/* <Link href="/">Login</Link>
       <br />
       <Link href="/conversation">Conversation</Link>
       <br />
@@ -11,7 +11,7 @@ export default function Sidebar() {
       <br />
       <Link href="/integration">Integration</Link>
       <br />
-      <Link href="/account">Account</Link>
+      <Link href="/account">Account</Link> */}
     </div>
   );
 }
