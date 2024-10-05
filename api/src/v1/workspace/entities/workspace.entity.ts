@@ -40,6 +40,16 @@ export class WorkspaceEntity extends ModelBaseSoftDelete {
     default: '',
   })
   public name: string;
+
+  // this is the embedding model that was used to generate the embedding
+  // whatever embedding model used to generate the embedding
+  // is also used to search for the data later
+  @Prop({
+    type: String,
+    trim: true,
+    default: '',
+  })
+  public embedding: string;
 }
 
 // document

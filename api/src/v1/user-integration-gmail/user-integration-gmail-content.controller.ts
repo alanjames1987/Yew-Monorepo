@@ -383,35 +383,35 @@ export class UserIntegrationGmailContentListenerController {
       });
     });
 
-    if (parsed) {
-      // save the record
-      const record = new this.userIntegrationGmailContentModel({
-        userId: userId,
-        integrationId: integrationId,
-        // raw: parsed,
-        gmail_messageId: parsed.id,
-        gmail_threadId: parsed.threadId,
-        subject: parsed.subject,
-        toEmail: toEmail,
-        fromEmail: parsed.from.email,
-        fromName: parsed.from.name,
-        bodyPlain: parsed.textPlain,
-        bodyHtml: parsed.textHtml,
-      });
+    // save the record to MongoDB
+    const record = new this.userIntegrationGmailContentModel({
+      userId: userId,
+      integrationId: integrationId,
+      // raw: parsed,
+      gmail_messageId: parsed.id,
+      gmail_threadId: parsed.threadId,
+      subject: parsed.subject,
+      toEmail: toEmail,
+      fromEmail: parsed.from.email,
+      fromName: parsed.from.name,
+      bodyPlain: parsed.textPlain,
+      bodyHtml: parsed.textHtml,
+    });
 
-      try {
-        await record.save();
-      } catch (e) {
-        // the most likely error that will be thrown is a duplicate key error
-        console.error(
-          `user integration gmail record with id ${integrationId} has an error`,
-        );
-        console.error(parsed);
-        console.error(e);
-        channel.ack(message);
-        return;
-      }
+    try {
+      await record.save();
+    } catch (e) {
+      // the most likely error that will be thrown is a duplicate key error
+      console.error(
+        `user integration gmail record with id ${integrationId} has an error`,
+      );
+      console.error(parsed);
+      console.error(e);
+      channel.ack(message);
+      return;
     }
+
+    // save the record to Elasticsearch
 
     channel.ack(message);
   }
