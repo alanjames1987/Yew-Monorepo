@@ -1,0 +1,179 @@
+'use client';
+
+import { useState } from 'react';
+
+import {
+  MessageSquare,
+  PanelLeftClose,
+  PanelRightClose,
+  Settings,
+  SendHorizonal,
+} from 'lucide-react';
+
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+
+export default function ChatPage() {
+  // local variables
+
+  // TODO: save sidebar state in local storage
+  const [isSidebarVisible, setIsSidebarVisible] = useState(true);
+
+  const [input, setInput] = useState('');
+
+  // API variables
+
+  const [user, setUser] = useState({
+    _id: 1,
+    name: 'User Name',
+    username: 'user',
+    email: 'user@example.com',
+    avatar: '/placeholder-avatar.jpg',
+  });
+
+  const [conversations, setConversations] = useState([
+    { _id: 1, title: 'First Conversation', active: true },
+    { _id: 2, title: 'Questions about React', active: false },
+    { _id: 3, title: 'Tailwind Help', active: false },
+  ]);
+
+  const [searchResults, setSearchResults] = useState([]);
+
+  return (
+    <div className="flex h-screen bg-background">
+      {/* Sidebar */}
+      {isSidebarVisible && (
+        <div className="flex w-80 flex-col border-r">
+          {/* Top buttons */}
+          <div className="m-2 flex justify-between">
+            <Button
+              className="h-12 w-12 rounded-full"
+              variant="outline"
+              onClick={() => setIsSidebarVisible(!isSidebarVisible)}
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </Button>
+
+            <Button className="h-12 rounded-full" variant="outline">
+              <MessageSquare className="mr-2 h-4 w-4" />
+              New Chat
+            </Button>
+          </div>
+
+          <Separator />
+
+          {/* Conversation list */}
+          <ScrollArea>
+            <div className="p-2">
+              {conversations.map((conversation) => (
+                <button
+                  key={conversation._id}
+                  className={`mb-1 w-full rounded-lg p-3 text-left ${conversation.active ? 'bg-secondary' : 'hover:bg-secondary/50'}`}
+                >
+                  <span className="line-clamp-1">{conversation.title}</span>
+                </button>
+              ))}
+            </div>
+          </ScrollArea>
+
+          {/* Bottom buttons */}
+          <div className="mt-auto border-t p-4">
+            <div className="flex justify-between">
+              <div className="flex items-center gap-2">
+
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage src={user.avatar} alt={user.name} />
+                        <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{user.name}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+
+                <span className="text-sm font-medium">
+                  {user.name || user.username || user.email}
+                </span>
+
+              </div>
+
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger>
+                    <Button variant="ghost" size="icon">
+                      <Settings className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Settings</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="relative flex flex-1 flex-col">
+        {/* hide the sidebar if isVisible is false */}
+        {!isSidebarVisible && (
+          <Button
+            className="absolute left-2 top-2 z-10 h-12 w-12 rounded-full p-0"
+            variant="outline"
+            onClick={() => setIsSidebarVisible(!isSidebarVisible)}
+          >
+            <PanelRightClose className="h-4 w-4" />
+          </Button>
+        )}
+
+        {/* Chat Messages Area */}
+        <ScrollArea className="flex-1 pl-4 pr-4">
+          <div className="mx-auto max-w-3xl">
+            <div className="pt-32 text-center text-muted-foreground">
+              Start a new conversation
+              <br />
+              <br />
+              <Button variant="outline">
+                <MessageSquare className="mr-2" />
+                New Chat
+              </Button>
+            </div>
+          </div>
+
+          {/* add conversation bubbles and search results */}
+        </ScrollArea>
+
+        {/* Input Area */}
+        <div className="border-t p-4">
+          <div className="mx-auto flex max-w-3xl gap-2">
+            <Input
+              placeholder="Search..."
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              className="flex-1"
+            />
+            <Button>
+              <SendHorizonal></SendHorizonal>
+              Send
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

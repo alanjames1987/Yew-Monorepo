@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 // components
 
-import Sidebar from '@/components/Sidebar';
+// import Sidebar from '@/components/Sidebar';
 
 export default function RootLayout({
   children,
@@ -26,7 +26,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head />
       <body className="flex items-center justify-between">
-        <Sidebar />
+        {/* <Sidebar /> */}
         <main className="min-h-screen w-full">{children}</main>
       </body>
     </html>

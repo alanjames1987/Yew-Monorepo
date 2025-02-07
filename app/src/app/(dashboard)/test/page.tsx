@@ -1,9 +1,6 @@
 import Link from 'next/link';
 
-import {
-  Home,
-  Menu,
-} from 'lucide-react';
+import { Home, Menu } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -17,26 +14,23 @@ export default function TestPage() {
         <div className="flex h-full max-h-screen flex-col gap-2">
           <div className="flex-1">
             <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
-                <Link
-                  href="#"
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all duration-100 hover:text-primary"
-                >
-                  <Home className="h-4 w-4" />
-                  Anything
-                </Link>
+              <Link
+                href="#"
+                className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all duration-100 hover:text-primary"
+              >
+                <Home className="h-4 w-4" />
+                Anything
+              </Link>
             </nav>
           </div>
         </div>
       </div>
 
-
       {/* Main Content */}
       <div className="flex flex-col">
         <header className="flex h-14 items-center gap-4 px-4 lg:h-[60px] lg:px-6">
-
           {/* mobile menu */}
           <Sheet>
-            
             <SheetTrigger asChild>
               <Button
                 variant="outline"
@@ -59,7 +53,7 @@ export default function TestPage() {
                 </Link>
               </nav>
               <div className="mt-auto">
-              <Link
+                <Link
                   href="#"
                   className="mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 text-muted-foreground hover:text-foreground"
                 >
@@ -70,11 +64,9 @@ export default function TestPage() {
             </SheetContent>
           </Sheet>
         </header>
-        
+
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
-          <div
-            className="flex flex-1 items-center justify-center rounded-lg border shadow-sm"
-          >
+          <div className="flex flex-1 items-center justify-center rounded-lg border shadow-sm">
             <div className="flex flex-col items-center gap-1 text-center">
               <h3 className="text-2xl font-bold tracking-tight">
                 You have no products
@@ -83,7 +75,6 @@ export default function TestPage() {
           </div>
         </main>
       </div>
-
     </div>
   );
 }
