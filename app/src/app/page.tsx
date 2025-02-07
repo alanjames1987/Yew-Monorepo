@@ -1,55 +1,326 @@
 'use client';
 
-import { useState } from 'react';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { useState, useEffect } from 'react';
 
-export default function Home() {
-  const [query, setQuery] = useState('');
-  const [conversations, setConversations] = useState([
-    'Chat with AI',
-    'Recent conversation 1',
-    'Recent conversation 2',
-  ]);
+import Image from 'next/image';
+import Link from 'next/link';
+
+import { useTheme } from 'next-themes';
+
+import {
+  MessageSquare,
+  PanelLeftClose,
+  PanelRightClose,
+  Settings,
+  SendHorizonal,
+  Moon,
+  Sun,
+} from 'lucide-react';
+
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+
+export function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    if (media.matches !== matches) {
+      setMatches(media.matches);
+    }
+
+    const listener = () => setMatches(media.matches);
+    window.addEventListener('resize', listener);
+    return () => window.removeEventListener('resize', listener);
+  }, [matches, query]);
+
+  return matches;
+}
+
+export function ModeToggle() {
+  const { setTheme } = useTheme();
 
   return (
-    <div className="flex h-screen">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          className="rounded-full border-border"
+          variant="outline"
+          size="icon"
+        >
+          <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+          <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+          <span className="sr-only">Toggle theme</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="border-border">
+        <DropdownMenuItem onClick={() => setTheme('light')}>
+          Light
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('dark')}>
+          Dark
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('system')}>
+          System
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export default function HomePage() {
+  // ui element states
+
+  const isMobile = useMediaQuery('(max-width: 768px)');
+
+  const [isSidebarVisible, setIsSidebarVisible] = useState(!isMobile);
+
+  const [logo, setLogo] = useState('');
+
+  // ui element inputs
+
+  const [input, setInput] = useState('');
+
+  // data sources
+
+  const [user, setUser] = useState({
+    _id: '1',
+    name: 'User Name',
+    username: 'user',
+    email: 'user@example.com',
+    avatar: '/placeholder-avatar.jpg',
+  });
+
+  const [conversations, setConversations] = useState([
+    { _id: '1', title: 'First Conversation', active: false },
+    { _id: '2', title: 'Questions about React', active: false },
+    { _id: '3', title: 'Tailwind Help', active: false },
+  ]);
+
+  const [searchResults, setSearchResults] = useState([]);
+
+  // useEffect
+
+  useEffect(() => {
+    setIsSidebarVisible(!isMobile);
+  }, [isMobile]);
+
+  // event handlers
+
+  const onNewChatClick = () => {
+    alert('onNewChatClick');
+  };
+
+  const onConversationClick = (_id: string) => {
+    alert(`onConversationClick: ${_id}`);
+  };
+
+  const onInputDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      alert(`onInputDown: Enter -> ${input}`);
+    }
+  };
+
+  const onSearchClick = () => {
+    alert(`onSearchClick: ${input}`);
+  };
+
+  // render
+
+  return (
+    <div className="flex h-screen overflow-hidden">
       {/* Sidebar */}
-      <Sheet>
-        <SheetTrigger asChild>
-          <Button className="absolute left-4 top-4 md:hidden">☰</Button>
-        </SheetTrigger>
-        <SheetContent side="left" className="w-64 p-4">
-          <h2 className="mb-4 text-lg font-bold">Conversations</h2>
-          <ul className="space-y-2">
-            {conversations.map((conv, idx) => (
-              <li
-                key={idx}
-                className="cursor-pointer rounded-md bg-gray-100 p-2"
-              >
-                {conv}
-              </li>
-            ))}
-          </ul>
-        </SheetContent>
-      </Sheet>
+      <div
+        className={`fixed flex h-screen w-80 flex-col border-r border-border bg-background transition-transform duration-300 ease-in-out ${isSidebarVisible ? 'translate-x-0' : '-translate-x-full'} z-30`}
+      >
+        {logo && (
+          <div className="flex border-b border-border p-2">
+            <div className="relative h-16 w-full">
+              <Image
+                src={logo}
+                alt="Logo"
+                width={200}
+                height={64}
+                className="h-full w-full object-contain"
+                priority
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Top buttons */}
+        <div className="m-2 flex justify-between">
+          {/* Hide sidebar button */}
+          <Button
+            className="h-12 w-12 rounded-full"
+            variant="outline"
+            onClick={() => setIsSidebarVisible(!isSidebarVisible)}
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </Button>
+
+          <Button
+            className="h-12 rounded-full"
+            variant="outline"
+            onClick={onNewChatClick}
+          >
+            <MessageSquare className="mr-2 h-4 w-4" />
+            New Chat
+          </Button>
+        </div>
+
+        {/* Conversation list */}
+        <div className="flex-1 border-t border-border">
+          <ScrollArea className="h-full">
+            <div className="p-2">
+              {conversations.map((conversation) => (
+                <button
+                  key={conversation._id}
+                  className={`mb-1 w-full rounded-lg p-3 text-left ${
+                    conversation.active
+                      ? 'bg-secondary'
+                      : 'hover:bg-secondary/50'
+                  }`}
+                  onClick={(e) => onConversationClick(conversation._id)}
+                >
+                  <span className="line-clamp-1">{conversation.title}</span>
+                </button>
+              ))}
+            </div>
+          </ScrollArea>
+        </div>
+
+        {/* Bottom buttons */}
+        <div className="border-t border-border p-4">
+          <div className="flex justify-between">
+            <ModeToggle />
+
+            <Link href="/account">
+              <div className="flex items-center gap-2">
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <div className="flex items-center gap-2">
+                        <Avatar className="h-8 w-8">
+                          <AvatarImage src={user.avatar} alt={user.name} />
+                          <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <span className="text-sm font-medium">
+                          {user.name || user.username || user.email}
+                        </span>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{user.name}</p>
+                      <p>{user.username}</p>
+                      <p>{user.email}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+            </Link>
+
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link href="/account">
+                    <Button
+                      variant="outline"
+                      className="rounded-full"
+                      size="icon"
+                    >
+                      <Settings className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Settings</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Overlay */}
+      <div
+        className={`fixed inset-0 z-20 bg-black/50 transition-opacity duration-300 ${isMobile && isSidebarVisible ? 'opacity-100' : 'pointer-events-none opacity-0'} `}
+        onClick={() => setIsSidebarVisible(false)}
+      />
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col p-6">
-        <h1 className="mb-4 text-2xl font-bold">Chat</h1>
-        <div className="flex-1 overflow-auto rounded-lg bg-gray-100 p-4">
-          {/* Chat history will go here */}
-          <p className="text-gray-500">Start a conversation...</p>
-        </div>
-        <div className="mt-4">
-          <Textarea
-            className="w-full"
-            placeholder="Type your message..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <Button className="mt-2 w-full">Send</Button>
+      <div
+        className={`relative flex w-full flex-1 flex-col transition-[margin] duration-300 ease-in-out ${isSidebarVisible && !isMobile ? 'ml-80' : 'ml-0'} `}
+      >
+        {/* Show sidebar button */}
+        <Button
+          className="fixed left-2 top-2 z-10 h-12 w-12 rounded-full p-0"
+          variant="outline"
+          onClick={() => setIsSidebarVisible(true)}
+        >
+          <PanelRightClose className="h-4 w-4" />
+        </Button>
+
+        {/* Chat Messages Area */}
+        <ScrollArea className="flex-1">
+          <div className="mx-auto max-w-3xl">
+            {true && (
+              <div className="pt-32 text-center text-muted-foreground">
+                <p>Start a new conversation</p>
+                <Button variant="outline" className="mt-6">
+                  <MessageSquare className="mr-2" />
+                  New Chat
+                </Button>
+              </div>
+            )}
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((conversation) => (
+              <Card key={conversation} className="m-4 max-w-3xl border-border">
+                <CardHeader>
+                  <CardDescription>
+                    Deploy your new project in one-click.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>Test</CardContent>
+              </Card>
+            ))}
+          </div>
+        </ScrollArea>
+
+        {/* Input Area */}
+        <div className="border-t border-border p-4">
+          <div className="mx-auto flex max-w-3xl gap-2">
+            <Input
+              placeholder="Search..."
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => onInputDown(e)}
+              className="flex-1"
+            />
+            <Button onClick={onSearchClick}>
+              <SendHorizonal className="mr-2 h-4 w-4" />
+              Send
+            </Button>
+          </div>
         </div>
       </div>
     </div>

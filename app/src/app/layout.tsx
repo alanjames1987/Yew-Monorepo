@@ -19,10 +19,6 @@ export const metadata: Metadata = {
   description: 'Search for all your data in one place.',
 };
 
-// components
-
-// import Sidebar from '@/components/Sidebar';
-
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -36,10 +32,8 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <main className="min-h-screen w-full">{children}</main>
+          <main className="min-h-screen w-full bg-background">{children}</main>
         </ThemeProvider>
-
-        {/* <Sidebar /> */}
       </body>
     </html>
   );
