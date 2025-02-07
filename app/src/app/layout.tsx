@@ -4,6 +4,10 @@ import React from 'react';
 
 import '@/styles/globals.css';
 
+// components
+
+import { ThemeProvider } from '@/components/theme-provider';
+
 // Metadata
 
 import type { Metadata } from 'next';
@@ -25,9 +29,17 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head />
-      <body className="flex items-center justify-between">
+      <body>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <main className="min-h-screen w-full">{children}</main>
+        </ThemeProvider>
+
         {/* <Sidebar /> */}
-        <main className="min-h-screen w-full">{children}</main>
       </body>
     </html>
   );

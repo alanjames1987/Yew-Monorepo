@@ -2,16 +2,27 @@
 
 import { useState } from 'react';
 
+import { useTheme } from 'next-themes';
+
 import {
   MessageSquare,
   PanelLeftClose,
   PanelRightClose,
   Settings,
   SendHorizonal,
+  Moon,
+  MoonIcon,
+  Sun,
 } from 'lucide-react';
 
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -21,6 +32,33 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+
+export function ModeToggle() {
+  const { setTheme } = useTheme();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button className="rounded-full" variant="outline" size="icon">
+          <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+          <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+          <span className="sr-only">Toggle theme</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setTheme('light')}>
+          Light
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('dark')}>
+          Dark
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('system')}>
+          System
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export default function ChatPage() {
   // local variables
@@ -52,7 +90,7 @@ export default function ChatPage() {
     <div className="flex h-screen bg-background">
       {/* Sidebar */}
       {isSidebarVisible && (
-        <div className="flex w-80 flex-col border-r">
+        <div className="flex w-80 flex-col border-r border-border">
           {/* Top buttons */}
           <div className="m-2 flex justify-between">
             <Button
@@ -69,27 +107,26 @@ export default function ChatPage() {
             </Button>
           </div>
 
-          <Separator />
-
           {/* Conversation list */}
-          <ScrollArea>
-            <div className="p-2">
-              {conversations.map((conversation) => (
-                <button
-                  key={conversation._id}
-                  className={`mb-1 w-full rounded-lg p-3 text-left ${conversation.active ? 'bg-secondary' : 'hover:bg-secondary/50'}`}
-                >
-                  <span className="line-clamp-1">{conversation.title}</span>
-                </button>
-              ))}
-            </div>
-          </ScrollArea>
+          <div className="border-t border-border">
+            <ScrollArea>
+              <div className="p-2">
+                {conversations.map((conversation) => (
+                  <button
+                    key={conversation._id}
+                    className={`mb-1 w-full rounded-lg p-3 text-left ${conversation.active ? 'bg-secondary' : 'hover:bg-secondary/50'}`}
+                  >
+                    <span className="line-clamp-1">{conversation.title}</span>
+                  </button>
+                ))}
+              </div>
+            </ScrollArea>
+          </div>
 
           {/* Bottom buttons */}
-          <div className="mt-auto border-t p-4">
+          <div className="mt-auto border-t border-border p-4">
             <div className="flex justify-between">
               <div className="flex items-center gap-2">
-
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger>
@@ -107,8 +144,9 @@ export default function ChatPage() {
                 <span className="text-sm font-medium">
                   {user.name || user.username || user.email}
                 </span>
-
               </div>
+
+              <ModeToggle></ModeToggle>
 
               <TooltipProvider>
                 <Tooltip>
@@ -122,7 +160,6 @@ export default function ChatPage() {
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
-
             </div>
           </div>
         </div>
@@ -159,7 +196,7 @@ export default function ChatPage() {
         </ScrollArea>
 
         {/* Input Area */}
-        <div className="border-t p-4">
+        <div className="border-t border-border p-4">
           <div className="mx-auto flex max-w-3xl gap-2">
             <Input
               placeholder="Search..."
