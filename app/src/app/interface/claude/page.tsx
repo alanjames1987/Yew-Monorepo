@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+
+import Image from 'next/image';
+
 import { useTheme } from 'next-themes';
 import {
   MessageSquare,
@@ -14,6 +17,12 @@ import {
 
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from '@/components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,16 +87,22 @@ export function ModeToggle() {
 }
 
 export default function ChatPage() {
+  // ui elements
+
   const isMobile = useMediaQuery('(max-width: 768px)');
+
   const [isSidebarVisible, setIsSidebarVisible] = useState(!isMobile);
+
+  const [logo, setLogo] = useState('');
+
+  // user input
+
   const [input, setInput] = useState('');
 
-  useEffect(() => {
-    setIsSidebarVisible(!isMobile);
-  }, [isMobile]);
+  // data sources
 
   const [user, setUser] = useState({
-    _id: 1,
+    _id: '1',
     name: 'User Name',
     username: 'user',
     email: 'user@example.com',
@@ -95,12 +110,36 @@ export default function ChatPage() {
   });
 
   const [conversations, setConversations] = useState([
-    { _id: 1, title: 'First Conversation', active: true },
-    { _id: 2, title: 'Questions about React', active: false },
-    { _id: 3, title: 'Tailwind Help', active: false },
+    { _id: '1', title: 'First Conversation', active: false },
+    { _id: '2', title: 'Questions about React', active: false },
+    { _id: '3', title: 'Tailwind Help', active: false },
   ]);
 
   const [searchResults, setSearchResults] = useState([]);
+
+  // useEffect
+
+  useEffect(() => {
+    setIsSidebarVisible(!isMobile);
+  }, [isMobile]);
+
+  // event handlers
+
+  const onInputDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      alert(input);
+    }
+  };
+
+  const onSearchClick = () => {
+    alert(input);
+  };
+
+  const onConversationClick = (_id: string) => {
+    console.log(_id);
+  };
+
+  // render
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -108,8 +147,24 @@ export default function ChatPage() {
       <div
         className={`fixed flex h-screen w-80 flex-col border-r border-border bg-background transition-transform duration-300 ease-in-out ${isSidebarVisible ? 'translate-x-0' : '-translate-x-full'} z-30`}
       >
+        {logo && (
+          <div className="flex border-b border-border p-2">
+            <div className="relative h-16 w-full">
+              <Image
+                src={logo}
+                alt="Logo"
+                width={200}
+                height={64}
+                className="h-full w-full object-contain"
+                priority
+              />
+            </div>
+          </div>
+        )}
+
         {/* Top buttons */}
         <div className="m-2 flex justify-between">
+          {/* Hide sidebar button */}
           <Button
             className="h-12 w-12 rounded-full"
             variant="outline"
@@ -136,6 +191,7 @@ export default function ChatPage() {
                       ? 'bg-secondary'
                       : 'hover:bg-secondary/50'
                   }`}
+                  onClick={(e) => onConversationClick(conversation._id)}
                 >
                   <span className="line-clamp-1">{conversation.title}</span>
                 </button>
@@ -186,54 +242,58 @@ export default function ChatPage() {
       </div>
 
       {/* Mobile Overlay */}
-      {isMobile && isSidebarVisible && (
-        <div
-          className="fixed inset-0 z-20 bg-black/50"
-          onClick={() => setIsSidebarVisible(false)}
-        />
-      )}
+      <div
+        className={`fixed inset-0 z-20 bg-black/50 transition-opacity duration-300 ${isMobile && isSidebarVisible ? 'opacity-100' : 'pointer-events-none opacity-0'} `}
+        onClick={() => setIsSidebarVisible(false)}
+      />
 
       {/* Main Content */}
       <div
-        className={`relative flex w-full flex-1 flex-col transition-[margin] duration-300 ease-in-out ${isSidebarVisible ? 'ml-80' : 'ml-0'} `}
+        className={`relative flex w-full flex-1 flex-col transition-[margin] duration-300 ease-in-out ${isSidebarVisible && !isMobile ? 'ml-80' : 'ml-0'} `}
       >
-        {/* Desktop sidebar button */}
-        {!isSidebarVisible && !isMobile && (
-          <Button
-            className="absolute left-2 top-2 z-10 h-12 w-12 rounded-full p-0"
-            variant="outline"
-            onClick={() => setIsSidebarVisible(true)}
-          >
-            <PanelRightClose className="h-4 w-4" />
-          </Button>
-        )}
-
-        {/* Mobile sidebar button */}
-        {!isSidebarVisible && isMobile && (
-          <Button
-            className="absolute left-2 top-2 z-10 h-12 w-12 rounded-full p-0"
-            variant="outline"
-            onClick={() => setIsSidebarVisible(true)}
-          >
-            <PanelRightClose className="h-4 w-4" />
-          </Button>
-        )}
+        {/* Show sidebar button */}
+        <Button
+          className="fixed left-2 top-2 z-10 h-12 w-12 rounded-full p-0"
+          variant="outline"
+          onClick={() => setIsSidebarVisible(true)}
+        >
+          <PanelRightClose className="h-4 w-4" />
+        </Button>
 
         {/* Chat Messages Area */}
-        <ScrollArea className="flex-1 pl-4 pr-4">
+        <ScrollArea className="flex-1">
           <div className="mx-auto max-w-3xl">
-            <div className="pt-32 text-center text-muted-foreground">
-              {isSidebarVisible && 'Sidebar is visible'}
-              Start a new conversation
-              <br />
-              <br />
-              <Button variant="outline">
-                <MessageSquare className="mr-2" />
-                New Chat
-              </Button>
-            </div>
+            {false && (
+              <div className="pt-32 text-center text-muted-foreground">
+                Start a new conversation
+                <br />
+                <br />
+                <Button variant="outline">
+                  <MessageSquare className="mr-2" />
+                  New Chat
+                </Button>
+              </div>
+            )}
+            <br></br>
+            {/* add a card */}
+            {[1, 2, 3, 4, 5].map((conversation) => (
+              <Card className="m-4 w-full border-border">
+                <CardHeader>
+                  <CardDescription>
+                    Deploy your new project in one-click.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form>
+                    <div className="grid w-full items-center gap-4"></div>
+                  </form>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </ScrollArea>
+
+        {input}
 
         {/* Input Area */}
         <div className="border-t border-border p-4">
@@ -242,9 +302,10 @@ export default function ChatPage() {
               placeholder="Search..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => onInputDown(e)}
               className="flex-1"
             />
-            <Button>
+            <Button onClick={onSearchClick}>
               <SendHorizonal className="mr-2 h-4 w-4" />
               Send
             </Button>
