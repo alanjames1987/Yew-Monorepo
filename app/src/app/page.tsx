@@ -20,12 +20,6 @@ import {
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from '@/components/ui/card';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -99,7 +93,7 @@ export default function HomePage() {
 
   // ui element inputs
 
-  const [input, setInput] = useState('');
+  const [query, setQuery] = useState('');
 
   // data sources
 
@@ -117,7 +111,14 @@ export default function HomePage() {
     { _id: '3', title: 'Tailwind Help', active: false },
   ]);
 
-  const [searchResults, setSearchResults] = useState([]);
+  const [messages, setMessages] = useState([
+    {
+      _id: '1',
+      role: 'user',
+      content: 'Hello, how are you?',
+      createdAt: new Date(),
+    },
+  ]);
 
   // useEffect
 
@@ -126,6 +127,38 @@ export default function HomePage() {
   }, [isMobile]);
 
   // event handlers
+
+  const search = async () => {
+    const body = {
+      query: query || '',
+      messages: messages || [],
+    };
+
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+
+    const reader = response.body!.getReader();
+
+    let result = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      result += new TextDecoder().decode(value);
+    }
+
+    setMessages([
+      ...messages,
+      {
+        _id: '2',
+        role: 'agent',
+        content: result,
+        createdAt: new Date(),
+      },
+    ]);
+  };
 
   const onNewChatClick = () => {
     alert('onNewChatClick');
@@ -137,12 +170,12 @@ export default function HomePage() {
 
   const onInputDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      alert(`onInputDown: Enter -> ${input}`);
+      search();
     }
   };
 
   const onSearchClick = () => {
-    alert(`onSearchClick: ${input}`);
+    search();
   };
 
   // render
@@ -293,15 +326,22 @@ export default function HomePage() {
                 </Button>
               </div>
             )}
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((conversation) => (
-              <Card key={conversation} className="m-4 max-w-3xl border-border">
-                <CardHeader>
-                  <CardDescription>
-                    Deploy your new project in one-click.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>Test</CardContent>
-              </Card>
+            {messages.map((result) => (
+              <div key={result._id} className="m-4">
+                {/* user */}
+                {result.role === 'user' && (
+                  <div className="ml-auto mt-4 flex w-max max-w-[75%] flex-col gap-2 rounded-lg bg-primary px-3 py-2 text-primary-foreground">
+                    {result.content}
+                  </div>
+                )}
+
+                {/* agent */}
+                {result.role === 'agent' && (
+                  <div className="mt-4 flex w-max max-w-[75%] flex-col gap-2 rounded-lg bg-muted px-3 py-2">
+                    {result.content}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </ScrollArea>
@@ -311,8 +351,8 @@ export default function HomePage() {
           <div className="mx-auto flex max-w-3xl gap-2">
             <Input
               placeholder="Search..."
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => onInputDown(e)}
               className="flex-1"
             />
