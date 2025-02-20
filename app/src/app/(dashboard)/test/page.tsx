@@ -28,7 +28,7 @@ export default function TestPage() {
 
       {/* Main Content */}
       <div className="flex flex-col">
-        <header className="flex h-14 items-center gap-4 px-4 lg:h-[60px] lg:px-6">
+        <div className="flex h-14 items-center gap-4 px-4 lg:h-[60px] lg:px-6">
           {/* mobile menu */}
           <Sheet>
             <SheetTrigger asChild>
@@ -63,7 +63,7 @@ export default function TestPage() {
               </div>
             </SheetContent>
           </Sheet>
-        </header>
+        </div>
 
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
           <div className="flex flex-1 items-center justify-center rounded-lg border shadow-sm">
