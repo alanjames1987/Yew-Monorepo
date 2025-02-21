@@ -5,7 +5,7 @@ export async function POST(request: Request) {
     const { messages } = await request.json();
 
     const response = await fetch(
-      'http://XXXXXXXXXXXXXXXXXXXX:11434/api/chat',
+      'http://home.example.com:11434/api/chat',
       {
         method: 'POST',
         headers: {

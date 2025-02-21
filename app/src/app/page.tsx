@@ -118,6 +118,12 @@ export default function HomePage() {
       content: 'Hello, how are you?',
       createdAt: new Date(),
     },
+    {
+      _id: '2',
+      role: 'assistant',
+      content: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. In massa dolor, pretium et felis non, aliquet feugiat tellus. Proin eu lorem in odio mollis auctor. Curabitur fermentum aliquet neque, quis efficitur eros lacinia sed. In in mi ultricies, luctus dolor eget, aliquet sapien. Ut nec porttitor magna, a gravida lectus. Ut faucibus, sapien et hendrerit laoreet, lacus elit rhoncus orci, a mattis erat justo id justo. Praesent sodales tincidunt ultrices. Aenean sagittis magna quis porttitor volutpat. Vestibulum ornare lectus vitae turpis efficitur, at egestas ex fringilla. Vestibulum sapien nunc, lacinia quis ullamcorper ut, sagittis nec neque.',
+      createdAt: new Date(),
+    },
   ]);
 
   // useEffect
@@ -335,8 +341,8 @@ export default function HomePage() {
                   </div>
                 )}
 
-                {/* agent */}
-                {result.role === 'agent' && (
+                {/* assistant */}
+                {result.role === 'assistant' && (
                   <div className="mt-4 flex w-max max-w-[75%] flex-col gap-2 rounded-lg bg-muted px-3 py-2">
                     {result.content}
                   </div>
