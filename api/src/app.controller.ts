@@ -1,4 +1,8 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Injectable } from '@nestjs/common';
+
+import { InjectConnection } from '@nestjs/mongoose';
+
+import { Connection } from 'mongoose';
 
 import * as argon2 from 'argon2';
 
@@ -27,7 +31,7 @@ export class HealthCheckController {
 @Controller('secretcheck')
 export class SecretCheckController {
   @Get()
-  async secretCheck(): Promise<any> {
+  async secretcheck(): Promise<any> {
     let mongoDBURIHash = '';
     let rabbitmqURIHash = '';
     let googleClientIDHash = '';
@@ -64,6 +68,23 @@ export class SecretCheckController {
         googleRedirectURIHash: googleRedirectURIHash,
       },
     });
+  }
+}
+
+@Injectable()
+@Controller('databasecheck')
+export class DatabaseCheckController {
+  constructor(
+    @InjectConnection() private mongoDBConnection: Connection,
+  ) {
+  }
+
+  @Get()
+  async databasecheck(): Promise<any> {
+    return {
+      mongoDBConnectionReadyState: this.mongoDBConnection.readyState,
+      mongoDBConnectionName: this.mongoDBConnection.name,
+    };
   }
 }
 
