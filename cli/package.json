@@ -1,36 +1,49 @@
 {
-  "name": "cli",
+  "name": "yew-cli",
   "version": "1.0.0",
   "description": "Yew Search CLI",
-  "main": "yew.js",
+  "main": "dist/yew.js",
   "bin": {
-    "yew": "./yew.js"
+    "yew": "./dist/yew.js"
   },
   "scripts": {
-    "start": "node yew.js",
-    "build": "npm run build:all",
-    "build:linux": "pkg . --target node18-linux-x64 --output dist/yew-linux-x64",
-    "build:linux-arm": "pkg . --target node18-linux-arm64 --output dist/yew-linux-arm64",
-    "build:mac": "pkg . --target node18-macos-x64 --output dist/yew-macos-x64",
-    "build:mac-arm": "pkg . --target node18-macos-arm64 --output dist/yew-macos-arm64",
-    "build:win": "pkg . --target node18-win-x64 --output dist/yew-win-x64.exe",
-    "build:all": "npm run build:linux && npm run build:linux-arm && npm run build:mac && npm run build:mac-arm && npm run build:win",
-    "build:unix": "npm run build:linux && npm run build:mac",
-    "clean": "rm -rf dist"
+    "dev": "tsx src/yew.ts",
+    "build": "npm run build:ts && npm run build:binary",
+    "build:linux": "npm run build:ts && npm run build:binary:linux",
+    "build:linux-arm": "npm run build:ts && npm run build:binary:linux-arm",
+    "build:mac": "npm run build:ts && npm run build:binary:mac",
+    "build:mac-arm": "npm run build:ts && npm run build:binary:mac-arm",
+    "build:win": "npm run build:ts && npm run build:binary:win",
+    "build:ts": "tsc",
+    "build:binary": "npm run build:binary:all",
+    "build:binary:linux": "pkg dist/yew.js --target node18-linux-x64 --output bin/yew-linux-x64",
+    "build:binary:linux-arm": "pkg dist/yew.js --target node18-linux-arm64 --output bin/yew-linux-arm64",
+    "build:binary:mac": "pkg dist/yew.js --target node18-macos-x64 --output bin/yew-macos-x64",
+    "build:binary:mac-arm": "pkg dist/yew.js --target node18-macos-arm64 --output bin/yew-macos-arm64",
+    "build:binary:win": "pkg dist/yew.js --target node18-win-x64 --output bin/yew-win-x64.exe",
+    "build:binary:all": "npm run build:binary:linux && npm run build:binary:linux-arm && npm run build:binary:mac && npm run build:binary:mac-arm && npm run build:binary:win",
+    "clean": "rm -rf dist bin",
+    "clean:ts": "rm -rf dist",
+    "clean:binary": "rm -rf bin",
+    "watch": "tsc --watch",
+    "type-check": "tsc --noEmit"
   },
   "pkg": {
-    "outputPath": "dist",
-    "targets": [
-      "node18-linux-x64",
-      "node18-linux-arm64",
-      "node18-macos-x64",
-      "node18-macos-arm64",
-      "node18-win-x64"
+    "scripts": [
+      "dist/**/*.js"
     ],
-    "scripts": ["yew.js"]
+    "assets": [
+      "config/**/*"
+    ],
+    "outputPath": "bin"
+  },
+  "dependencies": {
+    "commander": "11.1.0"
   },
   "devDependencies": {
-    "commander": "14.0.0",
-    "pkg": "5.8.1"
+    "@types/node": "20.11.0",
+    "pkg": "5.8.1",
+    "tsx": "4.7.0",
+    "typescript": "5.9.2"
   }
 }

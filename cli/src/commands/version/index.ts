@@ -1,40 +1,41 @@
-const { Command } = require('commander');
+import { Command } from 'commander';
 
-const versionCmd = new Command('version');
-versionCmd.description('Show version information for various components');
+const command = new Command('version');
 
-versionCmd
+command.description('Show version information for various components');
+
+command
   .command('cli')
   .description('Show CLI version')
   .action(() => {
-    console.log('Yew CLI v1.0.0');
+    console.log('1.0.0');
   });
 
-versionCmd
+command
   .command('api')
   .description('Show API version')
   .action(async () => {
     try {
       const version = 'test';
-      console.log(`Yew API ${version}`);
-    } catch (error) {
+      console.log(`${version}`);
+    } catch (error: any) {
       console.error('Error fetching API version:', error.message);
     }
   });
 
-versionCmd
+command
   .command('app')
   .description('Show App version')
   .action(async () => {
     try {
       const version = 'test';
-      console.log(`Yew App ${version}`);
-    } catch (error) {
+      console.log(`${version}`);
+    } catch (error: any) {
       console.error('Error fetching App version:', error.message);
     }
   });
 
-versionCmd
+command
   .command('all')
   .description('Show all component versions')
   .action(async () => {
@@ -46,9 +47,9 @@ versionCmd
       ]);
       console.log(`Yew API ${apiVersion}`);
       console.log(`Yew App ${appVersion}`);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching remote versions:', error.message);
     }
   });
 
-module.exports = versionCmd;
+export { command };

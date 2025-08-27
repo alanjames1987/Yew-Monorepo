@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-const { Command } = require('commander');
+import { Command } from 'commander';
 
-const versionCommands = require('./commands/version');
+import { command as versionCommands } from './commands/version';
 
 const program = new Command();
 
