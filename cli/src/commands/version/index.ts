@@ -5,6 +5,13 @@ const command = new Command('version');
 command.description('Show version information for various components');
 
 command
+  .command('test')
+  .description('Show command test')
+  .action(() => {
+    console.log('version test');
+  });
+
+command
   .command('cli')
   .description('Show CLI version')
   .action(() => {
