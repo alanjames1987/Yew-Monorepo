@@ -1,0 +1,7 @@
+{
+  "name": "Base",
+  "version": "1.0.0",
+  "description": "Base source provider for Yew-Monorepo",
+  "author": "Alan James",
+  "credentials": {}
+}
