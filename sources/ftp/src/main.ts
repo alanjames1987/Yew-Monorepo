@@ -18,7 +18,7 @@ import {
 const MAX_FILE_SIZE = 1024 * 1024 * 5; // 5 MB
 const ALLOWED_EXTENSIONS = ['.txt', '.md', '.csv'];
 
-export type FtpTaskType = 'getDirectoryNames' | 'getFileNames' | 'downloadFile';
+export type FtpTaskType = 'getDirectoryList' | 'downloadFile';
 
 export class FtpTaskPayload {
   path: string;
@@ -78,6 +78,7 @@ export class FtpSource extends BaseSource {
     this.client = new Client();
   }
 
+  // TODO: should this try catch?
   public async initialize(): Promise<void> {
     await this.client.access({
       host: this.getCredential('host') as string,
@@ -89,15 +90,19 @@ export class FtpSource extends BaseSource {
   }
 
   public async validateAuthentication(): Promise<boolean> {
-    try {
+    if (this.client.closed) {
       await this.initialize();
-      await this.shutdown();
+    }
 
-      // TODO: add logging
+    try {
+      // make a call to the FTP server to test the connection
+      await this.client.list('/');
       return true;
     } catch (err) {
       // TODO: add logging
       return false;
+    } finally {
+      await this.shutdown();
     }
   }
 
@@ -115,32 +120,26 @@ export class FtpSource extends BaseSource {
     const tasks: FtpTask[] = [];
 
     // determine what type of task to run
-    if (task.type === 'getDirectoryNames') {
-      const paths = await this.getDirectoryNames(task.payload.path);
+    if (task.type === 'getDirectoryList') {
+      const paths = await this.getDirectoryList(task.payload.path);
 
-      if (paths.length == 0) {
+      if (paths.directoryNames.length == 0 && paths.fileNames.length == 0) {
         return null;
       }
 
       // create a task for each directory
-      for (const path of paths) {
+      for (const path of paths.directoryNames) {
         tasks.push(
-          new FtpTask('getFileNames', {
+          new FtpTask('getDirectoryList', {
             path,
           }),
         );
       }
-    } else if (task.type === 'getFileNames') {
-      const paths = await this.getFileNames(task.payload.path);
 
-      if (paths.length == 0) {
-        return null;
-      }
-
-      // create a task for each directory
-      for (const path of paths) {
+      // create a task for each file
+      for (const path of paths.fileNames) {
         tasks.push(
-          new FtpTask('getFileNames', {
+          new FtpTask('downloadFile', {
             path,
           }),
         );
@@ -150,10 +149,19 @@ export class FtpSource extends BaseSource {
 
       const fileName = path.basename(task.payload.path);
 
-      output.push({
-        name: fileName,
-        content: fileContents?.toString('utf-8') || '',
-      });
+      if (!fileContents) {
+        output.push({
+          code: 404,
+          name: fileName,
+          content: '',
+        });
+      } else {
+        output.push({
+          code: 200,
+          name: fileName,
+          content: fileContents.toString('utf-8').trim(),
+        });
+      }
     }
 
     return new FtpTaskResult({
@@ -162,40 +170,39 @@ export class FtpSource extends BaseSource {
     });
   }
 
-  // given a path use the client to get a list of directories
-  private async getDirectoryNames(directory: string): Promise<string[]> {
-    const directoriesRaw = await this.client.list(directory);
+  // given a path use the client to get a list of directories and files
+  private async getDirectoryList(directory: string): Promise<{
+    directoryNames: string[];
+    fileNames: string[];
+  }> {
+    const items = await this.client.list(directory);
 
-    const directoryNames = directoriesRaw
-      .filter((directoryRaw) => {
+    const directoryNames = items
+      .filter((item) => {
         // 2 is a directory
-        return directoryRaw.type === 2;
+        return item.type === 2;
       })
-      .map((directoryRaw) => {
+      .map((item) => {
         // concatenate the path to the directory name
         // to get the full path
-        return directory + directoryRaw.name;
+        return directory + item.name;
       });
 
-    return directoryNames;
-  }
-
-  // given a path use the client to get a list of files
-  private async getFileNames(directory: string): Promise<string[]> {
-    const filesRaw = await this.client.list(directory);
-
-    const fileNames = filesRaw
-      .filter((directoryRaw) => {
-        // 2 is a file
-        return directoryRaw.type === 1;
+    const fileNames = items
+      .filter((item) => {
+        // 1 is a file
+        return item.type === 1;
       })
-      .map((fileRaw) => {
+      .map((item) => {
         // concatenate the path to the file name
         // to get the full path
-        return directory + fileRaw.name;
+        return directory + item.name;
       });
 
-    return fileNames;
+    return {
+      directoryNames,
+      fileNames,
+    };
   }
 
   // given a path use the client to download the file
@@ -210,7 +217,7 @@ export class FtpSource extends BaseSource {
 
     if (!file) {
       // TODO: add better logging that better logs an error
-      console.warn(`[FTP] File not found on server: ${filePath}`);
+      // console.warn(`[FTP] File not found on server: ${filePath}`);
       return null;
     }
 
@@ -218,13 +225,13 @@ export class FtpSource extends BaseSource {
 
     if (!ALLOWED_EXTENSIONS.includes(ext)) {
       // TODO: add better logging that better logs an error
-      console.warn(`[FTP] Unsupported file extension: ${ext}`);
+      // console.warn(`[FTP] Unsupported file extension: ${ext}`);
       return null;
     }
 
     if (file.size > MAX_FILE_SIZE) {
       // TODO: add better logging that better logs an error
-      console.warn(`[FTP] File too large: ${file.size} bytes`);
+      // console.warn(`[FTP] File too large: ${file.size} bytes`);
       return null;
     }
 

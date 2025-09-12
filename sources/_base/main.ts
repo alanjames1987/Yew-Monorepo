@@ -12,12 +12,18 @@ export abstract class BaseTask {
 // the contents of this class should be directly usable by the task runner
 // to insert the data into the search index
 export class BaseTaskOutput {
+  // standard HTTP status code to indicate success or failure
+  code: number;
+
   name: string;
   content: string;
   // TODO: add more fields
   // like the date the record / file was created
 
   constructor(config?: BaseTaskOutput) {
+    // setting code to 0 by default
+    // this makes sure that we don't get a 200 by default
+    this.code = config?.code || 0;
     this.name = config?.name || '';
     this.content = config?.content || '';
   }

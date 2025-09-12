@@ -96,9 +96,9 @@ All integrations must extend `BaseSource`. This class provides lifecycle methods
 
 ---
 
-## 🧠 Method Descriptions
+## Method Descriptions
 
-### ⚙️ `initialize()`
+### `initialize()`
 
 Optional method to run any setup logic before tasks are fetched.
 
@@ -110,7 +110,7 @@ Examples:
 
 ---
 
-### 🔐 `validateAuthentication()`
+### `validateAuthentication()`
 
 Verifies the provided credentials work with the upstream service. Called when setting up a new integration and regularly when performing consistency tests.
 
@@ -122,7 +122,7 @@ Examples:
 
 ---
 
-### 📥 `runTask(task: BaseTask): Promise<any>`
+### `runTask(task: BaseTask): Promise<any>`
 
 Runs a task against the source. This task can be a directory listing, file download, email fetching, or other task.
 
@@ -134,19 +134,7 @@ Examples:
 
 ---
 
-### ➕ `getNextTask(currentTask: BaseTask | null): Promise<BaseTask | null>`
-
-Generates the next task to run. Supports:
-
-- Pagination
-- Recursive data traversal
-- Queued sync steps
-
-Returns `null` when no more work remains.
-
----
-
-### 🧹 `shutdown()`
+### `shutdown()`
 
 Optional. Cleans up resources, closes connections, or performs teardown logic.
 
@@ -174,13 +162,3 @@ export class FtpSource extends BaseSource {
   }
 }
 ```
-
----
-
-## 🚀 Use Cases in the System
-
-- **ETL Layer**: Calls `runTask()` and `processData()` for indexing
-- **API Layer**: May trigger syncs using `getNextTask()`
-- **UI Layer**: Uses `validateAuthentication()` to validate user inputs
-
----

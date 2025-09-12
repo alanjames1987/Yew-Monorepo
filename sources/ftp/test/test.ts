@@ -1,7 +1,7 @@
-// import assert from 'assert';
 import * as path from 'path';
-
 import * as dotenv from 'dotenv';
+
+import { FtpSource, FtpAuthCredentials, FtpTask } from '../src/main';
 
 dotenv.config({
   path: path.resolve(__dirname, '../.env'),
@@ -10,70 +10,104 @@ dotenv.config({
   override: true,
 });
 
-import { FtpSource, FtpAuthCredentials } from '../src/main';
+describe('FTP Integration', () => {
+  let source: FtpSource;
 
-class Test {
-  public source: FtpSource;
+  beforeAll(async () => {
+    const credentials: FtpAuthCredentials = {
+      host: process.env.HOST!,
+      user: process.env.USER!,
+      password: process.env.PASSWORD!,
+      port: parseInt(process.env.PORT || '21', 10),
+    };
 
-  constructor(credentials: FtpAuthCredentials) {
-    this.source = new FtpSource(credentials);
-  }
+    source = new FtpSource(credentials);
 
-  async validateAuthentication() {
-    return await this.source.validateAuthentication();
-  }
-
-  async runTask(task: any) {
-    return await this.source.runTask(task);
-  }
-}
-
-export async function test() {
-  const host = process.env.HOST as string;
-  const user = process.env.USER as string;
-  const password = process.env.PASSWORD as string;
-  const port = parseInt(process.env.PORT as string);
-
-  const test = new Test({
-    host,
-    user,
-    password,
-    port,
+    await source.initialize();
   });
 
-  // assert.equal(await test.validateAuthentication(), true);
-
-  // // run a task to get a list of directories
-  // const taskOutputGetDirectoryNames = await test.runTask({
-  //   type: 'getDirectoryNames',
-  //   payload: {
-  //     path: '/',
-  //   },
-  // });
-
-  // console.log(taskOutputGetDirectoryNames);
-
-  // // run a task to get a list of files
-  const taskOutputGetFileNames = await test.runTask({
-    type: 'getFileNames',
-    payload: {
-      path: '/dir1',
-    },
+  afterAll(async () => {
+    await source.shutdown();
   });
 
-  console.log(taskOutputGetFileNames);
+  it('should validate FTP authentication', async () => {
+    const isValid = await source.validateAuthentication();
+    expect(isValid).toBe(true);
+  });
 
-  // run a task to download a file
-  // const taskOutputDownloadFile = await test.runTask({
-  //   type: 'downloadFile',
-  //   payload: {
-  //     path: '/dir1/file1.txt',
-  //   },
-  // });
+  it('should return a list of directory and file paths in a directory', async () => {
+    const task = new FtpTask('getDirectoryList', {
+      path: '/',
+    });
 
-  // console.log(taskOutputDownloadFile);
+    const result = await source.runTask(task);
 
-  await test.source.shutdown();
-}
+    expect(result).toEqual({
+      output: [],
+      tasks: [
+        {
+          type: 'getDirectoryList',
+          payload: {
+            path: '/dir1',
+          },
+        },
+        {
+          type: 'getDirectoryList',
+          payload: {
+            path: '/dir2',
+          },
+        },
+        {
+          type: 'downloadFile',
+          payload: {
+            path: '/file1.txt',
+          },
+        },
+        {
+          type: 'downloadFile',
+          payload: {
+            path: '/file2.txt',
+          },
+        },
+      ],
+    });
+  });
 
-test();
+  it('should download a file from FTP server', async () => {
+    const task = new FtpTask('downloadFile', {
+      path: '/file1.txt',
+    });
+
+    const result = await source.runTask(task);
+
+    expect(result).toEqual({
+      output: [
+        {
+          code: 200,
+          name: 'file1.txt',
+          content: 'This is a testing file.',
+        },
+      ],
+      tasks: [],
+    });
+  });
+
+  it('should have a 404 error when downloading a missing file from FTP server', async () => {
+    const task = new FtpTask('downloadFile', {
+      path: '/404.txt',
+    });
+
+    const result = await source.runTask(task);
+
+    expect(result).toEqual({
+      output: [
+        {
+          code: 404,
+          name: '404.txt',
+          content: '',
+        },
+      ],
+      tasks: [],
+    });
+  });
+});
