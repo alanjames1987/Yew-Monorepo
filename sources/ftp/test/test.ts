@@ -1,16 +1,16 @@
-import assert from "assert";
-import * as path from "path";
+// import assert from 'assert';
+import * as path from 'path';
 
-import * as dotenv from "dotenv";
+import * as dotenv from 'dotenv';
 
 dotenv.config({
-  path: path.resolve(__dirname, "../.env"),
+  path: path.resolve(__dirname, '../.env'),
   // override to get USER to work
   // otherwise the logged in system user will be used
   override: true,
 });
 
-import { FtpSource, FtpAuthCredentials } from "../src/main";
+import { FtpSource, FtpAuthCredentials } from '../src/main';
 
 class Test {
   public source: FtpSource;
@@ -23,11 +23,8 @@ class Test {
     return await this.source.validateAuthentication();
   }
 
-  async fetchData() {
-    const task = {};
-    const data = await this.source.fetchData(task as any);
-
-    console.log(data);
+  async runTask(task: any) {
+    return await this.source.runTask(task);
   }
 }
 
@@ -46,7 +43,35 @@ export async function test() {
 
   // assert.equal(await test.validateAuthentication(), true);
 
-  await test.fetchData();
+  // // run a task to get a list of directories
+  // const taskOutputGetDirectoryNames = await test.runTask({
+  //   type: 'getDirectoryNames',
+  //   payload: {
+  //     path: '/',
+  //   },
+  // });
+
+  // console.log(taskOutputGetDirectoryNames);
+
+  // // run a task to get a list of files
+  const taskOutputGetFileNames = await test.runTask({
+    type: 'getFileNames',
+    payload: {
+      path: '/dir1',
+    },
+  });
+
+  console.log(taskOutputGetFileNames);
+
+  // run a task to download a file
+  // const taskOutputDownloadFile = await test.runTask({
+  //   type: 'downloadFile',
+  //   payload: {
+  //     path: '/dir1/file1.txt',
+  //   },
+  // });
+
+  // console.log(taskOutputDownloadFile);
 
   await test.source.shutdown();
 }

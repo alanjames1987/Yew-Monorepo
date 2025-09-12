@@ -9,20 +9,38 @@ export abstract class BaseTask {
   }
 }
 
-export abstract class BaseAuthCredentials {
-  [key: string]: string | number;
+// the contents of this class should be directly usable by the task runner
+// to insert the data into the search index
+export class BaseTaskOutput {
+  name: string;
+  content: string;
+  // TODO: add more fields
+  // like the date the record / file was created
+
+  constructor(config?: BaseTaskOutput) {
+    this.name = config?.name || '';
+    this.content = config?.content || '';
+  }
 }
 
-export abstract class BaseTaskOutput {
-  output: any[];         // processed documents, messages, etc.
-  nextTasks?: BaseTask[]; // optional: follow-up tasks like subdirectories or files
-  metadata?: object;      // optional: diagnostics, timing, file stats, etc.
+export abstract class BaseTaskResult {
+  // processed documents, messages, etc.
+  output: any[];
+
+  // optional: follow-up tasks like subdirectories or files
+  tasks?: BaseTask[];
+
+  // TODO: possibly add other fields
+  // like metadata, timing, file stats, etc.
 
   constructor() {
     this.output = [];
-    this.nextTasks = [];
-    this.metadata = {};
+    this.tasks = [];
   }
+}
+
+export abstract class BaseAuthCredentials {
+  [key: string]: string | number;
 }
 
 export abstract class BaseSource {
@@ -44,12 +62,7 @@ export abstract class BaseSource {
    * Run a task against the source.
    * This can return raw payloads, pages, or queued items.
    */
-  abstract runTask(task: BaseTask): Promise<any>;
-
-  /**
-   * Determine the next task, if the source is paginated or incremental.
-   */
-  abstract getNextTask(currentTask: BaseTask | null): Promise<BaseTask | null>;
+  abstract runTask(task: BaseTask): Promise<BaseTaskResult>;
 
   /** Optional: clean-up logic or disconnect */
   async shutdown(): Promise<void> {
