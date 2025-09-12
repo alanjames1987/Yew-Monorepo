@@ -37,7 +37,7 @@ export class FtpSource extends BaseSource {
     this.client = new Client();
   }
 
-  async initialize(): Promise<void> {
+  public async initialize(): Promise<void> {
     await this.client.access({
       host: this.getCredential("host") as string,
       port: Number(this.getCredential("port") || "21") as number,
@@ -47,7 +47,7 @@ export class FtpSource extends BaseSource {
     });
   }
 
-  async validateAuthentication(): Promise<boolean> {
+  public async validateAuthentication(): Promise<boolean> {
     try {
       await this.initialize();
       this.client.close();
@@ -60,25 +60,32 @@ export class FtpSource extends BaseSource {
     }
   }
 
-  async fetchData(task: FtpTask): Promise<any> {
-    console.log(task);
+  public async fetchData(task: FtpTask): Promise<any> {
+    if (this.client.closed) {
+      await this.initialize();
+    }
+
     // TODO: implement fetchData
+    const dirs = await this.client.list("/");
+    console.log(dirs);
     return null;
   }
 
-  async processData(data: any): Promise<any[]> {
+  public async processData(data: any): Promise<any[]> {
     console.log(data);
     // TODO: implement processData
     return [];
   }
 
-  async getNextTask(currentTask: FtpTask | null): Promise<FtpTask | null> {
+  public async getNextTask(
+    currentTask: FtpTask | null,
+  ): Promise<FtpTask | null> {
     console.log(currentTask);
     // TODO: implement getNextTask
     return null;
   }
 
-  async shutdown(): Promise<void> {
+  public async shutdown(): Promise<void> {
     this.client.close();
   }
 }

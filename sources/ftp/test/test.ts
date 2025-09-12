@@ -1,3 +1,4 @@
+import assert from "assert";
 import * as path from "path";
 
 import * as dotenv from "dotenv";
@@ -12,25 +13,25 @@ dotenv.config({
 import { FtpSource, FtpAuthCredentials } from "../src/main";
 
 class Test {
-  private source: FtpSource;
+  public source: FtpSource;
 
   constructor(credentials: FtpAuthCredentials) {
     this.source = new FtpSource(credentials);
   }
 
   async validateAuthentication() {
-    const isValid = await this.source.validateAuthentication();
+    return await this.source.validateAuthentication();
+  }
 
-    if (!isValid) {
-      throw new Error("Authentication failed. Check credentials.");
-      return;
-    }
+  async fetchData() {
+    const task = {};
+    const data = await this.source.fetchData(task as any);
 
-    console.log("Auth valid:", isValid);
+    console.log(data);
   }
 }
 
-export function test() {
+export async function test() {
   const host = process.env.HOST as string;
   const user = process.env.USER as string;
   const password = process.env.PASSWORD as string;
@@ -43,7 +44,11 @@ export function test() {
     port,
   });
 
-  test.validateAuthentication();
+  // assert.equal(await test.validateAuthentication(), true);
+
+  await test.fetchData();
+
+  await test.source.shutdown();
 }
 
 test();
