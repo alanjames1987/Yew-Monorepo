@@ -14,10 +14,10 @@ export abstract class BaseAuthCredentials {
 }
 
 export abstract class BaseSource {
-  protected credentials: BaseAuthCredentials;
+  private credentials: any;
 
-  constructor(credentials: BaseAuthCredentials) {
-    this.credentials = credentials;
+  constructor(credentials: any) {
+    this.credentials = {};
   }
 
   /** Validate the provided credentials */
