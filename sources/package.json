@@ -1,0 +1,11 @@
+{
+  "name": "sources",
+  "version": "1.0.0",
+  "author": "Alan James",
+  "scripts": {
+    "format": "prettier --write \"**/*.{ts,js,json,md}\""
+  },
+  "devDependencies": {
+    "prettier": "3.0.0"
+  }
+}

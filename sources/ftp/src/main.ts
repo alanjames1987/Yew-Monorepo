@@ -1,9 +1,11 @@
 import { Client } from "basic-ftp";
 
-import { BaseSource, BaseAuthCredentials, BaseTask } from "../../_base/main";
+import { BaseSource, BaseAuthCredentials, BaseTask, BaseTaskOutput } from "../../_base/main";
+
+export type FtpTaskType = "readDirectory" | "processFile" | "downloadFile";
 
 export class FtpTask extends BaseTask {
-  constructor(type: string, payload: any) {
+  constructor(type: FtpTaskType, payload: any) {
     super({
       type,
       payload,
@@ -29,6 +31,18 @@ export class FtpAuthCredentials extends BaseAuthCredentials {
   }
 }
 
+export class FtpTaskOutput extends BaseTaskOutput {
+  // TODO: determine the structure of output
+  output: any[];
+  nextTasks?: FtpTask[];
+
+  constructor() {
+    super();
+    this.output = [];
+    this.nextTasks = [];
+  }
+}
+
 export class FtpSource extends BaseSource {
   private client: Client;
 
@@ -50,7 +64,7 @@ export class FtpSource extends BaseSource {
   public async validateAuthentication(): Promise<boolean> {
     try {
       await this.initialize();
-      this.client.close();
+      await this.shutdown();
 
       // TODO: add logging
       return true;
@@ -60,14 +74,31 @@ export class FtpSource extends BaseSource {
     }
   }
 
-  public async fetchData(task: FtpTask): Promise<any> {
+  // NOTE: run a task
+  // based on the type of task being run return different data
+  // also return a set of other tasks to run
+  // with FTP this would be the contents of a file
+  // a list of files to get contents of
+  // or a list of directories to get files from
+  public async runTask(task: FtpTask): Promise<any> {
     if (this.client.closed) {
       await this.initialize();
     }
 
-    // TODO: implement fetchData
+    // determine what type of task to run
+    // if (task.type === 'readDirectory') {
+    //   return this.processDir(task);
+    // }
+
+    // if (task.type === 'processFile') {
+    //   return this.processFile(task);
+    // }
+
+    // if (task.type === 'downloadFile') {
+    //   return this.downloadFile(task);
+    // }
+
     const dirs = await this.client.list("/");
-    console.log(dirs);
     return null;
   }
 

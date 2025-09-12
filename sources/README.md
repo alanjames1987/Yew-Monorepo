@@ -6,10 +6,9 @@ The source provider should then have specific methods defined it exposes to inte
 
 The goal is to allow source providers to be independent of the ETL, API, and UI layers. Source provides should be able to written by anyone without the need to know how core layers work.
 
-
 # Base Source Integration Framework
 
-This package defines the **abstract base classes** that all *Source Providers* (integrations) should extend in order to be compatible with the system's ETL, API, and UI layers. It is heavily inspired by the modular architecture of **Home Assistant components**, designed for extensibility, modularity, and separation of concerns.
+This package defines the **abstract base classes** that all _Source Providers_ (integrations) should extend in order to be compatible with the system's ETL, API, and UI layers. It is heavily inspired by the modular architecture of **Home Assistant components**, designed for extensibility, modularity, and separation of concerns.
 
 ---
 
@@ -19,16 +18,16 @@ The goal of this system is to allow developers to build integrations — called 
 
 These Source Providers:
 
-* Are self-contained modules
-* Can be configured via the UI
-* Do not need to know how the core ETL or API layers work
-* Implement a shared set of methods so they can be invoked and executed in a uniform way
+- Are self-contained modules
+- Can be configured via the UI
+- Do not need to know how the core ETL or API layers work
+- Implement a shared set of methods so they can be invoked and executed in a uniform way
 
 This enables:
 
-* Easy integration of new data sources
-* Clean separation of responsibilities
-* 3rd-party or community-built modules
+- Easy integration of new data sources
+- Clean separation of responsibilities
+- 3rd-party or community-built modules
 
 ---
 
@@ -44,10 +43,10 @@ export abstract class BaseAuthCredentials {
 
 Represents the key-value store for credentials such as:
 
-* API keys
-* Tokens
-* Usernames/passwords
-* Hostnames or ports
+- API keys
+- Tokens
+- Usernames/passwords
+- Hostnames or ports
 
 Each Source defines which credentials are required.
 
@@ -60,14 +59,14 @@ export abstract class BaseTask {
   type: string;
   payload: any;
 
-  constructor(type: string, payload: any)
+  constructor(type: string, payload: any);
 }
 ```
 
 Encapsulates one unit of work for a source (e.g., "list files", "download email"). Each task includes:
 
-* `type`: The task type
-* `payload`: Parameters for the task
+- `type`: The task type
+- `payload`: Parameters for the task
 
 Used to support incremental, recursive, or paginated syncing.
 
@@ -77,15 +76,13 @@ Used to support incremental, recursive, or paginated syncing.
 
 ```ts
 export abstract class BaseSource {
-  constructor(credentials: BaseAuthCredentials)
+  constructor(credentials: BaseAuthCredentials);
 
   abstract validateAuthentication(): Promise<boolean>;
 
   async initialize(): Promise<void>;
 
-  abstract fetchData(task: BaseTask): Promise<any>;
-
-  abstract processData(data: any): Promise<any[]>;
+  abstract runTask(task: BaseTask): Promise<any>;
 
   abstract getNextTask(currentTask: BaseTask | null): Promise<BaseTask | null>;
 
@@ -107,9 +104,9 @@ Optional method to run any setup logic before tasks are fetched.
 
 Examples:
 
-* Establish a database or FTP connection
-* Bootstrap cache
-* Load configuration
+- Establish a database or FTP connection
+- Bootstrap cache
+- Load configuration
 
 ---
 
@@ -119,35 +116,21 @@ Verifies the provided credentials work with the upstream service. Called when se
 
 Examples:
 
-* Ping the server
-* Make a test API call
-* Try logging in
+- Ping the server
+- Make a test API call
+- Try logging in
 
 ---
 
-### 📥 `fetchData(task: BaseTask): Promise<any>`
+### 📥 `runTask(task: BaseTask): Promise<any>`
 
-Fetches raw data from the source based on the task.
-
-Examples:
-
-* List directory contents
-* Pull emails or messages
-* Retrieve documents or files
-
----
-
-### 🔄 `processData(data: any): Promise<any[]>`
-
-Converts raw data into structured documents ready for indexing or storage.
+Runs a task against the source. This task can be a directory listing, file download, email fetching, or other task.
 
 Examples:
 
-* Extract text from a file
-* Normalize metadata
-* Parse email/message bodies
-
-Returns a list of records or entities that can be indexed.
+- List directory contents
+- Pull emails or messages
+- Retrieve documents or files
 
 ---
 
@@ -155,9 +138,9 @@ Returns a list of records or entities that can be indexed.
 
 Generates the next task to run. Supports:
 
-* Pagination
-* Recursive data traversal
-* Queued sync steps
+- Pagination
+- Recursive data traversal
+- Queued sync steps
 
 Returns `null` when no more work remains.
 
@@ -173,25 +156,22 @@ Optional. Cleans up resources, closes connections, or performs teardown logic.
 
 ```ts
 export class FtpSource extends BaseSource {
-    async initialize(): Promise<void> {
-        // Optional: override if your source needs setup (e.g., establish connections)
-    }
+  async initialize(): Promise<void> {
+    // Optional: override if your source needs setup (e.g., establish connections)
+  }
 
-    async validateAuthentication(): Promise<boolean> {
-        // Test FTP connection
-    }
+  async validateAuthentication(): Promise<boolean> {
+    // Test FTP connection
+    // this is run during the initial setup and periodically during syncs
+  }
 
-    async fetchData(task: FtpTask): Promise<any> {
-        // Download or list files
-    }
+  async runTask(task: FtpTask): Promise<any> {
+    // Download or list files
+  }
 
-    async processData(data: any): Promise<any[]> {
-        // Convert files to documents
-    }
-
-    async getNextTask(currentTask: FtpTask | null): Promise<FtpTask | null> {
-        // Return next directory or file to process
-    }
+  async getNextTask(currentTask: FtpTask | null): Promise<FtpTask | null> {
+    // Return next task to run
+  }
 }
 ```
 
@@ -199,8 +179,8 @@ export class FtpSource extends BaseSource {
 
 ## 🚀 Use Cases in the System
 
-* **ETL Layer**: Calls `fetchData()` and `processData()` for indexing
-* **API Layer**: May trigger syncs using `getNextTask()`
-* **UI Layer**: Uses `validateAuthentication()` to validate user inputs
+- **ETL Layer**: Calls `runTask()` and `processData()` for indexing
+- **API Layer**: May trigger syncs using `getNextTask()`
+- **UI Layer**: Uses `validateAuthentication()` to validate user inputs
 
 ---

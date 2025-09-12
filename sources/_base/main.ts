@@ -13,6 +13,18 @@ export abstract class BaseAuthCredentials {
   [key: string]: string | number;
 }
 
+export abstract class BaseTaskOutput {
+  output: any[];         // processed documents, messages, etc.
+  nextTasks?: BaseTask[]; // optional: follow-up tasks like subdirectories or files
+  metadata?: object;      // optional: diagnostics, timing, file stats, etc.
+
+  constructor() {
+    this.output = [];
+    this.nextTasks = [];
+    this.metadata = {};
+  }
+}
+
 export abstract class BaseSource {
   private credentials: any;
 
@@ -29,16 +41,10 @@ export abstract class BaseSource {
   }
 
   /**
-   * Fetch raw data from the source.
+   * Run a task against the source.
    * This can return raw payloads, pages, or queued items.
    */
-  abstract fetchData(task: BaseTask): Promise<any>;
-
-  /**
-   * Process raw data into a common schema for indexing (e.g. for Elasticsearch).
-   * Could return documents, messages, files, etc.
-   */
-  abstract processData(data: any): Promise<any[]>;
+  abstract runTask(task: BaseTask): Promise<any>;
 
   /**
    * Determine the next task, if the source is paginated or incremental.
