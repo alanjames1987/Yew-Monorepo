@@ -17,7 +17,7 @@ export abstract class BaseSource {
   private credentials: any;
 
   constructor(credentials: any) {
-    this.credentials = {};
+    this.credentials = credentials;
   }
 
   /** Validate the provided credentials */
