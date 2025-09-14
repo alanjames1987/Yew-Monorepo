@@ -49,7 +49,7 @@ export abstract class BaseAuthCredentials {
   [key: string]: string | number;
 }
 
-export abstract class BaseSource {
+export abstract class BaseIntegration {
   private credentials: any;
 
   constructor(credentials: any) {
@@ -59,13 +59,13 @@ export abstract class BaseSource {
   /** Validate the provided credentials */
   abstract validateAuthentication(): Promise<boolean>;
 
-  /** Called once when source is first configured */
+  /** Called once when integration is first configured */
   async initialize(): Promise<void> {
-    // Optional: override if your source needs setup (e.g., establish connections)
+    // Optional: override if your integration needs setup (e.g., establish connections)
   }
 
   /**
-   * Run a task against the source.
+   * Run a task against the integration.
    * This can return raw payloads, pages, or queued items.
    */
   abstract runTask(task: BaseTask): Promise<BaseTaskResult>;

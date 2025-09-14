@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 
-import { FtpSource, FtpAuthCredentials, FtpTask } from '../src/main';
+import { FtpIntegration, FtpAuthCredentials, FtpTask } from '../src/main';
 
 dotenv.config({
   path: path.resolve(__dirname, '../.env'),
@@ -11,7 +11,7 @@ dotenv.config({
 });
 
 describe('FTP Integration', () => {
-  let source: FtpSource;
+  let integration: FtpIntegration;
 
   beforeAll(async () => {
     const credentials: FtpAuthCredentials = {
@@ -21,17 +21,17 @@ describe('FTP Integration', () => {
       port: parseInt(process.env.PORT || '21', 10),
     };
 
-    source = new FtpSource(credentials);
+    integration = new FtpIntegration(credentials);
 
-    await source.initialize();
+    await integration.initialize();
   });
 
   afterAll(async () => {
-    await source.shutdown();
+    await integration.shutdown();
   });
 
   it('should validate FTP authentication', async () => {
-    const isValid = await source.validateAuthentication();
+    const isValid = await integration.validateAuthentication();
     expect(isValid).toBe(true);
   });
 
@@ -40,7 +40,7 @@ describe('FTP Integration', () => {
       path: '/',
     });
 
-    const result = await source.runTask(task);
+    const result = await integration.runTask(task);
 
     expect(result).toEqual({
       output: [],
@@ -78,7 +78,7 @@ describe('FTP Integration', () => {
       path: '/file1.txt',
     });
 
-    const result = await source.runTask(task);
+    const result = await integration.runTask(task);
 
     expect(result).toEqual({
       output: [
@@ -97,7 +97,7 @@ describe('FTP Integration', () => {
       path: '/404.txt',
     });
 
-    const result = await source.runTask(task);
+    const result = await integration.runTask(task);
 
     expect(result).toEqual({
       output: [

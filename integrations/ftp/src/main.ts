@@ -7,7 +7,7 @@ import { Client, FileInfo } from 'basic-ftp';
 
 // Internal libraries
 import {
-  BaseSource,
+  BaseIntegration,
   BaseAuthCredentials,
   BaseTask,
   BaseTaskOutput,
@@ -70,7 +70,7 @@ export class FtpAuthCredentials extends BaseAuthCredentials {
   }
 }
 
-export class FtpSource extends BaseSource {
+export class FtpIntegration extends BaseIntegration {
   private client: Client;
 
   constructor(credentials: FtpAuthCredentials) {

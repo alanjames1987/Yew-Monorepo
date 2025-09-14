@@ -10,21 +10,21 @@ dotenv.config({
   override: true,
 });
 
-import { FtpSource, FtpAuthCredentials } from '../src/main';
+import { FtpIntegration, FtpAuthCredentials } from '../src/main';
 
 class Test {
-  public source: FtpSource;
+  public integration: FtpIntegration;
 
   constructor(credentials: FtpAuthCredentials) {
-    this.source = new FtpSource(credentials);
+    this.integration = new FtpIntegration(credentials);
   }
 
   async validateAuthentication() {
-    return await this.source.validateAuthentication();
+    return await this.integration.validateAuthentication();
   }
 
   async runTask(task: any) {
-    return await this.source.runTask(task);
+    return await this.integration.runTask(task);
   }
 }
 
@@ -73,7 +73,7 @@ export async function test() {
 
   // console.log(taskOutputDownloadFile);
 
-  await test.source.shutdown();
+  await test.integration.shutdown();
 }
 
 test();
