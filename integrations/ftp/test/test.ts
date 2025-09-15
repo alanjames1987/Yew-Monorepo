@@ -1,7 +1,12 @@
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 
-import { FtpIntegration, FtpAuthCredentials, FtpTask } from '../src/main';
+import {
+  FtpIntegration,
+  FtpAuthCredentials,
+  FtpTask,
+  FtpTaskPayload,
+} from '../src/main';
 
 dotenv.config({
   path: path.resolve(__dirname, '../.env'),
@@ -36,9 +41,11 @@ describe('FTP Integration', () => {
   });
 
   it('should return a list of directory and file paths in a directory', async () => {
-    const task = new FtpTask('getDirectoryList', {
+    const payload = new FtpTaskPayload({
       path: '/',
     });
+
+    const task = new FtpTask('getDirectoryList', payload);
 
     const result = await integration.runTask(task);
 
@@ -74,9 +81,11 @@ describe('FTP Integration', () => {
   });
 
   it('should download a file from FTP server', async () => {
-    const task = new FtpTask('downloadFile', {
+    const payload = new FtpTaskPayload({
       path: '/file1.txt',
     });
+
+    const task = new FtpTask('downloadFile', payload);
 
     const result = await integration.runTask(task);
 
@@ -93,9 +102,11 @@ describe('FTP Integration', () => {
   });
 
   it('should have a 404 error when downloading a missing file from FTP server', async () => {
-    const task = new FtpTask('downloadFile', {
+    const payload = new FtpTaskPayload({
       path: '/404.txt',
     });
+
+    const task = new FtpTask('downloadFile', payload);
 
     const result = await integration.runTask(task);
 

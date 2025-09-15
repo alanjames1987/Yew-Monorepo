@@ -23,8 +23,14 @@ export type FtpTaskType = 'getDirectoryList' | 'downloadFile';
 export class FtpTaskPayload {
   path: string;
 
-  constructor(path: string) {
-    this.path = path;
+  constructor(config: FtpTaskPayload) {
+    this.path = '';
+
+    const { path } = config || {};
+
+    if (path) {
+      this.path = path;
+    }
   }
 }
 
@@ -71,15 +77,17 @@ export class FtpAuthCredentials extends BaseAuthCredentials {
 }
 
 export class FtpIntegration extends BaseIntegration {
-  private client: Client;
+  private client: Client | null;
 
   constructor(credentials: FtpAuthCredentials) {
     super(credentials);
-    this.client = new Client();
+    this.client = null;
   }
 
   // TODO: should this try catch?
   public async initialize(): Promise<void> {
+    this.client = new Client();
+
     await this.client.access({
       host: this.getCredential('host') as string,
       port: Number(this.getCredential('port') || '21') as number,
@@ -90,19 +98,13 @@ export class FtpIntegration extends BaseIntegration {
   }
 
   public async validateAuthentication(): Promise<boolean> {
-    if (this.client.closed) {
-      await this.initialize();
-    }
-
     try {
       // make a call to the FTP server to test the connection
-      await this.client.list('/');
+      await this.client!.list('/');
       return true;
     } catch (err) {
       // TODO: add logging
       return false;
-    } finally {
-      await this.shutdown();
     }
   }
 
@@ -112,10 +114,6 @@ export class FtpIntegration extends BaseIntegration {
   // a list of files to get contents of
   // or a list of directories to get files from
   public async runTask(task: FtpTask): Promise<any> {
-    if (this.client.closed) {
-      await this.initialize();
-    }
-
     const output: any[] = [];
     const tasks: FtpTask[] = [];
 
@@ -175,7 +173,14 @@ export class FtpIntegration extends BaseIntegration {
     directoryNames: string[];
     fileNames: string[];
   }> {
-    const items = await this.client.list(directory);
+    const items = await this.client!.list(directory);
+
+    if (!items) {
+      return {
+        directoryNames: [],
+        fileNames: [],
+      };
+    }
 
     const directoryNames = items
       .filter((item) => {
@@ -212,7 +217,12 @@ export class FtpIntegration extends BaseIntegration {
     const fileName = path.basename(filePath);
 
     // check if the file still exists on the FTP server
-    const files: FileInfo[] = await this.client.list(directory);
+    const files: FileInfo[] | undefined = await this.client!.list(directory);
+
+    if (!files) {
+      return null;
+    }
+
     const file = files.find((f) => f.name === fileName);
 
     if (!file) {
@@ -251,13 +261,16 @@ export class FtpIntegration extends BaseIntegration {
     // the client passes the file chunks to the stream
     // which pushes them into the Buffer array
     // in the end the Buffer array is the file
-    await this.client.downloadTo(stream, path.join(directory, fileName));
+    await this.client!.downloadTo(stream, path.join(directory, fileName));
 
     // combine all the chunks into one complete Buffer
     return Buffer.concat(chunks);
   }
 
   public async shutdown(): Promise<void> {
+    if (!this.client || this.client.closed) {
+      return;
+    }
     this.client.close();
   }
 }
