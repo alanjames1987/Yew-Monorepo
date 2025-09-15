@@ -136,6 +136,7 @@ export class FtpIntegration extends BaseIntegration {
 
       // create a task for each file
       for (const path of paths.fileNames) {
+        // TODO: consider adding createdAt and other dates
         tasks.push(
           new FtpTask('downloadFile', {
             path,
@@ -161,6 +162,7 @@ export class FtpIntegration extends BaseIntegration {
         });
       }
     }
+        // TODO: consider adding createdAt and other dates
 
     return new FtpTaskResult({
       output,

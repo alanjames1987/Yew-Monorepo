@@ -81,9 +81,9 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   public async initialize(): Promise<void> {
-const accessToken = this.getCredential('accessToken') as string;
+    const accessToken = this.getCredential('accessToken') as string;
 
-    if(!accessToken) {
+    if (!accessToken) {
       // TODO: add logging
       return;
     }
@@ -116,7 +116,6 @@ const accessToken = this.getCredential('accessToken') as string;
     if (task.type === 'getEmailList') {
       const { pageToken } = task.payload;
 
-      // Construct query object similar to old code
       const query: any = {
         userId: 'me',
         maxResults: 50,
@@ -172,6 +171,7 @@ const accessToken = this.getCredential('accessToken') as string;
 
         const size = response.data.sizeEstimate || 0;
 
+        // TODO: consider adding createdAt and other dates
         output.push({
           code: 200,
           id: emailId,
