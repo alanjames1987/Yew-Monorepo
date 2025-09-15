@@ -1,0 +1,9 @@
+node_modules
+
+.env
+
+credentials.json
+credentials-fetched.json
+
+client_secret_*.json
+token.json
