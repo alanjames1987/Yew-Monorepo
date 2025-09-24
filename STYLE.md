@@ -33,6 +33,11 @@ All APIs response objects must extend the same base response object
     These objects contain a requestId, query, and processing time
     API performance will be monitored for these properties
 
+APIs should never populate foreign keys
+    This can lead to unoptimized queries and bad security issues
+
+All code should run locally since one of our deployment targets is a Raspberry Pi 4 and upward
+
 Do not use third party services that are not self hosted
     If you want to monitor our services use self hosted monitoring tools
     If you want to use a database make sure it is self hosted

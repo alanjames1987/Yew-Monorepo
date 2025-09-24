@@ -2,9 +2,9 @@ We should never add commit hooks to our system
 
 Developers should be able to commit, push, etc. without any issues and whenever they feel like it
 
-GitHub Actions should be used to run tests and linting
+CI/CD workflows should be used to run tests and linting
 
-If the code does not pass tests and linting, the commit will not be accepted
+If the code does not pass tests and linting, the commit will not be able to be merged
 
 That is the point where we block the code merge, we will not block developers before they have committed their code
 
