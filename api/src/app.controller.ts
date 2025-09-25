@@ -1,17 +1,16 @@
-import { Controller, Get, Injectable } from '@nestjs/common';
-
-import { InjectConnection } from '@nestjs/mongoose';
-
-import { Connection } from 'mongoose';
+import { createRequire } from 'module';
+import * as path from 'path';
 
 import * as argon2 from 'argon2';
 
-// DTOs
+import { Controller, Get, Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
 
+// DTOs
 import { BaseOneResponseDTO } from './dto/responses';
 
 // secrets
-
 import {
   MONGODB_CONNECTION_URL,
   RABBITMQ_CONNECTION_URL,
@@ -92,9 +91,11 @@ export class IntegrationCheckController {
 
   @Get()
   async integrationcheck(): Promise<any> {
-    return {
-      test: 'test',
-    };
+      const integrationPath = path.join(__dirname, '../../integrations/hello-world');
+      const requireFromIntegration = createRequire(integrationPath);
+      const integration = requireFromIntegration('./dist/main.js');
+      const result = integration.IntegrationClass;
+      console.log(result);
   }
 }
 

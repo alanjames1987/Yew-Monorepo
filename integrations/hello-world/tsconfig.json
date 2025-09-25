@@ -1,11 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
+  "@integrations/base": ["integrations/_base/src"],
   "compilerOptions": {
-    // Output & Structure
-    "outDir": "./dist",
-    "baseUrl": "src",
+    "rootDir": "src",          // tells tsc "src is the root of source files"
+    "outDir": "dist",          // emit everything flat into dist
+    "baseUrl": "./src",        // module resolution from src
     "types": ["node", "jest"]
   },
-  "include": ["src/**/*", "test/**/*", "**/*.d.ts"],
+  "include": ["src/**/*", "**/*.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

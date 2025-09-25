@@ -1,7 +1,6 @@
 // Node libraries
 import path from 'path';
 
-
 // Internal libraries
 import {
   BaseIntegration,
@@ -9,7 +8,7 @@ import {
   BaseTask,
   BaseTaskOutput,
   BaseTaskResult,
-} from '../../_base/main';
+} from 'base';
 
 export type HelloWorldTaskType = 'helloworld' | 'goodbye';
 
@@ -63,8 +62,7 @@ export class HelloWorldIntegration extends BaseIntegration {
   }
 
   // TODO: should this try catch?
-  public async initialize(): Promise<void> {
-  }
+  public async initialize(): Promise<void> {}
 
   public async validateAuthentication(): Promise<boolean> {
     return true;
@@ -86,10 +84,11 @@ export class HelloWorldIntegration extends BaseIntegration {
       );
     }
 
-return new HelloWorldTaskResult({
+    return new HelloWorldTaskResult({
       output,
       tasks,
     });
   }
-
 }
+
+export const IntegrationClass = HelloWorldIntegration;

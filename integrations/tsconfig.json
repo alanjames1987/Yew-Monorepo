@@ -1,3 +1,4 @@
 {
   "extends": "../tsconfig.base.json",
+  "@integrations/base": ["integrations/_base/src"],
 }

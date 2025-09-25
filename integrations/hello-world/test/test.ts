@@ -12,5 +12,4 @@ describe('Hello World Integration', () => {
   it('should pass', async () => {
     expect(true).toBe(true);
   });
-
 });
