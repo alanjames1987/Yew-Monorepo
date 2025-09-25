@@ -1,6 +1,13 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
+    // Output & Structure
+    "outDir": "./dist",
+    "baseUrl": "./",
+
+    // Type Safety
+    // "noUnusedLocals": true,
+    // "noUnusedParameters": true,
     "strictNullChecks": false,
     "noImplicitAny": false,
     "strictBindCallApply": false

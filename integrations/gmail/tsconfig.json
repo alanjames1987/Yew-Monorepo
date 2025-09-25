@@ -1,6 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // Output & Structure
+    "outDir": "./dist",
+    "baseUrl": "src",
     "types": ["node", "jest"]
   },
   "include": ["src/**/*", "test/**/*", "**/*.d.ts"],

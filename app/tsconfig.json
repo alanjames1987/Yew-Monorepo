@@ -1,7 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
-
   "compilerOptions": {
+    // Output & Structure
+    "outDir": "./dist",
+    "baseUrl": "./",
+
     // Override for browser/React/Next.js support
     "target": "ES2022",
     "lib": ["dom", "dom.iterable", "esnext"],

@@ -74,16 +74,26 @@ export class SecretCheckController {
 @Injectable()
 @Controller('databasecheck')
 export class DatabaseCheckController {
-  constructor(
-    @InjectConnection() private mongoDBConnection: Connection,
-  ) {
-  }
+  constructor(@InjectConnection() private mongoDBConnection: Connection) {}
 
   @Get()
   async databasecheck(): Promise<any> {
     return {
       mongoDBConnectionReadyState: this.mongoDBConnection.readyState,
       mongoDBConnectionName: this.mongoDBConnection.name,
+    };
+  }
+}
+
+@Injectable()
+@Controller('integrationcheck')
+export class IntegrationCheckController {
+  constructor() {}
+
+  @Get()
+  async integrationcheck(): Promise<any> {
+    return {
+      test: 'test',
     };
   }
 }

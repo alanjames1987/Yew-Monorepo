@@ -1,7 +1,10 @@
 {
   "extends": "astro/tsconfigs/base",
   "compilerOptions": {
+    // Output & Structure
+    "outDir": "./dist",
     "baseUrl": "src",
+
     "strictNullChecks": true,
     "types": ["astro/client"],
     "paths": {

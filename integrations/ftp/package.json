@@ -5,6 +5,7 @@
   "author": "Alan James",
   "scripts": {
     "build": "tsc",
+    "build:watch": "tsc --watch",
     "format": "prettier --write \"**/*.{ts,js,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,js,json,md}\"",
     "test": "jest"

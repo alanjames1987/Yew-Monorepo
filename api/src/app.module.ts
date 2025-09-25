@@ -12,6 +12,7 @@ import {
   HealthCheckController,
   SecretCheckController,
   DatabaseCheckController,
+  IntegrationCheckController,
   RootController,
 } from './app.controller';
 
@@ -23,11 +24,11 @@ import { AgentModule } from './v1/agent/agent.module';
 import { ConversationModule } from './v1/conversation/conversation.module';
 import { ConversationMessageModule } from './v1/conversation-message/conversation-message.module';
 import { SessionModule } from './v1/session/session.module';
-import { UserIntegrationGmailModule } from './v1/user-integration-gmail/user-integration-gmail.module';
+// import { UserIntegrationGmailModule } from './v1/user-integration-gmail/user-integration-gmail.module';
 // import { UserIntegrationGmailContentModule } from './v1/user-integration-gmail-content/user-integration-gmail-content.module';
-import { UserIntegrationGoogleCalendarModule } from './v1/user-integration-google-calendar/user-integration-google-calendar.module';
-import { UserIntegrationRsyncModule } from './v1/user-integration-rsync/user-integration-rsync.module';
-import { UserIntegrationSFTPModule } from './v1/user-integration-sftp/user-integration-sftp.module';
+// import { UserIntegrationGoogleCalendarModule } from './v1/user-integration-google-calendar/user-integration-google-calendar.module';
+// import { UserIntegrationRsyncModule } from './v1/user-integration-rsync/user-integration-rsync.module';
+// import { UserIntegrationSFTPModule } from './v1/user-integration-sftp/user-integration-sftp.module';
 import { UserModule } from './v1/user/user.module';
 import { UserWorkspaceModule } from './v1/user-workspace/user-workspace.module';
 import { WorkspaceModule } from './v1/workspace/workspace.module';
@@ -85,15 +86,21 @@ export async function mongoClose(): Promise<any> {
     ConversationModule,
     ConversationMessageModule,
     SessionModule,
-    UserIntegrationGmailModule,
+    // UserIntegrationGmailModule,
     // UserIntegrationGmailContentModule,
-    UserIntegrationGoogleCalendarModule,
-    UserIntegrationRsyncModule,
-    UserIntegrationSFTPModule,
+    // UserIntegrationGoogleCalendarModule,
+    // UserIntegrationRsyncModule,
+    // UserIntegrationSFTPModule,
     UserModule,
     UserWorkspaceModule,
     WorkspaceModule,
   ],
-  controllers: [HealthCheckController, SecretCheckController, DatabaseCheckController, RootController],
+  controllers: [
+    HealthCheckController,
+    SecretCheckController,
+    DatabaseCheckController,
+    IntegrationCheckController,
+    RootController,
+  ],
 })
 export class AppModule {}

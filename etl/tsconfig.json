@@ -1,6 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
+    "outDir": "./dist",
+    "baseUrl": "src",
+
+    // Type Safety
     "strictNullChecks": false,
     "noImplicitAny": false,
     "strictBindCallApply": false
