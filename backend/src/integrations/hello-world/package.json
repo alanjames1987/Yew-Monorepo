@@ -1,0 +1,14 @@
+{
+    "name": "hello-world",
+    "version": "1.0.0",
+    "description": "Basic Hello World integration for testing purposes.",
+    "author": "Alan James",
+    "main": "main.ts",
+    "types": "main.ts",
+    "exports": {
+        ".": "./main.ts"
+    },
+    "dependencies": {
+        "hello-world-npm": "1.1.1"
+    }
+}
