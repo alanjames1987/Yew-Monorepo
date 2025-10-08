@@ -8,9 +8,14 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 // integrations
 
-import { main as helloWorldIntegration } from './integrations/hello-world/main';
+import { main as helloWorldIntegration } from './integration/hello-world/main';
 
-console.log(helloWorldIntegration());
+async function main() {
+  const test = await helloWorldIntegration();
+  console.log(test);
+}
+
+main();
 
 // modules
 
@@ -23,6 +28,8 @@ import {
 } from './app.controller';
 
 import { AuthorizationModule } from './auth/authorization.module';
+
+import { IntegrationModule } from './v1/integration/integration.module';
 
 import { TestingModule } from './v1/testing/testing.module';
 
@@ -85,6 +92,8 @@ export async function mongoClose(): Promise<any> {
     }),
 
     AuthorizationModule,
+
+    IntegrationModule,
 
     TestingModule,
 

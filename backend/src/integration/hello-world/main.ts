@@ -1,3 +1,5 @@
+import { helloWorld } from 'hello-world-npm';
+
 // Internal libraries
 import {
   BaseIntegration,
@@ -89,7 +91,7 @@ export class Integration extends BaseIntegration {
 }
 
 export const main = async () => {
-  return '';
+  return helloWorld();
 };
 
 export const IntegrationClass = Integration;
