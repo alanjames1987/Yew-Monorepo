@@ -8,7 +8,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 // integrations
 
-import { helloWorldIntegration } from './integrations/hello-world/main';
+import { main as helloWorldIntegration } from './integrations/hello-world/main';
 
 console.log(helloWorldIntegration());
 
