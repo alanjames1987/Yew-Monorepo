@@ -25,6 +25,12 @@ export class BaseRequest {
     Object.assign(this, value);
   }
 
+  // this property is used to track each request uniquely for logging
+  public requestId: string;
+
+  // this property is used to track the time APIs take to run for logging
+  public start: Date;
+
   // this property is attached to the request by express-session
   public session: any;
 

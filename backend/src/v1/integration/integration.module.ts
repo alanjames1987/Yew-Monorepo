@@ -16,11 +16,7 @@ import { IntegrationService } from './integration.service';
   imports: [
     // forwardRef(() => AuthorizationModule),
   ],
-  controllers: [
-    IntegrationController,
-  ],
-  providers: [
-    IntegrationService,
-  ],
+  controllers: [IntegrationController],
+  providers: [IntegrationService],
 })
 export class IntegrationModule {}

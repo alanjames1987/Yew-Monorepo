@@ -1,4 +1,14 @@
+import {
+  Injectable,
+  NestInterceptor,
+  ExecutionContext,
+  CallHandler,
+} from '@nestjs/common';
+
 import { ApiProperty } from '@nestjs/swagger';
+
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 import { Schema, Types } from 'mongoose';
 
@@ -22,29 +32,38 @@ export class BaseResult {
   private updatedAt: Date;
 }
 
-// baseOne
+// base response
 
-export class BaseOneResponseDTO {
-  constructor(value: any) {
-    Object.assign(this, value);
-  }
+export class BaseResponseDTO {
+  @ApiProperty({
+    type: String,
+  })
+  private requestId: string;
+
+  @ApiProperty({
+    type: Number,
+  })
+  private duration: number;
+
+  @ApiProperty({
+    type: Number,
+  })
+  private timestamp: Date;
 
   @ApiProperty({
     type: String,
-    example: uuidv7(),
-  })
-  private requestId: string = uuidv7();
-
-  @ApiProperty({
-    type: Date,
-  })
-  private timestamp: Date = new Date();
-
-  @ApiProperty({
-    type: String,
-    example: 'action.resource',
+    example: 'resource.action',
   })
   public operation: string = '';
+}
+
+// baseOne
+
+export class BaseOneResponseDTO extends BaseResponseDTO {
+  constructor(value: any) {
+    super();
+    Object.assign(this, value);
+  }
 
   @ApiProperty({
     type: BaseResult,
@@ -76,25 +95,11 @@ export class BaseManyResponsePagination {
   items: number;
 }
 
-export class BaseManyResponseDTO {
+export class BaseManyResponseDTO extends BaseResponseDTO {
   constructor(value: any) {
+    super();
     Object.assign(this, value);
   }
-
-  @ApiProperty({
-    type: String,
-  })
-  private requestId: string = uuidv7();
-
-  @ApiProperty({
-    type: Number,
-  })
-  private timestamp: Date = new Date();
-
-  @ApiProperty({
-    type: String,
-  })
-  public operation: string = '';
 
   @ApiProperty({
     type: Object,
@@ -161,5 +166,30 @@ export class BaseUpdateOneResponseDTO extends BaseOneResponseDTO {
     if (value.result) {
       this.result = value.result;
     }
+  }
+}
+
+@Injectable()
+export class ResponseInterceptor implements NestInterceptor {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+    const request = context.switchToHttp().getRequest();
+    const requestId = request.requestId;
+    const start = request.start;
+
+    // TODO: possibly log when APIs responses don't have an operation or other data
+
+    // next.handle().pipe() makes the interceptor run before the response is sent
+    return next.handle().pipe(
+      map((data) => {
+        const duration = new Date().getTime() - start.getTime();
+
+        return {
+          ...data,
+          requestId,
+          duration,
+          timestamp: new Date(),
+        };
+      }),
+    );
   }
 }

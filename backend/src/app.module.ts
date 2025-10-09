@@ -33,18 +33,18 @@ import { IntegrationModule } from './v1/integration/integration.module';
 
 import { TestingModule } from './v1/testing/testing.module';
 
-import { AgentModule } from './v1/agent/agent.module';
-import { ConversationModule } from './v1/conversation/conversation.module';
-import { ConversationMessageModule } from './v1/conversation-message/conversation-message.module';
-import { SessionModule } from './v1/session/session.module';
-// import { UserIntegrationGmailModule } from './v1/user-integration-gmail/user-integration-gmail.module';
+// import { AgentModule } from './v1/agent/agent.module';
+// import { ConversationMessageModule } from './v1/conversation-message/conversation-message.module';
+// import { ConversationModule } from './v1/conversation/conversation.module';
+// import { SessionModule } from './v1/session/session.module';
 // import { UserIntegrationGmailContentModule } from './v1/user-integration-gmail-content/user-integration-gmail-content.module';
+// import { UserIntegrationGmailModule } from './v1/user-integration-gmail/user-integration-gmail.module';
 // import { UserIntegrationGoogleCalendarModule } from './v1/user-integration-google-calendar/user-integration-google-calendar.module';
 // import { UserIntegrationRsyncModule } from './v1/user-integration-rsync/user-integration-rsync.module';
 // import { UserIntegrationSFTPModule } from './v1/user-integration-sftp/user-integration-sftp.module';
-import { UserModule } from './v1/user/user.module';
-import { UserWorkspaceModule } from './v1/user-workspace/user-workspace.module';
-import { WorkspaceModule } from './v1/workspace/workspace.module';
+// import { UserModule } from './v1/user/user.module';
+// import { UserWorkspaceModule } from './v1/user-workspace/user-workspace.module';
+// import { WorkspaceModule } from './v1/workspace/workspace.module';
 
 // services
 
@@ -97,18 +97,18 @@ export async function mongoClose(): Promise<any> {
 
     TestingModule,
 
-    AgentModule,
-    ConversationModule,
-    ConversationMessageModule,
-    SessionModule,
-    // UserIntegrationGmailModule,
+    // AgentModule,
+    // ConversationMessageModule,
+    // ConversationModule,
+    // SessionModule,
     // UserIntegrationGmailContentModule,
+    // UserIntegrationGmailModule,
     // UserIntegrationGoogleCalendarModule,
     // UserIntegrationRsyncModule,
     // UserIntegrationSFTPModule,
-    UserModule,
-    UserWorkspaceModule,
-    WorkspaceModule,
+    // UserModule,
+    // UserWorkspaceModule,
+    // WorkspaceModule,
   ],
   controllers: [
     HealthCheckController,

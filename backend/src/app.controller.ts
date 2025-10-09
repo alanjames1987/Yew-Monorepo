@@ -91,11 +91,14 @@ export class IntegrationCheckController {
 
   @Get()
   async integrationcheck(): Promise<any> {
-      const integrationPath = path.join(__dirname, '../../integrations/hello-world');
-      const requireFromIntegration = createRequire(integrationPath);
-      const integration = requireFromIntegration('./dist/main.js');
-      const result = integration.IntegrationClass;
-      console.log(result);
+    const integrationPath = path.join(
+      __dirname,
+      '../../integrations/hello-world',
+    );
+    const requireFromIntegration = createRequire(integrationPath);
+    const integration = requireFromIntegration('./dist/main.js');
+    const result = integration.IntegrationClass;
+    console.log(result);
   }
 }
 

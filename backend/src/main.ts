@@ -4,6 +4,10 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
+import { uuidv7 } from 'uuidv7';
+
+import { Response, NextFunction } from 'express';
+
 import { NestFactory } from '@nestjs/core';
 
 import { ValidationPipe, VersioningType } from '@nestjs/common';
@@ -13,6 +17,10 @@ import { Transport } from '@nestjs/microservices';
 import { NestExpressApplication } from '@nestjs/platform-express';
 
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+
+import { BaseRequest } from './dto/requests';
+
+import { ResponseInterceptor } from './dto/responses';
 
 // configure mongoose error filters
 
@@ -92,6 +100,17 @@ async function bootstrap() {
   //   db: parseInt(process.env.REDIS_DB),
   //   password: process.env.REDIS_PASSWORD,
   // });
+
+  // attach a requestId and start for logging each request
+  // these are used by the ResponseInterceptor to add more data
+  // using app.use because it run the earliest in the lifecycle
+  app.use((req: BaseRequest, res: Response, next: NextFunction) => {
+    req.requestId = uuidv7();
+    req.start = new Date();
+    next();
+  });
+
+  app.useGlobalInterceptors(new ResponseInterceptor());
 
   app.use(
     expressSession({

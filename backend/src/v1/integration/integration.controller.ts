@@ -1,95 +1,142 @@
 import {
   Controller,
-  Delete,
   Get,
-  HttpCode,
-  HttpStatus,
-  // Inject,
   NotFoundException,
+  BadRequestException,
+  InternalServerErrorException,
   Param,
   Query,
   Req,
-  // Res,
-  // UseGuards,
+  Res,
 } from '@nestjs/common';
 
-import {
-  ApiOkResponse,
-  // ApiResponse,
-  ApiParam,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 
-// import { Response } from 'express';
-
-// system libs
-
-// import { AuthorizationGuard } from '../../auth/authorization.guard';
+import { Response } from 'express';
 
 import { BaseRequest } from '../../dto/requests';
 
-// config
+import {
+  IntegrationService,
+  IntegrationNotFoundError,
+  ManifestNotFoundError,
+  ManifestParseError,
+  IconNotFoundError,
+} from './integration.service';
 
-// services
+import { IntegrationReadManyQueryDTO } from './dto/request.dto';
 
-import { IntegrationService } from './integration.service';
-
-// DTOs
+import {
+  IntegrationReadManyResponseDTO,
+  IntegrationReadOneResponseDTO,
+} from './dto/response.dto';
 
 @ApiTags('Integration')
-// @UseGuards(AuthorizationGuard)
 @Controller({
   version: '1',
   path: 'integration',
 })
 export class IntegrationController {
-
   constructor(private readonly integrationService: IntegrationService) {}
 
   @Get()
-  @ApiQuery({ type: Object })
-  @ApiOkResponse({ type: Object })
+  @ApiQuery({ type: IntegrationReadManyQueryDTO })
+  @ApiOkResponse({ type: IntegrationReadManyResponseDTO })
   async readMany(
     @Req() req: BaseRequest,
-    @Query() query: any,
-  ): Promise<any> {
+    @Query() query: IntegrationReadManyQueryDTO,
+  ): Promise<IntegrationReadManyResponseDTO> {
     const { total, results } = await this.integrationService.readMany({
       user: req.user,
-      dto: query,
+      filter: {
+        q: query.q,
+      },
+      skip: query.skip,
+      limit: query.limit,
+      sortKey: query.sortKey,
+      sortValue: query.sortValue,
     });
 
-    // return new UserIntegrationGmailReadManyResponseDTO({
-    //   query: query,
-    //   total: total,
-    //   results: results,
-    // });
-
-    return {
+    return new IntegrationReadManyResponseDTO({
       query: query,
       total: total,
       results: results,
-    };
+    });
   }
 
-  // @Get(':id')
-  // @ApiParam({ name: 'id', type: String })
-  // @ApiOkResponse({ type: UserIntegrationGmailReadOneResponseDTO })
-  // async readOne(
-  //   @Req() req: BaseRequest,
-  //   @Param('id') _id: string,
-  // ): Promise<UserIntegrationGmailReadOneResponseDTO | any> {
-  //   const result = await this.userIntegrationGmailService.readOne({
-  //     user: req.user,
-  //     _id: _id,
-  //   });
+  @Get(':domain')
+  @ApiParam({
+    name: 'domain',
+    type: String,
+    description:
+      'Integration domain (snake_case identifier, e.g., "gmail", "google_drive")',
+    example: 'gmail',
+  })
+  @ApiOkResponse({ type: IntegrationReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('domain') domain: string,
+  ): Promise<IntegrationReadOneResponseDTO> {
+    try {
+      const result = await this.integrationService.readOne({
+        user: req.user,
+        domain: domain,
+      });
 
-  //   if (!result) {
-  //     throw new NotFoundException(`record with id ${_id} not found`);
-  //   }
+      return new IntegrationReadOneResponseDTO({
+        result: result,
+      });
+    } catch (error) {
+      if (error instanceof IntegrationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof ManifestNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof ManifestParseError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+  }
 
-  //   return new UserIntegrationGmailReadOneResponseDTO({
-  //     result: result,
-  //   });
-  // }
+  @Get(':domain/icon.png')
+  @ApiParam({
+    name: 'domain',
+    type: String,
+    description: 'Integration domain (snake_case identifier)',
+    example: 'gmail',
+  })
+  @ApiOkResponse({
+    description: 'Integration icon image',
+    content: {
+      'image/png': {
+        schema: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  async readOneIcon(
+    @Req() req: BaseRequest,
+    @Param('domain') domain: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    try {
+      const iconBuffer = await this.integrationService.readOneIcon({
+        user: req.user,
+        domain: domain,
+      });
+
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(iconBuffer);
+    } catch (error) {
+      if (error instanceof IconNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error; // Re-throw unexpected errors
+    }
+  }
 }

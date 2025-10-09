@@ -9,6 +9,11 @@
         "include": "integration/**/*.json",
         "outDir": "dist",
         "watchAssets": true
+      },
+      {
+        "include": "integration/**/*.png",
+        "outDir": "dist",
+        "watchAssets": true
       }
     ]
   }
