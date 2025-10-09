@@ -12,24 +12,29 @@ export class IntegrationNotFoundError extends Error {
   }
 }
 
-export class ManifestNotFoundError extends Error {
+export class IntegrationManifestNotFoundError extends Error {
   constructor(public domain: string) {
     super(`Manifest file not found for integration '${domain}'`);
-    this.name = 'ManifestNotFoundError';
+    this.name = 'IntegrationManifestNotFoundError';
   }
 }
 
-export class ManifestParseError extends Error {
-  constructor(public domain: string, public originalError: Error) {
-    super(`Failed to parse manifest for integration '${domain}': ${originalError.message}`);
-    this.name = 'ManifestParseError';
+export class IntegrationManifestParseError extends Error {
+  constructor(
+    public domain: string,
+    public originalError: Error,
+  ) {
+    super(
+      `Failed to parse manifest for integration '${domain}': ${originalError.message}`,
+    );
+    this.name = 'IntegrationManifestParseError';
   }
 }
 
-export class IconNotFoundError extends Error {
+export class IntegrationIconNotFoundError extends Error {
   constructor(public domain: string) {
     super(`Icon not found for integration '${domain}'`);
-    this.name = 'IconNotFoundError';
+    this.name = 'IntegrationIconNotFoundError';
   }
 }
 
@@ -84,7 +89,9 @@ export class IntegrationService {
    * @param values - Input parameters including optional filters and pagination
    * @returns Object containing total count and array of integrations
    */
-  async readMany(values: IntegrationReadManyInput): Promise<IntegrationReadManyOutput> {
+  async readMany(
+    values: IntegrationReadManyInput,
+  ): Promise<IntegrationReadManyOutput> {
     // read from the integration folder
     const files = fs.readdirSync(path.join(__dirname, '../../integration'));
 
@@ -140,8 +147,8 @@ export class IntegrationService {
    * @param values - Input containing the domain identifier
    * @returns The integration manifest with domain identifier
    * @throws {IntegrationNotFoundError} When integration directory doesn't exist
-   * @throws {ManifestNotFoundError} When manifest.json file is missing
-   * @throws {ManifestParseError} When manifest.json cannot be parsed
+   * @throws {IntegrationManifestNotFoundError} When manifest.json file is missing
+   * @throws {IntegrationManifestParseError} When manifest.json cannot be parsed
    */
   async readOne(values: IntegrationReadOneInput): Promise<Integration> {
     const domain = values.domain;
@@ -155,14 +162,14 @@ export class IntegrationService {
     const manifestPath = path.join(integrationPath, 'manifest.json');
 
     if (!fs.existsSync(manifestPath)) {
-      throw new ManifestNotFoundError(domain);
+      throw new IntegrationManifestNotFoundError(domain);
     }
 
     let manifest: any;
     try {
       manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     } catch (error) {
-      throw new ManifestParseError(domain, error as Error);
+      throw new IntegrationManifestParseError(domain, error as Error);
     }
 
     // Add the domain to the manifest
@@ -175,7 +182,7 @@ export class IntegrationService {
    * Reads the icon image for an integration
    * @param values - Input containing the domain identifier
    * @returns Buffer containing the PNG image data
-   * @throws {IconNotFoundError} When icon.png file is missing
+   * @throws {IntegrationIconNotFoundError} When icon.png file is missing
    */
   async readOneIcon(values: IntegrationReadOneIconInput): Promise<Buffer> {
     const domain = values.domain;
@@ -188,7 +195,7 @@ export class IntegrationService {
     );
 
     if (!fs.existsSync(iconPath)) {
-      throw new IconNotFoundError(domain);
+      throw new IntegrationIconNotFoundError(domain);
     }
 
     const iconBuffer = fs.readFileSync(iconPath);

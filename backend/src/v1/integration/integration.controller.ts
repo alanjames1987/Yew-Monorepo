@@ -3,7 +3,6 @@ import {
   Get,
   NotFoundException,
   BadRequestException,
-  InternalServerErrorException,
   Param,
   Query,
   Req,
@@ -19,9 +18,9 @@ import { BaseRequest } from '../../dto/requests';
 import {
   IntegrationService,
   IntegrationNotFoundError,
-  ManifestNotFoundError,
-  ManifestParseError,
-  IconNotFoundError,
+  IntegrationManifestNotFoundError,
+  IntegrationManifestParseError,
+  IntegrationIconNotFoundError,
 } from './integration.service';
 
 import { IntegrationReadManyQueryDTO } from './dto/request.dto';
@@ -90,10 +89,10 @@ export class IntegrationController {
       if (error instanceof IntegrationNotFoundError) {
         throw new NotFoundException(error.message);
       }
-      if (error instanceof ManifestNotFoundError) {
+      if (error instanceof IntegrationManifestNotFoundError) {
         throw new NotFoundException(error.message);
       }
-      if (error instanceof ManifestParseError) {
+      if (error instanceof IntegrationManifestParseError) {
         throw new BadRequestException(error.message);
       }
       throw error;
@@ -133,10 +132,10 @@ export class IntegrationController {
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.send(iconBuffer);
     } catch (error) {
-      if (error instanceof IconNotFoundError) {
+      if (error instanceof IntegrationIconNotFoundError) {
         throw new NotFoundException(error.message);
       }
-      throw error; // Re-throw unexpected errors
+      throw error;
     }
   }
 }
