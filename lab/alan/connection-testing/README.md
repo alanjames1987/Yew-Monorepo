@@ -44,3 +44,15 @@ npm run test:connection:<script-name>
 ```
 
 Replace `<script-name>` with the name of the script you want to run.
+
+# Debugging
+
+To enable debugging for a specific script, add the `--debug` flag to the command:
+
+```bash
+npm run test:connection:<script-name> -- --debug
+```
+
+The extra `--` is to separate npm arguments from script arguments and allows passing `--debug` as a script argument.
+
+Replace `<script-name>` with the name of the script you want to run.
