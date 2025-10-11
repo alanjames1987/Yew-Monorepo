@@ -1,0 +1,25 @@
+{
+  "name": "Gmail Integration",
+  "version": "1.0.0",
+  "description": "Integration for Gmail API to list and download emails.",
+  "author": "Alan James",
+  "controlFlow": {
+  },
+  "credentials": {
+    "clientId": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client ID"
+    },
+    "clientSecret": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client Secret"
+    },
+    "refreshToken": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Refresh Token"
+    }
+  }
+}
