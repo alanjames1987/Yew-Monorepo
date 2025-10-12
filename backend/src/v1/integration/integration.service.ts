@@ -3,40 +3,12 @@ import * as path from 'path';
 
 import { Injectable } from '@nestjs/common';
 
-// Domain Errors
-
-export class IntegrationNotFoundError extends Error {
-  constructor(public domain: string) {
-    super(`Integration with domain '${domain}' not found`);
-    this.name = 'IntegrationNotFoundError';
-  }
-}
-
-export class IntegrationManifestNotFoundError extends Error {
-  constructor(public domain: string) {
-    super(`Manifest file not found for integration '${domain}'`);
-    this.name = 'IntegrationManifestNotFoundError';
-  }
-}
-
-export class IntegrationManifestParseError extends Error {
-  constructor(
-    public domain: string,
-    public originalError: Error,
-  ) {
-    super(
-      `Failed to parse manifest for integration '${domain}': ${originalError.message}`,
-    );
-    this.name = 'IntegrationManifestParseError';
-  }
-}
-
-export class IntegrationIconNotFoundError extends Error {
-  constructor(public domain: string) {
-    super(`Icon not found for integration '${domain}'`);
-    this.name = 'IntegrationIconNotFoundError';
-  }
-}
+import {
+  IntegrationNotFoundError,
+  IntegrationManifestNotFoundError,
+  IntegrationManifestParseError,
+  IntegrationIconNotFoundError,
+} from './integration.error';
 
 // Domain Types
 
@@ -86,7 +58,10 @@ export class IntegrationService {
 
   /**
    * Reads all available integrations from the filesystem
-   * @param values - Input parameters including optional filters and pagination
+   * @param values - Input parPascalCase Segments	'Integration.NotFound'	NestJS, .NET, enterprise APIs	Readable, matches class names (IntegrationNotFoundError), good in logs	Slightly verbose
+camelCase Segments	'integration.notFound'	JavaScript/TypeScript heavy APIs	Natural fit for JS environments, matches JSON conventions	Slightly less “formal” for logs
+snake_case Segments	'integration.not_found'	Python, CLI tools	Simple, easy to type	Not idiomatic in JS error naming
+kebab-case	'integration-not-found'	REST endpoints, URL contexts	Human-readable, URL-safe	Not ideal inside code or objectsameters including optional filters and pagination
    * @returns Object containing total count and array of integrations
    */
   async readMany(
