@@ -1,0 +1,570 @@
+# NestJS Module Standards and Patterns
+
+This document outlines the coding standards, patterns, and conventions used in this NestJS application, as observed from the `integration` module.
+
+## Module Structure
+
+### File Organization
+
+Each module follows a consistent file structure:
+
+```
+module-name/
+├── dto/
+│   ├── request.dto.ts
+│   └── response.dto.ts
+├── entities/                    (optional - if using database)
+│   └── module-name.entity.ts
+├── README.md                    (optional)
+├── module-name.controller.ts
+├── module-name.service.ts
+├── module-name.module.ts
+├── module-name.error.ts
+└── module-name.log.ts
+```
+
+### Naming Conventions
+
+#### File Names
+- **Module files**: `{module-name}.module.ts`
+- **Controller files**: `{module-name}.controller.ts`
+- **Service files**: `{module-name}.service.ts`
+- **Error files**: `{module-name}.error.ts`
+- **Log files**: `{module-name}.log.ts`
+- **DTOs**: `request.dto.ts`, `response.dto.ts`
+- **Entities**: `{module-name}.entity.ts`
+
+All file names use kebab-case (lowercase with hyphens).
+
+#### Class Names
+- **Modules**: `{PascalCase}Module` (e.g., `IntegrationModule`)
+- **Controllers**: `{PascalCase}Controller` (e.g., `IntegrationController`)
+- **Services**: `{PascalCase}Service` (e.g., `IntegrationService`)
+- **DTOs**: `{PascalCase}{Operation}{Type}DTO` (e.g., `IntegrationReadManyQueryDTO`, `IntegrationReadManyResponseDTO`)
+- **Result Classes**: `{PascalCase}Result` (e.g., `IntegrationResult`)
+- **Error Classes**: `{PascalCase}{Description}Error` (e.g., `IntegrationNotFoundError`)
+
+#### Identifiers and Operations
+- **Domain identifiers**: Use `snake_case` (e.g., `gmail`, `google_drive`)
+- **Operation names**: Use dot notation with camelCase segments (e.g., `integration.readMany`, `integration.readOne`)
+- **Error names**: Use dot notation with camelCase segments (e.g., `integration.notFoundError`, `integration.manifestParseError`)
+
+## Module File (`*.module.ts`)
+
+### Structure
+
+```typescript
+import { Module, forwardRef } from '@nestjs/common';
+
+// modules
+
+import { DependencyModule } from '../dependency/dependency.module';
+
+// controllers
+
+import { ModuleNameController } from './module-name.controller';
+
+// services
+
+import { ModuleNameService } from './module-name.service';
+
+@Module({
+  imports: [
+    forwardRef(() => DependencyModule),
+  ],
+  controllers: [ModuleNameController],
+  providers: [ModuleNameService],
+})
+export class ModuleNameModule {}
+```
+
+### Patterns
+
+- Use section comments to organize imports: `// modules`, `// controllers`, `// services`
+- Use `forwardRef()` for circular dependencies
+- Keep module definition clean and minimal
+
+## Controller File (`*.controller.ts`)
+
+### Structure
+
+```typescript
+import {
+  Controller,
+  Get,
+  Post,
+  // ... other decorators
+} from '@nestjs/common';
+
+import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
+
+import { Response } from 'express';
+
+import { BaseRequest } from '../../dto/requests';
+
+import {
+  ModuleNameService,
+  ServiceError1,
+  ServiceError2,
+} from './module-name.service';
+
+import { ModuleNameReadManyQueryDTO } from './dto/request.dto';
+
+import {
+  ModuleNameReadManyResponseDTO,
+  ModuleNameReadOneResponseDTO,
+} from './dto/response.dto';
+
+@ApiTags('Module Name')
+@Controller({
+  version: '1',
+  path: 'module-name',
+})
+export class ModuleNameController {
+  constructor(private readonly moduleNameService: ModuleNameService) {}
+
+  @Get()
+  @ApiQuery({ type: ModuleNameReadManyQueryDTO })
+  @ApiOkResponse({ type: ModuleNameReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: ModuleNameReadManyQueryDTO,
+  ): Promise<ModuleNameReadManyResponseDTO> {
+    // Implementation
+  }
+
+  @Get(':id')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'Description of the parameter',
+    example: 'example-value',
+  })
+  @ApiOkResponse({ type: ModuleNameReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<ModuleNameReadOneResponseDTO> {
+    try {
+      // Implementation
+    } catch (error) {
+      if (error instanceof ServiceError1) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof ServiceError2) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+  }
+}
+```
+
+### Patterns
+
+- Always use API versioning: `version: '1'`
+- Use `@ApiTags()` for Swagger documentation
+- Use `@ApiOkResponse()`, `@ApiQuery()`, `@ApiParam()` for all endpoints
+- Inject `BaseRequest` for accessing user context and other request data: `@Req() req: BaseRequest`
+- Use try-catch blocks to translate service errors to HTTP exceptions
+- Import service errors directly from service file
+- Return instantiated DTO classes, not plain objects
+- Pass request parameters and query as structured objects to service methods
+- Use async/await for asynchronous operations
+
+### Error Handling Pattern
+
+```typescript
+try {
+  const result = await this.service.method();
+  return new ResponseDTO({ result });
+} catch (error) {
+  if (error instanceof CustomError1) {
+    throw new NotFoundException(error.message);
+  }
+  if (error instanceof CustomError2) {
+    throw new BadRequestException(error.message);
+  }
+  throw error;
+}
+```
+
+### Special Response Types
+
+For binary responses (images, files):
+```typescript
+@Get(':id/icon.png')
+@ApiOkResponse({
+  description: 'Resource description',
+  content: {
+    'image/png': {
+      schema: {
+        type: 'string',
+        format: 'binary',
+      },
+    },
+  },
+})
+async readResource(
+  @Req() req: BaseRequest,
+  @Param('id') id: string,
+  @Res() res: Response,
+): Promise<void> {
+  const buffer = await this.service.getResource({ id });
+
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.send(buffer);
+}
+```
+
+## Service File (`*.service.ts`)
+
+### Structure
+
+```typescript
+import { Injectable } from '@nestjs/common';
+
+import {
+  CustomError1,
+  CustomError2,
+} from './module-name.error';
+
+// Domain Types
+
+export interface DomainEntity {
+  id: string;
+  name: string;
+  // ... other fields
+}
+
+export interface EntityFilter {
+  q?: string;
+  // ... other filter fields
+}
+
+export interface EntityReadManyInput {
+  user?: any;
+  filter?: EntityFilter;
+  skip?: number;
+  limit?: number;
+  sortKey?: string;
+  sortValue?: string;
+}
+
+export interface EntityReadManyOutput {
+  total: number;
+  results: DomainEntity[];
+}
+
+export interface EntityReadOneInput {
+  user?: any;
+  id: string;
+}
+
+// Service
+
+@Injectable()
+export class ModuleNameService {
+  constructor() {}
+
+  /**
+   * Method description
+   * @param values - Input parameters including optional filters and pagination
+   * @returns Object containing total count and array of results
+   */
+  async readMany(
+    values: EntityReadManyInput,
+  ): Promise<EntityReadManyOutput> {
+    // Implementation
+  }
+
+  /**
+   * Method description
+   * @param values - Input containing the identifier
+   * @returns The entity object
+   * @throws {CustomError1} When condition occurs
+   * @throws {CustomError2} When another condition occurs
+   */
+  async readOne(values: EntityReadOneInput): Promise<DomainEntity> {
+    // Implementation with error throwing
+  }
+}
+```
+
+### Patterns
+
+- Use `@Injectable()` decorator
+- Define TypeScript interfaces for all inputs and outputs
+- Group interfaces by operation (Input/Output pairs)
+- Export custom error classes from service file
+- Use JSDoc comments with `@param`, `@returns`, and `@throws` tags
+- All method parameters use structured objects (not individual parameters)
+- Include `user?: any` in input interfaces for authorization context
+- Include pagination fields (`skip`, `limit`, `sortKey`, `sortValue`) in readMany inputs
+- Return structured objects with `{ total, results }` pattern for list operations
+- Throw custom error classes, not generic errors
+
+### Method Naming
+
+- `readMany()` - List/filtering/sorting operations
+- `readOne()` - Get single entity
+- `createOne()` - Create new entity
+- `updateOne()` - Update existing entity
+- `deleteOne()` - Delete entity
+
+## Error File (`*.error.ts`)
+
+### Structure
+
+```typescript
+export const ERROR_CODES = {
+  DESCRIPTIVE_NAME: 'moduleName.descriptiveName',
+} as const;
+
+export class CustomError1 extends Error {
+  constructor(public paramName: string) {
+    super(`Error message with '${paramName}'`);
+    this.name = 'moduleName.error1';
+  }
+}
+
+export class CustomError2 extends Error {
+  constructor(
+    public param1: string,
+    public originalError: Error,
+  ) {
+    super(
+      `Error message with '${param1}': ${originalError.message}`,
+    );
+    this.name = 'moduleName.error2';
+  }
+}
+```
+
+### Patterns
+
+- Define `ERROR_CODES` constant object with `as const` assertion
+- Error codes use dot notation: `moduleName.errorType`
+- Custom error classes extend `Error`
+- Store relevant context as public properties in constructor
+- Set `this.name` property using dot notation with camelCase segments
+- Include context variables in error messages
+- For wrapped errors, include original error and reference its message
+
+## Log File (`*.log.ts`)
+
+### Structure
+
+```typescript
+export const LOG_CODES = {
+} as const;
+```
+
+### Patterns
+
+- Define `LOG_CODES` constant object with `as const` assertion
+- Log codes follow same naming pattern as error codes
+
+## DTO Files
+
+### Request DTO (`dto/request.dto.ts`)
+
+```typescript
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, IsOptional } from 'class-validator';
+import { FilterQuery } from 'mongoose';
+
+import { BaseReadManyQueryDTO } from '../../../dto/requests';
+
+export class ModuleNameReadManyQueryDTO extends BaseReadManyQueryDTO {
+  constructor(value: any) {
+    super(value);
+    Object.assign(this, value);
+  }
+
+  @ApiPropertyOptional({
+    description: 'Field description',
+    example: 'example-value',
+  })
+  @IsOptional()
+  @IsString()
+  public q?: string;
+
+  public get filterQuery(): any {
+    const filterQuery: FilterQuery<any> = super.filterQuery;
+
+    if (this.q) {
+      filterQuery.q = this.q;
+    }
+
+    return filterQuery;
+  }
+}
+```
+
+### Patterns
+
+- Extend base DTO classes: `BaseReadManyQueryDTO`, `BaseReadOneQueryDTO`, etc.
+- Use `@ApiPropertyOptional()` for optional fields
+- Use class-validator decorators: `@IsString()`, `@IsOptional()`, etc.
+- Implement constructor that calls `super()` and uses `Object.assign()`
+- Use `public` modifier for all properties
+- Implement `filterQuery` getter to build database query objects
+- Chain validation decorators (optional decorator last)
+
+### Response DTO (`dto/response.dto.ts`)
+
+```typescript
+import { ApiProperty } from '@nestjs/swagger';
+
+import {
+  BaseReadManyResponseDTO,
+  BaseReadOneResponseDTO,
+} from '../../../dto/responses';
+
+export class ModuleNameResult {
+  @ApiProperty({
+    type: String,
+    example: 'example-value',
+    description: 'Field description',
+  })
+  public field1: string;
+
+  @ApiProperty({
+    type: String,
+    example: 'Another example',
+  })
+  public field2: string;
+}
+
+export class ModuleNameReadManyResponseDTO extends BaseReadManyResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'moduleName.readMany';
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    type: [ModuleNameResult],
+    description: 'List of results',
+  })
+  public results: ModuleNameResult[];
+}
+
+export class ModuleNameReadOneResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'moduleName.readOne';
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    type: ModuleNameResult,
+    description: 'Result details',
+  })
+  public result: ModuleNameResult;
+}
+```
+
+### Patterns
+
+- Create separate `Result` class for the domain entity shape
+- Extend base response DTOs: `BaseReadManyResponseDTO`, `BaseReadOneResponseDTO`
+- Set `this.operation` in constructor with dot notation: `moduleName.operation`
+- Use `@ApiProperty()` (not optional) for all result fields
+- Specify `type` explicitly in decorator (even for primitives)
+- Provide `example` and `description` for better API documentation
+- Use array type notation: `type: [ClassName]` for arrays
+- Use `public` modifier for all properties
+- Constructor pattern: `super()`, set operation, `Object.assign()`
+
+## TypeScript Patterns
+
+### Interfaces
+
+- Define domain interfaces in service files
+- Use `export interface` (not classes) for data shapes
+- Suffix with purpose: `Input`, `Output`, `Filter`
+- Include optional `user` field for authorization
+
+### Types
+
+- Use explicit types, avoid `any` except for user context
+- Prefer interfaces over type aliases for object shapes
+- Use `const` assertions for constant objects: `as const`
+
+### Access Modifiers
+
+- Use `public` for DTO properties
+- Use `private readonly` for injected dependencies
+- Use `public` for error class constructor parameters (creates properties)
+
+### Async/Await
+
+- All service methods are `async`
+- All controller methods are `async`
+- Use `Promise<Type>` return types explicitly
+
+## Documentation Standards
+
+### JSDoc Comments
+
+- Document all public service methods
+- Use `@param` for parameters (with description)
+- Use `@returns` for return values
+- Use `@throws` for error conditions
+- Keep descriptions concise but meaningful
+
+### Swagger/OpenAPI
+
+- Use `@ApiTags()` on controllers
+- Use `@ApiOkResponse()` on all endpoints
+- Use `@ApiQuery()` for query parameters
+- Use `@ApiParam()` for path parameters
+- Provide examples for all documented fields
+- Include descriptions for clarity
+
+### Comments
+
+- Use section comments in imports: `// modules`, `// controllers`, `// services`
+- Use TODO comments for planned improvements: `// TODO: description`
+- Add inline comments for non-obvious logic
+- Keep comments up-to-date with code
+
+## Import Organization
+
+Organize imports in this order:
+1. NestJS core modules (`@nestjs/common`, `@nestjs/swagger`)
+2. Third-party libraries (`express`, `mongoose`)
+3. Base/shared DTOs and types
+4. Local service and error imports
+5. Local DTO imports
+
+Add blank lines between import groups.
+
+Use section comments to separate import types in module files.
+
+## General Principles
+
+1. **Consistency**: Follow established patterns throughout the codebase
+2. **Type Safety**: Use TypeScript interfaces and explicit types
+3. **Validation**: Use class-validator decorators on DTOs
+4. **Documentation**: Document with both JSDoc and Swagger decorators
+5. **Error Handling**: Use custom error classes, translate to HTTP exceptions in controllers
+6. **Separation of Concerns**: Keep business logic in services, HTTP concerns in controllers
+7. **Structured Parameters**: Pass objects, not individual parameters
+8. **Explicit Returns**: Always instantiate response DTOs, include operation name
+9. **User Context**: Include user in service inputs for authorization
+10. **Versioning**: Use API versioning on controllers
+
+## Anti-Patterns to Avoid
+
+1. Don't return plain objects from controllers (always use DTO classes)
+2. Don't throw HTTP exceptions from services (use custom errors)
+3. Don't use individual parameters (use structured input objects)
+4. Don't skip Swagger documentation
+5. Don't mix business logic into controllers
+6. Don't use `any` type
+7. Don't forget to call `super()` in DTO constructors
+8. Don't forget to set `this.operation` in response DTOs

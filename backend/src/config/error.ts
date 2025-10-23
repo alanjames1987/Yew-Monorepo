@@ -13,5 +13,4 @@
  * errors.ts file in that module's folder.
  */
 
-export const ERROR_CODES = {
-} as const;
+export const ERROR_CODES = {} as const;

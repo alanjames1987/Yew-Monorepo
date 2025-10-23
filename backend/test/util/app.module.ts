@@ -52,7 +52,7 @@ import { MongoErrorFilter } from '../../src/database/mongoose-error';
 // import { ConversationEntity } from '../../src/v1/conversation/entities/conversation.entity';
 // import { ConversationMessageEntity } from '../../src/v1/conversation-message/entities/conversation-message.entity';
 import { SessionEntity } from '../../src/v1/session/entities/session.entity';
-import { UserEntity } from '../../src/v1/user/entities/user.entity';
+import { UserEntity } from '../../src/v1/user/entities/user.entity-mongo';
 // import { UserIntegrationGmailEntity } from '../../src/v1/user-integration-gmail/entities/user-integration-gmail.entity';
 // import { UserIntegrationGoogleCalendarEntity } from '../../src/v1/user-integration-google-calendar/entities/user-integration-google-calendar.entity';
 // import { UserIntegrationRsyncEntity } from '../../src/v1/user-integration-rsync/entities/user-integration-rsync.entity';

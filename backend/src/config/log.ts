@@ -13,5 +13,4 @@
  * logs.ts file in that module's folder.
  */
 
-export const LOG_CODES = {
-} as const;
+export const LOG_CODES = {} as const;

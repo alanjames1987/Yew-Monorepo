@@ -24,7 +24,7 @@ import { UserReadManyQueryDTO } from './dto/read-many.dto';
 
 // schemas
 
-import { UserEntity } from './entities/user.entity';
+import { UserEntity } from './entities/user.entity-mongo';
 
 // service values
 // these classes are for type hinting when passing in values to service functions

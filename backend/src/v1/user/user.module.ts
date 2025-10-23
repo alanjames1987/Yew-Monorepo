@@ -12,7 +12,7 @@ import { UserController } from './user.controller';
 
 // schemas
 
-import { UserEntity, UserSchema } from './entities/user.entity';
+import { UserEntity, UserSchema } from './entities/user.entity-mongo';
 
 // services
 
