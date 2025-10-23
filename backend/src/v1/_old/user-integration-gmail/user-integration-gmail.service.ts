@@ -94,16 +94,16 @@ export class UserIntegrationGmailService {
   }
 
   async readMany(values: ServiceValuesUserIntegrationGmailReadMany) {
-    const query: FilterQuery<any> = values.dto.filterQuery;
+    const query: FilterQuery<any> = values.dto.filter;
 
     query.userId = values.user._id;
 
     const total = await this.userIntegrationGmailModel.countDocuments(
-      values.dto.filterQuery,
+      values.dto.filter,
     );
 
     const results = await this.userIntegrationGmailModel
-      .find(values.dto.filterQuery)
+      .find(values.dto.filter)
       .sort(values.dto.sortQuery)
       .skip(values.dto.skip)
       .limit(values.dto.limit);

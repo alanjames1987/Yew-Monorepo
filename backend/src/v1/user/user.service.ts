@@ -1,129 +1,247 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
-import { InjectModel } from '@nestjs/mongoose';
-
-import { FilterQuery, Model } from 'mongoose';
-
-// system libs
+import { UserEntity } from './entities/user.entity';
 
 import {
-  ServiceValuesCreateOne,
-  ServiceValuesReadMany,
-  ServiceValuesReadOne,
-  ServiceValuesUpdateOne,
-  ServiceValuesDeleteOne,
-} from '../../dto/services';
+  UserNotFoundError,
+  UserAlreadyExistsError,
+} from './user.error';
 
-// DTOs
+// Domain Types
 
-import { UserCreateOneBodyDTO } from './dto/create-one.dto';
-
-import { UserUpdateOneBodyDTO } from './dto/update-one.dto';
-
-import { UserReadManyQueryDTO } from './dto/read-many.dto';
-
-// schemas
-
-import { UserEntity } from './entities/user.entity-mongo';
-
-// service values
-// these classes are for type hinting when passing in values to service functions
-
-export class ServiceValuesUserCreateOne extends ServiceValuesCreateOne {
-  dto: UserCreateOneBodyDTO;
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-export class ServiceValuesUserReadMany extends ServiceValuesReadMany {
-  dto: UserReadManyQueryDTO;
+export interface UserFilter {
+  email?: string;
+  name?: string;
 }
 
-export class ServiceValuesUserReadOne extends ServiceValuesReadOne {}
-
-export class ServiceValuesUserReadOneMe {
-  user: any;
+export interface UserCreateOneInput {
+  user?: any;
+  name?: string;
+  email: string;
+  password: string;
 }
 
-export class ServiceValuesUserUpdateOne extends ServiceValuesUpdateOne {
-  dto: UserUpdateOneBodyDTO;
+export interface UserReadManyInput {
+  user?: any;
+  filter?: UserFilter;
+  skip?: number;
+  limit?: number;
+  sortKey?: string;
+  sortValue?: string;
 }
 
-export class ServiceValuesUserDeleteOne extends ServiceValuesDeleteOne {}
+export interface UserReadManyOutput {
+  total: number;
+  results: User[];
+}
+
+export interface UserReadOneInput {
+  user?: any;
+  id: string;
+}
+
+export interface UserReadOneMeInput {
+  user?: any;
+}
+
+export interface UserUpdateOneInput {
+  user?: any;
+  id: string;
+  name?: string;
+}
+
+export interface UserDeleteOneInput {
+  user?: any;
+  id: string;
+}
+
+// Service
 
 @Injectable()
 export class UserService {
   constructor(
-    @InjectModel(UserEntity.name)
-    private readonly userModel: Model<UserEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
   ) {}
 
-  createOne(values: ServiceValuesUserCreateOne) {
-    const record = new this.userModel(values.dto);
-
-    // TODO: add error handling
-
-    return record.save();
-  }
-
-  async readMany(values: ServiceValuesUserReadMany) {
-    const query: FilterQuery<any> = values.dto.filterQuery;
-
-    // TODO: add security
-
-    const total = await this.userModel.countDocuments(query);
-
-    const results = await this.userModel
-      .find(query)
-      .sort(values.dto.sortQuery)
-      .skip(values.dto.skip)
-      .limit(values.dto.limit);
-
+  /**
+   * Convert UserEntity to User domain object
+   * @param entity - The user entity from database
+   * @returns Plain user object matching User interface
+   */
+  private toUser(entity: UserEntity): User {
     return {
-      total: total,
-      results: results,
+      id: entity.id,
+      name: entity.name,
+      email: entity.email,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
     };
   }
 
-  async readOne(values: ServiceValuesUserReadOne) {
-    const query: FilterQuery<any> = { _id: values._id };
+  /**
+   * Create a new user
+   * @param values - Input parameters including email and password
+   * @returns The created user domain object
+   * @throws {UserAlreadyExistsError} When a user with the email already exists
+   */
+  async createOne(values: UserCreateOneInput): Promise<User> {
+    // Check if user already exists
+    const existingUser = await this.userRepository.findOne({
+      where: { email: values.email },
+    });
 
-    // TODO: add security
+    if (existingUser) {
+      throw new UserAlreadyExistsError(values.email);
+    }
 
-    const record = await this.userModel.findOne(query);
+    const user = this.userRepository.create({
+      name: values.name || '',
+      email: values.email,
+      password: values.password,
+    });
 
-    // TODO: throw error if record is not found
-
-    return record;
+    const savedUser = await this.userRepository.save(user);
+    return this.toUser(savedUser);
   }
 
-  async readOneMe(values: ServiceValuesUserReadOneMe) {
-    return await this.userModel.findById(values.user._id);
+  /**
+   * Read multiple users with optional filtering and pagination
+   * @param values - Input parameters including optional filters and pagination
+   * @returns Object containing total count and array of user domain objects
+   */
+  async readMany(values: UserReadManyInput): Promise<UserReadManyOutput> {
+    const queryBuilder = this.userRepository.createQueryBuilder('user');
+
+    // Apply filters
+    if (values.filter?.email) {
+      queryBuilder.andWhere('user.email = :email', {
+        email: values.filter.email,
+      });
+    }
+
+    if (values.filter?.name) {
+      queryBuilder.andWhere('user.name LIKE :name', {
+        name: `%${values.filter.name}%`,
+      });
+    }
+
+    // Get total count
+    const total = await queryBuilder.getCount();
+
+    // Apply sorting
+    if (values.sortKey && values.sortValue) {
+      const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
+      queryBuilder.orderBy(`user.${values.sortKey}`, order);
+    } else {
+      queryBuilder.orderBy('user.createdAt', 'DESC');
+    }
+
+    // Apply pagination
+    if (values.skip) {
+      queryBuilder.skip(values.skip);
+    }
+    if (values.limit) {
+      queryBuilder.take(values.limit);
+    }
+
+    const entities = await queryBuilder.getMany();
+    const results = entities.map(entity => this.toUser(entity));
+
+    return {
+      total,
+      results,
+    };
   }
 
-  async updateOne(values: ServiceValuesUserUpdateOne) {
-    const query: FilterQuery<any> = { _id: values._id };
+  /**
+   * Read a single user by ID
+   * @param values - Input containing the user identifier
+   * @returns The user domain object
+   * @throws {UserNotFoundError} When user is not found
+   */
+  async readOne(values: UserReadOneInput): Promise<User> {
+    const entity = await this.userRepository.findOne({
+      where: { id: values.id },
+    });
 
-    // TODO: add security
+    if (!entity) {
+      throw new UserNotFoundError(values.id);
+    }
 
-    const record = await this.userModel.findOne(query);
-
-    // TODO: determine if user can update record
-
-    Object.assign(record, values.dto);
-
-    const result = await record.save();
-
-    return result;
+    return this.toUser(entity);
   }
 
-  async deleteOne(values: ServiceValuesUserDeleteOne) {
-    const query: FilterQuery<any> = { _id: values._id };
+  /**
+   * Read the current authenticated user
+   * @param values - Input containing the authenticated user context
+   * @returns The user domain object
+   * @throws {UserNotFoundError} When user is not found
+   */
+  async readOneMe(values: UserReadOneMeInput): Promise<User> {
+    if (!values.user?._id) {
+      throw new UserNotFoundError('current user');
+    }
 
-    // TODO: add security
+    const entity = await this.userRepository.findOne({
+      where: { id: values.user._id },
+    });
 
-    const record = await this.userModel.findOne(query);
+    if (!entity) {
+      throw new UserNotFoundError(values.user._id);
+    }
 
-    // TODO: determine if user can delete record
+    return this.toUser(entity);
+  }
 
-    await record.delete();
+  /**
+   * Update a user by ID
+   * @param values - Input containing the user ID and update fields
+   * @returns The updated user domain object
+   * @throws {UserNotFoundError} When user is not found
+   */
+  async updateOne(values: UserUpdateOneInput): Promise<User> {
+    const entity = await this.userRepository.findOne({
+      where: { id: values.id },
+    });
+
+    if (!entity) {
+      throw new UserNotFoundError(values.id);
+    }
+
+    if (values.name !== undefined) {
+      entity.name = values.name;
+    }
+
+    const savedUser = await this.userRepository.save(entity);
+    return this.toUser(savedUser);
+  }
+
+  /**
+   * Soft delete a user by ID
+   * @param values - Input containing the user identifier
+   * @returns void
+   * @throws {UserNotFoundError} When user is not found
+   */
+  async deleteOne(values: UserDeleteOneInput): Promise<void> {
+    const entity = await this.userRepository.findOne({
+      where: { id: values.id },
+    });
+
+    if (!entity) {
+      throw new UserNotFoundError(values.id);
+    }
+
+    await this.userRepository.softRemove(entity);
   }
 }

@@ -102,11 +102,12 @@ import { Response } from 'express';
 
 import { BaseRequest } from '../../dto/requests';
 
+import { ModuleNameService } from './module-name.service';
+
 import {
-  ModuleNameService,
   ServiceError1,
   ServiceError2,
-} from './module-name.service';
+} from './module-name.error';
 
 import { ModuleNameReadManyQueryDTO } from './dto/request.dto';
 
@@ -130,7 +131,20 @@ export class ModuleNameController {
     @Req() req: BaseRequest,
     @Query() query: ModuleNameReadManyQueryDTO,
   ): Promise<ModuleNameReadManyResponseDTO> {
-    // Implementation
+    const { total, results } = await this.moduleNameService.readMany({
+      user: req.user,
+      filter: query.filter,
+      skip: query.skip,
+      limit: query.limit,
+      sortKey: query.sortKey,
+      sortValue: query.sortValue,
+    });
+
+    return new ModuleNameReadManyResponseDTO({
+      query,
+      total,
+      results,
+    });
   }
 
   @Get(':id')
@@ -167,10 +181,11 @@ export class ModuleNameController {
 - Use `@ApiOkResponse()`, `@ApiQuery()`, `@ApiParam()` for all endpoints
 - Inject `BaseRequest` for accessing user context and other request data: `@Req() req: BaseRequest`
 - Use try-catch blocks to translate service errors to HTTP exceptions
-- Import service errors directly from service file
+- Import service errors from the error file (`module-name.error.ts`), not from the service file
 - Return instantiated DTO classes, not plain objects
 - Pass request parameters and query as structured objects to service methods
 - Use async/await for asynchronous operations
+- **For `readMany` endpoints**: Pass the `query` object to the response DTO along with `total` and `results`
 
 ### Error Handling Pattern
 
@@ -232,32 +247,32 @@ import {
 
 // Domain Types
 
-export interface DomainEntity {
+export interface ModuleName {
   id: string;
   name: string;
   // ... other fields
 }
 
-export interface EntityFilter {
+export interface ModuleNameFilter {
   q?: string;
   // ... other filter fields
 }
 
-export interface EntityReadManyInput {
+export interface ModuleNameReadManyInput {
   user?: any;
-  filter?: EntityFilter;
+  filter?: ModuleNameFilter;
   skip?: number;
   limit?: number;
   sortKey?: string;
   sortValue?: string;
 }
 
-export interface EntityReadManyOutput {
+export interface ModuleNameReadManyOutput {
   total: number;
-  results: DomainEntity[];
+  results: ModuleName[];
 }
 
-export interface EntityReadOneInput {
+export interface ModuleNameReadOneInput {
   user?: any;
   id: string;
 }
@@ -269,25 +284,51 @@ export class ModuleNameService {
   constructor() {}
 
   /**
+   * Convert Entity to domain object
+   * @param entity - The entity from database
+   * @returns Plain object matching domain interface
+   */
+  private toModuleName(entity: ModuleNameEntity): ModuleName {
+    return {
+      id: entity.id,
+      name: entity.name,
+      // ... other fields
+    };
+  }
+
+  /**
    * Method description
    * @param values - Input parameters including optional filters and pagination
-   * @returns Object containing total count and array of results
+   * @returns Object containing total count and array of domain objects
    */
   async readMany(
-    values: EntityReadManyInput,
-  ): Promise<EntityReadManyOutput> {
-    // Implementation
+    values: ModuleNameReadManyInput,
+  ): Promise<ModuleNameReadManyOutput> {
+    // Fetch entities from database
+    const entities = await this.repository.find();
+    const results = entities.map(entity => this.toModuleName(entity));
+
+    return {
+      total: results.length,
+      results,
+    };
   }
 
   /**
    * Method description
    * @param values - Input containing the identifier
-   * @returns The entity object
+   * @returns The domain object
    * @throws {CustomError1} When condition occurs
    * @throws {CustomError2} When another condition occurs
    */
-  async readOne(values: EntityReadOneInput): Promise<DomainEntity> {
-    // Implementation with error throwing
+  async readOne(values: ModuleNameReadOneInput): Promise<ModuleName> {
+    const entity = await this.repository.findOne({ where: { id: values.id } });
+
+    if (!entity) {
+      throw new CustomError1(values.id);
+    }
+
+    return this.toModuleName(entity);
   }
 }
 ```
@@ -296,13 +337,18 @@ export class ModuleNameService {
 
 - Use `@Injectable()` decorator
 - Define TypeScript interfaces for all inputs and outputs
+- Define domain interfaces (e.g., `User`, `Integration`) that represent the shape of data returned by the service
+- Domain interfaces should NOT be the entity class - they should be plain TypeScript interfaces specific to the service layer
+- Create a private helper method (e.g., `toUser()`, `toIntegration()`) to convert entity instances to domain objects
 - Group interfaces by operation (Input/Output pairs)
-- Export custom error classes from service file
+- Import custom error classes from the error file (`module-name.error.ts`)
 - Use JSDoc comments with `@param`, `@returns`, and `@throws` tags
 - All method parameters use structured objects (not individual parameters)
 - Include `user?: any` in input interfaces for authorization context
 - Include pagination fields (`skip`, `limit`, `sortKey`, `sortValue`) in readMany inputs
 - Return structured objects with `{ total, results }` pattern for list operations
+- Return domain interfaces (not entity instances) - services should return plain objects that match the domain interface
+- All service methods should convert entity instances to domain objects before returning
 - Throw custom error classes, not generic errors
 
 ### Method Naming
@@ -391,14 +437,14 @@ export class ModuleNameReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsString()
   public q?: string;
 
-  public get filterQuery(): any {
-    const filterQuery: FilterQuery<any> = super.filterQuery;
+  public get filter(): any {
+    const filter: FilterQuery<any> = super.filter;
 
     if (this.q) {
-      filterQuery.q = this.q;
+      filter.q = this.q;
     }
 
-    return filterQuery;
+    return filter;
   }
 }
 ```
@@ -410,7 +456,7 @@ export class ModuleNameReadManyQueryDTO extends BaseReadManyQueryDTO {
 - Use class-validator decorators: `@IsString()`, `@IsOptional()`, etc.
 - Implement constructor that calls `super()` and uses `Object.assign()`
 - Use `public` modifier for all properties
-- Implement `filterQuery` getter to build database query objects
+- Implement `filter` getter to build database query objects
 - Chain validation decorators (optional decorator last)
 
 ### Response DTO (`dto/response.dto.ts`)
@@ -446,6 +492,18 @@ export class ModuleNameReadManyResponseDTO extends BaseReadManyResponseDTO {
   }
 
   @ApiProperty({
+    type: ModuleNameReadManyQueryDTO,
+    description: 'The query parameters used for this request',
+  })
+  public query: ModuleNameReadManyQueryDTO;
+
+  @ApiProperty({
+    type: Number,
+    description: 'Total count of results',
+  })
+  public total: number;
+
+  @ApiProperty({
     type: [ModuleNameResult],
     description: 'List of results',
   })
@@ -478,6 +536,8 @@ export class ModuleNameReadOneResponseDTO extends BaseReadOneResponseDTO {
 - Use array type notation: `type: [ClassName]` for arrays
 - Use `public` modifier for all properties
 - Constructor pattern: `super()`, set operation, `Object.assign()`
+- **For `ReadManyResponseDTO`**: Include `query`, `total`, and `results` properties
+- The `query` property should contain the query parameters used for the request (helps with pagination/filtering on frontend)
 
 ## TypeScript Patterns
 
@@ -538,8 +598,9 @@ Organize imports in this order:
 1. NestJS core modules (`@nestjs/common`, `@nestjs/swagger`)
 2. Third-party libraries (`express`, `mongoose`)
 3. Base/shared DTOs and types
-4. Local service and error imports
-5. Local DTO imports
+4. Local service imports
+5. Local error imports (from `module-name.error.ts`)
+6. Local DTO imports
 
 Add blank lines between import groups.
 

@@ -1,8 +1,8 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   NotFoundException,
-  BadRequestException,
   Param,
   Query,
   Req,
@@ -16,11 +16,14 @@ import { Response } from 'express';
 import { BaseRequest } from '../../dto/requests';
 
 import {
-  IntegrationService,
   IntegrationNotFoundError,
   IntegrationManifestNotFoundError,
   IntegrationManifestParseError,
   IntegrationIconNotFoundError,
+} from './integration.error';
+
+import {
+  IntegrationService,
 } from './integration.service';
 
 import { IntegrationReadManyQueryDTO } from './dto/request.dto';
@@ -47,9 +50,7 @@ export class IntegrationController {
   ): Promise<IntegrationReadManyResponseDTO> {
     const { total, results } = await this.integrationService.readMany({
       user: req.user,
-      filter: {
-        q: query.q,
-      },
+      filter: query.filter,
       skip: query.skip,
       limit: query.limit,
       sortKey: query.sortKey,

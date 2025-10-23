@@ -138,38 +138,38 @@ export class BaseReadManyQueryDTO {
   @ToDate()
   public updatedAtTo?: Date;
 
-  public get filterQuery(): any {
-    const filterQuery: FilterQuery<any> = {};
+  public get filter(): any {
+    const filter: FilterQuery<any> = {};
 
     if (Array.isArray(this.inIds) && this.inIds.length > 0) {
-      filterQuery._id = { $in: this.inIds };
+      filter._id = { $in: this.inIds };
     }
 
     if (Array.isArray(this.ninIds) && this.ninIds.length > 0) {
-      filterQuery._id = { $nin: this.ninIds };
+      filter._id = { $nin: this.ninIds };
     }
 
     if (this.createdAtFrom || this.createdAtTo) {
-      filterQuery.createdAt = {};
+      filter.createdAt = {};
       if (this.createdAtFrom) {
-        filterQuery.createdAt['$gte'] = this.createdAtFrom;
+        filter.createdAt['$gte'] = this.createdAtFrom;
       }
       if (this.createdAtTo) {
-        filterQuery.createdAt['$lte'] = this.createdAtTo;
+        filter.createdAt['$lte'] = this.createdAtTo;
       }
     }
 
     if (this.updatedAtFrom || this.updatedAtTo) {
-      filterQuery.updatedAt = {};
+      filter.updatedAt = {};
       if (this.updatedAtFrom) {
-        filterQuery.updatedAt['$gte'] = this.updatedAtFrom;
+        filter.updatedAt['$gte'] = this.updatedAtFrom;
       }
       if (this.updatedAtTo) {
-        filterQuery.updatedAt['$lte'] = this.updatedAtTo;
+        filter.updatedAt['$lte'] = this.updatedAtTo;
       }
     }
 
-    return filterQuery;
+    return filter;
   }
 
   public get sortQuery(): any {

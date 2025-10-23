@@ -1,18 +1,17 @@
 import { Module, forwardRef } from '@nestjs/common';
-
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 // modules
 
 import { AuthorizationModule } from '../../auth/authorization.module';
 
+// entities
+
+import { UserEntity } from './entities/user.entity';
+
 // controllers
 
 import { UserController } from './user.controller';
-
-// schemas
-
-import { UserEntity, UserSchema } from './entities/user.entity-mongo';
 
 // services
 
@@ -20,12 +19,7 @@ import { UserService } from './user.service';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([
-      {
-        name: UserEntity.name,
-        schema: UserSchema,
-      },
-    ]),
+    TypeOrmModule.forFeature([UserEntity]),
     forwardRef(() => AuthorizationModule),
   ],
   controllers: [UserController],

@@ -22,13 +22,13 @@ export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsString()
   public q?: string;
 
-  public get filterQuery(): any {
-    const filterQuery: FilterQuery<any> = super.filterQuery;
+  public get filter(): any {
+    const filter: FilterQuery<any> = super.filter;
 
     if (this.q) {
-      filterQuery.q = this.q;
+      filter.q = this.q;
     }
 
-    return filterQuery;
+    return filter;
   }
 }

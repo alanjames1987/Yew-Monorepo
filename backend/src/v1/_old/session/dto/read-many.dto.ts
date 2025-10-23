@@ -33,18 +33,18 @@ export class SessionReadManyQueryDTO extends BaseReadManyQueryDTO {
   })
   ninUserIds: string[];
 
-  get filterQuery(): any {
-    const filterQuery: FilterQuery<any> = super.filterQuery;
+  get filter(): any {
+    const filter: FilterQuery<any> = super.filter;
 
     if (Array.isArray(this.inUserIds) && this.inUserIds.length > 0) {
-      filterQuery.userId = { $in: this.inUserIds };
+      filter.userId = { $in: this.inUserIds };
     }
 
     if (Array.isArray(this.ninUserIds) && this.ninUserIds.length > 0) {
-      filterQuery.userId = { $nin: this.ninUserIds };
+      filter.userId = { $nin: this.ninUserIds };
     }
 
-    return filterQuery;
+    return filter;
   }
 }
 

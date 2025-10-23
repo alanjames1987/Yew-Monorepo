@@ -67,11 +67,11 @@ export class WorkspaceService {
     // TODO: add security
 
     const total = await this.workspaceModel.countDocuments(
-      values.dto.filterQuery,
+      values.dto.filter,
     );
 
     const results = await this.workspaceModel
-      .find(values.dto.filterQuery)
+      .find(values.dto.filter)
       .sort(values.dto.sortQuery)
       .skip(values.dto.skip)
       .limit(values.dto.limit);

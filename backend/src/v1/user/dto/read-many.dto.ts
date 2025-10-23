@@ -33,18 +33,18 @@ export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsEmail({}, { each: true })
   ninEmails?: string[];
 
-  get filterQuery(): any {
-    const filterQuery: FilterQuery<any> = super.filterQuery;
+  get filter(): any {
+    const filter: FilterQuery<any> = super.filter;
 
     if (Array.isArray(this.inEmails) && this.inEmails.length > 0) {
-      filterQuery.email = { $in: this.inEmails };
+      filter.email = { $in: this.inEmails };
     }
 
     if (Array.isArray(this.ninEmails) && this.ninEmails.length > 0) {
-      filterQuery.email = { $nin: this.ninEmails };
+      filter.email = { $nin: this.ninEmails };
     }
 
-    return filterQuery;
+    return filter;
   }
 }
 

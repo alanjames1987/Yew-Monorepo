@@ -1,16 +1,17 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  ConflictException,
+  Controller,
   Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
   Query,
   Req,
-  HttpCode,
-  NotFoundException,
-  HttpStatus,
   UseGuards,
 } from '@nestjs/common';
 
@@ -23,36 +24,32 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
-// system libs
-
 import { AuthorizationGuard } from '../../auth/authorization.guard';
 
 import { BaseRequest } from '../../dto/requests';
 
-// services
-
-import { UserService } from './user.service';
-
-// DTOs
+import {
+  UserService,
+} from './user.service';
 
 import {
-  UserCreateOneBodyDTO,
-  UserCreateOneResponseDTO,
-} from './dto/create-one.dto';
-
-import {
-  UserUpdateOneBodyDTO,
-  UserUpdateOneResponseDTO,
-} from './dto/update-one.dto';
-
-import { UserReadOneResponseDTO } from './dto/read-one.dto';
-
-import { UserReadOneMeResponseDTO } from './dto/read-one-me.dto';
+  UserNotFoundError,
+  UserAlreadyExistsError,
+} from './user.error';
 
 import {
   UserReadManyQueryDTO,
+  UserCreateOneBodyDTO,
+  UserUpdateOneBodyDTO,
+} from './dto/request.dto';
+
+import {
   UserReadManyResponseDTO,
-} from './dto/read-many.dto';
+  UserReadOneResponseDTO,
+  UserReadOneMeResponseDTO,
+  UserCreateOneResponseDTO,
+  UserUpdateOneResponseDTO,
+} from './dto/response.dto';
 
 @ApiTags('User')
 @Controller({
@@ -66,21 +63,26 @@ export class UserController {
   @ApiBody({ type: UserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserCreateOneResponseDTO })
   async createOne(
-    @Body() body: UserCreateOneBodyDTO,
     @Req() req: BaseRequest,
-  ): Promise<UserCreateOneResponseDTO | any> {
-    const result = await this.userService.createOne({
-      user: req.user,
-      dto: body,
-    });
+    @Body() body: UserCreateOneBodyDTO,
+  ): Promise<UserCreateOneResponseDTO> {
+    try {
+      const result = await this.userService.createOne({
+        user: req.user,
+        name: body.name,
+        email: body.email,
+        password: body.password,
+      });
 
-    if (!result) {
-      // TODO: throw error
+      return new UserCreateOneResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof UserAlreadyExistsError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
     }
-
-    return new UserCreateOneResponseDTO({
-      result: result,
-    });
   }
 
   @Get()
@@ -88,12 +90,16 @@ export class UserController {
   @ApiQuery({ type: UserReadManyQueryDTO })
   @ApiOkResponse({ type: UserReadManyResponseDTO })
   async readMany(
-    @Query() query: UserReadManyQueryDTO,
     @Req() req: BaseRequest,
-  ): Promise<UserReadManyResponseDTO | any> {
+    @Query() query: UserReadManyQueryDTO,
+  ): Promise<UserReadManyResponseDTO> {
     const { total, results } = await this.userService.readMany({
       user: req.user,
-      dto: query,
+      filter: query.filter,
+      skip: query.skip,
+      limit: query.limit,
+      sortKey: query.sortKey,
+      sortValue: query.sortValue,
     });
 
     return new UserReadManyResponseDTO({
@@ -108,78 +114,109 @@ export class UserController {
   @ApiOkResponse({ type: UserReadOneMeResponseDTO })
   async readOneMe(
     @Req() req: BaseRequest,
-  ): Promise<UserReadOneMeResponseDTO | any> {
-    const result = await this.userService.readOneMe({
-      user: req.user,
-    });
+  ): Promise<UserReadOneMeResponseDTO> {
+    try {
+      const result = await this.userService.readOneMe({
+        user: req.user,
+      });
 
-    if (!result) {
-      throw new NotFoundException(`record not found`);
+      return new UserReadOneMeResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof UserNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
     }
-
-    return new UserReadOneMeResponseDTO({
-      result: result,
-    });
   }
 
   @Get(':id')
   @UseGuards(AuthorizationGuard)
-  @ApiParam({ name: 'id', type: String })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'User unique identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
   @ApiOkResponse({ type: UserReadOneResponseDTO })
   async readOne(
-    @Param('id') _id: string,
     @Req() req: BaseRequest,
-  ): Promise<UserReadOneResponseDTO | any> {
-    const result = await this.userService.readOne({
-      user: req.user,
-      _id: _id,
-    });
+    @Param('id') id: string,
+  ): Promise<UserReadOneResponseDTO> {
+    try {
+      const result = await this.userService.readOne({
+        user: req.user,
+        id,
+      });
 
-    if (!result) {
-      throw new NotFoundException(`record with id ${_id} not found`);
+      return new UserReadOneResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof UserNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
     }
-
-    return new UserReadOneResponseDTO({
-      result: result,
-    });
   }
 
   @Patch(':id')
   @UseGuards(AuthorizationGuard)
-  @ApiParam({ name: 'id', type: String })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'User unique identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
   @ApiBody({ type: UserUpdateOneBodyDTO })
   @ApiOkResponse({ type: UserUpdateOneResponseDTO })
   async updateOne(
-    @Param('id') _id: string,
-    @Body() body: UserUpdateOneBodyDTO,
     @Req() req: BaseRequest,
-  ): Promise<UserUpdateOneResponseDTO | any> {
-    const result = await this.userService.updateOne({
-      user: req.user,
-      _id: _id,
-      dto: body,
-    });
+    @Param('id') id: string,
+    @Body() body: UserUpdateOneBodyDTO,
+  ): Promise<UserUpdateOneResponseDTO> {
+    try {
+      const result = await this.userService.updateOne({
+        user: req.user,
+        id,
+        name: body.name,
+      });
 
-    if (!result) {
-      throw new NotFoundException(`record with id ${_id} not found`);
+      return new UserUpdateOneResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof UserNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
     }
-
-    return new UserUpdateOneResponseDTO({
-      result: result,
-    });
   }
 
   @Delete(':id')
   @UseGuards(AuthorizationGuard)
-  @ApiParam({ name: 'id', type: String })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'User unique identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteOne(
-    @Param('id') _id: string,
     @Req() req: BaseRequest,
-  ): Promise<void | any> {
-    await this.userService.deleteOne({
-      user: req.user,
-      _id: _id,
-    });
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.userService.deleteOne({
+        user: req.user,
+        id,
+      });
+    } catch (error) {
+      if (error instanceof UserNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
   }
 }

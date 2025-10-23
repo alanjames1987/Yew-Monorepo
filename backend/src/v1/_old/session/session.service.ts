@@ -124,11 +124,11 @@ export class SessionService {
     // TODO: add security
 
     const total = await this.sessionModel.countDocuments(
-      values.dto.filterQuery,
+      values.dto.filter,
     );
 
     const results = await this.sessionModel
-      .find(values.dto.filterQuery)
+      .find(values.dto.filter)
       .sort(values.dto.sortQuery)
       .skip(values.dto.skip)
       .limit(values.dto.limit);
