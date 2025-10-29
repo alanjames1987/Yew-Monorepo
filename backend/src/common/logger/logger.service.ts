@@ -9,6 +9,12 @@ export interface LogContext {
   [key: string]: any;
 }
 
+export interface LogService {
+  requestId?: string;
+  traceId?: string;
+  spanId?: string;
+}
+
 @Injectable()
 export class CustomLoggerService extends NestLogger implements LoggerService {
   private lokiUrl: string;
