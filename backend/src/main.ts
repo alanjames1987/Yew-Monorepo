@@ -22,6 +22,11 @@ import { BaseRequest } from './dto/requests';
 
 import { ResponseInterceptor } from './dto/responses';
 
+// interceptors
+
+import { MetricsInterceptor } from './common/metrics/metrics.interceptor';
+import { TracingInterceptor } from './common/tracing/tracing.interceptor';
+
 // configure mongoose error filters
 
 import { MongooseValidationErrorFilter } from './database/mongoose-error';
@@ -41,8 +46,8 @@ import { default as expressSession } from 'express-session';
 
 // queues
 
-import { USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE } from './v1/user-integration-gmail/payload/get-ids.payload';
-import { USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE } from './v1/user-integration-gmail/payload/get-content.payload';
+// import { USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE } from './v1/user-integration-gmail/payload/get-ids.payload';
+// import { USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE } from './v1/user-integration-gmail/payload/get-content.payload';
 
 // secrets
 
@@ -61,37 +66,37 @@ async function bootstrap() {
   // then we are running on a cloud deploy
   // and we should not connect to RabbitMQ
   if (RABBITMQ_CONNECTION_URL) {
-    app.connectMicroservice({
-      transport: Transport.RMQ,
-      options: {
-        urls: [RABBITMQ_CONNECTION_URL],
-        queue: USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
-        queueOptions: {
-          durable: false,
-        },
-        // stops NestJS from automatically acking the message
-        noAck: false,
-        // only allow NestJS to handle X count of messages at a time
-        // TODO: make this configurable
-        prefetchCount: 100,
-      },
-    });
+    // app.connectMicroservice({
+    //   transport: Transport.RMQ,
+    //   options: {
+    //     urls: [RABBITMQ_CONNECTION_URL],
+    //     queue: USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
+    //     queueOptions: {
+    //       durable: false,
+    //     },
+    //     // stops NestJS from automatically acking the message
+    //     noAck: false,
+    //     // only allow NestJS to handle X count of messages at a time
+    //     // TODO: make this configurable
+    //     prefetchCount: 100,
+    //   },
+    // });
 
-    app.connectMicroservice({
-      transport: Transport.RMQ,
-      options: {
-        urls: [RABBITMQ_CONNECTION_URL],
-        queue: USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE,
-        queueOptions: {
-          durable: false,
-        },
-        // stops NestJS from automatically acking the message
-        noAck: false,
-        // only allow NestJS to handle X count of messages at a time
-        // TODO: make this configurable
-        prefetchCount: 100,
-      },
-    });
+    // app.connectMicroservice({
+    //   transport: Transport.RMQ,
+    //   options: {
+    //     urls: [RABBITMQ_CONNECTION_URL],
+    //     queue: USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE,
+    //     queueOptions: {
+    //       durable: false,
+    //     },
+    //     // stops NestJS from automatically acking the message
+    //     noAck: false,
+    //     // only allow NestJS to handle X count of messages at a time
+    //     // TODO: make this configurable
+    //     prefetchCount: 100,
+    //   },
+    // });
   }
 
   // const redisClient = new RedisClient({
@@ -110,7 +115,13 @@ async function bootstrap() {
     next();
   });
 
-  app.useGlobalInterceptors(new ResponseInterceptor());
+  // register global interceptors
+  // order matters: TracingInterceptor -> MetricsInterceptor -> ResponseInterceptor
+  app.useGlobalInterceptors(
+    app.get(TracingInterceptor),      // Extracts trace context first
+    app.get(MetricsInterceptor),       // Records metrics second
+    new ResponseInterceptor(),         // Adds response metadata last
+  );
 
   app.use(
     expressSession({

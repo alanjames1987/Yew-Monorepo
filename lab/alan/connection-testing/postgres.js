@@ -18,7 +18,7 @@ async function main() {
       console.log(
         `  Version: ${result.rows[0].version.split(" ")[0]} ${
           result.rows[0].version.split(" ")[1]
-        }`
+        }`,
       );
       console.log(`  Server time: ${result.rows[0].now}`);
     }

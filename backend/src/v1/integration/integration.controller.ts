@@ -50,6 +50,10 @@ export class IntegrationController {
   ): Promise<IntegrationReadManyResponseDTO> {
     const { total, results } = await this.integrationService.readMany({
       user: req.user,
+      requestId: req.requestId,
+      userId: req.user?._id,
+      traceId: req.traceId,
+      spanId: req.spanId,
       filter: query.filter,
       skip: query.skip,
       limit: query.limit,
@@ -80,6 +84,10 @@ export class IntegrationController {
     try {
       const result = await this.integrationService.readOne({
         user: req.user,
+        requestId: req.requestId,
+        userId: req.user?._id,
+        traceId: req.traceId,
+        spanId: req.spanId,
         domain: domain,
       });
 
@@ -126,6 +134,10 @@ export class IntegrationController {
     try {
       const iconBuffer = await this.integrationService.readOneIcon({
         user: req.user,
+        requestId: req.requestId,
+        userId: req.user?._id,
+        traceId: req.traceId,
+        spanId: req.spanId,
         domain: domain,
       });
 

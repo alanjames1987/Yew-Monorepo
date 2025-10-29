@@ -36,6 +36,10 @@ export class BaseRequest {
 
   // this property is attached to the request by AuthorizationGuard
   public user: any;
+
+  // these properties are attached by TracingInterceptor for distributed tracing
+  public traceId?: string;
+  public spanId?: string;
 }
 
 export class BaseReadManyQueryDTO {

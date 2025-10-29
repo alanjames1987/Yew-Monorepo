@@ -629,3 +629,497 @@ Use section comments to separate import types in module files.
 6. Don't use `any` type
 7. Don't forget to call `super()` in DTO constructors
 8. Don't forget to set `this.operation` in response DTOs
+
+## Logging
+
+### Overview
+
+All modules use the `CustomLoggerService` which outputs logs to both a self-hosted Loki server and Datadog. Logging provides observability into application behavior, errors, and performance.
+
+### Logger Setup
+
+Import and inject the logger in your service:
+
+```typescript
+import { CustomLoggerService } from '../../common/logger/logger.service';
+
+@Injectable()
+export class ModuleNameService {
+  constructor(private readonly logger: CustomLoggerService) {}
+}
+```
+
+### Service Interface Patterns
+
+All service input interfaces must include `requestId` and `userId` for tracing:
+
+```typescript
+export interface ModuleNameReadManyInput {
+  user?: any;
+  requestId?: string;  // From req.requestId
+  userId?: string;      // From req.user?._id
+  filter?: ModuleNameFilter;
+  skip?: number;
+  limit?: number;
+  sortKey?: string;
+  sortValue?: string;
+}
+
+export interface ModuleNameReadOneInput {
+  user?: any;
+  requestId?: string;
+  userId?: string;
+  id: string;
+}
+```
+
+### Controller Patterns
+
+Extract `requestId` and `userId` from the request and pass to service:
+
+```typescript
+@Get()
+async readMany(
+  @Req() req: BaseRequest,
+  @Query() query: ModuleNameReadManyQueryDTO,
+): Promise<ModuleNameReadManyResponseDTO> {
+  const { total, results } = await this.moduleNameService.readMany({
+    user: req.user,
+    requestId: req.requestId,        // Pass requestId
+    userId: req.user?._id,           // Pass userId (if authenticated)
+    filter: query.filter,
+    skip: query.skip,
+    limit: query.limit,
+    sortKey: query.sortKey,
+    sortValue: query.sortValue,
+  });
+
+  return new ModuleNameReadManyResponseDTO({
+    query,
+    total,
+    results,
+  });
+}
+```
+
+### Service Logging Patterns
+
+Log at the start and end of every service method, and log all errors:
+
+```typescript
+async readMany(
+  values: ModuleNameReadManyInput,
+): Promise<ModuleNameReadManyOutput> {
+  // Create logging context
+  const context = {
+    module: 'ModuleNameService',
+    method: 'readMany',
+    requestId: values.requestId,
+    userId: values.userId,
+  };
+
+  // Log method start
+  this.logger.logWithContext('Starting readMany', context);
+
+  try {
+    // Business logic here
+    const result = {
+      total: 10,
+      results: [],
+    };
+
+    // Log method completion with result summary
+    this.logger.logWithContext('Completed readMany', {
+      ...context,
+      total: result.total,
+    });
+
+    return result;
+  } catch (error) {
+    // Log errors with stack trace
+    this.logger.errorWithContext(
+      'Error in readMany',
+      error instanceof Error ? error.stack || '' : String(error),
+      {
+        ...context,
+        error: error instanceof Error ? error.message : String(error),
+      },
+    );
+    throw error;
+  }
+}
+```
+
+### Logging Methods
+
+The `CustomLoggerService` provides these methods:
+
+#### `logWithContext(message, context)`
+Log informational messages with context:
+```typescript
+this.logger.logWithContext('User created successfully', {
+  module: 'UserService',
+  method: 'createOne',
+  requestId: values.requestId,
+  userId: values.userId,
+});
+```
+
+#### `errorWithContext(message, trace, context)`
+Log errors with stack trace and context:
+```typescript
+this.logger.errorWithContext(
+  'Failed to create user',
+  error.stack || '',
+  {
+    module: 'UserService',
+    method: 'createOne',
+    requestId: values.requestId,
+    userId: values.userId,
+    error: error.message,
+  },
+);
+```
+
+#### `warnWithContext(message, context)`
+Log warnings with context:
+```typescript
+this.logger.warnWithContext('Deprecated API called', {
+  module: 'UserService',
+  method: 'legacyMethod',
+  requestId: values.requestId,
+});
+```
+
+#### `debugWithContext(message, context)`
+Log debug information (development only):
+```typescript
+this.logger.debugWithContext('Processing step 3', {
+  module: 'UserService',
+  method: 'complexOperation',
+  requestId: values.requestId,
+  step: 3,
+});
+```
+
+### Log Context Structure
+
+Every log should include:
+
+```typescript
+const context = {
+  module: 'ModuleNameService',     // Service class name
+  method: 'methodName',             // Method being executed
+  requestId: values.requestId,      // Unique request identifier
+  userId: values.userId,            // User ID (if authenticated)
+  // Add method-specific fields
+  domain: values.domain,            // Example: domain being processed
+  total: result.total,              // Example: result count
+};
+```
+
+### Error Logging Pattern
+
+Don't log the same error multiple times:
+
+```typescript
+async readOne(values: ModuleNameReadOneInput): Promise<ModuleName> {
+  const context = {
+    module: 'ModuleNameService',
+    method: 'readOne',
+    requestId: values.requestId,
+    userId: values.userId,
+    id: values.id,
+  };
+
+  this.logger.logWithContext('Starting readOne', context);
+
+  try {
+    // Check if resource exists
+    if (!exists) {
+      // Log specific error
+      this.logger.errorWithContext(
+        `Resource not found: ${values.id}`,
+        '',
+        context,
+      );
+      throw new ModuleNameNotFoundError(values.id);
+    }
+
+    // Business logic...
+
+    this.logger.logWithContext('Completed readOne', context);
+    return result;
+  } catch (error) {
+    // Only log if not already logged (don't double-log known errors)
+    if (!(error instanceof ModuleNameNotFoundError)) {
+      this.logger.errorWithContext(
+        'Error in readOne',
+        error instanceof Error ? error.stack || '' : String(error),
+        {
+          ...context,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+    }
+    throw error;
+  }
+}
+```
+
+### Environment Variables
+
+Required environment variables for logging:
+
+```env
+# Loki Configuration
+LOKI_URL=http://localhost:3100
+
+# Datadog Configuration
+DATADOG_API_KEY=your_datadog_api_key
+DATADOG_SITE=datadoghq.com
+
+# Service Information
+SERVICE_NAME=yew-backend
+NODE_ENV=development
+```
+
+### Logging Best Practices
+
+1. **Always log method start and completion** - Helps track execution flow
+2. **Include requestId and userId** - Essential for tracing requests across services
+3. **Log errors with stack traces** - Use `errorWithContext()` with stack trace
+4. **Add relevant context** - Include IDs, counts, and other useful metadata
+5. **Avoid duplicate logging** - Don't log the same error multiple times
+6. **Use appropriate log levels** - `log` for normal, `error` for errors, `warn` for warnings, `debug` for development
+7. **Keep messages concise** - Use the message for action, context for details
+8. **Log asynchronously** - Logger automatically sends to Loki/Datadog without blocking
+
+### Example: Complete Service with Logging
+
+```typescript
+import { Injectable } from '@nestjs/common';
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { UserNotFoundError } from './user.error';
+
+export interface UserReadOneInput {
+  user?: any;
+  requestId?: string;
+  userId?: string;
+  id: string;
+}
+
+@Injectable()
+export class UserService {
+  constructor(private readonly logger: CustomLoggerService) {}
+
+  async readOne(values: UserReadOneInput): Promise<User> {
+    const context = {
+      module: 'UserService',
+      method: 'readOne',
+      requestId: values.requestId,
+      userId: values.userId,
+      targetUserId: values.id,
+    };
+
+    this.logger.logWithContext('Starting readOne', context);
+
+    try {
+      const user = await this.userRepository.findOne({
+        where: { id: values.id },
+      });
+
+      if (!user) {
+        this.logger.errorWithContext(
+          `User not found: ${values.id}`,
+          '',
+          context,
+        );
+        throw new UserNotFoundError(values.id);
+      }
+
+      this.logger.logWithContext('Completed readOne', {
+        ...context,
+        userName: user.name,
+      });
+
+      return this.toUser(user);
+    } catch (error) {
+      if (!(error instanceof UserNotFoundError)) {
+        this.logger.errorWithContext(
+          'Error in readOne',
+          error instanceof Error ? error.stack || '' : String(error),
+          {
+            ...context,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+      }
+      throw error;
+    }
+  }
+}
+```
+
+### Viewing Logs
+
+**Loki**: Access logs through Grafana at your Loki URL
+**Datadog**: View logs in the Datadog Logs dashboard
+
+Both destinations receive the same structured log data with all context fields for filtering and analysis.
+
+## Observability
+
+This application uses a comprehensive observability stack with three pillars:
+
+### 1. Logging (Loki + Datadog Logs)
+
+Structured logging provides detailed information about application behavior and errors.
+
+**See `log.md` for complete logging patterns**
+
+- CustomLoggerService for structured logging
+- Log context with requestId, userId, module, method
+- Output to Loki (LGTM stack) and Datadog Logs
+- Error logging with stack traces
+
+### 2. Tracing (Tempo + Datadog APM)
+
+Distributed tracing tracks requests across services and external dependencies.
+
+**See `trace.md` for complete tracing patterns**
+
+- OpenTelemetry for instrumentation
+- Automatic HTTP and database tracing
+- Manual span creation for business operations
+- Output to Tempo (LGTM stack) and Datadog APM
+- Trace context propagation across HTTP and RabbitMQ
+
+### 3. Metrics (Prometheus/Mimir + Datadog Metrics)
+
+Metrics provide quantitative data about performance and resource usage.
+
+**See `metric.md` for complete metrics patterns**
+
+- CustomMetricsService for metrics collection
+- Counter, Gauge, Histogram, Summary metric types
+- RED method (Rate, Errors, Duration) for services
+- Output to Prometheus/Mimir (LGTM stack) and Datadog Metrics
+- /metrics endpoint for Prometheus scraping
+
+### Integration in Services
+
+All three pillars work together in service methods:
+
+```typescript
+async readOne(values: ModuleNameReadOneInput): Promise<ModuleName> {
+  // TRACING: Wrap operation in span
+  return await this.tracingService.traceAsync(
+    'ModuleNameService.readOne',
+    async (span) => {
+      // METRICS: Track operation timing
+      const startTime = Date.now();
+
+      // LOGGING: Create context
+      const context = {
+        module: 'ModuleNameService',
+        method: 'readOne',
+        requestId: values.requestId,
+        userId: values.userId,
+        traceId: values.traceId,
+        spanId: values.spanId,
+        id: values.id,
+      };
+
+      // TRACING: Add span attributes
+      span.setAttributes({
+        'service.name': 'ModuleNameService',
+        'service.method': 'readOne',
+        'resource.id': values.id,
+      });
+
+      // LOGGING: Log method start
+      this.logger.logWithContext('Starting readOne', context);
+
+      try {
+        const entity = await this.repository.findOne({
+          where: { id: values.id },
+        });
+
+        if (!entity) {
+          // METRICS: Count not found errors
+          this.metricsService.incrementCounter('resource_not_found_total', {
+            service: 'ModuleNameService',
+            method: 'readOne',
+          });
+
+          // TRACING: Add event to span
+          span.addEvent('resource.not_found', { 'resource.id': values.id });
+
+          // LOGGING: Log error
+          this.logger.errorWithContext(`Resource not found: ${values.id}`, '', context);
+
+          throw new ModuleNameNotFoundError(values.id);
+        }
+
+        // METRICS: Record success duration
+        const duration = (Date.now() - startTime) / 1000;
+        this.metricsService.recordHistogram('service_method_duration_seconds', duration, {
+          service: 'ModuleNameService',
+          method: 'readOne',
+          status: 'success',
+        });
+
+        // TRACING: Add success attributes
+        span.setAttributes({
+          'resource.found': true,
+          'resource.name': entity.name,
+        });
+
+        // LOGGING: Log completion
+        this.logger.logWithContext('Completed readOne', context);
+
+        return this.toModuleName(entity);
+      } catch (error) {
+        // METRICS: Count errors
+        this.metricsService.incrementCounter('service_errors_total', {
+          service: 'ModuleNameService',
+          method: 'readOne',
+          error_type: error.constructor.name,
+        });
+
+        // TRACING: Record exception
+        if (!(error instanceof ModuleNameNotFoundError)) {
+          span.recordException(error as Error);
+        }
+
+        // LOGGING: Log error
+        if (!(error instanceof ModuleNameNotFoundError)) {
+          this.logger.errorWithContext(
+            'Error in readOne',
+            error instanceof Error ? error.stack || '' : String(error),
+            { ...context, error: error instanceof Error ? error.message : String(error) },
+          );
+        }
+
+        throw error;
+      }
+    },
+  );
+}
+```
+
+### Correlation
+
+All three systems use common identifiers for correlation:
+
+- **requestId**: Unique ID for each HTTP request
+- **userId**: Authenticated user ID
+- **traceId**: OpenTelemetry trace ID
+- **spanId**: OpenTelemetry span ID
+
+This allows you to:
+1. Find a trace in Tempo/Datadog APM
+2. Use the traceId to find related logs in Loki/Datadog Logs
+3. Use the requestId to find related metrics in Prometheus/Datadog Metrics
+4. Investigate issues across all three systems with full context

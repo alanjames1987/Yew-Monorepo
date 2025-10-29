@@ -4,6 +4,7 @@
   "description": "Scripts for testing connections to remote services",
   "main": "index.js",
   "scripts": {
+    "format": "prettier --write \"*.js\"",
     "test:connection:elasticsearch": "node elasticsearch.js",
     "test:connection:mongo": "node mongo.js",
     "test:connection:postgres": "node postgres.js",
@@ -29,5 +30,8 @@
     "amqplib": "^0.10.5",
     "redis": "^4.7.0",
     "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "prettier": "^3.0.0"
   }
 }

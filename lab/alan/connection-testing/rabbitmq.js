@@ -13,7 +13,7 @@ async function main() {
 
     if (debug) {
       console.log(
-        `  Connection: ${connection.connection.stream.remoteAddress}:${connection.connection.stream.remotePort}`
+        `  Connection: ${connection.connection.stream.remoteAddress}:${connection.connection.stream.remotePort}`,
       );
     }
 
