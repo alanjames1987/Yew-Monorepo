@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import {
+  BaseReadManyInput,
+  applyBaseReadManyFilters
+} from '../../common/service/input';
+
 import { UserEntity } from './entities/user.entity';
 
 import {
@@ -15,54 +20,50 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  createdAt: Date;
-  updatedAt: Date;
+  created_at: Date;
+  updated_at: Date;
 }
 
-export interface UserFilter {
-  email?: string;
-  name?: string;
-}
+// inputs
 
 export interface UserCreateOneInput {
-  user?: any;
+  user?: User;
   name?: string;
   email: string;
   password: string;
 }
 
-export interface UserReadManyInput {
-  user?: any;
-  filter?: UserFilter;
-  skip?: number;
-  limit?: number;
-  sortKey?: string;
-  sortValue?: string;
-}
-
-export interface UserReadManyOutput {
-  total: number;
-  results: User[];
+export interface UserReadManyInput extends BaseReadManyInput {
+  user?: User;
+  email?: string;
+  name?: string;
 }
 
 export interface UserReadOneInput {
-  user?: any;
+  user?: User;
   id: string;
 }
 
 export interface UserReadOneMeInput {
-  user?: any;
+  user?: User;
 }
 
 export interface UserUpdateOneInput {
-  user?: any;
+  user?: User;
   id: string;
   name?: string;
 }
 
 export interface UserDeleteOneInput {
-  user?: any;
+  user?: User;
   id: string;
+}
+
+// outputs
+
+export interface UserReadManyOutput {
+  total: number;
+  results: User[];
 }
 
 // Service
@@ -84,8 +85,8 @@ export class UserService {
       id: entity.id,
       name: entity.name,
       email: entity.email,
-      createdAt: entity.createdAt,
-      updatedAt: entity.updatedAt,
+      created_at: entity.created_at,
+      updated_at: entity.updated_at,
     };
   }
 
@@ -123,16 +124,18 @@ export class UserService {
   async readMany(values: UserReadManyInput): Promise<UserReadManyOutput> {
     const queryBuilder = this.userRepository.createQueryBuilder('user');
 
+    applyBaseReadManyFilters(queryBuilder, values);
+
     // Apply filters
-    if (values.filter?.email) {
+    if (values?.email) {
       queryBuilder.andWhere('user.email = :email', {
-        email: values.filter.email,
+        email: values.email,
       });
     }
 
-    if (values.filter?.name) {
+    if (values?.name) {
       queryBuilder.andWhere('user.name LIKE :name', {
-        name: `%${values.filter.name}%`,
+        name: `%${values.name}%`,
       });
     }
 
@@ -144,7 +147,7 @@ export class UserService {
       const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
       queryBuilder.orderBy(`user.${values.sortKey}`, order);
     } else {
-      queryBuilder.orderBy('user.createdAt', 'DESC');
+      queryBuilder.orderBy('user.created_at', 'DESC');
     }
 
     // Apply pagination
@@ -189,16 +192,16 @@ export class UserService {
    * @throws {UserNotFoundError} When user is not found
    */
   async readOneMe(values: UserReadOneMeInput): Promise<User> {
-    if (!values.user?._id) {
+    if (!values.user?.id) {
       throw new UserNotFoundError('current user');
     }
 
     const entity = await this.userRepository.findOne({
-      where: { id: values.user._id },
+      where: { id: values.user.id },
     });
 
     if (!entity) {
-      throw new UserNotFoundError(values.user._id);
+      throw new UserNotFoundError(values.user.id);
     }
 
     return this.toUser(entity);

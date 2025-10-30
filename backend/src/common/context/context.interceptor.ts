@@ -1,6 +1,6 @@
 import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import { BaseRequest } from '../../dto/requests';
+import { BaseRequest } from '../dto/requests';
 import { ContextService, RequestContext } from './context.service';
 
 /**
@@ -35,7 +35,7 @@ export class ContextInterceptor implements NestInterceptor {
     // Build request context from request object
     const requestContext: RequestContext = {
       requestId: request.requestId,
-      userId: request.user?._id,
+      userId: request.user?.id,
       traceId: request.traceId,
       spanId: request.spanId,
       timestamp: request.start || new Date(),

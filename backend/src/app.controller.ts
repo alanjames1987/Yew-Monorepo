@@ -8,7 +8,7 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 
 // DTOs
-import { BaseOneResponseDTO } from './dto/responses';
+import { BaseOneResponseDTO } from './common/dto/responses';
 
 // secrets
 import {

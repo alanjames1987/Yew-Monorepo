@@ -16,6 +16,9 @@ Use `nullable: true`, `default: null`, and type as `Type | null`. All three are 
 **Let TypeORM catch errors**
 Don't use optional chaining (`?.`) or fallbacks in transformers. Let the type system and validators catch missing required values instead of masking bugs.
 
+**Add comments to describe fields**
+Each property should have a comment above it explaining its purpose, especially for complex or domain-specific fields. Keep comments concise and focused on what the field stores.
+
 ## Basic Structure
 
 Every entity follows this pattern - UUID primary key, business columns, and timestamp tracking. The `@Entity` decorator takes the table name (always plural), and indexes are defined at the class level.
@@ -26,17 +29,21 @@ import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateCol
 @Entity('users')  // Table name: plural snake_case
 @Index(['email'], { unique: true, where: '"deletedAt" IS NULL' })
 export class UserEntity {
+  // Unique identifier for this user
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
+  // User's email address - required for authentication
   @Column({ type: 'varchar', length: 255 })
-  public email: string;  // Required field (no default)
+  public email: string;
 
+  // User's display name - optional with default empty string
   @Column({ type: 'varchar', length: 255, default: '' })
-  public name: string;  // Optional with default empty string
+  public name: string;
 
+  // User's biography or description - optional and nullable
   @Column({ type: 'text', nullable: true, default: null })
-  public bio: string | null;  // Optional nullable field
+  public bio: string | null;
 
   @Column({ type: 'boolean', default: false })
   public isVerified: boolean;

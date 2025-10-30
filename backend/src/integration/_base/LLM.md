@@ -718,8 +718,8 @@ I imagine I need another API / collection called `user_integration` with the fol
 
 ```
 {
-  user_id: String,
-  integration_domain: String (the file path of the integration)
+  userId: String,
+  integrationDomain: String (the file path of the integration)
   data: {
     ????
   }

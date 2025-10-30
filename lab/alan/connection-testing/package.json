@@ -5,12 +5,12 @@
   "main": "index.js",
   "scripts": {
     "format": "prettier --write \"*.js\"",
-    "test:connection:elasticsearch": "node elasticsearch.js",
-    "test:connection:mongo": "node mongo.js",
-    "test:connection:postgres": "node postgres.js",
-    "test:connection:rabbitmq": "node rabbitmq.js",
-    "test:connection:redis": "node redis.js",
-    "test:connection:all": "npm run test:connection:elasticsearch && npm run test:connection:mongo && npm run test:connection:postgres && npm run test:connection:rabbitmq && npm run test:connection:redis"
+    "test:elasticsearch": "node elasticsearch.js",
+    "test:mongo": "node mongo.js",
+    "test:postgres": "node postgres.js",
+    "test:rabbitmq": "node rabbitmq.js",
+    "test:redis": "node redis.js",
+    "test:all": "npm run test:elasticsearch && npm run test:mongo && npm run test:postgres && npm run test:rabbitmq && npm run test:redis"
   },
   "keywords": [
     "connection",

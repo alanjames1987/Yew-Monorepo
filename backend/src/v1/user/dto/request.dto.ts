@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsEmail, IsOptional, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 
-import { BaseReadManyQueryDTO } from '../../../dto/requests';
+import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
 export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -25,20 +25,6 @@ export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsOptional()
   @IsString()
   public name?: string;
-
-  public get filter(): any {
-    const filter: any = super.filter;
-
-    if (this.email) {
-      filter.email = this.email.toLowerCase();
-    }
-
-    if (this.name) {
-      filter.name = this.name;
-    }
-
-    return filter;
-  }
 }
 
 export class UserCreateOneBodyDTO {

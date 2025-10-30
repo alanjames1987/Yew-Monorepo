@@ -21,7 +21,7 @@ export class AuthorizationGuard implements CanActivate {
 
     const user = await this.userService.readOne({
       user: 'system',
-      _id: request.session.userId,
+      id: request.session.userId,
     });
 
     request.user = user;

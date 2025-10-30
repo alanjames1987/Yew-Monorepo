@@ -9,7 +9,7 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { trace } from '@opentelemetry/api';
 
-import { BaseRequest } from '../../dto/requests';
+import { BaseRequest } from '../dto/requests';
 
 /**
  * Interceptor that automatically extracts trace context from OpenTelemetry

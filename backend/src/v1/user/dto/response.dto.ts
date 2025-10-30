@@ -3,7 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   BaseReadManyResponseDTO,
   BaseReadOneResponseDTO,
-} from '../../../dto/responses';
+} from '../../../common/dto/responses';
 
 import { UserReadManyQueryDTO } from './request.dto';
 

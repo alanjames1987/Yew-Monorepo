@@ -18,9 +18,9 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
-import { BaseRequest } from './dto/requests';
+import { BaseRequest } from './common/dto/requests';
 
-import { ResponseInterceptor } from './dto/responses';
+import { ResponseInterceptor } from './common/dto/responses';
 
 // interceptors
 

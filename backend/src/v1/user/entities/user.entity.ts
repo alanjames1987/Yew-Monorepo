@@ -1,4 +1,3 @@
-// src/entities/user.entity.ts
 import {
   Entity,
   Column,
@@ -9,7 +8,7 @@ import {
   Index,
   BeforeInsert,
   BeforeUpdate,
-  OneToMany,
+  // OneToMany,
 } from 'typeorm';
 
 import { IsEmail, MinLength } from 'class-validator';
@@ -21,7 +20,7 @@ import * as argon2 from 'argon2';
 @Entity('users')
 @Index(['email'], {
   unique: true,
-  where: '"deletedAt" IS NULL',
+  where: '"deleted_at" IS NULL',
 })
 export class UserEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -58,17 +57,13 @@ export class UserEntity {
   public password: string;
 
   @CreateDateColumn()
-  public createdAt: Date;
+  public created_at: Date;
 
   @UpdateDateColumn()
-  public updatedAt: Date;
+  public updated_at: Date;
 
   @DeleteDateColumn()
-  public deletedAt: Date | null;
-
-  // Relations
-  //   @OneToMany(() => UserIntegration, (integration) => integration.user)
-  //   integrations: UserIntegration[];
+  public deleted_at: Date | null;
 
   // Hash password before insert or update
   @BeforeInsert()
@@ -88,6 +83,10 @@ export class UserEntity {
       return false;
     }
   }
+
+  // Relations
+  //   @OneToMany(() => UserIntegration, (integration) => integration.user)
+  //   integrations: UserIntegration[];
 
   // Transform for JSON serialization (excludes password)
   toJSON() {

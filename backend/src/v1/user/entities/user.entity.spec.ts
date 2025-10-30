@@ -2,8 +2,8 @@ import { uuidv7 } from 'uuidv7';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
-
 import { DataSource } from 'typeorm';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 import * as dotenv from 'dotenv';
 
@@ -28,8 +28,9 @@ describe('UserEntity (Postgres Integration)', () => {
           entities: [UserEntity],
           synchronize: true,
           // delete the table/schema before each test
-          dropSchema: true,
+          // dropSchema: true,
           logging: false,
+          namingStrategy: new SnakeNamingStrategy(),
         }),
         TypeOrmModule.forFeature([UserEntity]),
       ],
@@ -64,9 +65,9 @@ describe('UserEntity (Postgres Integration)', () => {
         name: true,
         email: true,
         password: true,
-        createdAt: true,
-        updatedAt: true,
-        deletedAt: true,
+        created_at: true,
+        updated_at: true,
+        deleted_at: true,
       },
     });
 
@@ -75,8 +76,8 @@ describe('UserEntity (Postgres Integration)', () => {
     expect(savedUser.name).toBe(user.name);
     expect(savedUser.email).toBe(user.email.trim());
     expect(savedUser.password).toMatch(/^\$argon2/);
-    expect(savedUser.createdAt).toBeInstanceOf(Date);
-    expect(savedUser.deletedAt).toBeNull();
+    expect(savedUser.created_at).toBeInstanceOf(Date);
+    expect(savedUser.deleted_at).toBeNull();
 
     const isValidPassword = await savedUser.verifyPassword(passwordRaw);
     expect(isValidPassword).toBe(true);
@@ -98,8 +99,8 @@ describe('UserEntity (Postgres Integration)', () => {
     expect(plain).toHaveProperty('email');
     // expect the JSON object to not have the password
     expect(plain).not.toHaveProperty('password');
-    expect(plain).toHaveProperty('createdAt');
-    expect(plain).toHaveProperty('updatedAt');
-    expect(plain).toHaveProperty('deletedAt');
+    expect(plain).toHaveProperty('created_at');
+    expect(plain).toHaveProperty('updated_at');
+    expect(plain).toHaveProperty('deleted_at');
   });
 });

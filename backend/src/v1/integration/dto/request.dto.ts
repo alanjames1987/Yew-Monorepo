@@ -6,7 +6,7 @@ import { FilterQuery } from 'mongoose';
 
 // system libs
 
-import { BaseReadManyQueryDTO } from '../../../dto/requests';
+import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
 export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {

@@ -26,7 +26,7 @@ import {
 
 import { AuthorizationGuard } from '../../auth/authorization.guard';
 
-import { BaseRequest } from '../../dto/requests';
+import { BaseRequest } from '../../common/dto/requests';
 
 import {
   UserService,
@@ -95,11 +95,7 @@ export class UserController {
   ): Promise<UserReadManyResponseDTO> {
     const { total, results } = await this.userService.readMany({
       user: req.user,
-      filter: query.filter,
-      skip: query.skip,
-      limit: query.limit,
-      sortKey: query.sortKey,
-      sortValue: query.sortValue,
+      ...query,
     });
 
     return new UserReadManyResponseDTO({
