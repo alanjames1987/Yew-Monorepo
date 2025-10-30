@@ -4,8 +4,8 @@ Entities are your database table definitions. They map TypeScript classes to Pos
 
 ## Core Principles
 
-**Property names must match database columns exactly**
-TypeORM doesn't auto-convert camelCase to snake_case. If your database column is `created_at`, your property must be `created_at`, not `createdAt`. This is the most common mistake.
+**Use camelCase in code, snake_case in database**
+We use `SnakeNamingStrategy` which automatically converts camelCase properties to snake_case columns. Write `createdAt` in code, it becomes `created_at` in the database.
 
 **Every column needs a `default` OR is required**
 There's no middle ground. Either provide a sensible default value or make the field required (user must provide it).
@@ -156,10 +156,11 @@ Define relationships between entities. Always include the foreign key column exp
 ```typescript
 // Many-to-One: A post belongs to one user
 @ManyToOne(() => UserEntity, (user) => user.posts)
+@JoinColumn({ name: 'user_id' })  // Explicit column name
 public user: UserEntity;
 
-@Column()
-public userId: string;  // Foreign key
+@Column({ type: 'uuid' })
+public userId: string;  // Foreign key (becomes user_id in DB)
 
 // One-to-Many: A user has many posts
 @OneToMany(() => PostEntity, (post) => post.user)
@@ -188,17 +189,6 @@ Without the `where` clause, you can't reuse the same email after soft delete.
 
 // Good - email can be reused
 @Index(['email'], { unique: true, where: '"deletedAt" IS NULL' })
-```
-
-**❌ Don't assume TypeORM converts naming**
-Most common mistake. TypeORM does NOT convert camelCase to snake_case.
-```typescript
-// If DB column is "created_at"
-@CreateDateColumn()
-public createdAt: Date;  // ✗ Won't find column
-
-@CreateDateColumn()
-public created_at: Date;  // ✓ Matches DB exactly
 ```
 
 **❌ Don't rehash already hashed passwords**
