@@ -5,15 +5,12 @@ import {
   NotFoundException,
   Param,
   Query,
-  Req,
   Res,
 } from '@nestjs/common';
 
 import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { Response } from 'express';
-
-import { BaseRequest } from '../../dto/requests';
 
 import {
   IntegrationNotFoundError,
@@ -45,15 +42,10 @@ export class IntegrationController {
   @ApiQuery({ type: IntegrationReadManyQueryDTO })
   @ApiOkResponse({ type: IntegrationReadManyResponseDTO })
   async readMany(
-    @Req() req: BaseRequest,
     @Query() query: IntegrationReadManyQueryDTO,
   ): Promise<IntegrationReadManyResponseDTO> {
+    // Context (requestId, userId, traceId, spanId) automatically available via ContextService
     const { total, results } = await this.integrationService.readMany({
-      user: req.user,
-      requestId: req.requestId,
-      userId: req.user?._id,
-      traceId: req.traceId,
-      spanId: req.spanId,
       filter: query.filter,
       skip: query.skip,
       limit: query.limit,
@@ -78,16 +70,11 @@ export class IntegrationController {
   })
   @ApiOkResponse({ type: IntegrationReadOneResponseDTO })
   async readOne(
-    @Req() req: BaseRequest,
     @Param('domain') domain: string,
   ): Promise<IntegrationReadOneResponseDTO> {
     try {
+      // Context (requestId, userId, traceId, spanId) automatically available via ContextService
       const result = await this.integrationService.readOne({
-        user: req.user,
-        requestId: req.requestId,
-        userId: req.user?._id,
-        traceId: req.traceId,
-        spanId: req.spanId,
         domain: domain,
       });
 
@@ -127,17 +114,12 @@ export class IntegrationController {
     },
   })
   async readOneIcon(
-    @Req() req: BaseRequest,
     @Param('domain') domain: string,
     @Res() res: Response,
   ): Promise<void> {
     try {
+      // Context (requestId, userId, traceId, spanId) automatically available via ContextService
       const iconBuffer = await this.integrationService.readOneIcon({
-        user: req.user,
-        requestId: req.requestId,
-        userId: req.user?._id,
-        traceId: req.traceId,
-        spanId: req.spanId,
         domain: domain,
       });
 

@@ -29,6 +29,13 @@ import {
 
 import { AuthorizationModule } from './auth/authorization.module';
 
+// observability modules
+import { ContextModule } from './common/context/context.module';
+import { LoggerModule } from './common/logger/logger.module';
+import { TracingModule } from './common/tracing/tracing.module';
+import { MetricsModule } from './common/metrics/metrics.module';
+import { HealthModule } from './common/health/health.module';
+
 import { IntegrationModule } from './v1/integration/integration.module';
 
 import { TestingModule } from './v1/testing/testing.module';
@@ -90,6 +97,13 @@ export async function mongoClose(): Promise<any> {
         };
       },
     }),
+
+    // Observability modules (all marked as @Global())
+    ContextModule,
+    LoggerModule,
+    TracingModule,
+    MetricsModule,
+    HealthModule,
 
     AuthorizationModule,
 

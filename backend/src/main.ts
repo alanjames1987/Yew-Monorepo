@@ -24,6 +24,7 @@ import { ResponseInterceptor } from './dto/responses';
 
 // interceptors
 
+import { ContextInterceptor } from './common/context/context.interceptor';
 import { MetricsInterceptor } from './common/metrics/metrics.interceptor';
 import { TracingInterceptor } from './common/tracing/tracing.interceptor';
 
@@ -116,11 +117,13 @@ async function bootstrap() {
   });
 
   // register global interceptors
-  // order matters: TracingInterceptor -> MetricsInterceptor -> ResponseInterceptor
+  // CRITICAL: Order matters!
+  // ContextInterceptor -> TracingInterceptor -> MetricsInterceptor -> ResponseInterceptor
   app.useGlobalInterceptors(
-    app.get(TracingInterceptor),      // Extracts trace context first
-    app.get(MetricsInterceptor),       // Records metrics second
-    new ResponseInterceptor(),         // Adds response metadata last
+    app.get(ContextInterceptor),       // 1. Store context in AsyncLocalStorage FIRST
+    app.get(TracingInterceptor),       // 2. Extract trace context
+    app.get(MetricsInterceptor),       // 3. Record metrics
+    new ResponseInterceptor(),         // 4. Add response metadata
   );
 
   app.use(

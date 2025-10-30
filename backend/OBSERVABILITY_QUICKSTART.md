@@ -13,24 +13,23 @@ This guide helps you quickly add full observability (logging, tracing, metrics) 
 
 ## 1. Controllers (Automatic - No Code Needed!)
 
-Controllers get automatic observability via global interceptors:
+Controllers get automatic observability via global interceptors. With **ContextService**, you don't even need to pass context parameters:
 
 ```typescript
-import { Controller, Get, Req } from '@nestjs/common';
-import { BaseRequest } from '../../dto/requests';
+import { Controller, Get, Query } from '@nestjs/common';
 
 @Controller({ version: '1', path: 'example' })
 export class ExampleController {
   constructor(private readonly exampleService: ExampleService) {}
 
   @Get()
-  async readMany(@Req() req: BaseRequest) {
-    // Trace context automatically available
+  async readMany(@Query() query: ExampleReadManyQueryDTO) {
+    // Context (requestId, userId, traceId, spanId) automatically available via ContextService!
+    // No need to extract from request and pass to service
     const result = await this.exampleService.readMany({
-      requestId: req.requestId,  // From middleware
-      userId: req.user?._id,     // From auth guard
-      traceId: req.traceId,      // From TracingInterceptor ✅
-      spanId: req.spanId,        // From TracingInterceptor ✅
+      filter: query.filter,  // Only business parameters!
+      skip: query.skip,
+      limit: query.limit,
     });
 
     return new ResponseDTO({ result });
@@ -41,25 +40,29 @@ export class ExampleController {
 ```
 
 **What happens automatically:**
+- ✅ ContextInterceptor stores requestId, userId, traceId, spanId in AsyncLocalStorage
 - ✅ HTTP metrics recorded (rate, duration, status)
 - ✅ Trace context extracted and attached to request
 - ✅ Response gets requestId, duration, timestamp
 
 **What you DON'T need:**
+- ❌ No `@Req() req: BaseRequest` parameter
 - ❌ No manual `metricsService` injection
 - ❌ No manual trace context extraction
+- ❌ No manual context parameter passing to services
 - ❌ No manual timing/duration tracking
 - ❌ No try-catch for metrics
 
-## 2. Services (Manual Instrumentation)
+## 2. Services (Manual Instrumentation with ContextService)
 
-Services need manual instrumentation for business operations:
+Services need manual instrumentation for business operations. Use **ContextService** to access request context automatically without passing parameters:
 
 ```typescript
 import { Injectable } from '@nestjs/common';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { CustomTracingService } from '../../common/tracing/tracing.service';
 import { CustomMetricsService } from '../../common/metrics/metrics.service';
+import { ContextService } from '../../common/context/context.service';
 
 @Injectable()
 export class ExampleService {
@@ -67,6 +70,7 @@ export class ExampleService {
     private readonly logger: CustomLoggerService,
     private readonly tracingService: CustomTracingService,
     private readonly metricsService: CustomMetricsService,
+    private readonly contextService: ContextService, // ← NEW!
   ) {}
 
   async readMany(values: ExampleReadManyInput): Promise<ExampleReadManyOutput> {
@@ -76,27 +80,24 @@ export class ExampleService {
       async (span) => {
         const startTime = Date.now();
 
-        // Logging context
+        // Get context from ContextService - no parameter passing needed!
         const context = {
           module: 'ExampleService',
           method: 'readMany',
-          requestId: values.requestId,
-          userId: values.userId,
-          traceId: values.traceId,
-          spanId: values.spanId,
+          ...this.contextService.getLoggingContext(), // ← Automatic context!
         };
 
         // Add span attributes
         span.setAttributes({
           'service.name': 'ExampleService',
           'service.method': 'readMany',
-          'user.id': values.userId || 'anonymous',
+          'user.id': this.contextService.getUserIdOr('anonymous'), // ← From ContextService!
         });
 
         this.logger.logWithContext('Starting readMany', context);
 
         try {
-          // Your business logic here
+          // Your business logic here with clean parameters (no context fields!)
           const results = await this.doWork();
 
           // Success metrics
@@ -135,12 +136,19 @@ export class ExampleService {
 ```
 
 **Required instrumentation:**
+- ✅ Inject `ContextService` in constructor
 - ✅ Wrap method in `tracingService.traceAsync()`
-- ✅ Create logging context with all IDs
+- ✅ Get logging context with `contextService.getLoggingContext()`
 - ✅ Add span attributes
 - ✅ Log start/completion
 - ✅ Record duration metrics
 - ✅ Record error metrics
+
+**Benefits of ContextService:**
+- ✅ No need to pass `requestId`, `userId`, `traceId`, `spanId` as parameters
+- ✅ Cleaner Input interfaces (only business parameters)
+- ✅ Context automatically available anywhere in the request chain
+- ✅ Less boilerplate code
 
 ## 3. Database Operations
 
@@ -308,13 +316,16 @@ async handleCreated(@Payload() data: any, @Ctx() context: RmqContext) {
 
 ### Controller
 - [ ] No changes needed! Automatic observability ✅
+- [ ] No context parameter passing needed! ContextService handles it ✅
 
 ### Service
 - [ ] Inject `CustomLoggerService`
 - [ ] Inject `CustomTracingService`
 - [ ] Inject `CustomMetricsService`
+- [ ] Inject `ContextService` ← NEW!
+- [ ] Remove `requestId`, `userId`, `traceId`, `spanId` from Input interfaces
 - [ ] Wrap methods in `traceAsync()`
-- [ ] Add logging context
+- [ ] Use `contextService.getLoggingContext()` for logging context
 - [ ] Add span attributes
 - [ ] Record duration metrics
 - [ ] Record error metrics

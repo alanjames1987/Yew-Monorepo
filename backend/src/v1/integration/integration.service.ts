@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { CustomTracingService } from '../../common/tracing/tracing.service';
 import { CustomMetricsService } from '../../common/metrics/metrics.service';
+import { ContextService } from '../../common/context/context.service';
 
 import {
   IntegrationNotFoundError,
@@ -31,11 +32,6 @@ export interface IntegrationFilter {
 }
 
 export interface IntegrationReadManyInput {
-  user?: any;
-  requestId?: string;
-  userId?: string;
-  traceId?: string;
-  spanId?: string;
   filter?: IntegrationFilter;
   skip?: number;
   limit?: number;
@@ -49,20 +45,10 @@ export interface IntegrationReadManyOutput {
 }
 
 export interface IntegrationReadOneInput {
-  user?: any;
-  requestId?: string;
-  userId?: string;
-  traceId?: string;
-  spanId?: string;
   domain: string;
 }
 
 export interface IntegrationReadOneIconInput {
-  user?: any;
-  requestId?: string;
-  userId?: string;
-  traceId?: string;
-  spanId?: string;
   domain: string;
 }
 
@@ -74,6 +60,7 @@ export class IntegrationService {
     private readonly logger: CustomLoggerService,
     private readonly tracingService: CustomTracingService,
     private readonly metricsService: CustomMetricsService,
+    private readonly contextService: ContextService,
   ) {}
 
   /**
@@ -89,21 +76,19 @@ export class IntegrationService {
       async (span) => {
         const startTime = Date.now();
 
+        // Get context from ContextService instead of parameters
         const context = {
           module: 'IntegrationService',
           method: 'readMany',
-          requestId: values.requestId,
-          userId: values.userId,
-          traceId: values.traceId,
-          spanId: values.spanId,
+          ...this.contextService.getLoggingContext(),
         };
 
         // Add span attributes
         span.setAttributes({
           'service.name': 'IntegrationService',
           'service.method': 'readMany',
-          'user.id': values.userId || 'anonymous',
-          'request.id': values.requestId || '',
+          'user.id': this.contextService.getUserIdOr('anonymous'),
+          'request.id': this.contextService.getRequestIdOr(''),
           'filter.q': values.filter?.q || '',
         });
 
@@ -241,13 +226,11 @@ export class IntegrationService {
       async (span) => {
         const startTime = Date.now();
 
+        // Get context from ContextService instead of parameters
         const context = {
           module: 'IntegrationService',
           method: 'readOne',
-          requestId: values.requestId,
-          userId: values.userId,
-          traceId: values.traceId,
-          spanId: values.spanId,
+          ...this.contextService.getLoggingContext(),
           domain: values.domain,
         };
 
@@ -255,8 +238,8 @@ export class IntegrationService {
         span.setAttributes({
           'service.name': 'IntegrationService',
           'service.method': 'readOne',
-          'user.id': values.userId || 'anonymous',
-          'request.id': values.requestId || '',
+          'user.id': this.contextService.getUserIdOr('anonymous'),
+          'request.id': this.contextService.getRequestIdOr(''),
           'integration.domain': values.domain,
         });
 
@@ -399,13 +382,11 @@ export class IntegrationService {
       async (span) => {
         const startTime = Date.now();
 
+        // Get context from ContextService instead of parameters
         const context = {
           module: 'IntegrationService',
           method: 'readOneIcon',
-          requestId: values.requestId,
-          userId: values.userId,
-          traceId: values.traceId,
-          spanId: values.spanId,
+          ...this.contextService.getLoggingContext(),
           domain: values.domain,
         };
 
@@ -413,8 +394,8 @@ export class IntegrationService {
         span.setAttributes({
           'service.name': 'IntegrationService',
           'service.method': 'readOneIcon',
-          'user.id': values.userId || 'anonymous',
-          'request.id': values.requestId || '',
+          'user.id': this.contextService.getUserIdOr('anonymous'),
+          'request.id': this.contextService.getRequestIdOr(''),
           'integration.domain': values.domain,
           'file.type': 'icon',
         });
