@@ -20,8 +20,8 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  created_at: Date;
-  updated_at: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // inputs
@@ -85,8 +85,8 @@ export class UserService {
       id: entity.id,
       name: entity.name,
       email: entity.email,
-      created_at: entity.created_at,
-      updated_at: entity.updated_at,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
     };
   }
 

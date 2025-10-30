@@ -65,9 +65,9 @@ describe('UserEntity (Postgres Integration)', () => {
         name: true,
         email: true,
         password: true,
-        created_at: true,
-        updated_at: true,
-        deleted_at: true,
+        createdAt: true,
+        updatedAt: true,
+        deletedAt: true,
       },
     });
 
@@ -76,8 +76,8 @@ describe('UserEntity (Postgres Integration)', () => {
     expect(savedUser.name).toBe(user.name);
     expect(savedUser.email).toBe(user.email.trim());
     expect(savedUser.password).toMatch(/^\$argon2/);
-    expect(savedUser.created_at).toBeInstanceOf(Date);
-    expect(savedUser.deleted_at).toBeNull();
+    expect(savedUser.createdAt).toBeInstanceOf(Date);
+    expect(savedUser.deletedAt).toBeNull();
 
     const isValidPassword = await savedUser.verifyPassword(passwordRaw);
     expect(isValidPassword).toBe(true);
@@ -99,8 +99,8 @@ describe('UserEntity (Postgres Integration)', () => {
     expect(plain).toHaveProperty('email');
     // expect the JSON object to not have the password
     expect(plain).not.toHaveProperty('password');
-    expect(plain).toHaveProperty('created_at');
-    expect(plain).toHaveProperty('updated_at');
-    expect(plain).toHaveProperty('deleted_at');
+    expect(plain).toHaveProperty('createdAt');
+    expect(plain).toHaveProperty('updatedAt');
+    expect(plain).toHaveProperty('deletedAt');
   });
 });

@@ -57,13 +57,13 @@ export class UserEntity {
   public password: string;
 
   @CreateDateColumn()
-  public created_at: Date;
+  public createdAt: Date;
 
   @UpdateDateColumn()
-  public updated_at: Date;
+  public updatedAt: Date;
 
   @DeleteDateColumn()
-  public deleted_at: Date | null;
+  public deletedAt: Date | null;
 
   // Hash password before insert or update
   @BeforeInsert()
