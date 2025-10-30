@@ -21,12 +21,12 @@ Each property should have a comment above it explaining its purpose, especially 
 
 ## Basic Structure
 
-Every entity follows this pattern - UUID primary key, business columns, and timestamp tracking. The `@Entity` decorator takes the table name (always plural), and indexes are defined at the class level.
+Every entity follows this pattern - UUID primary key, business columns, and timestamp tracking. The `@Entity` decorator takes the table name (always singular), and indexes are defined at the class level.
 
 ```typescript
 import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, DeleteDateColumn, Index } from 'typeorm';
 
-@Entity('users')  // Table name: plural snake_case
+@Entity('user')  // Table name: singular snake_case
 @Index(['email'], { unique: true, where: '"deletedAt" IS NULL' })
 export class UserEntity {
   // Unique identifier for this user
@@ -141,12 +141,15 @@ toJSON() {
 
 Soft deletes mark records as deleted without removing them from the database. Critical: unique indexes must include the `where` clause to allow reusing emails/usernames after soft delete.
 
+**Important:** Raw SQL in the `where` clause uses actual database column names (snake_case), not property names (camelCase).
+
 ```typescript
 @DeleteDateColumn()
 public deletedAt: Date | null;
 
 // Allows same email to be used again after soft delete
-@Index(['email'], { unique: true, where: '"deletedAt" IS NULL' })
+// Note: where clause uses 'deleted_at' (DB column), not 'deletedAt' (property)
+@Index(['email'], { unique: true, where: '"deleted_at" IS NULL' })
 ```
 
 ## Relations
@@ -182,13 +185,14 @@ to: (value: string) => value.toLowerCase()
 ```
 
 **❌ Don't forget soft delete filter on unique indexes**
-Without the `where` clause, you can't reuse the same email after soft delete.
+Without the `where` clause, you can't reuse the same email after soft delete. Remember: raw SQL uses database column names (snake_case).
 ```typescript
 // Bad - can't reuse email after delete
 @Index(['email'], { unique: true })
 
 // Good - email can be reused
-@Index(['email'], { unique: true, where: '"deletedAt" IS NULL' })
+// IMPORTANT: Use 'deleted_at' (DB column), not 'deletedAt' (property)
+@Index(['email'], { unique: true, where: '"deleted_at" IS NULL' })
 ```
 
 **❌ Don't rehash already hashed passwords**
@@ -223,5 +227,5 @@ toJSON() {
 
 **Other common mistakes:**
 - ❌ Using auto-increment IDs instead of UUID
-- ❌ Using singular table names (`user` instead of `users`)
+- ❌ Using plural table names (`users` instead of `user`)
 - ❌ Forgetting `public` modifier on properties

@@ -17,7 +17,7 @@ import * as argon2 from 'argon2';
 
 // import { UserIntegration } from './user-integration.entity';
 
-@Entity('users')
+@Entity('user')
 @Index(['email'], {
   unique: true,
   where: '"deleted_at" IS NULL',

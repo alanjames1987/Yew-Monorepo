@@ -1,0 +1,89 @@
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
+  DeleteDateColumn,
+  Index,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
+
+import { UserEntity } from '../../user/entities/user.entity';
+
+export enum UserIntegrationStatus {
+  ACTIVE = 'active',
+  ERROR = 'error',
+  REVOKED = 'revoked',
+  PENDING = 'pending',
+}
+
+@Entity('user_integration')
+@Index(['userId', 'integrationId'], {
+  unique: true,
+  where: '"deleted_at" IS NULL',
+})
+export class UserIntegrationEntity {
+  // Unique identifier for this user integration record
+  @PrimaryGeneratedColumn('uuid')
+  public id: string;
+
+  // Foreign key reference to the user who owns this integration
+  @Column({ type: 'uuid' })
+  public userId: string;
+
+  // Identifier for which integration this is (e.g., "slack", "notion", "gmail")
+  @Column({ type: 'varchar', length: 255 })
+  public integrationId: string;
+
+  // File path or registry key for the integration implementation (e.g., "integrations/slack")
+  @Column({ type: 'varchar', length: 255 })
+  public integrationDomain: string;
+
+  // Authentication details like access tokens, refresh tokens, API keys, passwords (encrypted at rest)
+  // Structure varies per integration type - sFTP uses username/password, OAuth uses tokens
+  @Column({ type: 'jsonb', default: {} })
+  public credentials: Record<string, any>;
+
+  // User-provided configuration options (URLs, intervals, filters, channels, etc.)
+  // Specific to each integration type
+  @Column({ type: 'jsonb', default: {} })
+  public config: Record<string, any>;
+
+  // Metadata such as token expiry times, last sync time, or system info
+  // Used for tracking integration state and health
+  @Column({ type: 'jsonb', default: {} })
+  public meta: Record<string, any>;
+
+  // Current connection state - active, error, revoked, or pending
+  @Column({
+    type: 'enum',
+    enum: UserIntegrationStatus,
+    default: UserIntegrationStatus.PENDING,
+  })
+  public status: UserIntegrationStatus;
+
+  @CreateDateColumn()
+  public createdAt: Date;
+
+  @UpdateDateColumn()
+  public updatedAt: Date;
+
+  @DeleteDateColumn()
+  public deletedAt: Date | null;
+
+  // Relations
+  @ManyToOne(() => UserEntity)
+  @JoinColumn({ name: 'user_id' })
+  public user: UserEntity;
+
+  // Transform for JSON serialization (excludes sensitive credentials)
+  toJSON() {
+    const { credentials, ...result } = this;
+    return {
+      ...result,
+      credentials: credentials ? '***REDACTED***' : undefined,
+    };
+  }
+}
