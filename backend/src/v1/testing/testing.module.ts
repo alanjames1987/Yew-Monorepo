@@ -10,7 +10,7 @@ import {
 // services
 import { TestingService } from './testing.service';
 
-import { RABBITMQ_CONNECTION_URL } from '../../config/secrets';
+import { RABBITMQ_CONNECTION_URL } from '../../common/config/secrets';
 
 @Module({
   imports: [

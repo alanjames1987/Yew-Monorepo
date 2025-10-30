@@ -1,0 +1,40 @@
+let CRON_ENABLED: boolean = false;
+let MONGODB_CONNECTION_URL: string = '';
+let POSTGRES_URL: string = '';
+let RABBITMQ_CONNECTION_URL: string = '';
+let GOOGLE_CLIENT_ID: string = '';
+let GOOGLE_CLIENT_SECRET: string = '';
+let GOOGLE_REDIRECT_URI: string = '';
+
+// parse from AWS Secrets Manager
+// this happens when running on AWS
+try {
+  const secrets = JSON.parse(process.env.YEW_SECRETS);
+  CRON_ENABLED = secrets.CRON_ENABLED === 'TRUE';
+  MONGODB_CONNECTION_URL = secrets.MONGODB_CONNECTION_URL;
+  POSTGRES_URL = secrets.POSTGRES_URL;
+  RABBITMQ_CONNECTION_URL = secrets.RABBITMQ_CONNECTION_URL;
+  GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
+  GOOGLE_CLIENT_SECRET = secrets.GOOGLE_CLIENT_SECRET;
+  GOOGLE_REDIRECT_URI = secrets.GOOGLE_REDIRECT_URI;
+} catch (e) {
+  // parse the .env file
+  // this happens when running locally
+  CRON_ENABLED = process.env.CRON_ENABLED === 'TRUE';
+  MONGODB_CONNECTION_URL = process.env.MONGODB_CONNECTION_URL;
+  POSTGRES_URL = process.env.POSTGRES_URL;
+  RABBITMQ_CONNECTION_URL = process.env.RABBITMQ_CONNECTION_URL;
+  GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+  GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+  GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
+}
+
+export {
+  CRON_ENABLED,
+  MONGODB_CONNECTION_URL,
+  POSTGRES_URL,
+  RABBITMQ_CONNECTION_URL,
+  GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET,
+  GOOGLE_REDIRECT_URI,
+};

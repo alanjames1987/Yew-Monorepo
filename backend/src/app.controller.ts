@@ -17,7 +17,7 @@ import {
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   GOOGLE_REDIRECT_URI,
-} from './config/secrets';
+} from './common/config/secrets';
 
 @Controller('healthcheck')
 export class HealthCheckController {

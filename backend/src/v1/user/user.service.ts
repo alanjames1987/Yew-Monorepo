@@ -126,7 +126,6 @@ export class UserService {
 
     applyBaseReadManyFilters(queryBuilder, values);
 
-    // Apply filters
     if (values?.email) {
       queryBuilder.andWhere('user.email = :email', {
         email: values.email,
@@ -139,10 +138,8 @@ export class UserService {
       });
     }
 
-    // Get total count
     const total = await queryBuilder.getCount();
 
-    // Apply sorting
     if (values.sortKey && values.sortValue) {
       const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
       queryBuilder.orderBy(`user.${values.sortKey}`, order);
@@ -150,7 +147,6 @@ export class UserService {
       queryBuilder.orderBy('user.created_at', 'DESC');
     }
 
-    // Apply pagination
     if (values.skip) {
       queryBuilder.skip(values.skip);
     }

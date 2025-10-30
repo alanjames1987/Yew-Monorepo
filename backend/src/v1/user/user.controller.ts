@@ -24,7 +24,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
-import { AuthorizationGuard } from '../../auth/authorization.guard';
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 
 import { BaseRequest } from '../../common/dto/requests';
 

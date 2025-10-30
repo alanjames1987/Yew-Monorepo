@@ -60,7 +60,7 @@ import { TestingModule } from './v1/testing/testing.module';
 // in memory mongo server
 let mongoMemoryServer: MongoMemoryServer;
 
-import { MONGODB_CONNECTION_URL } from './config/secrets';
+import { MONGODB_CONNECTION_URL } from './common/config/secrets';
 
 export async function mongoClose(): Promise<any> {
   if (mongoMemoryServer) {

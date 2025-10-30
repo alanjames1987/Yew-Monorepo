@@ -3,7 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 // modules
 
-import { AuthorizationModule } from '../../auth/authorization.module';
+import { AuthorizationModule } from '../../common/auth/authorization.module';
 
 // entities
 
