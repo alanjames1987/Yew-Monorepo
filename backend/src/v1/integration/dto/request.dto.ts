@@ -19,14 +19,4 @@ export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsOptional()
   @IsString()
   public q?: string;
-
-  public get filter(): any {
-    const filter: any = {};
-
-    if (this.q) {
-      filter.q = this.q;
-    }
-
-    return filter;
-  }
 }

@@ -26,13 +26,8 @@ export interface Integration {
   // Add other manifest fields as needed
 }
 
-export interface IntegrationFilter {
-  q?: string;
-  // Add other filter fields as needed
-}
-
 export interface IntegrationReadManyInput {
-  filter?: IntegrationFilter;
+  q?: string;
   skip?: number;
   limit?: number;
   sortKey?: string;
@@ -89,7 +84,7 @@ export class IntegrationService {
           'service.method': 'readMany',
           'user.id': this.contextService.getUserIdOr('anonymous'),
           'request.id': this.contextService.getRequestIdOr(''),
-          'filter.q': values.filter?.q || '',
+          'filter.q': values.q || '',
         });
 
         this.logger.logWithContext('Starting readMany', context);
@@ -117,8 +112,8 @@ export class IntegrationService {
               manifest.domain = file;
 
               // Apply search filter if provided
-              if (values.filter?.q) {
-                const searchQuery = values.filter.q.toLowerCase();
+              if (values.q) {
+                const searchQuery = values.q.toLowerCase();
                 const matchesSearch =
                   manifest.name?.toLowerCase().includes(searchQuery) ||
                   manifest.description?.toLowerCase().includes(searchQuery) ||
@@ -171,7 +166,7 @@ export class IntegrationService {
           // Add span attributes for result
           span.setAttributes({
             'result.count': result.total,
-            'result.filtered': values.filter?.q ? true : false,
+            'result.filtered': values.q ? true : false,
           });
 
           this.logger.logWithContext('Completed readMany', {

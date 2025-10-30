@@ -46,7 +46,7 @@ export class IntegrationController {
   ): Promise<IntegrationReadManyResponseDTO> {
     // Context (requestId, userId, traceId, spanId) automatically available via ContextService
     const { total, results } = await this.integrationService.readMany({
-      filter: query.filter,
+      q: query.q,
       skip: query.skip,
       limit: query.limit,
       sortKey: query.sortKey,
