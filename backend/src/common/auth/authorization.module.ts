@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AuthorizationGuard } from './authorization.guard';
 
-import { UserModule } from '../v1/user/user.module';
+import { UserModule } from '../../v1/user/user.module';
 
 @Module({
   imports: [UserModule],

@@ -28,12 +28,6 @@ import { ContextInterceptor } from './common/context/context.interceptor';
 import { MetricsInterceptor } from './common/metrics/metrics.interceptor';
 import { TracingInterceptor } from './common/tracing/tracing.interceptor';
 
-// configure mongoose error filters
-
-import { MongooseValidationErrorFilter } from './database/mongoose-error';
-import { MongooseCastErrorFilter } from './database/mongoose-error';
-import { MongoErrorFilter } from './database/mongoose-error';
-
 // session
 
 import { default as expressSession } from 'express-session';
@@ -156,10 +150,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-
-  app.useGlobalFilters(new MongooseValidationErrorFilter());
-  app.useGlobalFilters(new MongooseCastErrorFilter());
-  app.useGlobalFilters(new MongoErrorFilter());
 
   const config = new DocumentBuilder()
     .setTitle('Docs')

@@ -2,7 +2,7 @@ import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 
 // schemas
 
-import { UserService } from '../v1/user/user.service';
+import { UserService } from '../../v1/user/user.service';
 
 @Injectable()
 export class AuthorizationGuard implements CanActivate {

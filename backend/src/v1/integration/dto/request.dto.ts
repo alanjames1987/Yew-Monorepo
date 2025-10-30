@@ -2,8 +2,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 
 import { IsString, IsOptional } from 'class-validator';
 
-import { FilterQuery } from 'mongoose';
-
 // system libs
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
@@ -23,7 +21,7 @@ export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   public q?: string;
 
   public get filter(): any {
-    const filter: FilterQuery<any> = super.filter;
+    const filter: any = {};
 
     if (this.q) {
       filter.q = this.q;

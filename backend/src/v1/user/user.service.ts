@@ -40,7 +40,7 @@ export interface UserReadManyInput extends BaseReadManyInput {
 }
 
 export interface UserReadOneInput {
-  user?: User;
+  user?: User | string; // string is for the system during auth
   id: string;
 }
 

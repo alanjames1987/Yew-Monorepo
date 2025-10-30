@@ -2,9 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { ScheduleModule } from '@nestjs/schedule';
 
-import { MongooseModule } from '@nestjs/mongoose';
-
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 // integrations
 
@@ -27,7 +26,7 @@ import {
   RootController,
 } from './app.controller';
 
-import { AuthorizationModule } from './auth/authorization.module';
+import { AuthorizationModule } from './common/auth/authorization.module';
 
 // observability modules
 import { ContextModule } from './common/context/context.module';
@@ -37,65 +36,36 @@ import { MetricsModule } from './common/metrics/metrics.module';
 import { HealthModule } from './common/health/health.module';
 
 import { IntegrationModule } from './v1/integration/integration.module';
+import { UserModule } from './v1/user/user.module';
+import { UserIntegrationModule } from './v1/user-integration/user-integration.module';
 
 import { TestingModule } from './v1/testing/testing.module';
 
-// import { AgentModule } from './v1/agent/agent.module';
-// import { ConversationMessageModule } from './v1/conversation-message/conversation-message.module';
-// import { ConversationModule } from './v1/conversation/conversation.module';
-// import { SessionModule } from './v1/session/session.module';
-// import { UserIntegrationGmailContentModule } from './v1/user-integration-gmail-content/user-integration-gmail-content.module';
-// import { UserIntegrationGmailModule } from './v1/user-integration-gmail/user-integration-gmail.module';
-// import { UserIntegrationGoogleCalendarModule } from './v1/user-integration-google-calendar/user-integration-google-calendar.module';
-// import { UserIntegrationRsyncModule } from './v1/user-integration-rsync/user-integration-rsync.module';
-// import { UserIntegrationSFTPModule } from './v1/user-integration-sftp/user-integration-sftp.module';
-// import { UserModule } from './v1/user/user.module';
-// import { UserWorkspaceModule } from './v1/user-workspace/user-workspace.module';
-// import { WorkspaceModule } from './v1/workspace/workspace.module';
-
 // services
 
-// MongoDB connection
-
-// in memory mongo server
-let mongoMemoryServer: MongoMemoryServer;
-
-import { MONGODB_CONNECTION_URL } from './common/config/secrets';
-
-export async function mongoClose(): Promise<any> {
-  if (mongoMemoryServer) {
-    await mongoMemoryServer.stop();
-  }
-}
+import {
+  POSTGRES_URL,
+  POSTGRES_PORT,
+  POSTGRES_USERNAME,
+  POSTGRES_PASSWORD,
+  POSTGRES_DB,
+} from './common/config/secrets';
 
 @Module({
   imports: [
     ScheduleModule.forRoot(),
 
-    MongooseModule.forRootAsync({
-      useFactory: async () => {
-        // MongoDB is running in memory
-
-        // if there is no MONGODB_CONNECTION_URL provided
-        // then we are testing a cloud deploy deployment
-        // and we should use the in memory database to not cause errors
-
-        // if MONGO_MEMORY is TRUE
-        // then we are testing a locally
-        // and don't need a full database
-        if (!MONGODB_CONNECTION_URL || process.env.MONGO_MEMORY === 'TRUE') {
-          mongoMemoryServer = await MongoMemoryServer.create();
-          return {
-            uri: mongoMemoryServer.getUri(),
-          };
-        }
-
-        // MongoDB is running on a server
-
-        return {
-          uri: MONGODB_CONNECTION_URL,
-        };
-      },
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+      host: POSTGRES_URL || 'localhost',
+      port: parseInt(POSTGRES_PORT) || 5432,
+      username: POSTGRES_USERNAME || 'postgres',
+      password: POSTGRES_PASSWORD || 'postgres',
+      database: POSTGRES_DB || 'yew',
+      autoLoadEntities: true,
+      synchronize: process.env.NODE_ENV !== 'production', // Auto-sync in dev only
+      logging: process.env.NODE_ENV === 'development',
+      namingStrategy: new SnakeNamingStrategy(),
     }),
 
     // Observability modules (all marked as @Global())
@@ -108,21 +78,10 @@ export async function mongoClose(): Promise<any> {
     AuthorizationModule,
 
     IntegrationModule,
+    UserModule,
+    UserIntegrationModule,
 
     TestingModule,
-
-    // AgentModule,
-    // ConversationMessageModule,
-    // ConversationModule,
-    // SessionModule,
-    // UserIntegrationGmailContentModule,
-    // UserIntegrationGmailModule,
-    // UserIntegrationGoogleCalendarModule,
-    // UserIntegrationRsyncModule,
-    // UserIntegrationSFTPModule,
-    // UserModule,
-    // UserWorkspaceModule,
-    // WorkspaceModule,
   ],
   controllers: [
     HealthCheckController,

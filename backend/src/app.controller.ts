@@ -4,15 +4,15 @@ import * as path from 'path';
 import * as argon2 from 'argon2';
 
 import { Controller, Get, Injectable } from '@nestjs/common';
-import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
 // DTOs
 import { BaseOneResponseDTO } from './common/dto/responses';
 
 // secrets
 import {
-  MONGODB_CONNECTION_URL,
+  POSTGRES_URL,
   RABBITMQ_CONNECTION_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
@@ -31,14 +31,14 @@ export class HealthCheckController {
 export class SecretCheckController {
   @Get()
   async secretcheck(): Promise<any> {
-    let mongoDBURIHash = '';
+    let postgresURIHash = '';
     let rabbitmqURIHash = '';
     let googleClientIDHash = '';
     let googleClientSecretHash = '';
     let googleRedirectURIHash = '';
 
     try {
-      mongoDBURIHash = await argon2.hash(MONGODB_CONNECTION_URL);
+      postgresURIHash = await argon2.hash(POSTGRES_URL);
     } catch (e) {}
 
     try {
@@ -60,7 +60,7 @@ export class SecretCheckController {
     return new BaseOneResponseDTO({
       operation: 'check.secret',
       result: {
-        mongoDBURIHash: mongoDBURIHash,
+        postgresURIHash: postgresURIHash,
         rabbitmqURIHash: rabbitmqURIHash,
         googleClientIDHash: googleClientIDHash,
         googleClientSecretHash: googleClientSecretHash,
@@ -73,13 +73,14 @@ export class SecretCheckController {
 @Injectable()
 @Controller('databasecheck')
 export class DatabaseCheckController {
-  constructor(@InjectConnection() private mongoDBConnection: Connection) {}
+  constructor(@InjectDataSource() private dataSource: DataSource) {}
 
   @Get()
   async databasecheck(): Promise<any> {
     return {
-      mongoDBConnectionReadyState: this.mongoDBConnection.readyState,
-      mongoDBConnectionName: this.mongoDBConnection.name,
+      postgresIsInitialized: this.dataSource.isInitialized,
+      postgresDatabase: this.dataSource.options.database,
+      postgresType: this.dataSource.options.type,
     };
   }
 }

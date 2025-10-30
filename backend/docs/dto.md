@@ -29,12 +29,12 @@ module-name/
 
 ### Query Parameters (GET requests)
 
-For filtering, pagination, and sorting in list endpoints.
+For filtering, pagination, and sorting in list endpoints. Query parameters are passed directly to services which apply them to TypeORM query builders.
 
 ```typescript
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional } from 'class-validator';
-import { BaseReadManyQueryDTO } from '../../../dto/requests';
+import { IsString, IsOptional, IsEmail } from 'class-validator';
+import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
 export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -43,39 +43,20 @@ export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   }
 
   @ApiPropertyOptional({
-    description: 'Search query string',
+    description: 'Filter by email address',
     example: 'john@example.com',
   })
   @IsOptional()
-  @IsString()
-  public q?: string;
+  @IsEmail()
+  public email?: string;
 
   @ApiPropertyOptional({
-    description: 'Filter by status',
-    example: 'active',
-    enum: ['active', 'inactive'],
+    description: 'Filter by name (partial match)',
+    example: 'John',
   })
   @IsOptional()
   @IsString()
-  public status?: string;
-
-  // Build database filter from query params
-  public get filter(): any {
-    const filter: any = super.filter;  // Gets base filters
-
-    if (this.q) {
-      filter.$or = [
-        { name: { $regex: this.q, $options: 'i' } },
-        { email: { $regex: this.q, $options: 'i' } },
-      ];
-    }
-
-    if (this.status) {
-      filter.status = this.status;
-    }
-
-    return filter;
-  }
+  public name?: string;
 }
 ```
 
@@ -361,31 +342,6 @@ public name: string;
 public name: string;
 ```
 
-**❌ Don't forget the filter getter**
-Query DTOs need a `filter` getter that builds database queries.
-```typescript
-// Bad - no filter getter
-export class UserQueryDTO extends BaseReadManyQueryDTO {
-  @IsOptional()
-  @IsString()
-  public status?: string;
-}
-
-// Good - has filter getter
-export class UserQueryDTO extends BaseReadManyQueryDTO {
-  @IsOptional()
-  @IsString()
-  public status?: string;
-
-  public get filter(): any {
-    const filter: any = super.filter;
-    if (this.status) {
-      filter.status = this.status;
-    }
-    return filter;
-  }
-}
-```
 
 **Other common mistakes:**
 - ❌ Using `@ApiProperty()` instead of `@ApiPropertyOptional()` for optional fields

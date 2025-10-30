@@ -41,15 +41,24 @@ export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Get()
-  @ApiOkResponse({ type: UserListResponseDTO })
-  async readMany(@Query() query: UserListQueryDTO): Promise<UserListResponseDTO> {
+  @ApiOkResponse({ type: UserReadManyResponseDTO })
+  async readMany(@Query() query: UserReadManyQueryDTO): Promise<UserReadManyResponseDTO> {
     const { total, results } = await this.userService.readMany({
-      filter: query.filter,
+      email: query.email,
+      name: query.name,
+      inIds: query.inIds,
+      ninIds: query.ninIds,
       skip: query.skip,
       limit: query.limit,
+      sortKey: query.sortKey,
+      sortValue: query.sortValue,
+      createdAtFrom: query.createdAtFrom,
+      createdAtTo: query.createdAtTo,
+      updatedAtFrom: query.updatedAtFrom,
+      updatedAtTo: query.updatedAtTo,
     });
 
-    return new UserListResponseDTO({ query, total, results });
+    return new UserReadManyResponseDTO({ query, total, results });
   }
 
   @Get(':id')
