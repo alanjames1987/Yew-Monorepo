@@ -2,7 +2,7 @@
 
 Automatically discovers, loads, and registers integrations from the `/src/integration` directory.
 
-Each integration must export a `plugin` object from its compiled `dist/main.js`, defining its name, version, and registration logic.
+Each integration must export an `integration` object from its compiled `dist/main.js`, defining its name, version, and registration logic.
 
 ---
 
@@ -18,10 +18,10 @@ export class ExampleService {
     await this.integrationLoader.registerAll(this);
 
     // Access a specific integration
-    const helloWorld = this.integrationLoader.get('hello-world');
+    const helloWorldIntegration = this.integrationLoader.get('hello-world');
 
-    if (helloWorld) {
-      console.log(`Loaded integration: ${helloWorld.name}`);
+    if (helloWorldIntegration) {
+      console.log(`Loaded integration: ${helloWorldIntegration.name}`);
     }
   }
 }

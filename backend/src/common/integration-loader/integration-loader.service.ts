@@ -5,11 +5,12 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 
 import { CustomLoggerService } from '../logger/logger.service';
 import { CustomTracingService } from '../tracing/tracing.service';
+import { ContextService } from '../context/context.service';
 
 export interface Integration {
   name: string;
   version: string;
-  register(app: any): void;
+  register(application: any): void;
 }
 
 export type IntegrationLoaderMap = Record<string, Integration>;
@@ -17,8 +18,8 @@ export type IntegrationLoaderMap = Record<string, Integration>;
 /**
  * IntegrationLoaderService
  *
- * Dynamically loads and registers integration plugins from the `/src/integration` directory.
- * Each integration must export a `plugin` object implementing the `Integration` interface.
+ * Dynamically loads and registers integration integrations from the `/src/integration` directory.
+ * Each integration must export a `integration` object implementing the `Integration` interface.
  *
  * Works seamlessly with CustomLoggerService and CustomTracingService for observability.
  */
@@ -29,6 +30,7 @@ export class IntegrationLoaderService implements OnModuleInit {
   constructor(
     private readonly logger: CustomLoggerService,
     private readonly tracing: CustomTracingService,
+    private readonly contextService: ContextService,
   ) {}
 
   /**
@@ -38,6 +40,7 @@ export class IntegrationLoaderService implements OnModuleInit {
     const context = {
       module: IntegrationLoaderService.name,
       method: 'onModuleInit',
+      ...this.contextService.getLoggingContext(),
     };
 
     await this.tracing.traceAsync(
@@ -60,57 +63,70 @@ export class IntegrationLoaderService implements OnModuleInit {
    */
   private async loadIntegrations(): Promise<IntegrationLoaderMap> {
     const integrationsDir = join(process.cwd(), 'src', 'integration');
+
     const result: IntegrationLoaderMap = {};
+
     const context = {
       module: IntegrationLoaderService.name,
       method: 'loadIntegrations',
+      ...this.contextService.getLoggingContext(),
     };
 
-    for (const dir of readdirSync(integrationsDir)) {
-      const integrationRoot = join(integrationsDir, dir);
+    for (const directory of readdirSync(integrationsDir)) {
+      const integrationRoot = join(integrationsDir, directory);
 
-      if (!statSync(integrationRoot).isDirectory()) continue;
-      if (dir === '_base') continue;
+      if (!statSync(integrationRoot).isDirectory()) {
+        continue;
+      }
+
+      if (directory === '_base') {
+        continue;
+      }
 
       const entry = join(integrationRoot, 'dist', 'main.js');
       if (!existsSync(entry)) {
         this.logger.warnWithContext(
-          `No build found for ${dir} — did you run pnpm -r build?`,
+          `No build found for ${directory} — did you run pnpm -r build?`,
           context,
         );
         continue;
       }
 
       await this.tracing.traceAsync(
-        `IntegrationLoaderService.load:${dir}`,
+        `IntegrationLoaderService.load:${directory}`,
         async (span) => {
           try {
-            const mod = require(require.resolve(entry, {
+            const module = require(require.resolve(entry, {
               paths: [integrationRoot],
             }));
-            const plugin: Integration | undefined = mod.plugin;
 
-            if (!plugin) {
+            console.log(module)
+
+            const integration: Integration | undefined = module.integration;
+
+            if (!integration) {
               this.logger.warnWithContext(
-                `Integration ${dir} missing 'plugin' export.`,
+                `Integration ${directory} missing 'integration' export.`,
                 context,
               );
               return;
             }
 
-            result[plugin.name || dir] = plugin;
+            result[integration.name || directory] = integration;
+
             this.logger.logWithContext(
-              `✅ Loaded integration: ${plugin.name}`,
+              `Loaded integration: ${integration.name}`,
               context,
             );
 
             span.setAttributes({
-              integration: plugin.name,
-              version: plugin.version ?? 'unknown',
+              integration: integration.name,
+              version: integration.version ?? 'unknown',
             });
+
           } catch (error) {
             this.logger.errorWithContext(
-              `Failed to load integration ${dir}`,
+              `Failed to load integration ${directory}`,
               (error as Error).stack ?? '',
               context,
             );
@@ -127,6 +143,13 @@ export class IntegrationLoaderService implements OnModuleInit {
    * Returns all loaded integrations.
    */
   getAll(): IntegrationLoaderMap {
+    const context = {
+      module: IntegrationLoaderService.name,
+      method: 'getAll',
+      ...this.contextService.getLoggingContext(),
+    };
+
+    this.logger.logWithContext('Getting all integrations', context);
     return this.integrations;
   }
 
@@ -134,42 +157,59 @@ export class IntegrationLoaderService implements OnModuleInit {
    * Returns a single integration by name.
    */
   get(name: string): Integration | undefined {
-    const context = { module: IntegrationLoaderService.name, method: 'get' };
-    const plugin = this.integrations[name];
-    if (!plugin) {
+    const context = {
+      module: IntegrationLoaderService.name,
+      method: 'get',
+      ...this.contextService.getLoggingContext(),
+      integrationName: name,
+    };
+
+    const integration = this.integrations[name];
+
+    if (!integration) {
       this.logger.warnWithContext(`Integration "${name}" not found.`, context);
     }
-    return plugin;
+
+    return integration;
   }
 
   /**
-   * Registers all loaded integrations with the given NestJS app.
+   * Registers all loaded integrations with the given NestJS application.
    */
-  async registerAll(app: any): Promise<void> {
+  async registerAll(application: any): Promise<void> {
     const context = {
       module: IntegrationLoaderService.name,
       method: 'registerAll',
+      ...this.contextService.getLoggingContext(),
     };
+
     this.logger.logWithContext('Registering all integrations...', context);
 
     await this.tracing.traceAsync(
       'IntegrationLoaderService.registerAll',
       async (span) => {
-        for (const plugin of Object.values(this.integrations)) {
+        for (const integration of Object.values(this.integrations)) {
+
           try {
-            plugin.register(app);
+            integration.register(application);
+
             this.logger.logWithContext(
-              `🔌 Registered integration: ${plugin.name}`,
+              `Registered integration: ${integration.name}`,
               context,
             );
-            span.addEvent(`Registered integration: ${plugin.name}`);
+
+            span.addEvent(`Registered integration: ${integration.name}`);
+
           } catch (error) {
+
             this.logger.errorWithContext(
-              `Failed to register integration ${plugin.name}`,
+              `Failed to register integration ${integration.name}`,
               (error as Error).stack ?? '',
               context,
             );
+
             this.tracing.recordException(error as Error);
+
           }
         }
       },
@@ -179,14 +219,17 @@ export class IntegrationLoaderService implements OnModuleInit {
   /**
    * Registers a single integration by name.
    */
-  async registerOne(name: string, app: any): Promise<void> {
+  async registerOne(name: string, application: any): Promise<void> {
     const context = {
       module: IntegrationLoaderService.name,
       method: 'registerOne',
+      ...this.contextService.getLoggingContext(),
+      integrationName: name,
     };
-    const plugin = this.get(name);
 
-    if (!plugin) {
+    const integration = this.get(name);
+
+    if (!integration) {
       this.logger.warnWithContext(
         `Cannot register integration "${name}" — not found.`,
         context,
@@ -198,14 +241,17 @@ export class IntegrationLoaderService implements OnModuleInit {
       `IntegrationLoaderService.register:${name}`,
       async () => {
         try {
-          plugin.register(app);
+
+          integration.register(application);
+
           this.logger.logWithContext(
-            `🔌 Registered integration: ${plugin.name}`,
+            `Registered integration: ${integration.name}`,
             context,
           );
+
         } catch (error) {
           this.logger.errorWithContext(
-            `Failed to register integration ${plugin.name}`,
+            `Failed to register integration ${integration.name}`,
             (error as Error).stack ?? '',
             context,
           );
