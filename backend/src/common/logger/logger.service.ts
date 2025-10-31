@@ -172,17 +172,14 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       };
 
       // Send to Datadog asynchronously (fire and forget)
-      fetch(
-        `https://http-intake.logs.${this.datadogSite}/api/v2/logs`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'DD-API-KEY': this.datadogApiKey,
-          },
-          body: JSON.stringify(payload),
+      fetch(`https://http-intake.logs.${this.datadogSite}/api/v2/logs`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'DD-API-KEY': this.datadogApiKey,
         },
-      ).catch((error) => {
+        body: JSON.stringify(payload),
+      }).catch((error) => {
         // Silently fail if Datadog is unavailable
         console.error('Failed to send log to Datadog:', error.message);
       });

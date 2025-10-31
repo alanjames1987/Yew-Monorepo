@@ -93,9 +93,7 @@ export class UserIntegrationService {
    * @param entity - The user integration entity from database
    * @returns Plain user integration object matching UserIntegration interface
    */
-  private toUserIntegration(
-    entity: UserIntegrationEntity,
-  ): UserIntegration {
+  private toUserIntegration(entity: UserIntegrationEntity): UserIntegration {
     return {
       id: entity.id,
       userId: entity.userId,
@@ -144,8 +142,9 @@ export class UserIntegrationService {
       status: values.status || UserIntegrationStatus.PENDING,
     });
 
-    const savedUserIntegration =
-      await this.userIntegrationRepository.save(userIntegration);
+    const savedUserIntegration = await this.userIntegrationRepository.save(
+      userIntegration,
+    );
     return this.toUserIntegration(savedUserIntegration);
   }
 
@@ -169,12 +168,9 @@ export class UserIntegrationService {
     }
 
     if (values.integrationId) {
-      queryBuilder.andWhere(
-        'user_integration.integrationId = :integrationId',
-        {
-          integrationId: values.integrationId,
-        },
-      );
+      queryBuilder.andWhere('user_integration.integrationId = :integrationId', {
+        integrationId: values.integrationId,
+      });
     }
 
     if (values.status) {
@@ -214,9 +210,7 @@ export class UserIntegrationService {
    * @returns The user integration domain object
    * @throws {UserIntegrationNotFoundError} When user integration is not found
    */
-  async readOne(
-    values: UserIntegrationReadOneInput,
-  ): Promise<UserIntegration> {
+  async readOne(values: UserIntegrationReadOneInput): Promise<UserIntegration> {
     const entity = await this.userIntegrationRepository.findOne({
       where: { id: values.id },
     });
@@ -265,8 +259,9 @@ export class UserIntegrationService {
       entity.status = values.status;
     }
 
-    const savedUserIntegration =
-      await this.userIntegrationRepository.save(entity);
+    const savedUserIntegration = await this.userIntegrationRepository.save(
+      entity,
+    );
     return this.toUserIntegration(savedUserIntegration);
   }
 

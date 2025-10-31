@@ -4,15 +4,12 @@ import { Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
-  applyBaseReadManyFilters
+  applyBaseReadManyFilters,
 } from '../../common/service/input';
 
 import { UserEntity } from './entities/user.entity';
 
-import {
-  UserNotFoundError,
-  UserAlreadyExistsError,
-} from './user.error';
+import { UserNotFoundError, UserAlreadyExistsError } from './user.error';
 
 // Domain Types
 
@@ -155,7 +152,7 @@ export class UserService {
     }
 
     const entities = await queryBuilder.getMany();
-    const results = entities.map(entity => this.toUser(entity));
+    const results = entities.map((entity) => this.toUser(entity));
 
     return {
       total,

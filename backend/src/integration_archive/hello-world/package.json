@@ -1,7 +1,7 @@
 {
-  "name": "gmail-integration",
+  "name": "hello-world-integration",
   "version": "1.0.0",
-  "description": "Integration to fetch and index data from Gmail.",
+  "description": "Basic Hello World integration for testing purposes.",
   "author": "Alan James",
   "scripts": {
     "build": "tsc",
@@ -11,9 +11,8 @@
     "test": "jest"
   },
   "dependencies": {
-    "dotenv": "=16.3.1",
-    "googleapis": "=133.0.0",
-    "google-auth-library": "=9.0.0"
+    "dotenv": "16.3.1",
+    "hello-world-npm": "^1.1.1"
   },
   "devDependencies": {
     "@types/jest": "29.5.12",
@@ -30,7 +29,5 @@
       "<rootDir>/test"
     ]
   },
-  "exports": {
-    ".": "./main.ts"
-  }
+  "main": "main.js"
 }

@@ -91,25 +91,40 @@ export class HealthService implements OnModuleInit {
 
     // Record health metrics
     healthResults.forEach((health) => {
-      this.metricsService.setGauge('application_health_status', health.healthy ? 1 : 0, {
-        component: health.component,
-      });
+      this.metricsService.setGauge(
+        'application_health_status',
+        health.healthy ? 1 : 0,
+        {
+          component: health.component,
+        },
+      );
 
       if (health.latency) {
-        this.metricsService.recordHistogram('health_check_duration_seconds', health.latency, {
-          component: health.component,
-        });
+        this.metricsService.recordHistogram(
+          'health_check_duration_seconds',
+          health.latency,
+          {
+            component: health.component,
+          },
+        );
       }
     });
 
     // Record overall health
     const allHealthy = healthResults.every((h) => h.healthy);
-    this.metricsService.setGauge('application_health_status', allHealthy ? 1 : 0, {
-      component: 'overall',
-    });
+    this.metricsService.setGauge(
+      'application_health_status',
+      allHealthy ? 1 : 0,
+      {
+        component: 'overall',
+      },
+    );
 
     // Update uptime
-    this.metricsService.setGauge('application_uptime_seconds', process.uptime());
+    this.metricsService.setGauge(
+      'application_uptime_seconds',
+      process.uptime(),
+    );
 
     return healthResults;
   }
@@ -260,9 +275,13 @@ export class HealthService implements OnModuleInit {
       database: 'postgresql',
     });
 
-    this.metricsService.setGauge('database_connections_waiting', stats.waiting, {
-      database: 'postgresql',
-    });
+    this.metricsService.setGauge(
+      'database_connections_waiting',
+      stats.waiting,
+      {
+        database: 'postgresql',
+      },
+    );
 
     this.metricsService.setGauge('database_connections_max', stats.max, {
       database: 'postgresql',
@@ -270,9 +289,13 @@ export class HealthService implements OnModuleInit {
 
     // Calculate utilization percentage
     const utilization = stats.active / stats.max;
-    this.metricsService.setGauge('database_connection_pool_utilization', utilization, {
-      database: 'postgresql',
-    });
+    this.metricsService.setGauge(
+      'database_connection_pool_utilization',
+      utilization,
+      {
+        database: 'postgresql',
+      },
+    );
   }
 
   /**
@@ -307,12 +330,15 @@ export class HealthService implements OnModuleInit {
    * Track RabbitMQ queue stats
    * Call this periodically to monitor queue health
    */
-  trackQueueStats(queue: string, stats: {
-    depth: number;
-    consumers: number;
-    ready: number;
-    unacked: number;
-  }): void {
+  trackQueueStats(
+    queue: string,
+    stats: {
+      depth: number;
+      consumers: number;
+      ready: number;
+      unacked: number;
+    },
+  ): void {
     this.metricsService.setGauge('rabbitmq_queue_depth', stats.depth, {
       queue,
     });
@@ -325,22 +351,38 @@ export class HealthService implements OnModuleInit {
       queue,
     });
 
-    this.metricsService.setGauge('rabbitmq_queue_messages_unacked', stats.unacked, {
-      queue,
-    });
+    this.metricsService.setGauge(
+      'rabbitmq_queue_messages_unacked',
+      stats.unacked,
+      {
+        queue,
+      },
+    );
   }
 
   /**
    * Track business metrics
    */
-  trackBusinessMetric(name: string, value: number, labels?: Record<string, string>): void {
+  trackBusinessMetric(
+    name: string,
+    value: number,
+    labels?: Record<string, string>,
+  ): void {
     this.metricsService.setGauge(`business_metric_${name}`, value, labels);
   }
 
   /**
    * Increment business counter
    */
-  incrementBusinessCounter(name: string, labels?: Record<string, string>, value: number = 1): void {
-    this.metricsService.incrementCounter(`business_metric_${name}`, labels, value);
+  incrementBusinessCounter(
+    name: string,
+    labels?: Record<string, string>,
+    value: number = 1,
+  ): void {
+    this.metricsService.incrementCounter(
+      `business_metric_${name}`,
+      labels,
+      value,
+    );
   }
 }

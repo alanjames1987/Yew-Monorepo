@@ -91,7 +91,9 @@ export class IntegrationService {
 
         try {
           // read from the integration folder
-          const files = fs.readdirSync(path.join(__dirname, '../../integration'));
+          const files = fs.readdirSync(
+            path.join(__dirname, '../../integration'),
+          );
 
           // ignore _base folder
           files.splice(0, 1);
@@ -103,7 +105,12 @@ export class IntegrationService {
             try {
               const manifest = JSON.parse(
                 fs.readFileSync(
-                  path.join(__dirname, '../../integration', file, 'manifest.json'),
+                  path.join(
+                    __dirname,
+                    '../../integration',
+                    file,
+                    'manifest.json',
+                  ),
                   'utf8',
                 ),
               );
@@ -137,9 +144,12 @@ export class IntegrationService {
               );
 
               // Count manifest parse errors
-              this.metricsService.incrementCounter('integration_manifest_errors_total', {
-                file,
-              });
+              this.metricsService.incrementCounter(
+                'integration_manifest_errors_total',
+                {
+                  file,
+                },
+              );
             }
           });
 
@@ -153,15 +163,23 @@ export class IntegrationService {
 
           // Record metrics
           const duration = (Date.now() - startTime) / 1000;
-          this.metricsService.recordHistogram('service_method_duration_seconds', duration, {
-            service: 'IntegrationService',
-            method: 'readMany',
-            status: 'success',
-          });
+          this.metricsService.recordHistogram(
+            'service_method_duration_seconds',
+            duration,
+            {
+              service: 'IntegrationService',
+              method: 'readMany',
+              status: 'success',
+            },
+          );
 
-          this.metricsService.recordHistogram('integration_query_result_count', result.total, {
-            operation: 'readMany',
-          });
+          this.metricsService.recordHistogram(
+            'integration_query_result_count',
+            result.total,
+            {
+              operation: 'readMany',
+            },
+          );
 
           // Add span attributes for result
           span.setAttributes({
@@ -184,11 +202,15 @@ export class IntegrationService {
             error_type: error.constructor.name,
           });
 
-          this.metricsService.recordHistogram('service_method_duration_seconds', duration, {
-            service: 'IntegrationService',
-            method: 'readMany',
-            status: 'error',
-          });
+          this.metricsService.recordHistogram(
+            'service_method_duration_seconds',
+            duration,
+            {
+              service: 'IntegrationService',
+              method: 'readMany',
+              status: 'error',
+            },
+          );
 
           // Record exception in span
           span.recordException(error as Error);
@@ -243,15 +265,24 @@ export class IntegrationService {
         try {
           const domain = values.domain;
 
-          const integrationPath = path.join(__dirname, '../../integration', domain);
+          const integrationPath = path.join(
+            __dirname,
+            '../../integration',
+            domain,
+          );
 
           if (!fs.existsSync(integrationPath)) {
             // Count not found errors
-            this.metricsService.incrementCounter('integration_not_found_total', {
-              domain,
-            });
+            this.metricsService.incrementCounter(
+              'integration_not_found_total',
+              {
+                domain,
+              },
+            );
 
-            span.addEvent('integration.not_found', { 'integration.domain': domain });
+            span.addEvent('integration.not_found', {
+              'integration.domain': domain,
+            });
 
             this.logger.errorWithContext(
               `Integration not found: ${domain}`,
@@ -265,11 +296,16 @@ export class IntegrationService {
 
           if (!fs.existsSync(manifestPath)) {
             // Count manifest not found errors
-            this.metricsService.incrementCounter('integration_manifest_not_found_total', {
-              domain,
-            });
+            this.metricsService.incrementCounter(
+              'integration_manifest_not_found_total',
+              {
+                domain,
+              },
+            );
 
-            span.addEvent('manifest.not_found', { 'integration.domain': domain });
+            span.addEvent('manifest.not_found', {
+              'integration.domain': domain,
+            });
 
             this.logger.errorWithContext(
               `Manifest not found for integration: ${domain}`,
@@ -284,11 +320,16 @@ export class IntegrationService {
             manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
           } catch (error) {
             // Count parse errors
-            this.metricsService.incrementCounter('integration_manifest_parse_errors_total', {
-              domain,
-            });
+            this.metricsService.incrementCounter(
+              'integration_manifest_parse_errors_total',
+              {
+                domain,
+              },
+            );
 
-            span.addEvent('manifest.parse_error', { 'integration.domain': domain });
+            span.addEvent('manifest.parse_error', {
+              'integration.domain': domain,
+            });
 
             this.logger.errorWithContext(
               `Failed to parse manifest for integration: ${domain}`,
@@ -303,11 +344,15 @@ export class IntegrationService {
 
           // Record success metrics
           const duration = (Date.now() - startTime) / 1000;
-          this.metricsService.recordHistogram('service_method_duration_seconds', duration, {
-            service: 'IntegrationService',
-            method: 'readOne',
-            status: 'success',
-          });
+          this.metricsService.recordHistogram(
+            'service_method_duration_seconds',
+            duration,
+            {
+              service: 'IntegrationService',
+              method: 'readOne',
+              status: 'success',
+            },
+          );
 
           this.metricsService.incrementCounter('integration_read_total', {
             domain,
@@ -341,11 +386,15 @@ export class IntegrationService {
               error_type: error.constructor.name,
             });
 
-            this.metricsService.recordHistogram('service_method_duration_seconds', duration, {
-              service: 'IntegrationService',
-              method: 'readOne',
-              status: 'error',
-            });
+            this.metricsService.recordHistogram(
+              'service_method_duration_seconds',
+              duration,
+              {
+                service: 'IntegrationService',
+                method: 'readOne',
+                status: 'error',
+              },
+            );
 
             // Record exception in span
             span.recordException(error as Error);
@@ -409,9 +458,12 @@ export class IntegrationService {
 
           if (!fs.existsSync(iconPath)) {
             // Count icon not found errors
-            this.metricsService.incrementCounter('integration_icon_not_found_total', {
-              domain,
-            });
+            this.metricsService.incrementCounter(
+              'integration_icon_not_found_total',
+              {
+                domain,
+              },
+            );
 
             span.addEvent('icon.not_found', { 'integration.domain': domain });
 
@@ -427,21 +479,29 @@ export class IntegrationService {
 
           // Record success metrics
           const duration = (Date.now() - startTime) / 1000;
-          this.metricsService.recordHistogram('service_method_duration_seconds', duration, {
-            service: 'IntegrationService',
-            method: 'readOneIcon',
-            status: 'success',
-          });
+          this.metricsService.recordHistogram(
+            'service_method_duration_seconds',
+            duration,
+            {
+              service: 'IntegrationService',
+              method: 'readOneIcon',
+              status: 'success',
+            },
+          );
 
           this.metricsService.incrementCounter('integration_icon_read_total', {
             domain,
             status: 'success',
           });
 
-          this.metricsService.recordHistogram('file_size_bytes', iconBuffer.length, {
-            file_type: 'icon',
-            domain,
-          });
+          this.metricsService.recordHistogram(
+            'file_size_bytes',
+            iconBuffer.length,
+            {
+              file_type: 'icon',
+              domain,
+            },
+          );
 
           // Add success span attributes
           span.setAttributes({
@@ -466,11 +526,15 @@ export class IntegrationService {
               error_type: error.constructor.name,
             });
 
-            this.metricsService.recordHistogram('service_method_duration_seconds', duration, {
-              service: 'IntegrationService',
-              method: 'readOneIcon',
-              status: 'error',
-            });
+            this.metricsService.recordHistogram(
+              'service_method_duration_seconds',
+              duration,
+              {
+                service: 'IntegrationService',
+                method: 'readOneIcon',
+                status: 'error',
+              },
+            );
 
             // Record exception in span
             span.recordException(error as Error);

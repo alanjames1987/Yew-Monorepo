@@ -46,11 +46,15 @@ export class MetricsInterceptor implements NestInterceptor {
           status: statusCode,
         });
 
-        this.metricsService.recordHistogram('http_request_duration_seconds', duration, {
-          method,
-          route,
-          status: statusCode,
-        });
+        this.metricsService.recordHistogram(
+          'http_request_duration_seconds',
+          duration,
+          {
+            method,
+            route,
+            status: statusCode,
+          },
+        );
       }),
       catchError((error) => {
         // Error case - record error metrics
@@ -63,11 +67,15 @@ export class MetricsInterceptor implements NestInterceptor {
           status: statusCode,
         });
 
-        this.metricsService.recordHistogram('http_request_duration_seconds', duration, {
-          method,
-          route,
-          status: statusCode,
-        });
+        this.metricsService.recordHistogram(
+          'http_request_duration_seconds',
+          duration,
+          {
+            method,
+            route,
+            status: statusCode,
+          },
+        );
 
         this.metricsService.incrementCounter('http_errors_total', {
           method,

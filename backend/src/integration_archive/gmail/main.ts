@@ -8,7 +8,7 @@ import {
   BaseTask,
   BaseTaskOutput,
   BaseTaskResult,
-} from '../../_base/main';
+} from '../_base/main';
 
 export type GmailTaskType = 'getEmailList' | 'downloadEmail';
 

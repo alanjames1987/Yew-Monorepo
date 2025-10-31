@@ -9,7 +9,10 @@ import * as dotenv from 'dotenv';
 
 dotenv.config({ path: '.env.test' });
 
-import { UserIntegrationEntity, UserIntegrationStatus } from './user-integration.entity';
+import {
+  UserIntegrationEntity,
+  UserIntegrationStatus,
+} from './user-integration.entity';
 import { UserEntity } from '../../user/entities/user.entity';
 
 describe('UserIntegrationEntity (Postgres Integration)', () => {

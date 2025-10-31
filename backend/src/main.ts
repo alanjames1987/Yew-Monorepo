@@ -12,7 +12,7 @@ import { NestFactory } from '@nestjs/core';
 
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 
-import { Transport } from '@nestjs/microservices';
+// import { Transport } from '@nestjs/microservices';
 
 import { NestExpressApplication } from '@nestjs/platform-express';
 
@@ -76,7 +76,6 @@ async function bootstrap() {
     //     prefetchCount: 100,
     //   },
     // });
-
     // app.connectMicroservice({
     //   transport: Transport.RMQ,
     //   options: {
@@ -114,10 +113,10 @@ async function bootstrap() {
   // CRITICAL: Order matters!
   // ContextInterceptor -> TracingInterceptor -> MetricsInterceptor -> ResponseInterceptor
   app.useGlobalInterceptors(
-    app.get(ContextInterceptor),       // 1. Store context in AsyncLocalStorage FIRST
-    app.get(TracingInterceptor),       // 2. Extract trace context
-    app.get(MetricsInterceptor),       // 3. Record metrics
-    new ResponseInterceptor(),         // 4. Add response metadata
+    app.get(ContextInterceptor), // 1. Store context in AsyncLocalStorage FIRST
+    app.get(TracingInterceptor), // 2. Extract trace context
+    app.get(MetricsInterceptor), // 3. Record metrics
+    new ResponseInterceptor(), // 4. Add response metadata
   );
 
   app.use(

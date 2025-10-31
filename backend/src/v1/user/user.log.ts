@@ -1,2 +1,1 @@
-export const LOG_CODES = {
-} as const;
+export const LOG_CODES = {} as const;

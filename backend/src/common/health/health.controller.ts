@@ -49,7 +49,10 @@ export class HealthController {
               component: { type: 'string', example: 'database' },
               healthy: { type: 'boolean', example: true },
               latency: { type: 'number', example: 0.023 },
-              timestamp: { type: 'string', example: '2025-10-28T10:00:00.000Z' },
+              timestamp: {
+                type: 'string',
+                example: '2025-10-28T10:00:00.000Z',
+              },
             },
           },
         },

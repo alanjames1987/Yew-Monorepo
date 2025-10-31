@@ -28,14 +28,9 @@ import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 
 import { BaseRequest } from '../../common/dto/requests';
 
-import {
-  UserService,
-} from './user.service';
+import { UserService } from './user.service';
 
-import {
-  UserNotFoundError,
-  UserAlreadyExistsError,
-} from './user.error';
+import { UserNotFoundError, UserAlreadyExistsError } from './user.error';
 
 import {
   UserReadManyQueryDTO,
@@ -108,9 +103,7 @@ export class UserController {
   @Get('me')
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: UserReadOneMeResponseDTO })
-  async readOneMe(
-    @Req() req: BaseRequest,
-  ): Promise<UserReadOneMeResponseDTO> {
+  async readOneMe(@Req() req: BaseRequest): Promise<UserReadOneMeResponseDTO> {
     try {
       const result = await this.userService.readOneMe({
         user: req.user,

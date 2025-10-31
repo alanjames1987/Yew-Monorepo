@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 
 import { ScheduleModule } from '@nestjs/schedule';
 
@@ -7,14 +7,16 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 // integrations
 
-import { main as helloWorldIntegration } from './integration/hello-world/main';
+// import { main as helloWorldIntegration } from './integration/hello-world/main';
 
-async function main() {
-  const test = await helloWorldIntegration();
-  console.log(test);
-}
+// async function main() {
+//   const test = await helloWorldIntegration();
+//   console.log(test);
+// }
 
-main();
+// main();
+
+import { loadIntegrations } from './common/integration-loader';
 
 // modules
 
@@ -91,4 +93,9 @@ import {
     RootController,
   ],
 })
-export class AppModule {}
+export class AppModule implements OnModuleInit {
+  onModuleInit() {
+    const integrations = loadIntegrations();
+    integrations.forEach((i) => i.register?.(this));
+  }
+}

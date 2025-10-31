@@ -19,9 +19,7 @@ import {
   IntegrationIconNotFoundError,
 } from './integration.error';
 
-import {
-  IntegrationService,
-} from './integration.service';
+import { IntegrationService } from './integration.service';
 
 import { IntegrationReadManyQueryDTO } from './dto/request.dto';
 

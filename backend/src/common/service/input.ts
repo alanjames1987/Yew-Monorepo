@@ -1,25 +1,25 @@
 import { SelectQueryBuilder } from 'typeorm';
 
 export interface BaseReadManyInput {
-    inIds?: string[];
-    ninIds?: string[];
-    skip?: number;
-    limit?: number;
-    sortKey?: string;
-    sortValue?: string;
-    createdAtFrom?: Date;
-    createdAtTo?: Date;
-    updatedAtFrom?: Date;
-    updatedAtTo?: Date;
+  inIds?: string[];
+  ninIds?: string[];
+  skip?: number;
+  limit?: number;
+  sortKey?: string;
+  sortValue?: string;
+  createdAtFrom?: Date;
+  createdAtTo?: Date;
+  updatedAtFrom?: Date;
+  updatedAtTo?: Date;
 }
 
 export function applyBaseReadManyFilters<T>(
   qb: SelectQueryBuilder<T>,
-  filters: BaseReadManyInput
+  filters: BaseReadManyInput,
 ): SelectQueryBuilder<T> {
   const alias = qb.alias;
 
-    if (filters.inIds?.length) {
+  if (filters.inIds?.length) {
     qb.andWhere(`${alias}.id IN (:...inIds)`, { inIds: filters.inIds });
   }
 

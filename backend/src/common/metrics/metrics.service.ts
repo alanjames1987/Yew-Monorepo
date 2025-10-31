@@ -86,11 +86,7 @@ export class CustomMetricsService implements OnModuleInit {
    * @param value - Value to set
    * @param labels - Metric labels
    */
-  setGauge(
-    name: string,
-    value: number,
-    labels?: Record<string, string>,
-  ): void {
+  setGauge(name: string, value: number, labels?: Record<string, string>): void {
     // Prometheus
     if (!this.gauges.has(name)) {
       const gauge = new promClient.Gauge({

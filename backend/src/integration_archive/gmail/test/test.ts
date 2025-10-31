@@ -6,7 +6,7 @@ import {
   GmailAuthCredentials,
   GmailTask,
   GmailTaskPayload,
-} from '../src/main';
+} from '../main';
 
 dotenv.config({
   path: path.resolve(__dirname, '../.env'),
