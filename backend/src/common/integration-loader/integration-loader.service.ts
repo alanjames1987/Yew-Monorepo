@@ -6,6 +6,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { CustomLoggerService } from '../logger/logger.service';
 import { CustomTracingService } from '../tracing/tracing.service';
 import { ContextService } from '../context/context.service';
+import { integrationLoaderLogs } from './integration-loader.log';
 
 export interface Integration {
   name: string;
@@ -47,12 +48,15 @@ export class IntegrationLoaderService implements OnModuleInit {
       'IntegrationLoaderService.loadIntegrations',
       async () => {
         this.logger.logWithContext(
-          'Initializing IntegrationLoaderService...',
+          integrationLoaderLogs.serviceInitializing,
           context,
         );
         const loaded = await this.loadIntegrations();
         const count = Object.keys(loaded).length;
-        this.logger.logWithContext(`Loaded ${count} integrations.`, context);
+        this.logger.logWithContext(integrationLoaderLogs.serviceInitialized, {
+          ...context,
+          count,
+        });
         Object.assign(this.integrations, loaded);
       },
     );
@@ -62,7 +66,11 @@ export class IntegrationLoaderService implements OnModuleInit {
    * Scans and loads all integrations from the integration directory.
    */
   private async loadIntegrations(): Promise<IntegrationLoaderMap> {
-    const integrationsDir = join(process.cwd(), 'src', 'integration');
+    // Resolve integration directory relative to this file
+    // Works both in src/ (dev) and dist/ (prod)
+    const integrationsDir = join(__dirname, '../..', 'integration');
+
+console.log(integrationsDir)
 
     const result: IntegrationLoaderMap = {};
 
@@ -71,6 +79,14 @@ export class IntegrationLoaderService implements OnModuleInit {
       method: 'loadIntegrations',
       ...this.contextService.getLoggingContext(),
     };
+
+    if (!existsSync(integrationsDir)) {
+      this.logger.warnWithContext(
+        integrationLoaderLogs.integrationDirectoryNotFound,
+        { ...context, integrationsDir },
+      );
+      return result;
+    }
 
     for (const directory of readdirSync(integrationsDir)) {
       const integrationRoot = join(integrationsDir, directory);
@@ -84,10 +100,11 @@ export class IntegrationLoaderService implements OnModuleInit {
       }
 
       const entry = join(integrationRoot, 'dist', 'main.js');
-      if (!existsSync(entry)) {
+
+      if (!entry) {
         this.logger.warnWithContext(
-          `No build found for ${directory} — did you run pnpm -r build?`,
-          context,
+          integrationLoaderLogs.integrationBuildNotFound,
+          { ...context, directory },
         );
         continue;
       }
@@ -100,14 +117,12 @@ export class IntegrationLoaderService implements OnModuleInit {
               paths: [integrationRoot],
             }));
 
-            console.log(module)
-
             const integration: Integration | undefined = module.integration;
 
             if (!integration) {
               this.logger.warnWithContext(
-                `Integration ${directory} missing 'integration' export.`,
-                context,
+                integrationLoaderLogs.integrationMissingExport,
+                { ...context, directory },
               );
               return;
             }
@@ -115,20 +130,19 @@ export class IntegrationLoaderService implements OnModuleInit {
             result[integration.name || directory] = integration;
 
             this.logger.logWithContext(
-              `Loaded integration: ${integration.name}`,
-              context,
+              integrationLoaderLogs.integrationLoadedSuccessfully,
+              { ...context, integrationName: integration.name, directory },
             );
 
             span.setAttributes({
               integration: integration.name,
               version: integration.version ?? 'unknown',
             });
-
           } catch (error) {
             this.logger.errorWithContext(
-              `Failed to load integration ${directory}`,
+              integrationLoaderLogs.integrationLoadFailed,
               (error as Error).stack ?? '',
-              context,
+              { ...context, directory },
             );
             this.tracing.recordException(error as Error);
           }
@@ -149,7 +163,10 @@ export class IntegrationLoaderService implements OnModuleInit {
       ...this.contextService.getLoggingContext(),
     };
 
-    this.logger.logWithContext('Getting all integrations', context);
+    this.logger.logWithContext(
+      integrationLoaderLogs.getAllIntegrationsRetrieving,
+      context,
+    );
     return this.integrations;
   }
 
@@ -167,7 +184,10 @@ export class IntegrationLoaderService implements OnModuleInit {
     const integration = this.integrations[name];
 
     if (!integration) {
-      this.logger.warnWithContext(`Integration "${name}" not found.`, context);
+      this.logger.warnWithContext(
+        integrationLoaderLogs.getIntegrationNotFound,
+        context,
+      );
     }
 
     return integration;
@@ -183,33 +203,32 @@ export class IntegrationLoaderService implements OnModuleInit {
       ...this.contextService.getLoggingContext(),
     };
 
-    this.logger.logWithContext('Registering all integrations...', context);
+    this.logger.logWithContext(
+      integrationLoaderLogs.registerAllIntegrationsStarting,
+      context,
+    );
 
     await this.tracing.traceAsync(
       'IntegrationLoaderService.registerAll',
       async (span) => {
         for (const integration of Object.values(this.integrations)) {
-
           try {
             integration.register(application);
 
             this.logger.logWithContext(
-              `Registered integration: ${integration.name}`,
-              context,
+              integrationLoaderLogs.registerAllIntegrationRegistered,
+              { ...context, integrationName: integration.name },
             );
 
             span.addEvent(`Registered integration: ${integration.name}`);
-
           } catch (error) {
-
             this.logger.errorWithContext(
-              `Failed to register integration ${integration.name}`,
+              integrationLoaderLogs.registerAllIntegrationFailed,
               (error as Error).stack ?? '',
-              context,
+              { ...context, integrationName: integration.name },
             );
 
             this.tracing.recordException(error as Error);
-
           }
         }
       },
@@ -231,7 +250,7 @@ export class IntegrationLoaderService implements OnModuleInit {
 
     if (!integration) {
       this.logger.warnWithContext(
-        `Cannot register integration "${name}" — not found.`,
+        integrationLoaderLogs.registerOneIntegrationNotFound,
         context,
       );
       return;
@@ -241,19 +260,17 @@ export class IntegrationLoaderService implements OnModuleInit {
       `IntegrationLoaderService.register:${name}`,
       async () => {
         try {
-
           integration.register(application);
 
           this.logger.logWithContext(
-            `Registered integration: ${integration.name}`,
-            context,
+            integrationLoaderLogs.registerOneIntegrationRegistered,
+            { ...context, integrationName: integration.name },
           );
-
         } catch (error) {
           this.logger.errorWithContext(
-            `Failed to register integration ${integration.name}`,
+            integrationLoaderLogs.registerOneIntegrationFailed,
             (error as Error).stack ?? '',
-            context,
+            { ...context, integrationName: integration.name },
           );
         }
       },
