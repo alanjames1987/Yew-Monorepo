@@ -1,5 +1,5 @@
 import { join } from 'path';
-import { readdirSync, statSync, existsSync } from 'fs';
+import { readdirSync, statSync, existsSync, readFileSync } from 'fs';
 
 import { Injectable, OnModuleInit } from '@nestjs/common';
 
@@ -20,6 +20,7 @@ export interface IntegrationManifest {
 export interface Integration {
   manifest: IntegrationManifest;
   Integration: any; // The Integration class
+  icon: Buffer | null; // Icon image buffer, null if not found
 }
 
 export type IntegrationLoaderMap = Record<string, Integration>;
@@ -230,6 +231,66 @@ export class IntegrationLoaderService implements OnModuleInit {
               );
               return;
             }
+
+            // Load icon.png if it exists
+            const iconPath = join(integrationRoot, 'icon.png');
+            let iconBuffer: Buffer | null = null;
+
+            /**
+             * Loading the icons into memory for ease of interaction
+             * the tradeoff here is that there will be higher memory requirements
+             * but there will be faster serving and this is a one time operation on the disk
+             */
+
+            if (existsSync(iconPath)) {
+              try {
+                iconBuffer = readFileSync(iconPath);
+
+                this.logger.debugWithContext(
+                  {
+                    code: integrationLoaderLogs.integrationIconLoaded.code,
+                    message: `${integrationLoaderLogs.integrationIconLoaded.message} (integration: ${directory}, size: ${iconBuffer.length} bytes)`,
+                  },
+                  {
+                    ...context,
+                    directory,
+                    integrationDirectory: directory,
+                    integrationName: integration.manifest.name,
+                    iconSize: iconBuffer.length,
+                  },
+                );
+              } catch (iconError) {
+                this.logger.warnWithContext(
+                  {
+                    code: integrationLoaderLogs.integrationIconLoadFailed.code,
+                    message: `${integrationLoaderLogs.integrationIconLoadFailed.message} (integration: ${directory}, error: ${(iconError as Error).message})`,
+                  },
+                  {
+                    ...context,
+                    directory,
+                    integrationDirectory: directory,
+                    integrationName: integration.manifest.name,
+                    iconError: (iconError as Error).message,
+                  },
+                );
+              }
+            } else {
+              this.logger.debugWithContext(
+                {
+                  code: integrationLoaderLogs.integrationIconNotFound.code,
+                  message: `${integrationLoaderLogs.integrationIconNotFound.message} (integration: ${directory})`,
+                },
+                {
+                  ...context,
+                  directory,
+                  integrationDirectory: directory,
+                  integrationName: integration.manifest.name,
+                },
+              );
+            }
+
+            // Add icon to integration object
+            integration.icon = iconBuffer;
 
             result[integration.manifest.name || directory] = integration;
 

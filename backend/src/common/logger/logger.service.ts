@@ -1,6 +1,6 @@
 import { Injectable, LoggerService, LogLevel } from '@nestjs/common';
 import { Logger as NestLogger } from '@nestjs/common';
-import { LogMessage } from './create-logs.helper';
+import { LogBase } from './create-logs.helper';
 
 export interface LogContext {
   module: string;
@@ -37,10 +37,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
 
   /**
    * Log a message with context
-   * @param message - The log message (string or LogMessage object)
+   * @param message - The log message (string or LogBase object)
    * @param context - Additional context (module, requestId, userId, etc.)
    */
-  logWithContext(message: string | LogMessage, context: LogContext) {
+  logWithContext(message: string | LogBase, context: LogContext) {
     const { formattedMessage, logCode } = this.extractMessage(message);
     const logEntry = this.formatLogEntry(
       'log',
@@ -56,12 +56,12 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
 
   /**
    * Log an error with context
-   * @param message - The error message (string or LogMessage object)
+   * @param message - The error message (string or LogBase object)
    * @param trace - The error stack trace
    * @param context - Additional context (module, requestId, userId, etc.)
    */
   errorWithContext(
-    message: string | LogMessage,
+    message: string | LogBase,
     trace: string,
     context: LogContext,
   ) {
@@ -80,10 +80,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
 
   /**
    * Log a warning with context
-   * @param message - The warning message (string or LogMessage object)
+   * @param message - The warning message (string or LogBase object)
    * @param context - Additional context (module, requestId, userId, etc.)
    */
-  warnWithContext(message: string | LogMessage, context: LogContext) {
+  warnWithContext(message: string | LogBase, context: LogContext) {
     const { formattedMessage, logCode } = this.extractMessage(message);
     const logEntry = this.formatLogEntry(
       'warn',
@@ -99,10 +99,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
 
   /**
    * Log a debug message with context
-   * @param message - The debug message (string or LogMessage object)
+   * @param message - The debug message (string or LogBase object)
    * @param context - Additional context (module, requestId, userId, etc.)
    */
-  debugWithContext(message: string | LogMessage, context: LogContext) {
+  debugWithContext(message: string | LogBase, context: LogContext) {
     const { formattedMessage, logCode } = this.extractMessage(message);
     const logEntry = this.formatLogEntry(
       'debug',
@@ -117,11 +117,11 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
   }
 
   /**
-   * Extracts formatted message and log code from a string or LogMessage object
-   * @param message - String or LogMessage object
+   * Extracts formatted message and log code from a string or LogBase object
+   * @param message - String or LogBase object
    * @returns Object with formattedMessage and optional logCode
    */
-  private extractMessage(message: string | LogMessage): {
+  private extractMessage(message: string | LogBase): {
     formattedMessage: string;
     logCode?: string;
   } {

@@ -1,19 +1,15 @@
-import * as fs from 'fs';
-import * as path from 'path';
-
 import { Injectable } from '@nestjs/common';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { CustomTracingService } from '../../common/tracing/tracing.service';
-import { CustomMetricsService } from '../../common/metrics/metrics.service';
 import { ContextService } from '../../common/context/context.service';
+import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 
 import {
   IntegrationNotFoundError,
-  IntegrationManifestNotFoundError,
-  IntegrationManifestParseError,
   IntegrationIconNotFoundError,
 } from './integration.error';
+import { integrationLogs } from './integration.log';
 
 // Domain Types
 
@@ -23,7 +19,6 @@ export interface Integration {
   description: string;
   version: string;
   author?: string;
-  // Add other manifest fields as needed
 }
 
 export interface IntegrationReadManyInput {
@@ -54,12 +49,12 @@ export class IntegrationService {
   constructor(
     private readonly logger: CustomLoggerService,
     private readonly tracingService: CustomTracingService,
-    private readonly metricsService: CustomMetricsService,
     private readonly contextService: ContextService,
+    private readonly integrationLoader: IntegrationLoaderService,
   ) {}
 
   /**
-   * Reads all available integrations from the filesystem
+   * Reads all available integrations from the IntegrationLoader
    * @param values - Input parameters including optional filters and pagination
    * @returns Object containing total count and array of integrations
    */
@@ -69,160 +64,98 @@ export class IntegrationService {
     return await this.tracingService.traceAsync(
       'IntegrationService.readMany',
       async (span) => {
-        const startTime = Date.now();
-
-        // Get context from ContextService instead of parameters
         const context = {
-          module: 'IntegrationService',
+          module: IntegrationService.name,
           method: 'readMany',
           ...this.contextService.getLoggingContext(),
+          searchQuery: values.q,
+          skip: values.skip,
+          limit: values.limit,
         };
 
-        // Add span attributes
+        this.logger.logWithContext(integrationLogs.readManyStarting, context);
+
         span.setAttributes({
           'service.name': 'IntegrationService',
           'service.method': 'readMany',
-          'user.id': this.contextService.getUserIdOr('anonymous'),
-          'request.id': this.contextService.getRequestIdOr(''),
           'filter.q': values.q || '',
+          'pagination.skip': values.skip || 0,
+          'pagination.limit': values.limit || 0,
         });
 
-        this.logger.logWithContext('Starting readMany', context);
-
         try {
-          // read from the integration folder
-          const files = fs.readdirSync(
-            path.join(__dirname, '../../integration'),
+          // Get all loaded integrations from the loader
+          const loadedIntegrations = this.integrationLoader.getAll();
+
+          // Convert to array of Integration domain objects
+          let results: Integration[] = Object.values(loadedIntegrations).map(
+            (integration) => ({
+              domain: integration.manifest.domain,
+              name: integration.manifest.name,
+              description: integration.manifest.description,
+              version: integration.manifest.version,
+              author: integration.manifest.author,
+            }),
           );
 
-          // ignore _base folder
-          files.splice(0, 1);
-
-          // for each integration directory read the manifest.json file
-          const manifests: Integration[] = [];
-
-          files.forEach((file) => {
-            try {
-              const manifest = JSON.parse(
-                fs.readFileSync(
-                  path.join(
-                    __dirname,
-                    '../../integration',
-                    file,
-                    'manifest.json',
-                  ),
-                  'utf8',
-                ),
+          // Apply search filter if provided
+          if (values.q) {
+            const searchQuery = values.q.toLowerCase();
+            results = results.filter((integration) => {
+              return (
+                integration.name?.toLowerCase().includes(searchQuery) ||
+                integration.description?.toLowerCase().includes(searchQuery) ||
+                integration.domain?.toLowerCase().includes(searchQuery)
               );
+            });
+          }
 
-              // Add the domain (directory name) as the unique identifier
-              manifest.domain = file;
+          // Apply sorting
+          if (values.sortKey && values.sortValue) {
+            const sortOrder = values.sortValue === 'asc' ? 1 : -1;
+            results.sort((a, b) => {
+              const aValue = a[values.sortKey as keyof Integration] || '';
+              const bValue = b[values.sortKey as keyof Integration] || '';
+              return aValue > bValue ? sortOrder : -sortOrder;
+            });
+          }
 
-              // Apply search filter if provided
-              if (values.q) {
-                const searchQuery = values.q.toLowerCase();
-                const matchesSearch =
-                  manifest.name?.toLowerCase().includes(searchQuery) ||
-                  manifest.description?.toLowerCase().includes(searchQuery) ||
-                  file.toLowerCase().includes(searchQuery);
+          const total = results.length;
 
-                if (matchesSearch) {
-                  manifests.push(manifest);
-                }
-              } else {
-                manifests.push(manifest);
-              }
-            } catch (error) {
-              // Skip integrations with invalid manifests
-              this.logger.warnWithContext(
-                `Failed to parse manifest for ${file}`,
-                {
-                  ...context,
-                  file,
-                  error: error instanceof Error ? error.message : String(error),
-                },
-              );
+          // Apply pagination
+          if (values.skip !== undefined) {
+            results = results.slice(values.skip);
+          }
+          if (values.limit !== undefined) {
+            results = results.slice(0, values.limit);
+          }
 
-              // Count manifest parse errors
-              this.metricsService.incrementCounter(
-                'integration_manifest_errors_total',
-                {
-                  file,
-                },
-              );
-            }
-          });
-
-          // TODO: Apply sorting, skip, and limit when needed
-          // For now, return all results
-
-          const result = {
-            total: manifests.length,
-            results: manifests,
-          };
-
-          // Record metrics
-          const duration = (Date.now() - startTime) / 1000;
-          this.metricsService.recordHistogram(
-            'service_method_duration_seconds',
-            duration,
-            {
-              service: 'IntegrationService',
-              method: 'readMany',
-              status: 'success',
-            },
-          );
-
-          this.metricsService.recordHistogram(
-            'integration_query_result_count',
-            result.total,
-            {
-              operation: 'readMany',
-            },
-          );
-
-          // Add span attributes for result
           span.setAttributes({
-            'result.count': result.total,
+            'result.total': total,
+            'result.returned': results.length,
             'result.filtered': values.q ? true : false,
           });
 
-          this.logger.logWithContext('Completed readMany', {
-            ...context,
-            total: result.total,
-          });
-
-          return result;
-        } catch (error) {
-          // Record error metrics
-          const duration = (Date.now() - startTime) / 1000;
-          this.metricsService.incrementCounter('service_errors_total', {
-            service: 'IntegrationService',
-            method: 'readMany',
-            error_type: error.constructor.name,
-          });
-
-          this.metricsService.recordHistogram(
-            'service_method_duration_seconds',
-            duration,
-            {
-              service: 'IntegrationService',
-              method: 'readMany',
-              status: 'error',
-            },
+          this.logger.logWithContext(
+            integrationLogs.readManyComplete.replace({
+              total,
+              returned: results.length,
+            }),
+            context,
           );
 
-          // Record exception in span
-          span.recordException(error as Error);
+          return { total, results };
+        } catch (error) {
+          this.tracingService.recordException(error as Error);
 
           this.logger.errorWithContext(
-            'Error in readMany',
-            error instanceof Error ? error.stack || '' : String(error),
-            {
-              ...context,
-              error: error instanceof Error ? error.message : String(error),
-            },
+            integrationLogs.readManyUnexpectedError.replace({
+              error: (error as Error).message,
+            }),
+            (error as Error).stack ?? '',
+            context,
           );
+
           throw error;
         }
       },
@@ -233,181 +166,85 @@ export class IntegrationService {
    * Reads a single integration by domain
    * @param values - Input containing the domain identifier
    * @returns The integration manifest with domain identifier
-   * @throws {IntegrationNotFoundError} When integration directory doesn't exist
-   * @throws {IntegrationManifestNotFoundError} When manifest.json file is missing
-   * @throws {IntegrationManifestParseError} When manifest.json cannot be parsed
+   * @throws {IntegrationNotFoundError} When integration is not loaded
    */
   async readOne(values: IntegrationReadOneInput): Promise<Integration> {
     return await this.tracingService.traceAsync(
       'IntegrationService.readOne',
       async (span) => {
-        const startTime = Date.now();
-
-        // Get context from ContextService instead of parameters
         const context = {
-          module: 'IntegrationService',
+          module: IntegrationService.name,
           method: 'readOne',
           ...this.contextService.getLoggingContext(),
           domain: values.domain,
         };
 
-        // Add span attributes
+        this.logger.logWithContext(integrationLogs.readOneStarting, context);
+
         span.setAttributes({
           'service.name': 'IntegrationService',
           'service.method': 'readOne',
-          'user.id': this.contextService.getUserIdOr('anonymous'),
-          'request.id': this.contextService.getRequestIdOr(''),
           'integration.domain': values.domain,
         });
 
-        this.logger.logWithContext('Starting readOne', context);
-
         try {
-          const domain = values.domain;
+          // Get integration from loader by name (which is the domain)
+          const loadedIntegration = this.integrationLoader.get(values.domain);
 
-          const integrationPath = path.join(
-            __dirname,
-            '../../integration',
-            domain,
-          );
-
-          if (!fs.existsSync(integrationPath)) {
-            // Count not found errors
-            this.metricsService.incrementCounter(
-              'integration_not_found_total',
-              {
-                domain,
-              },
+          if (!loadedIntegration) {
+            this.logger.errorWithContext(
+              integrationLogs.readOneNotFound.replace({
+                domain: values.domain,
+              }),
+              '',
+              context,
             );
 
             span.addEvent('integration.not_found', {
-              'integration.domain': domain,
+              'integration.domain': values.domain,
             });
 
-            this.logger.errorWithContext(
-              `Integration not found: ${domain}`,
-              '',
-              context,
-            );
-            throw new IntegrationNotFoundError(domain);
+            throw new IntegrationNotFoundError(values.domain);
           }
 
-          const manifestPath = path.join(integrationPath, 'manifest.json');
+          const result: Integration = {
+            domain: loadedIntegration.manifest.domain,
+            name: loadedIntegration.manifest.name,
+            description: loadedIntegration.manifest.description,
+            version: loadedIntegration.manifest.version,
+            author: loadedIntegration.manifest.author,
+          };
 
-          if (!fs.existsSync(manifestPath)) {
-            // Count manifest not found errors
-            this.metricsService.incrementCounter(
-              'integration_manifest_not_found_total',
-              {
-                domain,
-              },
-            );
-
-            span.addEvent('manifest.not_found', {
-              'integration.domain': domain,
-            });
-
-            this.logger.errorWithContext(
-              `Manifest not found for integration: ${domain}`,
-              '',
-              context,
-            );
-            throw new IntegrationManifestNotFoundError(domain);
-          }
-
-          let manifest: any;
-          try {
-            manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-          } catch (error) {
-            // Count parse errors
-            this.metricsService.incrementCounter(
-              'integration_manifest_parse_errors_total',
-              {
-                domain,
-              },
-            );
-
-            span.addEvent('manifest.parse_error', {
-              'integration.domain': domain,
-            });
-
-            this.logger.errorWithContext(
-              `Failed to parse manifest for integration: ${domain}`,
-              error instanceof Error ? error.stack || '' : String(error),
-              context,
-            );
-            throw new IntegrationManifestParseError(domain, error as Error);
-          }
-
-          // Add the domain to the manifest
-          manifest.domain = domain;
-
-          // Record success metrics
-          const duration = (Date.now() - startTime) / 1000;
-          this.metricsService.recordHistogram(
-            'service_method_duration_seconds',
-            duration,
-            {
-              service: 'IntegrationService',
-              method: 'readOne',
-              status: 'success',
-            },
-          );
-
-          this.metricsService.incrementCounter('integration_read_total', {
-            domain,
-            status: 'success',
-          });
-
-          // Add success span attributes
           span.setAttributes({
             'integration.found': true,
-            'integration.name': manifest.name || '',
+            'integration.name': result.name,
+            'integration.version': result.version,
           });
 
-          this.logger.logWithContext('Completed readOne', {
-            ...context,
-            integrationName: manifest.name,
-          });
+          this.logger.logWithContext(
+            integrationLogs.readOneComplete.replace({
+              domain: values.domain,
+              name: result.name,
+            }),
+            context,
+          );
 
-          return manifest as Integration;
+          return result;
         } catch (error) {
-          // Record error metrics
-          const duration = (Date.now() - startTime) / 1000;
-
-          if (
-            !(error instanceof IntegrationNotFoundError) &&
-            !(error instanceof IntegrationManifestNotFoundError) &&
-            !(error instanceof IntegrationManifestParseError)
-          ) {
-            this.metricsService.incrementCounter('service_errors_total', {
-              service: 'IntegrationService',
-              method: 'readOne',
-              error_type: error.constructor.name,
-            });
-
-            this.metricsService.recordHistogram(
-              'service_method_duration_seconds',
-              duration,
-              {
-                service: 'IntegrationService',
-                method: 'readOne',
-                status: 'error',
-              },
-            );
-
-            // Record exception in span
-            span.recordException(error as Error);
+          // Only log unexpected errors (not IntegrationNotFoundError)
+          if (!(error instanceof IntegrationNotFoundError)) {
+            this.tracingService.recordException(error as Error);
 
             this.logger.errorWithContext(
-              'Error in readOne',
-              error instanceof Error ? error.stack || '' : String(error),
-              {
-                ...context,
-                error: error instanceof Error ? error.message : String(error),
-              },
+              integrationLogs.readOneUnexpectedError.replace({
+                domain: values.domain,
+                error: (error as Error).message,
+              }),
+              (error as Error).stack ?? '',
+              context,
             );
           }
+
           throw error;
         }
       },
@@ -415,139 +252,85 @@ export class IntegrationService {
   }
 
   /**
-   * Reads the icon image for an integration
+   * Reads the icon image for an integration from the IntegrationLoader cache
    * @param values - Input containing the domain identifier
    * @returns Buffer containing the PNG image data
-   * @throws {IntegrationIconNotFoundError} When icon.png file is missing
+   * @throws {IntegrationIconNotFoundError} When icon is not loaded or integration not found
    */
   async readOneIcon(values: IntegrationReadOneIconInput): Promise<Buffer> {
     return await this.tracingService.traceAsync(
       'IntegrationService.readOneIcon',
       async (span) => {
-        const startTime = Date.now();
-
-        // Get context from ContextService instead of parameters
         const context = {
-          module: 'IntegrationService',
+          module: IntegrationService.name,
           method: 'readOneIcon',
           ...this.contextService.getLoggingContext(),
           domain: values.domain,
         };
 
-        // Add span attributes
+        this.logger.logWithContext(
+          integrationLogs.readOneIconStarting,
+          context,
+        );
+
         span.setAttributes({
           'service.name': 'IntegrationService',
           'service.method': 'readOneIcon',
-          'user.id': this.contextService.getUserIdOr('anonymous'),
-          'request.id': this.contextService.getRequestIdOr(''),
           'integration.domain': values.domain,
           'file.type': 'icon',
         });
 
-        this.logger.logWithContext('Starting readOneIcon', context);
-
         try {
-          const domain = values.domain;
+          // Get integration from loader
+          const loadedIntegration = this.integrationLoader.get(values.domain);
 
-          const iconPath = path.join(
-            __dirname,
-            '../../integration',
-            domain,
-            'icon.png',
-          );
-
-          if (!fs.existsSync(iconPath)) {
-            // Count icon not found errors
-            this.metricsService.incrementCounter(
-              'integration_icon_not_found_total',
-              {
-                domain,
-              },
-            );
-
-            span.addEvent('icon.not_found', { 'integration.domain': domain });
-
+          if (!loadedIntegration || !loadedIntegration.icon) {
             this.logger.errorWithContext(
-              `Icon not found for integration: ${domain}`,
+              integrationLogs.readOneIconNotFound.replace({
+                domain: values.domain,
+              }),
               '',
               context,
             );
-            throw new IntegrationIconNotFoundError(domain);
+
+            span.addEvent('icon.not_found', {
+              'integration.domain': values.domain,
+            });
+
+            throw new IntegrationIconNotFoundError(values.domain);
           }
 
-          const iconBuffer = fs.readFileSync(iconPath);
+          const iconBuffer = loadedIntegration.icon;
 
-          // Record success metrics
-          const duration = (Date.now() - startTime) / 1000;
-          this.metricsService.recordHistogram(
-            'service_method_duration_seconds',
-            duration,
-            {
-              service: 'IntegrationService',
-              method: 'readOneIcon',
-              status: 'success',
-            },
-          );
-
-          this.metricsService.incrementCounter('integration_icon_read_total', {
-            domain,
-            status: 'success',
-          });
-
-          this.metricsService.recordHistogram(
-            'file_size_bytes',
-            iconBuffer.length,
-            {
-              file_type: 'icon',
-              domain,
-            },
-          );
-
-          // Add success span attributes
           span.setAttributes({
             'icon.found': true,
             'icon.size_bytes': iconBuffer.length,
           });
 
-          this.logger.logWithContext('Completed readOneIcon', {
-            ...context,
-            bufferSize: iconBuffer.length,
-          });
+          this.logger.logWithContext(
+            integrationLogs.readOneIconComplete.replace({
+              domain: values.domain,
+              size: iconBuffer.length,
+            }),
+            context,
+          );
 
           return iconBuffer;
         } catch (error) {
-          // Record error metrics
-          const duration = (Date.now() - startTime) / 1000;
-
+          // Only log unexpected errors (not IntegrationIconNotFoundError)
           if (!(error instanceof IntegrationIconNotFoundError)) {
-            this.metricsService.incrementCounter('service_errors_total', {
-              service: 'IntegrationService',
-              method: 'readOneIcon',
-              error_type: error.constructor.name,
-            });
-
-            this.metricsService.recordHistogram(
-              'service_method_duration_seconds',
-              duration,
-              {
-                service: 'IntegrationService',
-                method: 'readOneIcon',
-                status: 'error',
-              },
-            );
-
-            // Record exception in span
-            span.recordException(error as Error);
+            this.tracingService.recordException(error as Error);
 
             this.logger.errorWithContext(
-              'Error in readOneIcon',
-              error instanceof Error ? error.stack || '' : String(error),
-              {
-                ...context,
-                error: error instanceof Error ? error.message : String(error),
-              },
+              integrationLogs.readOneIconUnexpectedError.replace({
+                domain: values.domain,
+                error: (error as Error).message,
+              }),
+              (error as Error).stack ?? '',
+              context,
             );
           }
+
           throw error;
         }
       },

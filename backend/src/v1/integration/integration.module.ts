@@ -2,6 +2,7 @@ import { Module, forwardRef } from '@nestjs/common';
 
 // modules
 
+import { IntegrationLoaderModule } from '../../common/integration-loader/integration-loader.module';
 // import { AuthorizationModule } from '../../auth/authorization.module';
 
 // controllers
@@ -14,6 +15,7 @@ import { IntegrationService } from './integration.service';
 
 @Module({
   imports: [
+    IntegrationLoaderModule,
     // forwardRef(() => AuthorizationModule),
   ],
   controllers: [IntegrationController],

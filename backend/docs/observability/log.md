@@ -82,6 +82,124 @@ export class UserService {
 }
 ```
 
+## Enhancing Console Readability with Template Variables
+
+While log objects provide excellent searchability and structure, you can enhance console output by using template variables in your log messages. This keeps logging to **exactly one line** while making logs immediately actionable.
+
+### Basic Pattern
+
+**Step 1: Define log messages with `$VARIABLE` placeholders**
+
+```typescript
+// user.log.ts
+export const userLogs = createLogs('userLogs', {
+  // No variables - message stays simple
+  userCreationStarting: 'User creation process initiated',
+
+  // With variables - use $UPPERCASE placeholders
+  userCreationComplete: 'User created successfully with id: $ID and email: $EMAIL',
+  userNotFound: 'User not found for id: $ID',
+  userValidationFailed: 'User validation failed for field: $FIELD with reason: $REASON',
+});
+```
+
+**Step 2: Use `.replace()` to substitute variables (one line!)**
+
+```typescript
+// Without variables - simple one line
+this.logger.logWithContext(userLogs.userCreationStarting, context);
+
+// With variables - still one line
+this.logger.logWithContext(
+  userLogs.userCreationComplete.replace({ id: user.id, email: user.email }),
+  context,
+);
+
+// Multiple variables - one line
+this.logger.errorWithContext(
+  userLogs.userValidationFailed.replace({ field: 'email', reason: 'invalid format' }),
+  '',
+  context,
+);
+```
+
+### How It Works
+
+The `.replace()` method:
+1. Takes an object with camelCase keys
+2. Converts keys to UPPERCASE and adds `$` prefix
+3. Replaces `$VARIABLE` placeholders in the message
+4. Returns `{ code, message }` ready for logging
+
+```typescript
+// Log definition:
+userNotFound: 'User not found for id: $ID'
+
+// Usage:
+userLogs.userNotFound.replace({ id: '123' })
+
+// Result:
+{
+  code: 'userLogs.userNotFound',
+  message: 'User not found for id: 123'
+}
+```
+
+### Real-World Examples
+
+```typescript
+// Integration loading success
+integrationLogs.integrationLoadedSuccessfully.replace({
+  name: 'gmail',
+  version: '1.0.0',
+  domain: 'gmail'
+})
+// Result: "Integration loaded successfully with name: gmail, version: 1.0.0, domain: gmail"
+
+// Integration not found
+integrationLogs.integrationNotFound.replace({ domain: 'unknown-integration' })
+// Result: "Integration not found for domain: unknown-integration"
+
+// Error with context
+integrationLogs.integrationLoadFailed.replace({
+  directory: 'gmail',
+  error: error.message
+})
+// Result: "Integration failed to load for directory: gmail with error: Module not found"
+```
+
+### Variable Naming Convention
+
+**In log messages:**
+- Use `$UPPERCASE` format: `$ID`, `$NAME`, `$DOMAIN`, `$ERROR`
+- Make it descriptive: `$USER_ID` not `$U`, `$ERROR_MESSAGE` not `$ERR`
+
+**In code:**
+- Pass camelCase object keys: `{ userId, errorMessage }`
+- Auto-converts to match: `userId` → `$USER_ID`
+
+### When to Use Variables
+
+**✅ DO use variables for:**
+- Identifiers (IDs, names, domains, emails)
+- Counts and metrics (total, count, size)
+- Error messages and reasons
+- Status and state values
+
+**❌ DON'T use variables for:**
+- Sensitive data (passwords, tokens, API keys)
+- Large payloads (entire objects, long arrays)
+- Data already in the context object (unless needed for immediate visibility)
+
+### Benefits
+
+- **One line logging**: Every log call is exactly one line
+- **Console**: Immediately actionable - critical info visible in message
+- **Loki/Datadog**: Structured - still has logCode field for filtering
+- **Searchability**: Log codes unchanged, messages have consistent format
+- **Simple**: Everyone understands variable replacement
+- **Easy to review**: Missing variables are obvious: "domain: $DOMAIN"
+
 ## Logging Methods
 
 All logging methods accept either a log object (from `createLogs`) or a plain string. Always prefer log objects for consistency.

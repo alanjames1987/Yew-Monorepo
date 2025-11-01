@@ -32,6 +32,12 @@ export const integrationLoaderLogs = createLogs('integrationLoaderLogs', {
     'Integration module loaded successfully and registered in integration map',
   integrationLoadFailed:
     'Integration module failed to load due to error during require or execution',
+  integrationIconLoaded:
+    'Integration icon file loaded successfully into memory',
+  integrationIconNotFound:
+    'Integration icon file not found - integration will have null icon',
+  integrationIconLoadFailed:
+    'Integration icon file failed to load due to read error',
 
   // getAll
   getAllIntegrationsRetrieving:

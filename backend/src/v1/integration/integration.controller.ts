@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Controller,
   Get,
   NotFoundException,
@@ -14,8 +13,6 @@ import { Response } from 'express';
 
 import {
   IntegrationNotFoundError,
-  IntegrationManifestNotFoundError,
-  IntegrationManifestParseError,
   IntegrationIconNotFoundError,
 } from './integration.error';
 
@@ -82,12 +79,6 @@ export class IntegrationController {
     } catch (error) {
       if (error instanceof IntegrationNotFoundError) {
         throw new NotFoundException(error.message);
-      }
-      if (error instanceof IntegrationManifestNotFoundError) {
-        throw new NotFoundException(error.message);
-      }
-      if (error instanceof IntegrationManifestParseError) {
-        throw new BadRequestException(error.message);
       }
       throw error;
     }
