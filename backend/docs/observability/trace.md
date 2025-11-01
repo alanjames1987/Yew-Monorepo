@@ -2,19 +2,45 @@
 
 Distributed tracing to Grafana Tempo and Datadog APM using OpenTelemetry. Automatic HTTP/database tracing via global interceptors.
 
+## Philosophy: Logging + HTTP Tracing = 95% of Observability
+
+**For V1, we DO NOT trace service methods by default.** HTTP-level tracing combined with structured logging provides excellent observability for most use cases.
+
+### What You Get Automatically (No Code Required)
+
+✅ **HTTP Request Tracing** - Every request traced with timing, status, route
+✅ **Log Correlation** - All logs share `requestId` and `traceId` for flow reconstruction
+✅ **Database Tracing** - TypeORM operations automatically traced
+✅ **Error Tracking** - HTTP layer captures all unhandled exceptions
+
+### When to Add Service-Level Tracing
+
+Only add manual tracing for:
+1. **Complex multi-step operations** (5+ sequential steps where you need timing breakdowns)
+2. **Performance bottlenecks** (when HTTP trace shows slowness but you need granular timing)
+3. **Distributed operations** (when one request triggers multiple background jobs or external calls)
+
+**For simple CRUD operations, logging is sufficient.**
+
+---
+
 ## Automatic Tracing
 
-HTTP requests and database queries are traced automatically. No manual code needed in controllers or basic CRUD operations.
+HTTP requests and database queries are traced automatically. No manual code needed in controllers or services.
 
 **Automatic spans created for:**
-- HTTP requests (method, route, status)
-- Database queries (query type, table)
-- External HTTP calls
-- RabbitMQ messages
+- HTTP requests (method, route, status, duration)
+- Database queries (query type, table, duration)
+- External HTTP calls (via instrumented HTTP clients)
+- RabbitMQ messages (via instrumented message handlers)
 
-## Manual Tracing
+---
 
-Use `CustomTracingService` to trace business operations and complex workflows.
+## Manual Tracing (Use Sparingly)
+
+**⚠️ Only use manual tracing when you specifically need performance breakdown of complex operations.**
+
+For most services, skip `traceAsync` and rely on logs + HTTP tracing.
 
 ```typescript
 import { Injectable } from '@nestjs/common';

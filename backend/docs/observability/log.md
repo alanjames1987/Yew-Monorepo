@@ -30,6 +30,86 @@ When logged, this appears as:
 - **Console**: `userLogs.userCreationStarting: User creation process initiated`
 - **Loki/Datadog**: Structured JSON with separate `logCode` and `message` fields for precise filtering
 
+## Log Correlation: Connecting the Flow
+
+**Every log automatically includes `requestId` and `traceId` from `ContextService`.** This is the foundation of our observability strategy - you can reconstruct the entire request flow by filtering logs with the same `requestId`.
+
+### How It Works
+
+1. **HTTP Request arrives** → Middleware creates `requestId` and `traceId`
+2. **ContextService stores them** → Uses AsyncLocalStorage to propagate automatically
+3. **Every log includes them** → Via `this.contextService.getLoggingContext()`
+4. **All logs are connected** → Filter by `requestId` to see the entire flow
+
+### Example: Full Request Flow
+
+```typescript
+// Request comes in: GET /api/users/123
+// requestId: req_abc123, traceId: trace_xyz789
+
+// Controller logs:
+userLogs.controllerStarting  // requestId: req_abc123, traceId: trace_xyz789
+
+// Service logs:
+userLogs.readOneStarting     // requestId: req_abc123, traceId: trace_xyz789
+userLogs.readOneComplete     // requestId: req_abc123, traceId: trace_xyz789
+
+// Controller logs:
+userLogs.controllerComplete  // requestId: req_abc123, traceId: trace_xyz789
+```
+
+**In Loki/Datadog:** Filter `requestId:"req_abc123"` → See all logs from this request in order
+
+### Why This Matters for V1
+
+**Log correlation eliminates the need for service-level tracing in most cases.**
+
+Without manual tracing code, you get:
+- ✅ See every step of the request (via logs with shared requestId)
+- ✅ Know when each operation started/completed (via log timestamps)
+- ✅ See what data was processed (via log context)
+- ✅ Track errors with full context (via error logs)
+- ✅ HTTP-level timing (via automatic HTTP tracing)
+- ✅ Database query timing (via automatic database tracing)
+
+What you don't get (and probably don't need for V1):
+- ❌ Precise method-level timing breakdown within a service
+- ❌ Distributed trace visualization across multiple background jobs
+- ❌ Complex span relationships for async operations
+
+**For 95% of debugging, logs + requestId + HTTP/DB traces are sufficient.**
+
+### Accessing Request Context
+
+```typescript
+const context = {
+  module: 'UserService',
+  method: 'readOne',
+  ...this.contextService.getLoggingContext(),  // Adds: requestId, userId, traceId, spanId
+  id: values.id,
+};
+```
+
+The `getLoggingContext()` method returns:
+```typescript
+{
+  requestId: 'req_abc123',    // Unique per HTTP request
+  userId: 'user_456',          // Current user (if authenticated)
+  traceId: 'trace_xyz789',     // OpenTelemetry trace ID
+  spanId: 'span_qrs012',       // OpenTelemetry span ID
+}
+```
+
+### Cross-Service Correlation
+
+When one service calls another (HTTP, RabbitMQ, etc.), the `traceId` propagates automatically:
+
+- **HTTP**: W3C Trace Context headers (`traceparent`)
+- **RabbitMQ**: Message metadata with trace context
+- **Background Jobs**: Trace context passed in job data
+
+This means logs from multiple services can be correlated by filtering on the same `traceId`.
+
 ## Basic Pattern
 
 Every service method logs start, completion, and errors.
