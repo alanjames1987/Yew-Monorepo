@@ -1,0 +1,8 @@
+{
+  "name": "Hello World",
+  "version": "1.0.0",
+  "description": "Basic Hello World integration for testing purposes.",
+  "author": "Alan James",
+  "controlFlow": {
+  }
+}

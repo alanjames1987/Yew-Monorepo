@@ -78,7 +78,7 @@ export class Integration extends BaseIntegration {
       });
       tasks.push(
         new Task('goodbye', {
-          sentence: 'goodbye',
+          sentence: helloWorld(),
         }),
       );
     }
@@ -90,16 +90,18 @@ export class Integration extends BaseIntegration {
   }
 }
 
-export const main = async () => {
-  return helloWorld();
-};
-
 // register
 
 export const integration = {
   name: 'hello-world',
   version: '1.0.0',
   register() {
-    return main;
+
+    // TODO: load in the manifest.json
+
+    return {
+      manifest: {},
+      Integration: Integration
+    };
   },
 };

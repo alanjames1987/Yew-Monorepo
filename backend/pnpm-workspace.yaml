@@ -1,3 +1,0 @@
-packages:
-  - 'src/integration/*'
-  - '.' # the main app
