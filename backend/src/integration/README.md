@@ -4,11 +4,31 @@ Yew Search Integrations
 
 </h1>
 
-### Integrations
+## Integrations
 
 Integrations are modular components that live inside src/integration/*.
 
 The system is designed so that integrations can later be made fully modular and maintain their own `package.json`. For now the `package.json` is to keep track of the integrations dependencies, even if those dependencies ultimately come from the main `package.json`
+
+### Registering
+
+Integrations will register themselves with the system by exporting a `integration` function. This function returns an object containing the following.
+
+```js
+{
+    manifest: {
+        domain: String,
+        name: String,
+        version: String,
+        description: String,
+        author: String,
+        controlFlow: Object,
+    },
+    Integration: Class,
+}
+```
+
+The system will then use the `manifest` and the `Integration` class to register the plugin with the system.
 
 ## Future Plans
 
@@ -17,7 +37,7 @@ The system is designed so that integrations can later be made fully modular and 
 **Goal**: We (the platform devs) write integrations in-repo, build/test them locally.
 
 - Keep /src/integration/* as separate as possible but have the package management still be managed by the main `package.json`.
-- Each integration exports a default `integration` function that allows the integration to be registered with the system.
+- Each integration exports an `integration` function that allows the integration to be registered with the system.
 - The backend's IntegrationLoader is used to load in all integrations, allowing new integrations to be easily added without code system changes.
 
 ### Phase 2 - Integrations are Fully Modular

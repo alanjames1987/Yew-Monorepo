@@ -8,10 +8,18 @@ import { CustomTracingService } from '../tracing/tracing.service';
 import { ContextService } from '../context/context.service';
 import { integrationLoaderLogs } from './integration-loader.log';
 
-export interface Integration {
+export interface IntegrationManifest {
+  domain: string;
   name: string;
   version: string;
-  register(application: any): void;
+  description: string;
+  author: string;
+  controlFlow: any;
+}
+
+export interface Integration {
+  manifest: IntegrationManifest;
+  Integration: any; // The Integration class
 }
 
 export type IntegrationLoaderMap = Record<string, Integration>;
@@ -70,8 +78,6 @@ export class IntegrationLoaderService implements OnModuleInit {
     // Works both in src/ (dev) and dist/ (prod)
     const integrationsDir = join(__dirname, '../..', 'integration');
 
-console.log(integrationsDir)
-
     const result: IntegrationLoaderMap = {};
 
     const context = {
@@ -92,6 +98,10 @@ console.log(integrationsDir)
       const integrationRoot = join(integrationsDir, directory);
 
       if (!statSync(integrationRoot).isDirectory()) {
+        this.logger.debugWithContext(
+          integrationLoaderLogs.integrationDirectorySkipped,
+          { ...context, directory, path: integrationRoot },
+        );
         continue;
       }
 
@@ -99,11 +109,20 @@ console.log(integrationsDir)
         continue;
       }
 
-      const entry = join(integrationRoot, 'dist', 'main.js');
+      // Look for src/main.ts (dev) or compiled version (prod)
+      const entryTs = join(integrationRoot, 'src', 'main.ts');
+      const entryJs = join(integrationRoot, 'src', 'main.js');
+
+      let entry: string | null = null;
+      if (existsSync(entryTs)) {
+        entry = entryTs;
+      } else if (existsSync(entryJs)) {
+        entry = entryJs;
+      }
 
       if (!entry) {
         this.logger.warnWithContext(
-          integrationLoaderLogs.integrationBuildNotFound,
+          integrationLoaderLogs.integrationEntryNotFound,
           { ...context, directory },
         );
         continue;
@@ -113,36 +132,141 @@ console.log(integrationsDir)
         `IntegrationLoaderService.load:${directory}`,
         async (span) => {
           try {
-            const module = require(require.resolve(entry, {
-              paths: [integrationRoot],
-            }));
+            const module = require(
+              require.resolve(entry, {
+                paths: [integrationRoot],
+              }),
+            );
 
-            const integration: Integration | undefined = module.integration;
+            const integrationFn = module.integration;
 
-            if (!integration) {
+            if (!integrationFn) {
               this.logger.warnWithContext(
-                integrationLoaderLogs.integrationMissingExport,
-                { ...context, directory },
+                {
+                  code: integrationLoaderLogs.integrationMissingExport.code,
+                  message: `${integrationLoaderLogs.integrationMissingExport.message} (integration: ${directory})`,
+                },
+                {
+                  ...context,
+                  directory,
+                  integrationDirectory: directory,
+                  entryPath: entry,
+                },
               );
               return;
             }
 
-            result[integration.name || directory] = integration;
+            if (typeof integrationFn !== 'function') {
+              this.logger.warnWithContext(
+                {
+                  code: integrationLoaderLogs.integrationExportNotFunction.code,
+                  message: `${integrationLoaderLogs.integrationExportNotFunction.message} (integration: ${directory}, type: ${typeof integrationFn})`,
+                },
+                {
+                  ...context,
+                  directory,
+                  integrationDirectory: directory,
+                  exportType: typeof integrationFn,
+                  entryPath: entry,
+                },
+              );
+              return;
+            }
+
+            // Call the integration function to get manifest and Integration class
+            const integration: Integration = integrationFn();
+
+            if (!integration.manifest && !integration.Integration) {
+              const returnedKeys =
+                Object.keys(integration || {}).join(', ') || 'none';
+              this.logger.warnWithContext(
+                {
+                  code: integrationLoaderLogs.integrationInvalidStructure.code,
+                  message: `${integrationLoaderLogs.integrationInvalidStructure.message} (integration: ${directory}, returned keys: ${returnedKeys})`,
+                },
+                {
+                  ...context,
+                  directory,
+                  integrationDirectory: directory,
+                  returnedKeys,
+                },
+              );
+              return;
+            }
+
+            if (!integration.manifest) {
+              const returnedKeys =
+                Object.keys(integration || {}).join(', ') || 'none';
+              this.logger.warnWithContext(
+                {
+                  code: integrationLoaderLogs.integrationMissingManifest.code,
+                  message: `${integrationLoaderLogs.integrationMissingManifest.message} (integration: ${directory}, returned keys: ${returnedKeys})`,
+                },
+                {
+                  ...context,
+                  directory,
+                  integrationDirectory: directory,
+                  returnedKeys,
+                },
+              );
+              return;
+            }
+
+            if (!integration.Integration) {
+              const returnedKeys =
+                Object.keys(integration || {}).join(', ') || 'none';
+              this.logger.warnWithContext(
+                {
+                  code: integrationLoaderLogs.integrationMissingClass.code,
+                  message: `${integrationLoaderLogs.integrationMissingClass.message} (integration: ${directory}, manifest.name: ${integration.manifest.name}, returned keys: ${returnedKeys})`,
+                },
+                {
+                  ...context,
+                  directory,
+                  integrationDirectory: directory,
+                  integrationName: integration.manifest.name,
+                  returnedKeys,
+                },
+              );
+              return;
+            }
+
+            result[integration.manifest.name || directory] = integration;
 
             this.logger.logWithContext(
-              integrationLoaderLogs.integrationLoadedSuccessfully,
-              { ...context, integrationName: integration.name, directory },
+              {
+                code: integrationLoaderLogs.integrationLoadedSuccessfully.code,
+                message: `${integrationLoaderLogs.integrationLoadedSuccessfully.message} (name: ${integration.manifest.name}, version: ${integration.manifest.version}, domain: ${integration.manifest.domain})`,
+              },
+              {
+                ...context,
+                integrationName: integration.manifest.name,
+                integrationDirectory: directory,
+                integrationVersion: integration.manifest.version,
+                integrationDomain: integration.manifest.domain,
+              },
             );
 
             span.setAttributes({
-              integration: integration.name,
-              version: integration.version ?? 'unknown',
+              'integration.name': integration.manifest.name,
+              'integration.version': integration.manifest.version ?? 'unknown',
+              'integration.domain': integration.manifest.domain ?? 'unknown',
+              'integration.directory': directory,
             });
           } catch (error) {
             this.logger.errorWithContext(
-              integrationLoaderLogs.integrationLoadFailed,
+              {
+                code: integrationLoaderLogs.integrationLoadFailed.code,
+                message: `${integrationLoaderLogs.integrationLoadFailed.message} (integration: ${directory}, error: ${(error as Error).message})`,
+              },
               (error as Error).stack ?? '',
-              { ...context, directory },
+              {
+                ...context,
+                directory,
+                integrationDirectory: directory,
+                entryPath: entry,
+                errorMessage: (error as Error).message,
+              },
             );
             this.tracing.recordException(error as Error);
           }
@@ -184,9 +308,18 @@ console.log(integrationsDir)
     const integration = this.integrations[name];
 
     if (!integration) {
+      const available = Object.keys(this.integrations).join(', ') || 'none';
       this.logger.warnWithContext(
-        integrationLoaderLogs.getIntegrationNotFound,
-        context,
+        {
+          code: integrationLoaderLogs.getIntegrationNotFound.code,
+          message: `${integrationLoaderLogs.getIntegrationNotFound.message} (requested: ${name}, available: ${available})`,
+        },
+        {
+          ...context,
+          requestedIntegrationName: name,
+          availableIntegrations: available,
+          loadedIntegrationCount: Object.keys(this.integrations).length,
+        },
       );
     }
 
@@ -203,29 +336,59 @@ console.log(integrationsDir)
       ...this.contextService.getLoggingContext(),
     };
 
+    const integrationCount = Object.keys(this.integrations).length;
+
     this.logger.logWithContext(
       integrationLoaderLogs.registerAllIntegrationsStarting,
-      context,
+      { ...context, integrationCount },
     );
 
     await this.tracing.traceAsync(
       'IntegrationLoaderService.registerAll',
       async (span) => {
+        span.setAttributes({ 'integrations.count': integrationCount });
+
         for (const integration of Object.values(this.integrations)) {
           try {
-            integration.register(application);
+            // Instantiate the Integration class with the application
+            new integration.Integration(application);
 
             this.logger.logWithContext(
-              integrationLoaderLogs.registerAllIntegrationRegistered,
-              { ...context, integrationName: integration.name },
+              {
+                code: integrationLoaderLogs.registerAllIntegrationRegistered
+                  .code,
+                message: `${integrationLoaderLogs.registerAllIntegrationRegistered.message} (name: ${integration.manifest.name}, version: ${integration.manifest.version})`,
+              },
+              {
+                ...context,
+                integrationName: integration.manifest.name,
+                integrationVersion: integration.manifest.version,
+                integrationDomain: integration.manifest.domain,
+              },
             );
 
-            span.addEvent(`Registered integration: ${integration.name}`);
+            span.addEvent(
+              `Registered integration: ${integration.manifest.name}`,
+              {
+                'integration.name': integration.manifest.name,
+                'integration.version': integration.manifest.version,
+                'integration.domain': integration.manifest.domain,
+              },
+            );
           } catch (error) {
             this.logger.errorWithContext(
-              integrationLoaderLogs.registerAllIntegrationFailed,
+              {
+                code: integrationLoaderLogs.registerAllIntegrationFailed.code,
+                message: `${integrationLoaderLogs.registerAllIntegrationFailed.message} (name: ${integration.manifest.name}, error: ${(error as Error).message})`,
+              },
               (error as Error).stack ?? '',
-              { ...context, integrationName: integration.name },
+              {
+                ...context,
+                integrationName: integration.manifest.name,
+                integrationVersion: integration.manifest.version,
+                integrationDomain: integration.manifest.domain,
+                errorMessage: (error as Error).message,
+              },
             );
 
             this.tracing.recordException(error as Error);
@@ -249,29 +412,64 @@ console.log(integrationsDir)
     const integration = this.get(name);
 
     if (!integration) {
+      const available = Object.keys(this.integrations).join(', ') || 'none';
       this.logger.warnWithContext(
-        integrationLoaderLogs.registerOneIntegrationNotFound,
-        context,
+        {
+          code: integrationLoaderLogs.registerOneIntegrationNotFound.code,
+          message: `${integrationLoaderLogs.registerOneIntegrationNotFound.message} (requested: ${name}, available: ${available})`,
+        },
+        {
+          ...context,
+          requestedIntegrationName: name,
+          availableIntegrations: available,
+        },
       );
       return;
     }
 
     await this.tracing.traceAsync(
       `IntegrationLoaderService.register:${name}`,
-      async () => {
+      async (span) => {
+        span.setAttributes({
+          'integration.name': integration.manifest.name,
+          'integration.version': integration.manifest.version,
+          'integration.domain': integration.manifest.domain,
+        });
+
         try {
-          integration.register(application);
+          // Instantiate the Integration class with the application
+          new integration.Integration(application);
 
           this.logger.logWithContext(
-            integrationLoaderLogs.registerOneIntegrationRegistered,
-            { ...context, integrationName: integration.name },
+            {
+              code: integrationLoaderLogs.registerOneIntegrationRegistered.code,
+              message: `${integrationLoaderLogs.registerOneIntegrationRegistered.message} (name: ${integration.manifest.name}, version: ${integration.manifest.version})`,
+            },
+            {
+              ...context,
+              integrationName: integration.manifest.name,
+              integrationVersion: integration.manifest.version,
+              integrationDomain: integration.manifest.domain,
+            },
           );
         } catch (error) {
           this.logger.errorWithContext(
-            integrationLoaderLogs.registerOneIntegrationFailed,
+            {
+              code: integrationLoaderLogs.registerOneIntegrationFailed.code,
+              message: `${integrationLoaderLogs.registerOneIntegrationFailed.message} (name: ${integration.manifest.name}, error: ${(error as Error).message})`,
+            },
             (error as Error).stack ?? '',
-            { ...context, integrationName: integration.name },
+            {
+              ...context,
+              integrationName: integration.manifest.name,
+              integrationVersion: integration.manifest.version,
+              integrationDomain: integration.manifest.domain,
+              errorMessage: (error as Error).message,
+            },
           );
+
+          this.tracing.recordException(error as Error);
+          throw error;
         }
       },
     );

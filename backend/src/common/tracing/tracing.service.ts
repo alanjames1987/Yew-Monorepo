@@ -9,9 +9,7 @@ export class CustomTracingService implements OnModuleInit {
     this.tracer = trace.getTracer('yew-backend');
   }
 
-  onModuleInit() {
-    console.log('CustomTracingService initialized');
-  }
+  onModuleInit() {}
 
   /**
    * Start a new span

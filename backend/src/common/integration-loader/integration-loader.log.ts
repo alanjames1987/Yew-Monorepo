@@ -12,15 +12,26 @@ export const integrationLoaderLogs = createLogs('integrationLoaderLogs', {
   serviceInitialized: 'IntegrationLoaderService initialization complete',
 
   // loadIntegrations
-  integrationDirectoryNotFound: 'Integration directory not found',
-  integrationBuildNotFound:
-    'Integration build artifact missing - run pnpm -r build to compile',
+  integrationDirectoryNotFound:
+    'Integration directory does not exist at expected path',
+  integrationDirectorySkipped:
+    'Integration directory skipped - not a valid directory',
+  integrationEntryNotFound:
+    'Integration entry point file not found - expected src/main.ts or src/main.js in integration directory',
   integrationMissingExport:
-    'Integration module loaded but missing required integration export',
+    'Integration module loaded successfully but does not export required integration function',
+  integrationExportNotFunction:
+    'Integration module export is not a function - integration export must be a callable function',
+  integrationInvalidStructure:
+    'Integration function executed but returned invalid structure - must return object with manifest and Integration properties',
+  integrationMissingManifest:
+    'Integration function returned structure without manifest property',
+  integrationMissingClass:
+    'Integration function returned structure without Integration class property',
   integrationLoadedSuccessfully:
-    'Integration module loaded and registered in loader map',
+    'Integration module loaded successfully and registered in integration map',
   integrationLoadFailed:
-    'Integration module failed to load due to error during require',
+    'Integration module failed to load due to error during require or execution',
 
   // getAll
   getAllIntegrationsRetrieving:

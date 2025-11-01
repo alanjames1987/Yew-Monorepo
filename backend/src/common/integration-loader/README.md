@@ -2,7 +2,7 @@
 
 Automatically discovers, loads, and registers integrations from the `/src/integration` directory.
 
-Each integration must export an `integration` object from its compiled `dist/main.js`, defining its name, version, and registration logic.
+Each integration must export an `integration` function from its `src/main.ts` (or `src/main.js`), which returns an object containing a `manifest` (with domain, name, version, description, author, and controlFlow) and an `Integration` class.
 
 ---
 
@@ -21,7 +21,9 @@ export class ExampleService {
     const helloWorldIntegration = this.integrationLoader.get('hello-world');
 
     if (helloWorldIntegration) {
-      console.log(`Loaded integration: ${helloWorldIntegration.name}`);
+      console.log(`Loaded integration: ${helloWorldIntegration.manifest.name}`);
+      console.log(`Version: ${helloWorldIntegration.manifest.version}`);
+      console.log(`Domain: ${helloWorldIntegration.manifest.domain}`);
     }
   }
 }

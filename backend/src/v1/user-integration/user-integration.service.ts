@@ -142,9 +142,8 @@ export class UserIntegrationService {
       status: values.status || UserIntegrationStatus.PENDING,
     });
 
-    const savedUserIntegration = await this.userIntegrationRepository.save(
-      userIntegration,
-    );
+    const savedUserIntegration =
+      await this.userIntegrationRepository.save(userIntegration);
     return this.toUserIntegration(savedUserIntegration);
   }
 
@@ -259,9 +258,8 @@ export class UserIntegrationService {
       entity.status = values.status;
     }
 
-    const savedUserIntegration = await this.userIntegrationRepository.save(
-      entity,
-    );
+    const savedUserIntegration =
+      await this.userIntegrationRepository.save(entity);
     return this.toUserIntegration(savedUserIntegration);
   }
 

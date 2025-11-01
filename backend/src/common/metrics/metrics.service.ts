@@ -35,9 +35,7 @@ export class CustomMetricsService implements OnModuleInit {
     });
   }
 
-  onModuleInit() {
-    console.log('CustomMetricsService initialized');
-  }
+  onModuleInit() {}
 
   /**
    * Get the Prometheus registry for /metrics endpoint

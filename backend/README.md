@@ -17,20 +17,17 @@ The API is built with NestJS and provides REST endpoints for all Yew Search func
 ### Integrations
 
 Integrations are modular components that live inside src/integration/*.
-Each integration is an independent module that works with the main system.
+Each integration exports an `integration` function that returns a manifest and Integration class.
 
 ## Installation
 
-Install all dependencies using pnpm workspaces:
+Install all dependencies:
 
 ```bash
 $ pnpm install
 ```
 
-This installs dependencies for:
-- The main API and all integrations.
-
-**Future plans: In Phase 2 integrations will become fully independent and manage their own `package.json`.
+This installs dependencies for the main API and all integrations.
 
 ## Running the APIs + Integrations
 
@@ -70,10 +67,11 @@ $ pnpm run build
 
 When the API starts, it automatically:
 - Scans src/integration/*
-- Loads any the integrations from their `src/main.ts`.
-- Executes each integration’s exported plugin.register(app) method the gets back the Integration object.
+- Loads each integration's `integration` function from `src/main.ts`
+- Calls the function to retrieve the manifest (domain, name, version, description, author, controlFlow) and Integration class
+- Registers the Integration class with the system using the manifest metadata
 
-Each integration maintains its own dependencies and can be added or removed without touching the main app.
+Each integration can be added or removed without touching the main app.
 
 ## Testing
 

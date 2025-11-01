@@ -9,12 +9,12 @@ import {
   BaseTaskResult,
 } from '../../_base/main';
 
-export type TaskType = 'helloworld' | 'goodbye';
+export type HelloWorldTaskType = 'helloworld' | 'goodbye';
 
-export class TaskPayload {
+export class HelloWorldTaskPayload {
   sentence: string;
 
-  constructor(config: TaskPayload) {
+  constructor(config: HelloWorldTaskPayload) {
     this.sentence = '';
 
     const { sentence } = config || {};
@@ -25,38 +25,38 @@ export class TaskPayload {
   }
 }
 
-export class Task extends BaseTask {
-  type: TaskType;
-  payload: TaskPayload;
+export class HelloWorldTask extends BaseTask {
+  type: HelloWorldTaskType;
+  payload: HelloWorldTaskPayload;
 
-  constructor(type: TaskType, payload: TaskPayload) {
+  constructor(type: HelloWorldTaskType, payload: HelloWorldTaskPayload) {
     super({ type, payload });
     this.type = type;
     this.payload = payload;
   }
 }
 
-export class TaskOutput extends BaseTaskOutput {}
+export class HelloWorldTaskOutput extends BaseTaskOutput {}
 
-export class TaskResult extends BaseTaskResult {
-  output: TaskOutput[];
-  tasks?: Task[];
+export class HelloWorldTaskResult extends BaseTaskResult {
+  output: HelloWorldTaskOutput[];
+  tasks?: HelloWorldTask[];
 
-  constructor(config?: TaskResult) {
+  constructor(config?: HelloWorldTaskResult) {
     super();
     this.output = config?.output || [];
     this.tasks = config?.tasks || [];
   }
 }
 
-export class AuthCredentials extends BaseAuthCredentials {
+export class HelloWorldAuthCredentials extends BaseAuthCredentials {
   constructor() {
     super();
   }
 }
 
-export class Integration extends BaseIntegration {
-  constructor(credentials: AuthCredentials) {
+export class HelloWorldIntegration extends BaseIntegration {
+  constructor(credentials: HelloWorldAuthCredentials) {
     super(credentials);
   }
 
@@ -67,9 +67,9 @@ export class Integration extends BaseIntegration {
     return true;
   }
 
-  public async runTask(task: Task): Promise<any> {
+  public async runTask(task: HelloWorldTask): Promise<any> {
     const output: any[] = [];
-    const tasks: Task[] = [];
+    const tasks: HelloWorldTask[] = [];
 
     // determine what type of task to run
     if (task.type === 'helloworld') {
@@ -77,13 +77,13 @@ export class Integration extends BaseIntegration {
         code: 200,
       });
       tasks.push(
-        new Task('goodbye', {
+        new HelloWorldTask('goodbye', {
           sentence: helloWorld(),
         }),
       );
     }
 
-    return new TaskResult({
+    return new HelloWorldTaskResult({
       output,
       tasks,
     });
@@ -91,17 +91,9 @@ export class Integration extends BaseIntegration {
 }
 
 // register
-
-export const integration = {
-  name: 'hello-world',
-  version: '1.0.0',
-  register() {
-
-    // TODO: load in the manifest.json
-
-    return {
-      manifest: {},
-      Integration: Integration
-    };
-  },
+export const integration = () => {
+  return {
+    manifest: require('../manifest.json'),
+    Integration: HelloWorldIntegration,
+  };
 };
