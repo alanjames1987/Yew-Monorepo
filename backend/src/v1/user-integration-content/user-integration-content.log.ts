@@ -1,0 +1,29 @@
+import { createLogs } from '../../common/logger/create-logs.helper';
+
+/**
+ * User Integration Content Log Messages
+ *
+ * Each log message is unique across the codebase for easy searchability.
+ */
+export const userIntegrationContentLogs = createLogs(
+  'userIntegrationContentLogs',
+  {
+    // readMany
+    readManyStarting: 'Content retrieval starting for readMany query',
+    readManyComplete:
+      'Content retrieval completed successfully with $TOTAL results',
+    readManyUnexpectedError:
+      'Unexpected error occurred during readMany operation',
+
+    // readOne
+    readOneStarting: 'Content retrieval starting for id: $ID',
+    readOneComplete: 'Content retrieved successfully for id: $ID',
+    readOneNotFound: 'Content not found in database for id: $ID',
+    readOneUnexpectedError:
+      'Unexpected error occurred during readOne operation for id: $ID',
+
+    // Size monitoring
+    largeContentWarning:
+      'Large content detected: $SIZE MB for integration: $INTEGRATION, type: $TYPE',
+  },
+);

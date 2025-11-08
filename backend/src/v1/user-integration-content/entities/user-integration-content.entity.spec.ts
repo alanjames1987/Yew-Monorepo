@@ -1,0 +1,265 @@
+import { uuidv7 } from 'uuidv7';
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+
+import * as dotenv from 'dotenv';
+
+dotenv.config({ path: '.env.test' });
+
+import { UserEntity } from '../../user/entities/user.entity';
+
+import {
+  UserIntegrationEntity,
+  UserIntegrationStatus,
+} from '../../user-integration/entities/user-integration.entity';
+
+import { UserIntegrationContentEntity } from './user-integration-content.entity';
+
+describe('UserIntegrationContentEntity (Postgres Integration)', () => {
+  let moduleRef: TestingModule;
+  let dataSource: DataSource;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [
+        TypeOrmModule.forRoot({
+          type: 'postgres',
+          host: process.env.POSTGRES_URL,
+          port: parseInt(process.env.POSTGRES_PORT),
+          username: process.env.POSTGRES_USERNAME,
+          password: process.env.POSTGRES_PASSWORD,
+          database: process.env.POSTGRES_DB,
+          entities: [
+            UserIntegrationContentEntity,
+            UserIntegrationEntity,
+            UserEntity,
+          ],
+          synchronize: true,
+          // delete the table/schema before each test
+          // dropSchema: true,
+          logging: false,
+          namingStrategy: new SnakeNamingStrategy(),
+        }),
+        TypeOrmModule.forFeature([
+          UserIntegrationContentEntity,
+          UserIntegrationEntity,
+          UserEntity,
+        ]),
+      ],
+    }).compile();
+
+    dataSource = moduleRef.get(DataSource);
+  });
+
+  afterAll(async () => {
+    if (dataSource && dataSource.isInitialized) {
+      await dataSource.destroy();
+    }
+  });
+
+  it('should create, save, and retrieve a Gmail email content correctly', async () => {
+    const userRepo = dataSource.getRepository(UserEntity);
+    const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
+    const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);
+
+    // Create test user
+    const user = new UserEntity();
+    user.name = 'Test User';
+    user.email = `${uuidv7()}@yewsearch.com`;
+    user.password = 'password123';
+    await userRepo.save(user);
+
+    // Create user integration (Gmail)
+    const userIntegration = new UserIntegrationEntity();
+    userIntegration.userId = user.id;
+    userIntegration.integrationId = 'gmail';
+    userIntegration.integrationDomain = 'integrations/gmail';
+    userIntegration.credentials = { accessToken: 'test-token' };
+    userIntegration.config = {};
+    userIntegration.meta = {};
+    userIntegration.status = UserIntegrationStatus.ACTIVE;
+    await userIntegrationRepo.save(userIntegration);
+
+    // Create Gmail email content
+    const content = new UserIntegrationContentEntity();
+    content.userId = user.id;
+    content.userIntegrationId = userIntegration.id;
+    content.integrationDomain = 'gmail';
+    content.content = {
+      from: 'sender@example.com',
+      to: 'user@example.com',
+      subject: 'Test Email',
+      bodyText: 'This is a test email',
+      bodyHtml: '<p>This is a test email</p>',
+    };
+    content.contentMetadata = {
+      messageId: '<msg123@gmail.com>',
+      threadId: 'thread_456',
+      labels: ['INBOX', 'IMPORTANT'],
+      hasAttachments: false,
+    };
+    content.contentSize = 1024;
+    content.externalId = '18a4b5c6d7e8f9';
+    content.externalTimestamp = new Date('2025-10-10T09:30:00Z');
+
+    await contentRepo.save(content);
+
+    const savedContent = await contentRepo.findOne({
+      where: { id: content.id },
+    });
+
+    expect(savedContent).toBeDefined();
+    expect(savedContent.id).toBeDefined();
+    expect(savedContent.userId).toBe(user.id);
+    expect(savedContent.userIntegrationId).toBe(userIntegration.id);
+    expect(savedContent.integrationDomain).toBe('gmail');
+    expect(savedContent.content).toEqual({
+      from: 'sender@example.com',
+      to: 'user@example.com',
+      subject: 'Test Email',
+      bodyText: 'This is a test email',
+      bodyHtml: '<p>This is a test email</p>',
+    });
+    expect(savedContent.contentMetadata).toEqual({
+      messageId: '<msg123@gmail.com>',
+      threadId: 'thread_456',
+      labels: ['INBOX', 'IMPORTANT'],
+      hasAttachments: false,
+    });
+    expect(savedContent.contentSize).toBe(1024);
+    expect(savedContent.externalId).toBe('18a4b5c6d7e8f9');
+    expect(savedContent.externalTimestamp).toEqual(
+      new Date('2025-10-10T09:30:00Z'),
+    );
+    expect(savedContent.createdAt).toBeInstanceOf(Date);
+    expect(savedContent.updatedAt).toBeInstanceOf(Date);
+    expect(savedContent.deletedAt).toBeNull();
+  });
+
+  it('should create, save, and retrieve a Slack message content correctly', async () => {
+    const userRepo = dataSource.getRepository(UserEntity);
+    const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
+    const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);
+
+    // Create test user
+    const user = new UserEntity();
+    user.name = 'Test User 2';
+    user.email = `${uuidv7()}@yewsearch.com`;
+    user.password = 'password123';
+    await userRepo.save(user);
+
+    // Create user integration (Slack)
+    const userIntegration = new UserIntegrationEntity();
+    userIntegration.userId = user.id;
+    userIntegration.integrationId = 'slack';
+    userIntegration.integrationDomain = 'integrations/slack';
+    userIntegration.credentials = { accessToken: 'xoxb-test-token' };
+    userIntegration.config = { channel: '#engineering' };
+    userIntegration.meta = {};
+    userIntegration.status = UserIntegrationStatus.ACTIVE;
+    await userIntegrationRepo.save(userIntegration);
+
+    // Create Slack message content
+    const content = new UserIntegrationContentEntity();
+    content.userId = user.id;
+    content.userIntegrationId = userIntegration.id;
+    content.integrationDomain = 'slack';
+    content.content = {
+      channelId: 'C123456',
+      channelName: 'engineering',
+      sender: 'john.doe',
+      senderName: 'John Doe',
+      message: 'Hey team, the deployment is complete!',
+      mentions: ['@jane', '@bob'],
+      reactions: [
+        { emoji: 'thumbsup', count: 5 },
+        { emoji: 'rocket', count: 3 },
+      ],
+      threadTs: null,
+    };
+    content.contentMetadata = {
+      messageType: 'message',
+      isThread: false,
+      replyCount: 0,
+    };
+    content.contentSize = 487;
+    content.externalId = '1234567890.123456';
+    content.externalTimestamp = new Date('2025-10-10T14:30:00Z');
+
+    await contentRepo.save(content);
+
+    const savedContent = await contentRepo.findOne({
+      where: { id: content.id },
+    });
+
+    expect(savedContent).toBeDefined();
+    expect(savedContent.integrationDomain).toBe('slack');
+    expect(savedContent.content.channelName).toBe('engineering');
+    expect(savedContent.content.sender).toBe('john.doe');
+    expect(savedContent.contentSize).toBe(487);
+  });
+
+  it('should create, save, and retrieve FTP file content correctly', async () => {
+    const userRepo = dataSource.getRepository(UserEntity);
+    const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
+    const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);
+
+    // Create test user
+    const user = new UserEntity();
+    user.name = 'Test User 3';
+    user.email = `${uuidv7()}@yewsearch.com`;
+    user.password = 'password123';
+    await userRepo.save(user);
+
+    // Create user integration (FTP)
+    const userIntegration = new UserIntegrationEntity();
+    userIntegration.userId = user.id;
+    userIntegration.integrationId = 'ftp';
+    userIntegration.integrationDomain = 'integrations/ftp';
+    userIntegration.credentials = {
+      host: 'ftp.example.com',
+      username: 'testuser',
+      password: 'testpass',
+    };
+    userIntegration.config = { path: '/uploads' };
+    userIntegration.meta = {};
+    userIntegration.status = UserIntegrationStatus.ACTIVE;
+    await userIntegrationRepo.save(userIntegration);
+
+    // Create FTP file content
+    const content = new UserIntegrationContentEntity();
+    content.userId = user.id;
+    content.userIntegrationId = userIntegration.id;
+    content.integrationDomain = 'ftp';
+    content.content = {
+      filename: 'invoice_2025_10.csv',
+      filepath: '/uploads/invoices/invoice_2025_10.csv',
+      mimeType: 'text/csv',
+      rows: 1523,
+      preview: 'invoice_id,customer,amount,date\n12345,Acme Corp,1500.00,...',
+    };
+    content.contentMetadata = {
+      size: 45632,
+      lastModified: '2025-10-09T23:45:00Z',
+      permissions: 'rw-r--r--',
+      encoding: 'utf-8',
+    };
+    content.contentSize = 45632;
+    content.externalId = '/uploads/invoices/invoice_2025_10.csv';
+    content.externalTimestamp = new Date('2025-10-09T23:45:00Z');
+
+    await contentRepo.save(content);
+
+    const savedContent = await contentRepo.findOne({
+      where: { id: content.id },
+    });
+
+    expect(savedContent).toBeDefined();
+    expect(savedContent.integrationDomain).toBe('ftp');
+    expect(savedContent.content.filename).toBe('invoice_2025_10.csv');
+    expect(savedContent.contentSize).toBe(45632);
+  });
+});

@@ -1,0 +1,93 @@
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+
+import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+
+import { UserIntegrationContentService } from './user-integration-content.service';
+
+import { UserIntegrationContentNotFoundError } from './user-integration-content.error';
+
+import { UserIntegrationContentReadManyQueryDTO } from './dto/request.dto';
+
+import {
+  UserIntegrationContentReadManyResponseDTO,
+  UserIntegrationContentReadOneResponseDTO,
+} from './dto/response.dto';
+
+@ApiTags('User Integration Content')
+@Controller({
+  version: '1',
+  path: 'user-integration-content',
+})
+export class UserIntegrationContentController {
+  constructor(
+    private readonly userIntegrationContentService: UserIntegrationContentService,
+  ) {}
+
+  @Get()
+  @UseGuards(AuthorizationGuard)
+  @ApiQuery({ type: UserIntegrationContentReadManyQueryDTO })
+  @ApiOkResponse({ type: UserIntegrationContentReadManyResponseDTO })
+  async readMany(
+    @Query() query: UserIntegrationContentReadManyQueryDTO,
+  ): Promise<UserIntegrationContentReadManyResponseDTO> {
+    const { total, results } =
+      await this.userIntegrationContentService.readMany({
+        userId: query.userId,
+        userIntegrationId: query.userIntegrationId,
+        integrationDomain: query.integrationDomain,
+        inIds: query.inIds,
+        ninIds: query.ninIds,
+        skip: query.skip,
+        limit: query.limit,
+        sortKey: query.sortKey,
+        sortValue: query.sortValue,
+        createdAtFrom: query.createdAtFrom,
+        createdAtTo: query.createdAtTo,
+        updatedAtFrom: query.updatedAtFrom,
+        updatedAtTo: query.updatedAtTo,
+      });
+
+    return new UserIntegrationContentReadManyResponseDTO({
+      query: query,
+      total: total,
+      results: results,
+    });
+  }
+
+  @Get(':id')
+  @UseGuards(AuthorizationGuard)
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'Content unique identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiOkResponse({ type: UserIntegrationContentReadOneResponseDTO })
+  async readOne(
+    @Param('id') id: string,
+  ): Promise<UserIntegrationContentReadOneResponseDTO> {
+    try {
+      const result = await this.userIntegrationContentService.readOne({
+        id,
+      });
+
+      return new UserIntegrationContentReadOneResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof UserIntegrationContentNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}

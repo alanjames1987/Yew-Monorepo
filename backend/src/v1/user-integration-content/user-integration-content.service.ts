@@ -1,0 +1,236 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import {
+  BaseReadManyInput,
+  applyBaseReadManyFilters,
+} from '../../common/service/input';
+
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
+import { UserIntegrationContentEntity } from './entities/user-integration-content.entity';
+
+import { UserIntegrationContentNotFoundError } from './user-integration-content.error';
+import { userIntegrationContentLogs } from './user-integration-content.log';
+
+// Domain Types
+
+export interface UserIntegrationContent {
+  id: string;
+  userId: string;
+  userIntegrationId: string;
+  integrationDomain: string;
+  content: Record<string, any>;
+  contentMetadata: Record<string, any>;
+  contentSize: number | null;
+  externalId: string | null;
+  externalTimestamp: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Inputs
+
+export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
+  userId?: string;
+  userIntegrationId?: string;
+  integrationDomain?: string;
+  externalId?: string;
+}
+
+export interface UserIntegrationContentReadOneInput {
+  id: string;
+}
+
+// Outputs
+
+export interface UserIntegrationContentReadManyOutput {
+  total: number;
+  results: UserIntegrationContent[];
+}
+
+// Service
+
+@Injectable()
+export class UserIntegrationContentService {
+  constructor(
+    @InjectRepository(UserIntegrationContentEntity)
+    private readonly contentRepository: Repository<UserIntegrationContentEntity>,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
+  ) {}
+
+  /**
+   * Convert UserIntegrationContentEntity to UserIntegrationContent domain object
+   * @param entity - The content entity from database
+   * @returns Plain content object matching UserIntegrationContent interface
+   */
+  private toContent(
+    entity: UserIntegrationContentEntity,
+  ): UserIntegrationContent {
+    return {
+      id: entity.id,
+      userId: entity.userId,
+      userIntegrationId: entity.userIntegrationId,
+      integrationDomain: entity.integrationDomain,
+      content: entity.content,
+      contentMetadata: entity.contentMetadata,
+      contentSize: entity.contentSize,
+      externalId: entity.externalId,
+      externalTimestamp: entity.externalTimestamp,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
+    };
+  }
+
+  /**
+   * Read multiple content records with optional filtering and pagination
+   * @param values - Input parameters including optional filters and pagination
+   * @returns Object containing total count and array of content domain objects
+   */
+  async readMany(
+    values: UserIntegrationContentReadManyInput,
+  ): Promise<UserIntegrationContentReadManyOutput> {
+    const context = {
+      module: 'UserIntegrationContentService',
+      method: 'readMany',
+      ...this.contextService.getLoggingContext(),
+    };
+
+    this.logger.logWithContext(
+      userIntegrationContentLogs.readManyStarting,
+      context,
+    );
+
+    try {
+      const queryBuilder = this.contentRepository.createQueryBuilder('content');
+
+      applyBaseReadManyFilters(queryBuilder, values);
+
+      if (values.userId) {
+        queryBuilder.andWhere('content.userId = :userId', {
+          userId: values.userId,
+        });
+      }
+
+      if (values.userIntegrationId) {
+        queryBuilder.andWhere(
+          'content.userIntegrationId = :userIntegrationId',
+          {
+            userIntegrationId: values.userIntegrationId,
+          },
+        );
+      }
+
+      if (values.integrationDomain) {
+        queryBuilder.andWhere(
+          'content.integrationDomain = :integrationDomain',
+          {
+            integrationDomain: values.integrationDomain,
+          },
+        );
+      }
+
+      if (values.externalId) {
+        queryBuilder.andWhere('content.externalId = :externalId', {
+          externalId: values.externalId,
+        });
+      }
+
+      const total = await queryBuilder.getCount();
+
+      if (values.sortKey && values.sortValue) {
+        const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
+        queryBuilder.orderBy(`content.${values.sortKey}`, order);
+      } else {
+        queryBuilder.orderBy('content.retrievedAt', 'DESC');
+      }
+
+      if (values.skip) {
+        queryBuilder.skip(values.skip);
+      }
+      if (values.limit) {
+        queryBuilder.take(values.limit);
+      }
+
+      const entities = await queryBuilder.getMany();
+      const results = entities.map((entity) => this.toContent(entity));
+
+      this.logger.logWithContext(
+        userIntegrationContentLogs.readManyComplete.replace({ total }),
+        context,
+      );
+
+      return {
+        total,
+        results,
+      };
+    } catch (error) {
+      this.logger.errorWithContext(
+        userIntegrationContentLogs.readManyUnexpectedError,
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Read a single content record by ID
+   * @param values - Input containing the content identifier
+   * @returns The content domain object
+   * @throws {UserIntegrationContentNotFoundError} When content is not found
+   */
+  async readOne(
+    values: UserIntegrationContentReadOneInput,
+  ): Promise<UserIntegrationContent> {
+    const context = {
+      module: 'UserIntegrationContentService',
+      method: 'readOne',
+      ...this.contextService.getLoggingContext(),
+      id: values.id,
+    };
+
+    this.logger.logWithContext(
+      userIntegrationContentLogs.readOneStarting.replace({ id: values.id }),
+      context,
+    );
+
+    try {
+      const entity = await this.contentRepository.findOne({
+        where: { id: values.id },
+      });
+
+      if (!entity) {
+        this.logger.errorWithContext(
+          userIntegrationContentLogs.readOneNotFound.replace({
+            id: values.id,
+          }),
+          '',
+          context,
+        );
+        throw new UserIntegrationContentNotFoundError(values.id);
+      }
+
+      this.logger.logWithContext(
+        userIntegrationContentLogs.readOneComplete.replace({ id: values.id }),
+        context,
+      );
+
+      return this.toContent(entity);
+    } catch (error) {
+      if (!(error instanceof UserIntegrationContentNotFoundError)) {
+        this.logger.errorWithContext(
+          userIntegrationContentLogs.readOneUnexpectedError.replace({
+            id: values.id,
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
+    }
+  }
+}
