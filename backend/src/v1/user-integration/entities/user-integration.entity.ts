@@ -20,10 +20,8 @@ export enum UserIntegrationStatus {
 }
 
 @Entity('user_integration')
-@Index(['userId', 'integrationId'], {
-  unique: true,
-  where: '"deleted_at" IS NULL',
-})
+@Index(['userId'])
+@Index(['integrationId'])
 export class UserIntegrationEntity {
   // Unique identifier for this user integration record
   @PrimaryGeneratedColumn('uuid')

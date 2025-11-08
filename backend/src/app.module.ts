@@ -27,6 +27,7 @@ import { HealthModule } from './common/health/health.module';
 import { IntegrationModule } from './v1/integration/integration.module';
 import { UserModule } from './v1/user/user.module';
 import { UserIntegrationModule } from './v1/user-integration/user-integration.module';
+import { UserIntegrationContentModule } from './v1/user-integration-content/user-integration-content.module';
 
 import { TestingModule } from './v1/testing/testing.module';
 
@@ -79,6 +80,7 @@ import {
     IntegrationModule,
     UserModule,
     UserIntegrationModule,
+    UserIntegrationContentModule,
 
     TestingModule,
   ],
