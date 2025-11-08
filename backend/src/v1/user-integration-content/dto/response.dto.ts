@@ -6,7 +6,6 @@ import {
 } from '../../../common/dto/responses';
 
 import { UserIntegrationContentReadManyQueryDTO } from './request.dto';
-import { UserIntegrationContentStatus } from '../entities/user-integration-content.entity';
 
 export class UserIntegrationContentResult {
   @ApiProperty({
@@ -36,13 +35,6 @@ export class UserIntegrationContentResult {
     description: 'Integration domain (source)',
   })
   public integrationDomain: string;
-
-  @ApiProperty({
-    type: String,
-    example: 'email',
-    description: 'Content type',
-  })
-  public contentType: string;
 
   @ApiProperty({
     type: Object,
@@ -76,29 +68,6 @@ export class UserIntegrationContentResult {
 
   @ApiProperty({
     type: String,
-    example: null,
-    description: 'S3 storage key for external content (null in V1)',
-    nullable: true,
-  })
-  public contentStorageKey: string | null;
-
-  @ApiProperty({
-    type: Boolean,
-    example: false,
-    description: 'Whether content is stored externally',
-  })
-  public isExternalContent: boolean;
-
-  @ApiProperty({
-    type: String,
-    example: null,
-    description: 'Content checksum for verification (null in V1)',
-    nullable: true,
-  })
-  public contentChecksum: string | null;
-
-  @ApiProperty({
-    type: String,
     example: '18a4b5c6d7e8f9',
     description: 'External system ID',
     nullable: true,
@@ -112,20 +81,6 @@ export class UserIntegrationContentResult {
     nullable: true,
   })
   public externalTimestamp: Date | null;
-
-  @ApiProperty({
-    type: Date,
-    example: '2025-10-10T10:00:00Z',
-    description: 'When content was retrieved',
-  })
-  public retrievedAt: Date;
-
-  @ApiProperty({
-    enum: UserIntegrationContentStatus,
-    example: UserIntegrationContentStatus.PROCESSED,
-    description: 'Processing status',
-  })
-  public status: UserIntegrationContentStatus;
 
   @ApiProperty({
     type: Date,

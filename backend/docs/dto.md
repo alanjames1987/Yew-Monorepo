@@ -31,11 +31,75 @@ module-name/
 
 For filtering, pagination, and sorting in list endpoints. Query parameters are passed directly to services which apply them to TypeORM query builders.
 
+**Foreign Key and Finite Field Filtering Pattern**
+
+For foreign key fields (UUIDs) and finite fields (enums, statuses, domains), use the `in{Field}s` and `nin{Field}s` pattern to allow filtering by multiple values:
+
+- `in{Field}s`: Include records where the field matches ANY value in the array (SQL `IN`)
+- `nin{Field}s`: Exclude records where the field matches ANY value in the array (SQL `NOT IN`)
+
+Field naming conventions:
+- Foreign keys: `inUserIds`, `ninUserIds`, `inUserIntegrationIds`, `ninUserIntegrationIds`
+- Finite values: `inIntegrationDomains`, `ninIntegrationDomains`, `inStatuses`, `ninStatuses`
+
+**Example with foreign keys and finite fields:**
+
 ```typescript
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsEmail } from 'class-validator';
+import { IsString, IsOptional, IsArray, IsUUID } from 'class-validator';
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
+export class UserIntegrationContentReadManyQueryDTO extends BaseReadManyQueryDTO {
+  constructor(value: any) {
+    super(value);
+    Object.assign(this, value);
+  }
+
+  @ApiPropertyOptional({
+    description: 'User IDs to include in the filtered results',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public inUserIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'User IDs to exclude from the filtered results',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public ninUserIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Integration domains to include in the filtered results',
+    type: [String],
+    example: ['gmail', 'slack'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  public inIntegrationDomains?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Integration domains to exclude from the filtered results',
+    type: [String],
+    example: ['ftp'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  public ninIntegrationDomains?: string[];
+}
+```
+
+**Example with simple string filters:**
+
+```typescript
 export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
     super(value);
@@ -348,3 +412,102 @@ public name: string;
 - ❌ Forgetting `public` modifier on properties
 - ❌ Not extending base classes (`BaseReadManyQueryDTO`, `BaseReadManyResponseDTO`)
 - ❌ Using underscore for result class names (`UserResult`, not `User_Result`)
+
+## Service Layer Implementation
+
+### Implementing inIds/ninIds Filters
+
+When implementing `inIds`/`ninIds` filters in services, update both the input interface and the query builder logic:
+
+**Service Input Interface:**
+
+```typescript
+export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
+  inUserIds?: string[];
+  ninUserIds?: string[];
+  inUserIntegrationIds?: string[];
+  ninUserIntegrationIds?: string[];
+  inIntegrationDomains?: string[];
+  ninIntegrationDomains?: string[];
+  externalId?: string;
+}
+```
+
+**Query Builder Implementation:**
+
+```typescript
+async readMany(values: UserIntegrationContentReadManyInput) {
+  const queryBuilder = this.contentRepository.createQueryBuilder('content');
+
+  // Apply base filters (inIds, ninIds, date ranges, etc.)
+  applyBaseReadManyFilters(queryBuilder, values);
+
+  // Foreign key filters - use IN/NOT IN for arrays
+  if (values.inUserIds?.length) {
+    queryBuilder.andWhere('content.userId IN (:...inUserIds)', {
+      inUserIds: values.inUserIds,
+    });
+  }
+
+  if (values.ninUserIds?.length) {
+    queryBuilder.andWhere('content.userId NOT IN (:...ninUserIds)', {
+      ninUserIds: values.ninUserIds,
+    });
+  }
+
+  // Finite field filters - use IN/NOT IN for arrays
+  if (values.inIntegrationDomains?.length) {
+    queryBuilder.andWhere('content.integrationDomain IN (:...inIntegrationDomains)', {
+      inIntegrationDomains: values.inIntegrationDomains,
+    });
+  }
+
+  if (values.ninIntegrationDomains?.length) {
+    queryBuilder.andWhere('content.integrationDomain NOT IN (:...ninIntegrationDomains)', {
+      ninIntegrationDomains: values.ninIntegrationDomains,
+    });
+  }
+
+  // Single value filters - use exact match
+  if (values.externalId) {
+    queryBuilder.andWhere('content.externalId = :externalId', {
+      externalId: values.externalId,
+    });
+  }
+
+  // ... rest of implementation
+}
+```
+
+**Controller Implementation:**
+
+```typescript
+@Get()
+async readMany(@Query() query: UserIntegrationContentReadManyQueryDTO) {
+  const { total, results } = await this.service.readMany({
+    inUserIds: query.inUserIds,
+    ninUserIds: query.ninUserIds,
+    inUserIntegrationIds: query.inUserIntegrationIds,
+    ninUserIntegrationIds: query.ninUserIntegrationIds,
+    inIntegrationDomains: query.inIntegrationDomains,
+    ninIntegrationDomains: query.ninIntegrationDomains,
+    externalId: query.externalId,
+    inIds: query.inIds,
+    ninIds: query.ninIds,
+    skip: query.skip,
+    limit: query.limit,
+    sortKey: query.sortKey,
+    sortValue: query.sortValue,
+    createdAtFrom: query.createdAtFrom,
+    createdAtTo: query.createdAtTo,
+    updatedAtFrom: query.updatedAtFrom,
+    updatedAtTo: query.updatedAtTo,
+  });
+
+  return new UserIntegrationContentReadManyResponseDTO({
+    query,
+    total,
+    results,
+  });
+}
+```

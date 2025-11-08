@@ -34,9 +34,12 @@ export interface UserIntegrationContent {
 // Inputs
 
 export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
-  userId?: string;
-  userIntegrationId?: string;
-  integrationDomain?: string;
+  inUserIds?: string[];
+  ninUserIds?: string[];
+  inUserIntegrationIds?: string[];
+  ninUserIntegrationIds?: string[];
+  inIntegrationDomains?: string[];
+  ninIntegrationDomains?: string[];
   externalId?: string;
 }
 
@@ -109,28 +112,40 @@ export class UserIntegrationContentService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      if (values.userId) {
-        queryBuilder.andWhere('content.userId = :userId', {
-          userId: values.userId,
+      if (values.inUserIds?.length) {
+        queryBuilder.andWhere('content.userId IN (:...inUserIds)', {
+          inUserIds: values.inUserIds,
         });
       }
 
-      if (values.userIntegrationId) {
-        queryBuilder.andWhere(
-          'content.userIntegrationId = :userIntegrationId',
-          {
-            userIntegrationId: values.userIntegrationId,
-          },
-        );
+      if (values.ninUserIds?.length) {
+        queryBuilder.andWhere('content.userId NOT IN (:...ninUserIds)', {
+          ninUserIds: values.ninUserIds,
+        });
       }
 
-      if (values.integrationDomain) {
-        queryBuilder.andWhere(
-          'content.integrationDomain = :integrationDomain',
-          {
-            integrationDomain: values.integrationDomain,
-          },
-        );
+      if (values.inUserIntegrationIds?.length) {
+        queryBuilder.andWhere('content.userIntegrationId IN (:...inUserIntegrationIds)', {
+          inUserIntegrationIds: values.inUserIntegrationIds,
+        });
+      }
+
+      if (values.ninUserIntegrationIds?.length) {
+        queryBuilder.andWhere('content.userIntegrationId NOT IN (:...ninUserIntegrationIds)', {
+          ninUserIntegrationIds: values.ninUserIntegrationIds,
+        });
+      }
+
+      if (values.inIntegrationDomains?.length) {
+        queryBuilder.andWhere('content.integrationDomain IN (:...inIntegrationDomains)', {
+          inIntegrationDomains: values.inIntegrationDomains,
+        });
+      }
+
+      if (values.ninIntegrationDomains?.length) {
+        queryBuilder.andWhere('content.integrationDomain NOT IN (:...ninIntegrationDomains)', {
+          ninIntegrationDomains: values.ninIntegrationDomains,
+        });
       }
 
       if (values.externalId) {
@@ -145,7 +160,7 @@ export class UserIntegrationContentService {
         const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
         queryBuilder.orderBy(`content.${values.sortKey}`, order);
       } else {
-        queryBuilder.orderBy('content.retrievedAt', 'DESC');
+        queryBuilder.orderBy('content.createdAt', 'DESC');
       }
 
       if (values.skip) {

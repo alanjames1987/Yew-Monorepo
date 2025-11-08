@@ -41,9 +41,13 @@ export class UserIntegrationContentController {
   ): Promise<UserIntegrationContentReadManyResponseDTO> {
     const { total, results } =
       await this.userIntegrationContentService.readMany({
-        userId: query.userId,
-        userIntegrationId: query.userIntegrationId,
-        integrationDomain: query.integrationDomain,
+        inUserIds: query.inUserIds,
+        ninUserIds: query.ninUserIds,
+        inUserIntegrationIds: query.inUserIntegrationIds,
+        ninUserIntegrationIds: query.ninUserIntegrationIds,
+        inIntegrationDomains: query.inIntegrationDomains,
+        ninIntegrationDomains: query.ninIntegrationDomains,
+        externalId: query.externalId,
         inIds: query.inIds,
         ninIds: query.ninIds,
         skip: query.skip,

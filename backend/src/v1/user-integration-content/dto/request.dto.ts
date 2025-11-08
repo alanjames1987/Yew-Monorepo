@@ -2,13 +2,11 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsString,
   IsOptional,
-  IsEnum,
+  IsArray,
   IsUUID,
-  IsDateString,
 } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
-import { UserIntegrationContentStatus } from '../entities/user-integration-content.entity';
 
 export class UserIntegrationContentReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -17,45 +15,64 @@ export class UserIntegrationContentReadManyQueryDTO extends BaseReadManyQueryDTO
   }
 
   @ApiPropertyOptional({
-    description: 'Filter by user ID',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'User IDs to include in the filtered results',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
-  @IsUUID()
-  public userId?: string;
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public inUserIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Filter by user integration ID',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'User IDs to exclude from the filtered results',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
-  @IsUUID()
-  public userIntegrationId?: string;
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public ninUserIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Filter by integration domain',
-    example: 'gmail',
+    description: 'User integration IDs to include in the filtered results',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
-  @IsString()
-  public integrationDomain?: string;
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public inUserIntegrationIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Filter by content type',
-    example: 'email',
+    description: 'User integration IDs to exclude from the filtered results',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
-  @IsString()
-  public contentType?: string;
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public ninUserIntegrationIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Filter by status',
-    enum: UserIntegrationContentStatus,
-    example: UserIntegrationContentStatus.PROCESSED,
+    description: 'Integration domains to include in the filtered results',
+    type: [String],
+    example: ['gmail', 'slack'],
   })
   @IsOptional()
-  @IsEnum(UserIntegrationContentStatus)
-  public status?: UserIntegrationContentStatus;
+  @IsArray()
+  @IsString({ each: true })
+  public inIntegrationDomains?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Integration domains to exclude from the filtered results',
+    type: [String],
+    example: ['ftp'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  public ninIntegrationDomains?: string[];
 
   @ApiPropertyOptional({
     description: 'Filter by external ID',
@@ -64,20 +81,4 @@ export class UserIntegrationContentReadManyQueryDTO extends BaseReadManyQueryDTO
   @IsOptional()
   @IsString()
   public externalId?: string;
-
-  @ApiPropertyOptional({
-    description: 'Filter by retrieved date from (ISO 8601)',
-    example: '2025-10-01T00:00:00Z',
-  })
-  @IsOptional()
-  @IsDateString()
-  public retrievedAtFrom?: string;
-
-  @ApiPropertyOptional({
-    description: 'Filter by retrieved date to (ISO 8601)',
-    example: '2025-10-31T23:59:59Z',
-  })
-  @IsOptional()
-  @IsDateString()
-  public retrievedAtTo?: string;
 }

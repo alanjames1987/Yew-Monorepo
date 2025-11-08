@@ -11,7 +11,7 @@ import {
   IsOptional,
   Min,
   Max,
-  IsMongoId,
+  IsUUID,
   IsIn,
 } from 'class-validator';
 
@@ -53,7 +53,7 @@ export class BaseReadManyQueryDTO {
   })
   @IsOptional()
   @IsArray()
-  @IsMongoId({
+  @IsUUID('4', {
     each: true,
   })
   public inIds?: string[];
@@ -64,7 +64,7 @@ export class BaseReadManyQueryDTO {
   })
   @IsOptional()
   @IsArray()
-  @IsMongoId({
+  @IsUUID('4', {
     each: true,
   })
   public ninIds?: string[];
