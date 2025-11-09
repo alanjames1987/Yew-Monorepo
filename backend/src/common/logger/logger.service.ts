@@ -169,6 +169,27 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     }
 
     try {
+      const url = new URL(this.lokiUrl);
+      const username = url.username;
+      const password = url.password;
+
+      // Remove credentials from the URL for the fetch call
+      url.username = '';
+      url.password = '';
+
+      const lokiPushUrl = new URL('/loki/api/v1/push', url.toString());
+
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+      };
+
+      if (username && password) {
+        const credentials = Buffer.from(`${username}:${password}`).toString(
+          'base64',
+        );
+        headers['Authorization'] = `Basic ${credentials}`;
+      }
+
       const payload = {
         streams: [
           {
@@ -189,11 +210,9 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       };
 
       // Send to Loki asynchronously (fire and forget)
-      fetch(`${this.lokiUrl}/loki/api/v1/push`, {
+      fetch(lokiPushUrl.toString(), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
         body: JSON.stringify(payload),
       }).catch((error) => {
         // Silently fail if Loki is unavailable

@@ -58,6 +58,7 @@ export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   status?: UserIntegrationStatus;
   syncStatus?: UserIntegrationSyncStatus;
   nextSyncAtLte?: Date; // Find integrations due for sync (nextSyncAt <= this date)
+  includeCredentials?: boolean;
 }
 
 export interface UserIntegrationReadOneInput {
@@ -107,8 +108,11 @@ export class UserIntegrationService {
    * @param entity - The user integration entity from database
    * @returns Plain user integration object matching UserIntegration interface
    */
-  private toUserIntegration(entity: UserIntegrationEntity): UserIntegration {
-    return {
+  private toUserIntegration(
+    entity: UserIntegrationEntity,
+    options?: { includeCredentials?: boolean },
+  ): UserIntegration {
+    const domainObject: UserIntegration = {
       id: entity.id,
       userId: entity.userId,
       integrationId: entity.integrationId,
@@ -124,6 +128,12 @@ export class UserIntegrationService {
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
+
+    if (options?.includeCredentials) {
+      domainObject.credentials = entity.credentials;
+    }
+
+    return domainObject;
   }
 
   /**
@@ -229,7 +239,11 @@ export class UserIntegrationService {
     }
 
     const entities = await queryBuilder.getMany();
-    const results = entities.map((entity) => this.toUserIntegration(entity));
+    const results = entities.map((entity) =>
+      this.toUserIntegration(entity, {
+        includeCredentials: values.includeCredentials,
+      }),
+    );
 
     return {
       total,

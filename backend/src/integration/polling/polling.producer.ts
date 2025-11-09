@@ -35,6 +35,20 @@ export class PollingProducer {
       context,
     );
 
+    // Add a check here
+    if (
+      !integration.credentials ||
+      Object.keys(integration.credentials).length === 0
+    ) {
+      this.logger.warnWithContext(
+        pollingLogs.taskCreationSkippedNoCreds.replace({
+          integrationId: integration.id,
+        }),
+        context,
+      );
+      return;
+    }
+
     const initialTask = this.getInitialTask(integration.integrationDomain);
 
     await this.queue.add(

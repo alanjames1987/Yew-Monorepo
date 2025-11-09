@@ -106,7 +106,7 @@ export class IntegrationLoaderService implements OnModuleInit {
         continue;
       }
 
-      if (directory === '_base') {
+      if (directory === '_base' || directory === 'polling') {
         continue;
       }
 
@@ -115,6 +115,7 @@ export class IntegrationLoaderService implements OnModuleInit {
       const entryJs = join(integrationRoot, 'src', 'main.js');
 
       let entry: string | null = null;
+
       if (existsSync(entryTs)) {
         entry = entryTs;
       } else if (existsSync(entryJs)) {

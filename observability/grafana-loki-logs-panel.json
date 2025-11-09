@@ -1,0 +1,38 @@
+{
+  "id": 1,
+  "type": "logs",
+  "title": "All Yew Backend Logs",
+  "gridPos": {
+    "x": 0,
+    "y": 0,
+    "h": 15,
+    "w": 24
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "editorMode": "builder",
+      "expr": "{service=\"yew-backend\"}",
+      "queryType": "range",
+      "direction": "backward",
+      "datasource": {
+        "type": "loki",
+        "uid": "cf1yf82lz1zb4b"
+      }
+    }
+  ],
+  "datasource": {
+    "uid": "cf1yf82lz1zb4b",
+    "type": "loki"
+  },
+  "options": {
+    "showLabels": true,
+    "showTime": true,
+    "wrapLogMessage": true,
+    "prettifyLogMessage": true,
+    "enableLogDetails": true,
+    "deduplicate": "none",
+    "colorLogLevel": true,
+    "filterable": true
+  }
+}

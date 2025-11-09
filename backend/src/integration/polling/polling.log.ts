@@ -10,9 +10,11 @@ export const pollingLogs = createLogs('pollingLogs', {
   taskCreationStarting:
     'Creating initial task for user-integration $INTEGRATION_ID ($DOMAIN)',
   taskCreationComplete:
-    'Initial task created and enqueued for user-integration $INTEGRATION_ID',
+    'Initial task created and enqueued for integration $INTEGRATION_ID',
+  taskCreationSkippedNoCreds:
+    'Skipping task creation for integration $INTEGRATION_ID due to missing credentials.',
   taskCreationFailed:
-    'Failed to create task for user-integration $INTEGRATION_ID ($DOMAIN): $ERROR',
+    'Failed to create task for integration $INTEGRATION_ID ($DOMAIN): $ERROR',
   followUpTasksEnqueuing:
     'Enqueuing $COUNT follow-up tasks for user-integration $INTEGRATION_ID',
   followUpTasksEnqueued: 'Follow-up tasks enqueued successfully',

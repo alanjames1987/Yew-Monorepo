@@ -36,6 +36,7 @@ export class PollingScheduler {
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
         nextSyncAtLte: now,
         limit: 100,
+        includeCredentials: true,
       });
 
       this.logger.logWithContext(
