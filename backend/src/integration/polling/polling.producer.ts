@@ -64,6 +64,8 @@ export class PollingProducer {
         currentPriority: 1, // Track priority for gradual degradation
       },
       {
+        // Don't set jobId for start tasks - allow multiple to queue
+        // This ensures fresh syncs happen every minute even if previous ones are still processing
         priority: 1, // HIGHEST PRIORITY - fresh sync tasks go first
         attempts: 3,
         backoff: {
@@ -105,6 +107,13 @@ export class PollingProducer {
       const currentPriority = jobData.currentPriority || 5;
       const nextPriority = Math.min(currentPriority + 1, 10); // Cap at 10
 
+      // Generate unique jobId to prevent duplicate tasks
+      const jobId = this.generateJobId(
+        jobData.integrationDomain,
+        jobData.userIntegrationId,
+        task,
+      );
+
       await this.queue.add(
         'run-integration-task',
         {
@@ -113,6 +122,7 @@ export class PollingProducer {
           currentPriority: nextPriority,
         },
         {
+          jobId, // Deduplication - Bull will reject if this jobId already exists
           priority: nextPriority,
           attempts: 3,
           backoff: {
@@ -133,5 +143,34 @@ export class PollingProducer {
       type: 'start',
       payload: {},
     };
+  }
+
+  /**
+   * Generate a unique job ID for Bull deduplication
+   * Format: {domain}-{integrationId}-{taskType}-{payloadHash}
+   */
+  private generateJobId(
+    integrationDomain: string,
+    userIntegrationId: string,
+    task: BaseTask,
+  ): string {
+    // Create a stable hash of the payload
+    const payloadString = JSON.stringify(task.payload || {});
+    const payloadHash = this.simpleHash(payloadString);
+
+    return `${integrationDomain}-${userIntegrationId}-${task.type}-${payloadHash}`;
+  }
+
+  /**
+   * Simple hash function for creating stable payload identifiers
+   */
+  private simpleHash(str: string): string {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      const char = str.charCodeAt(i);
+      hash = (hash << 5) - hash + char;
+      hash = hash & hash; // Convert to 32bit integer
+    }
+    return Math.abs(hash).toString(36);
   }
 }

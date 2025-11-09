@@ -43,20 +43,57 @@ export class PollingService {
     );
 
     try {
-      for (const output of outputs) {
-        if (output.code === 200) {
+      // Filter to only successful outputs with external IDs
+      const successfulOutputs = outputs.filter((output) => {
+        return output.code === 200 && (output as any).id;
+      });
+
+      if (successfulOutputs.length === 0) {
+        this.logger.logWithContext(pollingLogs.outputSavingComplete, context);
+        return;
+      }
+
+      // Get all external IDs from outputs
+      const externalIds = successfulOutputs.map((output) => {
+        return (output as any).id;
+      });
+
+      // Check which ones already exist in the database (final race condition check)
+      const { results } = await this.contentService.readMany({
+        inUserIntegrationIds: [userIntegrationId],
+        inExternalIds: externalIds,
+      });
+
+      const existingExternalIds = new Set(
+        results.map((r) => {
+          return r.externalId;
+        }),
+      );
+
+      // Only save outputs that don't already exist
+      let savedCount = 0;
+      for (const output of successfulOutputs) {
+        const externalId = (output as any).id;
+
+        if (!existingExternalIds.has(externalId)) {
           await this.contentService.createOne({
             userIntegrationId,
             userId,
             integrationDomain,
             content: (output as any).content || {},
-            externalId: (output as any).id || null,
+            externalId: externalId || null,
             externalTimestamp: (output as any).timestamp || null,
           });
+          savedCount++;
         }
       }
 
-      this.logger.logWithContext(pollingLogs.outputSavingComplete, context);
+      this.logger.logWithContext(
+        pollingLogs.outputSavingComplete.replace({
+          count: savedCount,
+        }),
+        context,
+      );
     } catch (error) {
       this.logger.errorWithContext(
         pollingLogs.outputSavingFailed.replace({
