@@ -56,6 +56,13 @@ export interface UserDeleteOneInput {
   id: string;
 }
 
+export interface UserUpdatePasswordInput {
+  user?: User;
+  id?: string;
+  email?: string;
+  password: string;
+}
+
 // outputs
 
 export interface UserReadManyOutput {
@@ -239,5 +246,35 @@ export class UserService {
     }
 
     await this.userRepository.softRemove(entity);
+  }
+
+  /**
+   * Update a user's password by ID or email
+   * @param values - Input containing the user identifier (id or email) and new password
+   * @returns The updated user domain object
+   * @throws {UserNotFoundError} When user is not found
+   */
+  async updatePassword(values: UserUpdatePasswordInput): Promise<User> {
+    let entity: UserEntity | null = null;
+
+    if (values.id) {
+      entity = await this.userRepository.findOne({
+        where: { id: values.id },
+      });
+    } else if (values.email) {
+      entity = await this.userRepository.findOne({
+        where: { email: values.email },
+      });
+    }
+
+    if (!entity) {
+      const identifier = values.id || values.email || 'unknown';
+      throw new UserNotFoundError(identifier);
+    }
+
+    entity.password = values.password;
+
+    const savedUser = await this.userRepository.save(entity);
+    return this.toUser(savedUser);
   }
 }

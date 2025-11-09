@@ -65,7 +65,9 @@ Commands extend `CommandRunner` and implement the `run()` method.
 ```typescript
 // src/v1/user/commands/user-create.ts
 import { Command, CommandRunner, Option } from 'nest-commander';
+import { password } from '@inquirer/prompts';
 import { UserService } from '../user.service';
+import { UserAlreadyExistsError } from '../user.error';
 
 @Command({
   name: 'user:create',
@@ -77,16 +79,38 @@ export class UserCreateCommand extends CommandRunner {
   }
 
   async run(inputs: string[], options: Record<string, any>): Promise<void> {
+    const { email, name } = options;
+
     try {
-      const user = await this.userService.createOne({
-        email: options.email,
-        name: options.name,
+      // Prompt for password with masking (hidden input like Linux)
+      const passwordValue = await password({
+        message: 'Password:',
+        mask: '*',
       });
 
-      console.log(`✓ User created: ${user.id}`);
+      if (!passwordValue || passwordValue.trim() === '') {
+        console.error('✗ Password cannot be empty');
+        process.exit(1);
+      }
+
+      // Create user
+      const user = await this.userService.createOne({
+        email,
+        name: name || '',
+        password: passwordValue,
+      });
+
+      console.log('✓ User created successfully');
+      console.log(`  ID: ${user.id}`);
       console.log(`  Email: ${user.email}`);
+      console.log(`  Name: ${user.name}`);
     } catch (error) {
-      console.error(`✗ Failed: ${error.message}`);
+      if (error instanceof UserAlreadyExistsError) {
+        console.error(`✗ User with email ${email} already exists`);
+        process.exit(1);
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`✗ Failed to create user: ${message}`);
       process.exit(1);
     }
   }
@@ -103,7 +127,7 @@ export class UserCreateCommand extends CommandRunner {
   @Option({
     flags: '-n, --name <name>',
     description: 'User name',
-    required: true,
+    required: false,
   })
   parseName(val: string): string {
     return val;
@@ -113,36 +137,79 @@ export class UserCreateCommand extends CommandRunner {
 
 ## Setup
 
-**1. Install nest-commander**
+**1. Install dependencies**
 ```bash
-npm install nest-commander
+pnpm add nest-commander @inquirer/prompts
+pnpm add -D @types/inquirer
 ```
 
 **2. Create CLI module** - `src/cli/cli.module.ts`
+
+The CLI module sets up its own database connection and imports only what it needs, avoiding unnecessary dependencies like HTTP controllers or auth.
+
 ```typescript
 import { Module } from '@nestjs/common';
-import { UserModule } from '../v1/user/user.module';
-import { UserIntegrationModule } from '../v1/user-integration/user-integration.module';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+
 import { UserCreateCommand } from '../v1/user/commands/user-create';
-import { UserIntegrationCreateHelloWorldCommand } from '../v1/user-integration/commands/user-integration-create-hello-world';
+import { UserEntity } from '../v1/user/entities/user.entity';
+import { UserService } from '../v1/user/user.service';
+
+import {
+  POSTGRES_URL,
+  POSTGRES_PORT,
+  POSTGRES_USERNAME,
+  POSTGRES_PASSWORD,
+  POSTGRES_DB,
+} from '../common/config/secrets';
 
 @Module({
-  imports: [UserModule, UserIntegrationModule],
-  providers: [UserCreateCommand, UserIntegrationCreateHelloWorldCommand],
+  imports: [
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+      host: POSTGRES_URL || 'localhost',
+      port: parseInt(POSTGRES_PORT) || 5432,
+      username: POSTGRES_USERNAME || 'postgres',
+      password: POSTGRES_PASSWORD || 'postgres',
+      database: POSTGRES_DB || 'yew',
+      autoLoadEntities: true,
+      synchronize: false,
+      logging: process.env.NODE_ENV === 'development',
+      namingStrategy: new SnakeNamingStrategy(),
+    }),
+    TypeOrmModule.forFeature([UserEntity]),
+  ],
+  providers: [UserService, UserCreateCommand],
 })
 export class CliModule {}
 ```
 
 **3. Create CLI entry point** - `src/cli/cli.ts`
+
+Load environment variables first, then bootstrap the CLI with proper error handling.
+
 ```typescript
+import * as dotenv from 'dotenv';
+
+dotenv.config();
+
 import { CommandFactory } from 'nest-commander';
 import { CliModule } from './cli.module';
 
 async function bootstrap() {
-  await CommandFactory.run(CliModule);
+  try {
+    await CommandFactory.run(CliModule, ['log', 'error', 'warn', 'debug']);
+  } catch (error) {
+    console.error('Bootstrap error:', error);
+    process.exit(1);
+  }
 }
 
-bootstrap();
+bootstrap().catch((error) => {
+  console.error('Unhandled bootstrap error:', error);
+  process.exit(1);
+});
 ```
 
 **4. Add package.json script**
@@ -156,10 +223,20 @@ bootstrap();
 
 **5. Run commands**
 ```bash
-npm run cli user:create --email="test@example.com" --name="Test User"
-npm run cli integration:create-hello-world
-npm run cli --help
+pnpm run cli user:create --email="test@example.com" --name="Test User"
+pnpm run cli integration:create-hello-world
+pnpm run cli --help
 ```
+
+## Key Patterns
+
+**Environment variables**: Load dotenv at the very top of `cli.ts` before any other imports.
+
+**Database setup**: CLI module sets up its own TypeORM connection. Don't import feature modules (like `UserModule`) - import only services and entities directly.
+
+**Interactive prompts**: Use `@inquirer/prompts` for sensitive input like passwords. The `password` function provides masked input.
+
+**Error handling**: Always catch service errors and convert to user-friendly messages. Exit with code 1 on errors.
 
 ## Complex Command Example
 
@@ -224,6 +301,22 @@ export class UserIntegrationCreateHelloWorldCommand extends CommandRunner {
 
 ## Anti-Patterns
 
+**❌ Don't import feature modules into CliModule**
+Import services and entities directly to avoid unnecessary dependencies.
+```typescript
+// Bad - imports controllers, auth, etc.
+@Module({
+  imports: [UserModule],
+  providers: [UserCreateCommand],
+})
+
+// Good - imports only what's needed
+@Module({
+  imports: [TypeOrmModule.forFeature([UserEntity])],
+  providers: [UserService, UserCreateCommand],
+})
+```
+
 **❌ Don't skip error handling**
 Always catch errors and exit with non-zero code.
 ```typescript
@@ -244,23 +337,23 @@ async run() {
 }
 ```
 
-**❌ Don't duplicate service logic**
-Use existing services, don't reimplement.
+**❌ Don't forget to load environment variables**
+Load dotenv before any other imports in `cli.ts`.
 ```typescript
-// Bad - duplicate validation and database logic
-async run() {
-  const user = await this.repository.save({...});
-}
+// Bad - config might not load
+import { CommandFactory } from 'nest-commander';
+import * as dotenv from 'dotenv';
+dotenv.config();
 
-// Good - use service
-async run() {
-  const user = await this.userService.createOne({...});
-}
+// Good - load config first
+import * as dotenv from 'dotenv';
+dotenv.config();
+import { CommandFactory } from 'nest-commander';
 ```
 
 **Other common mistakes:**
 - ❌ Not using checkmarks/crosses in output (✓/✗)
 - ❌ Not calling `process.exit(1)` on errors
-- ❌ Not importing command modules into CliModule
 - ❌ Using generic names like `seed` instead of specific actions
 - ❌ Not using full module name in filename (e.g., `integration-create.ts` instead of `user-integration-create.ts`)
+- ❌ Passing sensitive data as command-line arguments instead of interactive prompts

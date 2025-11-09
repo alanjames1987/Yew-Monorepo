@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 import { UserCreateCommand } from '../v1/user/commands/user-create';
+import { UserUpdatePasswordCommand } from '../v1/user/commands/user-update-password';
 import { UserEntity } from '../v1/user/entities/user.entity';
 import { UserService } from '../v1/user/user.service';
 
@@ -35,6 +36,7 @@ import {
   providers: [
     UserService, // Provide UserService directly
     UserCreateCommand,
+    UserUpdatePasswordCommand,
   ],
 })
 export class CliModule {}
