@@ -80,13 +80,13 @@ export const pollingLogs = createLogs('pollingLogs', {
   integrationsDueForSync: 'Found $COUNT integrations due for synchronization',
 
   // Producer
-  taskCreationStarting: 'Creating initial task for integration $INTEGRATION_ID ($DOMAIN)',
-  taskCreationComplete: 'Initial task created and enqueued for integration $INTEGRATION_ID',
-  followUpTasksEnqueuing: 'Enqueuing $COUNT follow-up tasks for integration $INTEGRATION_ID',
+  taskCreationStarting: 'Creating initial task for user-integration $INTEGRATION_ID ($DOMAIN)',
+  taskCreationComplete: 'Initial task created and enqueued for user-integration $INTEGRATION_ID',
+  followUpTasksEnqueuing: 'Enqueuing $COUNT follow-up tasks for user-integration $INTEGRATION_ID',
   followUpTasksEnqueued: 'Follow-up tasks enqueued successfully',
 
   // Processor
-  taskProcessingStarting: 'Processing task $TASK_TYPE for integration $INTEGRATION_ID',
+  taskProcessingStarting: 'Processing task $TASK_TYPE for user-integration $INTEGRATION_ID',
   taskProcessingComplete: 'Task $TASK_TYPE completed: $OUTPUT_COUNT outputs, $TASK_COUNT follow-up tasks',
   integrationLoadStarting: 'Loading integration plugin for domain $DOMAIN',
   integrationLoadComplete: 'Integration plugin loaded successfully for domain $DOMAIN',
@@ -94,9 +94,9 @@ export const pollingLogs = createLogs('pollingLogs', {
   integrationInitializeComplete: 'Integration instance initialized successfully',
 
   // Service
-  outputSavingStarting: 'Saving $COUNT outputs to database for integration $INTEGRATION_ID',
+  outputSavingStarting: 'Saving $COUNT outputs to database for user-integration $INTEGRATION_ID',
   outputSavingComplete: 'Outputs saved successfully to database',
-  syncCompleteMarking: 'Marking sync complete for integration $INTEGRATION_ID',
+  syncCompleteMarking: 'Marking sync complete for user-integration $INTEGRATION_ID',
   syncCompleteMarked: 'Sync marked complete, next sync scheduled for $NEXT_SYNC_AT',
 
   // Loader
@@ -105,9 +105,9 @@ export const pollingLogs = createLogs('pollingLogs', {
   integrationNotFound: 'Integration plugin not found for domain $DOMAIN',
 
   // Errors
-  taskProcessingFailed: 'Task $TASK_TYPE failed for integration $INTEGRATION_ID: $ERROR',
+  taskProcessingFailed: 'Task $TASK_TYPE failed for user-integration $INTEGRATION_ID: $ERROR',
   integrationLoadFailed: 'Failed to load integration plugin for domain $DOMAIN: $ERROR',
-  outputSavingFailed: 'Failed to save outputs for integration $INTEGRATION_ID: $ERROR',
+  outputSavingFailed: 'Failed to save outputs for user-integration $INTEGRATION_ID: $ERROR',
   unexpectedError: 'Unexpected error during polling operation: $ERROR',
 });
 ```
@@ -239,7 +239,7 @@ export class TaskExecutionFailedError extends Error {
     public integrationId: string,
     public originalError: Error,
   ) {
-    super(`Task ${taskType} failed for integration ${integrationId}: ${originalError.message}`);
+    super(`Task ${taskType} failed for user-integration ${integrationId}: ${originalError.message}`);
     this.name = ERROR_CODES.TASK_EXECUTION_FAILED;
   }
 }
@@ -249,7 +249,7 @@ export class OutputSaveFailedError extends Error {
     public integrationId: string,
     public originalError: Error,
   ) {
-    super(`Failed to save outputs for integration ${integrationId}: ${originalError.message}`);
+    super(`Failed to save outputs for user-integration ${integrationId}: ${originalError.message}`);
     this.name = ERROR_CODES.OUTPUT_SAVE_FAILED;
   }
 }
@@ -429,13 +429,13 @@ public pollIntervalMinutes: number;
 [10:00:01] pollingLogs.integrationsDueForSync: Found 1 integrations due for synchronization
            { requestId: req_abc, count: 1 }
 
-[10:00:01] pollingLogs.taskCreationStarting: Creating initial task for integration int-123 (gmail)
+[10:00:01] pollingLogs.taskCreationStarting: Creating initial task for user-integration int-123 (gmail)
            { requestId: req_abc, integrationId: int-123, domain: gmail }
 
-[10:00:02] pollingLogs.taskCreationComplete: Initial task created and enqueued for integration int-123
+[10:00:02] pollingLogs.taskCreationComplete: Initial task created and enqueued for user-integration int-123
            { requestId: req_abc, integrationId: int-123 }
 
-[10:00:02] pollingLogs.taskProcessingStarting: Processing task getEmailList for integration int-123
+[10:00:02] pollingLogs.taskProcessingStarting: Processing task getEmailList for user-integration int-123
            { requestId: req_def, integrationId: int-123, taskType: getEmailList }
 
 [10:00:02] pollingLogs.integrationLoadStarting: Loading integration plugin for domain gmail
@@ -453,10 +453,10 @@ public pollIntervalMinutes: number;
 [10:00:04] pollingLogs.taskProcessingComplete: Task getEmailList completed: 0 outputs, 51 follow-up tasks
            { outputCount: 0, taskCount: 51 }
 
-[10:00:04] pollingLogs.followUpTasksEnqueuing: Enqueuing 51 follow-up tasks for integration int-123
+[10:00:04] pollingLogs.followUpTasksEnqueuing: Enqueuing 51 follow-up tasks for user-integration int-123
            { count: 51, integrationId: int-123 }
 
-[10:00:05] pollingLogs.taskProcessingStarting: Processing task downloadEmail for integration int-123
+[10:00:05] pollingLogs.taskProcessingStarting: Processing task downloadEmail for user-integration int-123
            { taskType: downloadEmail, integrationId: int-123 }
 
 [10:00:05] gmailLogs.emailDownloadStarting: Downloading email with ID: msg-1
@@ -465,14 +465,14 @@ public pollIntervalMinutes: number;
 [10:00:06] gmailLogs.emailDownloadComplete: Email downloaded successfully: msg-1 (size: 15234 bytes)
            { emailId: msg-1, size: 15234 }
 
-[10:00:06] pollingLogs.outputSavingStarting: Saving 1 outputs to database for integration int-123
+[10:00:06] pollingLogs.outputSavingStarting: Saving 1 outputs to database for user-integration int-123
            { count: 1, integrationId: int-123 }
 
 [10:00:07] pollingLogs.outputSavingComplete: Outputs saved successfully to database
 
 ... (49 more downloadEmail tasks) ...
 
-[10:02:30] pollingLogs.syncCompleteMarking: Marking sync complete for integration int-123
+[10:02:30] pollingLogs.syncCompleteMarking: Marking sync complete for user-integration int-123
            { integrationId: int-123 }
 
 [10:02:30] pollingLogs.syncCompleteMarked: Sync marked complete, next sync scheduled for 2025-11-08T10:15:00Z

@@ -8,18 +8,18 @@ export const pollingLogs = createLogs('pollingLogs', {
 
   // Producer
   taskCreationStarting:
-    'Creating initial task for integration $INTEGRATION_ID ($DOMAIN)',
+    'Creating initial task for user-integration $INTEGRATION_ID ($DOMAIN)',
   taskCreationComplete:
-    'Initial task created and enqueued for integration $INTEGRATION_ID',
+    'Initial task created and enqueued for user-integration $INTEGRATION_ID',
   taskCreationFailed:
-    'Failed to create task for integration $INTEGRATION_ID ($DOMAIN): $ERROR',
+    'Failed to create task for user-integration $INTEGRATION_ID ($DOMAIN): $ERROR',
   followUpTasksEnqueuing:
-    'Enqueuing $COUNT follow-up tasks for integration $INTEGRATION_ID',
+    'Enqueuing $COUNT follow-up tasks for user-integration $INTEGRATION_ID',
   followUpTasksEnqueued: 'Follow-up tasks enqueued successfully',
 
   // Processor
   taskProcessingStarting:
-    'Processing task $TASK_TYPE for integration $INTEGRATION_ID',
+    'Processing task $TASK_TYPE for user-integration $INTEGRATION_ID',
   taskProcessingComplete:
     'Task $TASK_TYPE completed: $OUTPUT_COUNT outputs, $TASK_COUNT follow-up tasks',
   integrationInitializeStarting:
@@ -29,9 +29,9 @@ export const pollingLogs = createLogs('pollingLogs', {
 
   // Service
   outputSavingStarting:
-    'Saving $COUNT outputs to database for integration $INTEGRATION_ID',
+    'Saving $COUNT outputs to database for user-integration $INTEGRATION_ID',
   outputSavingComplete: 'Outputs saved successfully to database',
-  syncCompleteMarking: 'Marking sync complete for integration $INTEGRATION_ID',
+  syncCompleteMarking: 'Marking sync complete for user-integration $INTEGRATION_ID',
   syncCompleteMarked:
     'Sync marked complete, next sync scheduled for $NEXT_SYNC_AT',
 
@@ -40,10 +40,10 @@ export const pollingLogs = createLogs('pollingLogs', {
 
   // Errors
   taskProcessingFailed:
-    'Task $TASK_TYPE failed for integration $INTEGRATION_ID: $ERROR',
+    'Task $TASK_TYPE failed for user-integration $INTEGRATION_ID: $ERROR',
   integrationLoadFailed:
     'Failed to load integration plugin for domain $DOMAIN: $ERROR',
   outputSavingFailed:
-    'Failed to save outputs for integration $INTEGRATION_ID: $ERROR',
+    'Failed to save outputs for user-integration $INTEGRATION_ID: $ERROR',
   unexpectedError: 'Unexpected error during polling operation: $ERROR',
 });

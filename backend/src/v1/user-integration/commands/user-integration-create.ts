@@ -9,7 +9,7 @@ import { UserNotFoundError } from '../../user/user.error';
 import { UserIntegrationAlreadyExistsError } from '../user-integration.error';
 
 @Command({
-  name: 'integration:create',
+  name: 'user-integration:create',
   description: 'Create a user integration',
 })
 export class UserIntegrationCreateCommand extends CommandRunner {

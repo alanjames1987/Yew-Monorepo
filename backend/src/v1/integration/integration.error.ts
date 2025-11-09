@@ -12,7 +12,7 @@ export class IntegrationNotFoundError extends Error {
 
 export class IntegrationIconNotFoundError extends Error {
   constructor(public domain: string) {
-    super(`Icon not found for integration '${domain}'`);
+    super(`Icon not found for user-integration '${domain}'`);
     this.name = ERROR_CODES.ICON_NOT_FOUND;
   }
 }

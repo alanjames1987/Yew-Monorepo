@@ -292,7 +292,7 @@ export class IntegrationLoaderService implements OnModuleInit {
             // Add icon to integration object
             integration.icon = iconBuffer;
 
-            result[integration.manifest.name || directory] = integration;
+            result[integration.manifest.domain || directory] = integration;
 
             this.logger.logWithContext(
               {

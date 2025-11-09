@@ -40,7 +40,7 @@ export class TaskExecutionFailedError extends Error {
     public originalError: Error,
   ) {
     super(
-      `Task ${taskType} failed for integration ${integrationId}: ${originalError.message}`,
+      `Task ${taskType} failed for user-integration ${integrationId}: ${originalError.message}`,
     );
     this.name = ERROR_CODES.TASK_EXECUTION_FAILED;
   }
@@ -52,7 +52,7 @@ export class OutputSaveFailedError extends Error {
     public originalError: Error,
   ) {
     super(
-      `Failed to save outputs for integration ${integrationId}: ${originalError.message}`,
+      `Failed to save outputs for user-integration ${integrationId}: ${originalError.message}`,
     );
     this.name = ERROR_CODES.OUTPUT_SAVE_FAILED;
   }

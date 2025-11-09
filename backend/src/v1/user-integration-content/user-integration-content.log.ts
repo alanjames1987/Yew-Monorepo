@@ -24,13 +24,13 @@ export const userIntegrationContentLogs = createLogs(
 
     // createOne
     createOneStarting:
-      'Creating content for integration $INTEGRATION_ID, user $USER_ID, domain $DOMAIN',
+      'Creating content for user-integration $INTEGRATION_ID, user $USER_ID, domain $DOMAIN',
     createOneComplete: 'Content created successfully with id: $ID',
     createOneUnexpectedError:
-      'Unexpected error occurred during createOne operation for integration $INTEGRATION_ID',
+      'Unexpected error occurred during createOne operation for user-integration $INTEGRATION_ID',
 
     // Size monitoring
     largeContentWarning:
-      'Large content detected: $SIZE MB for integration: $INTEGRATION, type: $TYPE',
+      'Large content detected: $SIZE MB for user-integration: $INTEGRATION, type: $TYPE',
   },
 );
