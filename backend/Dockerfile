@@ -5,9 +5,9 @@ FROM ubuntu:24.04
 RUN apt-get update && \
   apt-get install -y curl && \
   apt-get install -y nodejs && \
-  apt-get install -y npm
+  apt-get install -y pnpm
 
-WORKDIR /api
+WORKDIR /backend
 
 COPY package.json package.json
 COPY package-lock.json package-lock.json
@@ -16,13 +16,13 @@ COPY tsconfig.json tsconfig.json
 COPY src src
 
 # install all node modules for the build process
-# RUN npm ci --only=production \
+# RUN pnpm ci --only=production \
 RUN \
-	npm i \
+	pnpm i \
 	&& \
-	npm run build \
+	pnpm run build \
 	&& \
-	npm prune --production
+	pnpm prune --production
 
 # remove unneeded files for production
 RUN \
@@ -35,4 +35,4 @@ RUN \
 
 EXPOSE 8443
 
-CMD [ "npm", "run", "start:prod" ]
+CMD [ "pnpm", "run", "start:prod" ]
