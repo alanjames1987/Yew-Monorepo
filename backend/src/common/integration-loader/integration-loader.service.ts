@@ -388,6 +388,41 @@ export class IntegrationLoaderService implements OnModuleInit {
   }
 
   /**
+   * Returns an instantiated integration by name.
+   */
+  getInstance(name: string, credentials: any): any | undefined {
+    const context = {
+      module: IntegrationLoaderService.name,
+      method: 'getInstance',
+      ...this.contextService.getLoggingContext(),
+      integrationName: name,
+    };
+
+    const integration = this.get(name);
+
+    if (!integration) {
+      // get() already logs a warning
+      return undefined;
+    }
+
+    try {
+      const instance = new integration.Integration(credentials);
+      return instance;
+    } catch (error) {
+      this.logger.errorWithContext(
+        integrationLoaderLogs.instantiationFailed.replace({
+          name,
+          error: (error as Error).message,
+        }),
+        (error as Error).stack ?? '',
+        context,
+      );
+      this.tracing.recordException(error as Error);
+      return undefined;
+    }
+  }
+
+  /**
    * Registers all loaded integrations with the given NestJS application.
    */
   async registerAll(application: any): Promise<void> {

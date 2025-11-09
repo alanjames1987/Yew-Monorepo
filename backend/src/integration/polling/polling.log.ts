@@ -22,9 +22,6 @@ export const pollingLogs = createLogs('pollingLogs', {
     'Processing task $TASK_TYPE for integration $INTEGRATION_ID',
   taskProcessingComplete:
     'Task $TASK_TYPE completed: $OUTPUT_COUNT outputs, $TASK_COUNT follow-up tasks',
-  integrationLoadStarting: 'Loading integration plugin for domain $DOMAIN',
-  integrationLoadComplete:
-    'Integration plugin loaded successfully for domain $DOMAIN',
   integrationInitializeStarting:
     'Initializing integration instance for $INTEGRATION_ID',
   integrationInitializeComplete:
@@ -39,9 +36,6 @@ export const pollingLogs = createLogs('pollingLogs', {
     'Sync marked complete, next sync scheduled for $NEXT_SYNC_AT',
 
   // Loader
-  integrationLoadStarting: 'Loading integration plugin for domain $DOMAIN',
-  integrationLoadComplete:
-    'Integration plugin loaded successfully for domain $DOMAIN',
   integrationNotFound: 'Integration plugin not found for domain $DOMAIN',
 
   // Errors

@@ -11,15 +11,12 @@ import { PollingProcessor } from './polling.processor';
 import { PollingService } from './polling.service';
 import { PollingLoader } from './polling.loader';
 
-import { REDIS_URL } from '../../common/config/secrets';
+import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 
 @Module({
   imports: [
     BullModule.forRoot({
-      redis: {
-        host: REDIS_URL || 'localhost',
-        port: 6379,
-      },
+      redis: REDIS_CONNECTION_URL,
     }),
     BullModule.registerQueue({
       name: 'task-runner',

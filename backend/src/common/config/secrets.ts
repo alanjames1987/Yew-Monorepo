@@ -8,7 +8,11 @@ let POSTGRES_DB: string = '';
 
 let RABBITMQ_CONNECTION_URL: string = '';
 
-let REDIS_URL: string = '';
+let REDIS_HOST: string = '';
+let REDIS_PORT: string = '';
+let REDIS_PASSWORD: string = '';
+let REDIS_DB: string = '';
+let REDIS_CONNECTION_URL: string = '';
 
 let GOOGLE_CLIENT_ID: string = '';
 let GOOGLE_CLIENT_SECRET: string = '';
@@ -29,7 +33,10 @@ try {
 
   RABBITMQ_CONNECTION_URL = secrets.RABBITMQ_CONNECTION_URL;
 
-  REDIS_URL = secrets.REDIS_URL;
+  REDIS_HOST = secrets.REDIS_HOST;
+  REDIS_PORT = secrets.REDIS_PORT;
+  REDIS_PASSWORD = secrets.REDIS_PASSWORD;
+  REDIS_DB = secrets.REDIS_DB;
 
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = secrets.GOOGLE_CLIENT_SECRET;
@@ -47,11 +54,21 @@ try {
 
   RABBITMQ_CONNECTION_URL = process.env.RABBITMQ_CONNECTION_URL;
 
-  REDIS_URL = process.env.REDIS_URL;
+  REDIS_HOST = process.env.REDIS_HOST;
+  REDIS_PORT = process.env.REDIS_PORT;
+  REDIS_PASSWORD = process.env.REDIS_PASSWORD;
+  REDIS_DB = process.env.REDIS_DB;
 
   GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
   GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
+}
+
+// Construct Redis connection URL
+if (REDIS_HOST && REDIS_PORT) {
+  const passwordPart = REDIS_PASSWORD ? `:${REDIS_PASSWORD}@` : '';
+  const dbPart = REDIS_DB ? `/${REDIS_DB}` : '';
+  REDIS_CONNECTION_URL = `redis://${passwordPart}${REDIS_HOST}:${REDIS_PORT}${dbPart}`;
 }
 
 export {
@@ -62,7 +79,11 @@ export {
   POSTGRES_PASSWORD,
   POSTGRES_DB,
   RABBITMQ_CONNECTION_URL,
-  REDIS_URL,
+  REDIS_HOST,
+  REDIS_PORT,
+  REDIS_PASSWORD,
+  REDIS_DB,
+  REDIS_CONNECTION_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   GOOGLE_REDIRECT_URI,

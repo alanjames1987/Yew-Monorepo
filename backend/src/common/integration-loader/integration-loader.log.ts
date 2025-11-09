@@ -47,6 +47,9 @@ export const integrationLoaderLogs = createLogs('integrationLoaderLogs', {
   getIntegrationNotFound:
     'Single integration retrieval failed - name not found in loader map',
 
+  // getInstance
+  instantiationFailed: 'Failed to instantiate integration $NAME: $ERROR',
+
   // registerAll
   registerAllIntegrationsStarting:
     'Starting registration of all loaded integrations with application',

@@ -8,6 +8,7 @@ import { ContextService } from '../../common/context/context.service';
 import { UserIntegration } from '../../v1/user-integration/user-integration.service';
 import { BaseTask } from '../_base/main';
 import { pollingLogs } from './polling.log';
+import { UnknownIntegrationDomainError } from './polling.error';
 
 @Injectable()
 export class PollingProducer {
@@ -109,7 +110,7 @@ export class PollingProducer {
         return { type: 'helloworld', payload: { sentence: '' } };
       // Add more integration types here
       default:
-        throw new Error(`Unknown integration domain: ${integrationDomain}`);
+        throw new UnknownIntegrationDomainError(integrationDomain);
     }
   }
 }

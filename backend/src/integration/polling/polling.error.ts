@@ -4,12 +4,20 @@ export const ERROR_CODES = {
   TASK_EXECUTION_FAILED: 'polling.taskExecutionFailed',
   OUTPUT_SAVE_FAILED: 'polling.outputSaveFailed',
   INVALID_TASK_TYPE: 'polling.invalidTaskType',
+  UNKNOWN_INTEGRATION_DOMAIN: 'polling.unknownIntegrationDomain',
 } as const;
 
 export class IntegrationNotFoundError extends Error {
   constructor(public domain: string) {
     super(`Integration plugin not found for domain: ${domain}`);
     this.name = ERROR_CODES.INTEGRATION_NOT_FOUND;
+  }
+}
+
+export class UnknownIntegrationDomainError extends Error {
+  constructor(public domain: string) {
+    super(`Unknown integration domain: ${domain}`);
+    this.name = ERROR_CODES.UNKNOWN_INTEGRATION_DOMAIN;
   }
 }
 

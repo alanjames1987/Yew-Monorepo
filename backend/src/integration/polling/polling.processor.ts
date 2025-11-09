@@ -49,9 +49,7 @@ export class PollingProcessor {
     );
 
     try {
-      // Load the integration plugin
-      const IntegrationClass = this.loader.loadIntegration(integrationDomain);
-
+      // Load and instantiate the integration plugin
       this.logger.logWithContext(
         pollingLogs.integrationInitializeStarting.replace({
           integrationId: userIntegrationId,
@@ -59,8 +57,10 @@ export class PollingProcessor {
         context,
       );
 
-      // Instantiate integration with credentials
-      const integration = new IntegrationClass(credentials);
+      const integration = this.loader.loadIntegrationInstance(
+        integrationDomain,
+        credentials,
+      );
 
       // Initialize if needed
       await integration.initialize();

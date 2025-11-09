@@ -67,7 +67,9 @@ export class UserIntegrationCreateCommand extends CommandRunner {
       console.log(`  Domain: ${integration.integrationDomain}`);
       console.log(`  Status: ${integration.status}`);
       console.log(`  Sync Status: ${integration.syncStatus}`);
-      console.log(`  Poll Interval: ${integration.pollIntervalMinutes} minutes`);
+      console.log(
+        `  Poll Interval: ${integration.pollIntervalMinutes} minutes`,
+      );
       if (integration.nextSyncAt) {
         console.log(`  Next Sync: ${integration.nextSyncAt.toISOString()}`);
       }
@@ -78,9 +80,7 @@ export class UserIntegrationCreateCommand extends CommandRunner {
         process.exit(1);
       }
       if (error instanceof UserIntegrationAlreadyExistsError) {
-        console.error(
-          `✗ Integration already exists for this user and domain`,
-        );
+        console.error(`✗ Integration already exists for this user and domain`);
         process.exit(1);
       }
       const message = error instanceof Error ? error.message : String(error);

@@ -16,23 +16,17 @@ export class PollingLoader {
     private readonly integrationLoader: IntegrationLoaderService,
   ) {}
 
-  loadIntegration(domain: string): typeof BaseIntegration {
+  loadIntegrationInstance(domain: string, credentials: any): BaseIntegration {
     const context = {
       module: 'PollingLoader',
-      method: 'loadIntegration',
+      method: 'loadIntegrationInstance',
       ...this.contextService.getLoggingContext(),
       domain,
     };
 
-    this.logger.logWithContext(
-      pollingLogs.integrationLoadStarting.replace({ domain }),
-      context,
-    );
+    const instance = this.integrationLoader.getInstance(domain, credentials);
 
-    // Use the IntegrationLoaderService to get the integration
-    const loadedIntegration = this.integrationLoader.get(domain);
-
-    if (!loadedIntegration) {
+    if (!instance) {
       this.logger.errorWithContext(
         pollingLogs.integrationNotFound.replace({ domain }),
         '',
@@ -41,12 +35,7 @@ export class PollingLoader {
       throw new IntegrationNotFoundError(domain);
     }
 
-    this.logger.logWithContext(
-      pollingLogs.integrationLoadComplete.replace({ domain }),
-      context,
-    );
-
-    return loadedIntegration.Integration;
+    return instance;
   }
 
   getManifest(domain: string): any {
