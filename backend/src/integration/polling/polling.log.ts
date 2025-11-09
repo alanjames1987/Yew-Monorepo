@@ -39,8 +39,9 @@ export const pollingLogs = createLogs('pollingLogs', {
     'Sync marked complete, next sync scheduled for $NEXT_SYNC_AT',
 
   // Loader
-  integrationsLoadingStarting: 'Loading integration plugins from filesystem',
-  integrationsLoadingComplete: 'Loaded $COUNT integration plugins: $DOMAINS',
+  integrationLoadStarting: 'Loading integration plugin for domain $DOMAIN',
+  integrationLoadComplete:
+    'Integration plugin loaded successfully for domain $DOMAIN',
   integrationNotFound: 'Integration plugin not found for domain $DOMAIN',
 
   // Errors

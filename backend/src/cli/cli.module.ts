@@ -7,6 +7,10 @@ import { UserUpdatePasswordCommand } from '../v1/user/commands/user-update-passw
 import { UserEntity } from '../v1/user/entities/user.entity';
 import { UserService } from '../v1/user/user.service';
 
+import { UserIntegrationCreateCommand } from '../v1/user-integration/commands/user-integration-create';
+import { UserIntegrationEntity } from '../v1/user-integration/entities/user-integration.entity';
+import { UserIntegrationService } from '../v1/user-integration/user-integration.service';
+
 import {
   POSTGRES_URL,
   POSTGRES_PORT,
@@ -30,13 +34,17 @@ import {
       namingStrategy: new SnakeNamingStrategy(),
     }),
 
-    // Import just the UserEntity directly, bypassing UserModule and its dependencies
-    TypeOrmModule.forFeature([UserEntity]),
+    // Import entities directly, bypassing feature modules and their dependencies
+    TypeOrmModule.forFeature([UserEntity, UserIntegrationEntity]),
   ],
   providers: [
-    UserService, // Provide UserService directly
+    // Services
+    UserService,
+    UserIntegrationService,
+    // Commands
     UserCreateCommand,
     UserUpdatePasswordCommand,
+    UserIntegrationCreateCommand,
   ],
 })
 export class CliModule {}

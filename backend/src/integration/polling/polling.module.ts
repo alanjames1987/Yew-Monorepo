@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bull';
 
+import { IntegrationLoaderModule } from '../../common/integration-loader/integration-loader.module';
 import { UserIntegrationModule } from '../../v1/user-integration/user-integration.module';
 import { UserIntegrationContentModule } from '../../v1/user-integration-content/user-integration-content.module';
 
@@ -23,6 +24,7 @@ import { REDIS_URL } from '../../common/config/secrets';
     BullModule.registerQueue({
       name: 'task-runner',
     }),
+    IntegrationLoaderModule,
     UserIntegrationModule,
     UserIntegrationContentModule,
   ],
