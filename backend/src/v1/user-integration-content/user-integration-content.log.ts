@@ -22,6 +22,13 @@ export const userIntegrationContentLogs = createLogs(
     readOneUnexpectedError:
       'Unexpected error occurred during readOne operation for id: $ID',
 
+    // createOne
+    createOneStarting:
+      'Creating content for integration $INTEGRATION_ID, user $USER_ID, domain $DOMAIN',
+    createOneComplete: 'Content created successfully with id: $ID',
+    createOneUnexpectedError:
+      'Unexpected error occurred during createOne operation for integration $INTEGRATION_ID',
+
     // Size monitoring
     largeContentWarning:
       'Large content detected: $SIZE MB for integration: $INTEGRATION, type: $TYPE',

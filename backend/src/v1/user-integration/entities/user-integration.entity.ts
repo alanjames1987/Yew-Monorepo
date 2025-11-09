@@ -19,6 +19,12 @@ export enum UserIntegrationStatus {
   PENDING = 'pending',
 }
 
+export enum UserIntegrationSyncStatus {
+  ACTIVE = 'active',
+  PAUSED = 'paused',
+  ERROR = 'error',
+}
+
 @Entity('user_integration')
 @Index(['userId'])
 @Index(['integrationId'])
@@ -61,6 +67,32 @@ export class UserIntegrationEntity {
     default: UserIntegrationStatus.PENDING,
   })
   public status: UserIntegrationStatus;
+
+  // Polling state tracking
+  // When the last sync completed
+  @Column({ type: 'timestamp', nullable: true })
+  public lastSyncAt: Date | null;
+
+  // When the next sync should occur
+  @Column({ type: 'timestamp', nullable: true })
+  @Index()
+  public nextSyncAt: Date | null;
+
+  // Integration-specific sync state (cursors, tokens, last message IDs, etc.)
+  @Column({ type: 'jsonb', default: {} })
+  public syncState: Record<string, any>;
+
+  // Polling status - whether background polling is active, paused, or errored
+  @Column({
+    type: 'enum',
+    enum: UserIntegrationSyncStatus,
+    default: UserIntegrationSyncStatus.ACTIVE,
+  })
+  public syncStatus: UserIntegrationSyncStatus;
+
+  // How often to poll this integration (in minutes)
+  @Column({ type: 'int', default: 15 })
+  public pollIntervalMinutes: number;
 
   @CreateDateColumn()
   public createdAt: Date;

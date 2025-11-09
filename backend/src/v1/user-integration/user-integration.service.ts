@@ -10,6 +10,7 @@ import {
 import {
   UserIntegrationEntity,
   UserIntegrationStatus,
+  UserIntegrationSyncStatus,
 } from './entities/user-integration.entity';
 
 import {
@@ -24,9 +25,15 @@ export interface UserIntegration {
   userId: string;
   integrationId: string;
   integrationDomain: string;
+  credentials?: Record<string, any>; // Optional, only included when needed by polling system
   config: Record<string, any>;
   meta: Record<string, any>;
   status: UserIntegrationStatus;
+  lastSyncAt: Date | null;
+  nextSyncAt: Date | null;
+  syncState: Record<string, any>;
+  syncStatus: UserIntegrationSyncStatus;
+  pollIntervalMinutes: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -49,6 +56,8 @@ export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   userId?: string;
   integrationId?: string;
   status?: UserIntegrationStatus;
+  syncStatus?: UserIntegrationSyncStatus;
+  nextSyncAtLte?: Date; // Find integrations due for sync (nextSyncAt <= this date)
 }
 
 export interface UserIntegrationReadOneInput {
@@ -64,6 +73,11 @@ export interface UserIntegrationUpdateOneInput {
   config?: Record<string, any>;
   meta?: Record<string, any>;
   status?: UserIntegrationStatus;
+  lastSyncAt?: Date | null;
+  nextSyncAt?: Date | null;
+  syncState?: Record<string, any>;
+  syncStatus?: UserIntegrationSyncStatus;
+  pollIntervalMinutes?: number;
 }
 
 export interface UserIntegrationDeleteOneInput {
@@ -102,6 +116,11 @@ export class UserIntegrationService {
       config: entity.config,
       meta: entity.meta,
       status: entity.status,
+      lastSyncAt: entity.lastSyncAt,
+      nextSyncAt: entity.nextSyncAt,
+      syncState: entity.syncState,
+      syncStatus: entity.syncStatus,
+      pollIntervalMinutes: entity.pollIntervalMinutes,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -176,6 +195,21 @@ export class UserIntegrationService {
       queryBuilder.andWhere('user_integration.status = :status', {
         status: values.status,
       });
+    }
+
+    if (values.syncStatus) {
+      queryBuilder.andWhere('user_integration.syncStatus = :syncStatus', {
+        syncStatus: values.syncStatus,
+      });
+    }
+
+    if (values.nextSyncAtLte) {
+      queryBuilder.andWhere(
+        '(user_integration.nextSyncAt IS NULL OR user_integration.nextSyncAt <= :nextSyncAtLte)',
+        {
+          nextSyncAtLte: values.nextSyncAtLte,
+        },
+      );
     }
 
     const total = await queryBuilder.getCount();
@@ -256,6 +290,26 @@ export class UserIntegrationService {
 
     if (values.status !== undefined) {
       entity.status = values.status;
+    }
+
+    if (values.lastSyncAt !== undefined) {
+      entity.lastSyncAt = values.lastSyncAt;
+    }
+
+    if (values.nextSyncAt !== undefined) {
+      entity.nextSyncAt = values.nextSyncAt;
+    }
+
+    if (values.syncState !== undefined) {
+      entity.syncState = values.syncState;
+    }
+
+    if (values.syncStatus !== undefined) {
+      entity.syncStatus = values.syncStatus;
+    }
+
+    if (values.pollIntervalMinutes !== undefined) {
+      entity.pollIntervalMinutes = values.pollIntervalMinutes;
     }
 
     const savedUserIntegration =

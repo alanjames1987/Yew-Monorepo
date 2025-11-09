@@ -47,6 +47,16 @@ export interface UserIntegrationContentReadOneInput {
   id: string;
 }
 
+export interface UserIntegrationContentCreateOneInput {
+  userId: string;
+  userIntegrationId: string;
+  integrationDomain: string;
+  content: Record<string, any>;
+  contentMetadata: Record<string, any>;
+  externalId: string | null;
+  externalTimestamp: Date | null;
+}
+
 // Outputs
 
 export interface UserIntegrationContentReadManyOutput {
@@ -125,27 +135,39 @@ export class UserIntegrationContentService {
       }
 
       if (values.inUserIntegrationIds?.length) {
-        queryBuilder.andWhere('content.userIntegrationId IN (:...inUserIntegrationIds)', {
-          inUserIntegrationIds: values.inUserIntegrationIds,
-        });
+        queryBuilder.andWhere(
+          'content.userIntegrationId IN (:...inUserIntegrationIds)',
+          {
+            inUserIntegrationIds: values.inUserIntegrationIds,
+          },
+        );
       }
 
       if (values.ninUserIntegrationIds?.length) {
-        queryBuilder.andWhere('content.userIntegrationId NOT IN (:...ninUserIntegrationIds)', {
-          ninUserIntegrationIds: values.ninUserIntegrationIds,
-        });
+        queryBuilder.andWhere(
+          'content.userIntegrationId NOT IN (:...ninUserIntegrationIds)',
+          {
+            ninUserIntegrationIds: values.ninUserIntegrationIds,
+          },
+        );
       }
 
       if (values.inIntegrationDomains?.length) {
-        queryBuilder.andWhere('content.integrationDomain IN (:...inIntegrationDomains)', {
-          inIntegrationDomains: values.inIntegrationDomains,
-        });
+        queryBuilder.andWhere(
+          'content.integrationDomain IN (:...inIntegrationDomains)',
+          {
+            inIntegrationDomains: values.inIntegrationDomains,
+          },
+        );
       }
 
       if (values.ninIntegrationDomains?.length) {
-        queryBuilder.andWhere('content.integrationDomain NOT IN (:...ninIntegrationDomains)', {
-          ninIntegrationDomains: values.ninIntegrationDomains,
-        });
+        queryBuilder.andWhere(
+          'content.integrationDomain NOT IN (:...ninIntegrationDomains)',
+          {
+            ninIntegrationDomains: values.ninIntegrationDomains,
+          },
+        );
       }
 
       if (values.externalId) {
@@ -245,6 +267,72 @@ export class UserIntegrationContentService {
           context,
         );
       }
+      throw error;
+    }
+  }
+
+  /**
+   * Create a new content record
+   * @param values - Input containing all required content fields
+   * @returns The created content domain object
+   */
+  async createOne(
+    values: UserIntegrationContentCreateOneInput,
+  ): Promise<UserIntegrationContent> {
+    const context = {
+      module: 'UserIntegrationContentService',
+      method: 'createOne',
+      ...this.contextService.getLoggingContext(),
+      userIntegrationId: values.userIntegrationId,
+      userId: values.userId,
+      integrationDomain: values.integrationDomain,
+    };
+
+    this.logger.logWithContext(
+      userIntegrationContentLogs.createOneStarting.replace({
+        integrationId: values.userIntegrationId,
+        userId: values.userId,
+        domain: values.integrationDomain,
+      }),
+      context,
+    );
+
+    try {
+      // Calculate content size in bytes
+      const contentSize = Buffer.byteLength(
+        JSON.stringify(values.content),
+        'utf8',
+      );
+
+      const entity = this.contentRepository.create({
+        userId: values.userId,
+        userIntegrationId: values.userIntegrationId,
+        integrationDomain: values.integrationDomain,
+        content: values.content,
+        contentMetadata: values.contentMetadata,
+        contentSize,
+        externalId: values.externalId,
+        externalTimestamp: values.externalTimestamp,
+      });
+
+      const savedEntity = await this.contentRepository.save(entity);
+
+      this.logger.logWithContext(
+        userIntegrationContentLogs.createOneComplete.replace({
+          id: savedEntity.id,
+        }),
+        context,
+      );
+
+      return this.toContent(savedEntity);
+    } catch (error) {
+      this.logger.errorWithContext(
+        userIntegrationContentLogs.createOneUnexpectedError.replace({
+          integrationId: values.userIntegrationId,
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
       throw error;
     }
   }

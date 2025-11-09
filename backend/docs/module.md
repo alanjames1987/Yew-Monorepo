@@ -8,6 +8,9 @@ Each module follows this structure:
 
 ```
 module-name/
+├── commands/                    (optional - CLI commands)
+│   ├── module-action.ts
+│   └── module-action-detail.ts
 ├── dto/
 │   ├── request.dto.ts
 │   └── response.dto.ts

@@ -1,10 +1,15 @@
 let CRON_ENABLED: boolean = false;
+
 let POSTGRES_URL: string = '';
 let POSTGRES_PORT: string = '';
 let POSTGRES_USERNAME: string = '';
 let POSTGRES_PASSWORD: string = '';
 let POSTGRES_DB: string = '';
+
 let RABBITMQ_CONNECTION_URL: string = '';
+
+let REDIS_URL: string = '';
+
 let GOOGLE_CLIENT_ID: string = '';
 let GOOGLE_CLIENT_SECRET: string = '';
 let GOOGLE_REDIRECT_URI: string = '';
@@ -13,13 +18,19 @@ let GOOGLE_REDIRECT_URI: string = '';
 // this happens when running on AWS
 try {
   const secrets = JSON.parse(process.env.YEW_SECRETS);
+
   CRON_ENABLED = secrets.CRON_ENABLED === 'TRUE';
+
   POSTGRES_URL = secrets.POSTGRES_URL;
   POSTGRES_PORT = secrets.POSTGRES_PORT;
   POSTGRES_USERNAME = secrets.POSTGRES_USERNAME;
   POSTGRES_PASSWORD = secrets.POSTGRES_PASSWORD;
   POSTGRES_DB = secrets.POSTGRES_DB;
+
   RABBITMQ_CONNECTION_URL = secrets.RABBITMQ_CONNECTION_URL;
+
+  REDIS_URL = secrets.REDIS_URL;
+
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = secrets.GOOGLE_CLIENT_SECRET;
   GOOGLE_REDIRECT_URI = secrets.GOOGLE_REDIRECT_URI;
@@ -27,12 +38,17 @@ try {
   // parse the .env file
   // this happens when running locally
   CRON_ENABLED = process.env.CRON_ENABLED === 'TRUE';
+
   POSTGRES_URL = process.env.POSTGRES_URL;
   POSTGRES_PORT = process.env.POSTGRES_PORT;
   POSTGRES_USERNAME = process.env.POSTGRES_USERNAME;
   POSTGRES_PASSWORD = process.env.POSTGRES_PASSWORD;
   POSTGRES_DB = process.env.POSTGRES_DB;
+
   RABBITMQ_CONNECTION_URL = process.env.RABBITMQ_CONNECTION_URL;
+
+  REDIS_URL = process.env.REDIS_URL;
+
   GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
   GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
@@ -46,6 +62,7 @@ export {
   POSTGRES_PASSWORD,
   POSTGRES_DB,
   RABBITMQ_CONNECTION_URL,
+  REDIS_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   GOOGLE_REDIRECT_URI,

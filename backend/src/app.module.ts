@@ -31,6 +31,10 @@ import { UserIntegrationContentModule } from './v1/user-integration-content/user
 
 import { TestingModule } from './v1/testing/testing.module';
 
+// integration polling
+
+import { PollingModule } from './integration/polling/polling.module';
+
 import {
   POSTGRES_URL,
   POSTGRES_PORT,
@@ -83,6 +87,8 @@ import {
     UserIntegrationContentModule,
 
     TestingModule,
+
+    PollingModule,
   ],
   controllers: [
     HealthCheckController,
