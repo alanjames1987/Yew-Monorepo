@@ -37,14 +37,11 @@ export class UserIntegrationContentEntity {
   public integrationDomain: string;
 
   // The actual content data - flexible structure per integration type
+  // Each integration defines its own content structure
   // V1: All content stored inline here
   // Future: May be null if content is stored externally in S3
   @Column({ type: 'jsonb' })
   public content: Record<string, any>;
-
-  // Additional metadata about the content (size, sender, subject, etc.)
-  @Column({ type: 'jsonb', default: {} })
-  public contentMetadata: Record<string, any>;
 
   // Size of content in bytes - used to track if external storage is needed
   @Column({ type: 'int', nullable: true })

@@ -4,8 +4,11 @@ import { Job } from 'bull';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
+import { ContentExistenceChecker } from '../_base/main';
+
 import { PollingLoader } from './polling.loader';
 import { PollingProducer } from './polling.producer';
+import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { PollingService } from './polling.service';
 import { pollingLogs } from './polling.log';
 import { TaskExecutionFailedError } from './polling.error';
@@ -18,6 +21,7 @@ export class PollingProcessor {
     private readonly loader: PollingLoader,
     private readonly producer: PollingProducer,
     private readonly service: PollingService,
+    private readonly userIntegrationContentService: UserIntegrationContentService,
   ) {}
 
   @Process('run-integration-task')
@@ -57,9 +61,26 @@ export class PollingProcessor {
         context,
       );
 
+      const contentExists: ContentExistenceChecker = async (
+        externalIds: string[],
+      ): Promise<Set<string>> => {
+        if (externalIds.length === 0) {
+          return new Set<string>();
+        }
+
+        const { results } =
+          await this.userIntegrationContentService.readMany({
+            inExternalIds: externalIds,
+          });
+
+        const existingIds = new Set(results.map((r) => r.externalId));
+        return existingIds;
+      };
+
       const integration = this.loader.loadIntegrationInstance(
         integrationDomain,
         credentials,
+        contentExists,
       );
 
       // Initialize if needed

@@ -49,10 +49,7 @@ export class PollingService {
             userIntegrationId,
             userId,
             integrationDomain,
-            content: { data: output.content, name: output.name },
-            contentMetadata: {
-              name: output.name,
-            },
+            content: (output as any).content || {},
             externalId: (output as any).id || null,
             externalTimestamp: (output as any).timestamp || null,
           });

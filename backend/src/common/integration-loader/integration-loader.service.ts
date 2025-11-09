@@ -391,7 +391,11 @@ export class IntegrationLoaderService implements OnModuleInit {
   /**
    * Returns an instantiated integration by name.
    */
-  getInstance(name: string, credentials: any): any | undefined {
+  getInstance(
+    name: string,
+    credentials: any,
+    contentExists?: any,
+  ): any | undefined {
     const context = {
       module: IntegrationLoaderService.name,
       method: 'getInstance',
@@ -407,7 +411,7 @@ export class IntegrationLoaderService implements OnModuleInit {
     }
 
     try {
-      const instance = new integration.Integration(credentials);
+      const instance = new integration.Integration(credentials, contentExists);
       return instance;
     } catch (error) {
       this.logger.errorWithContext(

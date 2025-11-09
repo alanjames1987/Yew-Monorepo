@@ -23,7 +23,6 @@ export interface UserIntegrationContent {
   userIntegrationId: string;
   integrationDomain: string;
   content: Record<string, any>;
-  contentMetadata: Record<string, any>;
   contentSize: number | null;
   externalId: string | null;
   externalTimestamp: Date | null;
@@ -40,7 +39,8 @@ export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
   ninUserIntegrationIds?: string[];
   inIntegrationDomains?: string[];
   ninIntegrationDomains?: string[];
-  externalId?: string;
+  inExternalIds?: string[];
+  ninExternalIds?: string[];
 }
 
 export interface UserIntegrationContentReadOneInput {
@@ -52,7 +52,6 @@ export interface UserIntegrationContentCreateOneInput {
   userIntegrationId: string;
   integrationDomain: string;
   content: Record<string, any>;
-  contentMetadata: Record<string, any>;
   externalId: string | null;
   externalTimestamp: Date | null;
 }
@@ -89,7 +88,6 @@ export class UserIntegrationContentService {
       userIntegrationId: entity.userIntegrationId,
       integrationDomain: entity.integrationDomain,
       content: entity.content,
-      contentMetadata: entity.contentMetadata,
       contentSize: entity.contentSize,
       externalId: entity.externalId,
       externalTimestamp: entity.externalTimestamp,
@@ -170,10 +168,19 @@ export class UserIntegrationContentService {
         );
       }
 
-      if (values.externalId) {
-        queryBuilder.andWhere('content.externalId = :externalId', {
-          externalId: values.externalId,
+      if (values.inExternalIds?.length) {
+        queryBuilder.andWhere('content.externalId IN (:...inExternalIds)', {
+          inExternalIds: values.inExternalIds,
         });
+      }
+
+      if (values.ninExternalIds?.length) {
+        queryBuilder.andWhere(
+          'content.externalId NOT IN (:...ninExternalIds)',
+          {
+            ninExternalIds: values.ninExternalIds,
+          },
+        );
       }
 
       const total = await queryBuilder.getCount();
@@ -309,7 +316,6 @@ export class UserIntegrationContentService {
         userIntegrationId: values.userIntegrationId,
         integrationDomain: values.integrationDomain,
         content: values.content,
-        contentMetadata: values.contentMetadata,
         contentSize,
         externalId: values.externalId,
         externalTimestamp: values.externalTimestamp,

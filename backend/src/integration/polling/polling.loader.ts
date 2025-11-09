@@ -16,7 +16,11 @@ export class PollingLoader {
     private readonly integrationLoader: IntegrationLoaderService,
   ) {}
 
-  loadIntegrationInstance(domain: string, credentials: any): BaseIntegration {
+  loadIntegrationInstance(
+    domain: string,
+    credentials: any,
+    contentExists?: any,
+  ): BaseIntegration {
     const context = {
       module: 'PollingLoader',
       method: 'loadIntegrationInstance',
@@ -24,7 +28,11 @@ export class PollingLoader {
       domain,
     };
 
-    const instance = this.integrationLoader.getInstance(domain, credentials);
+    const instance = this.integrationLoader.getInstance(
+      domain,
+      credentials,
+      contentExists,
+    );
 
     if (!instance) {
       this.logger.errorWithContext(

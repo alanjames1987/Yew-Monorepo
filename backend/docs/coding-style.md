@@ -23,6 +23,36 @@ if (!entity) {
 }
 ```
 
+### Always Use Curly Braces for Arrow Functions
+
+Arrow functions must always use curly braces and explicit `return` statements, even for single-expression functions.
+
+```typescript
+// Bad - implicit return without curly braces
+const subjectHeader = headers.find(
+  (h: any) => h.name.toLowerCase() === 'subject'
+);
+
+const doubled = numbers.map(n => n * 2);
+
+const isActive = items.filter(item => item.status === 'active');
+
+// Good - always use curly braces and explicit return
+const subjectHeader = headers.find((h: any) => {
+  return h.name.toLowerCase() === 'subject';
+});
+
+const doubled = numbers.map((n) => {
+  return n * 2;
+});
+
+const isActive = items.filter((item) => {
+  return item.status === 'active';
+});
+```
+
+**Rationale:** Explicit curly braces and return statements make code more consistent, easier to debug, and simpler to extend when additional logic is needed.
+
 ### One Operation Per Line
 
 Perform only one operation per line. Do not chain multiple operations or mutations on a single line.

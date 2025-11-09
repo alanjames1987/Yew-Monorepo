@@ -33,7 +33,35 @@ export class GmailTask extends BaseTask {
   }
 }
 
-export class GmailTaskOutput extends BaseTaskOutput {}
+export interface GmailTaskOutputContent {
+  subject: string;
+  from: string;
+  to: string;
+  cc: string;
+  body: string;
+  threadId: string;
+  labelIds: string[];
+  hasAttachments: boolean;
+  attachmentCount: number;
+}
+
+export class GmailTaskOutput extends BaseTaskOutput {
+  id: string;
+  content: GmailTaskOutputContent;
+  timestamp: Date | null;
+
+  constructor(config: {
+    code: number;
+    id: string;
+    content: GmailTaskOutputContent;
+    timestamp: Date | null;
+  }) {
+    super(config);
+    this.id = config.id;
+    this.content = config.content;
+    this.timestamp = config.timestamp;
+  }
+}
 
 export class GmailTaskResult extends BaseTaskResult {
   output: GmailTaskOutput[];
@@ -110,85 +138,141 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   public async runTask(task: GmailTask): Promise<GmailTaskResult> {
-    const output: any[] = [];
-    const tasks: GmailTask[] = [];
-
     if (task.type === 'getEmailList') {
-      const { pageToken } = task.payload;
-
-      const query: any = {
-        userId: 'me',
-        maxResults: 50,
-      };
-
-      if (pageToken) {
-        query.pageToken = pageToken;
-      }
-
-      try {
-        const response = await this.gmailClient.users.messages.list(query);
-        const messages = response.data.messages || [];
-
-        for (const message of messages) {
-          // TODO: using any for testing
-          // TODO: remove this and add correct typing
-          const messageData = message as any;
-
-          tasks.push(
-            new GmailTask(
-              'downloadEmail',
-              new GmailTaskPayload({
-                emailId: messageData.id,
-                pageToken: null,
-              }),
-            ),
-          );
-        }
-
-        if (response.data.nextPageToken) {
-          tasks.push(
-            new GmailTask(
-              'getEmailList',
-              new GmailTaskPayload({
-                emailId: null,
-                pageToken: response.data.nextPageToken,
-              }),
-            ),
-          );
-        }
-      } catch (error) {
-        console.error('Error fetching email list:', error);
-      }
+      return await this.handleGetEmailList(task);
     } else if (task.type === 'downloadEmail') {
-      const { emailId } = task.payload;
+      return await this.handleDownloadEmail(task);
+    }
 
-      try {
-        const response = await this.gmailClient.users.messages.get({
-          userId: 'me',
-          id: emailId!,
-          format: 'full',
-        });
+    return new GmailTaskResult({ output: [], tasks: [] });
+  }
 
-        const size = response.data.sizeEstimate || 0;
+  private async handleGetEmailList(
+    task: GmailTask,
+  ): Promise<GmailTaskResult> {
+    const output: GmailTaskOutput[] = [];
+    const tasks: GmailTask[] = [];
+    const { pageToken } = task.payload;
 
-        // TODO: consider adding createdAt and other dates
-        output.push({
-          code: 200,
-          id: emailId,
-          content: response.data.snippet || '',
-          size,
-          threadId: response.data.threadId,
-          subject: this.extractSubject(response.data),
-          from: this.extractFrom(response.data),
-        });
-      } catch (error) {
-        console.error(`Error downloading email ${emailId}:`, error);
-        output.push({
-          code: 500,
-          id: emailId,
-          error: 'Failed to download email',
-        });
+    const query: any = {
+      userId: 'me',
+      maxResults: 50,
+    };
+
+    if (pageToken) {
+      query.pageToken = pageToken;
+    }
+
+    try {
+      const response = await this.gmailClient.users.messages.list(query);
+      const messages = response.data.messages || [];
+
+      // Get all message IDs
+      const messageIds = messages.map((m) => {
+        return m.id!;
+      });
+
+      // Check which ones we already have
+      const existingIds = await this.contentExists(messageIds);
+
+      // Only create tasks for messages we don't have yet
+      const newMessages = messages.filter((m) => {
+        return !existingIds.has(m.id!);
+      });
+
+      for (const message of newMessages) {
+        tasks.push(
+          new GmailTask(
+            'downloadEmail',
+            new GmailTaskPayload({
+              emailId: message.id,
+              pageToken: null,
+            }),
+          ),
+        );
       }
+
+      if (response.data.nextPageToken) {
+        tasks.push(
+          new GmailTask(
+            'getEmailList',
+            new GmailTaskPayload({
+              emailId: null,
+              pageToken: response.data.nextPageToken,
+            }),
+          ),
+        );
+      }
+    } catch (error) {
+      console.error('Error fetching email list:', error);
+    }
+
+    return new GmailTaskResult({ output, tasks });
+  }
+
+  private async handleDownloadEmail(
+    task: GmailTask,
+  ): Promise<GmailTaskResult> {
+    const output: GmailTaskOutput[] = [];
+    const tasks: GmailTask[] = [];
+    const { emailId } = task.payload;
+
+    try {
+      const response = await this.gmailClient.users.messages.get({
+        userId: 'me',
+        id: emailId!,
+        format: 'full',
+      });
+
+      const subject = this.extractSubject(response.data);
+      const from = this.extractFrom(response.data);
+      const to = this.extractTo(response.data);
+      const cc = this.extractCc(response.data);
+      const attachments = this.extractAttachments(response.data);
+      const labelIds = response.data.labelIds || [];
+      const threadId = response.data.threadId || '';
+      const internalDate = response.data.internalDate
+        ? new Date(parseInt(response.data.internalDate))
+        : null;
+
+      output.push(
+        new GmailTaskOutput({
+          code: 200,
+          id: emailId!,
+          timestamp: internalDate,
+          content: {
+            subject: subject || '(No Subject)',
+            from,
+            to,
+            cc,
+            body: response.data.snippet || '',
+            threadId,
+            labelIds,
+            hasAttachments: attachments.length > 0,
+            attachmentCount: attachments.length,
+          },
+        }),
+      );
+    } catch (error) {
+      console.error(`Error downloading email ${emailId}:`, error);
+      output.push(
+        new GmailTaskOutput({
+          code: 500,
+          id: emailId!,
+          timestamp: null,
+          content: {
+            subject: 'Error',
+            from: '',
+            to: '',
+            cc: '',
+            body: 'Failed to download email',
+            threadId: '',
+            labelIds: [],
+            hasAttachments: false,
+            attachmentCount: 0,
+          },
+        }),
+      );
     }
 
     return new GmailTaskResult({ output, tasks });
@@ -208,6 +292,43 @@ export class GmailIntegration extends BaseIntegration {
       (h: any) => h.name.toLowerCase() === 'from',
     );
     return fromHeader?.value || '';
+  }
+
+  private extractTo(messageData: any): string {
+    const headers = messageData.payload?.headers || [];
+    const toHeader = headers.find((h: any) => h.name.toLowerCase() === 'to');
+    return toHeader?.value || '';
+  }
+
+  private extractCc(messageData: any): string {
+    const headers = messageData.payload?.headers || [];
+    const ccHeader = headers.find((h: any) => h.name.toLowerCase() === 'cc');
+    return ccHeader?.value || '';
+  }
+
+  private extractAttachments(messageData: any): any[] {
+    const attachments: any[] = [];
+
+    const findAttachments = (part: any) => {
+      if (part.filename && part.body?.attachmentId) {
+        attachments.push({
+          filename: part.filename,
+          mimeType: part.mimeType,
+          attachmentId: part.body.attachmentId,
+          size: part.body.size || 0,
+        });
+      }
+
+      if (part.parts) {
+        part.parts.forEach((subPart: any) => findAttachments(subPart));
+      }
+    };
+
+    if (messageData.payload) {
+      findAttachments(messageData.payload);
+    }
+
+    return attachments;
   }
 
   public async shutdown(): Promise<void> {

@@ -1,3 +1,11 @@
+/**
+ * @param externalIds An array of unique identifiers from the external source (e.g., Gmail message IDs).
+ * @returns A Promise that resolves to a Set containing the subset of IDs that already exist in our database.
+ */
+export type ContentExistenceChecker = (
+  externalIds: string[],
+) => Promise<Set<string>>;
+
 export abstract class BaseTask {
   type: string;
   payload: any;
@@ -9,23 +17,27 @@ export abstract class BaseTask {
   }
 }
 
-// the contents of this class should be directly usable by the task runner
-// to insert the data into the search index
+// Base class for task output
+// Each integration should extend this and define their own content structure
 export class BaseTaskOutput {
-  // standard HTTP status code to indicate success or failure
+  // Standard HTTP status code to indicate success or failure (200 = success, 500 = error)
   code: number;
 
-  name: string;
-  content: string;
-  // TODO: add more fields
-  // like the date the record / file was created
+  // External ID from the source system (for idempotency)
+  id?: string;
 
-  constructor(config?: BaseTaskOutput) {
-    // setting code to 0 by default
-    // this makes sure that we don't get a 200 by default
+  // Integration-specific content structure (each integration defines its own)
+  content?: any;
+
+  // When the content was created in the external system
+  timestamp?: Date | null;
+
+  constructor(config?: Partial<BaseTaskOutput>) {
+    // Setting code to 0 by default to ensure explicit success/failure indication
     this.code = config?.code || 0;
-    this.name = config?.name || '';
-    this.content = config?.content || '';
+    this.id = config?.id;
+    this.content = config?.content;
+    this.timestamp = config?.timestamp;
   }
 }
 
@@ -50,10 +62,15 @@ export abstract class BaseAuthCredentials {
 }
 
 export abstract class BaseIntegration {
-  private credentials: any;
+  protected credentials: any;
+  protected contentExists: ContentExistenceChecker;
 
-  constructor(credentials: any) {
+  constructor(
+    credentials: any,
+    contentExists?: ContentExistenceChecker,
+  ) {
     this.credentials = credentials;
+    this.contentExists = contentExists || (async () => new Set());
   }
 
   /** Validate the provided credentials */

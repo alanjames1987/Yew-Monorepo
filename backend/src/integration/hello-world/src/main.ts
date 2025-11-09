@@ -36,7 +36,28 @@ export class HelloWorldTask extends BaseTask {
   }
 }
 
-export class HelloWorldTaskOutput extends BaseTaskOutput {}
+export interface HelloWorldTaskOutputContent {
+  message: string;
+  type: string;
+}
+
+export class HelloWorldTaskOutput extends BaseTaskOutput {
+  id: string;
+  content: HelloWorldTaskOutputContent;
+  timestamp: Date | null;
+
+  constructor(config: {
+    code: number;
+    id: string;
+    content: HelloWorldTaskOutputContent;
+    timestamp: Date | null;
+  }) {
+    super(config);
+    this.id = config.id;
+    this.content = config.content;
+    this.timestamp = config.timestamp;
+  }
+}
 
 export class HelloWorldTaskResult extends BaseTaskResult {
   output: HelloWorldTaskOutput[];
@@ -67,18 +88,43 @@ export class HelloWorldIntegration extends BaseIntegration {
     return true;
   }
 
-  public async runTask(task: HelloWorldTask): Promise<any> {
-    const output: any[] = [];
+  public async runTask(
+    task: HelloWorldTask,
+  ): Promise<HelloWorldTaskResult> {
+    const output: HelloWorldTaskOutput[] = [];
     const tasks: HelloWorldTask[] = [];
 
-    // determine what type of task to run
+    // Determine what type of task to run
     if (task.type === 'helloworld') {
-      output.push({
-        code: 200,
-      });
+      const message = helloWorld();
+
+      output.push(
+        new HelloWorldTaskOutput({
+          code: 200,
+          id: `hello-${Date.now()}`,
+          timestamp: new Date(),
+          content: {
+            message,
+            type: 'greeting',
+          },
+        }),
+      );
+
       tasks.push(
         new HelloWorldTask('goodbye', {
-          sentence: helloWorld(),
+          sentence: message,
+        }),
+      );
+    } else if (task.type === 'goodbye') {
+      output.push(
+        new HelloWorldTaskOutput({
+          code: 200,
+          id: `goodbye-${Date.now()}`,
+          timestamp: new Date(),
+          content: {
+            message: task.payload.sentence,
+            type: 'farewell',
+          },
         }),
       );
     }

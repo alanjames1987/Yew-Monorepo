@@ -70,10 +70,22 @@ export class UserIntegrationContentReadManyQueryDTO extends BaseReadManyQueryDTO
   public ninIntegrationDomains?: string[];
 
   @ApiPropertyOptional({
-    description: 'Filter by external ID',
-    example: '18a4b5c6d7e8f9',
+    description: 'External IDs to include in the filtered results',
+    type: [String],
+    example: ['18a4b5c6d7e8f9', '28b5c6d7e8f9a0'],
   })
   @IsOptional()
-  @IsString()
-  public externalId?: string;
+  @IsArray()
+  @IsString({ each: true })
+  public inExternalIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'External IDs to exclude from the filtered results',
+    type: [String],
+    example: ['38c6d7e8f9a0b1'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  public ninExternalIds?: string[];
 }
