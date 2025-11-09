@@ -70,39 +70,25 @@ export class PollingService {
     }
   }
 
-  async markSyncComplete(
-    userIntegrationId: string,
-    pollIntervalMinutes: number,
-  ): Promise<void> {
+  async updateLastSyncAt(userIntegrationId: string): Promise<void> {
     const context = {
       module: 'PollingService',
-      method: 'markSyncComplete',
+      method: 'updateLastSyncAt',
       ...this.contextService.getLoggingContext(),
       userIntegrationId,
     };
 
-    this.logger.logWithContext(
-      pollingLogs.syncCompleteMarking.replace({
-        integrationId: userIntegrationId,
-      }),
-      context,
-    );
-
     const now = new Date();
-    const nextSyncAt = new Date(
-      now.getTime() + pollIntervalMinutes * 60 * 1000,
-    );
 
     await this.userIntegrationService.updateOne({
       id: userIntegrationId,
       lastSyncAt: now,
-      nextSyncAt,
       syncStatus: UserIntegrationSyncStatus.ACTIVE,
     });
 
     this.logger.logWithContext(
       pollingLogs.syncCompleteMarked.replace({
-        nextSyncAt: nextSyncAt.toISOString(),
+        nextSyncAt: 'unchanged',
       }),
       context,
     );

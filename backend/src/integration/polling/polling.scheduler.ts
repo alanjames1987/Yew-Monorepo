@@ -4,7 +4,10 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
-import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
+import {
+  UserIntegrationService,
+  UserIntegration,
+} from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
 import { PollingProducer } from './polling.producer';
@@ -48,6 +51,18 @@ export class PollingScheduler {
 
       for (const integration of results) {
         try {
+          // Update nextSyncAt BEFORE creating task to prevent duplicate tasks
+          const now = new Date();
+          const nextSyncAt = new Date(
+            now.getTime() + integration.pollIntervalMinutes * 60 * 1000,
+          );
+
+          await this.userIntegrationService.updateOne({
+            id: integration.id,
+            nextSyncAt,
+          });
+
+          // Now create the task
           await this.producer.createInitialPollTask(integration);
         } catch (error) {
           // Log error but continue processing other integrations

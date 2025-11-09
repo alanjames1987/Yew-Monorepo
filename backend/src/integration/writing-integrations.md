@@ -43,9 +43,12 @@ backend/src/integration/gmail/
 
 Every integration needs these types:
 
+**IMPORTANT:** All integrations must support a `'start'` task type. This is used by the polling system to initiate fresh syncs every minute with high priority.
+
 ```typescript
 // Task types - what operations can your integration perform?
-export type GmailTaskType = 'getEmailList' | 'downloadEmail';
+// IMPORTANT: Always include 'start' as the first task type
+export type GmailTaskType = 'start' | 'getEmailList' | 'downloadEmail';
 
 // Task payload - data needed to run a task
 export class GmailTaskPayload {
@@ -153,7 +156,13 @@ export class GmailIntegration extends BaseIntegration {
 
   // Main task runner - routes to appropriate handler
   public async runTask(task: GmailTask): Promise<GmailTaskResult> {
-    if (task.type === 'getEmailList') {
+    if (task.type === 'start') {
+      // Handle the "start" task - this is called every minute by the polling system
+      // For Gmail, we delegate to getEmailList with no pageToken to start from most recent
+      return await this.handleGetEmailList(
+        new GmailTask('getEmailList', new GmailTaskPayload({ pageToken: null }))
+      );
+    } else if (task.type === 'getEmailList') {
       return await this.handleGetEmailList(task);
     } else if (task.type === 'downloadEmail') {
       return await this.handleDownloadEmail(task);
@@ -551,6 +560,70 @@ if (item.type === 'directory') {
 }
 ```
 
+## Priority Queue System
+
+The polling system uses job priorities to ensure new emails/content are fetched quickly, even during long-running initial syncs:
+
+**Priority Levels (lower number = higher priority):**
+
+The system uses **gradual priority degradation** - each generation of tasks gets slightly lower priority:
+
+- **Priority 1** - `'start'` tasks from cron (highest)
+- **Priority 2** - First generation (email list page 1, fresh downloads)
+- **Priority 3** - Second generation (page 2, or downloads from page 1)
+- **Priority 4** - Third generation
+- **Priority 5+** - Deeper generations
+- **Priority 10** - Maximum (deep backfill tasks, capped)
+
+**Why this matters:**
+
+Imagine your initial Gmail sync is downloading 10,000 old emails:
+- **Without priorities**: New emails that arrive won't be fetched until all 10,000 old emails are processed (could take hours)
+- **With priorities**:
+  1. Every minute, a fresh `'start'` task (priority 1) jumps to the front
+  2. It discovers 5 new emails and creates download tasks for them (priority 2)
+  3. Those 5 new downloads jump ahead of the 9,995 remaining old downloads (priority 5)
+  4. New emails are downloaded within ~1-2 minutes
+
+**Gradual Priority Degradation:**
+
+Each generation of tasks gets priority = parent priority + 1 (capped at 10):
+- `start` (priority 1) spawns tasks → priority 2
+- Those tasks spawn more → priority 3
+- Those tasks spawn more → priority 4
+- And so on until priority 10 (minimum)
+
+This means fresh syncs maintain their advantage for several generations, allowing them to work their way through the queue even as they spawn multiple levels of tasks.
+
+**Your integration's responsibility:**
+
+When handling the `'start'` task, your integration should:
+1. Start from the most recent content (e.g., most recent emails, newest files)
+2. Use the `contentExists` callback to skip content that's already downloaded
+3. Stop early when you hit content that already exists (see "Early Stop Optimization" below)
+
+## Early Stop Optimization
+
+To prevent subsequent syncs from paginating through thousands of old items, implement an early-stop mechanism:
+
+```typescript
+// Track consecutive pages with no new content
+const MAX_EMPTY_PAGES = 3;
+if (consecutiveEmptyPages >= MAX_EMPTY_PAGES) {
+  // Stop - we've gone deep enough
+  return new GmailTaskResult({ output: [], tasks: [] });
+}
+
+// Check what's new
+const existingIds = await this.contentExists(messageIds);
+const newMessages = messages.filter(m => !existingIds.has(m.id));
+
+// Update counter
+const nextEmptyPageCount = newMessages.length > 0 ? 0 : consecutiveEmptyPages + 1;
+```
+
+This way, subsequent syncs stop after checking 3 pages with no new content instead of paginating through the entire history.
+
 ## What Gets Called When?
 
 Here's the lifecycle of your integration:
@@ -582,7 +655,8 @@ Here's the lifecycle of your integration:
 
 ## Checklist for New Integrations
 
-- [ ] Define task types for your integration
+- [ ] Define task types for your integration (must include `'start'` as first type)
+- [ ] Handle the `'start'` task in `runTask()` method
 - [ ] Create credential class
 - [ ] Implement `initialize()` for authentication
 - [ ] Implement `validateAuthentication()`

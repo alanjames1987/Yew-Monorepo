@@ -20,6 +20,16 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     }),
     BullModule.registerQueue({
       name: 'task-runner',
+      defaultJobOptions: {
+        // Priority levels (gradual degradation):
+        // 1 = 'start' tasks from cron (highest)
+        // 2 = First generation (email list page 1, downloads from fresh sync)
+        // 3 = Second generation (page 2, or downloads from page 1)
+        // 4 = Third generation
+        // 5+ = Deeper generations
+        // 10 = Maximum (lowest priority, deep backfill tasks)
+        priority: 10,
+      },
     }),
     IntegrationLoaderModule,
     UserIntegrationModule,

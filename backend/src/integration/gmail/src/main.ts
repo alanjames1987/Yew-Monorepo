@@ -10,15 +10,17 @@ import {
   BaseTaskResult,
 } from '../../_base/main';
 
-export type GmailTaskType = 'getEmailList' | 'downloadEmail';
+export type GmailTaskType = 'start' | 'getEmailList' | 'downloadEmail';
 
 export class GmailTaskPayload {
   emailId?: string | null;
   pageToken?: string | null;
+  consecutiveEmptyPages?: number; // Track how many consecutive pages had no new emails
 
   constructor(config: GmailTaskPayload) {
     this.emailId = config.emailId;
     this.pageToken = config.pageToken;
+    this.consecutiveEmptyPages = config.consecutiveEmptyPages || 0;
   }
 }
 
@@ -138,7 +140,13 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   public async runTask(task: GmailTask): Promise<GmailTaskResult> {
-    if (task.type === 'getEmailList') {
+    if (task.type === 'start') {
+      // "start" task initiates a fresh sync from the most recent emails
+      // Delegate to getEmailList with no pageToken
+      return await this.handleGetEmailList(
+        new GmailTask('getEmailList', new GmailTaskPayload({ pageToken: null })),
+      );
+    } else if (task.type === 'getEmailList') {
       return await this.handleGetEmailList(task);
     } else if (task.type === 'downloadEmail') {
       return await this.handleDownloadEmail(task);
@@ -152,7 +160,17 @@ export class GmailIntegration extends BaseIntegration {
   ): Promise<GmailTaskResult> {
     const output: GmailTaskOutput[] = [];
     const tasks: GmailTask[] = [];
-    const { pageToken } = task.payload;
+    const { pageToken, consecutiveEmptyPages = 0 } = task.payload;
+
+    // Stop early if we've seen 3 consecutive pages with no new emails
+    // This prevents paginating through thousands of old emails on subsequent syncs
+    const MAX_EMPTY_PAGES = 3;
+    if (consecutiveEmptyPages >= MAX_EMPTY_PAGES) {
+      console.log(
+        `Stopping pagination after ${MAX_EMPTY_PAGES} consecutive pages with no new emails`,
+      );
+      return new GmailTaskResult({ output, tasks });
+    }
 
     const query: any = {
       userId: 'me',
@@ -192,6 +210,11 @@ export class GmailIntegration extends BaseIntegration {
         );
       }
 
+      // Determine if this page had new emails
+      const hasNewEmails = newMessages.length > 0;
+      const nextEmptyPageCount = hasNewEmails ? 0 : consecutiveEmptyPages + 1;
+
+      // Continue to next page if available
       if (response.data.nextPageToken) {
         tasks.push(
           new GmailTask(
@@ -199,6 +222,7 @@ export class GmailIntegration extends BaseIntegration {
             new GmailTaskPayload({
               emailId: null,
               pageToken: response.data.nextPageToken,
+              consecutiveEmptyPages: nextEmptyPageCount,
             }),
           ),
         );

@@ -9,7 +9,7 @@ import {
   BaseTaskResult,
 } from '../../_base/main';
 
-export type HelloWorldTaskType = 'helloworld' | 'goodbye';
+export type HelloWorldTaskType = 'start' | 'helloworld' | 'goodbye';
 
 export class HelloWorldTaskPayload {
   sentence: string;
@@ -95,7 +95,29 @@ export class HelloWorldIntegration extends BaseIntegration {
     const tasks: HelloWorldTask[] = [];
 
     // Determine what type of task to run
-    if (task.type === 'helloworld') {
+    if (task.type === 'start') {
+      // "start" task initiates the hello world flow
+      // Delegate to helloworld task
+      const message = helloWorld();
+
+      output.push(
+        new HelloWorldTaskOutput({
+          code: 200,
+          id: `hello-${Date.now()}`,
+          timestamp: new Date(),
+          content: {
+            message,
+            type: 'greeting',
+          },
+        }),
+      );
+
+      tasks.push(
+        new HelloWorldTask('goodbye', {
+          sentence: message,
+        }),
+      );
+    } else if (task.type === 'helloworld') {
       const message = helloWorld();
 
       output.push(

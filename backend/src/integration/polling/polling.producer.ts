@@ -61,8 +61,10 @@ export class PollingProducer {
         syncState: integration.syncState,
         pollIntervalMinutes: integration.pollIntervalMinutes,
         task: initialTask,
+        currentPriority: 1, // Track priority for gradual degradation
       },
       {
+        priority: 1, // HIGHEST PRIORITY - fresh sync tasks go first
         attempts: 3,
         backoff: {
           type: 'exponential',
@@ -96,13 +98,22 @@ export class PollingProducer {
     );
 
     for (const task of tasks) {
+      // Gradual priority degradation:
+      // Each generation of tasks gets slightly lower priority
+      // Priority 1 (start) -> 2 -> 3 -> 4 -> 5 -> ... -> 10 (max)
+      // This allows fresh syncs to maintain advantage for several generations
+      const currentPriority = jobData.currentPriority || 5;
+      const nextPriority = Math.min(currentPriority + 1, 10); // Cap at 10
+
       await this.queue.add(
         'run-integration-task',
         {
           ...jobData,
           task,
+          currentPriority: nextPriority,
         },
         {
+          priority: nextPriority,
           attempts: 3,
           backoff: {
             type: 'exponential',
@@ -116,15 +127,11 @@ export class PollingProducer {
   }
 
   private getInitialTask(integrationDomain: string): BaseTask {
-    // Each integration type has a different starting task
-    switch (integrationDomain) {
-      case 'gmail':
-        return { type: 'getEmailList', payload: { pageToken: null } };
-      case 'hello-world':
-        return { type: 'helloworld', payload: { sentence: '' } };
-      // Add more integration types here
-      default:
-        throw new UnknownIntegrationDomainError(integrationDomain);
-    }
+    // All integrations use a standard "start" task type
+    // The integration itself decides what "start" means
+    return {
+      type: 'start',
+      payload: {},
+    };
   }
 }

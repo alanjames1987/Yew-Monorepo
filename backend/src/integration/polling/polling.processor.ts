@@ -118,13 +118,10 @@ export class PollingProcessor {
         await this.producer.enqueueFollowUpTasks(job.data, result.tasks);
       }
 
-      // If no more tasks in queue for this integration, mark sync complete
-      // Note: This is simplified - in production you'd want to track this more carefully
-      if (!result.tasks || result.tasks.length === 0) {
-        await this.service.markSyncComplete(
-          userIntegrationId,
-          pollIntervalMinutes,
-        );
+      // Update lastSyncAt to track when we last processed content
+      // But do NOT update nextSyncAt - that's controlled by the scheduler
+      if (result.output.length > 0) {
+        await this.service.updateLastSyncAt(userIntegrationId);
       }
 
       return {
