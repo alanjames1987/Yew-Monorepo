@@ -96,8 +96,13 @@ export class GmailIntegration extends BaseIntegration {
   private oAuth2Client: any;
   private gmailClient: gmail_v1.Gmail;
 
-  constructor(credentials: GmailAuthCredentials) {
-    super(credentials);
+  constructor(
+    credentials: GmailAuthCredentials,
+    contentExists?: any,
+    credentialService?: any,
+    userIntegrationId?: string,
+  ) {
+    super(credentials, contentExists, credentialService, userIntegrationId);
 
     this.oAuth2Client = new google.auth.OAuth2(
       this.getCredential('clientId') as string,
@@ -139,6 +144,62 @@ export class GmailIntegration extends BaseIntegration {
     }
   }
 
+  /**
+   * Refresh OAuth credentials using the credential service
+   * This uses distributed locking to prevent race conditions
+   */
+  private async refreshCredentials(): Promise<void> {
+    if (!this.credentialService || !this.userIntegrationId) {
+      throw new Error(
+        'Cannot refresh credentials: credentialService or userIntegrationId not provided',
+      );
+    }
+
+    const newCredentials = await this.credentialService.getOAuthCredentials(
+      this.userIntegrationId,
+      async (currentCreds: any) => {
+        // This callback only executes if we acquired the lock
+        // Perform actual OAuth refresh with Google
+        const oauth2Client = new google.auth.OAuth2(
+          currentCreds.clientId,
+          currentCreds.clientSecret,
+        );
+
+        oauth2Client.setCredentials({
+          refresh_token: currentCreds.refreshToken,
+        });
+
+        const { credentials } = await oauth2Client.refreshAccessToken();
+
+        return {
+          clientId: currentCreds.clientId,
+          clientSecret: currentCreds.clientSecret,
+          accessToken: credentials.access_token,
+          refreshToken: credentials.refresh_token || currentCreds.refreshToken,
+        };
+      },
+    );
+
+    // Update our local credentials and OAuth client with fresh tokens
+    this.credentials = newCredentials;
+    this.oAuth2Client.setCredentials({
+      access_token: newCredentials.accessToken,
+      refresh_token: newCredentials.refreshToken,
+    });
+  }
+
+  /**
+   * Check if error is a 401 authentication error
+   */
+  private isAuthError(error: any): boolean {
+    return (
+      error.code === 401 ||
+      error.response?.status === 401 ||
+      error.message?.includes('invalid_grant') ||
+      error.message?.includes('Invalid Credentials')
+    );
+  }
+
   public async runTask(task: GmailTask): Promise<GmailTaskResult> {
     if (task.type === 'start') {
       // "start" task initiates a fresh sync from the most recent emails
@@ -157,6 +218,7 @@ export class GmailIntegration extends BaseIntegration {
 
   private async handleGetEmailList(
     task: GmailTask,
+    retryCount: number = 0,
   ): Promise<GmailTaskResult> {
     const output: GmailTaskOutput[] = [];
     const tasks: GmailTask[] = [];
@@ -228,6 +290,13 @@ export class GmailIntegration extends BaseIntegration {
         );
       }
     } catch (error) {
+      // If it's a 401 error and we haven't retried yet, refresh credentials and retry
+      if (this.isAuthError(error) && retryCount === 0) {
+        console.log('Auth error detected, refreshing credentials and retrying');
+        await this.refreshCredentials();
+        return await this.handleGetEmailList(task, retryCount + 1);
+      }
+
       console.error('Error fetching email list:', error);
     }
 
@@ -236,6 +305,7 @@ export class GmailIntegration extends BaseIntegration {
 
   private async handleDownloadEmail(
     task: GmailTask,
+    retryCount: number = 0,
   ): Promise<GmailTaskResult> {
     const output: GmailTaskOutput[] = [];
     const tasks: GmailTask[] = [];
@@ -278,6 +348,15 @@ export class GmailIntegration extends BaseIntegration {
         }),
       );
     } catch (error) {
+      // If it's a 401 error and we haven't retried yet, refresh credentials and retry
+      if (this.isAuthError(error) && retryCount === 0) {
+        console.log(
+          `Auth error detected while downloading email ${emailId}, refreshing credentials and retrying`,
+        );
+        await this.refreshCredentials();
+        return await this.handleDownloadEmail(task, retryCount + 1);
+      }
+
       console.error(`Error downloading email ${emailId}:`, error);
       output.push(
         new GmailTaskOutput({
