@@ -64,13 +64,19 @@ export abstract class BaseAuthCredentials {
 export abstract class BaseIntegration {
   protected credentials: any;
   protected contentExists: ContentExistenceChecker;
+  protected credentialService?: any; // CredentialService from common/credential
+  protected userIntegrationId?: string;
 
   constructor(
     credentials: any,
     contentExists?: ContentExistenceChecker,
+    credentialService?: any,
+    userIntegrationId?: string,
   ) {
     this.credentials = credentials;
     this.contentExists = contentExists || (async () => new Set());
+    this.credentialService = credentialService;
+    this.userIntegrationId = userIntegrationId;
   }
 
   /** Validate the provided credentials */

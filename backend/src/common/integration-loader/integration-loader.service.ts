@@ -395,6 +395,8 @@ export class IntegrationLoaderService implements OnModuleInit {
     name: string,
     credentials: any,
     contentExists?: any,
+    credentialService?: any,
+    userIntegrationId?: string,
   ): any | undefined {
     const context = {
       module: IntegrationLoaderService.name,
@@ -411,7 +413,12 @@ export class IntegrationLoaderService implements OnModuleInit {
     }
 
     try {
-      const instance = new integration.Integration(credentials, contentExists);
+      const instance = new integration.Integration(
+        credentials,
+        contentExists,
+        credentialService,
+        userIntegrationId,
+      );
       return instance;
     } catch (error) {
       this.logger.errorWithContext(

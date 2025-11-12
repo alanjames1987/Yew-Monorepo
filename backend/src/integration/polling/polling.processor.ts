@@ -81,6 +81,7 @@ export class PollingProcessor {
         integrationDomain,
         credentials,
         contentExists,
+        userIntegrationId,
       );
 
       // Initialize if needed

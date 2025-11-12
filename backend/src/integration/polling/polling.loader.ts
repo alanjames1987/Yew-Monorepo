@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import { CredentialService } from '../../common/credential/credential.service';
 
 import { BaseIntegration } from '../_base/main';
 import { pollingLogs } from './polling.log';
@@ -14,12 +15,14 @@ export class PollingLoader {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly integrationLoader: IntegrationLoaderService,
+    private readonly credentialService: CredentialService,
   ) {}
 
   loadIntegrationInstance(
     domain: string,
     credentials: any,
     contentExists?: any,
+    userIntegrationId?: string,
   ): BaseIntegration {
     const context = {
       module: 'PollingLoader',
@@ -32,6 +35,8 @@ export class PollingLoader {
       domain,
       credentials,
       contentExists,
+      this.credentialService,
+      userIntegrationId,
     );
 
     if (!instance) {
