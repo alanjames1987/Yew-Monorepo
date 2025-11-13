@@ -322,6 +322,7 @@ export class GmailIntegration extends BaseIntegration {
       const from = this.extractFrom(response.data);
       const to = this.extractTo(response.data);
       const cc = this.extractCc(response.data);
+      const body = this.extractBody(response.data);
       const attachments = this.extractAttachments(response.data);
       const labelIds = response.data.labelIds || [];
       const threadId = response.data.threadId || '';
@@ -339,7 +340,7 @@ export class GmailIntegration extends BaseIntegration {
             from,
             to,
             cc,
-            body: response.data.snippet || '',
+            body: body || '',
             threadId,
             labelIds,
             hasAttachments: attachments.length > 0,
@@ -407,6 +408,78 @@ export class GmailIntegration extends BaseIntegration {
     const headers = messageData.payload?.headers || [];
     const ccHeader = headers.find((h: any) => h.name.toLowerCase() === 'cc');
     return ccHeader?.value || '';
+  }
+
+  /**
+   * Extract the email body from the message payload
+   * Handles both simple messages and complex multipart MIME structures
+   * Prefers HTML content over plain text when available
+   */
+  private extractBody(messageData: any): string {
+    if (!messageData.payload) {
+      return '';
+    }
+
+    const payload = messageData.payload;
+    let htmlBody = '';
+    let plainTextBody = '';
+
+    // Helper to decode base64url encoded data
+    const decodeBase64 = (data: string): string => {
+      if (!data) {
+        return '';
+      }
+      try {
+        // Gmail uses base64url encoding (- and _ instead of + and /)
+        const base64 = data.replace(/-/g, '+').replace(/_/g, '/');
+        return Buffer.from(base64, 'base64').toString('utf-8');
+      } catch (error) {
+        console.error('Error decoding base64 body:', error);
+        return '';
+      }
+    };
+
+    // Recursively search for body content in MIME parts
+    const findBodyParts = (part: any) => {
+      const mimeType = part.mimeType?.toLowerCase() || '';
+
+      // Check if this part has body data
+      if (part.body?.data) {
+        if (mimeType === 'text/html') {
+          htmlBody = decodeBase64(part.body.data);
+        } else if (mimeType === 'text/plain') {
+          plainTextBody = decodeBase64(part.body.data);
+        }
+      }
+
+      // Recursively search nested parts
+      if (part.parts) {
+        part.parts.forEach((subPart: any) => {
+          return findBodyParts(subPart);
+        });
+      }
+    };
+
+    // Handle simple message (body directly on payload)
+    if (payload.body?.data) {
+      const mimeType = payload.mimeType?.toLowerCase() || '';
+      if (mimeType === 'text/html') {
+        htmlBody = decodeBase64(payload.body.data);
+      } else if (mimeType === 'text/plain') {
+        plainTextBody = decodeBase64(payload.body.data);
+      }
+    }
+
+    // Handle multipart message (body in parts array)
+    if (payload.parts) {
+      payload.parts.forEach((part: any) => {
+        return findBodyParts(part);
+      });
+    }
+
+    // Prefer HTML body over plain text (HTML usually has richer content)
+    // Return plain text as fallback
+    return htmlBody || plainTextBody || '';
   }
 
   private extractAttachments(messageData: any): any[] {
