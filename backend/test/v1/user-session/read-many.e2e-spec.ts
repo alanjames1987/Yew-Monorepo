@@ -57,9 +57,9 @@ describe('UserSessionController (e2e)', () => {
 
     beforeEach(async () => {
       // create a user
-      user = await REPOSITORIES.user.create(mockData.user);
-
-      await request(app.getHttpServer()).get(`/v1/user/${user._id}`);
+      user = await REPOSITORIES.user.save(
+        REPOSITORIES.user.create(mockData.user),
+      );
 
       // create a session
       const sess = await request(app.getHttpServer())
@@ -69,7 +69,7 @@ describe('UserSessionController (e2e)', () => {
           password: mockData.user.password,
         });
 
-      cookie = sess.headers['set-cookie'];
+      cookie = sess.headers['set-cookie'][0];
 
       session = sess.body.result;
     });
@@ -101,33 +101,44 @@ describe('UserSessionController (e2e)', () => {
 
       // record 0
 
-      expect(response.body.results[0].userId).toBe(user._id.toString());
+      expect(response.body.results[0].userId).toBe(user.id.toString());
 
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
     });
 
-    it('(success) filter by inUserIds', async () => {
+    it('(success) only return sessions from the current user', async () => {
       // create additional users
-      const user2 = await REPOSITORIES.user.create(mockData.user2);
-      const user3 = await REPOSITORIES.user.create(mockData.user3);
+      const user2 = await REPOSITORIES.user.save(
+        REPOSITORIES.user.create(mockData.user2),
+      );
+
+      const user3 = await REPOSITORIES.user.save(
+        REPOSITORIES.user.create(mockData.user3),
+      );
 
       // create a session for the additional users
-      await REPOSITORIES.session.create({
-        userId: user2._id,
-      });
 
-      await REPOSITORIES.session.create({
-        userId: user3._id,
-      });
+      await REPOSITORIES.userSession.save(
+        REPOSITORIES.userSession.create({
+          userId: user2.id,
+          sessionId: '2',
+          expiresAt: new Date(),
+        }),
+      );
+
+      await REPOSITORIES.userSession.save(
+        REPOSITORIES.userSession.create({
+          userId: user3.id,
+          sessionId: '3',
+          expiresAt: new Date(),
+        }),
+      );
 
       // use the first user to get all sessions
       const response = await request(app.getHttpServer())
         .get('/v1/user-session')
         .set('Cookie', cookie)
-        .query({
-          'inUserIds[]': user2._id.toString(),
-        })
         .expect(200);
 
       expect(response.body.requestId).toBeDefined();
@@ -140,70 +151,16 @@ describe('UserSessionController (e2e)', () => {
       expect(response.body.query).toEqual({
         skip: 0,
         limit: 10,
-        inUserIds: [user2._id.toString()],
       });
 
       expect(response.body.total).toBe(1);
 
       // record 0
 
-      expect(response.body.results[0].userId).toBe(user2._id.toString());
+      expect(response.body.results[0].userId).toBe(user.id.toString());
 
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
-    });
-
-    it('(success) filter by ninUserIds', async () => {
-      // create additional users
-      const user2 = await REPOSITORIES.user.create(mockData.user2);
-      const user3 = await REPOSITORIES.user.create(mockData.user3);
-
-      // create a session for the additional users
-      await REPOSITORIES.session.create({
-        userId: user2._id,
-      });
-
-      await REPOSITORIES.session.create({
-        userId: user3._id,
-      });
-
-      // use the first user to get all sessions
-      const response = await request(app.getHttpServer())
-        .get('/v1/user-session')
-        .set('Cookie', cookie)
-        .query({
-          'ninUserIds[]': user2._id.toString(),
-        })
-        .expect(200);
-
-      expect(response.body.requestId).toBeDefined();
-      expect(response.body.timestamp).toBeDefined();
-
-      // api unique values
-
-      expect(response.body.operation).toBe('userSession.readMany');
-
-      expect(response.body.query).toEqual({
-        skip: 0,
-        limit: 10,
-        ninUserIds: [user2._id.toString()],
-      });
-
-      expect(response.body.total).toBe(2);
-
-      // record 0
-
-      expect(response.body.results[0].userId).toBe(user._id.toString());
-
-      expect(response.body.results[0].createdAt).toBeDefined();
-      expect(response.body.results[0].updatedAt).toBeDefined();
-
-      // record 1
-
-      expect(response.body.results[1].userId).toBe(user3._id.toString());
-
-      expect(response.body.results[1].createdAt).toBeDefined();
-      expect(response.body.results[1].updatedAt).toBeDefined();
     });
   });
 });
