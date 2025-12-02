@@ -8,32 +8,30 @@ import { default as request } from 'supertest';
 // it should mimic the real app module
 import { App } from '../../util/app.module';
 
-describe.skip('SessionController (POST)', () => {
+describe('SessionController (POST)', () => {
   let app: INestApplication;
-  let MODELS: any = {};
+  let REPOSITORIES: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    MODELS = options.MODELS;
+    REPOSITORIES = options.REPOSITORIES;
 
     // clean up from any previous tests
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
     await App.close();
   });
 
-  describe('POST /v1/session', () => {
+  describe('POST /v1/user-session', () => {
     // TODO: move this to a central place
     const mockData = {
       user: {
@@ -50,19 +48,20 @@ describe.skip('SessionController (POST)', () => {
 
     afterEach(async () => {
       // clean up between tests
-      await MODELS.user.deleteMany({});
-      await MODELS.session.deleteMany({});
+      await App.clearDatabase();
     });
 
     it('(success)', async () => {
       // create a user
-      const user = await MODELS.user.create(mockData.user);
+      const user = await REPOSITORIES.user.save(
+        REPOSITORIES.user.create(mockData.user),
+      );
 
       // create a second user to test the correct user is logged in
-      await MODELS.user.create(mockData.user2);
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user2));
 
       const response = await request(app.getHttpServer())
-        .post('/v1/session')
+        .post('/v1/user-session')
         .send({
           email: mockData.user.email,
           password: mockData.user.password,
@@ -74,9 +73,9 @@ describe.skip('SessionController (POST)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('createOne.session');
+      expect(response.body.operation).toBe('userSession.createOne');
 
-      expect(response.body.result.userId).toBe(user._id.toString());
+      expect(response.body.result.userId).toBe(user.id.toString());
 
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();

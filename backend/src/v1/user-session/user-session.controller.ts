@@ -80,6 +80,7 @@ export class UserSessionController {
         result: session,
       });
     } catch (error) {
+      console.log(error);
       if (error instanceof InvalidCredentialsError) {
         throw new UnauthorizedException(error.message);
       }
