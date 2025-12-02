@@ -130,17 +130,19 @@ export class UserService {
 
     applyBaseReadManyFilters(queryBuilder, values);
 
-    if (values?.email) {
-      queryBuilder.andWhere('user.email = :email', {
-        email: values.email,
-      });
-    }
+    // TODO: fully remove this functionality
+    // user management is v2
+    // if (values?.email) {
+    //   queryBuilder.andWhere('user.email = :email', {
+    //     email: values.email,
+    //   });
+    // }
 
-    if (values?.name) {
-      queryBuilder.andWhere('user.name LIKE :name', {
-        name: `%${values.name}%`,
-      });
-    }
+    // if (values?.name) {
+    //   queryBuilder.andWhere('user.name LIKE :name', {
+    //     name: `%${values.name}%`,
+    //   });
+    // }
 
     const total = await queryBuilder.getCount();
 

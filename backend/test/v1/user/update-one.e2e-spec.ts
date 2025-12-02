@@ -46,18 +46,35 @@ describe('UserController (e2e)', () => {
       },
     };
 
+    let user;
+    let cookie;
+
+    beforeEach(async () => {
+      // create a user
+      user = await REPOSITORIES.user.save(
+        REPOSITORIES.user.create(mockData.user),
+      );
+
+      // create a session
+      const sess = await request(app.getHttpServer())
+        .post('/v1/user-session')
+        .send({
+          email: mockData.user.email,
+          password: mockData.user.password,
+        });
+
+      cookie = sess.headers['set-cookie'][0];
+    });
+
     afterEach(async () => {
       // clean up between tests
       await App.clearDatabase();
     });
 
     it('(success) valid values', async () => {
-      // create a user
-      const userEntity = REPOSITORIES.user.create(mockData.user);
-      const user = await REPOSITORIES.user.save(userEntity);
-
       const response = await request(app.getHttpServer())
         .patch(`/v1/user/${user.id}`)
+        .set('Cookie', cookie)
         .send({
           name: mockData.userUpdate.name,
           email: mockData.userUpdate.email,

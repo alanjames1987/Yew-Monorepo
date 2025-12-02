@@ -1,7 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 
-import { Types } from 'mongoose';
-
 import { default as request } from 'supertest';
 
 // app module
@@ -33,7 +31,7 @@ describe('UserSessionController (e2e)', () => {
     await App.close();
   });
 
-  describe('DELETE /v1/user/:id', () => {
+  describe('DELETE /v1/user-session/:id', () => {
     // TODO: move this to a central place
     const mockData = {
       user: {
@@ -82,18 +80,13 @@ describe('UserSessionController (e2e)', () => {
       // supertest interprets an empty body as an empty object
       expect(response.body).toStrictEqual({});
 
-      // check that the record was deleted
-      // const recordAfterDelete = await REPOSITORIES.session.findOneDeleted(
-      //   Types.ObjectId.createFromHexString(session.sessionId),
-      // );
+      // check that the record was deleted (hard delete, not soft delete)
+      const recordAfterDelete = await REPOSITORIES.userSession.findOne({
+        where: { sessionId: session.sessionId },
+      });
 
-      // expect(recordAfterDelete.userId.toString()).toBe(user.id.toString());
-
-      // expect(recordAfterDelete.createdAt).toBeDefined();
-      // expect(recordAfterDelete.updatedAt).toBeDefined();
-
-      // expect(recordAfterDelete.deleted).toBe(true);
-      // expect(recordAfterDelete.deletedAt).toBeDefined();
+      // Record should not exist after hard delete
+      expect(recordAfterDelete).toBeNull();
     });
   });
 });
