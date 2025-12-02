@@ -10,21 +10,21 @@ import { App } from '../../util/app.module';
 
 describe.skip('UserController (e2e)', () => {
   let app: INestApplication;
-  let MODELS: any = {};
+  let REPOSITORIES: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    MODELS = options.MODELS;
+    REPOSITORIES = options.REPOSITORIES;
 
     // clean up from any previous tests
-    await MODELS.user.deleteMany({});
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await MODELS.user.deleteMany({});
+    await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
@@ -48,13 +48,13 @@ describe.skip('UserController (e2e)', () => {
 
     afterEach(async () => {
       // clean up between tests
-      await MODELS.user.deleteMany({});
+      await App.clearDatabase();
     });
 
     it('(success) no filters', async () => {
       // create some users
-      await MODELS.user.create(mockData.user);
-      await MODELS.user.create(mockData.user2);
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user));
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user2));
 
       const response = await request(app.getHttpServer())
         .get('/v1/user')
@@ -65,7 +65,7 @@ describe.skip('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('readMany.user');
+      expect(response.body.operation).toBe('user.readMany');
 
       expect(response.body.query).toEqual({
         skip: 0,
@@ -97,8 +97,8 @@ describe.skip('UserController (e2e)', () => {
 
     it('(success) filter by inEmails', async () => {
       // create some users
-      await MODELS.user.create(mockData.user);
-      await MODELS.user.create(mockData.user2);
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user));
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user2));
 
       const response = await request(app.getHttpServer())
         .get('/v1/user')
@@ -112,7 +112,7 @@ describe.skip('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('readMany.user');
+      expect(response.body.operation).toBe('user.readMany');
 
       expect(response.body.query).toEqual({
         skip: 0,
@@ -135,8 +135,8 @@ describe.skip('UserController (e2e)', () => {
 
     it('(success) filter by ninEmails', async () => {
       // create some users
-      await MODELS.user.create(mockData.user);
-      await MODELS.user.create(mockData.user2);
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user));
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user2));
 
       const response = await request(app.getHttpServer())
         .get('/v1/user')
@@ -150,7 +150,7 @@ describe.skip('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('readMany.user');
+      expect(response.body.operation).toBe('user.readMany');
 
       expect(response.body.query).toEqual({
         skip: 0,

@@ -10,21 +10,21 @@ import { App } from '../../util/app.module';
 
 describe.skip('UserController (e2e)', () => {
   let app: INestApplication;
-  let MODELS: any = {};
+  let REPOSITORIES: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    MODELS = options.MODELS;
+    REPOSITORIES = options.REPOSITORIES;
 
     // clean up from any previous tests
-    await MODELS.user.deleteMany({});
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await MODELS.user.deleteMany({});
+    await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
@@ -48,15 +48,16 @@ describe.skip('UserController (e2e)', () => {
 
     afterEach(async () => {
       // clean up between tests
-      await MODELS.user.deleteMany({});
+      await App.clearDatabase();
     });
 
     it('(success) valid values', async () => {
       // create a user
-      const user = await MODELS.user.create(mockData.user);
+      const userEntity = REPOSITORIES.user.create(mockData.user);
+      const user = await REPOSITORIES.user.save(userEntity);
 
       const response = await request(app.getHttpServer())
-        .patch(`/v1/user/${user._id}`)
+        .patch(`/v1/user/${user.id}`)
         .send({
           name: mockData.userUpdate.name,
           email: mockData.userUpdate.email,
@@ -71,7 +72,7 @@ describe.skip('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('updateOne.user');
+      expect(response.body.operation).toBe('user.updateOne');
 
       expect(response.body.result.name).toBe(mockData.userUpdate.name);
       expect(response.body.result.email).toBe(mockData.user.email);

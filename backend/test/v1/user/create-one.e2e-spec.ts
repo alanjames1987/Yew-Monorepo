@@ -8,23 +8,23 @@ import { default as request } from 'supertest';
 // it should mimic the real app module
 import { App } from '../../util/app.module';
 
-describe.skip('UserController (e2e)', () => {
+describe('UserController (e2e)', () => {
   let app: INestApplication;
-  let MODELS: any = {};
+  let REPOSITORIES: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    MODELS = options.MODELS;
+    REPOSITORIES = options.REPOSITORIES;
 
     // clean up from any previous tests
-    await MODELS.user.deleteMany({});
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await MODELS.user.deleteMany({});
+    await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
@@ -48,7 +48,7 @@ describe.skip('UserController (e2e)', () => {
 
     afterEach(async () => {
       // clean up between tests
-      await MODELS.user.deleteMany({});
+      await App.clearDatabase();
     });
 
     it('(success) valid values', async () => {
@@ -66,7 +66,7 @@ describe.skip('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('createOne.user');
+      expect(response.body.operation).toBe('user.createOne');
 
       expect(response.body.result.name).toBe(mockData.user.name);
       expect(response.body.result.email).toBe(mockData.user.email);
@@ -111,7 +111,8 @@ describe.skip('UserController (e2e)', () => {
 
     it('(error) email already exists', async () => {
       // create a duplicate user to test unique indexes
-      await MODELS.user.create(mockData.userDuplicate);
+      const user = REPOSITORIES.user.create(mockData.userDuplicate);
+      await REPOSITORIES.user.save(user);
 
       const response = await request(app.getHttpServer())
         .post('/v1/user')
@@ -124,9 +125,9 @@ describe.skip('UserController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.status).toBe(400); // TODO: change this to 409
-
-      expect(response.body.name).toBe(BadRequestException.name);
+      expect(response.body.message).toStrictEqual(
+        "User with email 'duplicate@test.com' already exists",
+      );
     });
   });
 });

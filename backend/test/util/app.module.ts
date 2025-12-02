@@ -2,6 +2,10 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
+import { uuidv7 } from 'uuidv7';
+
+import { Response, NextFunction } from 'express';
+
 // this app module should be used in every test
 // this module sets up the app correctly for testing
 // we don't want to replicate this app module code in every test
@@ -14,23 +18,8 @@ import {
   VersioningType,
 } from '@nestjs/common';
 
-import { getModelToken } from '@nestjs/mongoose';
-
-// mongoose
-
-import * as mongoose from 'mongoose';
-import { Model } from 'mongoose';
-
-let autoIndex = false;
-
-if (
-  process.env.MONGOOSE_AUTO_INDEX &&
-  process.env.MONGOOSE_AUTO_INDEX === 'TRUE'
-) {
-  autoIndex = true;
-}
-
-mongoose.set('autoIndex', autoIndex);
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
 
 // session
 
@@ -38,39 +27,39 @@ import { default as expressSession } from 'express-session';
 
 // app module
 
-import { AppModule, mongoClose } from '../../src/app.module';
+import { BaseRequest } from '../../src/common/dto/requests';
 
-// configure mongoose error filters
+import { ResponseInterceptor } from '../../src/common/dto/responses';
 
-import { MongooseValidationErrorFilter } from '../../src/database/mongoose-error';
-import { MongooseCastErrorFilter } from '../../src/database/mongoose-error';
-import { MongoErrorFilter } from '../../src/database/mongoose-error';
+import { AppModule } from '../../src/app.module';
 
-// schemas
+// entities
 
-// import { AgentEntity } from '../../src/v1/agent/entities/agent.entity';
-// import { ConversationEntity } from '../../src/v1/conversation/entities/conversation.entity';
-// import { ConversationMessageEntity } from '../../src/v1/conversation-message/entities/conversation-message.entity';
-import { SessionEntity } from '../../src/v1/session/entities/session.entity';
-import { UserEntity } from '../../src/v1/user/entities/user.entity-mongo';
-// import { UserIntegrationGmailEntity } from '../../src/v1/user-integration-gmail/entities/user-integration-gmail.entity';
-// import { UserIntegrationGoogleCalendarEntity } from '../../src/v1/user-integration-google-calendar/entities/user-integration-google-calendar.entity';
-// import { UserIntegrationRsyncEntity } from '../../src/v1/user-integration-rsync/entities/user-integration-rsync.entity';
-// import { UserIntegrationSFTPEntity } from '../../src/v1/user-integration-sftp/entities/user-integration-sftp.entity';
-// import { UserWorkspaceEntity } from '../../src/v1/user-workspace/entities/user-workspace.entity';
-import { WorkspaceEntity } from '../../src/v1/workspace/entities/workspace.entity';
+import { UserSessionEntity } from '../../src/v1/user-session/entities/user-session.entity';
+import { UserEntity } from '../../src/v1/user/entities/user.entity';
+
+// integration polling
+
+import { PollingModule } from '../../src/integration/polling/polling.module';
 
 // variables
 
 let _app: INestApplication;
+let _dataSource: DataSource;
 
-const MODELS: any = {};
+const REPOSITORIES: any = {};
 
 export class App {
   static async init() {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      // override the PollingModule so that cron jobs don't activate during testing
+      .overrideProvider(PollingModule)
+      .useValue({
+        checkForDuePolls: jest.fn(),
+      })
+      .compile();
 
     const app = moduleFixture.createNestApplication();
 
@@ -96,80 +85,70 @@ export class App {
       }),
     );
 
-    app.useGlobalFilters(new MongooseValidationErrorFilter());
-    app.useGlobalFilters(new MongooseCastErrorFilter());
-    app.useGlobalFilters(new MongoErrorFilter());
+    // attach a requestId and start for logging each request
+    // these are used by the ResponseInterceptor to add more data
+    // using app.use because it run the earliest in the lifecycle
+    app.use((req: BaseRequest, res: Response, next: NextFunction) => {
+      req.requestId = uuidv7();
+      req.start = new Date();
+      next();
+    });
+
+    app.useGlobalInterceptors(
+      new ResponseInterceptor(), // Add response metadata
+    );
 
     await app.init();
 
-    // TODO: load all the models
-    // load app the models so we can use them in tests
-
-    // MODELS.agent = app.get<Model<AgentEntity>>(getModelToken(AgentEntity.name));
-
-    // MODELS.conversation = app.get<Model<ConversationEntity>>(
-    //   getModelToken(ConversationEntity.name),
-    // );
-
-    // MODELS.conversationMessage = app.get<Model<ConversationMessageEntity>>(
-    //   getModelToken(ConversationMessageEntity.name),
-    // );
-
-    MODELS.session = app.get<Model<SessionEntity>>(
-      getModelToken(SessionEntity.name),
+    // Load TypeORM repositories for use in tests
+    REPOSITORIES.userSession = app.get<Repository<UserSessionEntity>>(
+      getRepositoryToken(UserSessionEntity),
     );
 
-    MODELS.user = app.get<Model<UserEntity>>(getModelToken(UserEntity.name));
-
-    // MODELS.userIntegrationGmail = app.get<Model<UserIntegrationGmailEntity>>(
-    //   getModelToken(UserIntegrationGmailEntity.name),
-    // );
-    // MODELS.userIntegrationGoogleCalendar = app.get<
-    //   Model<UserIntegrationGoogleCalendarEntity>
-    // >(getModelToken(UserIntegrationGoogleCalendarEntity.name));
-
-    // MODELS.userIntegrationRsync = app.get<Model<UserIntegrationRsyncEntity>>(
-    //   getModelToken(UserIntegrationRsyncEntity.name),
-    // );
-
-    // MODELS.userIntegrationSFTP = app.get<Model<UserIntegrationSFTPEntity>>(
-    //   getModelToken(UserIntegrationSFTPEntity.name),
-    // );
-
-    // MODELS.userWorkspace = app.get<Model<UserWorkspaceEntity>>(
-    //   getModelToken(UserWorkspaceEntity.name),
-    // );
-
-    MODELS.workspace = app.get<Model<WorkspaceEntity>>(
-      getModelToken(WorkspaceEntity.name),
+    REPOSITORIES.user = app.get<Repository<UserEntity>>(
+      getRepositoryToken(UserEntity),
     );
 
-    // this is a workaround for a bug in mongodb-memory-server
-    // https://github.com/nodkz/mongodb-memory-server/issues/102
-    // https://github.com/nodkz/mongodb-memory-server/issues/102#issuecomment-464667997
-
-    // this needs to be combined with creating indexes outside of @Prop
-    await MODELS.user.ensureIndexes();
+    // Get DataSource for database operations like clearing tables
+    _dataSource = app.get(DataSource);
 
     _app = app;
 
     return {
       app: _app,
-      MODELS: MODELS,
+      REPOSITORIES: REPOSITORIES,
+      dataSource: _dataSource,
     };
   }
 
   static async close() {
-    mongoClose();
-
     if (_app) {
       try {
-        _app.close();
+        await _app.close();
       } catch (e) {
         console.log(e);
       }
     }
 
     return _app;
+  }
+
+  /**
+   * Clear all data from the database
+   * Useful for resetting state between tests
+   */
+  static async clearDatabase() {
+    if (!_dataSource) {
+      return;
+    }
+
+    const entities = _dataSource.entityMetadatas;
+
+    for (const entity of entities) {
+      const repository = _dataSource.getRepository(entity.name);
+      await repository.query(
+        `TRUNCATE TABLE "${entity.tableName}" RESTART IDENTITY CASCADE;`,
+      );
+    }
   }
 }
