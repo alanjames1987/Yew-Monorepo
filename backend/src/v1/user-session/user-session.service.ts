@@ -23,7 +23,6 @@ export interface UserSession {
   ipAddress: string | null;
   userAgent: string | null;
   expiresAt: Date;
-  lastAccessedAt: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -72,6 +71,9 @@ export class UserSessionService {
 
   /**
    * Convert UserSessionEntity to UserSession domain object
+   *
+   * @param entity - The database entity to convert
+   * @returns The domain object representation of the session
    */
   private toUserSession(entity: UserSessionEntity): UserSession {
     return {
@@ -81,7 +83,6 @@ export class UserSessionService {
       ipAddress: entity.ipAddress,
       userAgent: entity.userAgent,
       expiresAt: entity.expiresAt,
-      lastAccessedAt: entity.lastAccessedAt,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -89,10 +90,21 @@ export class UserSessionService {
 
   /**
    * Create a new session (login)
-   * Authenticates user and creates session record
+   *
+   * Authenticates the user with email and password, then creates a new session
+   * record in the database. This is the login endpoint.
+   *
+   * @param values - The session creation input containing credentials and session metadata
+   * @param values.email - The user's email address
+   * @param values.password - The user's plain text password (will be verified with Argon2)
+   * @param values.sessionId - The session ID from Redis/express-session
+   * @param values.ipAddress - The IP address of the client (optional)
+   * @param values.userAgent - The user agent string of the client (optional)
+   * @param values.expiresAt - When the session should expire
+   * @returns The created session object
+   * @throws {InvalidCredentialsError} When email or password is incorrect
    */
   async createOne(values: UserSessionCreateInput): Promise<UserSession> {
-    // Find user with password field (normally excluded)
     const user = await this.userRepository
       .createQueryBuilder('user')
       .where('user.email = :email', { email: values.email })
@@ -103,21 +115,18 @@ export class UserSessionService {
       throw new InvalidCredentialsError();
     }
 
-    // Verify password
     const isValid = await user.verifyPassword(values.password);
 
     if (!isValid) {
       throw new InvalidCredentialsError();
     }
 
-    // Create session
     const session = this.sessionRepository.create({
       sessionId: values.sessionId,
       userId: user.id,
-      ipAddress: values.ipAddress || null,
-      userAgent: values.userAgent || null,
+      ipAddress: values.ipAddress,
+      userAgent: values.userAgent,
       expiresAt: values.expiresAt,
-      lastAccessedAt: new Date(),
     });
 
     const saved = await this.sessionRepository.save(session);
@@ -125,7 +134,46 @@ export class UserSessionService {
   }
 
   /**
+   * Read one specific session for a user
+   *
+   * Retrieves a single session by sessionId, ensuring it belongs to the specified user.
+   * Used to display session details in the user's session management UI.
+   *
+   * @param values - The session lookup criteria
+   * @param values.userId - The user ID who owns the session
+   * @param values.sessionId - The session ID to retrieve
+   * @returns The session object
+   * @throws {SessionNotFoundError} When the session doesn't exist or doesn't belong to the user
+   */
+  async readOne(values: UserSessionReadOneInput): Promise<UserSession> {
+    const entity = await this.sessionRepository.findOne({
+      where: {
+        sessionId: values.sessionId,
+        userId: values.userId,
+      },
+    });
+
+    if (!entity) {
+      throw new SessionNotFoundError();
+    }
+
+    return this.toUserSession(entity);
+  }
+
+  /**
    * Read all sessions for a user with pagination
+   *
+   * Retrieves all active (non-expired) sessions for a user with support for pagination,
+   * sorting, and filtering. Only returns sessions where expiresAt is in the future.
+   * Defaults to sorting by createdAt DESC (newest first).
+   *
+   * @param values - The query parameters
+   * @param values.userId - The user ID to filter sessions by
+   * @param values.skip - Number of records to skip (for pagination)
+   * @param values.limit - Maximum number of records to return
+   * @param values.sortKey - Field name to sort by (e.g., 'createdAt', 'expiresAt')
+   * @param values.sortValue - Sort direction ('asc' or 'desc')
+   * @returns Object containing total count and array of session results
    */
   async readMany(
     values: UserSessionReadManyInput,
@@ -151,7 +199,7 @@ export class UserSessionService {
       const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
       queryBuilder.orderBy(`session.${values.sortKey}`, order);
     } else {
-      queryBuilder.orderBy('session.lastAccessedAt', 'DESC');
+      queryBuilder.orderBy('session.createdAt', 'DESC');
     }
 
     // Apply pagination
@@ -174,38 +222,20 @@ export class UserSessionService {
   }
 
   /**
-   * Read one specific session for a user
-   */
-  async readOne(values: UserSessionReadOneInput): Promise<UserSession> {
-    const entity = await this.sessionRepository.findOne({
-      where: {
-        sessionId: values.sessionId,
-        userId: values.userId,
-      },
-    });
-
-    if (!entity) {
-      throw new SessionNotFoundError();
-    }
-
-    return this.toUserSession(entity);
-  }
-
-  /**
    * Delete a specific session
+   *
+   * Removes a session from the database by sessionId. This is used for logout
+   * functionality (both current session and remote session deletion).
+   * Note: This does not verify user ownership - the controller should verify
+   * the session belongs to the user before calling this method.
+   *
+   * @param values - The deletion criteria
+   * @param values.sessionId - The session ID to delete
+   * @returns Promise that resolves when deletion is complete
    */
   async deleteOne(values: UserSessionDeleteOneInput): Promise<void> {
     await this.sessionRepository.delete({
       sessionId: values.sessionId,
-    });
-  }
-
-  /**
-   * Cleanup expired sessions (run periodically)
-   */
-  async cleanupExpired(): Promise<void> {
-    await this.sessionRepository.delete({
-      expiresAt: LessThan(new Date()),
     });
   }
 }

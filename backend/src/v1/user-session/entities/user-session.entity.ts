@@ -48,11 +48,6 @@ export class UserSessionEntity {
   })
   public expiresAt: Date;
 
-  @Column({
-    type: 'timestamp',
-  })
-  public lastAccessedAt: Date;
-
   @CreateDateColumn()
   public createdAt: Date;
 

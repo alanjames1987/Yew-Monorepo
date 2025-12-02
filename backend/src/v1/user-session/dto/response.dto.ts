@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
+
 import {
   BaseReadOneResponseDTO,
   BaseReadManyResponseDTO,
 } from '../../../common/dto/responses';
+
 import { UserSession } from '../user-session.service';
 
 export class UserSessionResult {
@@ -16,16 +18,13 @@ export class UserSessionResult {
   public userId: string;
 
   @ApiProperty({ description: 'IP address', required: false })
-  public ipAddress: string | null;
+  public ipAddress: string;
 
   @ApiProperty({ description: 'User agent string', required: false })
-  public userAgent: string | null;
+  public userAgent: string;
 
   @ApiProperty({ description: 'Session expiration time' })
   public expiresAt: Date;
-
-  @ApiProperty({ description: 'Last time session was accessed' })
-  public lastAccessedAt: Date;
 
   @ApiProperty({ description: 'Session creation time' })
   public createdAt: Date;
