@@ -177,7 +177,7 @@ export class UserSessionController {
   ): Promise<void> {
     try {
       await this.userSessionService.readOne({
-        userId: req.user!.id,
+        userId: req.user.id,
         sessionId: id,
       });
 

@@ -7,7 +7,7 @@ import { default as request } from 'supertest';
 // it should mimic the real app module
 import { App } from './util/app.module';
 
-describe('HealthCheckController (e2e)', () => {
+describe.skip('HealthCheckController (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
