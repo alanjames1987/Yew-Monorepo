@@ -18,6 +18,14 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
+// session
+
+import { default as expressSession } from 'express-session';
+import { default as RedisClient } from 'ioredis';
+import RedisStore from 'connect-redis';
+
+// request / response
+
 import { BaseRequest } from './common/dto/requests';
 
 import { ResponseInterceptor } from './common/dto/responses';
@@ -27,12 +35,6 @@ import { ResponseInterceptor } from './common/dto/responses';
 import { ContextInterceptor } from './common/context/context.interceptor';
 import { MetricsInterceptor } from './common/metrics/metrics.interceptor';
 import { TracingInterceptor } from './common/tracing/tracing.interceptor';
-
-// session
-
-import { default as expressSession } from 'express-session';
-import { default as RedisClient } from 'ioredis';
-import RedisStore from 'connect-redis';
 
 // MongoStore
 // leaving here for reference
@@ -56,42 +58,6 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // logger: false,
   });
-
-  // if RABBITMQ_CONNECTION_URL is not set
-  // then we are running on a cloud deploy
-  // and we should not connect to RabbitMQ
-  if (RABBITMQ_CONNECTION_URL) {
-    // app.connectMicroservice({
-    //   transport: Transport.RMQ,
-    //   options: {
-    //     urls: [RABBITMQ_CONNECTION_URL],
-    //     queue: USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE,
-    //     queueOptions: {
-    //       durable: false,
-    //     },
-    //     // stops NestJS from automatically acking the message
-    //     noAck: false,
-    //     // only allow NestJS to handle X count of messages at a time
-    //     // TODO: make this configurable
-    //     prefetchCount: 100,
-    //   },
-    // });
-    // app.connectMicroservice({
-    //   transport: Transport.RMQ,
-    //   options: {
-    //     urls: [RABBITMQ_CONNECTION_URL],
-    //     queue: USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE,
-    //     queueOptions: {
-    //       durable: false,
-    //     },
-    //     // stops NestJS from automatically acking the message
-    //     noAck: false,
-    //     // only allow NestJS to handle X count of messages at a time
-    //     // TODO: make this configurable
-    //     prefetchCount: 100,
-    //   },
-    // });
-  }
 
   const redisClient = new RedisClient({
     host: process.env.REDIS_HOST || 'localhost',

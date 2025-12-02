@@ -8,32 +8,30 @@ import { default as request } from 'supertest';
 // it should mimic the real app module
 import { App } from '../../util/app.module';
 
-describe.skip('SessionController (e2e)', () => {
+describe('UserSessionController (e2e)', () => {
   let app: INestApplication;
-  let MODELS: any = {};
+  let REPOSITORIES: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    MODELS = options.MODELS;
+    REPOSITORIES = options.REPOSITORIES;
 
     // clean up from any previous tests
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    // await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
     await App.close();
   });
 
-  describe('GET /v1/session/:id', () => {
+  describe('GET /v1/user-session/:id', () => {
     // TODO: move this to a central place
     const mockData = {
       user: {
@@ -49,30 +47,31 @@ describe.skip('SessionController (e2e)', () => {
 
     beforeEach(async () => {
       // create a user
-      user = await MODELS.user.create(mockData.user);
-
-      await request(app.getHttpServer()).get(`/v1/user/${user._id}`);
+      user = await REPOSITORIES.user.save(
+        REPOSITORIES.user.create(mockData.user),
+      );
 
       // create a session
-      const sess = await request(app.getHttpServer()).post('/v1/session').send({
-        email: mockData.user.email,
-        password: mockData.user.password,
-      });
+      const sess = await request(app.getHttpServer())
+        .post('/v1/user-session')
+        .send({
+          email: mockData.user.email,
+          password: mockData.user.password,
+        });
 
-      cookie = sess.headers['set-cookie'];
+      cookie = sess.headers['set-cookie'][0];
 
       session = sess.body.result;
     });
 
     afterEach(async () => {
       // clean up between tests
-      await MODELS.user.deleteMany({});
-      await MODELS.session.deleteMany({});
+      // await App.clearDatabase();
     });
 
     it('(success)', async () => {
       const response = await request(app.getHttpServer())
-        .get(`/v1/session/${session._id}`)
+        .get(`/v1/user-session/${session.sessionId}`)
         .set('Cookie', cookie)
         .expect(200);
 
@@ -81,9 +80,9 @@ describe.skip('SessionController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('readOne.session');
+      expect(response.body.operation).toBe('userSession.readOne');
 
-      expect(response.body.result.userId).toBe(user._id.toString());
+      expect(response.body.result.userId).toBe(user.id.toString());
 
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();

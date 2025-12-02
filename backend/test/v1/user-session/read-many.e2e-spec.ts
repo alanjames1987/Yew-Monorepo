@@ -8,32 +8,30 @@ import { default as request } from 'supertest';
 // it should mimic the real app module
 import { App } from '../../util/app.module';
 
-describe.skip('SessionController (e2e)', () => {
+describe('UserSessionController (e2e)', () => {
   let app: INestApplication;
-  let MODELS: any = {};
+  let REPOSITORIES: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    MODELS = options.MODELS;
+    REPOSITORIES = options.REPOSITORIES;
 
     // clean up from any previous tests
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
     await App.close();
   });
 
-  describe('GET /v1/session', () => {
+  describe('GET /v1/user-session', () => {
     // TODO: move this to a central place
     const mockData = {
       user: {
@@ -59,15 +57,17 @@ describe.skip('SessionController (e2e)', () => {
 
     beforeEach(async () => {
       // create a user
-      user = await MODELS.user.create(mockData.user);
+      user = await REPOSITORIES.user.create(mockData.user);
 
       await request(app.getHttpServer()).get(`/v1/user/${user._id}`);
 
       // create a session
-      const sess = await request(app.getHttpServer()).post('/v1/session').send({
-        email: mockData.user.email,
-        password: mockData.user.password,
-      });
+      const sess = await request(app.getHttpServer())
+        .post('/v1/user-session')
+        .send({
+          email: mockData.user.email,
+          password: mockData.user.password,
+        });
 
       cookie = sess.headers['set-cookie'];
 
@@ -76,13 +76,12 @@ describe.skip('SessionController (e2e)', () => {
 
     afterEach(async () => {
       // clean up between tests
-      await MODELS.user.deleteMany({});
-      await MODELS.session.deleteMany({});
+      await App.clearDatabase();
     });
 
     it('(success) no filters', async () => {
       const response = await request(app.getHttpServer())
-        .get('/v1/session')
+        .get('/v1/user-session')
         .set('Cookie', cookie)
         .expect(200);
 
@@ -91,7 +90,7 @@ describe.skip('SessionController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('readMany.session');
+      expect(response.body.operation).toBe('userSession.readMany');
 
       expect(response.body.query).toEqual({
         skip: 0,
@@ -110,21 +109,21 @@ describe.skip('SessionController (e2e)', () => {
 
     it('(success) filter by inUserIds', async () => {
       // create additional users
-      const user2 = await MODELS.user.create(mockData.user2);
-      const user3 = await MODELS.user.create(mockData.user3);
+      const user2 = await REPOSITORIES.user.create(mockData.user2);
+      const user3 = await REPOSITORIES.user.create(mockData.user3);
 
       // create a session for the additional users
-      await MODELS.session.create({
+      await REPOSITORIES.session.create({
         userId: user2._id,
       });
 
-      await MODELS.session.create({
+      await REPOSITORIES.session.create({
         userId: user3._id,
       });
 
       // use the first user to get all sessions
       const response = await request(app.getHttpServer())
-        .get('/v1/session')
+        .get('/v1/user-session')
         .set('Cookie', cookie)
         .query({
           'inUserIds[]': user2._id.toString(),
@@ -136,7 +135,7 @@ describe.skip('SessionController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('readMany.session');
+      expect(response.body.operation).toBe('userSession.readMany');
 
       expect(response.body.query).toEqual({
         skip: 0,
@@ -156,21 +155,21 @@ describe.skip('SessionController (e2e)', () => {
 
     it('(success) filter by ninUserIds', async () => {
       // create additional users
-      const user2 = await MODELS.user.create(mockData.user2);
-      const user3 = await MODELS.user.create(mockData.user3);
+      const user2 = await REPOSITORIES.user.create(mockData.user2);
+      const user3 = await REPOSITORIES.user.create(mockData.user3);
 
       // create a session for the additional users
-      await MODELS.session.create({
+      await REPOSITORIES.session.create({
         userId: user2._id,
       });
 
-      await MODELS.session.create({
+      await REPOSITORIES.session.create({
         userId: user3._id,
       });
 
       // use the first user to get all sessions
       const response = await request(app.getHttpServer())
-        .get('/v1/session')
+        .get('/v1/user-session')
         .set('Cookie', cookie)
         .query({
           'ninUserIds[]': user2._id.toString(),
@@ -182,7 +181,7 @@ describe.skip('SessionController (e2e)', () => {
 
       // api unique values
 
-      expect(response.body.operation).toBe('readMany.session');
+      expect(response.body.operation).toBe('userSession.readMany');
 
       expect(response.body.query).toEqual({
         skip: 0,

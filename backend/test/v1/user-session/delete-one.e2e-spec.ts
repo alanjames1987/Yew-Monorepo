@@ -10,25 +10,23 @@ import { default as request } from 'supertest';
 // it should mimic the real app module
 import { App } from '../../util/app.module';
 
-describe.skip('SessionController (e2e)', () => {
+describe('UserSessionController (e2e)', () => {
   let app: INestApplication;
-  let MODELS: any = {};
+  let REPOSITORIES: any = {};
 
   beforeAll(async () => {
     const options = await App.init();
     app = options.app;
-    MODELS = options.MODELS;
+    REPOSITORIES = options.REPOSITORIES;
 
     // clean up from any previous tests
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await MODELS.user.deleteMany({});
-    await MODELS.session.deleteMany({});
+    await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
@@ -51,15 +49,17 @@ describe.skip('SessionController (e2e)', () => {
 
     beforeEach(async () => {
       // create a user
-      user = await MODELS.user.create(mockData.user);
+      user = await REPOSITORIES.user.create(mockData.user);
 
       await request(app.getHttpServer()).get(`/v1/user/${user._id}`);
 
       // create a session
-      const sess = await request(app.getHttpServer()).post('/v1/session').send({
-        email: mockData.user.email,
-        password: mockData.user.password,
-      });
+      const sess = await request(app.getHttpServer())
+        .post('/v1/user-session')
+        .send({
+          email: mockData.user.email,
+          password: mockData.user.password,
+        });
 
       cookie = sess.headers['set-cookie'];
 
@@ -68,13 +68,12 @@ describe.skip('SessionController (e2e)', () => {
 
     afterEach(async () => {
       // clean up between tests
-      await MODELS.user.deleteMany({});
-      await MODELS.session.deleteMany({});
+      await App.clearDatabase();
     });
 
     it('(success)', async () => {
       const response = await request(app.getHttpServer())
-        .delete(`/v1/session/${session._id}`)
+        .delete(`/v1/user-session/${session._id}`)
         .set('Cookie', cookie)
         .expect(204);
 
@@ -84,7 +83,7 @@ describe.skip('SessionController (e2e)', () => {
       expect(response.body).toStrictEqual({});
 
       // check that the record was deleted
-      const recordAfterDelete = await MODELS.session.findOneDeleted(
+      const recordAfterDelete = await REPOSITORIES.session.findOneDeleted(
         Types.ObjectId.createFromHexString(session._id),
       );
 
