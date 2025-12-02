@@ -44,6 +44,7 @@ Observability exists to help developers debug issues and understand system behav
 
 **95% of debugging needs are satisfied by:**
 
+
 1. **Flow Reconstruction** - Filter logs by `requestId` to see entire request flow
 2. **HTTP Timing** - See which requests are slow (automatic HTTP trace)
 3. **Database Timing** - See which queries are slow (automatic DB trace)
@@ -162,6 +163,7 @@ When ready to implement V2:
 
 ---
 
+
 ## V3: Distributed Systems & Advanced Observability
 
 **Goal**: Support microservices architecture and advanced performance analysis.
@@ -222,9 +224,8 @@ You'll know it's time for V3 when:
 - **Trace Volume**: Distributed tracing generates significantly more data
 - **Sampling Strategy**: Implement intelligent sampling (trace all errors, sample successes)
 - **Storage Costs**: Tempo storage costs scale with trace retention
-- **Network Overhead**: Trace propagation adds latency (typically <1ms)
+- **Network Overhead**: Trace propagation adds latency
 
----
 
 ## Decision Matrix: Which Version Do I Need?
 
