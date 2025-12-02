@@ -92,6 +92,14 @@ const sidebars: SidebarsConfig = {
         'observability/plan/plan',
       ],
     },
+
+    // roadmap
+
+    {
+      type: 'doc',
+      id: 'roadmap/README',
+      label: 'Roadmap',
+    },
   ],
 };
 
