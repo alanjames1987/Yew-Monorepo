@@ -1,7 +1,5 @@
 # Why Postgres
 
----
-
 I thought long and hard about which primary database to use.
 
 I've had years of experienced with both SQL and NoSQL databases, specifically Postgres and MongoDB.

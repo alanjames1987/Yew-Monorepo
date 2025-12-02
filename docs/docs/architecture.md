@@ -2,6 +2,8 @@
 
 Welcome to Yew Search! This document provides a high-level overview of how the system works. If you're new to the project, start here before diving into specific component documentation.
 
+**There is a lot in this document, so feel free to skip around.**
+
 ## What is Yew Search?
 
 Yew Search is a **privacy-focused personal search engine** that aggregates data from your external services (Gmail, Slack, Google Drive, etc.) and makes it all searchable in one place. Think of it as "Google search for your personal data" - but you own the data and control who can access it.

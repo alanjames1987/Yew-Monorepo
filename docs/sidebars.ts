@@ -13,18 +13,26 @@ const sidebars: SidebarsConfig = {
       label: 'Architecture',
     },
 
+    {
+      type: 'category',
+      label: 'Why We Picked What We Picked',
+      items: [
+        'what-we-picked/why-postgres',
+        'what-we-picked/why-cookies',
+      ],
+    },
+
     // backend
     {
       type: 'category',
       label: 'Backend Standards',
       items: [
-        'backend/README',
         'backend/authorization',
         'backend/controller',
         'backend/dto',
         'backend/module',
         'backend/service',
-        'backend/controller',
+        'backend/data-storage/entity',
       ],
     },
     {
@@ -32,14 +40,6 @@ const sidebars: SidebarsConfig = {
       label: 'CLI',
       items: [
         'backend/cli/commands',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'Database / Storage',
-      items: [
-        'backend/data-storage/why-postgres',
-        'backend/data-storage/entity',
       ],
     },
 
@@ -59,7 +59,6 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Integration',
       items: [
-        'integration/README',
         'integration/writing-integrations',
         'integration/oauth',
         'integration/idempotency',
@@ -84,13 +83,20 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Observability',
       items: [
-        'observability/README',
         'observability/error',
         'observability/log',
         'observability/metric',
         'observability/trace',
         'observability/plan/plan',
       ],
+    },
+
+    // style
+
+    {
+      type: 'doc',
+      id: 'style/README',
+      label: 'Style',
     },
 
     // roadmap
