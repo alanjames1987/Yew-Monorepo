@@ -31,8 +31,8 @@ import { TracingInterceptor } from './common/tracing/tracing.interceptor';
 // session
 
 import { default as expressSession } from 'express-session';
-// import { default as RedisClient } from 'ioredis';
-// import RedisStore from 'connect-redis';
+import { default as RedisClient } from 'ioredis';
+import RedisStore from 'connect-redis';
 
 // MongoStore
 // leaving here for reference
@@ -93,12 +93,12 @@ async function bootstrap() {
     // });
   }
 
-  // const redisClient = new RedisClient({
-  //   host: process.env.REDIS_HOST,
-  //   port: parseInt(process.env.REDIS_PORT),
-  //   db: parseInt(process.env.REDIS_DB),
-  //   password: process.env.REDIS_PASSWORD,
-  // });
+  const redisClient = new RedisClient({
+    host: process.env.REDIS_HOST || 'localhost',
+    port: parseInt(process.env.REDIS_PORT || '6379'),
+    db: parseInt(process.env.REDIS_DB || '0'),
+    password: process.env.REDIS_PASSWORD || undefined,
+  });
 
   // attach a requestId and start for logging each request
   // these are used by the ResponseInterceptor to add more data
@@ -121,19 +121,20 @@ async function bootstrap() {
 
   app.use(
     expressSession({
-      secret: 'secret',
+      secret: process.env.SESSION_SECRET || 'change-this-in-production',
       resave: false,
       saveUninitialized: false,
       cookie: {
-        domain: process.env.SESSION_DOMAIN || '.yewsearch.com',
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        domain: process.env.SESSION_DOMAIN || undefined,
       },
-      // store: new RedisStore({
-      //   client: redisClient,
-      // }),
-      // leaving here for reference
-      // store: new MongoStore({
-      //   mongoUrl: MONGODB_CONNECTION_URL,
-      // }),
+      store: new RedisStore({
+        client: redisClient,
+        prefix: 'sess:',
+      }),
     }),
   );
 

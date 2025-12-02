@@ -26,6 +26,7 @@ import { HealthModule } from './common/health/health.module';
 
 import { IntegrationModule } from './v1/integration/integration.module';
 import { UserModule } from './v1/user/user.module';
+import { UserSessionModule } from './v1/user-session/user-session.module';
 import { UserIntegrationModule } from './v1/user-integration/user-integration.module';
 import { UserIntegrationContentModule } from './v1/user-integration-content/user-integration-content.module';
 
@@ -83,6 +84,7 @@ import {
 
     IntegrationModule,
     UserModule,
+    UserSessionModule,
     UserIntegrationModule,
     UserIntegrationContentModule,
 

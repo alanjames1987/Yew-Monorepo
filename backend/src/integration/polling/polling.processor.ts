@@ -68,10 +68,9 @@ export class PollingProcessor {
           return new Set<string>();
         }
 
-        const { results } =
-          await this.userIntegrationContentService.readMany({
-            inExternalIds: externalIds,
-          });
+        const { results } = await this.userIntegrationContentService.readMany({
+          inExternalIds: externalIds,
+        });
 
         const existingIds = new Set(results.map((r) => r.externalId));
         return existingIds;

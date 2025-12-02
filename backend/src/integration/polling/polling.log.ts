@@ -33,7 +33,8 @@ export const pollingLogs = createLogs('pollingLogs', {
   outputSavingStarting:
     'Saving $COUNT outputs to database for user-integration $INTEGRATION_ID',
   outputSavingComplete: 'Outputs saved successfully to database',
-  syncCompleteMarking: 'Marking sync complete for user-integration $INTEGRATION_ID',
+  syncCompleteMarking:
+    'Marking sync complete for user-integration $INTEGRATION_ID',
   syncCompleteMarked:
     'Sync marked complete, next sync scheduled for $NEXT_SYNC_AT',
 

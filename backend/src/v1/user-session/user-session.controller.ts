@@ -1,0 +1,194 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+
+import {
+  ApiBody,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { UserSessionService } from './user-session.service';
+import {
+  InvalidCredentialsError,
+  SessionNotFoundError,
+} from './user-session.error';
+
+import {
+  UserSessionCreateOneBodyDTO,
+  UserSessionReadManyQueryDTO,
+} from './dto/request.dto';
+
+import {
+  UserSessionReadOneResponseDTO,
+  UserSessionReadManyResponseDTO,
+  UserSessionCreateOneResponseDTO,
+  UserSessionDeleteResponseDTO,
+} from './dto/response.dto';
+
+@ApiTags('User Session')
+@Controller({
+  version: '1',
+  path: 'user-session',
+})
+export class UserSessionController {
+  constructor(private readonly userSessionService: UserSessionService) {}
+
+  @Post()
+  @ApiBody({ type: UserSessionCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: UserSessionCreateOneResponseDTO })
+  async createOne(
+    @Req() req: BaseRequest,
+    @Body() body: UserSessionCreateOneBodyDTO,
+  ): Promise<UserSessionCreateOneResponseDTO> {
+    try {
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      const session = await this.userSessionService.createOne({
+        email: body.email,
+        password: body.password,
+        sessionId: req.session.id,
+        ipAddress: req.ip || req.connection.remoteAddress,
+        userAgent: req.get('user-agent'),
+        expiresAt,
+      });
+
+      // Set session userId in Redis
+      req.session.userId = session.userId;
+
+      return new UserSessionCreateOneResponseDTO({
+        result: session,
+      });
+    } catch (error) {
+      if (error instanceof InvalidCredentialsError) {
+        throw new UnauthorizedException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Get()
+  @UseGuards(AuthorizationGuard)
+  @ApiQuery({ type: UserSessionReadManyQueryDTO })
+  @ApiOkResponse({ type: UserSessionReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: UserSessionReadManyQueryDTO,
+  ): Promise<UserSessionReadManyResponseDTO> {
+    const { total, results } = await this.userSessionService.readMany({
+      userId: req.session.userId,
+      ...query,
+    });
+
+    return new UserSessionReadManyResponseDTO({
+      query,
+      total,
+      results,
+    });
+  }
+
+  @Get(':id')
+  @UseGuards(AuthorizationGuard)
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'Session ID (sessionId from user_session table)',
+  })
+  @ApiOkResponse({ type: UserSessionReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<UserSessionReadOneResponseDTO> {
+    try {
+      const result = await this.userSessionService.readOne({
+        userId: req.user!.id,
+        sessionId: id,
+      });
+
+      return new UserSessionReadOneResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof SessionNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Delete()
+  @UseGuards(AuthorizationGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: UserSessionDeleteResponseDTO })
+  async deleteCurrent(
+    @Req() req: BaseRequest,
+  ): Promise<UserSessionDeleteResponseDTO> {
+    await this.userSessionService.deleteOne({
+      sessionId: req.session.id,
+    });
+
+    return new Promise((resolve, reject) => {
+      req.session.destroy((err) => {
+        if (err) {
+          return reject(err);
+        }
+
+        resolve(
+          new UserSessionDeleteResponseDTO({
+            result: { success: true },
+          }),
+        );
+      });
+    });
+  }
+
+  @Delete(':id')
+  @UseGuards(AuthorizationGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'Session ID to delete',
+  })
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.userSessionService.readOne({
+        userId: req.user!.id,
+        sessionId: id,
+      });
+
+      await this.userSessionService.deleteOne({
+        sessionId: id,
+      });
+    } catch (error) {
+      if (error instanceof SessionNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}

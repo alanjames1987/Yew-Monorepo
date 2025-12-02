@@ -88,9 +88,7 @@ export class HelloWorldIntegration extends BaseIntegration {
     return true;
   }
 
-  public async runTask(
-    task: HelloWorldTask,
-  ): Promise<HelloWorldTaskResult> {
+  public async runTask(task: HelloWorldTask): Promise<HelloWorldTaskResult> {
     const output: HelloWorldTaskOutput[] = [];
     const tasks: HelloWorldTask[] = [];
 

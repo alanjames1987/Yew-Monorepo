@@ -1,6 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
-import { Request } from 'express';
+import { Request } from '@nestjs/common';
+
+// import { Request } from 'express';
 
 import { Type } from 'class-transformer';
 
@@ -19,27 +21,30 @@ import { SORT_VALUE_OPTIONS } from './enums';
 
 import { ToSort, ToDate } from './transforms';
 
-export class BaseRequest extends Request {
-  constructor(value: any) {
-    super(value);
-    Object.assign(this, value);
-  }
-
+export interface BaseRequest extends Request {
   // this property is used to track each request uniquely for logging
-  public requestId: string;
+  requestId: string;
 
   // this property is used to track the time APIs take to run for logging
-  public start: Date;
+  start: Date;
 
   // this property is attached to the request by express-session
-  public session: any;
+  session: any;
 
   // this property is attached to the request by AuthorizationGuard
-  public user: any;
+  user: any;
 
   // these properties are attached by TracingInterceptor for distributed tracing
-  public traceId?: string;
-  public spanId?: string;
+  traceId?: string;
+  spanId?: string;
+
+  // TODO: these are from the Express Request object
+  // but the Request object is an interface
+  // so extending it still causes an error
+  // this should be fixed later
+  ip: any;
+  connection: any;
+  get: any;
 }
 
 export class BaseReadManyQueryDTO {

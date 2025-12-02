@@ -205,7 +205,10 @@ export class GmailIntegration extends BaseIntegration {
       // "start" task initiates a fresh sync from the most recent emails
       // Delegate to getEmailList with no pageToken
       return await this.handleGetEmailList(
-        new GmailTask('getEmailList', new GmailTaskPayload({ pageToken: null })),
+        new GmailTask(
+          'getEmailList',
+          new GmailTaskPayload({ pageToken: null }),
+        ),
       );
     } else if (task.type === 'getEmailList') {
       return await this.handleGetEmailList(task);
