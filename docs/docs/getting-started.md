@@ -1,12 +1,6 @@
 # Getting Started
 
-<h1 align="center">
-
-  [Yew Docs](https://github.com/alanjames1987/Yew-Monorepo)
-
-</h1>
-
-<b>Yew Search</b> is designed to be <b>your privacy focused personal search engine</b> and is designed to be easily extended to integrated with an number of data sources.
+<b>Yew Search</b> is <b>your privacy focused personal search engine</b> and is designed to be easily extended to integrated with an number of data sources.
 
 These docs are intended for developers and people who want to know the inner workings of the Yew Search system.
 
@@ -20,4 +14,4 @@ The best place to start is to understand the architecture of Yew Search. After t
 
 ## License
 
-Yew Search is a [Fair-code](https://faircode.io/) project, meaning it 
+Yew Search is a [Fair-code](https://faircode.io/) project.

@@ -1,4 +1,4 @@
-# DTO (Data Transfer Object) Standards
+# NestJS DTO (Data Transfer Object) Standards
 
 DTOs define the shape of data sent to and received from API endpoints. They provide type safety, validation, and Swagger documentation.
 
@@ -107,20 +107,36 @@ export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
   }
 
   @ApiPropertyOptional({
-    description: 'Filter by email address',
+    description: 'Filter to include certain email addresses',
     example: 'john@example.com',
   })
   @IsOptional()
   @IsEmail()
-  public email?: string;
+  public inEmails?: string;
 
   @ApiPropertyOptional({
-    description: 'Filter by name (partial match)',
+    description: 'Filter to exclude certain email addresses',
+    example: 'john@example.com',
+  })
+  @IsOptional()
+  @IsEmail()
+  public ninEmails?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter to include certain names (partial match)',
     example: 'John',
   })
   @IsOptional()
   @IsString()
-  public name?: string;
+  public inNames?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter to exclude certain names (partial match)',
+    example: 'John',
+  })
+  @IsOptional()
+  @IsString()
+  public ninNames?: string;
 }
 ```
 
@@ -308,7 +324,9 @@ export class UserReadOneResponseDTO extends BaseReadOneResponseDTO {
 ## Anti-Patterns
 
 **❌ Don't return plain objects**
+
 Controllers must return instantiated DTO classes.
+
 ```typescript
 // Bad - plain object
 @Get()
@@ -326,7 +344,9 @@ async readMany(@Query() query: QueryDTO) {
 ```
 
 **❌ Don't skip constructors**
+
 Every DTO needs a constructor that calls `Object.assign()`.
+
 ```typescript
 // Bad - no constructor
 export class UserBodyDTO {
@@ -346,7 +366,9 @@ export class UserBodyDTO {
 ```
 
 **❌ Don't forget validation decorators**
+
 Every field needs validation, even if just `@IsOptional()`.
+
 ```typescript
 // Bad - no validation
 @ApiPropertyOptional()
@@ -360,7 +382,9 @@ public name?: string;
 ```
 
 **❌ Don't use @ApiProperty on optional fields**
+
 Use `@ApiPropertyOptional` for optional fields.
+
 ```typescript
 // Bad - required field decorator on optional field
 @ApiProperty()
@@ -374,7 +398,9 @@ public bio?: string;
 ```
 
 **❌ Don't forget operation names**
+
 Response DTOs need `this.operation` set in constructor.
+
 ```typescript
 // Bad - no operation
 constructor(value: any) {
@@ -391,7 +417,9 @@ constructor(value: any) {
 ```
 
 **❌ Don't skip examples and descriptions**
+
 Every `@ApiProperty` needs description and example for Swagger docs.
+
 ```typescript
 // Bad - no docs
 @ApiProperty({ type: String })
@@ -405,7 +433,6 @@ public name: string;
 })
 public name: string;
 ```
-
 
 **Other common mistakes:**
 - ❌ Using `@ApiProperty()` instead of `@ApiPropertyOptional()` for optional fields
@@ -429,7 +456,8 @@ export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
   ninUserIntegrationIds?: string[];
   inIntegrationDomains?: string[];
   ninIntegrationDomains?: string[];
-  externalId?: string;
+  inExternalIds?: string[];
+  ninExternalIds?: string[];
 }
 ```
 
@@ -468,10 +496,15 @@ async readMany(values: UserIntegrationContentReadManyInput) {
     });
   }
 
-  // Single value filters - use exact match
-  if (values.externalId) {
-    queryBuilder.andWhere('content.externalId = :externalId', {
-      externalId: values.externalId,
+  if (values.inExternalIds) {
+    queryBuilder.andWhere('content.externalId IN (:...inExternalIds)', {
+      inExternalIds: values.inExternalIds,
+    });
+  }
+
+  if (values.ninExternalIds) {
+    queryBuilder.andWhere('content.externalId IN (:...ninExternalIds)', {
+      ninExternalIds: values.ninExternalIds,
     });
   }
 
