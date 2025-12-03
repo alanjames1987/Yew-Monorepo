@@ -54,10 +54,6 @@ backend-lint-e2e-tests:
     - npm test
     - npm run test:e2e
 
-  # Only run on branches (not main)
-  rules:
-    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "main"
-
   # Artifacts for test results (optional)
   artifacts:
     when: always
