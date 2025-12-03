@@ -32,6 +32,11 @@ WORKDIR /app
 COPY --from=builder /app/build ./build
 COPY --from=builder /app/package*.json ./
 
+# Copy config files needed by docusaurus serve
+COPY --from=builder /app/docusaurus.config.ts ./
+COPY --from=builder /app/sidebars.ts ./
+COPY --from=builder /app/tsconfig.json ./
+
 # Install only production dependencies for serving
 RUN npm ci --omit=dev --ignore-scripts
 

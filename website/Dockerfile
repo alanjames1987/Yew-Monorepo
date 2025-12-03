@@ -26,7 +26,11 @@ RUN npm ci --omit=dev
 
 COPY --from=build /app/dist ./dist
 
+# Copy config file needed by Astro preview
+COPY --from=build /app/astro.config.mjs ./
+
 EXPOSE 4321
 
 # Serve using Astro's preview server
-CMD ["npm", "run", "preview"]
+# Bind to 0.0.0.0 to allow external access
+CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0"]

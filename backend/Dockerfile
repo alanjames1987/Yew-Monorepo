@@ -25,11 +25,11 @@ COPY backend/src ./backend/src
 WORKDIR /app/backend
 
 RUN pnpm install --frozen-lockfile \
-  && pnpm run build \
-  && pnpm prune --prod
+  && pnpm run build
 
-# Optional: clean dev-only files
-RUN rm tsconfig.json tsconfig.build.json && rm -rf src
+# Remove source files but keep dependencies
+# Don't prune dependencies as NestJS needs runtime deps that may be in devDependencies
+RUN rm -rf src
 
 EXPOSE 8443
 

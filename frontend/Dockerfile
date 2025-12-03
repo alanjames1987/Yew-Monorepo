@@ -31,9 +31,10 @@ RUN pnpm install --frozen-lockfile \
 # RUN rm -f tsconfig.json && rm -rf src app
 
 ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
 
 EXPOSE 3000
 
 # Next.js production server
-# This assumes "start" is configured as "next start" in package.json
+# Bind to 0.0.0.0 to allow external access
 CMD ["pnpm", "run", "start"]
