@@ -1,0 +1,69 @@
+# GitLab CI/CD configuration for Yew Search
+# Runs linting, unit tests, and e2e tests on every push
+
+# Use Node.js Docker image
+image: node:20
+
+# Define stages
+stages:
+  - test
+
+# Backend tests job
+backend-lint-e2e-tests:
+  stage: test
+
+  # PostgreSQL service container
+  # Using alias 'localhost' to match GitHub Actions and local development
+  services:
+    - name: postgres:16
+      alias: localhost
+
+  # Environment variables for PostgreSQL connection
+  variables:
+    # PostgreSQL service configuration
+    POSTGRES_DB: yew_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    POSTGRES_HOST_AUTH_METHOD: trust
+
+    # Application connection settings (matches GitHub Actions)
+    POSTGRES_URL: localhost
+    POSTGRES_PORT: "5432"
+    POSTGRES_USERNAME: postgres
+
+    # Other required env vars
+    LOGGER: "TRUE"
+    HTTP_PORT: "8443"
+    MONGO_MEMORY: "TRUE"
+    MONGOOSE_AUTO_INDEX: "TRUE"
+    SESSION_DOMAIN: "localhost"
+
+  # Cache node_modules for faster builds
+  cache:
+    key:
+      files:
+        - backend/package-lock.json
+    paths:
+      - backend/node_modules/
+
+  # Test script
+  script:
+    - cd backend
+    - npm ci
+    - npm run lint
+    - npm test
+    - npm run test:e2e
+
+  # Only run on branches (not main)
+  rules:
+    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "main"
+
+  # Artifacts for test results (optional)
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - backend/junit.xml
+    paths:
+      - backend/coverage/
+    expire_in: 1 week
