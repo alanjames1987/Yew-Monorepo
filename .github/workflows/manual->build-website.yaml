@@ -36,8 +36,8 @@ jobs:
       - name: Build and push website image
         uses: docker/build-push-action@v5
         with:
-          context: .
-          file: website/Dockerfile
+          context: ./website
+          file: ./website/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:${{ github.event.inputs.tag }}

@@ -1,35 +1,43 @@
-FROM node:20-slim
+# Multi-stage build for smaller final image
+FROM node:20-slim AS builder
 
-# Root working directory
 WORKDIR /app
 
-# Copy docs manifests and config
-COPY docs/package.json ./docs/package.json
-COPY docs/package-lock.json ./docs/package-lock.json
-COPY docs/tsconfig.json ./docs/tsconfig.json
-COPY docs/docusaurus.config.ts ./docs/docusaurus.config.ts
-COPY docs/sidebars.ts ./docs/sidebars.ts
+# Copy dependency manifests
+COPY package.json package-lock.json ./
 
-# Copy docs source and assets
-COPY docs/docs ./docs/docs
-COPY docs/blog ./docs/blog
-COPY docs/src ./docs/src
-COPY docs/static ./docs/static
+# Install all dependencies (including dev) needed for build
+RUN npm ci --ignore-scripts
 
-# Build Docusaurus site
-WORKDIR /app/docs
+# Copy configuration files
+COPY tsconfig.json ./
+COPY docusaurus.config.ts ./
+COPY sidebars.ts ./
 
-RUN npm ci --omit=dev --ignore-scripts \
-  && npm run build
+# Copy source and assets
+COPY docs ./docs
+COPY blog ./blog
+COPY src ./src
+COPY static ./static
 
-# Optional: clean up source files to reduce image size
-# The build output is in the 'build/' directory
-# RUN rm -rf docs blog src tsconfig.json docusaurus.config.ts sidebars.ts
+# Build the Docusaurus site
+RUN npm run build
+
+# Production stage
+FROM node:20-slim
+
+WORKDIR /app
+
+# Copy built artifacts and package files
+COPY --from=builder /app/build ./build
+COPY --from=builder /app/package*.json ./
+
+# Install only production dependencies for serving
+RUN npm ci --omit=dev --ignore-scripts
 
 ENV NODE_ENV=production
 
 EXPOSE 3000
 
-# Serve the static build with Docusaurus serve
-# Note: For production, consider using nginx or another static file server
+# Serve the static build
 CMD ["npm", "run", "serve", "--", "--host", "0.0.0.0", "--port", "3000"]

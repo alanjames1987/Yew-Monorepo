@@ -111,7 +111,7 @@ manual-build-website:
       when: manual
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f website/Dockerfile .
+    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f website/Dockerfile website
     - |
       if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
         docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
@@ -135,7 +135,7 @@ manual-build-docs:
       when: manual
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f docs/Dockerfile .
+    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f docs/Dockerfile docs
     - |
       if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
         docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
