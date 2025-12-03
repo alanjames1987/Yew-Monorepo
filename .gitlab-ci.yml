@@ -80,4 +80,4 @@ manual-hello-world:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
-    - echo "helloworld $(date)"
+    - echo "helloworld"
