@@ -1,6 +1,6 @@
 # this workflow will run the e2e tests and linting on every push to any branch
 
-name: Push -> * -> API - Lint + E2E Tests
+name: Push -> * -> Backend - Lint + E2E Tests
 
 on:
   push:
@@ -11,8 +11,8 @@ on:
       - '!main'     # excludes main
 
 jobs:
-  api-lint-e2e-tests:
-    name: API Lint + E2E Tests
+  backend-lint-e2e-tests:
+    name: Backend Lint + E2E Tests
 
     runs-on: ubuntu-latest
 
