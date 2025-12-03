@@ -7,7 +7,7 @@ image: node:20
 # Install pnpm globally before running jobs
 before_script:
   - corepack enable
-  - corepack prepare pnpm@8 --activate
+  - corepack prepare pnpm@10 --activate
 
 # Define stages
 stages:
