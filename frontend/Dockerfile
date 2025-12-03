@@ -14,6 +14,9 @@ COPY frontend/package.json ./frontend/package.json
 COPY frontend/pnpm-lock.yaml ./frontend/pnpm-lock.yaml
 COPY frontend/tsconfig.json ./frontend/tsconfig.json
 COPY frontend/next.config.mjs ./frontend/next.config.mjs
+COPY frontend/tailwind.config.ts ./frontend/tailwind.config.ts
+COPY frontend/postcss.config.mjs ./frontend/postcss.config.mjs
+COPY frontend/components.json ./frontend/components.json
 
 # Copy frontend source and assets
 COPY frontend/src ./frontend/src
