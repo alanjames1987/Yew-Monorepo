@@ -4,14 +4,6 @@ stages:
   - test
   - utility
 
-manual-hello-world:
-  stage: utility
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - when: manual
-  script:
-    - echo "helloworld $(date)"
-
 push-any-then-backend-lint-e2e-tests:
   stage: test
   image: node:20
@@ -81,3 +73,11 @@ manual-build-backend:
       if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
         docker push "$IMAGE_NAME:latest"
       fi
+
+manual-hello-world:
+  stage: utility
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  script:
+    - echo "helloworld $(date)"
