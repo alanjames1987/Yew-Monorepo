@@ -1,8 +1,13 @@
 # GitLab CI/CD configuration for Yew Search
 # Runs linting, unit tests, and e2e tests on every push
 
-# Use Node.js Docker image
+# Use Node.js Docker image with pnpm pre-installed
 image: node:20
+
+# Install pnpm globally before running jobs
+before_script:
+  - corepack enable
+  - corepack prepare pnpm@8 --activate
 
 # Define stages
 stages:
@@ -38,21 +43,22 @@ backend-lint-e2e-tests:
     MONGOOSE_AUTO_INDEX: "TRUE"
     SESSION_DOMAIN: "localhost"
 
-  # Cache node_modules for faster builds
+  # Cache pnpm store for faster builds
   cache:
     key:
       files:
-        - backend/package-lock.json
+        - backend/pnpm-lock.yaml
     paths:
-      - backend/node_modules/
+      - .pnpm-store
 
   # Test script
   script:
     - cd backend
-    - npm ci
-    - npm run lint
-    - npm test
-    - npm run test:e2e
+    - pnpm config set store-dir ../.pnpm-store
+    - pnpm install --frozen-lockfile
+    - pnpm run lint
+    - pnpm test
+    - pnpm run test:e2e
 
   # Artifacts for test results (optional)
   artifacts:
