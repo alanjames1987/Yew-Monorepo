@@ -8,7 +8,8 @@ import { createLogs } from '../../common/logger/create-logs.helper';
  */
 export const userSessionLogs = createLogs('userSessionLogs', {
   // createOne method (login)
-  createOneStarting: 'User session creation process initiated for email: $EMAIL',
+  createOneStarting:
+    'User session creation process initiated for email: $EMAIL',
   createOneComplete:
     'User session successfully created with sessionId: $SESSION_ID for userId: $USER_ID',
   createOneInvalidCredentialsError:
@@ -27,15 +28,18 @@ export const userSessionLogs = createLogs('userSessionLogs', {
     'Unexpected error during single user session retrieval for sessionId: $SESSION_ID and userId: $USER_ID with error: $ERROR',
 
   // readMany method
-  readManyStarting: 'User session list retrieval initiated for userId: $USER_ID',
+  readManyStarting:
+    'User session list retrieval initiated for userId: $USER_ID',
   readManyComplete:
     'User session list retrieval completed for userId: $USER_ID with total: $TOTAL and returned: $RETURNED',
   readManyUnexpectedError:
     'Unexpected error during user session list retrieval for userId: $USER_ID with error: $ERROR',
 
   // deleteOne method (logout)
-  deleteOneStarting: 'User session deletion process initiated for sessionId: $SESSION_ID',
-  deleteOneComplete: 'User session successfully deleted for sessionId: $SESSION_ID',
+  deleteOneStarting:
+    'User session deletion process initiated for sessionId: $SESSION_ID',
+  deleteOneComplete:
+    'User session successfully deleted for sessionId: $SESSION_ID',
   deleteOneUnexpectedError:
     'Unexpected error during user session deletion for sessionId: $SESSION_ID with error: $ERROR',
 });

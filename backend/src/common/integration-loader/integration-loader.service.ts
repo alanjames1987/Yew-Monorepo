@@ -134,10 +134,10 @@ export class IntegrationLoaderService implements OnModuleInit {
         `IntegrationLoaderService.load:${directory}`,
         async (span) => {
           try {
-            const module = require(
+            const module = await import(
               require.resolve(entry, {
                 paths: [integrationRoot],
-              }),
+              })
             );
 
             const integrationFn = module.integration;

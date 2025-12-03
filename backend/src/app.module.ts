@@ -20,7 +20,7 @@ import { ContextModule } from './common/context/context.module';
 import { LoggerModule } from './common/logger/logger.module';
 import { TracingModule } from './common/tracing/tracing.module';
 import { MetricsModule } from './common/metrics/metrics.module';
-import { HealthModule } from './common/health/health.module';
+// import { HealthModule } from './common/health/health.module';
 
 // resource modules
 
@@ -78,7 +78,7 @@ import {
     LoggerModule,
     TracingModule,
     MetricsModule,
-    HealthModule,
+    // HealthModule,
 
     AuthorizationModule,
 

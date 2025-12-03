@@ -36,14 +36,16 @@ export const userIntegrationLogs = createLogs('userIntegrationLogs', {
   updateOneStarting: 'User integration update process initiated for id: $ID',
   updateOneComplete:
     'User integration successfully updated for id: $ID with userId: $USER_ID and integrationId: $INTEGRATION_ID',
-  updateOneNotFoundError: 'User integration update failed - not found for id: $ID',
+  updateOneNotFoundError:
+    'User integration update failed - not found for id: $ID',
   updateOneUnexpectedError:
     'Unexpected error during user integration update for id: $ID with error: $ERROR',
 
   // deleteOne method
   deleteOneStarting: 'User integration deletion process initiated for id: $ID',
   deleteOneComplete: 'User integration successfully deleted for id: $ID',
-  deleteOneNotFoundError: 'User integration deletion failed - not found for id: $ID',
+  deleteOneNotFoundError:
+    'User integration deletion failed - not found for id: $ID',
   deleteOneUnexpectedError:
     'Unexpected error during user integration deletion for id: $ID with error: $ERROR',
 });

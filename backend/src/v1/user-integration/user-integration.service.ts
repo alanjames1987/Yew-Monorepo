@@ -377,7 +377,11 @@ export class UserIntegrationService {
           userId: entity.userId,
           integrationId: entity.integrationId,
         }),
-        { ...context, userId: entity.userId, integrationId: entity.integrationId },
+        {
+          ...context,
+          userId: entity.userId,
+          integrationId: entity.integrationId,
+        },
       );
 
       return this.toUserIntegration(entity);

@@ -380,7 +380,9 @@ export class UserSessionService {
     };
 
     this.logger.logWithContext(
-      userSessionLogs.deleteOneStarting.replace({ sessionId: values.sessionId }),
+      userSessionLogs.deleteOneStarting.replace({
+        sessionId: values.sessionId,
+      }),
       context,
     );
 
@@ -390,7 +392,9 @@ export class UserSessionService {
       });
 
       this.logger.logWithContext(
-        userSessionLogs.deleteOneComplete.replace({ sessionId: values.sessionId }),
+        userSessionLogs.deleteOneComplete.replace({
+          sessionId: values.sessionId,
+        }),
         context,
       );
     } catch (error) {

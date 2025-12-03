@@ -1,4 +1,3 @@
-// @ts-ignore
 import { helloWorld } from 'hello-world-npm';
 
 import {
