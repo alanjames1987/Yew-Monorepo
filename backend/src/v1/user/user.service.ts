@@ -32,8 +32,6 @@ export interface UserCreateOneInput {
 
 export interface UserReadManyInput extends BaseReadManyInput {
   user?: User;
-  email?: string;
-  name?: string;
 }
 
 export interface UserReadOneInput {
@@ -129,20 +127,6 @@ export class UserService {
     const queryBuilder = this.userRepository.createQueryBuilder('user');
 
     applyBaseReadManyFilters(queryBuilder, values);
-
-    // TODO: fully remove this functionality
-    // user management is v2
-    // if (values?.email) {
-    //   queryBuilder.andWhere('user.email = :email', {
-    //     email: values.email,
-    //   });
-    // }
-
-    // if (values?.name) {
-    //   queryBuilder.andWhere('user.name LIKE :name', {
-    //     name: `%${values.name}%`,
-    //   });
-    // }
 
     const total = await queryBuilder.getCount();
 

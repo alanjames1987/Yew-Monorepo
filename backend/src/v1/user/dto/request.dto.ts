@@ -4,29 +4,6 @@ import { Transform } from 'class-transformer';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
-export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {
-  constructor(value: any) {
-    super(value);
-    Object.assign(this, value);
-  }
-
-  @ApiPropertyOptional({
-    description: 'Search by email',
-    example: 'test@test.com',
-  })
-  @IsOptional()
-  @IsEmail()
-  public email?: string;
-
-  @ApiPropertyOptional({
-    description: 'Search by name',
-    example: 'John Doe',
-  })
-  @IsOptional()
-  @IsString()
-  public name?: string;
-}
-
 export class UserCreateOneBodyDTO {
   @ApiPropertyOptional({
     type: String,
@@ -66,3 +43,5 @@ export class UserUpdateOneBodyDTO {
   @IsString()
   public name?: string;
 }
+
+export class UserReadManyQueryDTO extends BaseReadManyQueryDTO {}

@@ -3,7 +3,8 @@ import * as path from 'path';
 
 import * as argon2 from 'argon2';
 
-import { Controller, Get, Injectable } from '@nestjs/common';
+import { Response } from 'express';
+import { Controller, Get, Injectable, Res } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
@@ -22,8 +23,8 @@ import {
 @Controller('healthcheck')
 export class HealthCheckController {
   @Get()
-  async healthcheck(): Promise<any> {
-    return 'OK';
+  async healthcheck(@Res() res: Response): Promise<any> {
+    res.send('OK');
   }
 }
 
