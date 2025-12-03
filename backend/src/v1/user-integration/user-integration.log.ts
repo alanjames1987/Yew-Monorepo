@@ -1,0 +1,49 @@
+import { createLogs } from '../../common/logger/create-logs.helper';
+
+/**
+ * User Integration Log Messages
+ *
+ * Each log message is unique across the codebase for easy searchability.
+ * Use $VARIABLE placeholders for dynamic values (e.g., $ID, $USER_ID, $INTEGRATION_ID).
+ */
+export const userIntegrationLogs = createLogs('userIntegrationLogs', {
+  // createOne method
+  createOneStarting:
+    'User integration creation process initiated for userId: $USER_ID and integrationId: $INTEGRATION_ID',
+  createOneComplete:
+    'User integration successfully created with id: $ID for userId: $USER_ID and integrationId: $INTEGRATION_ID',
+  createOneAlreadyExistsError:
+    'User integration creation failed - already exists for userId: $USER_ID and integrationId: $INTEGRATION_ID',
+  createOneUnexpectedError:
+    'Unexpected error during user integration creation for userId: $USER_ID and integrationId: $INTEGRATION_ID with error: $ERROR',
+
+  // readMany method
+  readManyStarting: 'User integration list retrieval initiated',
+  readManyComplete:
+    'User integration list retrieval completed with total: $TOTAL and returned: $RETURNED',
+  readManyUnexpectedError:
+    'Unexpected error during user integration list retrieval with error: $ERROR',
+
+  // readOne method
+  readOneStarting: 'Single user integration retrieval initiated for id: $ID',
+  readOneComplete:
+    'Single user integration retrieval completed for id: $ID with userId: $USER_ID and integrationId: $INTEGRATION_ID',
+  readOneNotFoundError: 'User integration not found for id: $ID',
+  readOneUnexpectedError:
+    'Unexpected error during single user integration retrieval for id: $ID with error: $ERROR',
+
+  // updateOne method
+  updateOneStarting: 'User integration update process initiated for id: $ID',
+  updateOneComplete:
+    'User integration successfully updated for id: $ID with userId: $USER_ID and integrationId: $INTEGRATION_ID',
+  updateOneNotFoundError: 'User integration update failed - not found for id: $ID',
+  updateOneUnexpectedError:
+    'Unexpected error during user integration update for id: $ID with error: $ERROR',
+
+  // deleteOne method
+  deleteOneStarting: 'User integration deletion process initiated for id: $ID',
+  deleteOneComplete: 'User integration successfully deleted for id: $ID',
+  deleteOneNotFoundError: 'User integration deletion failed - not found for id: $ID',
+  deleteOneUnexpectedError:
+    'Unexpected error during user integration deletion for id: $ID with error: $ERROR',
+});

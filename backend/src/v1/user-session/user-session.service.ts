@@ -7,12 +7,17 @@ import {
   applyBaseReadManyFilters,
 } from '../../common/service/input';
 
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
 import { UserEntity } from '../user/entities/user.entity';
 import { UserSessionEntity } from './entities/user-session.entity';
 import {
   InvalidCredentialsError,
   SessionNotFoundError,
 } from './user-session.error';
+
+import { userSessionLogs } from './user-session.log';
 
 // Domain Types
 
@@ -67,6 +72,8 @@ export class UserSessionService {
     private readonly sessionRepository: Repository<UserSessionEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
   ) {}
 
   /**
@@ -105,32 +112,82 @@ export class UserSessionService {
    * @throws {InvalidCredentialsError} When email or password is incorrect
    */
   async createOne(values: UserSessionCreateInput): Promise<UserSession> {
-    const user = await this.userRepository
-      .createQueryBuilder('user')
-      .where('user.email = :email', { email: values.email })
-      .addSelect('user.password')
-      .getOne();
+    const context = {
+      module: 'UserSessionService',
+      method: 'createOne',
+      ...this.contextService.getLoggingContext(),
+      email: values.email,
+    };
 
-    if (!user) {
-      throw new InvalidCredentialsError();
+    this.logger.logWithContext(
+      userSessionLogs.createOneStarting.replace({ email: values.email }),
+      context,
+    );
+
+    try {
+      const user = await this.userRepository
+        .createQueryBuilder('user')
+        .where('user.email = :email', { email: values.email })
+        .addSelect('user.password')
+        .getOne();
+
+      if (!user) {
+        this.logger.errorWithContext(
+          userSessionLogs.createOneInvalidCredentialsError.replace({
+            email: values.email,
+          }),
+          '',
+          context,
+        );
+        throw new InvalidCredentialsError();
+      }
+
+      const isValid = await user.verifyPassword(values.password);
+
+      if (!isValid) {
+        this.logger.errorWithContext(
+          userSessionLogs.createOneInvalidCredentialsError.replace({
+            email: values.email,
+          }),
+          '',
+          context,
+        );
+        throw new InvalidCredentialsError();
+      }
+
+      const session = this.sessionRepository.create({
+        sessionId: values.sessionId,
+        userId: user.id,
+        ipAddress: values.ipAddress,
+        userAgent: values.userAgent,
+        expiresAt: values.expiresAt,
+      });
+
+      const saved = await this.sessionRepository.save(session);
+
+      this.logger.logWithContext(
+        userSessionLogs.createOneComplete.replace({
+          sessionId: saved.sessionId,
+          userId: user.id,
+        }),
+        { ...context, sessionId: saved.sessionId, userId: user.id },
+      );
+
+      return this.toUserSession(saved);
+    } catch (error) {
+      // Only log if not already logged
+      if (!(error instanceof InvalidCredentialsError)) {
+        this.logger.errorWithContext(
+          userSessionLogs.createOneUnexpectedError.replace({
+            email: values.email,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
     }
-
-    const isValid = await user.verifyPassword(values.password);
-
-    if (!isValid) {
-      throw new InvalidCredentialsError();
-    }
-
-    const session = this.sessionRepository.create({
-      sessionId: values.sessionId,
-      userId: user.id,
-      ipAddress: values.ipAddress,
-      userAgent: values.userAgent,
-      expiresAt: values.expiresAt,
-    });
-
-    const saved = await this.sessionRepository.save(session);
-    return this.toUserSession(saved);
   }
 
   /**
@@ -146,18 +203,66 @@ export class UserSessionService {
    * @throws {SessionNotFoundError} When the session doesn't exist or doesn't belong to the user
    */
   async readOne(values: UserSessionReadOneInput): Promise<UserSession> {
-    const entity = await this.sessionRepository.findOne({
-      where: {
+    const context = {
+      module: 'UserSessionService',
+      method: 'readOne',
+      ...this.contextService.getLoggingContext(),
+      sessionId: values.sessionId,
+      userId: values.userId,
+    };
+
+    this.logger.logWithContext(
+      userSessionLogs.readOneStarting.replace({
         sessionId: values.sessionId,
         userId: values.userId,
-      },
-    });
+      }),
+      context,
+    );
 
-    if (!entity) {
-      throw new SessionNotFoundError();
+    try {
+      const entity = await this.sessionRepository.findOne({
+        where: {
+          sessionId: values.sessionId,
+          userId: values.userId,
+        },
+      });
+
+      if (!entity) {
+        this.logger.errorWithContext(
+          userSessionLogs.readOneNotFoundError.replace({
+            sessionId: values.sessionId,
+            userId: values.userId,
+          }),
+          '',
+          context,
+        );
+        throw new SessionNotFoundError();
+      }
+
+      this.logger.logWithContext(
+        userSessionLogs.readOneComplete.replace({
+          sessionId: values.sessionId,
+          userId: values.userId,
+        }),
+        context,
+      );
+
+      return this.toUserSession(entity);
+    } catch (error) {
+      // Only log if not already logged
+      if (!(error instanceof SessionNotFoundError)) {
+        this.logger.errorWithContext(
+          userSessionLogs.readOneUnexpectedError.replace({
+            sessionId: values.sessionId,
+            userId: values.userId,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
     }
-
-    return this.toUserSession(entity);
   }
 
   /**
@@ -178,47 +283,80 @@ export class UserSessionService {
   async readMany(
     values: UserSessionReadManyInput,
   ): Promise<UserSessionReadManyOutput> {
-    const queryBuilder = this.sessionRepository.createQueryBuilder('session');
-
-    // Apply base filters (skip, limit, sortKey, sortValue, date filters)
-    applyBaseReadManyFilters(queryBuilder, values);
-
-    // User-specific filter
-    queryBuilder.andWhere('session.userId = :userId', {
+    const context = {
+      module: 'UserSessionService',
+      method: 'readMany',
+      ...this.contextService.getLoggingContext(),
       userId: values.userId,
-    });
-
-    // Only show non-expired sessions
-    queryBuilder.andWhere('session.expiresAt > :now', { now: new Date() });
-
-    // Get total count before pagination
-    const total = await queryBuilder.getCount();
-
-    // Apply sorting
-    if (values.sortKey && values.sortValue) {
-      const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
-      queryBuilder.orderBy(`session.${values.sortKey}`, order);
-    } else {
-      queryBuilder.orderBy('session.createdAt', 'DESC');
-    }
-
-    // Apply pagination
-    if (values.skip) {
-      queryBuilder.skip(values.skip);
-    }
-    if (values.limit) {
-      queryBuilder.take(values.limit);
-    }
-
-    const entities = await queryBuilder.getMany();
-    const results = entities.map((e) => {
-      return this.toUserSession(e);
-    });
-
-    return {
-      total,
-      results,
     };
+
+    this.logger.logWithContext(
+      userSessionLogs.readManyStarting.replace({ userId: values.userId }),
+      context,
+    );
+
+    try {
+      const queryBuilder = this.sessionRepository.createQueryBuilder('session');
+
+      // Apply base filters (skip, limit, sortKey, sortValue, date filters)
+      applyBaseReadManyFilters(queryBuilder, values);
+
+      // User-specific filter
+      queryBuilder.andWhere('session.userId = :userId', {
+        userId: values.userId,
+      });
+
+      // Only show non-expired sessions
+      queryBuilder.andWhere('session.expiresAt > :now', { now: new Date() });
+
+      // Get total count before pagination
+      const total = await queryBuilder.getCount();
+
+      // Apply sorting
+      if (values.sortKey && values.sortValue) {
+        const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
+        queryBuilder.orderBy(`session.${values.sortKey}`, order);
+      } else {
+        queryBuilder.orderBy('session.createdAt', 'DESC');
+      }
+
+      // Apply pagination
+      if (values.skip) {
+        queryBuilder.skip(values.skip);
+      }
+      if (values.limit) {
+        queryBuilder.take(values.limit);
+      }
+
+      const entities = await queryBuilder.getMany();
+      const results = entities.map((e) => {
+        return this.toUserSession(e);
+      });
+
+      this.logger.logWithContext(
+        userSessionLogs.readManyComplete.replace({
+          userId: values.userId,
+          total: total.toString(),
+          returned: results.length.toString(),
+        }),
+        { ...context, total, returned: results.length },
+      );
+
+      return {
+        total,
+        results,
+      };
+    } catch (error) {
+      this.logger.errorWithContext(
+        userSessionLogs.readManyUnexpectedError.replace({
+          userId: values.userId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
   }
 
   /**
@@ -234,8 +372,37 @@ export class UserSessionService {
    * @returns Promise that resolves when deletion is complete
    */
   async deleteOne(values: UserSessionDeleteOneInput): Promise<void> {
-    await this.sessionRepository.delete({
+    const context = {
+      module: 'UserSessionService',
+      method: 'deleteOne',
+      ...this.contextService.getLoggingContext(),
       sessionId: values.sessionId,
-    });
+    };
+
+    this.logger.logWithContext(
+      userSessionLogs.deleteOneStarting.replace({ sessionId: values.sessionId }),
+      context,
+    );
+
+    try {
+      await this.sessionRepository.delete({
+        sessionId: values.sessionId,
+      });
+
+      this.logger.logWithContext(
+        userSessionLogs.deleteOneComplete.replace({ sessionId: values.sessionId }),
+        context,
+      );
+    } catch (error) {
+      this.logger.errorWithContext(
+        userSessionLogs.deleteOneUnexpectedError.replace({
+          sessionId: values.sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
   }
 }

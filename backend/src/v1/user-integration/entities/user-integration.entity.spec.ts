@@ -5,10 +5,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
-import * as dotenv from 'dotenv';
-
-dotenv.config({ path: '.env.test' });
-
 import {
   UserIntegrationEntity,
   UserIntegrationStatus,
@@ -32,7 +28,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
           entities: [UserIntegrationEntity, UserEntity],
           synchronize: true,
           // delete the table/schema before each test
-          // dropSchema: true,
+          dropSchema: true,
           logging: false,
           namingStrategy: new SnakeNamingStrategy(),
         }),

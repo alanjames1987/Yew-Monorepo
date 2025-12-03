@@ -28,6 +28,7 @@ export enum UserIntegrationSyncStatus {
 @Entity('user_integration')
 @Index(['userId'])
 @Index(['integrationId'])
+@Index(['userId', 'integrationId'], { unique: true })
 export class UserIntegrationEntity {
   // Unique identifier for this user integration record
   @PrimaryGeneratedColumn('uuid')

@@ -5,10 +5,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
-import * as dotenv from 'dotenv';
-
-dotenv.config({ path: '.env.test' });
-
 import { UserEntity } from '../../user/entities/user.entity';
 
 import {
@@ -39,7 +35,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
           ],
           synchronize: true,
           // delete the table/schema before each test
-          // dropSchema: true,
+          dropSchema: true,
           logging: false,
           namingStrategy: new SnakeNamingStrategy(),
         }),
@@ -94,8 +90,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
       subject: 'Test Email',
       bodyText: 'This is a test email',
       bodyHtml: '<p>This is a test email</p>',
-    };
-    content.contentMetadata = {
       messageId: '<msg123@gmail.com>',
       threadId: 'thread_456',
       labels: ['INBOX', 'IMPORTANT'],
@@ -122,8 +116,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
       subject: 'Test Email',
       bodyText: 'This is a test email',
       bodyHtml: '<p>This is a test email</p>',
-    });
-    expect(savedContent.contentMetadata).toEqual({
       messageId: '<msg123@gmail.com>',
       threadId: 'thread_456',
       labels: ['INBOX', 'IMPORTANT'],
@@ -179,8 +171,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
         { emoji: 'rocket', count: 3 },
       ],
       threadTs: null,
-    };
-    content.contentMetadata = {
       messageType: 'message',
       isThread: false,
       replyCount: 0,
@@ -240,8 +230,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
       mimeType: 'text/csv',
       rows: 1523,
       preview: 'invoice_id,customer,amount,date\n12345,Acme Corp,1500.00,...',
-    };
-    content.contentMetadata = {
       size: 45632,
       lastModified: '2025-10-09T23:45:00Z',
       permissions: 'rw-r--r--',

@@ -24,7 +24,7 @@ describe('UserController (e2e)', () => {
   afterAll(async () => {
     // clean up
     // this must be done before the app is closed
-    await App.clearDatabase();
+    // await App.clearDatabase();
 
     // close the app to close the database connection
     // this will allow the tests to finish
@@ -48,7 +48,7 @@ describe('UserController (e2e)', () => {
 
     afterEach(async () => {
       // clean up between tests
-      await App.clearDatabase();
+      // await App.clearDatabase();
     });
 
     it('(success) valid values', async () => {
