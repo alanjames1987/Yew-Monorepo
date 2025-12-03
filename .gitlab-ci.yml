@@ -51,7 +51,7 @@ push-any-then-backend-lint-e2e-tests:
     expire_in: 1 week
 
 manual-hello-world:
-  stage: .post
+  stage: .pre
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
@@ -60,7 +60,7 @@ manual-hello-world:
     - echo "helloworld $(date)"
 
 manual-build-backend:
-  stage: .post
+  stage: .pre
   image: docker:24.0.7
   services:
     - docker:24.0.7-dind
