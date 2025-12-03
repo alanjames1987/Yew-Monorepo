@@ -3,7 +3,6 @@ image: node:20
 
 stages:
   - test
-  - build
 
 push-any-then-backend-lint-e2e-tests:
   stage: test
@@ -51,10 +50,18 @@ push-any-then-backend-lint-e2e-tests:
       - backend/coverage/
     expire_in: 1 week
 
+manual-hello-world:
+  stage: .post
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+    - when: never
+  script:
+    - echo "helloworld $(date)"
+
 manual-build-backend:
-  stage: build
+  stage: .post
   image: docker:24.0.7
-  # no before_script here; nothing Node-related runs
   services:
     - docker:24.0.7-dind
   variables:

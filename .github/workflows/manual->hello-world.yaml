@@ -1,0 +1,13 @@
+# this is a workflow to test that manually running tasks works
+
+name: Manual -> Hello World
+
+on:
+  workflow_dispatch:
+
+jobs:
+  hello-world:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print Hello World
+        run: echo "helloworld $(date)"
