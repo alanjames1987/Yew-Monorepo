@@ -1,50 +1,38 @@
-# GitLab CI/CD configuration for Yew Search
-# Runs linting, unit tests, and e2e tests on every push
-
-# Use Node.js Docker image with pnpm pre-installed
+# top-level
 image: node:20
 
-# Install pnpm globally before running jobs
 before_script:
   - corepack enable
   - corepack prepare pnpm@10 --activate
 
-# Define stages
 stages:
   - test
   - build
 
-# Backend tests job
 push-any-then-backend-lint-e2e-tests:
   stage: test
 
-  # PostgreSQL service container
-  # Using alias 'localhost' to match GitHub Actions and local development
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+
   services:
     - name: postgres:16
       alias: localhost
 
-  # Environment variables for PostgreSQL connection
   variables:
-    # PostgreSQL service configuration
     POSTGRES_DB: yew_test
     POSTGRES_USER: postgres
     POSTGRES_PASSWORD: postgres
     POSTGRES_HOST_AUTH_METHOD: trust
-
-    # Application connection settings (matches GitHub Actions)
     POSTGRES_URL: localhost
     POSTGRES_PORT: "5432"
     POSTGRES_USERNAME: postgres
-
-    # Other required env vars
     LOGGER: "TRUE"
     HTTP_PORT: "8443"
     MONGO_MEMORY: "TRUE"
     MONGOOSE_AUTO_INDEX: "TRUE"
     SESSION_DOMAIN: "localhost"
 
-  # Cache pnpm store for faster builds
   cache:
     key:
       files:
@@ -52,7 +40,6 @@ push-any-then-backend-lint-e2e-tests:
     paths:
       - .pnpm-store
 
-  # Test script
   script:
     - cd backend
     - pnpm config set store-dir ../.pnpm-store
@@ -61,7 +48,6 @@ push-any-then-backend-lint-e2e-tests:
     - pnpm test
     - pnpm run test:e2e
 
-  # Artifacts for test results (optional)
   artifacts:
     when: always
     reports:
@@ -72,14 +58,24 @@ push-any-then-backend-lint-e2e-tests:
     expire_in: 1 week
 
 manual-build-backend:
+
   stage: build
+
   image: docker:24.0.7
+
+  before_script: []
+
   services:
     - docker:24.0.7-dind
+
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
-  when: manual
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile .
