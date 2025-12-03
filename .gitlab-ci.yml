@@ -3,7 +3,6 @@ image: node:20
 stages:
   - utility
   - test
-  - build
 
 manual-hello-world:
   stage: utility
@@ -60,7 +59,7 @@ push-any-then-backend-lint-e2e-tests:
     expire_in: 1 week
 
 manual-build-backend:
-  stage: build
+  stage: utility
   image: docker:24.0.7
   services:
     - docker:24.0.7-dind
