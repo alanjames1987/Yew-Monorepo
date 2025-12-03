@@ -1,8 +1,17 @@
-# Use Node for test job by default
 image: node:20
 
 stages:
+  - utility
   - test
+  - build
+
+manual-hello-world:
+  stage: utility
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - when: manual
+  script:
+    - echo "helloworld $(date)"
 
 push-any-then-backend-lint-e2e-tests:
   stage: test
@@ -50,17 +59,8 @@ push-any-then-backend-lint-e2e-tests:
       - backend/coverage/
     expire_in: 1 week
 
-manual-hello-world:
-  stage: .pre
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-      when: manual
-    - when: never
-  script:
-    - echo "helloworld $(date)"
-
 manual-build-backend:
-  stage: .pre
+  stage: build
   image: docker:24.0.7
   services:
     - docker:24.0.7-dind
