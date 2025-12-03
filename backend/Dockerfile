@@ -1,38 +1,36 @@
-# currently using Ubuntu 24.04 because of the mongodb-memory-server
-# TODO: use a smaller image in the future when we can optimize it
-FROM ubuntu:24.04
+# Dockerfile at repo root (Yew-Monorepo/Dockerfile.backend)
 
-RUN apt-get update && \
-  apt-get install -y curl && \
-  apt-get install -y nodejs && \
-  apt-get install -y pnpm
+FROM node:20-slim
 
-WORKDIR /backend
+# Root working directory
+WORKDIR /app
 
-COPY package.json package.json
-COPY package-lock.json package-lock.json
-COPY tsconfig.build.json tsconfig.build.json
-COPY tsconfig.json tsconfig.json
-COPY src src
+# Enable pnpm via corepack
+RUN corepack enable && corepack prepare pnpm@10 --activate
 
-# install all node modules for the build process
-# RUN pnpm ci --only=production \
-RUN \
-	pnpm i \
-	&& \
-	pnpm run build \
-	&& \
-	pnpm prune --production
+# Copy shared base tsconfig (used by backend/tsconfig.json via "extends")
+COPY tsconfig.base.json ./tsconfig.base.json
 
-# remove unneeded files for production
-RUN \
-	rm \
-		package-lock.json \
-		tsconfig.build.json \
-		tsconfig.json \
-	&& \
-	rm -rf src
+# Copy backend manifests and config
+COPY backend/package.json ./backend/package.json
+COPY backend/pnpm-lock.yaml ./backend/pnpm-lock.yaml
+COPY backend/nest-cli.json ./backend/nest-cli.json
+COPY backend/tsconfig.json ./backend/tsconfig.json
+COPY backend/tsconfig.build.json ./backend/tsconfig.build.json
+
+# Copy backend source
+COPY backend/src ./backend/src
+
+# Build backend
+WORKDIR /app/backend
+
+RUN pnpm install --frozen-lockfile \
+  && pnpm run build \
+  && pnpm prune --prod
+
+# Optional: clean dev-only files
+RUN rm tsconfig.json tsconfig.build.json && rm -rf src
 
 EXPOSE 8443
 
-CMD [ "pnpm", "run", "start:prod" ]
+CMD ["pnpm", "run", "start:prod"]

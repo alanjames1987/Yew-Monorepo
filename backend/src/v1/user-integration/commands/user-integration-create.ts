@@ -41,7 +41,6 @@ export class UserIntegrationCreateCommand extends CommandRunner {
         user = await this.userService.readOne({ id: userId });
       } else {
         const { results } = await this.userService.readMany({
-          email,
           limit: 1,
         });
         if (results.length === 0) {

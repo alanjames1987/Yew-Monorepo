@@ -12,9 +12,10 @@ before_script:
 # Define stages
 stages:
   - test
+  - build
 
 # Backend tests job
-backend-lint-e2e-tests:
+push-any-then-backend-lint-e2e-tests:
   stage: test
 
   # PostgreSQL service container
@@ -69,3 +70,25 @@ backend-lint-e2e-tests:
     paths:
       - backend/coverage/
     expire_in: 1 week
+
+manual-build-backend:
+  stage: build
+  image: docker:24.0.7
+  services:
+    - docker:24.0.7-dind
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
+  when: manual
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile .
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
+      fi
+    - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        docker push "$IMAGE_NAME:latest"
+      fi
