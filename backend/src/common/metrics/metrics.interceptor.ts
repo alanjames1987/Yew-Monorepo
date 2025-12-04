@@ -9,6 +9,7 @@ import { Observable, throwError } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
 
 import { CustomMetricsService } from './metrics.service';
+import { METRICS_ENABLED } from '../config/secrets';
 
 /**
  * Interceptor that automatically records HTTP metrics for all requests
@@ -26,6 +27,10 @@ export class MetricsInterceptor implements NestInterceptor {
   constructor(private readonly metricsService: CustomMetricsService) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+    if (!METRICS_ENABLED) {
+      return next.handle();
+    }
+
     const request = context.switchToHttp().getRequest();
     const response = context.switchToHttp().getResponse();
     const startTime = Date.now();

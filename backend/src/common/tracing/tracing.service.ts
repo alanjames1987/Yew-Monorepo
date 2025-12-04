@@ -1,6 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { trace, context, Span, SpanStatusCode } from '@opentelemetry/api';
 
+import { TRACING_ENABLED } from '../config/secrets';
+
 @Injectable()
 export class CustomTracingService implements OnModuleInit {
   private readonly tracer;
@@ -18,6 +20,10 @@ export class CustomTracingService implements OnModuleInit {
    * @returns Active span
    */
   startSpan(name: string, attributes?: Record<string, any>): Span {
+    if (!TRACING_ENABLED) {
+      return trace.getTracer('noop').startSpan('noop');
+    }
+
     const span = this.tracer.startSpan(name, {
       attributes: attributes || {},
     });
@@ -37,6 +43,11 @@ export class CustomTracingService implements OnModuleInit {
     fn: (span: Span) => Promise<T>,
     attributes?: Record<string, any>,
   ): Promise<T> {
+    if (!TRACING_ENABLED) {
+      const noopSpan = trace.getTracer('noop').startSpan('noop');
+      return await fn(noopSpan);
+    }
+
     const span = this.startSpan(name, attributes);
 
     try {
@@ -65,6 +76,10 @@ export class CustomTracingService implements OnModuleInit {
    * Get the current active span
    */
   getActiveSpan(): Span | undefined {
+    if (!TRACING_ENABLED) {
+      return undefined;
+    }
+
     return trace.getActiveSpan();
   }
 
@@ -72,6 +87,10 @@ export class CustomTracingService implements OnModuleInit {
    * Add attributes to the current active span
    */
   setAttributes(attributes: Record<string, any>): void {
+    if (!TRACING_ENABLED) {
+      return;
+    }
+
     const span = this.getActiveSpan();
     if (span) {
       span.setAttributes(attributes);
@@ -82,6 +101,10 @@ export class CustomTracingService implements OnModuleInit {
    * Add an event to the current active span
    */
   addEvent(name: string, attributes?: Record<string, any>): void {
+    if (!TRACING_ENABLED) {
+      return;
+    }
+
     const span = this.getActiveSpan();
     if (span) {
       span.addEvent(name, attributes);
@@ -92,6 +115,10 @@ export class CustomTracingService implements OnModuleInit {
    * Record an exception on the current active span
    */
   recordException(error: Error): void {
+    if (!TRACING_ENABLED) {
+      return;
+    }
+
     const span = this.getActiveSpan();
     if (span) {
       span.recordException(error);

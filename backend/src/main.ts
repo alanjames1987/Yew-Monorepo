@@ -34,6 +34,14 @@ import { ContextInterceptor } from './common/context/context.interceptor';
 import { MetricsInterceptor } from './common/metrics/metrics.interceptor';
 import { TracingInterceptor } from './common/tracing/tracing.interceptor';
 
+// config
+
+import {
+  LOGGING_ENABLED,
+  TRACING_ENABLED,
+  METRICS_ENABLED,
+} from './common/config/secrets';
+
 // modules
 
 import { AppModule } from './app.module';
@@ -60,15 +68,32 @@ async function bootstrap() {
     next();
   });
 
-  // register global interceptors
-  // CRITICAL: Order matters!
-  // ContextInterceptor -> TracingInterceptor -> MetricsInterceptor -> ResponseInterceptor
-  app.useGlobalInterceptors(
-    app.get(ContextInterceptor), // 1. Store context in AsyncLocalStorage FIRST
-    app.get(TracingInterceptor), // 2. Extract trace context
-    app.get(MetricsInterceptor), // 3. Record metrics
-    new ResponseInterceptor(), // 4. Add response metadata
-  );
+  // Build interceptor array in correct order
+  // Order matters: Context -> Tracing -> Metrics -> Response
+  const interceptors: any[] = [];
+
+  // ContextInterceptor is always required (stores context in AsyncLocalStorage)
+  const contextInterceptor = app.get(ContextInterceptor);
+  interceptors.push(contextInterceptor);
+
+  // TracingInterceptor is optional (extracts trace context)
+  if (TRACING_ENABLED) {
+    const tracingInterceptor = app.get(TracingInterceptor);
+    interceptors.push(tracingInterceptor);
+  }
+
+  // MetricsInterceptor is optional (records metrics)
+  if (METRICS_ENABLED) {
+    const metricsInterceptor = app.get(MetricsInterceptor);
+    interceptors.push(metricsInterceptor);
+  }
+
+  // ResponseInterceptor is always required (adds response metadata)
+  const responseInterceptor = new ResponseInterceptor();
+  interceptors.push(responseInterceptor);
+
+  // Register all interceptors
+  app.useGlobalInterceptors(...interceptors);
 
   app.use(
     expressSession({

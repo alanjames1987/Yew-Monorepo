@@ -1,3 +1,7 @@
+let LOGGING_ENABLED: boolean = false;
+let TRACING_ENABLED: boolean = false;
+let METRICS_ENABLED: boolean = false;
+
 let POSTGRES_URL: string = '';
 let POSTGRES_PORT: string = '';
 let POSTGRES_USERNAME: string = '';
@@ -20,6 +24,10 @@ let GOOGLE_CLIENT_SECRET: string = '';
 try {
   const secrets = JSON.parse(process.env.YEW_SECRETS);
 
+  LOGGING_ENABLED = secrets.LOGGING_ENABLED?.toLowerCase() === 'true';
+  TRACING_ENABLED = secrets.TRACING_ENABLED?.toLowerCase() === 'true';
+  METRICS_ENABLED = secrets.METRICS_ENABLED?.toLowerCase() === 'true';
+
   POSTGRES_URL = secrets.POSTGRES_URL;
   POSTGRES_PORT = secrets.POSTGRES_PORT;
   POSTGRES_USERNAME = secrets.POSTGRES_USERNAME;
@@ -36,6 +44,10 @@ try {
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = secrets.GOOGLE_CLIENT_SECRET;
 } catch (e) {
+  LOGGING_ENABLED = process.env.LOGGING_ENABLED?.toLowerCase() === 'true';
+  TRACING_ENABLED = process.env.TRACING_ENABLED?.toLowerCase() === 'true';
+  METRICS_ENABLED = process.env.METRICS_ENABLED?.toLowerCase() === 'true';
+
   POSTGRES_URL = process.env.POSTGRES_URL;
   POSTGRES_PORT = process.env.POSTGRES_PORT;
   POSTGRES_USERNAME = process.env.POSTGRES_USERNAME;
@@ -61,6 +73,9 @@ if (REDIS_HOST && REDIS_PORT) {
 }
 
 export {
+  LOGGING_ENABLED,
+  TRACING_ENABLED,
+  METRICS_ENABLED,
   POSTGRES_URL,
   POSTGRES_PORT,
   POSTGRES_USERNAME,
