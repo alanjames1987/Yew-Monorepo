@@ -25,6 +25,7 @@ import {
   POSTGRES_USERNAME,
   POSTGRES_PASSWORD,
   POSTGRES_DB,
+  NODE_ENV,
 } from '../common/config/secrets';
 
 @Module({
@@ -38,7 +39,7 @@ import {
       database: POSTGRES_DB || 'yew',
       autoLoadEntities: true,
       synchronize: false,
-      logging: process.env.NODE_ENV === 'development',
+      logging: NODE_ENV === 'development',
       namingStrategy: new SnakeNamingStrategy(),
     }),
 

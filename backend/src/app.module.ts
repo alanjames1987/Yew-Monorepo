@@ -42,6 +42,7 @@ import {
   POSTGRES_USERNAME,
   POSTGRES_PASSWORD,
   POSTGRES_DB,
+  NODE_ENV,
 } from './common/config/secrets';
 
 // app controllers
@@ -68,7 +69,7 @@ import {
       password: POSTGRES_PASSWORD || 'postgres',
       database: POSTGRES_DB || 'yew',
       autoLoadEntities: true,
-      synchronize: process.env.NODE_ENV !== 'production', // Auto-sync in dev only
+      synchronize: NODE_ENV !== 'production', // Auto-sync in dev only
       logging: false,
       namingStrategy: new SnakeNamingStrategy(),
     }),

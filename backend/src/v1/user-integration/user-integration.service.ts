@@ -11,6 +11,10 @@ import {
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import {
+  OAUTH_REDIRECT_BASE_URL,
+  FRONTEND_URL,
+} from '../../common/config/secrets';
 
 import {
   UserIntegrationEntity,
@@ -612,7 +616,7 @@ export class UserIntegrationService {
     const state = uuidv7();
 
     // Build redirect URI
-    const redirectUri = `${process.env.OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`;
+    const redirectUri = `${OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`;
 
     // Store OAuth state in session with 5 minute expiration
     session.oauth = {
@@ -662,7 +666,7 @@ export class UserIntegrationService {
     state: string,
     session: any,
   ): Promise<{ success: boolean; redirectUrl: string; error?: string }> {
-    const frontendUrl = process.env.FRONTEND_URL;
+    const frontendUrl = FRONTEND_URL;
 
     try {
       // Validate session has OAuth data
@@ -729,7 +733,7 @@ export class UserIntegrationService {
       }
 
       // Build redirect URI (must match the one used in authorization)
-      const redirectUri = `${process.env.OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`;
+      const redirectUri = `${OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`;
 
       // Exchange code for tokens
       const rawTokens = await IntegrationClass.exchangeCodeForTokens(

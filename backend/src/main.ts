@@ -40,6 +40,13 @@ import {
   LOGGING_ENABLED,
   TRACING_ENABLED,
   METRICS_ENABLED,
+  REDIS_HOST,
+  REDIS_PORT,
+  REDIS_PASSWORD,
+  SESSION_SECRET,
+  NODE_ENV,
+  SESSION_DOMAIN,
+  HTTP_PORT,
 } from './common/config/secrets';
 
 // modules
@@ -52,11 +59,11 @@ async function bootstrap() {
   });
 
   const redisClient = new RedisClient({
-    host: process.env.REDIS_HOST || 'localhost',
-    port: parseInt(process.env.REDIS_PORT || '6379'),
-    // db: parseInt(process.env.REDIS_DB || '0'),
+    host: REDIS_HOST || 'localhost',
+    port: parseInt(REDIS_PORT || '6379'),
+    // db: parseInt(REDIS_DB || '0'),
     db: 1,
-    password: process.env.REDIS_PASSWORD || undefined,
+    password: REDIS_PASSWORD || undefined,
   });
 
   // attach a requestId and start for logging each request
@@ -97,15 +104,15 @@ async function bootstrap() {
 
   app.use(
     expressSession({
-      secret: process.env.SESSION_SECRET || 'change-this-in-production',
+      secret: SESSION_SECRET || 'change-this-in-production',
       resave: false,
       saveUninitialized: false,
       cookie: {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: NODE_ENV === 'production',
         // sameSite: 'strict',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        domain: process.env.SESSION_DOMAIN || undefined,
+        domain: SESSION_DOMAIN || undefined,
       },
       store: new RedisStore({
         client: redisClient,
@@ -139,7 +146,7 @@ async function bootstrap() {
 
   await app.startAllMicroservices();
 
-  await app.listen(process.env.HTTP_PORT || 8443);
+  await app.listen(HTTP_PORT || 8443);
 }
 
 bootstrap();

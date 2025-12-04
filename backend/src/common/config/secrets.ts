@@ -2,6 +2,24 @@ let LOGGING_ENABLED: boolean = false;
 let TRACING_ENABLED: boolean = false;
 let METRICS_ENABLED: boolean = false;
 
+let HTTP_PORT: string = '';
+let NODE_ENV: string = '';
+let SERVICE_NAME: string = '';
+let HOSTNAME: string = '';
+
+let SESSION_SECRET: string = '';
+let SESSION_DOMAIN: string = '';
+
+let LOKI_URL: string = '';
+let DATADOG_API_KEY: string = '';
+let DATADOG_SITE: string = '';
+
+let DD_AGENT_HOST: string = '';
+let DD_DOGSTATSD_PORT: string = '';
+
+let OAUTH_REDIRECT_BASE_URL: string = '';
+let FRONTEND_URL: string = '';
+
 let POSTGRES_URL: string = '';
 let POSTGRES_PORT: string = '';
 let POSTGRES_USERNAME: string = '';
@@ -28,6 +46,24 @@ try {
   TRACING_ENABLED = secrets.TRACING_ENABLED?.toLowerCase() === 'true';
   METRICS_ENABLED = secrets.METRICS_ENABLED?.toLowerCase() === 'true';
 
+  HTTP_PORT = secrets.HTTP_PORT;
+  NODE_ENV = secrets.NODE_ENV;
+  SERVICE_NAME = secrets.SERVICE_NAME;
+  HOSTNAME = secrets.HOSTNAME;
+
+  SESSION_SECRET = secrets.SESSION_SECRET;
+  SESSION_DOMAIN = secrets.SESSION_DOMAIN;
+
+  LOKI_URL = secrets.LOKI_URL;
+  DATADOG_API_KEY = secrets.DATADOG_API_KEY;
+  DATADOG_SITE = secrets.DATADOG_SITE;
+
+  DD_AGENT_HOST = secrets.DD_AGENT_HOST;
+  DD_DOGSTATSD_PORT = secrets.DD_DOGSTATSD_PORT;
+
+  OAUTH_REDIRECT_BASE_URL = secrets.OAUTH_REDIRECT_BASE_URL;
+  FRONTEND_URL = secrets.FRONTEND_URL;
+
   POSTGRES_URL = secrets.POSTGRES_URL;
   POSTGRES_PORT = secrets.POSTGRES_PORT;
   POSTGRES_USERNAME = secrets.POSTGRES_USERNAME;
@@ -47,6 +83,24 @@ try {
   LOGGING_ENABLED = process.env.LOGGING_ENABLED?.toLowerCase() === 'true';
   TRACING_ENABLED = process.env.TRACING_ENABLED?.toLowerCase() === 'true';
   METRICS_ENABLED = process.env.METRICS_ENABLED?.toLowerCase() === 'true';
+
+  HTTP_PORT = process.env.HTTP_PORT;
+  NODE_ENV = process.env.NODE_ENV;
+  SERVICE_NAME = process.env.SERVICE_NAME;
+  HOSTNAME = process.env.HOSTNAME;
+
+  SESSION_SECRET = process.env.SESSION_SECRET;
+  SESSION_DOMAIN = process.env.SESSION_DOMAIN;
+
+  LOKI_URL = process.env.LOKI_URL;
+  DATADOG_API_KEY = process.env.DATADOG_API_KEY;
+  DATADOG_SITE = process.env.DATADOG_SITE;
+
+  DD_AGENT_HOST = process.env.DD_AGENT_HOST;
+  DD_DOGSTATSD_PORT = process.env.DD_DOGSTATSD_PORT;
+
+  OAUTH_REDIRECT_BASE_URL = process.env.OAUTH_REDIRECT_BASE_URL;
+  FRONTEND_URL = process.env.FRONTEND_URL;
 
   POSTGRES_URL = process.env.POSTGRES_URL;
   POSTGRES_PORT = process.env.POSTGRES_PORT;
@@ -76,6 +130,19 @@ export {
   LOGGING_ENABLED,
   TRACING_ENABLED,
   METRICS_ENABLED,
+  HTTP_PORT,
+  NODE_ENV,
+  SERVICE_NAME,
+  HOSTNAME,
+  SESSION_SECRET,
+  SESSION_DOMAIN,
+  LOKI_URL,
+  DATADOG_API_KEY,
+  DATADOG_SITE,
+  DD_AGENT_HOST,
+  DD_DOGSTATSD_PORT,
+  OAUTH_REDIRECT_BASE_URL,
+  FRONTEND_URL,
   POSTGRES_URL,
   POSTGRES_PORT,
   POSTGRES_USERNAME,

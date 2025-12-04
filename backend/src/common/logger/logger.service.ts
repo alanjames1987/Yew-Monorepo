@@ -2,8 +2,15 @@ import { Injectable, LoggerService, LogLevel } from '@nestjs/common';
 import { Logger as NestLogger } from '@nestjs/common';
 
 import { LogBase } from './create-logs.helper';
-
-import { LOGGING_ENABLED } from '../config/secrets';
+import {
+  LOGGING_ENABLED,
+  LOKI_URL,
+  DATADOG_API_KEY,
+  DATADOG_SITE,
+  SERVICE_NAME,
+  NODE_ENV,
+  HOSTNAME,
+} from '../config/secrets';
 
 export interface LogContext {
   module: string;
@@ -30,12 +37,12 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
   constructor() {
     super('Application');
 
-    // Load configuration from environment variables
-    this.lokiUrl = process.env.LOKI_URL || '';
-    this.datadogApiKey = process.env.DATADOG_API_KEY || '';
-    this.datadogSite = process.env.DATADOG_SITE || 'datadoghq.com';
-    this.serviceName = process.env.SERVICE_NAME || 'yew-backend';
-    this.environment = process.env.NODE_ENV || 'development';
+    // Load configuration from secrets
+    this.lokiUrl = LOKI_URL || '';
+    this.datadogApiKey = DATADOG_API_KEY || '';
+    this.datadogSite = DATADOG_SITE || 'datadoghq.com';
+    this.serviceName = SERVICE_NAME || 'yew-backend';
+    this.environment = NODE_ENV || 'development';
   }
 
   /**
@@ -255,7 +262,7 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       const payload = {
         ddsource: 'nodejs',
         ddtags: `env:${this.environment},service:${this.serviceName},module:${logEntry.module}`,
-        hostname: process.env.HOSTNAME || 'unknown',
+        hostname: HOSTNAME || 'unknown',
         message: logEntry.message,
         level: logEntry.level,
         service: this.serviceName,

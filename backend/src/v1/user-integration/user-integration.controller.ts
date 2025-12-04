@@ -30,6 +30,8 @@ import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 
 import { BaseRequest } from '../../common/dto/requests';
 
+import { FRONTEND_URL } from '../../common/config/secrets';
+
 import { UserIntegrationService } from './user-integration.service';
 
 import {
@@ -233,7 +235,7 @@ export class UserIntegrationController {
       return res.redirect(authUrl);
     } catch (error: any) {
       // On error, redirect to frontend error page
-      const frontendUrl = process.env.FRONTEND_URL;
+      const frontendUrl = FRONTEND_URL;
       return res.redirect(
         `${frontendUrl}/integration/error?reason=authorization_failed&message=${encodeURIComponent(error.message)}`,
       );
@@ -255,7 +257,7 @@ export class UserIntegrationController {
   ) {
     // Handle user denial or OAuth errors
     if (error) {
-      const frontendUrl = process.env.FRONTEND_URL;
+      const frontendUrl = FRONTEND_URL;
       return res.redirect(
         `${frontendUrl}/integration/error?reason=${error === 'access_denied' ? 'access_denied' : 'oauth_error'}`,
       );
@@ -263,7 +265,7 @@ export class UserIntegrationController {
 
     // Validate required parameters
     if (!code || !state) {
-      const frontendUrl = process.env.FRONTEND_URL;
+      const frontendUrl = FRONTEND_URL;
       return res.redirect(
         `${frontendUrl}/integration/error?reason=missing_parameters`,
       );

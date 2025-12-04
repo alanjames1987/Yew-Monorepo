@@ -2,6 +2,13 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import * as promClient from 'prom-client';
 import { StatsD } from 'hot-shots';
 
+import {
+  DD_AGENT_HOST,
+  DD_DOGSTATSD_PORT,
+  SERVICE_NAME,
+  NODE_ENV,
+} from '../config/secrets';
+
 @Injectable()
 export class CustomMetricsService implements OnModuleInit {
   private readonly register: promClient.Registry;
@@ -25,12 +32,12 @@ export class CustomMetricsService implements OnModuleInit {
 
     // Initialize DogStatsD client for Datadog
     this.dogstatsd = new StatsD({
-      host: process.env.DD_AGENT_HOST || 'localhost',
-      port: parseInt(process.env.DD_DOGSTATSD_PORT || '8125'),
+      host: DD_AGENT_HOST || 'localhost',
+      port: parseInt(DD_DOGSTATSD_PORT || '8125'),
       prefix: 'yew.backend.',
       globalTags: {
-        service: process.env.SERVICE_NAME || 'yew-backend',
-        env: process.env.NODE_ENV || 'development',
+        service: SERVICE_NAME || 'yew-backend',
+        env: NODE_ENV || 'development',
       },
     });
   }

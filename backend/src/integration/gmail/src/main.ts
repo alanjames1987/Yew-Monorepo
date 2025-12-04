@@ -10,6 +10,11 @@ import {
   BaseTaskResult,
 } from '../../_base/main';
 
+import {
+  GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET,
+} from '../../../common/config/secrets';
+
 export type GmailTaskType = 'start' | 'getEmailList' | 'downloadEmail';
 
 export class GmailTaskPayload {
@@ -107,8 +112,8 @@ export class GmailIntegration extends BaseIntegration {
     redirectUri: string,
     state: string,
   ): string {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const clientId = GOOGLE_CLIENT_ID;
+    const clientSecret = GOOGLE_CLIENT_SECRET;
 
     if (!clientId || !clientSecret) {
       throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables');
@@ -141,8 +146,8 @@ export class GmailIntegration extends BaseIntegration {
     code: string,
     redirectUri: string,
   ): Promise<Record<string, any>> {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const clientId = GOOGLE_CLIENT_ID;
+    const clientSecret = GOOGLE_CLIENT_SECRET;
 
     if (!clientId || !clientSecret) {
       throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables');
@@ -166,8 +171,8 @@ export class GmailIntegration extends BaseIntegration {
   static validateTokens(
     tokens: Record<string, any>,
   ): GmailAuthCredentials {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const clientId = GOOGLE_CLIENT_ID;
+    const clientSecret = GOOGLE_CLIENT_SECRET;
 
     if (!clientId || !clientSecret) {
       throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables');
