@@ -7,9 +7,13 @@ import {
   applyBaseReadManyFilters,
 } from '../../common/service/input';
 
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
 import { UserEntity } from './entities/user.entity';
 
 import { UserNotFoundError, UserAlreadyExistsError } from './user.error';
+import { userLogs } from './user.log';
 
 // Domain Types
 
@@ -25,35 +29,40 @@ export interface User {
 
 export interface UserCreateOneInput {
   user?: User;
-  name?: string;
+  name: string;
   email: string;
   password: string;
 }
 
 export interface UserReadManyInput extends BaseReadManyInput {
-  user?: User;
+  user: User;
 }
 
+// this can be used by the system during auth or by the controller
+// so the user is optional
+// if a string is provided the string is representing the system during auth
 export interface UserReadOneInput {
-  user?: User | string; // string is for the system during auth
+  user?: User | string;
   id: string;
 }
 
 export interface UserReadOneMeInput {
-  user?: User;
+  user: User;
 }
 
 export interface UserUpdateOneInput {
-  user?: User;
+  user: User;
   id: string;
   name?: string;
 }
 
 export interface UserDeleteOneInput {
-  user?: User;
+  user: User;
   id: string;
 }
 
+// user is optional because this is currently only used by the CLI
+// the CLI can pass either an id or an email to update the password
 export interface UserUpdatePasswordInput {
   user?: User;
   id?: string;
@@ -75,6 +84,8 @@ export class UserService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
   ) {}
 
   /**
@@ -99,23 +110,65 @@ export class UserService {
    * @throws {UserAlreadyExistsError} When a user with the email already exists
    */
   async createOne(values: UserCreateOneInput): Promise<User> {
-    // Check if user already exists
-    const existingUser = await this.userRepository.findOne({
-      where: { email: values.email },
-    });
-
-    if (existingUser) {
-      throw new UserAlreadyExistsError(values.email);
-    }
-
-    const user = this.userRepository.create({
-      name: values.name || '',
+    const context = {
+      module: 'UserService',
+      method: 'createOne',
+      ...this.contextService.getLoggingContext(),
       email: values.email,
-      password: values.password,
-    });
+    };
 
-    const savedUser = await this.userRepository.save(user);
-    return this.toUser(savedUser);
+    this.logger.logWithContext(
+      userLogs.createOneStarting.replace({ email: values.email }),
+      context,
+    );
+
+    try {
+      // Check if user already exists
+      const existingUser = await this.userRepository.findOne({
+        where: { email: values.email },
+      });
+
+      if (existingUser) {
+        this.logger.errorWithContext(
+          userLogs.createOneAlreadyExistsError.replace({
+            email: values.email,
+          }),
+          '',
+          context,
+        );
+        throw new UserAlreadyExistsError(values.email);
+      }
+
+      const user = this.userRepository.create({
+        name: values.name || '',
+        email: values.email,
+        password: values.password,
+      });
+
+      const savedUser = await this.userRepository.save(user);
+
+      this.logger.logWithContext(
+        userLogs.createOneComplete.replace({
+          id: savedUser.id,
+          email: savedUser.email,
+        }),
+        { ...context, id: savedUser.id },
+      );
+
+      return this.toUser(savedUser);
+    } catch (error) {
+      if (!(error instanceof UserAlreadyExistsError)) {
+        this.logger.errorWithContext(
+          userLogs.createOneUnexpectedError.replace({
+            email: values.email,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
+    }
   }
 
   /**
@@ -124,33 +177,60 @@ export class UserService {
    * @returns Object containing total count and array of user domain objects
    */
   async readMany(values: UserReadManyInput): Promise<UserReadManyOutput> {
-    const queryBuilder = this.userRepository.createQueryBuilder('user');
-
-    applyBaseReadManyFilters(queryBuilder, values);
-
-    const total = await queryBuilder.getCount();
-
-    if (values.sortKey && values.sortValue) {
-      const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
-      queryBuilder.orderBy(`user.${values.sortKey}`, order);
-    } else {
-      queryBuilder.orderBy('user.created_at', 'DESC');
-    }
-
-    if (values.skip) {
-      queryBuilder.skip(values.skip);
-    }
-    if (values.limit) {
-      queryBuilder.take(values.limit);
-    }
-
-    const entities = await queryBuilder.getMany();
-    const results = entities.map((entity) => this.toUser(entity));
-
-    return {
-      total,
-      results,
+    const context = {
+      module: 'UserService',
+      method: 'readMany',
+      ...this.contextService.getLoggingContext(),
     };
+
+    this.logger.logWithContext(userLogs.readManyStarting, context);
+
+    try {
+      const queryBuilder = this.userRepository.createQueryBuilder('user');
+
+      applyBaseReadManyFilters(queryBuilder, values);
+
+      const total = await queryBuilder.getCount();
+
+      if (values.sortKey && values.sortValue) {
+        const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
+        queryBuilder.orderBy(`user.${values.sortKey}`, order);
+      } else {
+        queryBuilder.orderBy('user.created_at', 'DESC');
+      }
+
+      if (values.skip) {
+        queryBuilder.skip(values.skip);
+      }
+      if (values.limit) {
+        queryBuilder.take(values.limit);
+      }
+
+      const entities = await queryBuilder.getMany();
+      const results = entities.map((entity) => this.toUser(entity));
+
+      this.logger.logWithContext(
+        userLogs.readManyComplete.replace({
+          total: total.toString(),
+          returned: results.length.toString(),
+        }),
+        { ...context, total, returned: results.length },
+      );
+
+      return {
+        total,
+        results,
+      };
+    } catch (error) {
+      this.logger.errorWithContext(
+        userLogs.readManyUnexpectedError.replace({
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
   }
 
   /**
@@ -160,15 +240,54 @@ export class UserService {
    * @throws {UserNotFoundError} When user is not found
    */
   async readOne(values: UserReadOneInput): Promise<User> {
-    const entity = await this.userRepository.findOne({
-      where: { id: values.id },
-    });
+    const context = {
+      module: 'UserService',
+      method: 'readOne',
+      ...this.contextService.getLoggingContext(),
+      id: values.id,
+    };
 
-    if (!entity) {
-      throw new UserNotFoundError(values.id);
+    this.logger.logWithContext(
+      userLogs.readOneStarting.replace({ id: values.id }),
+      context,
+    );
+
+    try {
+      const entity = await this.userRepository.findOne({
+        where: { id: values.id },
+      });
+
+      if (!entity) {
+        this.logger.errorWithContext(
+          userLogs.readOneNotFoundError.replace({ id: values.id }),
+          '',
+          context,
+        );
+        throw new UserNotFoundError(values.id);
+      }
+
+      this.logger.logWithContext(
+        userLogs.readOneComplete.replace({
+          id: entity.id,
+          email: entity.email,
+        }),
+        { ...context, email: entity.email },
+      );
+
+      return this.toUser(entity);
+    } catch (error) {
+      if (!(error instanceof UserNotFoundError)) {
+        this.logger.errorWithContext(
+          userLogs.readOneUnexpectedError.replace({
+            id: values.id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
     }
-
-    return this.toUser(entity);
   }
 
   /**
@@ -178,19 +297,59 @@ export class UserService {
    * @throws {UserNotFoundError} When user is not found
    */
   async readOneMe(values: UserReadOneMeInput): Promise<User> {
-    if (!values.user?.id) {
-      throw new UserNotFoundError('current user');
+    const context = {
+      module: 'UserService',
+      method: 'readOneMe',
+      ...this.contextService.getLoggingContext(),
+      id: values.user.id,
+    };
+
+    this.logger.logWithContext(
+      userLogs.readOneMeStarting.replace({ id: values.user.id }),
+      context,
+    );
+
+    try {
+      // The AuthorizationGuard ensures values.user.id is always present
+      // No need for a null check here.
+
+      const entity = await this.userRepository.findOne({
+        where: { id: values.user.id },
+      });
+
+      if (!entity) {
+        // This case should ideally not be hit if AuthorizationGuard works correctly
+        // but is kept for defensive programming.
+        this.logger.errorWithContext(
+          userLogs.readOneMeNotFoundError.replace({ id: values.user.id }),
+          '',
+          context,
+        );
+        throw new UserNotFoundError(values.user.id);
+      }
+
+      this.logger.logWithContext(
+        userLogs.readOneMeComplete.replace({
+          id: entity.id,
+          email: entity.email,
+        }),
+        { ...context, email: entity.email },
+      );
+
+      return this.toUser(entity);
+    } catch (error) {
+      if (!(error instanceof UserNotFoundError)) {
+        this.logger.errorWithContext(
+          userLogs.readOneMeUnexpectedError.replace({
+            id: values.user.id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
     }
-
-    const entity = await this.userRepository.findOne({
-      where: { id: values.user.id },
-    });
-
-    if (!entity) {
-      throw new UserNotFoundError(values.user.id);
-    }
-
-    return this.toUser(entity);
   }
 
   /**
@@ -200,20 +359,60 @@ export class UserService {
    * @throws {UserNotFoundError} When user is not found
    */
   async updateOne(values: UserUpdateOneInput): Promise<User> {
-    const entity = await this.userRepository.findOne({
-      where: { id: values.id },
-    });
+    const context = {
+      module: 'UserService',
+      method: 'updateOne',
+      ...this.contextService.getLoggingContext(),
+      id: values.id,
+    };
 
-    if (!entity) {
-      throw new UserNotFoundError(values.id);
+    this.logger.logWithContext(
+      userLogs.updateOneStarting.replace({ id: values.id }),
+      context,
+    );
+
+    try {
+      const entity = await this.userRepository.findOne({
+        where: { id: values.id },
+      });
+
+      if (!entity) {
+        this.logger.errorWithContext(
+          userLogs.updateOneNotFoundError.replace({ id: values.id }),
+          '',
+          context,
+        );
+        throw new UserNotFoundError(values.id);
+      }
+
+      if (values.name !== undefined) {
+        entity.name = values.name;
+      }
+
+      const savedUser = await this.userRepository.save(entity);
+
+      this.logger.logWithContext(
+        userLogs.updateOneComplete.replace({
+          id: savedUser.id,
+          email: savedUser.email,
+        }),
+        { ...context, email: savedUser.email },
+      );
+
+      return this.toUser(savedUser);
+    } catch (error) {
+      if (!(error instanceof UserNotFoundError)) {
+        this.logger.errorWithContext(
+          userLogs.updateOneUnexpectedError.replace({
+            id: values.id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
     }
-
-    if (values.name !== undefined) {
-      entity.name = values.name;
-    }
-
-    const savedUser = await this.userRepository.save(entity);
-    return this.toUser(savedUser);
   }
 
   /**
@@ -223,44 +422,130 @@ export class UserService {
    * @throws {UserNotFoundError} When user is not found
    */
   async deleteOne(values: UserDeleteOneInput): Promise<void> {
-    const entity = await this.userRepository.findOne({
-      where: { id: values.id },
-    });
+    const context = {
+      module: 'UserService',
+      method: 'deleteOne',
+      ...this.contextService.getLoggingContext(),
+      id: values.id,
+    };
 
-    if (!entity) {
-      throw new UserNotFoundError(values.id);
+    this.logger.logWithContext(
+      userLogs.deleteOneStarting.replace({ id: values.id }),
+      context,
+    );
+
+    try {
+      const entity = await this.userRepository.findOne({
+        where: { id: values.id },
+      });
+
+      if (!entity) {
+        this.logger.errorWithContext(
+          userLogs.deleteOneNotFoundError.replace({ id: values.id }),
+          '',
+          context,
+        );
+        throw new UserNotFoundError(values.id);
+      }
+
+      await this.userRepository.softRemove(entity);
+
+      this.logger.logWithContext(
+        userLogs.deleteOneComplete.replace({ id: values.id }),
+        context,
+      );
+    } catch (error) {
+      if (!(error instanceof UserNotFoundError)) {
+        this.logger.errorWithContext(
+          userLogs.deleteOneUnexpectedError.replace({
+            id: values.id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
     }
-
-    await this.userRepository.softRemove(entity);
   }
 
   /**
    * Update a user's password by ID or email
+   * NOTE: this is currently only used by the CLI and not by the controller
    * @param values - Input containing the user identifier (id or email) and new password
    * @returns The updated user domain object
    * @throws {UserNotFoundError} When user is not found
    */
   async updatePassword(values: UserUpdatePasswordInput): Promise<User> {
-    let entity: UserEntity | null = null;
+    const context = {
+      module: 'UserService',
+      method: 'updatePassword',
+      ...this.contextService.getLoggingContext(),
+      id: values.id || 'unknown',
+      email: values.email || 'unknown',
+    };
 
-    if (values.id) {
-      entity = await this.userRepository.findOne({
-        where: { id: values.id },
-      });
-    } else if (values.email) {
-      entity = await this.userRepository.findOne({
-        where: { email: values.email },
-      });
+    // a user can send an id or email to update the password
+    this.logger.logWithContext(
+      userLogs.updatePasswordStarting.replace({
+        id: values.id || 'N/A',
+        email: values.email || 'N/A',
+      }),
+      context,
+    );
+
+    try {
+      let entity: UserEntity | null = null;
+
+      if (values.id) {
+        entity = await this.userRepository.findOne({
+          where: { id: values.id },
+        });
+      } else if (values.email) {
+        entity = await this.userRepository.findOne({
+          where: { email: values.email },
+        });
+      }
+
+      if (!entity) {
+        const identifier = values.id || values.email || 'unknown';
+        this.logger.errorWithContext(
+          userLogs.updatePasswordNotFoundError.replace({
+            id: values.id || 'N/A',
+            email: values.email || 'N/A',
+          }),
+          '',
+          context,
+        );
+        throw new UserNotFoundError(identifier);
+      }
+
+      entity.password = values.password;
+
+      const savedUser = await this.userRepository.save(entity);
+
+      this.logger.logWithContext(
+        userLogs.updatePasswordComplete.replace({
+          id: savedUser.id,
+          email: savedUser.email,
+        }),
+        { ...context, id: savedUser.id, email: savedUser.email },
+      );
+
+      return this.toUser(savedUser);
+    } catch (error) {
+      if (!(error instanceof UserNotFoundError)) {
+        this.logger.errorWithContext(
+          userLogs.updatePasswordUnexpectedError.replace({
+            id: values.id || 'N/A',
+            email: values.email || 'N/A',
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
     }
-
-    if (!entity) {
-      const identifier = values.id || values.email || 'unknown';
-      throw new UserNotFoundError(identifier);
-    }
-
-    entity.password = values.password;
-
-    const savedUser = await this.userRepository.save(entity);
-    return this.toUser(savedUser);
   }
 }
