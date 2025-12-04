@@ -40,13 +40,7 @@ export class UserIntegrationCreateCommand extends CommandRunner {
       if (userId) {
         user = await this.userService.readOne({ id: userId });
       } else {
-        const { results } = await this.userService.readMany({
-          limit: 1,
-        });
-        if (results.length === 0) {
-          throw new UserNotFoundError(email!);
-        }
-        user = results[0];
+        user = await this.userService.readOne({ email: email });
       }
 
       // Create the integration

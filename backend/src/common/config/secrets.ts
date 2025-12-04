@@ -11,11 +11,7 @@ let SESSION_SECRET: string = '';
 let SESSION_DOMAIN: string = '';
 
 let LOKI_URL: string = '';
-let DATADOG_API_KEY: string = '';
-let DATADOG_SITE: string = '';
-
-let DD_AGENT_HOST: string = '';
-let DD_DOGSTATSD_PORT: string = '';
+let TEMPO_URL: string = '';
 
 let OAUTH_REDIRECT_BASE_URL: string = '';
 let FRONTEND_URL: string = '';
@@ -55,11 +51,7 @@ try {
   SESSION_DOMAIN = secrets.SESSION_DOMAIN;
 
   LOKI_URL = secrets.LOKI_URL;
-  DATADOG_API_KEY = secrets.DATADOG_API_KEY;
-  DATADOG_SITE = secrets.DATADOG_SITE;
-
-  DD_AGENT_HOST = secrets.DD_AGENT_HOST;
-  DD_DOGSTATSD_PORT = secrets.DD_DOGSTATSD_PORT;
+  TEMPO_URL = secrets.TEMPO_URL;
 
   OAUTH_REDIRECT_BASE_URL = secrets.OAUTH_REDIRECT_BASE_URL;
   FRONTEND_URL = secrets.FRONTEND_URL;
@@ -93,11 +85,7 @@ try {
   SESSION_DOMAIN = process.env.SESSION_DOMAIN;
 
   LOKI_URL = process.env.LOKI_URL;
-  DATADOG_API_KEY = process.env.DATADOG_API_KEY;
-  DATADOG_SITE = process.env.DATADOG_SITE;
-
-  DD_AGENT_HOST = process.env.DD_AGENT_HOST;
-  DD_DOGSTATSD_PORT = process.env.DD_DOGSTATSD_PORT;
+  TEMPO_URL = process.env.TEMPO_URL;
 
   OAUTH_REDIRECT_BASE_URL = process.env.OAUTH_REDIRECT_BASE_URL;
   FRONTEND_URL = process.env.FRONTEND_URL;
@@ -137,10 +125,7 @@ export {
   SESSION_SECRET,
   SESSION_DOMAIN,
   LOKI_URL,
-  DATADOG_API_KEY,
-  DATADOG_SITE,
-  DD_AGENT_HOST,
-  DD_DOGSTATSD_PORT,
+  TEMPO_URL,
   OAUTH_REDIRECT_BASE_URL,
   FRONTEND_URL,
   POSTGRES_URL,

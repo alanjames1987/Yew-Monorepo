@@ -1,16 +1,15 @@
-import { Injectable, LoggerService, LogLevel } from '@nestjs/common';
+import { Injectable, LoggerService, LogLevel, Inject, Optional } from '@nestjs/common';
 import { Logger as NestLogger } from '@nestjs/common';
 
 import { LogBase } from './create-logs.helper';
 import {
   LOGGING_ENABLED,
   LOKI_URL,
-  DATADOG_API_KEY,
-  DATADOG_SITE,
   SERVICE_NAME,
   NODE_ENV,
   HOSTNAME,
 } from '../config/secrets';
+import { ContextService } from '../context/context.service';
 
 export interface LogContext {
   module: string;
@@ -20,27 +19,17 @@ export interface LogContext {
   [key: string]: any;
 }
 
-export interface LogService {
-  requestId?: string;
-  traceId?: string;
-  spanId?: string;
-}
-
 @Injectable()
 export class CustomLoggerService extends NestLogger implements LoggerService {
   private lokiUrl: string;
-  private datadogApiKey: string;
-  private datadogSite: string;
   private serviceName: string;
   private environment: string;
 
-  constructor() {
+  constructor(@Optional() private readonly contextService?: ContextService) {
     super('Application');
 
     // Load configuration from secrets
     this.lokiUrl = LOKI_URL || '';
-    this.datadogApiKey = DATADOG_API_KEY || '';
-    this.datadogSite = DATADOG_SITE || 'datadoghq.com';
     this.serviceName = SERVICE_NAME || 'yew-backend';
     this.environment = NODE_ENV || 'development';
   }
@@ -65,7 +54,6 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     );
     super.log(formattedMessage, context.module);
     this.sendToLoki(logEntry);
-    this.sendToDatadog(logEntry);
   }
 
   /**
@@ -93,7 +81,6 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     );
     super.error(formattedMessage, trace, context.module);
     this.sendToLoki(logEntry);
-    this.sendToDatadog(logEntry);
   }
 
   /**
@@ -116,7 +103,6 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     );
     super.warn(formattedMessage, context.module);
     this.sendToLoki(logEntry);
-    this.sendToDatadog(logEntry);
   }
 
   /**
@@ -139,7 +125,6 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     );
     super.debug(formattedMessage, context.module);
     this.sendToLoki(logEntry);
-    this.sendToDatadog(logEntry);
   }
 
   /**
@@ -162,6 +147,7 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
 
   /**
    * Format log entry with all context
+   * Automatically enriches with traceId and spanId from ContextService if available
    */
   private formatLogEntry(
     level: string,
@@ -170,6 +156,9 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     trace?: string,
     logCode?: string,
   ) {
+    // Get trace correlation IDs from AsyncLocalStorage if not provided in context
+    const asyncContext = this.contextService?.getLoggingContext();
+
     return {
       timestamp: new Date().toISOString(),
       level,
@@ -178,8 +167,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       service: this.serviceName,
       environment: this.environment,
       module: context.module,
-      requestId: context.requestId,
-      userId: context.userId,
+      requestId: context.requestId ?? asyncContext?.requestId,
+      userId: context.userId ?? asyncContext?.userId,
+      traceId: asyncContext?.traceId,  // Automatically from ContextService
+      spanId: asyncContext?.spanId,    // Automatically from ContextService
       method: context.method,
       trace,
       ...context,
@@ -250,40 +241,4 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     }
   }
 
-  /**
-   * Send log to Datadog
-   */
-  private sendToDatadog(logEntry: any) {
-    if (!this.datadogApiKey) {
-      return;
-    }
-
-    try {
-      const payload = {
-        ddsource: 'nodejs',
-        ddtags: `env:${this.environment},service:${this.serviceName},module:${logEntry.module}`,
-        hostname: HOSTNAME || 'unknown',
-        message: logEntry.message,
-        level: logEntry.level,
-        service: this.serviceName,
-        ...logEntry,
-      };
-
-      // Send to Datadog asynchronously (fire and forget)
-      fetch(`https://http-intake.logs.${this.datadogSite}/api/v2/logs`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'DD-API-KEY': this.datadogApiKey,
-        },
-        body: JSON.stringify(payload),
-      }).catch((error) => {
-        // Silently fail if Datadog is unavailable
-        console.error('Failed to send log to Datadog:', error.message);
-      });
-    } catch (error) {
-      // Don't let logging errors break the application
-      console.error('Error sending to Datadog:', error);
-    }
-  }
 }

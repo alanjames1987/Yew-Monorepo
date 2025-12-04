@@ -38,12 +38,14 @@ export interface UserReadManyInput extends BaseReadManyInput {
   user: User;
 }
 
-// this can be used by the system during auth or by the controller
+// this can be used by the system during auth, by the controller, or by CLI
 // so the user is optional
 // if a string is provided the string is representing the system during auth
+// either id or email must be provided
 export interface UserReadOneInput {
   user?: User | string;
-  id: string;
+  id?: string;
+  email?: string;
 }
 
 export interface UserReadOneMeInput {
@@ -240,30 +242,40 @@ export class UserService {
    * @throws {UserNotFoundError} When user is not found
    */
   async readOne(values: UserReadOneInput): Promise<User> {
+    const identifier = values.id || values.email || 'unknown';
     const context = {
       module: 'UserService',
       method: 'readOne',
       ...this.contextService.getLoggingContext(),
-      id: values.id,
+      id: values.id || 'N/A',
+      email: values.email || 'N/A',
     };
 
     this.logger.logWithContext(
-      userLogs.readOneStarting.replace({ id: values.id }),
+      userLogs.readOneStarting.replace({ id: identifier }),
       context,
     );
 
     try {
-      const entity = await this.userRepository.findOne({
-        where: { id: values.id },
-      });
+      let entity: UserEntity | null = null;
+
+      if (values.id) {
+        entity = await this.userRepository.findOne({
+          where: { id: values.id },
+        });
+      } else if (values.email) {
+        entity = await this.userRepository.findOne({
+          where: { email: values.email },
+        });
+      }
 
       if (!entity) {
         this.logger.errorWithContext(
-          userLogs.readOneNotFoundError.replace({ id: values.id }),
+          userLogs.readOneNotFoundError.replace({ id: identifier }),
           '',
           context,
         );
-        throw new UserNotFoundError(values.id);
+        throw new UserNotFoundError(identifier);
       }
 
       this.logger.logWithContext(

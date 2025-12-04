@@ -1,18 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import * as promClient from 'prom-client';
-import { StatsD } from 'hot-shots';
-
-import {
-  DD_AGENT_HOST,
-  DD_DOGSTATSD_PORT,
-  SERVICE_NAME,
-  NODE_ENV,
-} from '../config/secrets';
 
 @Injectable()
 export class CustomMetricsService implements OnModuleInit {
   private readonly register: promClient.Registry;
-  private readonly dogstatsd: StatsD;
 
   // Metric storage
   private counters: Map<string, promClient.Counter> = new Map();
@@ -28,17 +19,6 @@ export class CustomMetricsService implements OnModuleInit {
     promClient.collectDefaultMetrics({
       register: this.register,
       prefix: 'yew_backend_',
-    });
-
-    // Initialize DogStatsD client for Datadog
-    this.dogstatsd = new StatsD({
-      host: DD_AGENT_HOST || 'localhost',
-      port: parseInt(DD_DOGSTATSD_PORT || '8125'),
-      prefix: 'yew.backend.',
-      globalTags: {
-        service: SERVICE_NAME || 'yew-backend',
-        env: NODE_ENV || 'development',
-      },
     });
   }
 
@@ -79,10 +59,6 @@ export class CustomMetricsService implements OnModuleInit {
     } else {
       counter.inc(value);
     }
-
-    // Datadog
-    const ddName = name.replace(/_/g, '.');
-    this.dogstatsd.increment(ddName, value, labels);
   }
 
   /**
@@ -109,10 +85,6 @@ export class CustomMetricsService implements OnModuleInit {
     } else {
       gauge.set(value);
     }
-
-    // Datadog
-    const ddName = name.replace(/_/g, '.');
-    this.dogstatsd.gauge(ddName, value, labels);
   }
 
   /**
@@ -142,11 +114,6 @@ export class CustomMetricsService implements OnModuleInit {
     } else {
       gauge.inc(value);
     }
-
-    // Datadog doesn't have increment for gauges, we need to track state
-    // For now, just send the increment as a counter
-    const ddName = name.replace(/_/g, '.');
-    this.dogstatsd.increment(ddName, value, labels);
   }
 
   /**
@@ -176,10 +143,6 @@ export class CustomMetricsService implements OnModuleInit {
     } else {
       gauge.dec(value);
     }
-
-    // Datadog
-    const ddName = name.replace(/_/g, '.');
-    this.dogstatsd.decrement(ddName, value, labels);
   }
 
   /**
@@ -213,10 +176,6 @@ export class CustomMetricsService implements OnModuleInit {
     } else {
       histogram.observe(value);
     }
-
-    // Datadog
-    const ddName = name.replace(/_/g, '.');
-    this.dogstatsd.histogram(ddName, value, labels);
   }
 
   /**
@@ -248,10 +207,6 @@ export class CustomMetricsService implements OnModuleInit {
     } else {
       summary.observe(value);
     }
-
-    // Datadog (use histogram for summaries)
-    const ddName = name.replace(/_/g, '.');
-    this.dogstatsd.histogram(ddName, value, labels);
   }
 
   /**
@@ -285,12 +240,5 @@ export class CustomMetricsService implements OnModuleInit {
 
       throw error;
     }
-  }
-
-  /**
-   * Close connections (cleanup)
-   */
-  close(): void {
-    this.dogstatsd.close();
   }
 }

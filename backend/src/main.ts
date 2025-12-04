@@ -4,6 +4,52 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
+// OpenTelemetry must be initialized before any other imports
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { resourceFromAttributes } from '@opentelemetry/resources';
+import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
+import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core';
+import {
+  TRACING_ENABLED as TRACING_ENABLED_CHECK,
+  TEMPO_URL,
+  SERVICE_NAME as SERVICE_NAME_CONFIG,
+  NODE_ENV as NODE_ENV_CONFIG,
+  HOSTNAME,
+} from './common/config/secrets';
+
+// Initialize OpenTelemetry SDK if tracing is enabled
+let sdk: NodeSDK | null = null;
+if (TRACING_ENABLED_CHECK) {
+  const traceExporter = new OTLPTraceExporter({
+    url: `${TEMPO_URL}/v1/traces`,
+  });
+
+  sdk = new NodeSDK({
+    resource: resourceFromAttributes({
+      [ATTR_SERVICE_NAME]: SERVICE_NAME_CONFIG || 'yew-backend',
+      environment: NODE_ENV_CONFIG || 'development',
+      hostname: HOSTNAME || 'localhost',
+    }),
+    traceExporter,
+    instrumentations: [
+      new HttpInstrumentation(),
+      new NestInstrumentation(),
+    ],
+  });
+
+  sdk.start();
+
+  // Graceful shutdown
+  process.on('SIGTERM', () => {
+    sdk?.shutdown()
+      .then(() => console.log('OpenTelemetry SDK shut down successfully'))
+      .catch((error) => console.error('Error shutting down OpenTelemetry SDK', error))
+      .finally(() => process.exit(0));
+  });
+}
+
 import { uuidv7 } from 'uuidv7';
 
 import { Response, NextFunction } from 'express';
