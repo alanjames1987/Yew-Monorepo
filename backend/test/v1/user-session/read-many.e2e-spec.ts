@@ -2,10 +2,6 @@ import { INestApplication } from '@nestjs/common';
 
 import { default as request } from 'supertest';
 
-// app module
-
-// this is a App class made just for testing
-// it should mimic the real app module
 import { App } from '../../util/app.module';
 
 describe('UserSessionController (e2e)', () => {
@@ -22,12 +18,7 @@ describe('UserSessionController (e2e)', () => {
   });
 
   afterAll(async () => {
-    // clean up
-    // this must be done before the app is closed
     await App.clearDatabase();
-
-    // close the app to close the database connection
-    // this will allow the tests to finish
     await App.close();
   });
 

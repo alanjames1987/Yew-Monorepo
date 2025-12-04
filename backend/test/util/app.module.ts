@@ -39,6 +39,8 @@ import { AppModule } from '../../src/app.module';
 
 import { UserSessionEntity } from '../../src/v1/user-session/entities/user-session.entity';
 import { UserEntity } from '../../src/v1/user/entities/user.entity';
+import { UserIntegrationEntity } from '../../src/v1/user-integration/entities/user-integration.entity';
+import { UserIntegrationContentEntity } from '../../src/v1/user-integration-content/entities/user-integration-content.entity';
 
 // integration polling
 
@@ -129,13 +131,18 @@ export class App {
     await app.init();
 
     // Load TypeORM repositories for use in tests
-    REPOSITORIES.userSession = app.get<Repository<UserSessionEntity>>(
-      getRepositoryToken(UserSessionEntity),
-    );
-
     REPOSITORIES.user = app.get<Repository<UserEntity>>(
       getRepositoryToken(UserEntity),
     );
+    REPOSITORIES.userSession = app.get<Repository<UserSessionEntity>>(
+      getRepositoryToken(UserSessionEntity),
+    );
+    REPOSITORIES.userIntegration = app.get<Repository<UserIntegrationEntity>>(
+      getRepositoryToken(UserIntegrationEntity),
+    );
+    REPOSITORIES.userIntegrationContent = app.get<
+      Repository<UserIntegrationContentEntity>
+    >(getRepositoryToken(UserIntegrationContentEntity));
 
     // Get DataSource for database operations like clearing tables
     _dataSource = app.get(DataSource);
