@@ -33,19 +33,19 @@ if (TRACING_ENABLED_CHECK) {
       hostname: HOSTNAME || 'localhost',
     }),
     traceExporter,
-    instrumentations: [
-      new HttpInstrumentation(),
-      new NestInstrumentation(),
-    ],
+    instrumentations: [new HttpInstrumentation(), new NestInstrumentation()],
   });
 
   sdk.start();
 
   // Graceful shutdown
   process.on('SIGTERM', () => {
-    sdk?.shutdown()
+    sdk
+      ?.shutdown()
       .then(() => console.log('OpenTelemetry SDK shut down successfully'))
-      .catch((error) => console.error('Error shutting down OpenTelemetry SDK', error))
+      .catch((error) =>
+        console.error('Error shutting down OpenTelemetry SDK', error),
+      )
       .finally(() => process.exit(0));
   });
 }

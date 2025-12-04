@@ -35,7 +35,7 @@ export class SecretCheckController {
     let rabbitmqURIHash = '';
     let googleClientIDHash = '';
     let googleClientSecretHash = '';
-    let googleRedirectURIHash = '';
+    const googleRedirectURIHash = '';
 
     try {
       postgresURIHash = await argon2.hash(POSTGRES_URL);

@@ -439,6 +439,17 @@ auto_explain.log_timing = true
 - Automated query optimization suggestions
 - Index recommendation system based on slow query patterns
 
+#### Test Optimizations
+
+Currently the e2e tests maintain the atomicity by clearing the database before each test
+Even for small datasets this can take time.
+
+While the `clearDatabase` function clears all tables in parallel there will probably be a time when we need to NOT clear the database after each test.
+
+Additionally, the current testing strategy does not allow multiple tests in the same suite to run in parallel since they read and write data to the same table.
+
+Determining how to run tests in parallel while allowing reads and writes to a real database will be required at some point.
+
 ---
 
 ## Feature Differentiation

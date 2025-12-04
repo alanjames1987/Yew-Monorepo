@@ -22,6 +22,7 @@ import {
   INestApplication,
   ValidationPipe,
   VersioningType,
+  LoggerService,
 } from '@nestjs/common';
 
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -53,11 +54,21 @@ let _dataSource: DataSource;
 
 const REPOSITORIES: any = {};
 
+class NoopLogger implements LoggerService {
+  log(message: any, ...optionalParams: any[]) {}
+  error(message: any, ...optionalParams: any[]) {}
+  warn(message: any, ...optionalParams: any[]) {}
+  debug?(message: any, ...optionalParams: any[]) {}
+  verbose?(message: any, ...optionalParams: any[]) {}
+}
+
 export class App {
   static async init() {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
+      // disable all logging in e2e tests
+      .setLogger(new NoopLogger())
       // override the PollingModule so that cron jobs don't activate during testing
       .overrideProvider(PollingModule)
       .useValue({
@@ -66,13 +77,6 @@ export class App {
       .compile();
 
     const app = moduleFixture.createNestApplication();
-
-    // const redisClient = new RedisClient({
-    //   host: process.env.REDIS_HOST || 'localhost',
-    //   port: parseInt(process.env.REDIS_PORT || '6379'),
-    //   db: parseInt(process.env.REDIS_DB || '0'),
-    //   password: process.env.REDIS_PASSWORD || undefined,
-    // });
 
     // tests don't need to persist data between tests
     // so we can use the in memory store
@@ -179,11 +183,13 @@ export class App {
 
     const entities = _dataSource.entityMetadatas;
 
-    for (const entity of entities) {
+    const truncatePromises = entities.map((entity) => {
       const repository = _dataSource.getRepository(entity.name);
-      await repository.query(
+      return repository.query(
         `TRUNCATE TABLE "${entity.tableName}" RESTART IDENTITY CASCADE;`,
       );
-    }
+    });
+
+    await Promise.all(truncatePromises);
   }
 }

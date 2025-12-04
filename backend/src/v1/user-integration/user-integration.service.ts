@@ -366,7 +366,7 @@ export class UserIntegrationService {
 
     try {
       const entity = await this.userIntegrationRepository.findOne({
-        where: { id: values.id },
+        where: { id: values.id, userId: values.user.id },
       });
 
       if (!entity) {
@@ -410,6 +410,7 @@ export class UserIntegrationService {
 
   /**
    * Update a user integration by ID
+   * NOTE: this is used by the credential service and is not used by the controller
    * @param values - Input containing the user integration ID and update fields
    * @returns The updated user integration domain object
    * @throws {UserIntegrationNotFoundError} When user integration is not found
@@ -761,8 +762,7 @@ export class UserIntegrationService {
         redirectUrl: `${frontendUrl}/integration/${integrationDomain}/success`,
       };
     } catch (error: any) {
-
-      console.log(error)
+      console.log(error);
 
       // Clear OAuth session data on error
       if (session.oauth) {

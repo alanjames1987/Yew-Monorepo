@@ -5,11 +5,14 @@ import {
   Param,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 
 import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { Response } from 'express';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 
 import {
   IntegrationNotFoundError,
@@ -26,6 +29,7 @@ import {
 } from './dto/response.dto';
 
 @ApiTags('Integration')
+@UseGuards(AuthorizationGuard)
 @Controller({
   version: '1',
   path: 'integration',

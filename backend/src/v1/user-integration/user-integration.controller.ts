@@ -42,7 +42,6 @@ import {
 import {
   UserIntegrationReadManyQueryDTO,
   UserIntegrationCreateOneBodyDTO,
-  UserIntegrationUpdateOneBodyDTO,
 } from './dto/request.dto';
 
 import {
@@ -53,6 +52,7 @@ import {
 } from './dto/response.dto';
 
 @ApiTags('User Integration')
+@UseGuards(AuthorizationGuard)
 @Controller({
   version: '1',
   path: 'user-integration',
@@ -63,7 +63,6 @@ export class UserIntegrationController {
   ) {}
 
   @Post()
-  @UseGuards(AuthorizationGuard)
   @ApiBody({ type: UserIntegrationCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserIntegrationCreateOneResponseDTO })
   async createOne(
@@ -94,7 +93,6 @@ export class UserIntegrationController {
   }
 
   @Get()
-  @UseGuards(AuthorizationGuard)
   @ApiQuery({ type: UserIntegrationReadManyQueryDTO })
   @ApiOkResponse({ type: UserIntegrationReadManyResponseDTO })
   async readMany(
@@ -103,7 +101,7 @@ export class UserIntegrationController {
   ): Promise<UserIntegrationReadManyResponseDTO> {
     const { total, results } = await this.userIntegrationService.readMany({
       user: req.user,
-      ...query
+      ...query,
     });
 
     return new UserIntegrationReadManyResponseDTO({
@@ -114,7 +112,6 @@ export class UserIntegrationController {
   }
 
   @Get(':id')
-  @UseGuards(AuthorizationGuard)
   @ApiParam({
     name: 'id',
     type: String,
@@ -143,41 +140,7 @@ export class UserIntegrationController {
     }
   }
 
-  @Patch(':id')
-  @UseGuards(AuthorizationGuard)
-  @ApiParam({
-    name: 'id',
-    type: String,
-    description: 'User integration unique identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @ApiBody({ type: UserIntegrationUpdateOneBodyDTO })
-  @ApiOkResponse({ type: UserIntegrationUpdateOneResponseDTO })
-  async updateOne(
-    @Req() req: BaseRequest,
-    @Param('id') id: string,
-    @Body() body: UserIntegrationUpdateOneBodyDTO,
-  ): Promise<UserIntegrationUpdateOneResponseDTO> {
-    try {
-      const result = await this.userIntegrationService.updateOne({
-        user: req.user,
-        id,
-        ...body
-      });
-
-      return new UserIntegrationUpdateOneResponseDTO({
-        result,
-      });
-    } catch (error) {
-      if (error instanceof UserIntegrationNotFoundError) {
-        throw new NotFoundException(error.message);
-      }
-      throw error;
-    }
-  }
-
   @Delete(':id')
-  @UseGuards(AuthorizationGuard)
   @ApiParam({
     name: 'id',
     type: String,
@@ -202,10 +165,6 @@ export class UserIntegrationController {
     }
   }
 
-  /**
-   * Initiate OAuth authorization flow
-   * GET /v1/user-integration/oauth/:integration/authorize
-   */
   @Get('oauth/:integration/authorize')
   async authorize(
     @Param('integration') integration: string,
@@ -222,12 +181,11 @@ export class UserIntegrationController {
       req.session.userId = userId;
 
       // Generate authorization URL
-      const authUrl =
-        await this.userIntegrationService.authorize(
-          integration,
-          userId,
-          req.session,
-        );
+      const authUrl = await this.userIntegrationService.authorize(
+        integration,
+        userId,
+        req.session,
+      );
 
       // return res.send(authUrl);
 
@@ -242,10 +200,6 @@ export class UserIntegrationController {
     }
   }
 
-  /**
-   * Handle OAuth callback from provider
-   * GET /v1/user-integration/oauth/:integration/callback
-   */
   @Get('oauth/:integration/callback')
   async callback(
     @Param('integration') integration: string,

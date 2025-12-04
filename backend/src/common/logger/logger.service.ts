@@ -1,4 +1,10 @@
-import { Injectable, LoggerService, LogLevel, Inject, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  LoggerService,
+  LogLevel,
+  Inject,
+  Optional,
+} from '@nestjs/common';
 import { Logger as NestLogger } from '@nestjs/common';
 
 import { LogBase } from './create-logs.helper';
@@ -169,8 +175,8 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       module: context.module,
       requestId: context.requestId ?? asyncContext?.requestId,
       userId: context.userId ?? asyncContext?.userId,
-      traceId: asyncContext?.traceId,  // Automatically from ContextService
-      spanId: asyncContext?.spanId,    // Automatically from ContextService
+      traceId: asyncContext?.traceId, // Automatically from ContextService
+      spanId: asyncContext?.spanId, // Automatically from ContextService
       method: context.method,
       trace,
       ...context,
@@ -240,5 +246,4 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       console.error('Error sending to Loki:', error);
     }
   }
-
 }

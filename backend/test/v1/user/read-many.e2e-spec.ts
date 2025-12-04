@@ -7,6 +7,7 @@ import { App } from '../../util/app.module';
 describe('UserController (e2e)', () => {
   let app: INestApplication;
   let REPOSITORIES: any = {};
+  let cookie;
 
   beforeAll(async () => {
     const options = await App.init();
@@ -18,7 +19,6 @@ describe('UserController (e2e)', () => {
 
   afterAll(async () => {
     await App.clearDatabase();
-    // this will allow the tests to finish
     await App.close();
   });
 
@@ -36,8 +36,6 @@ describe('UserController (e2e)', () => {
         password: 'password',
       },
     };
-
-    let cookie;
 
     beforeEach(async () => {
       // create a user for authentication
