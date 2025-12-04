@@ -481,8 +481,8 @@ export class UserService {
       module: 'UserService',
       method: 'updatePassword',
       ...this.contextService.getLoggingContext(),
-      id: values.id || 'unknown',
-      email: values.email || 'unknown',
+      id: values.id || 'N/A',
+      email: values.email || 'N/A',
     };
 
     // a user can send an id or email to update the password
