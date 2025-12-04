@@ -96,6 +96,105 @@ export class GmailIntegration extends BaseIntegration {
   private oAuth2Client: any;
   private gmailClient: gmail_v1.Gmail;
 
+  // ==========================================================================
+  // OAuth Static Methods (for unified OAuth flow)
+  // ==========================================================================
+
+  /**
+   * Generate OAuth authorization URL for Gmail
+   */
+  static generateAuthorizationUrl(
+    redirectUri: string,
+    state: string,
+  ): string {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+    if (!clientId || !clientSecret) {
+      throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables');
+    }
+
+    const oAuth2Client = new google.auth.OAuth2(
+      clientId,
+      clientSecret,
+      redirectUri,
+    );
+
+    // Generate authorization URL with required Gmail scopes
+    const authUrl = oAuth2Client.generateAuthUrl({
+      access_type: 'offline', // Required to get refresh token
+      prompt: 'consent', // Force consent screen to ensure refresh token
+      scope: [
+        'https://www.googleapis.com/auth/gmail.readonly',
+        'https://www.googleapis.com/auth/gmail.labels',
+      ],
+      state,
+    });
+
+    return authUrl;
+  }
+
+  /**
+   * Exchange authorization code for access and refresh tokens
+   */
+  static async exchangeCodeForTokens(
+    code: string,
+    redirectUri: string,
+  ): Promise<Record<string, any>> {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+    if (!clientId || !clientSecret) {
+      throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables');
+    }
+
+    const oAuth2Client = new google.auth.OAuth2(
+      clientId,
+      clientSecret,
+      redirectUri,
+    );
+
+    // Exchange code for tokens
+    const { tokens } = await oAuth2Client.getToken(code);
+
+    return tokens;
+  }
+
+  /**
+   * Validate and structure tokens into GmailAuthCredentials
+   */
+  static validateTokens(
+    tokens: Record<string, any>,
+  ): GmailAuthCredentials {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+    if (!clientId || !clientSecret) {
+      throw new Error('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables');
+    }
+
+    // Validate required fields
+    if (!tokens.access_token) {
+      throw new Error('Missing access_token in OAuth response');
+    }
+
+    if (!tokens.refresh_token) {
+      throw new Error('Missing refresh_token in OAuth response - ensure access_type=offline and prompt=consent');
+    }
+
+    // Return structured credentials
+    return new GmailAuthCredentials({
+      clientId,
+      clientSecret,
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+    });
+  }
+
+  // ==========================================================================
+  // Instance Methods
+  // ==========================================================================
+
   constructor(
     credentials: GmailAuthCredentials,
     contentExists?: any,

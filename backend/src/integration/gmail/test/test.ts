@@ -50,14 +50,6 @@ describe('Gmail Integration', () => {
 
     const result = await integration.runTask(task);
 
-    console.log(result);
-
-    for (const task of result.tasks!) {
-      console.log(task.type);
-      console.log(task.payload);
-      console.log('__________________');
-    }
-
     // expect(result).toHaveProperty('output');
     // expect(result).toHaveProperty('tasks');
     // expect(result.output).toEqual(

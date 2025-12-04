@@ -12,8 +12,6 @@ import { NestFactory } from '@nestjs/core';
 
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 
-// import { Transport } from '@nestjs/microservices';
-
 import { NestExpressApplication } from '@nestjs/platform-express';
 
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -36,20 +34,6 @@ import { ContextInterceptor } from './common/context/context.interceptor';
 import { MetricsInterceptor } from './common/metrics/metrics.interceptor';
 import { TracingInterceptor } from './common/tracing/tracing.interceptor';
 
-// MongoStore
-// leaving here for reference
-// import { default as MongoStore } from 'connect-mongo';
-// import { MONGODB_CONNECTION_URL } from './database/mongoose-connection';
-
-// queues
-
-// import { USER_INTEGRATION_GMAIL_CONTENT_GET_IDS_QUEUE } from './v1/user-integration-gmail/payload/get-ids.payload';
-// import { USER_INTEGRATION_GMAIL_CONTENT_GET_CONTENT_QUEUE } from './v1/user-integration-gmail/payload/get-content.payload';
-
-// secrets
-
-import { RABBITMQ_CONNECTION_URL } from './common/config/secrets';
-
 // modules
 
 import { AppModule } from './app.module';
@@ -62,7 +46,8 @@ async function bootstrap() {
   const redisClient = new RedisClient({
     host: process.env.REDIS_HOST || 'localhost',
     port: parseInt(process.env.REDIS_PORT || '6379'),
-    db: parseInt(process.env.REDIS_DB || '0'),
+    // db: parseInt(process.env.REDIS_DB || '0'),
+    db: 1,
     password: process.env.REDIS_PASSWORD || undefined,
   });
 
@@ -93,7 +78,7 @@ async function bootstrap() {
       cookie: {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        // sameSite: 'strict',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         domain: process.env.SESSION_DOMAIN || undefined,
       },

@@ -69,7 +69,7 @@ import {
       database: POSTGRES_DB || 'yew',
       autoLoadEntities: true,
       synchronize: process.env.NODE_ENV !== 'production', // Auto-sync in dev only
-      logging: process.env.NODE_ENV === 'development',
+      logging: false,
       namingStrategy: new SnakeNamingStrategy(),
     }),
 

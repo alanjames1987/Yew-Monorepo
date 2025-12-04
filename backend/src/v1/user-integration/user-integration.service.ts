@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { uuidv7 } from 'uuidv7';
 
 import {
   BaseReadManyInput,
@@ -9,6 +10,7 @@ import {
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
+import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 
 import {
   UserIntegrationEntity,
@@ -107,6 +109,7 @@ export class UserIntegrationService {
     private readonly userIntegrationRepository: Repository<UserIntegrationEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly integrationLoaderService: IntegrationLoaderService,
   ) {}
 
   /**
@@ -195,7 +198,7 @@ export class UserIntegrationService {
 
       const userIntegration = this.userIntegrationRepository.create({
         userId: values.userId,
-        integrationId: values.integrationId,
+        integrationId: values.integrationId, // TODO: do we have an integrationId?
         integrationDomain: values.integrationDomain,
         credentials: values.credentials,
         config: values.config || {},
@@ -561,6 +564,212 @@ export class UserIntegrationService {
         );
       }
       throw error;
+    }
+  }
+
+  /**
+   * Generate OAuth authorization URL and store state in session
+   *
+   * Initiates the OAuth authorization flow by:
+   * 1. Loading the integration class and validating it supports OAuth
+   * 2. Generating a unique state token for CSRF protection
+   * 3. Building the OAuth redirect URI
+   * 4. Storing OAuth state in session with 5 minute expiration
+   * 5. Calling the integration's static generateAuthorizationUrl method
+   *
+   * @param integrationDomain - The domain identifier of the integration (e.g., 'gmail')
+   * @param userId - The UUID of the user initiating OAuth flow
+   * @param session - Express session object for storing OAuth state
+   * @returns The OAuth authorization URL to redirect the user to
+   * @throws {Error} When integration is not found or doesn't support OAuth
+   */
+  async authorize(
+    integrationDomain: string,
+    userId: string,
+    session: any,
+  ): Promise<string> {
+    // Load integration class
+    const integrationData =
+      this.integrationLoaderService.get(integrationDomain);
+
+    if (!integrationData) {
+      throw new Error(`Integration "${integrationDomain}" not found`);
+    }
+
+    const IntegrationClass = integrationData.Integration;
+
+    // Check if integration supports OAuth
+    if (
+      !IntegrationClass.generateAuthorizationUrl ||
+      typeof IntegrationClass.generateAuthorizationUrl !== 'function'
+    ) {
+      throw new Error(
+        `Integration "${integrationDomain}" does not support OAuth`,
+      );
+    }
+
+    // Generate state token for CSRF protection
+    const state = uuidv7();
+
+    // Build redirect URI
+    const redirectUri = `${process.env.OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`;
+
+    // Store OAuth state in session with 5 minute expiration
+    session.oauth = {
+      state,
+      integration: integrationDomain,
+      userId,
+      expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
+    };
+
+    // Generate and return authorization URL
+    const authUrl = IntegrationClass.generateAuthorizationUrl(
+      redirectUri,
+      state,
+    );
+
+    return authUrl;
+  }
+
+  /**
+   * Handle OAuth callback and complete the authorization flow
+   *
+   * Processes the OAuth provider's callback by:
+   * 1. Validating OAuth state exists in session and hasn't expired
+   * 2. Verifying state token matches (CSRF protection)
+   * 3. Validating integration matches the one that initiated flow
+   * 4. Loading the integration class and validating OAuth support
+   * 5. Exchanging authorization code for access/refresh tokens
+   * 6. Validating and structuring the tokens via integration's validateTokens method
+   * 7. Saving credentials to database with ACTIVE status
+   * 8. Clearing OAuth session data
+   *
+   * All errors are caught and converted to redirect URLs with appropriate error reasons.
+   * The frontend URL is determined from the FRONTEND_URL environment variable.
+   *
+   * @param integrationDomain - The domain identifier of the integration (e.g., 'gmail')
+   * @param code - The authorization code returned by the OAuth provider
+   * @param state - The state token for CSRF validation
+   * @param session - Express session object containing OAuth state
+   * @returns Object containing success status and redirect URL for the frontend
+   * @returns result.success - Whether the OAuth flow completed successfully
+   * @returns result.redirectUrl - The URL to redirect the user to (success or error page)
+   * @returns result.error - Optional error message if success is false
+   */
+  async callback(
+    integrationDomain: string,
+    code: string,
+    state: string,
+    session: any,
+  ): Promise<{ success: boolean; redirectUrl: string; error?: string }> {
+    const frontendUrl = process.env.FRONTEND_URL;
+
+    try {
+      // Validate session has OAuth data
+      if (!session.oauth) {
+        return {
+          success: false,
+          redirectUrl: `${frontendUrl}/integration/error?reason=session_expired`,
+          error: 'OAuth session not found',
+        };
+      }
+
+      // Validate state matches
+      if (session.oauth.state !== state) {
+        return {
+          success: false,
+          redirectUrl: `${frontendUrl}/integration/error?reason=invalid_state`,
+          error: 'State validation failed',
+        };
+      }
+
+      // Validate session hasn't expired
+      if (Date.now() > session.oauth.expiresAt) {
+        return {
+          success: false,
+          redirectUrl: `${frontendUrl}/integration/error?reason=session_expired`,
+          error: 'OAuth session expired',
+        };
+      }
+
+      // Validate integration matches
+      if (session.oauth.integration !== integrationDomain) {
+        return {
+          success: false,
+          redirectUrl: `${frontendUrl}/integration/error?reason=integration_mismatch`,
+          error: 'Integration mismatch',
+        };
+      }
+
+      // Load integration class
+      const integrationData =
+        this.integrationLoaderService.get(integrationDomain);
+
+      if (!integrationData) {
+        return {
+          success: false,
+          redirectUrl: `${frontendUrl}/integration/error?reason=integration_not_found`,
+          error: `Integration "${integrationDomain}" not found`,
+        };
+      }
+
+      const IntegrationClass = integrationData.Integration;
+      const manifest = integrationData.manifest;
+
+      // Check if integration supports OAuth
+      if (
+        !IntegrationClass.exchangeCodeForTokens ||
+        typeof IntegrationClass.exchangeCodeForTokens !== 'function'
+      ) {
+        return {
+          success: false,
+          redirectUrl: `${frontendUrl}/integration/error?reason=oauth_not_supported`,
+          error: `Integration "${integrationDomain}" does not support OAuth`,
+        };
+      }
+
+      // Build redirect URI (must match the one used in authorization)
+      const redirectUri = `${process.env.OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`;
+
+      // Exchange code for tokens
+      const rawTokens = await IntegrationClass.exchangeCodeForTokens(
+        code,
+        redirectUri,
+      );
+
+      // Validate and structure tokens
+      const credentials = IntegrationClass.validateTokens(rawTokens);
+
+      // Save integration to database
+      await this.createOne({
+        userId: session.oauth.userId,
+        integrationId: manifest.domain,
+        integrationDomain: manifest.domain,
+        credentials,
+        status: UserIntegrationStatus.ACTIVE,
+      });
+
+      // Clear OAuth session data
+      delete session.oauth;
+
+      return {
+        success: true,
+        redirectUrl: `${frontendUrl}/integration/${integrationDomain}/success`,
+      };
+    } catch (error: any) {
+
+      console.log(error)
+
+      // Clear OAuth session data on error
+      if (session.oauth) {
+        delete session.oauth;
+      }
+
+      return {
+        success: false,
+        redirectUrl: `${frontendUrl}/integration/error?reason=auth_failed`,
+        error: error.message || 'Token exchange failed',
+      };
     }
   }
 }

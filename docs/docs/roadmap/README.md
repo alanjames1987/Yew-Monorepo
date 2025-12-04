@@ -346,6 +346,101 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 
 ---
 
+## Optimizations
+
+### Database Query Performance Monitoring
+
+**Context:** TypeORM query logging is disabled (`logging: false` in `app.module.ts`) because it's noisy and only captures queries from one app instance. Instead, we use PostgreSQL's built-in performance monitoring tools.
+
+#### pg_stat_statements Extension (Recommended)
+
+The industry standard for query performance analysis. Tracks execution statistics for all SQL statements across all connections.
+
+**Setup:**
+```sql
+-- Enable the extension (one time)
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+
+-- Query slow queries
+SELECT
+  query,
+  calls,
+  total_exec_time,
+  mean_exec_time,
+  max_exec_time
+FROM pg_stat_statements
+ORDER BY mean_exec_time DESC
+LIMIT 20;
+```
+
+**Benefits:**
+- Tracks all queries across all connections and app instances
+- Shows execution count, total time, mean time, max time
+- Persists across sessions
+- Near-zero performance overhead
+- Essential for production query optimization
+
+#### log_min_duration_statement
+
+Automatically log queries that exceed a duration threshold to PostgreSQL logs.
+
+**Setup:**
+```sql
+-- In postgresql.conf or via ALTER SYSTEM
+ALTER SYSTEM SET log_min_duration_statement = 1000;  -- Log queries > 1 second
+SELECT pg_reload_conf();
+```
+
+**Benefits:**
+- Simple to set up
+- Captures slow queries with execution time
+- Useful for catching extreme outliers
+- Logs include query parameters
+
+#### auto_explain Module
+
+Automatically logs execution plans for slow queries. Useful for understanding why specific queries are slow.
+
+**Setup:**
+```sql
+-- In postgresql.conf (requires restart)
+shared_preload_libraries = 'auto_explain'
+auto_explain.log_min_duration = 1000  -- Explain queries > 1s
+auto_explain.log_analyze = true
+auto_explain.log_timing = true
+```
+
+**Benefits:**
+- Shows EXPLAIN ANALYZE output for slow queries
+- Helps identify missing indexes or inefficient query plans
+- No code changes required
+
+#### Recommended Configuration
+
+**V1 (Development/Self-Hosted):**
+- Enable `pg_stat_statements` for query analysis
+- Set `log_min_duration_statement = 2000` to catch very slow queries
+
+**V2-V3 (Multi-tenant/SaaS):**
+- Enable `pg_stat_statements` (required)
+- Set `log_min_duration_statement = 1000`
+- Consider `auto_explain` for production debugging
+
+**V4 (Enterprise):**
+- All of the above
+- Query performance monitoring dashboards
+- Automated slow query alerts
+- Per-customer query performance analysis
+
+#### Future Optimizations
+
+- Add query performance metrics to observability stack
+- Create Grafana dashboard for `pg_stat_statements` data
+- Automated query optimization suggestions
+- Index recommendation system based on slow query patterns
+
+---
+
 ## Feature Differentiation
 
 ### Self-Hosted (Always Free)

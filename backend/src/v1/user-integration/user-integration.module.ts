@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 // modules
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
+import { IntegrationLoaderModule } from '../../common/integration-loader/integration-loader.module';
 
 // entities
 
@@ -21,6 +22,7 @@ import { UserIntegrationService } from './user-integration.service';
   imports: [
     TypeOrmModule.forFeature([UserIntegrationEntity]),
     forwardRef(() => AuthorizationModule),
+    IntegrationLoaderModule,
   ],
   controllers: [UserIntegrationController],
   providers: [UserIntegrationService],

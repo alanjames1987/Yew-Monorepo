@@ -17,7 +17,6 @@ import {
   RABBITMQ_CONNECTION_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
-  GOOGLE_REDIRECT_URI,
 } from './common/config/secrets';
 
 @Controller('healthcheck')
@@ -52,10 +51,6 @@ export class SecretCheckController {
 
     try {
       googleClientSecretHash = await argon2.hash(GOOGLE_CLIENT_SECRET);
-    } catch (e) {}
-
-    try {
-      googleRedirectURIHash = await argon2.hash(GOOGLE_REDIRECT_URI);
     } catch (e) {}
 
     return new BaseOneResponseDTO({
@@ -100,7 +95,6 @@ export class IntegrationCheckController {
     const requireFromIntegration = createRequire(integrationPath);
     const integration = requireFromIntegration('./dist/main.js');
     const result = integration.IntegrationClass;
-    console.log(result);
   }
 }
 

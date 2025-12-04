@@ -11,6 +11,14 @@ import { UserIntegrationCreateCommand } from '../v1/user-integration/commands/us
 import { UserIntegrationEntity } from '../v1/user-integration/entities/user-integration.entity';
 import { UserIntegrationService } from '../v1/user-integration/user-integration.service';
 
+// Observability modules required by services
+import { ContextModule } from '../common/context/context.module';
+import { LoggerModule } from '../common/logger/logger.module';
+import { TracingModule } from '../common/tracing/tracing.module';
+
+// Integration loader required by UserIntegrationService
+import { IntegrationLoaderModule } from '../common/integration-loader/integration-loader.module';
+
 import {
   POSTGRES_URL,
   POSTGRES_PORT,
@@ -36,6 +44,14 @@ import {
 
     // Import entities directly, bypassing feature modules and their dependencies
     TypeOrmModule.forFeature([UserEntity, UserIntegrationEntity]),
+
+    // Import observability modules for service dependencies
+    ContextModule,
+    LoggerModule,
+    TracingModule,
+
+    // Import integration loader for UserIntegrationService
+    IntegrationLoaderModule,
   ],
   providers: [
     // Services

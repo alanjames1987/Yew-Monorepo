@@ -12,8 +12,10 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { Request, Response } from 'express';
 
 import {
   ApiBody,
@@ -70,7 +72,7 @@ export class UserIntegrationController {
       const result = await this.userIntegrationService.createOne({
         user: req.user,
         userId: body.userId,
-        integrationId: body.integrationId,
+        integrationId: body.integrationId, // TODO: do we have an integrationId?
         integrationDomain: body.integrationDomain,
         credentials: body.credentials,
         config: body.config,
@@ -99,19 +101,7 @@ export class UserIntegrationController {
   ): Promise<UserIntegrationReadManyResponseDTO> {
     const { total, results } = await this.userIntegrationService.readMany({
       user: req.user,
-      userId: query.userId,
-      integrationId: query.integrationId,
-      status: query.status,
-      inIds: query.inIds,
-      ninIds: query.ninIds,
-      skip: query.skip,
-      limit: query.limit,
-      sortKey: query.sortKey,
-      sortValue: query.sortValue,
-      createdAtFrom: query.createdAtFrom,
-      createdAtTo: query.createdAtTo,
-      updatedAtFrom: query.updatedAtFrom,
-      updatedAtTo: query.updatedAtTo,
+      ...query
     });
 
     return new UserIntegrationReadManyResponseDTO({
@@ -170,11 +160,7 @@ export class UserIntegrationController {
       const result = await this.userIntegrationService.updateOne({
         user: req.user,
         id,
-        integrationDomain: body.integrationDomain,
-        credentials: body.credentials,
-        config: body.config,
-        meta: body.meta,
-        status: body.status,
+        ...body
       });
 
       return new UserIntegrationUpdateOneResponseDTO({
@@ -212,5 +198,86 @@ export class UserIntegrationController {
       }
       throw error;
     }
+  }
+
+  /**
+   * Initiate OAuth authorization flow
+   * GET /v1/user-integration/oauth/:integration/authorize
+   */
+  @Get('oauth/:integration/authorize')
+  async authorize(
+    @Param('integration') integration: string,
+    @Req() req: any,
+    @Res() res: Response,
+  ) {
+    try {
+      // TEMPORARY: Hardcode userId for testing without auth
+      // TODO: Remove this once frontend auth is implemented
+      // INSTRUCTIONS: Replace 'REPLACE_WITH_ACTUAL_USER_UUID' with the UUID from:
+      //   POST /v1/user { "name": "Test User", "email": "test@example.com", "password": "test123" }
+      // See OAUTH_TESTING.md for complete testing instructions
+      const userId = '587fc557-1236-41c3-84b1-7f763a5a72b6';
+      req.session.userId = userId;
+
+      // Generate authorization URL
+      const authUrl =
+        await this.userIntegrationService.authorize(
+          integration,
+          userId,
+          req.session,
+        );
+
+      // return res.send(authUrl);
+
+      // Redirect to OAuth provider
+      return res.redirect(authUrl);
+    } catch (error: any) {
+      // On error, redirect to frontend error page
+      const frontendUrl = process.env.FRONTEND_URL;
+      return res.redirect(
+        `${frontendUrl}/integration/error?reason=authorization_failed&message=${encodeURIComponent(error.message)}`,
+      );
+    }
+  }
+
+  /**
+   * Handle OAuth callback from provider
+   * GET /v1/user-integration/oauth/:integration/callback
+   */
+  @Get('oauth/:integration/callback')
+  async callback(
+    @Param('integration') integration: string,
+    @Query('code') code: string,
+    @Query('state') state: string,
+    @Query('error') error: string,
+    @Req() req: any,
+    @Res() res: Response,
+  ) {
+    // Handle user denial or OAuth errors
+    if (error) {
+      const frontendUrl = process.env.FRONTEND_URL;
+      return res.redirect(
+        `${frontendUrl}/integration/error?reason=${error === 'access_denied' ? 'access_denied' : 'oauth_error'}`,
+      );
+    }
+
+    // Validate required parameters
+    if (!code || !state) {
+      const frontendUrl = process.env.FRONTEND_URL;
+      return res.redirect(
+        `${frontendUrl}/integration/error?reason=missing_parameters`,
+      );
+    }
+
+    // Process the callback
+    const result = await this.userIntegrationService.callback(
+      integration,
+      code,
+      state,
+      req.session,
+    );
+
+    // Redirect to appropriate frontend page
+    return res.redirect(result.redirectUrl);
   }
 }
