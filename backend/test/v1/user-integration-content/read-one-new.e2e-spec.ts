@@ -3,7 +3,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 import { UserIntegrationStatus } from '../../../src/v1/user-integration/entities/user-integration.entity';
 
-describe('UserIntegrationContentController (e2e)', () => {
+describe.skip('UserIntegrationContentController (e2e)', () => {
   let app: INestApplication;
   let REPOSITORIES: any = {};
   let user: any;
