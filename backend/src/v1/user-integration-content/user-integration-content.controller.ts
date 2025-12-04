@@ -4,12 +4,15 @@ import {
   NotFoundException,
   Param,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 
 import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+
+import { BaseRequest } from '../../common/dto/requests';
 
 import { UserIntegrationContentService } from './user-integration-content.service';
 
@@ -78,10 +81,12 @@ export class UserIntegrationContentController {
   })
   @ApiOkResponse({ type: UserIntegrationContentReadOneResponseDTO })
   async readOne(
+    @Req() req: BaseRequest,
     @Param('id') id: string,
   ): Promise<UserIntegrationContentReadOneResponseDTO> {
     try {
       const result = await this.userIntegrationContentService.readOne({
+        user: req.user,
         id,
       });
 

@@ -33,6 +33,7 @@ export interface UserIntegrationContent {
 // Inputs
 
 export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
+  user?: any;
   inUserIds?: string[];
   ninUserIds?: string[];
   inUserIntegrationIds?: string[];
@@ -44,6 +45,7 @@ export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
 }
 
 export interface UserIntegrationContentReadOneInput {
+  user?: any;
   id: string;
 }
 
@@ -244,7 +246,7 @@ export class UserIntegrationContentService {
 
     try {
       const entity = await this.contentRepository.findOne({
-        where: { id: values.id },
+        where: { id: values.id, userId: values.user.id },
       });
 
       if (!entity) {

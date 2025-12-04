@@ -1,64 +1,20 @@
 import { INestApplication } from '@nestjs/common';
+
 import { default as request } from 'supertest';
+
 import { App } from '../../util/app.module';
-import { UserIntegrationStatus } from '../../../src/v1/user-integration/entities/user-integration.entity';
 
-describe.skip('UserIntegrationContentController (e2e)', () => {
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
+describe('UserIntegrationContentController (e2e)', () => {
+  let options: any;
   let app: INestApplication;
-  let REPOSITORIES: any = {};
-  let user: any;
-  let cookie: string;
-  let userIntegration: any;
-
-  const mockUserData = {
-    name: 'test',
-    email: 'test-read-many-uic@test.com',
-    password: 'password',
-  };
+  let cookie;
+  let user;
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
-    REPOSITORIES = options.REPOSITORIES;
-    await App.clearDatabase();
-
-    // Create user and session
-    user = await REPOSITORIES.user.save(REPOSITORIES.user.create(mockUserData));
-    const sess = await request(app.getHttpServer())
-      .post('/v1/user-session')
-      .send({
-        email: mockUserData.email,
-        password: mockUserData.password,
-      });
-    cookie = sess.headers['set-cookie'][0];
-
-    // Create user integration
-    userIntegration = await REPOSITORIES.userIntegration.save(
-      REPOSITORIES.userIntegration.create({
-        userId: user.id,
-        integrationId: 'gmail',
-        integrationDomain: 'gmail',
-        status: UserIntegrationStatus.ACTIVE,
-      }),
-    );
-
-    // Create mock content
-    await REPOSITORIES.userIntegrationContent.save([
-      REPOSITORIES.userIntegrationContent.create({
-        userId: user.id,
-        userIntegrationId: userIntegration.id,
-        integrationDomain: 'gmail',
-        externalId: 'gmail-123',
-        content: { subject: 'Test Email 1' },
-      }),
-      REPOSITORIES.userIntegrationContent.create({
-        userId: user.id,
-        userIntegrationId: userIntegration.id,
-        integrationDomain: 'gmail',
-        externalId: 'gmail-456',
-        content: { subject: 'Test Email 2' },
-      }),
-    ]);
   });
 
   afterAll(async () => {
@@ -67,53 +23,64 @@ describe.skip('UserIntegrationContentController (e2e)', () => {
   });
 
   describe('GET /v1/user-integration-content', () => {
+    beforeEach(async () => {
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
+    });
+
+    afterEach(async () => {
+      // clean up between tests
+      await App.clearDatabase();
+    });
+
     it('(success) should return a list of integration content for the user', async () => {
+      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const userIntegrationContent =
+        await options.REPOSITORIES.userIntegrationContent.save(
+          options.REPOSITORIES.userIntegrationContent.create({
+            userId: user.id,
+            userIntegrationId: userIntegration.id,
+            integrationDomain: 'hello-world',
+            content: {},
+            contentSize: 1,
+            externalId: 'abcd',
+            externalTimestamp: new Date(),
+          }),
+        );
+
       const response = await request(app.getHttpServer())
         .get('/v1/user-integration-content')
         .set('Cookie', cookie)
         .expect(200);
 
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+
+      // api unique values
+
       expect(response.body.operation).toBe('userIntegrationContent.readMany');
-      expect(response.body.total).toBe(2);
-      expect(response.body.results.length).toBe(2);
-      expect(response.body.results[0].content.subject).toBeDefined();
+
+      expect(response.body.total).toBe(1);
+
+      expect(response.body.results[0].id).toBe(userIntegrationContent.id);
     });
 
-    it('(success) should filter content by integrationDomain', async () => {
-      // Create content for another integration to test filtering
-      const slackIntegration = await REPOSITORIES.userIntegration.save(
-        REPOSITORIES.userIntegration.create({
-          userId: user.id,
-          integrationId: 'slack',
-          integrationDomain: 'slack',
-          status: UserIntegrationStatus.ACTIVE,
-        }),
-      );
-      await REPOSITORIES.userIntegrationContent.save(
-        REPOSITORIES.userIntegrationContent.create({
-          userId: user.id,
-          userIntegrationId: slackIntegration.id,
-          integrationDomain: 'slack',
-          externalId: 'slack-123',
-          content: { message: 'Test Slack Message' },
-        }),
-      );
+    // TODO: add test for filtering
 
-      const response = await request(app.getHttpServer())
-        .get('/v1/user-integration-content?inIntegrationDomains[]=gmail')
-        .set('Cookie', cookie)
-        .expect(200);
-
-      expect(response.body.total).toBe(2);
-      expect(response.body.results.length).toBe(2);
-      expect(response.body.results[0].integrationDomain).toBe('gmail');
-
-      // Cleanup the extra content
-      await REPOSITORIES.userIntegrationContent.delete({
-        userIntegrationId: slackIntegration.id,
-      });
-      await REPOSITORIES.userIntegration.delete({ id: slackIntegration.id });
-    });
+    // TODO: add test to make sure no user can access another user's content
 
     it('(error) should return 403 if not authenticated', async () => {
       await request(app.getHttpServer())
