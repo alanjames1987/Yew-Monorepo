@@ -52,5 +52,11 @@ describe('IntegrationController (e2e)', () => {
         .set('Cookie', cookie)
         .expect(404);
     });
+
+    it('(error) throws 403 when not authenticated', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/integration/hello-world/icon.png')
+        .expect(403);
+    });
   });
 });

@@ -64,5 +64,11 @@ describe('IntegrationController (e2e)', () => {
         "Integration with domain 'nonexistent' not found",
       );
     });
+
+    it('(error) throws 403 when not authenticated', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/integration/hello-world')
+        .expect(403);
+    });
   });
 });

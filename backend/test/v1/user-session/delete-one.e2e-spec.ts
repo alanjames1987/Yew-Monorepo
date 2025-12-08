@@ -78,5 +78,11 @@ describe('UserSessionController (e2e)', () => {
       // Record should not exist after hard delete
       expect(recordAfterDelete).toBeNull();
     });
+
+    it('(error) throws 403 when not authenticated', async () => {
+      await request(app.getHttpServer())
+        .delete(`/v1/user-session/${session.sessionId}`)
+        .expect(403);
+    });
   });
 });

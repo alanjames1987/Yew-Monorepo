@@ -115,7 +115,7 @@ describe.skip('UserIntegrationController (e2e)', () => {
       expect(response.body.message).toContain('already exists');
     });
 
-    it('(error) should return 401 if not authenticated', async () => {
+    it('(error) should return 403 if not authenticated', async () => {
       await request(app.getHttpServer())
         .post('/v1/user-integration')
         .send({

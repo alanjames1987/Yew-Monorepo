@@ -82,5 +82,11 @@ describe('UserController (e2e)', () => {
 
       expect(recordAfterDelete.deletedAt).toBeDefined();
     });
+
+    it('(error) throws 403 when not authenticated', async () => {
+      await request(app.getHttpServer())
+        .delete(`/v1/user/${user.id}`)
+        .expect(403);
+    });
   });
 });

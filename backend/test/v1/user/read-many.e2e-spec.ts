@@ -100,5 +100,9 @@ describe('UserController (e2e)', () => {
       expect(response.body.results[1].createdAt).toBeDefined();
       expect(response.body.results[1].updatedAt).toBeDefined();
     });
+
+    it('(error) throws 403 when not authenticated', async () => {
+      await request(app.getHttpServer()).get('/v1/user').expect(403);
+    });
   });
 });
