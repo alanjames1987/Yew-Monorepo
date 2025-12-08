@@ -19,8 +19,8 @@ describe('UserIntegrationController (e2e)', () => {
   });
 
   afterAll(async () => {
-    await App.close();
     await App.clearDatabase();
+    await App.close();
   });
 
   describe('GET /v1/user-integration', () => {
