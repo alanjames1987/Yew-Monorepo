@@ -12,7 +12,6 @@ describe('UserController (e2e)', () => {
     const options = await App.init();
     app = options.app;
     REPOSITORIES = options.REPOSITORIES;
-
     await App.clearDatabase();
   });
 

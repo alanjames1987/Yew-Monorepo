@@ -16,6 +16,7 @@ describe('UserSessionController (e2e)', () => {
   beforeAll(async () => {
     options = await App.init();
     app = options.app;
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
