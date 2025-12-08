@@ -4,15 +4,16 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
+import { userMock, createUser } from '../../util/user.mock';
+
 describe('UserSessionController (POST)', () => {
+  let options: any;
   let app: INestApplication;
   let REPOSITORIES: any = {};
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
-    REPOSITORIES = options.REPOSITORIES;
-
     await App.clearDatabase();
   });
 
@@ -22,20 +23,6 @@ describe('UserSessionController (POST)', () => {
   });
 
   describe('POST /v1/user-session', () => {
-    // TODO: move this to a central place
-    const mockData = {
-      user: {
-        name: 'test',
-        email: 'test@test.com',
-        password: 'password',
-      },
-      user2: {
-        name: 'test',
-        email: 'test2@test.com',
-        password: 'password',
-      },
-    };
-
     afterEach(async () => {
       // clean up between tests
       await App.clearDatabase();
@@ -43,18 +30,22 @@ describe('UserSessionController (POST)', () => {
 
     it('(success)', async () => {
       // create a user
-      const user = await REPOSITORIES.user.save(
-        REPOSITORIES.user.create(mockData.user),
-      );
+      const user = await createUser({
+        options: options,
+        user: userMock.user,
+      });
 
-      // create a second user to test the correct user is logged in
-      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user2));
+      // create a second user to test that the correct user is logged in
+      await createUser({
+        options: options,
+        user: userMock.user2,
+      });
 
       const response = await request(app.getHttpServer())
         .post('/v1/user-session')
         .send({
-          email: mockData.user.email,
-          password: mockData.user.password,
+          email: userMock.user.email,
+          password: userMock.user.password,
         })
         .expect(201);
 

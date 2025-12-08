@@ -4,17 +4,18 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
 describe('UserSessionController (e2e)', () => {
+  let options: any;
   let app: INestApplication;
-  let REPOSITORIES: any = {};
+  let user;
+  let cookie;
+  let session;
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
-    REPOSITORIES = options.REPOSITORIES;
-
-    // clean up from any previous tests
-    await App.clearDatabase();
   });
 
   afterAll(async () => {
@@ -23,46 +24,14 @@ describe('UserSessionController (e2e)', () => {
   });
 
   describe('GET /v1/user-session', () => {
-    // TODO: move this to a central place
-    const mockData = {
-      user: {
-        name: 'test',
-        email: 'test@test.com',
-        password: 'password',
-      },
-      user2: {
-        name: 'test2',
-        email: 'test2@test.com',
-        password: 'password',
-      },
-      user3: {
-        name: 'test3',
-        email: 'test3@test.com',
-        password: 'password',
-      },
-    };
-
-    let user;
-    let cookie;
-    let session;
-
     beforeEach(async () => {
-      // create a user
-      user = await REPOSITORIES.user.save(
-        REPOSITORIES.user.create(mockData.user),
-      );
-
-      // create a session
-      const sess = await request(app.getHttpServer())
-        .post('/v1/user-session')
-        .send({
-          email: mockData.user.email,
-          password: mockData.user.password,
-        });
-
-      cookie = sess.headers['set-cookie'][0];
-
-      session = sess.body.result;
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
+      session = values.session;
     });
 
     afterEach(async () => {
@@ -100,26 +69,30 @@ describe('UserSessionController (e2e)', () => {
 
     it('(success) only return sessions from the current user', async () => {
       // create additional users
-      const user2 = await REPOSITORIES.user.save(
-        REPOSITORIES.user.create(mockData.user2),
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
       );
 
-      const user3 = await REPOSITORIES.user.save(
-        REPOSITORIES.user.create(mockData.user3),
+      const user3 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create({
+          name: 'test3',
+          email: 'test3@test.com',
+          password: 'password',
+        }),
       );
 
       // create a session for the additional users
 
-      await REPOSITORIES.userSession.save(
-        REPOSITORIES.userSession.create({
+      await options.REPOSITORIES.userSession.save(
+        options.REPOSITORIES.userSession.create({
           userId: user2.id,
           sessionId: '2',
           expiresAt: new Date(),
         }),
       );
 
-      await REPOSITORIES.userSession.save(
-        REPOSITORIES.userSession.create({
+      await options.REPOSITORIES.userSession.save(
+        options.REPOSITORIES.userSession.create({
           userId: user3.id,
           sessionId: '3',
           expiresAt: new Date(),

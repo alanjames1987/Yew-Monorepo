@@ -4,16 +4,17 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
 describe('UserController (e2e)', () => {
+  let options: any;
   let app: INestApplication;
-  let REPOSITORIES: any = {};
+  let user;
+  let cookie;
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
-    REPOSITORIES = options.REPOSITORIES;
-
-    await App.clearDatabase();
   });
 
   afterAll(async () => {
@@ -22,33 +23,13 @@ describe('UserController (e2e)', () => {
   });
 
   describe('GET /v1/user/:id', () => {
-    // TODO: move this to a central place
-    const mockData = {
-      user: {
-        name: 'test',
-        email: 'test@test.com',
-        password: 'password',
-      },
-    };
-
-    let user;
-    let cookie;
-
     beforeEach(async () => {
-      // create a user
-      user = await REPOSITORIES.user.save(
-        REPOSITORIES.user.create(mockData.user),
-      );
-
-      // create a session
-      const sess = await request(app.getHttpServer())
-        .post('/v1/user-session')
-        .send({
-          email: mockData.user.email,
-          password: mockData.user.password,
-        });
-
-      cookie = sess.headers['set-cookie'][0];
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
     });
 
     afterEach(async () => {
@@ -69,8 +50,8 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.operation).toBe('user.readOne');
 
-      expect(response.body.result.name).toBe(mockData.user.name);
-      expect(response.body.result.email).toBe(mockData.user.email);
+      expect(response.body.result.name).toBe(userMock.user.name);
+      expect(response.body.result.email).toBe(userMock.user.email);
 
       expect(response.body.result.password).toBeUndefined();
 

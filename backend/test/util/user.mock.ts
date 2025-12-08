@@ -36,15 +36,19 @@ export async function createSessionCookie(values: Values) {
       password: values.user.password,
     });
 
-  return sess.headers['set-cookie'][0];
+  return {
+    session: sess.body.result,
+    cookie: sess.headers['set-cookie'][0],
+  };
 }
 
 export async function createUserAndSessionCookie(values: Values) {
   const user = await createUser(values);
-  const cookie = await createSessionCookie(values);
+  const { session, cookie } = await createSessionCookie(values);
 
   return {
     user: user,
+    session: session,
     cookie: cookie,
   };
 }

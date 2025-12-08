@@ -4,16 +4,17 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
 describe('UserController (e2e)', () => {
+  let options: any;
   let app: INestApplication;
-  let REPOSITORIES: any = {};
+  let user;
+  let cookie;
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
-    REPOSITORIES = options.REPOSITORIES;
-
-    await App.clearDatabase();
   });
 
   afterAll(async () => {
@@ -22,33 +23,13 @@ describe('UserController (e2e)', () => {
   });
 
   describe('DELETE /v1/user/:id', () => {
-    // TODO: move this to a central place
-    const mockData = {
-      user: {
-        name: 'test',
-        email: 'test@test.com',
-        password: 'password',
-      },
-    };
-
-    let user;
-    let cookie;
-
     beforeEach(async () => {
-      // create a user
-      user = await REPOSITORIES.user.save(
-        REPOSITORIES.user.create(mockData.user),
-      );
-
-      // create a session
-      const sess = await request(app.getHttpServer())
-        .post('/v1/user-session')
-        .send({
-          email: mockData.user.email,
-          password: mockData.user.password,
-        });
-
-      cookie = sess.headers['set-cookie'][0];
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
     });
 
     afterEach(async () => {
@@ -69,13 +50,13 @@ describe('UserController (e2e)', () => {
 
       // check that the record was soft deleted
       // TypeORM soft delete sets deletedAt timestamp
-      const recordAfterDelete = await REPOSITORIES.user.findOne({
+      const recordAfterDelete = await options.REPOSITORIES.user.findOne({
         where: { id: user.id },
         withDeleted: true,
       });
 
-      expect(recordAfterDelete.name).toBe(mockData.user.name);
-      expect(recordAfterDelete.email).toBe(mockData.user.email);
+      expect(recordAfterDelete.name).toBe(userMock.user.name);
+      expect(recordAfterDelete.email).toBe(userMock.user.email);
 
       expect(recordAfterDelete.createdAt).toBeDefined();
       expect(recordAfterDelete.updatedAt).toBeDefined();

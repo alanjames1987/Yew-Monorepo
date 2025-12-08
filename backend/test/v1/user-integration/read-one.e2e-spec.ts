@@ -100,9 +100,8 @@ describe('UserIntegrationController (e2e)', () => {
     });
 
     it('(error) should return 404 for a non-existent user integration', async () => {
-      const nonExistentId = '00000000-0000-0000-0000-000000000000';
       await request(app.getHttpServer())
-        .get(`/v1/user-integration/${nonExistentId}`)
+        .get(`/v1/user-integration/00000000-0000-0000-0000-000000000000`)
         .set('Cookie', cookie)
         .expect(404);
     });

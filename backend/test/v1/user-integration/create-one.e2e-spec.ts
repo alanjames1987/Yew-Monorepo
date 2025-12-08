@@ -4,18 +4,15 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
-describe.skip('UserIntegrationController (e2e)', () => {
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
+describe('UserIntegrationController (e2e)', () => {
+  let options: any;
   let app: INestApplication;
-  let REPOSITORIES: any = {};
   let cookie: string;
   let user: any;
 
   const mockData = {
-    user: {
-      name: 'test',
-      email: 'test-user-integration@test.com',
-      password: 'password',
-    },
     integration: {
       integrationDomain: 'gmail',
       credentials: { token: 'fake-token' },
@@ -23,22 +20,8 @@ describe.skip('UserIntegrationController (e2e)', () => {
   };
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
-    REPOSITORIES = options.REPOSITORIES;
-    await App.clearDatabase();
-
-    // Create user and session for authentication
-    user = await REPOSITORIES.user.save(
-      REPOSITORIES.user.create(mockData.user),
-    );
-    const sess = await request(app.getHttpServer())
-      .post('/v1/user-session')
-      .send({
-        email: mockData.user.email,
-        password: mockData.user.password,
-      });
-    cookie = sess.headers['set-cookie'][0];
   });
 
   afterAll(async () => {
@@ -46,24 +29,21 @@ describe.skip('UserIntegrationController (e2e)', () => {
     await App.close();
   });
 
-  afterEach(async () => {
-    // Clear database after each test
-    await App.clearDatabase();
-
-    // Recreate user and session since clearDatabase wipes everything
-    user = await REPOSITORIES.user.save(
-      REPOSITORIES.user.create(mockData.user),
-    );
-    const sess = await request(app.getHttpServer())
-      .post('/v1/user-session')
-      .send({
-        email: mockData.user.email,
-        password: mockData.user.password,
-      });
-    cookie = sess.headers['set-cookie'][0];
-  });
-
   describe('POST /v1/user-integration', () => {
+    beforeEach(async () => {
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
+    });
+
+    afterEach(async () => {
+      // Clear database after each test
+      await App.clearDatabase();
+    });
+
     it('(success) should create a new user integration', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user-integration')

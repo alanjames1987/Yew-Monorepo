@@ -4,16 +4,18 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
 describe('UserSessionController (e2e)', () => {
+  let options: any;
   let app: INestApplication;
-  let REPOSITORIES: any = {};
+  let user;
+  let cookie;
+  let session;
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
-    REPOSITORIES = options.REPOSITORIES;
-
-    await App.clearDatabase();
   });
 
   afterAll(async () => {
@@ -22,36 +24,14 @@ describe('UserSessionController (e2e)', () => {
   });
 
   describe('DELETE /v1/user-session/:id', () => {
-    // TODO: move this to a central place
-    const mockData = {
-      user: {
-        name: 'test',
-        email: 'test@test.com',
-        password: 'password',
-      },
-    };
-
-    let user;
-    let cookie;
-    let session;
-
     beforeEach(async () => {
-      // create a user
-      user = await REPOSITORIES.user.save(
-        REPOSITORIES.user.create(mockData.user),
-      );
-
-      // create a session
-      const sess = await request(app.getHttpServer())
-        .post('/v1/user-session')
-        .send({
-          email: mockData.user.email,
-          password: mockData.user.password,
-        });
-
-      cookie = sess.headers['set-cookie'][0];
-
-      session = sess.body.result;
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
+      session = values.session;
     });
 
     afterEach(async () => {
@@ -71,7 +51,7 @@ describe('UserSessionController (e2e)', () => {
       expect(response.body).toStrictEqual({});
 
       // check that the record was deleted (hard delete, not soft delete)
-      const recordAfterDelete = await REPOSITORIES.userSession.findOne({
+      const recordAfterDelete = await options.REPOSITORIES.userSession.findOne({
         where: { sessionId: session.sessionId },
       });
 
