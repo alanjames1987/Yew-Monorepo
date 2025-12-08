@@ -59,6 +59,32 @@ describe('UserSessionController (e2e)', () => {
       expect(response.body.result.updatedAt).toBeDefined();
     });
 
+    it("(error) should return 404 if trying to access another user's session", async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      const session2 = await options.REPOSITORIES.userSession.save(
+        options.REPOSITORIES.userSession.create({
+          userId: user2.id,
+          sessionId: 'test-session-2',
+          expiresAt: new Date(Date.now() + 86400000), // 24 hours from now
+        }),
+      );
+
+      await request(app.getHttpServer())
+        .get(`/v1/user-session/${session2.sessionId}`)
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
+    it('(error) should return 404 for a non-existent session', async () => {
+      await request(app.getHttpServer())
+        .get(`/v1/user-session/00000000-0000-0000-0000-000000000000`)
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
     it('(error) throws 403 when not authenticated', async () => {
       await request(app.getHttpServer())
         .get(`/v1/user-session/${session.sessionId}`)

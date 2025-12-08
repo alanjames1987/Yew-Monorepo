@@ -60,6 +60,24 @@ describe('UserController (e2e)', () => {
       expect(response.body.result.updatedAt).toBeDefined();
     });
 
+    it("(error) should return 404 if trying to access another user's data", async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      await request(app.getHttpServer())
+        .get(`/v1/user/${user2.id}`)
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
+    it('(error) should return 404 for a non-existent user', async () => {
+      await request(app.getHttpServer())
+        .get(`/v1/user/00000000-0000-0000-0000-000000000000`)
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
     it('(error) throws 403 when not authenticated', async () => {
       await request(app.getHttpServer()).get(`/v1/user/${user.id}`).expect(403);
     });
