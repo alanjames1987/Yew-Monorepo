@@ -106,6 +106,22 @@ const sidebars: SidebarsConfig = {
       id: 'roadmap/README',
       label: 'Roadmap',
     },
+
+    // companies
+
+    {
+      type: 'doc',
+      id: 'other-companies/company-inspiration',
+      label: 'Other Company Inspiration',
+    },
+
+    // license
+
+    {
+      type: 'doc',
+      id: 'license/faq',
+      label: 'License FAQ',
+    },
   ],
 };
 
