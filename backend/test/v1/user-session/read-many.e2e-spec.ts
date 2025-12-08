@@ -62,10 +62,13 @@ describe('UserSessionController (e2e)', () => {
 
       // record 0
 
-      expect(response.body.results[0].userId).toBe(user.id.toString());
-
+      expect(response.body.results[0].id).toBeDefined();
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
+
+      expect(response.body.results[0].sessionId).toBeDefined();
+
+      expect(response.body.results[0].userId).toBe(user.id.toString());
     });
 
     it('(success) only return sessions from the current user', async () => {
@@ -122,10 +125,13 @@ describe('UserSessionController (e2e)', () => {
 
       // record 0
 
-      expect(response.body.results[0].userId).toBe(user.id.toString());
-
+      expect(response.body.results[0].id).toBeDefined();
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
+
+      expect(response.body.results[0].sessionId).toBeDefined();
+
+      expect(response.body.results[0].userId).toBe(user.id.toString());
     });
 
     it('(error) throws 403 when not authenticated', async () => {

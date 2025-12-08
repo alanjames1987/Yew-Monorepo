@@ -75,6 +75,9 @@ describe('UserIntegrationContentController (e2e)', () => {
       expect(response.body.operation).toBe('userIntegrationContent.readOne');
 
       expect(response.body.result.id).toBe(userIntegrationContent.id);
+      expect(response.body.result.createdAt).toBeDefined();
+      expect(response.body.result.updatedAt).toBeDefined();
+
       expect(response.body.result.userId).toBe(user.id);
       expect(response.body.result.userIntegrationId).toBe(userIntegration.id);
       expect(response.body.result.integrationDomain).toBe(
@@ -88,8 +91,6 @@ describe('UserIntegrationContentController (e2e)', () => {
         userIntegrationContent.externalId,
       );
       expect(response.body.result.externalTimestamp).toBeDefined();
-      expect(response.body.result.createdAt).toBeDefined();
-      expect(response.body.result.updatedAt).toBeDefined();
     });
 
     it("(error) should return 404 if trying to access another user's content", async () => {

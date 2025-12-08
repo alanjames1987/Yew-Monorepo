@@ -62,6 +62,9 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.operation).toBe('userIntegration.readOne');
 
       expect(response.body.result.id).toBe(userIntegration.id);
+      expect(response.body.result.createdAt).toBeDefined();
+      expect(response.body.result.updatedAt).toBeDefined();
+
       expect(response.body.result.userId).toBe(user.id);
       expect(response.body.result.integrationId).toBe('hello-world');
       expect(response.body.result.integrationDomain).toBe('hello-world');
@@ -74,9 +77,6 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.result.syncState).toBeDefined();
       expect(response.body.result.syncStatus).toBeDefined();
       expect(response.body.result.pollIntervalMinutes).toBeDefined();
-
-      expect(response.body.result.createdAt).toBeDefined();
-      expect(response.body.result.updatedAt).toBeDefined();
     });
 
     it("(error) should return 404 if trying to access another user's integration", async () => {

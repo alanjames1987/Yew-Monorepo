@@ -56,10 +56,12 @@ describe('UserSessionController (POST)', () => {
 
       expect(response.body.operation).toBe('userSession.createOne');
 
-      expect(response.body.result.userId).toBe(user.id.toString());
-
+      expect(response.body.result.id).toBeDefined();
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();
+
+      expect(response.body.result.sessionId).toBeDefined();
+      expect(response.body.result.userId).toBe(user.id.toString());
     });
   });
 });

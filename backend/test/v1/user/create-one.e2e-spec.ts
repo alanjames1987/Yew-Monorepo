@@ -56,13 +56,13 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.operation).toBe('user.createOne');
 
-      expect(response.body.result.name).toBe(mockData.user.name);
-      expect(response.body.result.email).toBe(mockData.user.email);
-
-      expect(response.body.result.password).toBeUndefined();
-
+      expect(response.body.result.id).toBeDefined();
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();
+
+      expect(response.body.result.name).toBe(mockData.user.name);
+      expect(response.body.result.email).toBe(mockData.user.email);
+      expect(response.body.result.password).toBeUndefined();
     });
 
     it('(error) invalid email', async () => {

@@ -66,13 +66,13 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.operation).toBe('user.updateOne');
 
-      expect(response.body.result.name).toBe(mockData.userUpdate.name);
-      expect(response.body.result.email).toBe(userMock.user.email);
-
-      expect(response.body.result.password).toBeUndefined();
-
+      expect(response.body.result.id).toBe(user.id);
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();
+
+      expect(response.body.result.name).toBe(mockData.userUpdate.name);
+      expect(response.body.result.email).toBe(userMock.user.email);
+      expect(response.body.result.password).toBeUndefined();
     });
 
     it('(error) throws 403 when not authenticated', async () => {

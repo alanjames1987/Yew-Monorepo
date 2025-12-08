@@ -63,6 +63,10 @@ describe('UserIntegrationController (e2e)', () => {
 
       expect(response.body.total).toBe(1);
 
+      expect(response.body.results[0].id).toBeDefined();
+      expect(response.body.results[0].createdAt).toBeDefined();
+      expect(response.body.results[0].updatedAt).toBeDefined();
+
       expect(response.body.results[0].userId).toBe(user.id);
       expect(response.body.results[0].integrationId).toBe('hello-world');
       expect(response.body.results[0].integrationDomain).toBe('hello-world');
@@ -76,8 +80,8 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.results[0].syncStatus).toBeDefined();
       expect(response.body.results[0].pollIntervalMinutes).toBeDefined();
 
-      expect(response.body.results[0].createdAt).toBeDefined();
-      expect(response.body.results[0].updatedAt).toBeDefined();
+      // credentials should not be returned
+      expect(response.body.results[0].credentials).toBeUndefined();
     });
 
     it.skip('(success) only user-integrations owned by the user', async () => {

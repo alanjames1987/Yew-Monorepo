@@ -77,6 +77,8 @@ describe('UserIntegrationContentController (e2e)', () => {
       expect(response.body.total).toBe(1);
 
       expect(response.body.results[0].id).toBe(userIntegrationContent.id);
+      expect(response.body.results[0].createdAt).toBeDefined();
+      expect(response.body.results[0].updatedAt).toBeDefined();
     });
 
     // TODO: add test for filtering

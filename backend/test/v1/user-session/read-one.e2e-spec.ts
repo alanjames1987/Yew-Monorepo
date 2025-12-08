@@ -53,8 +53,11 @@ describe('UserSessionController (e2e)', () => {
 
       expect(response.body.operation).toBe('userSession.readOne');
 
+      expect(response.body.result.sessionId).toBe(session.sessionId);
+
       expect(response.body.result.userId).toBe(user.id.toString());
 
+      expect(response.body.result.id).toBe(session.id);
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();
     });

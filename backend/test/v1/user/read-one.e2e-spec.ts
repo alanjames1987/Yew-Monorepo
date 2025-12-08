@@ -51,13 +51,13 @@ describe('UserController (e2e)', () => {
 
       expect(response.body.operation).toBe('user.readOne');
 
-      expect(response.body.result.name).toBe(userMock.user.name);
-      expect(response.body.result.email).toBe(userMock.user.email);
-
-      expect(response.body.result.password).toBeUndefined();
-
+      expect(response.body.result.id).toBe(user.id);
       expect(response.body.result.createdAt).toBeDefined();
       expect(response.body.result.updatedAt).toBeDefined();
+
+      expect(response.body.result.name).toBe(userMock.user.name);
+      expect(response.body.result.email).toBe(userMock.user.email);
+      expect(response.body.result.password).toBeUndefined();
     });
 
     it("(error) should return 404 if trying to access another user's data", async () => {

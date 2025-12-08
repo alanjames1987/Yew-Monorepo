@@ -58,14 +58,20 @@ describe('UserIntegrationController (e2e)', () => {
         .expect(201);
 
       expect(response.body.operation).toBe('userIntegration.createOne');
-      const result = response.body.result;
-      expect(result.userId).toBe(user.id);
-      expect(result.integrationDomain).toBe(
+
+      expect(response.body.result.id).toBeDefined();
+      expect(response.body.result.createdAt).toBeDefined();
+      expect(response.body.result.updatedAt).toBeDefined();
+
+      expect(response.body.result.userId).toBe(user.id);
+
+      expect(response.body.result.integrationDomain).toBe(
         mockData.integration.integrationDomain,
       );
-      expect(result.status).toBe('pending');
-      // Credentials should not be returned
-      expect(result.credentials).toBeUndefined();
+      expect(response.body.result.status).toBe('pending');
+
+      // credentials should not be returned
+      expect(response.body.result.credentials).toBeUndefined();
     });
 
     it('(error) should return 409 if integration already exists for the user', async () => {

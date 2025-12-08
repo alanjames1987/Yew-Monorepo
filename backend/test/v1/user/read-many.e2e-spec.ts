@@ -63,9 +63,9 @@ describe('UserController (e2e)', () => {
 
       // record 0
 
+      expect(response.body.results[0].id).toBeDefined();
       expect(response.body.results[0].name).toBe(userMock.user2.name);
       expect(response.body.results[0].email).toBe(userMock.user2.email);
-
       expect(response.body.results[0].password).toBeUndefined();
 
       expect(response.body.results[0].createdAt).toBeDefined();
@@ -73,9 +73,9 @@ describe('UserController (e2e)', () => {
 
       // record 1
 
+      expect(response.body.results[1].id).toBeDefined();
       expect(response.body.results[1].name).toBe(userMock.user.name);
       expect(response.body.results[1].email).toBe(userMock.user.email);
-
       expect(response.body.results[1].password).toBeUndefined();
 
       expect(response.body.results[1].createdAt).toBeDefined();
