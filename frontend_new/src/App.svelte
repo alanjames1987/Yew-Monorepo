@@ -1,0 +1,23 @@
+<script lang="ts">
+  import Router from 'svelte-spa-router'
+
+  import Home from './routes/home.svelte'
+  import Integration from './routes/integration.svelte'
+  import Login from './routes/login.svelte'
+  import User from './routes/user.svelte'
+  import UserIntegration from './routes/user-integration.svelte'
+  import UserIntegrationById from './routes/user-integration-by-id.svelte'
+  import Elements from './routes/elements.svelte'
+
+  const routes = {
+    '/': Home,
+    '/integration': Integration,
+    '/login': Login,
+    '/user': User,
+    '/user-integration': UserIntegration,
+    '/user-integration/:id': UserIntegrationById,
+    '/elements': Elements,
+  }
+</script>
+
+<Router {routes} />
