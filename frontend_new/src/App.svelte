@@ -1,5 +1,7 @@
 <script lang="ts">
   import Router from 'svelte-spa-router'
+  import { onMount } from 'svelte'
+  import { themeStore } from '$lib/stores/theme'
 
   import Home from './routes/home.svelte'
   import Integration from './routes/integration.svelte'
@@ -18,6 +20,11 @@
     '/user-integration/:id': UserIntegrationById,
     '/elements': Elements,
   }
+
+  // Initialize theme on app startup
+  onMount(() => {
+    themeStore.initialize()
+  })
 </script>
 
 <Router {routes} />
