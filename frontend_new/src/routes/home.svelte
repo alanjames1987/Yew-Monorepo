@@ -26,6 +26,11 @@
     },
 
     {
+      url: 'search',
+      name: 'Search',
+    },
+
+    {
       url: 'elements',
       name: 'Elements',
     },
