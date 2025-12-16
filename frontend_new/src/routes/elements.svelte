@@ -1,5 +1,6 @@
 <script lang="ts">
   import ThemeSelector from '$lib/components/ThemeSelector.svelte';
+  import ToastContainer from '$lib/components/ToastContainer.svelte';
 
   type Tab =
     | 'search'
@@ -9,6 +10,8 @@
     | 'badges'
     | 'loading'
     | 'alerts'
+    | 'toasts'
+    | 'pagination'
     | 'theme';
 
   const tabs: { id: Tab; label: string }[] = [
@@ -19,6 +22,8 @@
     { id: 'badges', label: 'Badges & Tags' },
     { id: 'loading', label: 'Loading States' },
     { id: 'alerts', label: 'Alerts & Messages' },
+    { id: 'toasts', label: 'Toast Notifications' },
+    { id: 'pagination', label: 'Pagination' },
     { id: 'theme', label: 'Theme Selector' },
   ];
 
@@ -48,6 +53,15 @@
       source: 'Slack',
     },
   ]);
+
+  // Toast state
+  type ToastPosition = 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right';
+  let toastPosition = $state<ToastPosition>('top-right');
+  let toastContainer: any;
+
+  // Pagination state
+  let currentPage = $state(1);
+  let totalPages = 10;
 </script>
 
 <div class="mx-auto min-h-screen max-w-4xl bg-background p-6 text-foreground">
@@ -480,6 +494,268 @@
     </section>
   {/if}
 
+  <!-- Toast Notifications -->
+  {#if activeTab === 'toasts'}
+    <section class="mb-12">
+      <h2 class="mb-6 text-2xl font-bold">Toast Notifications</h2>
+
+      <!-- Position Selector -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">Position</h3>
+        <p class="mb-4 text-sm text-muted-foreground">
+          Current position: <span class="font-medium text-foreground">{toastPosition}</span>
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            onclick={() => (toastPosition = 'top-left')}
+            class="rounded-md border px-3 py-2 text-sm transition-colors {toastPosition === 'top-left'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+          >
+            Top Left
+          </button>
+          <button
+            onclick={() => (toastPosition = 'top')}
+            class="rounded-md border px-3 py-2 text-sm transition-colors {toastPosition === 'top'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+          >
+            Top
+          </button>
+          <button
+            onclick={() => (toastPosition = 'top-right')}
+            class="rounded-md border px-3 py-2 text-sm transition-colors {toastPosition === 'top-right'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+          >
+            Top Right
+          </button>
+          <button
+            onclick={() => (toastPosition = 'bottom-left')}
+            class="rounded-md border px-3 py-2 text-sm transition-colors {toastPosition === 'bottom-left'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+          >
+            Bottom Left
+          </button>
+          <button
+            onclick={() => (toastPosition = 'bottom')}
+            class="rounded-md border px-3 py-2 text-sm transition-colors {toastPosition === 'bottom'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+          >
+            Bottom
+          </button>
+          <button
+            onclick={() => (toastPosition = 'bottom-right')}
+            class="rounded-md border px-3 py-2 text-sm transition-colors {toastPosition === 'bottom-right'
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+          >
+            Bottom Right
+          </button>
+        </div>
+      </div>
+
+      <!-- Toast Type Examples -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">Toast Types</h3>
+        <p class="mb-4 text-sm text-muted-foreground">
+          Click a button to show a toast notification.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <button
+            onclick={() => toastContainer?.addToast('Profile updated successfully!', 'success')}
+            class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Show Success
+          </button>
+          <button
+            onclick={() => toastContainer?.addToast('Failed to save changes. Please try again.', 'error')}
+            class="rounded-md bg-destructive px-4 py-2 text-sm text-destructive-foreground transition-colors hover:bg-destructive/90"
+          >
+            Show Error
+          </button>
+          <button
+            onclick={() => toastContainer?.addToast('Your session will expire in 5 minutes.', 'warning')}
+            class="rounded-md border border-border bg-accent px-4 py-2 text-sm text-accent-foreground transition-colors hover:bg-accent/80"
+          >
+            Show Warning
+          </button>
+          <button
+            onclick={() => toastContainer?.addToast('New features are available in this version.', 'info')}
+            class="rounded-md border border-input bg-background px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            Show Info
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Duration -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">Custom Duration</h3>
+        <p class="mb-4 text-sm text-muted-foreground">
+          Create toasts with custom durations.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <button
+            onclick={() => toastContainer?.addToast('This toast will dismiss in 2 seconds.', 'info', 2000)}
+            class="rounded-md border border-input bg-background px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            2 Seconds
+          </button>
+          <button
+            onclick={() => toastContainer?.addToast('This toast will dismiss in 10 seconds.', 'info', 10000)}
+            class="rounded-md border border-input bg-background px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            10 Seconds
+          </button>
+          <button
+            onclick={() => toastContainer?.addToast('This toast stays forever (duration = 0).', 'info', 0)}
+            class="rounded-md border border-input bg-background px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            No Auto-Dismiss
+          </button>
+        </div>
+      </div>
+
+      <!-- Stack Demo -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">Stack Multiple Toasts</h3>
+        <p class="mb-4 text-sm text-muted-foreground">
+          Create multiple toasts to see how they stack.
+        </p>
+        <button
+          onclick={() => {
+            toastContainer?.addToast('First notification', 'info');
+            setTimeout(() => toastContainer?.addToast('Second notification', 'success'), 200);
+            setTimeout(() => toastContainer?.addToast('Third notification', 'warning'), 400);
+            setTimeout(() => toastContainer?.addToast('Fourth notification', 'error'), 600);
+          }}
+          class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          Show 4 Toasts
+        </button>
+      </div>
+    </section>
+  {/if}
+
+  <!-- Pagination -->
+  {#if activeTab === 'pagination'}
+    <section class="mb-12">
+      <h2 class="mb-6 text-2xl font-bold">Pagination</h2>
+
+      <!-- Basic Pagination -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">Basic Pagination</h3>
+        <div class="flex items-center justify-center gap-2">
+          <button
+            onclick={() => currentPage > 1 && currentPage--}
+            disabled={currentPage === 1}
+            class="rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Previous
+          </button>
+
+          {#each Array(totalPages) as _, i}
+            {#if i + 1 === 1 || i + 1 === totalPages || (i + 1 >= currentPage - 1 && i + 1 <= currentPage + 1)}
+              <button
+                onclick={() => (currentPage = i + 1)}
+                class="rounded-md border px-3 py-2 text-sm transition-colors {currentPage === i + 1
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+              >
+                {i + 1}
+              </button>
+            {:else if i + 1 === currentPage - 2 || i + 1 === currentPage + 2}
+              <span class="px-2 text-muted-foreground">...</span>
+            {/if}
+          {/each}
+
+          <button
+            onclick={() => currentPage < totalPages && currentPage++}
+            disabled={currentPage === totalPages}
+            class="rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Next
+          </button>
+        </div>
+        <p class="mt-4 text-center text-sm text-muted-foreground">
+          Page {currentPage} of {totalPages}
+        </p>
+      </div>
+
+      <!-- Compact Pagination -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">Compact Pagination</h3>
+        <div class="flex items-center justify-center gap-2">
+          <button
+            onclick={() => currentPage > 1 && currentPage--}
+            disabled={currentPage === 1}
+            class="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            ‹
+          </button>
+
+          <span class="px-3 text-sm text-foreground">
+            {currentPage} / {totalPages}
+          </span>
+
+          <button
+            onclick={() => currentPage < totalPages && currentPage++}
+            disabled={currentPage === totalPages}
+            class="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      <!-- Simple Pagination (Just Numbers) -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">Simple Numbers</h3>
+        <div class="flex items-center justify-center gap-1">
+          {#each [1, 2, 3, 4, 5] as page}
+            <button
+              onclick={() => (currentPage = page)}
+              class="h-10 w-10 rounded-md border text-sm transition-colors {currentPage === page
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
+            >
+              {page}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <!-- Pagination with Info -->
+      <div class="mb-8">
+        <h3 class="mb-4 text-lg font-semibold text-foreground">With Item Info</h3>
+        <div class="flex items-center justify-between">
+          <p class="text-sm text-muted-foreground">
+            Showing {(currentPage - 1) * 10 + 1} to {Math.min(currentPage * 10, 95)} of 95 results
+          </p>
+          <div class="flex items-center gap-2">
+            <button
+              onclick={() => currentPage > 1 && currentPage--}
+              disabled={currentPage === 1}
+              class="rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              onclick={() => currentPage < totalPages && currentPage++}
+              disabled={currentPage === totalPages}
+              class="rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  {/if}
+
   <!-- Theme Selector -->
   {#if activeTab === 'theme'}
     <section class="mb-12">
@@ -556,3 +832,6 @@
     </section>
   {/if}
 </div>
+
+<!-- Toast Container (rendered at fixed position) -->
+<ToastContainer bind:this={toastContainer} position={toastPosition} />

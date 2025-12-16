@@ -10,6 +10,7 @@
   import UserIntegration from './routes/user-integration.svelte';
   import UserIntegrationById from './routes/user-integration-by-id.svelte';
   import Elements from './routes/elements.svelte';
+  import Search from './routes/search.svelte';
 
   const routes = {
     '/': Home,
@@ -19,6 +20,7 @@
     '/user-integration': UserIntegration,
     '/user-integration/:id': UserIntegrationById,
     '/elements': Elements,
+    '/search': Search,
   };
 
   onMount(() => {

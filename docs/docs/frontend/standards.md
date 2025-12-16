@@ -447,3 +447,6 @@ src/
 
 
 
+TODO:
+
+add in frontend application wide accessibility support, like consistent focus boarders for all elements

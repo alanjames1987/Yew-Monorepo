@@ -24,6 +24,11 @@
       url: 'user',
       name: 'User',
     },
+
+    {
+      url: 'elements',
+      name: 'Elements',
+    },
   ];
 </script>
 

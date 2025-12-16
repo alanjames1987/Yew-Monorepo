@@ -69,7 +69,7 @@ Must run on minimal hardware (Raspberry Pi 4+):
 │                         User's Browser                          │
 │                                                                 │
 │  ┌───────────────────────────────────────────────────────────┐  │
-│  │              Next.js Frontend (Port 3001)                 │  │
+│  │              Svelte Frontend (Port 3001)                  │  │
 │  │  • Search Interface    • OAuth Authorization UI           │  │
 │  │  • Login/Register      • Settings & Profile               │  │
 │  └───────────────────────────────────────────────────────────┘  │
@@ -240,7 +240,7 @@ The backend is a NestJS monolith that handles all API requests, authentication, 
 - Result ranking and filtering
 - (Future: Elasticsearch integration)
 
-### Frontend (Next.js)
+### Frontend (Svelte)
 
 **Location:** `frontend/`
 

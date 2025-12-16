@@ -65,7 +65,7 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 
 ### Frontend
 
-- Next.js app setup
+- Svelte app setup
   - App router structure
   - Basic layout and navigation
 - Authentication pages
