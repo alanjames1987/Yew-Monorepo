@@ -1,15 +1,15 @@
 <script lang="ts">
-  import Router from 'svelte-spa-router'
-  import { onMount } from 'svelte'
-  import { themeStore } from '$lib/stores/theme'
+  import Router from 'svelte-spa-router';
+  import { onMount } from 'svelte';
+  import { themeStore } from '$lib/stores/theme';
 
-  import Home from './routes/home.svelte'
-  import Integration from './routes/integration.svelte'
-  import Login from './routes/login.svelte'
-  import User from './routes/user.svelte'
-  import UserIntegration from './routes/user-integration.svelte'
-  import UserIntegrationById from './routes/user-integration-by-id.svelte'
-  import Elements from './routes/elements.svelte'
+  import Home from './routes/home.svelte';
+  import Integration from './routes/integration.svelte';
+  import Login from './routes/login.svelte';
+  import User from './routes/user.svelte';
+  import UserIntegration from './routes/user-integration.svelte';
+  import UserIntegrationById from './routes/user-integration-by-id.svelte';
+  import Elements from './routes/elements.svelte';
 
   const routes = {
     '/': Home,
@@ -19,12 +19,11 @@
     '/user-integration': UserIntegration,
     '/user-integration/:id': UserIntegrationById,
     '/elements': Elements,
-  }
+  };
 
-  // Initialize theme on app startup
   onMount(() => {
-    themeStore.initialize()
-  })
+    themeStore.initialize();
+  });
 </script>
 
 <Router {routes} />

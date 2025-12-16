@@ -1,0 +1,41 @@
+<script>
+  let links = [
+    {
+      url: '',
+      name: 'Home',
+    },
+    {
+      url: 'integration',
+      name: 'Integration',
+    },
+    {
+      url: 'login',
+      name: 'Login',
+    },
+    {
+      url: 'user-integration/test',
+      name: 'User Integration By Id',
+    },
+    {
+      url: 'user-integration',
+      name: 'User Integration',
+    },
+    {
+      url: 'user',
+      name: 'User',
+    },
+  ];
+</script>
+
+<div class="mx-auto min-h-screen max-w-4xl bg-background p-6 text-foreground">
+  Test
+
+  {#each links as link}
+    <a
+      href="#/{link.url}"
+      class="mb-1 block cursor-pointer text-xl text-primary visited:text-primary/70 hover:underline"
+    >
+      {link.name}
+    </a>
+  {/each}
+</div>

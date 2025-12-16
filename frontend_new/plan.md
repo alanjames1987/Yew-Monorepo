@@ -5,6 +5,7 @@ This document outlines the plan to migrate from Next.js to Svelte 5.
 ## Overview
 
 The migration is divided into 4 main phases:
+
 1. **Routing & Page Skeletons** - Set up all routes with basic H1 placeholders
 2. **UI Implementation** - Build out the visual design for each page
 3. **Backend Integration** - Connect pages to the backend API
@@ -293,6 +294,7 @@ Build out each page in this order (simpler to more complex):
 ## Success Criteria
 
 The migration is complete when:
+
 - ✅ All routes defined in `docs/docs/frontend/routes.md` are implemented
 - ✅ All pages have complete UI matching the design requirements
 - ✅ All pages successfully communicate with the backend API

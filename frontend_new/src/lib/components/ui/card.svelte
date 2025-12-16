@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from "$lib/utils";
+  import { cn } from '$lib/utils';
 
   let className: string | undefined = undefined;
   export { className as class };
@@ -7,8 +7,8 @@
 
 <div
   class={cn(
-    "rounded-xl border border-border bg-card text-card-foreground shadow",
-    className
+    'rounded-xl border border-border bg-card text-card-foreground shadow',
+    className,
   )}
   {...$$restProps}
 >
