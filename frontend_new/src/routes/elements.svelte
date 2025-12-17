@@ -1,6 +1,8 @@
 <script lang="ts">
   import ThemeSelector from '$lib/components/ThemeSelector.svelte';
   import ToastContainer from '$lib/components/ToastContainer.svelte';
+  import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
 
   type Tab =
     | 'search'
@@ -62,6 +64,9 @@
   // Pagination state
   let currentPage = $state(1);
   let totalPages = 10;
+
+  // shadcn-svelte demo state
+  let shadcnInputValue = $state('shadcn input');
 </script>
 
 <div class="mx-auto min-h-screen max-w-4xl bg-background p-6 text-foreground">
@@ -175,6 +180,24 @@
           Large Button
         </button>
       </div>
+
+      <div class="mt-8 space-y-4 rounded-lg border border-border bg-card p-4">
+        <h3 class="text-lg font-semibold">shadcn-svelte Buttons</h3>
+        <p class="text-sm text-muted-foreground">
+          Generated via the shadcn-svelte CLI (variants/default styles).
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <Button>Default</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="destructive">Destructive</Button>
+          <Button variant="outline">Outline</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="link">Link</Button>
+          <Button size="sm">Small</Button>
+          <Button size="lg">Large</Button>
+          <Button size="icon" aria-label="Icon button">🔍</Button>
+        </div>
+      </div>
     </section>
   {/if}
 
@@ -272,6 +295,29 @@
             class="w-full rounded-md border border-destructive bg-background px-3 py-2 text-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-destructive"
           />
           <p class="mt-1 text-sm text-destructive">This field is required</p>
+        </div>
+      </div>
+
+      <div class="mt-8 space-y-4 rounded-lg border border-border bg-card p-4">
+        <h3 class="text-lg font-semibold">shadcn-svelte Inputs</h3>
+        <p class="text-sm text-muted-foreground">
+          Generated via the shadcn-svelte CLI (default and file variants).
+        </p>
+        <div class="grid gap-4 md:grid-cols-2">
+          <div class="space-y-2">
+            <Input
+              placeholder="shadcn input"
+              bind:value={shadcnInputValue}
+              aria-label="shadcn input"
+            />
+            <p class="text-sm text-muted-foreground">
+              Value: <span class="text-foreground">{shadcnInputValue}</span>
+            </p>
+          </div>
+          <div class="space-y-2">
+            <Input type="file" aria-label="Upload file" />
+            <p class="text-sm text-muted-foreground">File input styling</p>
+          </div>
         </div>
       </div>
     </section>
