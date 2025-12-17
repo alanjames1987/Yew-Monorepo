@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fly, fade } from 'svelte/transition';
-  import { Home, Search, User, Palette } from 'lucide-svelte';
+  import { Home, Search, User, Palette, Layers, Puzzle } from 'lucide-svelte';
+  import { themeStore, type Theme } from '$lib/stores/theme';
 
   interface Props {
     isOpen: boolean;
@@ -10,32 +11,20 @@
 
   let { isOpen, onClose, currentPath = '' }: Props = $props();
 
-  // Navigation links
+  // Navigation links (consistent across pages)
   const navLinks = [
-    { href: '/#/page1', label: 'Page 1', icon: Home },
+    { href: '/#/', label: 'Home', icon: Home },
     { href: '/#/search', label: 'Search', icon: Search },
+    { href: '/#/user-integration', label: 'Integrations', icon: Puzzle },
     { href: '/#/user', label: 'Profile', icon: User },
-    { href: '/#/elements', label: 'Elements', icon: Palette },
+    { href: '/#/elements', label: 'Elements', icon: Layers },
   ];
 
-  // Theme state
-  let theme = $state<'light' | 'dark'>('light');
-
-  // Toggle theme
-  function toggleTheme() {
-    theme = theme === 'light' ? 'dark' : 'light';
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('theme', theme);
-  }
-
-  // Load theme on mount
-  $effect(() => {
-    const saved = localStorage.getItem('theme') as 'light' | 'dark' | null;
-    if (saved) {
-      theme = saved;
-      document.documentElement.classList.toggle('dark', theme === 'dark');
-    }
-  });
+  // Use shared theme store
+  const toggleTheme = () => {
+    const next: Theme = $themeStore === 'dark' ? 'light' : 'dark';
+    themeStore.setTheme(next);
+  };
 
   // Handle escape key
   function handleKeydown(event: KeyboardEvent) {
@@ -46,7 +35,7 @@
 
   // Check if link is active
   function isActive(linkPath: string): boolean {
-    return window.location.hash === linkPath || currentPath === linkPath;
+    return currentPath === linkPath || window.location.hash === linkPath;
   }
 
   // Handle link click
@@ -68,8 +57,8 @@
 
   <!-- Sidebar Panel -->
   <aside
-    transition:fly={{ x: 320, duration: 300 }}
-    class="fixed right-0 top-0 z-50 flex h-screen w-80 flex-col border-l border-border bg-background shadow-2xl"
+    transition:fly={{ x: -320, duration: 300 }}
+    class="fixed left-0 top-0 z-50 flex h-screen w-80 flex-col border-r border-border bg-background shadow-2xl"
     role="navigation"
     aria-label="Main navigation"
   >
@@ -96,7 +85,7 @@
                 ? 'border-l-4 border-primary bg-primary/10 text-primary'
                 : ''}"
             >
-              <svelte:component this={link.icon} class="h-5 w-5" />
+              <link.icon class="h-5 w-5" />
               <span>{link.label}</span>
             </a>
           </li>
@@ -121,8 +110,8 @@
         onclick={toggleTheme}
         class="flex w-full items-center gap-3 rounded-md px-4 py-2 text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
       >
-        <span class="text-xl">{theme === 'dark' ? '🌙' : '☀️'}</span>
-        <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+        <span class="text-xl">{$themeStore === 'dark' ? '🌙' : '☀️'}</span>
+        <span>{$themeStore === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
       </button>
     </div>
   </aside>

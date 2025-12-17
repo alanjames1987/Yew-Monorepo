@@ -1,5 +1,6 @@
 <script lang="ts">
-
+import Sidebar from '$lib/components/Sidebar.svelte';
+import SidebarToggle from '$lib/components/SidebarToggle.svelte';
 import { Search } from 'lucide-svelte';
 
   // Types
@@ -11,6 +12,18 @@ import { Search } from 'lucide-svelte';
     icon: string;
     source: string;
   }
+
+  // Sidebar state
+  let sidebarOpen = $state(false);
+  let currentPath = $state(window.location.hash || '#/');
+
+  $effect(() => {
+    const handler = () => {
+      currentPath = window.location.hash || '#/';
+    };
+    window.addEventListener('hashchange', handler);
+    return () => window.removeEventListener('hashchange', handler);
+  });
 
   // State
   let searchQuery = $state('');
@@ -165,6 +178,9 @@ import { Search } from 'lucide-svelte';
     readQueryParam();
   });
 </script>
+
+<SidebarToggle onClick={() => (sidebarOpen = true)} />
+<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} {currentPath} />
 
 <div class="min-h-screen bg-background">
   {#if !hasSearched}

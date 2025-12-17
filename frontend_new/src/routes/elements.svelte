@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Sidebar from '$lib/components/Sidebar.svelte';
+  import SidebarToggle from '$lib/components/SidebarToggle.svelte';
   import ThemeSelector from '$lib/components/ThemeSelector.svelte';
   import ToastContainer from '$lib/components/ToastContainer.svelte';
   import { Button } from '$lib/components/ui/button';
@@ -56,6 +58,18 @@
     },
   ]);
 
+  // Sidebar state
+  let sidebarOpen = $state(false);
+  let currentPath = $state(window.location.hash || '#/');
+
+  $effect(() => {
+    const handler = () => {
+      currentPath = window.location.hash || '#/';
+    };
+    window.addEventListener('hashchange', handler);
+    return () => window.removeEventListener('hashchange', handler);
+  });
+
   // Toast state
   type ToastPosition = 'top-left' | 'top' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right';
   let toastPosition = $state<ToastPosition>('top-right');
@@ -68,6 +82,9 @@
   // shadcn-svelte demo state
   let shadcnInputValue = $state('shadcn input');
 </script>
+
+<SidebarToggle onClick={() => (sidebarOpen = true)} />
+<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} {currentPath} />
 
 <div class="mx-auto min-h-screen max-w-4xl bg-background p-6 text-foreground">
   <!-- Tabs -->

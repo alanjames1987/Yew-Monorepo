@@ -1,5 +1,18 @@
 <script lang="ts">
+  import Sidebar from '$lib/components/Sidebar.svelte';
+  import SidebarToggle from '$lib/components/SidebarToggle.svelte';
   import ToastContainer from '$lib/components/ToastContainer.svelte';
+
+  let sidebarOpen = $state(false);
+  let currentPath = $state(window.location.hash || '#/');
+
+  $effect(() => {
+    const handler = () => {
+      currentPath = window.location.hash || '#/';
+    };
+    window.addEventListener('hashchange', handler);
+    return () => window.removeEventListener('hashchange', handler);
+  });
 
   // State
   let name = $state('John Doe'); // Placeholder - will be loaded from API
@@ -84,6 +97,9 @@
     }
   }
 </script>
+
+<SidebarToggle onClick={() => (sidebarOpen = true)} />
+<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} {currentPath} />
 
 <div class="min-h-screen bg-background">
   <div
