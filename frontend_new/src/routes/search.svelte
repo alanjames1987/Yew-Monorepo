@@ -95,7 +95,7 @@
 
   // Pagination state
   let currentPage = $state(1);
-  let totalPages = 10; // TODO: get this from the API later
+  let totalPages = 1; // TODO: get this from the API later
 
   // handlers
 
@@ -334,7 +334,7 @@
         </div>
 
         <!-- Pagination -->
-        {#if searchResults.length > 0}
+        {#if searchResults.length > 0 && totalPages > 1}
           <nav
             class="mx-auto mt-8 flex w-full justify-center"
             aria-label="pagination"
@@ -376,6 +376,14 @@
               </Button>
             </PaginationContent>
           </nav>
+        {:else}
+          <div class="py-12 text-center">
+            <p class="text-muted-foreground text-lg">
+              No additional pages for "<span class="text-foreground"
+                >{searchQuery}</span
+              >"
+            </p>
+          </div>
         {/if}
       {/if}
     </div>
