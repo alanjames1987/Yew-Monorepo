@@ -1,7 +1,7 @@
 <script lang="ts">
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search } from 'lucide-svelte';
-  import { untrack } from 'svelte';
+  import { onMount } from 'svelte';
 
   import Sidebar from '$lib/components/Sidebar.svelte';
   import SidebarToggle from '$lib/components/SidebarToggle.svelte';
@@ -13,31 +13,7 @@
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
 
-  // Types
-  interface SearchResult {
-    id: string;
-    title: string;
-    url: string;
-    body: string;
-    icon: string;
-    source: string;
-  }
-
-  // Sidebar state
-  let sidebarOpen = $state(false);
-
-  // State
-  let searchQuery = $state('');
-  let searchInput = $state('');
-  let searchResults = $state<SearchResult[]>([]);
-  let isLoading = $state(false);
-  let hasSearched = $state(false);
-
-  // Pagination state
-  let currentPage = $state(1);
-  let totalPages = 10; // Assumed, will come from API later
-
-  // Fake search results data
+  // TODO: remove this once the API is connected
   const allFakeResults: SearchResult[] = [
     {
       id: '1',
@@ -97,15 +73,127 @@
     },
   ];
 
-  // Read query parameters on mount
-  function readQueryParam() {
-    const urlParams = new URLSearchParams(window.location.search);
+  // Types
+  interface SearchResult {
+    id: string;
+    title: string;
+    url: string;
+    body: string;
+    icon: string;
+    source: string;
+  }
+
+  // Sidebar state
+  let sidebarOpen = $state(false);
+
+  // State
+  let searchQuery = $state('');
+  let searchInput = $state('');
+  let searchResults = $state<SearchResult[]>([]);
+  let isLoading = $state(false);
+  let hasSearched = $state(false);
+
+  // Pagination state
+  let currentPage = $state(1);
+  let totalPages = 10; // TODO: get this from the API later
+
+  // handlers
+
+  /**
+   * handleSearchKeydown - Detects Enter key press in search input
+   */
+  function handleSearchKeydown(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      handleSearchClick();
+    }
+  }
+
+  /**
+   * handleSearchClick - Handles search button click and Enter key
+   * Resets to page 1 and triggers new search
+   */
+  function handleSearchClick() {
+    if (!searchInput.trim()) {
+      return;
+    }
+
+    // Set search query and reset to first page
+    searchQuery = searchInput;
+    currentPage = 1;
+    hasSearched = true;
+
+    // Trigger search
+    performSearch();
+  }
+
+  /**
+   * handlePaginationClick - Handles pagination button clicks
+   */
+  function handlePaginationClick(newPage: number) {
+    currentPage = newPage;
+    performSearch();
+  }
+
+  // core logic
+
+  /**
+   * performSearch - Central function for all search operations
+   * Handles URL updates, API calls, and result updates
+   */
+  async function performSearch() {
+    // Update URL with current query and page
+    const url = new URL(window.location.href);
+    url.searchParams.set('q', searchQuery);
+
+    if (currentPage > 1) {
+      url.searchParams.set('page', currentPage.toString());
+    } else {
+      url.searchParams.delete('page');
+    }
+
+    window.history.pushState({}, '', url);
+
+    // Set loading state
+    isLoading = true;
+
+    try {
+      // Simulate API delay
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // TODO: Replace with actual API call
+      // const response = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&page=${currentPage}`);
+      // const data = await response.json();
+      // searchResults = data.results;
+      // totalPages = data.totalPages;
+
+      // Filter fake results (temporary until API is connected)
+      const lowerQuery = searchQuery.toLowerCase();
+      searchResults = allFakeResults.filter(
+        (result) =>
+          result.title.toLowerCase().includes(lowerQuery) ||
+          result.body.toLowerCase().includes(lowerQuery) ||
+          result.source.toLowerCase().includes(lowerQuery),
+      );
+
+      // Scroll to top of results
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  // lifecycle
+
+  onMount(() => {
+ const urlParams = new URLSearchParams(window.location.search);
     const query = urlParams.get('q') || '';
     const page = urlParams.get('page');
 
+    // Set query from URL
     if (query) {
       searchInput = query;
       searchQuery = query;
+      hasSearched = true;
 
       // Set page from URL if present
       if (page) {
@@ -115,94 +203,9 @@
         }
       }
 
-      handleSearch();
+      // Trigger search with URL parameters
+      performSearch();
     }
-  }
-
-  // Filter fake results based on query
-  function filterFakeResults(query: string) {
-    const lowerQuery = query.toLowerCase();
-    searchResults = allFakeResults.filter(
-      (result) =>
-        result.title.toLowerCase().includes(lowerQuery) ||
-        result.body.toLowerCase().includes(lowerQuery) ||
-        result.source.toLowerCase().includes(lowerQuery),
-    );
-  }
-
-  // Handle search
-  async function handleSearch() {
-    if (!searchInput.trim()) return;
-
-    // Set loading and searched states
-    isLoading = true;
-    hasSearched = true;
-    currentPage = 1; // Reset to page 1 on new search
-
-    // Update URL
-    const url = new URL(window.location.href);
-    url.searchParams.set('q', searchInput);
-    window.history.pushState({}, '', url);
-    searchQuery = searchInput;
-
-    try {
-      // Simulate API delay
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      // TODO: Replace with actual API call
-      // const response = await fetch(`/api/search?q=${encodeURIComponent(searchInput)}`);
-      // const data = await response.json();
-      // searchResults = data.results;
-      // totalPages = data.totalPages;
-
-      // Filter fake results
-      filterFakeResults(searchInput);
-    } finally {
-      isLoading = false;
-    }
-  }
-
-  // Handle Enter key
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Enter') {
-      handleSearch();
-    }
-  }
-
-  // Watch for page changes and update URL + fetch results
-  $effect(() => {
-    if (hasSearched) {
-      // Update URL with current page
-      const url = new URL(window.location.href);
-      url.searchParams.set('q', searchQuery);
-
-      if (currentPage > 1) {
-        url.searchParams.set('page', currentPage.toString());
-      } else {
-        url.searchParams.delete('page'); // Remove page param for page 1
-      }
-
-      window.history.pushState({}, '', url);
-
-      // TODO: Fetch page results from API when connected
-      // const response = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&page=${currentPage}`);
-      // const data = await response.json();
-      // searchResults = data.results;
-      // totalPages = data.totalPages;
-
-      // For now, just log the page change
-      console.log('Navigated to page:', currentPage, 'URL updated');
-
-      // Scroll to top of results
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  });
-
-  // Lifecycle - read query on mount (untracked to prevent reactive loop)
-  $effect(() => {
-    untrack(() => {
-      readQueryParam();
-    });
   });
 </script>
 
@@ -230,13 +233,13 @@
           <Input
             type="search"
             bind:value={searchInput}
-            onkeydown={handleKeydown}
+            onkeydown={handleSearchKeydown}
             placeholder="Search..."
             aria-label="Search query"
             class="flex-1 rounded-r-none border-r-0"
           />
           <Button
-            onclick={handleSearch}
+            onclick={handleSearchClick}
             aria-label="Search"
             size="lg"
             class="rounded-l-none px-6"
@@ -254,13 +257,13 @@
         <Input
           type="search"
           bind:value={searchInput}
-          onkeydown={handleKeydown}
+          onkeydown={handleSearchKeydown}
           placeholder="Search..."
           aria-label="Search query"
           class="flex-1 rounded-r-none border-r-0"
         />
         <Button
-          onclick={handleSearch}
+          onclick={handleSearchClick}
           aria-label="Search"
           size="lg"
           class="rounded-l-none px-6"
@@ -343,7 +346,7 @@
                 variant="ghost"
                 size="default"
                 class="gap-1 px-2.5"
-                onclick={() => currentPage > 1 && (currentPage = currentPage - 1)}
+                onclick={() => handlePaginationClick(currentPage - 1)}
                 disabled={currentPage === 1}
               >
                 <span class="hidden sm:block">Previous</span>
@@ -354,7 +357,7 @@
                   <Button
                     variant={currentPage === i + 1 ? 'outline' : 'ghost'}
                     size="icon"
-                    onclick={() => (currentPage = i + 1)}
+                    onclick={() => handlePaginationClick(i + 1)}
                     aria-current={currentPage === i + 1 ? 'page' : undefined}
                   >
                     {i + 1}
@@ -368,7 +371,7 @@
                 variant="ghost"
                 size="default"
                 class="gap-1 px-2.5"
-                onclick={() => currentPage < totalPages && (currentPage = currentPage + 1)}
+                onclick={() => handlePaginationClick(currentPage + 1)}
                 disabled={currentPage === totalPages}
               >
                 <span class="hidden sm:block">Next</span>
