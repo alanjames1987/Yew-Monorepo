@@ -3,11 +3,10 @@
   import { Search } from 'lucide-svelte';
   import { onMount } from 'svelte';
 
-  import Sidebar from '$lib/components/Sidebar.svelte';
-  import SidebarToggle from '$lib/components/SidebarToggle.svelte';
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
   import { Skeleton } from '$lib/components/ui/skeleton';
+  import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import {
     PaginationContent,
     PaginationEllipsis,
@@ -82,9 +81,6 @@
     icon: string;
     source: string;
   }
-
-  // Sidebar state
-  let sidebarOpen = $state(false);
 
   // State
   let searchQuery = $state('');
@@ -209,11 +205,10 @@
   });
 </script>
 
-<SidebarToggle onClick={() => (sidebarOpen = true)} />
-
-<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} />
-
 <div class="bg-background min-h-screen">
+  <div class="p-4">
+    <SidebarTrigger />
+  </div>
   {#if !hasSearched}
     <!-- Initial State: Centered Search -->
     <div class="flex min-h-screen items-center justify-center px-4">

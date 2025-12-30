@@ -4,19 +4,13 @@
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
   import { Toaster } from '$lib/components/ui/sonner';
-
-  import Sidebar from '$lib/components/Sidebar.svelte';
-  import SidebarToggle from '$lib/components/SidebarToggle.svelte';
+  import { SidebarTrigger } from '$lib/components/ui/sidebar';
 
   // State
 
   let name = $state(''); // TODO: load the name from the API
   let nameError = $state('');
   let isSubmitting = $state(false);
-
-  // UI elements
-
-  let isSidebarOpen = $state(false);
 
   // handlers
 
@@ -77,12 +71,12 @@
   }
 </script>
 
-<SidebarToggle onClick={() => (isSidebarOpen = true)} />
-<Sidebar isOpen={isSidebarOpen} onClose={() => (isSidebarOpen = false)} />
-
 <Toaster />
 
 <div class="bg-background min-h-screen">
+  <div class="p-4">
+    <SidebarTrigger />
+  </div>
   <div
     class="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8"
   >

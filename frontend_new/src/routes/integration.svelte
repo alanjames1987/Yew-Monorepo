@@ -12,9 +12,7 @@
     DialogHeader,
     DialogTitle,
   } from '$lib/components/ui/dialog';
-
-  import Sidebar from '$lib/components/Sidebar.svelte';
-  import SidebarToggle from '$lib/components/SidebarToggle.svelte';
+  import { SidebarTrigger } from '$lib/components/ui/sidebar';
 
   // Types
   interface Integration {
@@ -24,9 +22,6 @@
     description: string;
     version: string;
   }
-
-  // Sidebar state
-  let sidebarOpen = $state(false);
 
   // Component state
   let integrations = $state<Integration[]>([]);
@@ -142,10 +137,10 @@
   });
 </script>
 
-<SidebarToggle onClick={() => (sidebarOpen = true)} />
-<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} />
-
-<div class="bg-background text-foreground mx-auto min-h-screen max-w-4xl p-6">
+<div class="bg-background text-foreground mx-auto min-h-screen p-6">
+  <div class="mb-4">
+    <SidebarTrigger />
+  </div>
   <!-- Header -->
   <header class="mb-8">
     <h1 class="text-3xl font-bold tracking-tight md:text-4xl">Integrations</h1>

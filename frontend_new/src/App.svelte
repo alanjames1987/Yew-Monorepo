@@ -2,6 +2,8 @@
   import Router from 'svelte-spa-router';
   import { onMount } from 'svelte';
   import { themeStore } from '$lib/stores/theme';
+  import { SidebarProvider } from '$lib/components/ui/sidebar';
+  import Sidebar from '$lib/components/Sidebar.svelte';
 
   import Home from './routes/home.svelte';
   import Integration from './routes/integration.svelte';
@@ -26,4 +28,9 @@
   });
 </script>
 
-<Router {routes} />
+<SidebarProvider open={false}>
+  <Sidebar />
+  <main class="flex-1">
+    <Router {routes} />
+  </main>
+</SidebarProvider>

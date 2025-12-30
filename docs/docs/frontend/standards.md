@@ -9,6 +9,7 @@ This document outlines all technical standards and conventions for this Svelte p
 - [Routing](#routing)
 - [Styling](#styling)
 - [TypeScript](#typescript)
+- [Svelte 5 Runes](#svelte-5-runes)
 - [Component Structure](#component-structure)
 - [File Naming](#file-naming)
 - [Path Aliases](#path-aliases)
@@ -188,6 +189,225 @@ const routes = {
 **Type definitions:**
 - Put shared types in `src/lib/types.ts`
 - Keep component-specific types in the component file
+
+---
+
+## Svelte 5 Runes
+
+### Standard: Use Svelte 5 Runes for Reactivity
+
+**Svelte 5 introduces "runes"** - special syntax for declaring reactive state and behavior.
+
+### Core Runes
+
+#### `$state` - Reactive State
+
+Use `$state()` for all component state that triggers re-renders.
+
+```typescript
+// ✅ Good
+let count = $state(0);
+let user = $state<User | null>(null);
+let items = $state<Item[]>([]);
+
+// ❌ Bad - Not reactive
+let count = 0;
+```
+
+**Array/Object Mutation:**
+```typescript
+let items = $state<Item[]>([]);
+
+// ✅ Both work - Svelte tracks deeply
+items.push(newItem);        // Mutate in place
+items = [...items, newItem]; // Reassign
+```
+
+#### `$derived` - Computed Values
+
+Use `$derived()` for values computed from other reactive state.
+
+```typescript
+let count = $state(0);
+let doubled = $derived(count * 2);
+let isEven = $derived(count % 2 === 0);
+```
+
+**Complex derivations:**
+```typescript
+let users = $state<User[]>([]);
+let activeUsers = $derived(users.filter(u => u.active));
+let userCount = $derived(users.length);
+```
+
+#### `$effect` - Side Effects
+
+**Standard:** Use `$effect()` sparingly - only for side effects, never for user interaction logic.
+
+**✅ Good Use Cases:**
+
+**Browser API side effects:**
+```typescript
+$effect(() => {
+  document.title = `Count: ${count}`;
+});
+```
+
+**Event listener setup/cleanup:**
+```typescript
+$effect(() => {
+  const handler = () => {
+    currentPath = window.location.hash || '#/';
+  };
+  window.addEventListener('hashchange', handler);
+  return () => window.removeEventListener('hashchange', handler);
+});
+```
+
+**❌ Bad Use Cases:**
+
+**User interaction logic:**
+```typescript
+// ❌ Bad - Creates reactive loops, hard to debug
+$effect(() => {
+  if (searchInput) {
+    performSearch();
+  }
+});
+
+// ✅ Good - Use event handlers instead
+function handleSearchClick() {
+  if (searchInput.trim()) {
+    performSearch();
+  }
+}
+```
+
+**State synchronization:**
+```typescript
+// ❌ Bad - Unnecessary reactivity
+$effect(() => {
+  derivedValue = baseValue * 2;
+});
+
+// ✅ Good - Use $derived
+let derivedValue = $derived(baseValue * 2);
+```
+
+**See [event-handling.md](./event-handling.md) for more on when to use `$effect` vs event handlers.**
+
+#### `$props` - Component Props
+
+Use `$props()` to declare component props with TypeScript types.
+
+```typescript
+let {
+  title,
+  count = 0,  // Default value
+  onClick
+}: {
+  title: string;
+  count?: number;
+  onClick: () => void;
+} = $props();
+```
+
+**With interface:**
+```typescript
+interface Props {
+  title: string;
+  count?: number;
+  onClick: () => void;
+}
+
+let { title, count = 0, onClick }: Props = $props();
+```
+
+#### `$bindable` - Two-Way Binding
+
+Use `$bindable()` for props that can be bound with `bind:` from parent.
+
+```typescript
+let {
+  value = $bindable(''),
+  isOpen = $bindable(false)
+}: {
+  value?: string;
+  isOpen?: boolean;
+} = $props();
+```
+
+**Usage from parent:**
+```svelte
+<MyComponent bind:value={myValue} bind:isOpen={modalOpen} />
+```
+
+### Rune Usage Patterns
+
+#### Component State Management
+
+```typescript
+// State
+let isLoading = $state(false);
+let error = $state<string | null>(null);
+let data = $state<Data[]>([]);
+
+// Derived
+let hasData = $derived(data.length > 0);
+let isEmpty = $derived(!isLoading && data.length === 0);
+
+// Event handler (not $effect!)
+async function handleLoad() {
+  isLoading = true;
+  error = null;
+
+  try {
+    data = await fetchData();
+  } catch (e) {
+    error = e.message;
+  } finally {
+    isLoading = false;
+  }
+}
+```
+
+#### Form State
+
+```typescript
+let formData = $state({
+  name: '',
+  email: '',
+});
+
+let isValid = $derived(
+  formData.name.length > 0 &&
+  formData.email.includes('@')
+);
+
+function handleSubmit() {
+  if (!isValid) return;
+  // Submit form
+}
+```
+
+### Migration from Svelte 4
+
+| Svelte 4 | Svelte 5 |
+|----------|----------|
+| `let count = 0` | `let count = $state(0)` |
+| `$: doubled = count * 2` | `let doubled = $derived(count * 2)` |
+| `$: { sideEffect() }` | `$effect(() => { sideEffect() })` |
+| `export let prop` | `let { prop } = $props()` |
+| `export let value` (bindable) | `let { value = $bindable() } = $props()` |
+
+### Best Practices
+
+1. **Use `$state` for all reactive values**
+2. **Use `$derived` for computed values** (not manual assignments)
+3. **Use event handlers for user interactions** (not `$effect`)
+4. **Use `$effect` only for side effects** (DOM, event listeners, external APIs)
+5. **Always provide types** for `$state` and `$props`
+6. **Use `$bindable` sparingly** - prefer one-way data flow when possible
 
 ---
 
@@ -433,12 +653,13 @@ src/
 
 ## Related Documentation
 
+- [Event Handling Standards](./event-handling.md) - Event-driven architecture and patterns
 - [Page Structure Standards](./page_structure.md) - Detailed page organization
 - [Original Plan](./plan.md) - Initial project setup plan
 
 ---
 
-*Last Updated: 2025-12-15*
+*Last Updated: 2025-12-30*
 
 
 

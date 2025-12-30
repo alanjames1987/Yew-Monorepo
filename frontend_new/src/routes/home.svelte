@@ -1,17 +1,5 @@
 <script>
-  import Sidebar from '$lib/components/Sidebar.svelte';
-  import SidebarToggle from '$lib/components/SidebarToggle.svelte';
-
-  let sidebarOpen = $state(false);
-  let currentPath = $state(window.location.hash || '#/');
-
-  $effect(() => {
-    const handler = () => {
-      currentPath = window.location.hash || '#/';
-    };
-    window.addEventListener('hashchange', handler);
-    return () => window.removeEventListener('hashchange', handler);
-  });
+  import { SidebarTrigger } from '$lib/components/ui/sidebar';
 
   let links = [
     {
@@ -50,14 +38,10 @@
   ];
 </script>
 
-<SidebarToggle onClick={() => (sidebarOpen = true)} />
-<Sidebar
-  isOpen={sidebarOpen}
-  onClose={() => (sidebarOpen = false)}
-  {currentPath}
-/>
-
 <div class="bg-background text-foreground mx-auto min-h-screen max-w-4xl p-6">
+  <div class="mb-4">
+    <SidebarTrigger />
+  </div>
   Test
 
   {#each links as link}
