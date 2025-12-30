@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { toast } from 'svelte-sonner';
+
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
+  import { Toaster } from '$lib/components/ui/sonner';
 
   // Email validation regex
   // TODO: replace this with a more reliable system
@@ -49,7 +52,7 @@
     event.preventDefault();
 
     // Validate form before submission
-    if (!handleValidateEmail() || handleValidatePassword()) {
+    if (!handleValidateEmail() || !handleValidatePassword()) {
       return;
     }
 
@@ -72,14 +75,19 @@
       //   console.error('Login failed:', error);
       // }
 
-      console.log('Login attempt with:', { email, password });
+      // Simulate API call for now
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
+      toast('Login successful. Redirecting.');
     } catch (error) {
-      console.error('Login error:', error);
+      toast('Login failed');
     } finally {
       isSubmitting = false;
     }
   }
 </script>
+
+<Toaster />
 
 <div class="bg-background min-h-screen">
   <div

@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { toast } from 'svelte-sonner';
+
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
+  import { Toaster } from '$lib/components/ui/sonner';
 
   import Sidebar from '$lib/components/Sidebar.svelte';
   import SidebarToggle from '$lib/components/SidebarToggle.svelte';
-  import ToastContainer from '$lib/components/ToastContainer.svelte';
 
   // State
 
@@ -15,7 +17,6 @@
   // UI elements
 
   let isSidebarOpen = $state(false);
-  let toastContainer: any;
 
   // handlers
 
@@ -67,16 +68,9 @@
       // Simulate API call for now
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
-      // Show success toast
-      toastContainer?.addToast('Profile updated successfully!', 'success');
+      toast('Profile updated successfully!');
     } catch (error) {
-      console.error('Save error:', error);
-
-      // Show error toast
-      toastContainer?.addToast(
-        'Failed to update profile. Please try again.',
-        'error',
-      );
+      toast('Failed to update profile. Please try again.');
     } finally {
       isSubmitting = false;
     }
@@ -86,8 +80,7 @@
 <SidebarToggle onClick={() => (isSidebarOpen = true)} />
 <Sidebar isOpen={isSidebarOpen} onClose={() => (isSidebarOpen = false)} />
 
-<!-- Toast Container -->
-<ToastContainer bind:this={toastContainer} position="top-right" />
+<Toaster />
 
 <div class="bg-background min-h-screen">
   <div
