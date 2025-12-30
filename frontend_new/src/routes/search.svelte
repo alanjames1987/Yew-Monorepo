@@ -1,10 +1,17 @@
 <script lang="ts">
+  // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search } from 'lucide-svelte';
-  
-  // import {} from 
+  import { untrack } from 'svelte';
 
   import Sidebar from '$lib/components/Sidebar.svelte';
   import SidebarToggle from '$lib/components/SidebarToggle.svelte';
+  import { Input } from '$lib/components/ui/input';
+  import { Button } from '$lib/components/ui/button';
+  import { Skeleton } from '$lib/components/ui/skeleton';
+  import {
+    PaginationContent,
+    PaginationEllipsis,
+  } from '$lib/components/ui/pagination';
 
   // Types
   interface SearchResult {
@@ -90,13 +97,24 @@
     },
   ];
 
-  // Read query parameter on mount
+  // Read query parameters on mount
   function readQueryParam() {
     const urlParams = new URLSearchParams(window.location.search);
     const query = urlParams.get('q') || '';
+    const page = urlParams.get('page');
+
     if (query) {
       searchInput = query;
       searchQuery = query;
+
+      // Set page from URL if present
+      if (page) {
+        const pageNum = parseInt(page, 10);
+        if (!isNaN(pageNum) && pageNum > 0) {
+          currentPage = pageNum;
+        }
+      }
+
       handleSearch();
     }
   }
@@ -151,25 +169,40 @@
     }
   }
 
-  // Handle page change
-  function handlePageChange(newPage: number) {
-    currentPage = newPage;
-
-    // TODO: Fetch new page of results from API
-    // const response = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&page=${newPage}`);
-    // const data = await response.json();
-    // searchResults = data.results;
-
-    // For now, just log the page change
-    console.log('Page changed to:', newPage);
-
-    // Scroll to top of results
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  // Lifecycle - read query on mount
+  // Watch for page changes and update URL + fetch results
   $effect(() => {
-    readQueryParam();
+    if (hasSearched) {
+      // Update URL with current page
+      const url = new URL(window.location.href);
+      url.searchParams.set('q', searchQuery);
+
+      if (currentPage > 1) {
+        url.searchParams.set('page', currentPage.toString());
+      } else {
+        url.searchParams.delete('page'); // Remove page param for page 1
+      }
+
+      window.history.pushState({}, '', url);
+
+      // TODO: Fetch page results from API when connected
+      // const response = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&page=${currentPage}`);
+      // const data = await response.json();
+      // searchResults = data.results;
+      // totalPages = data.totalPages;
+
+      // For now, just log the page change
+      console.log('Navigated to page:', currentPage, 'URL updated');
+
+      // Scroll to top of results
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+
+  // Lifecycle - read query on mount (untracked to prevent reactive loop)
+  $effect(() => {
+    untrack(() => {
+      readQueryParam();
+    });
   });
 </script>
 
@@ -194,21 +227,22 @@
 
         <!-- Search Bar -->
         <div class="flex gap-0">
-          <input
+          <Input
             type="search"
             bind:value={searchInput}
             onkeydown={handleKeydown}
             placeholder="Search..."
             aria-label="Search query"
-            class="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-ring flex-1 rounded-l-lg border border-r-0 px-4 py-3 focus:border-transparent focus:ring-2 focus:outline-none"
+            class="flex-1 rounded-r-none border-r-0"
           />
-          <button
+          <Button
             onclick={handleSearch}
             aria-label="Search"
-            class="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary flex items-center justify-center rounded-r-lg px-6 py-3 text-xl transition-colors focus:ring-2 focus:outline-none"
+            size="lg"
+            class="rounded-l-none px-6"
           >
             <Search />
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -217,37 +251,38 @@
     <div class="text-foreground mx-auto max-w-4xl p-6">
       <!-- Search Bar at Top -->
       <div class="mb-8 flex gap-0">
-        <input
+        <Input
           type="search"
           bind:value={searchInput}
           onkeydown={handleKeydown}
           placeholder="Search..."
           aria-label="Search query"
-          class="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-ring flex-1 rounded-l-lg border border-r-0 px-4 py-3 focus:border-transparent focus:ring-2 focus:outline-none"
+          class="flex-1 rounded-r-none border-r-0"
         />
-        <button
+        <Button
           onclick={handleSearch}
           aria-label="Search"
-          class="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary flex items-center justify-center rounded-r-lg px-6 py-3 text-xl transition-colors focus:ring-2 focus:outline-none"
+          size="lg"
+          class="rounded-l-none px-6"
         >
           <Search />
-        </button>
+        </Button>
       </div>
 
       <!-- Loading State: Skeleton Loaders -->
       {#if isLoading}
         <div class="space-y-6" aria-busy="true" aria-live="polite">
           {#each Array(3) as _, i}
-            <div class="animate-pulse">
+            <div class="space-y-2">
               <!-- Title skeleton -->
-              <div class="bg-muted mb-1 h-6 w-3/4 rounded"></div>
+              <Skeleton class="h-6 w-3/4" />
               <!-- URL skeleton -->
-              <div class="bg-muted mb-2 h-4 w-1/2 rounded"></div>
+              <Skeleton class="h-4 w-1/2" />
               <!-- Body skeleton lines -->
-              <div class="bg-muted mb-1 h-4 w-full rounded"></div>
-              <div class="bg-muted mb-2 h-4 w-5/6 rounded"></div>
+              <Skeleton class="h-4 w-full" />
+              <Skeleton class="h-4 w-5/6" />
               <!-- Source skeleton -->
-              <div class="bg-muted h-4 w-1/4 rounded"></div>
+              <Skeleton class="h-4 w-1/4" />
             </div>
           {/each}
         </div>
@@ -302,41 +337,44 @@
 
         <!-- Pagination -->
         {#if searchResults.length > 0}
-          <div class="mt-8 flex items-center justify-center gap-2">
-            <button
-              onclick={() =>
-                currentPage > 1 && handlePageChange(currentPage - 1)}
-              disabled={currentPage === 1}
-              class="border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Previous
-            </button>
+          <nav class="mx-auto mt-8 flex w-full justify-center" aria-label="pagination">
+            <PaginationContent>
+              <Button
+                variant="ghost"
+                size="default"
+                class="gap-1 px-2.5"
+                onclick={() => currentPage > 1 && (currentPage = currentPage - 1)}
+                disabled={currentPage === 1}
+              >
+                <span class="hidden sm:block">Previous</span>
+              </Button>
 
-            {#each Array(totalPages) as _, i}
-              {#if i + 1 === 1 || i + 1 === totalPages || (i + 1 >= currentPage - 1 && i + 1 <= currentPage + 1)}
-                <button
-                  onclick={() => handlePageChange(i + 1)}
-                  class="rounded-md border px-3 py-2 text-sm transition-colors {currentPage ===
-                  i + 1
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
-                >
-                  {i + 1}
-                </button>
-              {:else if i + 1 === currentPage - 2 || i + 1 === currentPage + 2}
-                <span class="text-muted-foreground px-2">...</span>
-              {/if}
-            {/each}
+              {#each Array(totalPages) as _, i}
+                {#if i + 1 === 1 || i + 1 === totalPages || (i + 1 >= currentPage - 1 && i + 1 <= currentPage + 1)}
+                  <Button
+                    variant={currentPage === i + 1 ? 'outline' : 'ghost'}
+                    size="icon"
+                    onclick={() => (currentPage = i + 1)}
+                    aria-current={currentPage === i + 1 ? 'page' : undefined}
+                  >
+                    {i + 1}
+                  </Button>
+                {:else if i + 1 === currentPage - 2 || i + 1 === currentPage + 2}
+                  <PaginationEllipsis />
+                {/if}
+              {/each}
 
-            <button
-              onclick={() =>
-                currentPage < totalPages && handlePageChange(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              class="border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
+              <Button
+                variant="ghost"
+                size="default"
+                class="gap-1 px-2.5"
+                onclick={() => currentPage < totalPages && (currentPage = currentPage + 1)}
+                disabled={currentPage === totalPages}
+              >
+                <span class="hidden sm:block">Next</span>
+              </Button>
+            </PaginationContent>
+          </nav>
         {/if}
       {/if}
     </div>
