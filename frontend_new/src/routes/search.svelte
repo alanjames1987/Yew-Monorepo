@@ -185,7 +185,7 @@
   // lifecycle
 
   onMount(() => {
- const urlParams = new URLSearchParams(window.location.search);
+    const urlParams = new URLSearchParams(window.location.search);
     const query = urlParams.get('q') || '';
     const page = urlParams.get('page');
 
@@ -211,10 +211,7 @@
 
 <SidebarToggle onClick={() => (sidebarOpen = true)} />
 
-<Sidebar
-  isOpen={sidebarOpen}
-  onClose={() => (sidebarOpen = false)}
-/>
+<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} />
 
 <div class="bg-background min-h-screen">
   {#if !hasSearched}
@@ -241,7 +238,6 @@
           <Button
             onclick={handleSearchClick}
             aria-label="Search"
-            size="lg"
             class="rounded-l-none px-6"
           >
             <Search />
@@ -265,7 +261,6 @@
         <Button
           onclick={handleSearchClick}
           aria-label="Search"
-          size="lg"
           class="rounded-l-none px-6"
         >
           <Search />
@@ -340,7 +335,10 @@
 
         <!-- Pagination -->
         {#if searchResults.length > 0}
-          <nav class="mx-auto mt-8 flex w-full justify-center" aria-label="pagination">
+          <nav
+            class="mx-auto mt-8 flex w-full justify-center"
+            aria-label="pagination"
+          >
             <PaginationContent>
               <Button
                 variant="ghost"

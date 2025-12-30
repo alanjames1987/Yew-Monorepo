@@ -18,21 +18,10 @@
       url: '',
       name: 'Home',
     },
-    {
-      url: 'integration',
-      name: 'Integration',
-    },
+
     {
       url: 'login',
       name: 'Login',
-    },
-    {
-      url: 'user-integration/test',
-      name: 'User Integration By Id',
-    },
-    {
-      url: 'user-integration',
-      name: 'User Integration',
     },
     {
       url: 'user',
@@ -45,8 +34,18 @@
     },
 
     {
-      url: 'elements',
-      name: 'Elements',
+      url: 'integration',
+      name: 'Integration',
+    },
+
+    {
+      url: 'user-integration',
+      name: 'User Integration',
+    },
+
+    {
+      url: 'user-integration/test',
+      name: 'User Integration By Id',
     },
   ];
 </script>
