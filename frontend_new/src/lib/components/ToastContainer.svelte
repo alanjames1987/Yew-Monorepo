@@ -44,7 +44,7 @@
   export function addToast(
     message: string,
     type: ToastType = 'info',
-    duration: number = 5000
+    duration: number = 5000,
   ): string {
     const id = crypto.randomUUID();
     const newToast: ToastItem = { id, message, type, duration };
@@ -73,7 +73,7 @@
 
 <div class="pointer-events-none fixed z-50 {positionStyles[position]}">
   <div
-    class="flex flex-col gap-3 pointer-events-auto {isBottomPosition(position)
+    class="pointer-events-auto flex flex-col gap-3 {isBottomPosition(position)
       ? 'flex-col-reverse'
       : ''}"
   >

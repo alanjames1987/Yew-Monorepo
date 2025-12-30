@@ -1,7 +1,7 @@
 <script lang="ts">
-import Sidebar from '$lib/components/Sidebar.svelte';
-import SidebarToggle from '$lib/components/SidebarToggle.svelte';
-import { Search } from 'lucide-svelte';
+  import Sidebar from '$lib/components/Sidebar.svelte';
+  import SidebarToggle from '$lib/components/SidebarToggle.svelte';
+  import { Search } from 'lucide-svelte';
 
   // Types
   interface SearchResult {
@@ -114,7 +114,7 @@ import { Search } from 'lucide-svelte';
       (result) =>
         result.title.toLowerCase().includes(lowerQuery) ||
         result.body.toLowerCase().includes(lowerQuery) ||
-        result.source.toLowerCase().includes(lowerQuery)
+        result.source.toLowerCase().includes(lowerQuery),
     );
   }
 
@@ -180,16 +180,20 @@ import { Search } from 'lucide-svelte';
 </script>
 
 <SidebarToggle onClick={() => (sidebarOpen = true)} />
-<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} {currentPath} />
+<Sidebar
+  isOpen={sidebarOpen}
+  onClose={() => (sidebarOpen = false)}
+  {currentPath}
+/>
 
-<div class="min-h-screen bg-background">
+<div class="bg-background min-h-screen">
   {#if !hasSearched}
     <!-- Initial State: Centered Search -->
     <div class="flex min-h-screen items-center justify-center px-4">
       <div class="w-full max-w-2xl">
         <!-- Title -->
         <h1
-          class="mb-8 text-center text-4xl font-bold tracking-tight text-foreground md:text-5xl"
+          class="text-foreground mb-8 text-center text-4xl font-bold tracking-tight md:text-5xl"
         >
           Yew Search
         </h1>
@@ -202,12 +206,12 @@ import { Search } from 'lucide-svelte';
             onkeydown={handleKeydown}
             placeholder="Search..."
             aria-label="Search query"
-            class="flex-1 rounded-l-lg border border-r-0 border-input bg-background px-4 py-3 text-foreground placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-ring"
+            class="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-ring flex-1 rounded-l-lg border border-r-0 px-4 py-3 focus:border-transparent focus:ring-2 focus:outline-none"
           />
           <button
             onclick={handleSearch}
             aria-label="Search"
-            class="flex items-center justify-center rounded-r-lg bg-primary px-6 py-3 text-xl text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary"
+            class="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary flex items-center justify-center rounded-r-lg px-6 py-3 text-xl transition-colors focus:ring-2 focus:outline-none"
           >
             <Search />
           </button>
@@ -216,7 +220,7 @@ import { Search } from 'lucide-svelte';
     </div>
   {:else}
     <!-- Results State: Top Search + Results -->
-    <div class="mx-auto max-w-4xl p-6 text-foreground">
+    <div class="text-foreground mx-auto max-w-4xl p-6">
       <!-- Search Bar at Top -->
       <div class="mb-8 flex gap-0">
         <input
@@ -225,12 +229,12 @@ import { Search } from 'lucide-svelte';
           onkeydown={handleKeydown}
           placeholder="Search..."
           aria-label="Search query"
-          class="flex-1 rounded-l-lg border border-r-0 border-input bg-background px-4 py-3 text-foreground placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-ring"
+          class="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-ring flex-1 rounded-l-lg border border-r-0 px-4 py-3 focus:border-transparent focus:ring-2 focus:outline-none"
         />
         <button
           onclick={handleSearch}
           aria-label="Search"
-          class="flex items-center justify-center rounded-r-lg bg-primary px-6 py-3 text-xl text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary"
+          class="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary flex items-center justify-center rounded-r-lg px-6 py-3 text-xl transition-colors focus:ring-2 focus:outline-none"
         >
           <Search />
         </button>
@@ -242,14 +246,14 @@ import { Search } from 'lucide-svelte';
           {#each Array(3) as _, i}
             <div class="animate-pulse">
               <!-- Title skeleton -->
-              <div class="mb-1 h-6 w-3/4 rounded bg-muted"></div>
+              <div class="bg-muted mb-1 h-6 w-3/4 rounded"></div>
               <!-- URL skeleton -->
-              <div class="mb-2 h-4 w-1/2 rounded bg-muted"></div>
+              <div class="bg-muted mb-2 h-4 w-1/2 rounded"></div>
               <!-- Body skeleton lines -->
-              <div class="mb-1 h-4 w-full rounded bg-muted"></div>
-              <div class="mb-2 h-4 w-5/6 rounded bg-muted"></div>
+              <div class="bg-muted mb-1 h-4 w-full rounded"></div>
+              <div class="bg-muted mb-2 h-4 w-5/6 rounded"></div>
               <!-- Source skeleton -->
-              <div class="h-4 w-1/4 rounded bg-muted"></div>
+              <div class="bg-muted h-4 w-1/4 rounded"></div>
             </div>
           {/each}
         </div>
@@ -257,12 +261,12 @@ import { Search } from 'lucide-svelte';
         <!-- No Results -->
       {:else if searchResults.length === 0}
         <div class="py-12 text-center">
-          <p class="text-lg text-muted-foreground">
+          <p class="text-muted-foreground text-lg">
             No results found for "<span class="text-foreground"
               >{searchQuery}</span
             >"
           </p>
-          <p class="mt-2 text-sm text-muted-foreground">
+          <p class="text-muted-foreground mt-2 text-sm">
             Try different keywords
           </p>
         </div>
@@ -275,26 +279,28 @@ import { Search } from 'lucide-svelte';
               <!-- Title (clickable) -->
               <a
                 href={`#${result.url}`}
-                class="mb-1 block cursor-pointer text-xl text-primary visited:text-primary/70 hover:underline"
+                class="text-primary visited:text-primary/70 mb-1 block cursor-pointer text-xl hover:underline"
               >
                 {result.title}
               </a>
 
               <!-- URL -->
-              <div class="mb-2 text-sm text-muted-foreground">
+              <div class="text-muted-foreground mb-2 text-sm">
                 {result.url}
               </div>
 
               <!-- Body/Snippet -->
-              <p class="mb-2 text-sm leading-relaxed text-foreground">
+              <p class="text-foreground mb-2 text-sm leading-relaxed">
                 {result.body}
               </p>
 
               <!-- Source line with icon and name -->
               <div class="flex items-center gap-2">
-                <span class="text-sm text-muted-foreground">Source:</span>
-                <span class="text-sm text-muted-foreground">{result.icon}</span>
-                <span class="text-sm text-muted-foreground">{result.source}</span>
+                <span class="text-muted-foreground text-sm">Source:</span>
+                <span class="text-muted-foreground text-sm">{result.icon}</span>
+                <span class="text-muted-foreground text-sm"
+                  >{result.source}</span
+                >
               </div>
             </div>
           {/each}
@@ -304,9 +310,10 @@ import { Search } from 'lucide-svelte';
         {#if searchResults.length > 0}
           <div class="mt-8 flex items-center justify-center gap-2">
             <button
-              onclick={() => currentPage > 1 && handlePageChange(currentPage - 1)}
+              onclick={() =>
+                currentPage > 1 && handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
-              class="rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              class="border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               Previous
             </button>
@@ -315,21 +322,23 @@ import { Search } from 'lucide-svelte';
               {#if i + 1 === 1 || i + 1 === totalPages || (i + 1 >= currentPage - 1 && i + 1 <= currentPage + 1)}
                 <button
                   onclick={() => handlePageChange(i + 1)}
-                  class="rounded-md border px-3 py-2 text-sm transition-colors {currentPage === i + 1
+                  class="rounded-md border px-3 py-2 text-sm transition-colors {currentPage ===
+                  i + 1
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'}"
                 >
                   {i + 1}
                 </button>
               {:else if i + 1 === currentPage - 2 || i + 1 === currentPage + 2}
-                <span class="px-2 text-muted-foreground">...</span>
+                <span class="text-muted-foreground px-2">...</span>
               {/if}
             {/each}
 
             <button
-              onclick={() => currentPage < totalPages && handlePageChange(currentPage + 1)}
+              onclick={() =>
+                currentPage < totalPages && handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
-              class="rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              class="border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               Next
             </button>

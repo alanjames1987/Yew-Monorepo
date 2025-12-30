@@ -11,12 +11,7 @@
     onDismiss: () => void;
   }
 
-  let {
-    message,
-    type = 'info',
-    duration = 5000,
-    onDismiss,
-  }: Props = $props();
+  let { message, type = 'info', duration = 5000, onDismiss }: Props = $props();
 
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -76,7 +71,7 @@
   role="alert"
   aria-live={type === 'error' || type === 'warning' ? 'assertive' : 'polite'}
   transition:fly={{ y: -20, duration: 300 }}
-  class="flex min-w-[300px] max-w-[500px] items-start gap-3 rounded-lg border px-4 py-3 shadow-lg {typeStyles[
+  class="flex max-w-[500px] min-w-[300px] items-start gap-3 rounded-lg border px-4 py-3 shadow-lg {typeStyles[
     type
   ]}"
 >
@@ -94,7 +89,9 @@
   <button
     onclick={handleClose}
     aria-label="Dismiss notification"
-    class="ml-2 text-sm opacity-70 transition-opacity hover:opacity-100 {iconStyles[type]}"
+    class="ml-2 text-sm opacity-70 transition-opacity hover:opacity-100 {iconStyles[
+      type
+    ]}"
   >
     ✕
   </button>

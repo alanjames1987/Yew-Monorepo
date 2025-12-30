@@ -15,8 +15,12 @@
 </script>
 
 <SidebarToggle onClick={() => (sidebarOpen = true)} />
-<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} {currentPath} />
+<Sidebar
+  isOpen={sidebarOpen}
+  onClose={() => (sidebarOpen = false)}
+  {currentPath}
+/>
 
-<div class="mx-auto min-h-screen max-w-4xl bg-background p-6 text-foreground">
+<div class="bg-background text-foreground mx-auto min-h-screen max-w-4xl p-6">
   <h1 class="text-2xl font-bold">User Integration By Id</h1>
 </div>

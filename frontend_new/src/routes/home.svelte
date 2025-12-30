@@ -52,15 +52,19 @@
 </script>
 
 <SidebarToggle onClick={() => (sidebarOpen = true)} />
-<Sidebar isOpen={sidebarOpen} onClose={() => (sidebarOpen = false)} {currentPath} />
+<Sidebar
+  isOpen={sidebarOpen}
+  onClose={() => (sidebarOpen = false)}
+  {currentPath}
+/>
 
-<div class="mx-auto min-h-screen max-w-4xl bg-background p-6 text-foreground">
+<div class="bg-background text-foreground mx-auto min-h-screen max-w-4xl p-6">
   Test
 
   {#each links as link}
     <a
       href="#/{link.url}"
-      class="mb-1 block cursor-pointer text-xl text-primary visited:text-primary/70 hover:underline"
+      class="text-primary visited:text-primary/70 mb-1 block cursor-pointer text-xl hover:underline"
     >
       {link.name}
     </a>

@@ -77,7 +77,7 @@
   <button
     bind:this={buttonRef}
     onclick={() => (isPopoutOpen = !isPopoutOpen)}
-    class="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"
+    class="border-border bg-background text-foreground hover:bg-accent flex h-10 w-10 items-center justify-center rounded-full border"
   >
     {#if $themeStore === 'light'}
       <Sun size={18} />
@@ -93,7 +93,7 @@
       {#each themeOptions as { value, label, Icon }}
         <button
           onclick={() => selectTheme(value)}
-          class="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground
+          class="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm
             {$themeStore === value ? 'bg-primary text-primary-foreground' : ''}"
         >
           <Icon size={16} />

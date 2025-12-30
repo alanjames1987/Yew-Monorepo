@@ -12,8 +12,6 @@ import { map } from 'rxjs/operators';
 
 import { Schema, Types } from 'mongoose';
 
-import { uuidv7 } from 'uuidv7';
-
 export class BaseResult {
   @ApiProperty({
     type: Schema.Types.ObjectId,

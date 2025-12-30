@@ -1,46 +1,55 @@
 <script lang="ts">
+  import { Input } from '$lib/components/ui/input';
+  import { Button } from '$lib/components/ui/button';
+
+  // Email validation regex
+  // TODO: replace this with a more reliable system
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  // State
+
   let email = $state('');
   let password = $state('');
   let emailError = $state('');
   let passwordError = $state('');
   let isSubmitting = $state(false);
 
-  // Email validation regex
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  // handlers
 
-  function validateEmail(): boolean {
-    if (!email) {
+  function handleValidateEmail(): boolean {
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
       emailError = 'Email is required';
       return false;
     }
-    if (!emailRegex.test(email)) {
+
+    if (!emailRegex.test(trimmedEmail)) {
       emailError = 'Please enter a valid email address';
       return false;
     }
+
     emailError = '';
+
     return true;
   }
 
-  function validatePassword(): boolean {
+  function handleValidatePassword(): boolean {
     if (!password) {
       passwordError = 'Password is required';
       return false;
     }
-    passwordError = '';
-    return true;
-  }
 
-  function validateForm(): boolean {
-    const isEmailValid = validateEmail();
-    const isPasswordValid = validatePassword();
-    return isEmailValid && isPasswordValid;
+    passwordError = '';
+
+    return true;
   }
 
   async function handleSubmit(event: Event) {
     event.preventDefault();
 
     // Validate form before submission
-    if (!validateForm()) {
+    if (!handleValidateEmail() || handleValidatePassword()) {
       return;
     }
 
@@ -69,60 +78,57 @@
     } finally {
       isSubmitting = false;
     }
-
   }
 </script>
 
-<div class="min-h-screen bg-background">
-  <div class="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+<div class="bg-background min-h-screen">
+  <div
+    class="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8"
+  >
     <div class="w-full max-w-md space-y-8">
-      <h1 class="text-center text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+      <h1
+        class="text-foreground text-center text-3xl font-bold tracking-tight md:text-4xl"
+      >
         Log In
       </h1>
 
       <form onsubmit={handleSubmit} class="mt-8 space-y-6">
         <!-- Email Input -->
-        <div>
-          <input
+        <div class="space-y-2">
+          <Input
             id="email"
             type="email"
             bind:value={email}
-            onblur={validateEmail}
+            onblur={handleValidateEmail}
             placeholder="Email"
-            class="block w-full rounded-lg border bg-background px-4 py-3 text-foreground placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 {emailError
-              ? 'border-destructive focus:ring-destructive'
-              : 'border-input focus:ring-ring'}"
+            disabled={isSubmitting}
+            aria-invalid={emailError ? 'true' : 'false'}
           />
           {#if emailError}
-            <p class="mt-2 text-sm text-destructive">{emailError}</p>
+            <p class="text-destructive text-sm">{emailError}</p>
           {/if}
         </div>
 
         <!-- Password Input -->
-        <div>
-          <input
+        <div class="space-y-2">
+          <Input
             id="password"
             type="password"
             bind:value={password}
-            onblur={validatePassword}
+            onblur={handleValidatePassword}
             placeholder="Password"
-            class="block w-full rounded-lg border bg-background px-4 py-3 text-foreground placeholder:text-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 {passwordError
-              ? 'border-destructive focus:ring-destructive'
-              : 'border-input focus:ring-ring'}"
+            disabled={isSubmitting}
+            aria-invalid={passwordError ? 'true' : 'false'}
           />
           {#if passwordError}
-            <p class="mt-2 text-sm text-destructive">{passwordError}</p>
+            <p class="text-destructive text-sm">{passwordError}</p>
           {/if}
         </div>
 
         <!-- Submit Button -->
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          class="flex w-full justify-center rounded-lg bg-primary px-4 py-3 text-base font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" disabled={isSubmitting} class="w-full">
           {isSubmitting ? 'Logging In...' : 'Log In'}
-        </button>
+        </Button>
       </form>
     </div>
   </div>

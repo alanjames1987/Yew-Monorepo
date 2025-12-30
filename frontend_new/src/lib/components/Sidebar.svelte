@@ -58,7 +58,7 @@
   <!-- Sidebar Panel -->
   <aside
     transition:fly={{ x: -320, duration: 300 }}
-    class="fixed left-0 top-0 z-50 flex h-screen w-80 flex-col border-r border-border bg-background shadow-2xl"
+    class="border-border bg-background fixed top-0 left-0 z-50 flex h-screen w-80 flex-col border-r shadow-2xl"
     role="navigation"
     aria-label="Main navigation"
   >
@@ -66,7 +66,7 @@
     <button
       onclick={onClose}
       aria-label="Close navigation menu"
-      class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-md text-2xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      class="text-muted-foreground hover:bg-accent hover:text-foreground absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-md text-2xl transition-colors"
     >
       ×
     </button>
@@ -79,10 +79,10 @@
             <a
               href={link.href}
               onclick={handleLinkClick}
-              class="flex items-center gap-3 rounded-md px-4 py-3 text-foreground transition-colors hover:bg-accent hover:text-accent-foreground {isActive(
-                link.href
+              class="text-foreground hover:bg-accent hover:text-accent-foreground flex items-center gap-3 rounded-md px-4 py-3 transition-colors {isActive(
+                link.href,
               )
-                ? 'border-l-4 border-primary bg-primary/10 text-primary'
+                ? 'border-primary bg-primary/10 text-primary border-l-4'
                 : ''}"
             >
               <link.icon class="h-5 w-5" />
@@ -94,12 +94,12 @@
     </nav>
 
     <!-- User Section (Bottom) -->
-    <div class="border-t border-border bg-muted/50 p-4">
+    <div class="border-border bg-muted/50 border-t p-4">
       <!-- Profile Link -->
       <a
         href="/#/user"
         onclick={handleLinkClick}
-        class="mb-3 flex items-center gap-3 rounded-md px-4 py-2 text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+        class="text-foreground hover:bg-accent hover:text-accent-foreground mb-3 flex items-center gap-3 rounded-md px-4 py-2 transition-colors"
       >
         <User class="h-5 w-5" />
         <span>Profile</span>
@@ -108,7 +108,7 @@
       <!-- Theme Toggle -->
       <button
         onclick={toggleTheme}
-        class="flex w-full items-center gap-3 rounded-md px-4 py-2 text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+        class="text-foreground hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-3 rounded-md px-4 py-2 transition-colors"
       >
         <span class="text-xl">{$themeStore === 'dark' ? '🌙' : '☀️'}</span>
         <span>{$themeStore === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
