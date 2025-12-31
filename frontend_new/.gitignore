@@ -1,1 +1,4 @@
 plans
+
+# Local development config (optional)
+public/config.js

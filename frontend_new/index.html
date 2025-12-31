@@ -8,6 +8,9 @@
   </head>
   <body class="bg-background">
     <div id="app"></div>
+    <!-- Load config first (generated at runtime in Docker) -->
+    <script src="/config.js"></script>
+    <!-- Then load app -->
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
