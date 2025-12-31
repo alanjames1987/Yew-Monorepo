@@ -1,43 +1,39 @@
-FROM node:20-slim
+# Build stage
+FROM node:23-alpine AS builder
 
-# Root working directory
 WORKDIR /app
 
-# Enable pnpm via corepack
-RUN corepack enable && corepack prepare pnpm@10 --activate
+# Copy package files
+COPY package*.json ./
 
-# Shared base tsconfig for the monorepo
-COPY tsconfig.base.json ./tsconfig.base.json
+# Install dependencies
+RUN npm ci
 
-# Copy frontend manifests and config
-COPY frontend/package.json ./frontend/package.json
-COPY frontend/pnpm-lock.yaml ./frontend/pnpm-lock.yaml
-COPY frontend/tsconfig.json ./frontend/tsconfig.json
-COPY frontend/next.config.mjs ./frontend/next.config.mjs
-COPY frontend/tailwind.config.ts ./frontend/tailwind.config.ts
-COPY frontend/postcss.config.mjs ./frontend/postcss.config.mjs
-COPY frontend/components.json ./frontend/components.json
+# Copy source files
+COPY . .
 
-# Copy frontend source and assets
-COPY frontend/src ./frontend/src
-COPY frontend/public ./frontend/public
+# Build the application
+RUN npm run build
 
-# Build Next.js app
-WORKDIR /app/frontend
+# Production stage
+FROM nginx:alpine
 
-RUN pnpm install --frozen-lockfile \
-  && pnpm run build \
-  && pnpm prune --prod
+# Copy nginx configuration
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Optional: remove TypeScript and source files if you only need the build output
-# and node_modules at runtime. Adjust paths to what you actually use.
-# RUN rm -f tsconfig.json && rm -rf src app
+# Copy built files from builder stage
+COPY --from=builder /app/dist /usr/share/nginx/html
 
-ENV NODE_ENV=production
-ENV HOSTNAME=0.0.0.0
+# Copy entrypoint script
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
-EXPOSE 3000
+# Expose port 80
+EXPOSE 80
 
-# Next.js production server
-# Bind to 0.0.0.0 to allow external access
-CMD ["pnpm", "run", "start"]
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost/health || exit 1
+
+# Use entrypoint to generate config and start nginx
+ENTRYPOINT ["/entrypoint.sh"]
