@@ -1,39 +1,41 @@
-# Build stage
-FROM node:23-alpine AS builder
+FROM node:20-slim
 
+# Root working directory
 WORKDIR /app
 
-# Copy package files
-COPY package*.json ./
+# Enable pnpm via corepack
+RUN corepack enable && corepack prepare pnpm@10 --activate
 
-# Install dependencies
-RUN npm ci
+# Shared base tsconfig for the monorepo
+COPY tsconfig.base.json ./tsconfig.base.json
 
-# Copy source files
-COPY . .
+# Copy frontend manifests and config
+COPY frontend/components.json ./frontend/components.json
+COPY frontend/entrypoint.sh ./frontend/entrypoint.sh
+COPY frontend/index.html ./frontend/index.html
+COPY frontend/nginx.conf ./frontend/nginx.conf
+COPY frontend/package.json ./frontend/package.json
+COPY frontend/pnpm-lock.yaml ./frontend/pnpm-lock.yaml
+COPY frontend/postcss.config.mjs ./frontend/postcss.config.mjs
+COPY frontend/svelte.config.js ./frontend/svelte.config.js
+COPY frontend/tailwind.config.ts ./frontend/tailwind.config.ts
+COPY frontend/tsconfig.json ./frontend/tsconfig.json
+COPY frontend/tsconfig.node.json ./frontend/tsconfig.node.json
+COPY frontend/vite.config.ts ./frontend/vite.config.ts
 
-# Build the application
-RUN npm run build
+# Copy frontend source and assets
+COPY frontend/src ./frontend/src
+COPY frontend/public ./frontend/public
 
-# Production stage
-FROM nginx:alpine
+WORKDIR /app/frontend
 
-# Copy nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN pnpm install --frozen-lockfile \
+  && pnpm run build \
+  && pnpm prune --prod
 
-# Copy built files from builder stage
-COPY --from=builder /app/dist /usr/share/nginx/html
+EXPOSE 3000
 
-# Copy entrypoint script
-COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# Expose port 80
-EXPOSE 80
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost/health || exit 1
-
-# Use entrypoint to generate config and start nginx
+# # Use entrypoint to generate config and start nginx
 ENTRYPOINT ["/entrypoint.sh"]
