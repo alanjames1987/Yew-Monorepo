@@ -17,5 +17,5 @@ const loadedConfig = (window as any).APP_CONFIG as AppConfig | undefined;
 
 // Export config with fallback for local dev
 export const config: AppConfig = {
-  BACKEND_URL: loadedConfig?.BACKEND_URL || 'http://localhost:3000'
+  BACKEND_URL: loadedConfig?.BACKEND_URL || 'http://localhost:3000',
 };
