@@ -4,7 +4,7 @@ set -e
 # Generate config.js from environment variable
 cat > /app/frontend/dist/config.js <<EOF
 window.APP_CONFIG = {
-  backendUrl: "${BACKEND_URL:-http://localhost:3000}"
+  BACKEND_URL: "${BACKEND_URL:-http://localhost:3000}"
 };
 EOF
 

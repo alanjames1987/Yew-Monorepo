@@ -5,6 +5,8 @@
   import { Button } from '$lib/components/ui/button';
   import { Toaster } from '$lib/components/ui/sonner';
 
+  import { config } from '$lib/config';
+
   // Email validation regex
   // TODO: replace this with a more reliable system
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -59,21 +61,20 @@
     isSubmitting = true;
 
     try {
-      // TODO: Call login API endpoint
-      // const response = await fetch('/api/auth/login', {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({ email, password })
-      // });
-      //
-      // if (response.ok) {
-      //   // Redirect to dashboard or home page
-      //   window.location.href = '/#/search';
-      // } else {
-      //   // Handle error response
-      //   const error = await response.json();
-      //   console.error('Login failed:', error);
-      // }
+      const response = await fetch(`${config}/v1/user-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      if (response.ok) {
+        // Redirect to dashboard or home page
+        window.location.href = '/#/search';
+      } else {
+        // Handle error response
+        const error = await response.json();
+        console.error('Login failed:', error);
+      }
 
       // Simulate API call for now
       await new Promise((resolve) => setTimeout(resolve, 1000));

@@ -13,7 +13,6 @@ COPY tsconfig.base.json ./tsconfig.base.json
 COPY frontend/components.json ./frontend/components.json
 COPY frontend/entrypoint.sh ./frontend/entrypoint.sh
 COPY frontend/index.html ./frontend/index.html
-COPY frontend/nginx.conf ./frontend/nginx.conf
 COPY frontend/package.json ./frontend/package.json
 COPY frontend/pnpm-lock.yaml ./frontend/pnpm-lock.yaml
 COPY frontend/postcss.config.js ./frontend/postcss.config.js
@@ -37,5 +36,4 @@ EXPOSE 3000
 
 RUN chmod +x /app/frontend/entrypoint.sh
 
-# # # Use entrypoint to generate config and start nginx
 ENTRYPOINT ["/app/frontend/entrypoint.sh"]
