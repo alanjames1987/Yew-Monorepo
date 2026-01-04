@@ -16,9 +16,9 @@ COPY frontend/index.html ./frontend/index.html
 COPY frontend/nginx.conf ./frontend/nginx.conf
 COPY frontend/package.json ./frontend/package.json
 COPY frontend/pnpm-lock.yaml ./frontend/pnpm-lock.yaml
-COPY frontend/postcss.config.mjs ./frontend/postcss.config.mjs
+COPY frontend/postcss.config.js ./frontend/postcss.config.js
 COPY frontend/svelte.config.js ./frontend/svelte.config.js
-COPY frontend/tailwind.config.ts ./frontend/tailwind.config.ts
+COPY frontend/tailwind.config.js ./frontend/tailwind.config.js
 COPY frontend/tsconfig.json ./frontend/tsconfig.json
 COPY frontend/tsconfig.node.json ./frontend/tsconfig.node.json
 COPY frontend/vite.config.ts ./frontend/vite.config.ts
@@ -35,7 +35,7 @@ RUN pnpm install --frozen-lockfile \
 
 EXPOSE 3000
 
-RUN chmod +x /entrypoint.sh
+RUN chmod +x /app/frontend/entrypoint.sh
 
-# # Use entrypoint to generate config and start nginx
-ENTRYPOINT ["/entrypoint.sh"]
+# # # Use entrypoint to generate config and start nginx
+ENTRYPOINT ["/app/frontend/entrypoint.sh"]

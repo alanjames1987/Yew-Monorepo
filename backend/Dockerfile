@@ -1,5 +1,3 @@
-# Dockerfile at repo root (Yew-Monorepo/Dockerfile.backend)
-
 FROM node:20-slim
 
 # Root working directory
