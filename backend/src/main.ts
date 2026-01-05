@@ -93,6 +93,7 @@ import {
   NODE_ENV,
   SESSION_DOMAIN,
   HTTP_PORT,
+  CORS_ORIGINS,
 } from './common/config/secrets';
 
 // modules
@@ -104,13 +105,38 @@ async function bootstrap() {
     // logger: false,
   });
 
+  // default origins depending on environment
+  const defaultOrigins =
+    NODE_ENV === 'production'
+      ? ['https://app.yewsearch.com']
+      : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+
+  // override from env if provided
+  const allowedOrigins = CORS_ORIGINS
+    ? CORS_ORIGINS.split(',')
+        .map((o) => o.trim())
+        .filter((o) => o.length > 0)
+    : defaultOrigins;
+
   app.enableCors({
-    origin: [
-      'https://app.yewsearch.com', // TODO: replace with environment variables
-    ],
-    credentials: true, // allow cookies / Authorization headers
+    origin(origin, callback) {
+      if (!origin) return callback(null, true); // curl/postman support
+
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error('Not allowed by CORS'), false);
+    },
+    credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'Accept',
+      'Origin',
+    ],
   });
 
   const redisClient = new RedisClient({
@@ -167,7 +193,10 @@ async function bootstrap() {
         secure: NODE_ENV === 'production',
         sameSite: NODE_ENV === 'production' ? 'none' : 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        domain: SESSION_DOMAIN || undefined,
+        domain:
+          NODE_ENV === 'production'
+            ? SESSION_DOMAIN || '.yewsearch.com'
+            : undefined,
       },
       store: new RedisStore({
         client: redisClient,

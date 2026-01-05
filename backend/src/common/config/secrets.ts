@@ -10,6 +10,7 @@ let HOSTNAME: string = '';
 
 let SESSION_SECRET: string = '';
 let SESSION_DOMAIN: string = '';
+let CORS_ORIGINS: string = '';
 
 let LOKI_URL: string = '';
 let TEMPO_URL: string = '';
@@ -51,6 +52,7 @@ try {
 
   SESSION_SECRET = secrets.SESSION_SECRET;
   SESSION_DOMAIN = secrets.SESSION_DOMAIN;
+  CORS_ORIGINS = secrets.CORS_ORIGINS;
 
   LOKI_URL = secrets.LOKI_URL;
   TEMPO_URL = secrets.TEMPO_URL;
@@ -77,7 +79,8 @@ try {
   LOGGING_ENABLED = process.env.LOGGING_ENABLED?.toLowerCase() === 'true';
   TRACING_ENABLED = process.env.TRACING_ENABLED?.toLowerCase() === 'true';
   METRICS_ENABLED = process.env.METRICS_ENABLED?.toLowerCase() === 'true';
-  INTEGRATIONS_ENABLED = process.env.INTEGRATIONS_ENABLED?.toLowerCase() !== 'false'; // Default true unless explicitly set to false
+  INTEGRATIONS_ENABLED =
+    process.env.INTEGRATIONS_ENABLED?.toLowerCase() !== 'false'; // Default true unless explicitly set to false
 
   HTTP_PORT = process.env.HTTP_PORT;
   NODE_ENV = process.env.NODE_ENV;
@@ -86,6 +89,7 @@ try {
 
   SESSION_SECRET = process.env.SESSION_SECRET;
   SESSION_DOMAIN = process.env.SESSION_DOMAIN;
+  CORS_ORIGINS = process.env.CORS_ORIGINS;
 
   LOKI_URL = process.env.LOKI_URL;
   TEMPO_URL = process.env.TEMPO_URL;
@@ -128,6 +132,7 @@ export {
   HOSTNAME,
   SESSION_SECRET,
   SESSION_DOMAIN,
+  CORS_ORIGINS,
   LOKI_URL,
   TEMPO_URL,
   OAUTH_REDIRECT_BASE_URL,

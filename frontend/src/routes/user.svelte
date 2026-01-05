@@ -16,6 +16,8 @@
   let nameError = $state('');
   let isSubmitting = $state(false);
 
+  let user: any;
+
   function handleValidateName(): boolean {
     const trimmedName = name.trim();
 
@@ -44,21 +46,19 @@
 
     try {
       // Replace with real API when ready
-      // const response = await fetch(config.BACKEND_URL + '/v1/user/me', {
-      //   method: 'PATCH',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   credentials: 'include',
-      //   body: JSON.stringify({ name: name.trim() })
-      // });
+      const response = await fetch(config.BACKEND_URL + '/v1/user/' + user.id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ name: name.trim() }),
+      });
 
-      // if (!response.ok) {
-      //   throw new Error('Failed to update profile');
-      // }
+      if (!response.ok) {
+        throw new Error('Failed to update profile');
+      }
 
-      // const data = await response.json();
-      // name = data.result.name;
-
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const data = await response.json();
+      name = data.result.name;
 
       toast('Profile updated successfully!');
     } catch (error) {
@@ -80,6 +80,8 @@
       }
 
       const data = await response.json();
+
+      user = data.result;
 
       name = data.result.name;
     } catch (error) {
