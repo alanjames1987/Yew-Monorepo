@@ -97,8 +97,6 @@
         class="text-foreground text-center text-3xl font-bold tracking-tight md:text-4xl"
       >
         Log In
-
-        {config.BACKEND_URL}
       </h1>
 
       <form onsubmit={handleSubmit} class="mt-8 space-y-6">

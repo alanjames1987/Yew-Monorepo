@@ -13,6 +13,7 @@
     DialogTitle,
   } from '$lib/components/ui/dialog';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
+  import { config } from '$lib/config';
 
   // Types
   interface Integration {
@@ -123,16 +124,19 @@
 
   // lifecycle
 
-  onMount(() => {
+  onMount(async () => {
     isLoading = true;
 
-    // TODO: Replace with actual API call
-    // const response = await fetch('/api/v1/integration');
-    // const data = await response.json();
-    // integrations = data.integrations;
+    const response = await fetch(config.BACKEND_URL + '/v1/integration', {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
 
-    // Temporary: Use fake data
-    integrations = FAKE_INTEGRATIONS;
+    const data = await response.json();
+
+    integrations = data.results;
+
     isLoading = false;
   });
 </script>
@@ -186,7 +190,7 @@
           <div class="flex items-center gap-4">
             <!-- Icon -->
             <img
-              src={integration.icon}
+              src={`${config.BACKEND_URL}/v1/integration/${integration.domain}/icon.png`}
               alt={`${integration.name} icon`}
               onerror={(e) => {
                 (e.currentTarget as HTMLImageElement).src = '/images/icon.png';
