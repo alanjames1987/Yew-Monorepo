@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+
   import { toast } from 'svelte-sonner';
 
   import { Input } from '$lib/components/ui/input';
@@ -6,13 +8,13 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
 
+  import { config } from '$lib/config';
+
   // State
 
-  let name = $state(''); // TODO: load the name from the API
+  let name = $state(''); // loaded from API on mount
   let nameError = $state('');
   let isSubmitting = $state(false);
-
-  // handlers
 
   function handleValidateName(): boolean {
     const trimmedName = name.trim();
@@ -28,7 +30,6 @@
     }
 
     nameError = '';
-
     return true;
   }
 
@@ -42,24 +43,21 @@
     isSubmitting = true;
 
     try {
-      // TODO: Replace with actual API endpoint
-      // const response = await fetch('/api/user/profile', {
+      // Replace with real API when ready
+      // const response = await fetch(config.BACKEND_URL + '/v1/user/me', {
       //   method: 'PATCH',
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //     // Cookie will be sent automatically
-      //   },
+      //   headers: { 'Content-Type': 'application/json' },
+      //   credentials: 'include',
       //   body: JSON.stringify({ name: name.trim() })
       // });
-      //
+
       // if (!response.ok) {
       //   throw new Error('Failed to update profile');
       // }
-      //
-      // const data = await response.json();
-      // originalName = data.user.name;
 
-      // Simulate API call for now
+      // const data = await response.json();
+      // name = data.result.name;
+
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
       toast('Profile updated successfully!');
@@ -69,6 +67,26 @@
       isSubmitting = false;
     }
   }
+
+  onMount(async () => {
+    try {
+      const response = await fetch(config.BACKEND_URL + '/v1/user/me', {
+        method: 'GET',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Request failed');
+      }
+
+      const data = await response.json();
+
+      name = data.result.name;
+    } catch (error) {
+      toast('Unable to load user profile.');
+    } finally {
+    }
+  });
 </script>
 
 <Toaster />

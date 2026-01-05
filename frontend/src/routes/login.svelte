@@ -67,10 +67,6 @@
         body: JSON.stringify({ email, password }),
       });
 
-
-      // Simulate API call for now
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
       if (response.ok) {
         // Redirect to dashboard or home page
         window.location.href = '/#/search';
@@ -81,7 +77,6 @@
         console.error('Login failed:', error);
         toast('Login failed');
       }
-
     } catch (error) {
       toast('Login failed');
     } finally {

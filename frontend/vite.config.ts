@@ -10,15 +10,13 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: [
-      'app-dev.yewsearch.com'
-    ],
+    allowedHosts: ['app-dev.yewsearch.com'],
     proxy: {
       '/api': {
         target: 'https://api.yewsearch.com',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
-      }
-    }
-  }
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+    },
+  },
 });
