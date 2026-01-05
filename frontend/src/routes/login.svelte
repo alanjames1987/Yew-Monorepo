@@ -61,7 +61,7 @@
     isSubmitting = true;
 
     try {
-      const response = await fetch(`${config.BACKEND_URL}/v1/user-session`, {
+      const response = await fetch(config.BACKEND_URL + '/v1/user-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -101,6 +101,8 @@
         class="text-foreground text-center text-3xl font-bold tracking-tight md:text-4xl"
       >
         Log In
+
+        {config.BACKEND_URL}
       </h1>
 
       <form onsubmit={handleSubmit} class="mt-8 space-y-6">
