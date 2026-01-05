@@ -104,6 +104,15 @@ async function bootstrap() {
     // logger: false,
   });
 
+  app.enableCors({
+    origin: [
+      'https://app.yewsearch.com', // TODO: replace with environment variables
+    ],
+    credentials: true, // allow cookies / Authorization headers
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  });
+
   const redisClient = new RedisClient({
     host: REDIS_HOST || 'localhost',
     port: parseInt(REDIS_PORT || '6379'),
@@ -156,7 +165,7 @@ async function bootstrap() {
       cookie: {
         httpOnly: true,
         secure: NODE_ENV === 'production',
-        // sameSite: 'strict',
+        sameSite: NODE_ENV === 'production' ? 'none' : 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         domain: SESSION_DOMAIN || undefined,
       },
