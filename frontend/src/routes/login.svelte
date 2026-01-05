@@ -61,25 +61,27 @@
     isSubmitting = true;
 
     try {
-      const response = await fetch(`${config}/v1/user-session`, {
+      const response = await fetch(`${config.BACKEND_URL}/v1/user-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
 
-      if (response.ok) {
-        // Redirect to dashboard or home page
-        window.location.href = '/#/search';
-      } else {
-        // Handle error response
-        const error = await response.json();
-        console.error('Login failed:', error);
-      }
 
       // Simulate API call for now
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
-      toast('Login successful. Redirecting.');
+      if (response.ok) {
+        // Redirect to dashboard or home page
+        window.location.href = '/#/search';
+        toast('Login successful. Redirecting.');
+      } else {
+        // Handle error response
+        const error = await response.json();
+        console.error('Login failed:', error);
+        toast('Login failed');
+      }
+
     } catch (error) {
       toast('Login failed');
     } finally {

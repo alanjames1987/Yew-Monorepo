@@ -9,4 +9,16 @@ export default defineConfig({
       $lib: path.resolve('./src/lib'),
     },
   },
+  server: {
+    allowedHosts: [
+      'app-dev.yewsearch.com'
+    ],
+    proxy: {
+      '/api': {
+        target: 'https://api.yewsearch.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      }
+    }
+  }
 });
