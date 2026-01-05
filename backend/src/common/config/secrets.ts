@@ -1,6 +1,7 @@
 let LOGGING_ENABLED: boolean = false;
 let TRACING_ENABLED: boolean = false;
 let METRICS_ENABLED: boolean = false;
+let INTEGRATIONS_ENABLED: boolean = true; // Default to true for production
 
 let HTTP_PORT: string = '';
 let NODE_ENV: string = '';
@@ -41,6 +42,7 @@ try {
   LOGGING_ENABLED = secrets.LOGGING_ENABLED?.toLowerCase() === 'true';
   TRACING_ENABLED = secrets.TRACING_ENABLED?.toLowerCase() === 'true';
   METRICS_ENABLED = secrets.METRICS_ENABLED?.toLowerCase() === 'true';
+  INTEGRATIONS_ENABLED = secrets.INTEGRATIONS_ENABLED?.toLowerCase() === 'true';
 
   HTTP_PORT = secrets.HTTP_PORT;
   NODE_ENV = secrets.NODE_ENV;
@@ -75,6 +77,7 @@ try {
   LOGGING_ENABLED = process.env.LOGGING_ENABLED?.toLowerCase() === 'true';
   TRACING_ENABLED = process.env.TRACING_ENABLED?.toLowerCase() === 'true';
   METRICS_ENABLED = process.env.METRICS_ENABLED?.toLowerCase() === 'true';
+  INTEGRATIONS_ENABLED = process.env.INTEGRATIONS_ENABLED?.toLowerCase() !== 'false'; // Default true unless explicitly set to false
 
   HTTP_PORT = process.env.HTTP_PORT;
   NODE_ENV = process.env.NODE_ENV;
@@ -118,6 +121,7 @@ export {
   LOGGING_ENABLED,
   TRACING_ENABLED,
   METRICS_ENABLED,
+  INTEGRATIONS_ENABLED,
   HTTP_PORT,
   NODE_ENV,
   SERVICE_NAME,

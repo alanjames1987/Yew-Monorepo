@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
+import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
 
 import {
   UserIntegrationService,
@@ -24,6 +25,11 @@ export class PollingScheduler {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async checkForDuePolls(): Promise<void> {
+    // Early return if integrations are disabled (useful for development)
+    if (!INTEGRATIONS_ENABLED) {
+      return;
+    }
+
     const context = {
       module: 'PollingScheduler',
       method: 'checkForDuePolls',
