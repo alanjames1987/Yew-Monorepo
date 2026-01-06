@@ -107,6 +107,29 @@ export class UserSessionController {
     });
   }
 
+  @Get('me')
+  @UseGuards(AuthorizationGuard)
+  @ApiOkResponse({ type: UserSessionReadOneResponseDTO })
+  async readCurrent(
+    @Req() req: BaseRequest,
+  ): Promise<UserSessionReadOneResponseDTO> {
+    try {
+      const result = await this.userSessionService.readOne({
+        userId: req.user.id,
+        sessionId: req.session.id,
+      });
+
+      return new UserSessionReadOneResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof SessionNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
   @Get(':id')
   @UseGuards(AuthorizationGuard)
   @ApiParam({
@@ -136,7 +159,7 @@ export class UserSessionController {
     }
   }
 
-  @Delete()
+  @Delete('me')
   @UseGuards(AuthorizationGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: UserSessionDeleteResponseDTO })

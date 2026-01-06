@@ -42,6 +42,7 @@
   let totalPages = $state(1);
   let totalItems = $state(0);
   let itemsPerPage = $state(10);
+  let currentSessionId = $state<string | null>(null);
 
   // Helpers
 
@@ -50,6 +51,29 @@
    */
   function formatDate(dateString: string): string {
     return new Date(dateString).toLocaleString();
+  }
+
+  /**
+   * fetchCurrentSession - Fetches the current session from API
+   */
+  async function fetchCurrentSession() {
+    try {
+      const response = await fetch(`${config.BACKEND_URL}/v1/user-session/me`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch current session');
+      }
+
+      const data = await response.json();
+      currentSessionId = data.result.sessionId;
+    } catch (error) {
+      console.error('Failed to fetch current session:', error);
+      // Don't show toast - this is a non-critical failure
+    }
   }
 
   // Handlers
@@ -154,7 +178,7 @@
 
   // Lifecycle
 
-  onMount(() => {
+  onMount(async () => {
     // Read URL query parameters
     const urlParams = new URLSearchParams(window.location.search);
     const page = urlParams.get('page');
@@ -167,8 +191,8 @@
       }
     }
 
-    // Fetch initial data
-    fetchSessions();
+    // Fetch both current session and session list in parallel
+    await Promise.all([fetchCurrentSession(), fetchSessions()]);
   });
 </script>
 
@@ -213,15 +237,24 @@
     <!-- Session List -->
   {:else}
     <ul class="space-y-0">
-      {#each sessions as session (session.id)}
+      {#each sessions as session (session.sessionId)}
         <li
           class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"
         >
           <!-- Left: Session info -->
           <div class="flex flex-col gap-1">
-            <h2 class="text-foreground text-lg font-semibold">
-              {session.ipAddress}
-            </h2>
+            <div class="flex items-center gap-2">
+              <h2 class="text-foreground text-lg font-semibold">
+                {session.ipAddress}
+              </h2>
+              {#if session.sessionId === currentSessionId}
+                <span
+                  class="bg-primary text-primary-foreground rounded px-2 py-0.5 text-xs font-medium"
+                >
+                  Current Session
+                </span>
+              {/if}
+            </div>
             <p class="text-muted-foreground text-sm">
               {session.userAgent}
             </p>
@@ -239,10 +272,10 @@
           <!-- Right: Delete button -->
           <Button
             variant="destructive"
-            onclick={() => handleDeleteSession(session.id)}
+            onclick={() => handleDeleteSession(session.sessionId)}
             disabled={isDeletingId !== null}
           >
-            {isDeletingId === session.id ? 'Deleting...' : 'Delete'}
+            {isDeletingId === session.sessionId ? 'Deleting...' : 'Delete'}
           </Button>
         </li>
       {/each}
