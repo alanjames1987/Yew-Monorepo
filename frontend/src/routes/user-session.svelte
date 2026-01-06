@@ -1,0 +1,284 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { toast } from 'svelte-sonner';
+
+  import { Button } from '$lib/components/ui/button';
+  import { Skeleton } from '$lib/components/ui/skeleton';
+  import { SidebarTrigger } from '$lib/components/ui/sidebar';
+  import * as Pagination from '$lib/components/ui/pagination';
+  import { config } from '$lib/config';
+
+  // Types
+  interface UserSession {
+    id: string;
+    sessionId: string;
+    userId: string;
+    ipAddress: string;
+    userAgent: string;
+    expiresAt: string;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  interface SessionResponse {
+    requestId: string;
+    duration: number;
+    timestamp: number;
+    operation: string;
+    query: {};
+    pagination: {
+      current: number;
+      total: number;
+      items: number;
+    };
+    results: UserSession[];
+  }
+
+  // Component state
+  let sessions = $state<UserSession[]>([]);
+  let isLoading = $state(false);
+  let isDeletingId = $state<string | null>(null);
+  let currentPage = $state(1);
+  let totalPages = $state(1);
+  let totalItems = $state(0);
+  let itemsPerPage = $state(10);
+
+  // Helpers
+
+  /**
+   * formatDate - Formats ISO date string to localized string
+   */
+  function formatDate(dateString: string): string {
+    return new Date(dateString).toLocaleString();
+  }
+
+  // Handlers
+
+  /**
+   * handleDeleteSession - Deletes a session and updates UI
+   */
+  async function handleDeleteSession(sessionId: string) {
+    isDeletingId = sessionId;
+
+    try {
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/user-session/${sessionId}`,
+        {
+          method: 'DELETE',
+          credentials: 'include',
+        },
+      );
+
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Session deleted successfully',
+        });
+
+        // Remove session from UI immediately
+        sessions = sessions.filter((s) => s.id !== sessionId);
+
+        // Refetch to update pagination
+        await fetchSessions();
+      } else {
+        toast.error('Error', {
+          description: 'Failed to delete session. Please try again.',
+        });
+      }
+    } catch (error) {
+      console.error('Failed to delete session:', error);
+      toast.error('Error', {
+        description: 'Failed to delete session. Please try again.',
+      });
+    } finally {
+      isDeletingId = null;
+    }
+  }
+
+  /**
+   * handlePageChange - Updates URL and fetches new page
+   */
+  function handlePageChange(newPage: number) {
+    // Update URL query parameter
+    const url = new URL(window.location.href);
+
+    if (newPage > 1) {
+      url.searchParams.set('page', newPage.toString());
+    } else {
+      url.searchParams.delete('page');
+    }
+
+    window.history.pushState({}, '', url);
+
+    // Fetch sessions for new page
+    fetchSessions();
+
+    // Scroll to top
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /**
+   * fetchSessions - Fetches sessions from API
+   */
+  async function fetchSessions() {
+    isLoading = true;
+
+    try {
+      const skip = (currentPage - 1) * itemsPerPage;
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/user-session?skip=${skip}&limit=${itemsPerPage}`,
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch sessions');
+      }
+
+      const data: SessionResponse = await response.json();
+
+      sessions = data.results;
+      totalPages = Math.ceil(data.pagination.items / itemsPerPage);
+      totalItems = data.pagination.items;
+    } catch (error) {
+      console.error('Failed to fetch sessions:', error);
+      toast.error('Error', {
+        description: 'Failed to load sessions. Please try again.',
+      });
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  // Lifecycle
+
+  onMount(() => {
+    // Read URL query parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    const page = urlParams.get('page');
+
+    // Set page from URL if present
+    if (page) {
+      const pageNum = parseInt(page, 10);
+      if (!isNaN(pageNum) && pageNum > 0) {
+        currentPage = pageNum;
+      }
+    }
+
+    // Fetch initial data
+    fetchSessions();
+  });
+</script>
+
+<div class="bg-background text-foreground mx-auto min-h-screen p-6">
+  <div class="mb-4">
+    <SidebarTrigger />
+  </div>
+
+  <!-- Header -->
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold tracking-tight md:text-4xl">User Sessions</h1>
+    <p class="text-muted-foreground mt-2">
+      Manage your active sessions across different devices and locations
+    </p>
+  </header>
+
+  <!-- Loading State -->
+  {#if isLoading}
+    <div class="space-y-4">
+      {#each Array(3) as _}
+        <div
+          class="border-border flex items-center justify-between border-b py-4"
+        >
+          <div class="flex flex-col gap-2">
+            <Skeleton class="h-5 w-48" />
+            <Skeleton class="h-4 w-96" />
+            <Skeleton class="h-3 w-64" />
+            <Skeleton class="h-3 w-32" />
+            <Skeleton class="h-3 w-32" />
+          </div>
+          <Skeleton class="h-9 w-24" />
+        </div>
+      {/each}
+    </div>
+
+    <!-- Empty State -->
+  {:else if sessions.length === 0}
+    <div class="py-12 text-center">
+      <p class="text-muted-foreground text-lg">No active sessions found</p>
+    </div>
+
+    <!-- Session List -->
+  {:else}
+    <ul class="space-y-0">
+      {#each sessions as session (session.id)}
+        <li
+          class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"
+        >
+          <!-- Left: Session info -->
+          <div class="flex flex-col gap-1">
+            <h2 class="text-foreground text-lg font-semibold">
+              {session.ipAddress}
+            </h2>
+            <p class="text-muted-foreground text-sm">
+              {session.userAgent}
+            </p>
+            <span class="text-muted-foreground truncate text-xs">
+              Session ID: {session.sessionId}
+            </span>
+            <span class="text-muted-foreground text-xs">
+              Created: {formatDate(session.createdAt)}
+            </span>
+            <span class="text-muted-foreground text-xs">
+              Expires: {formatDate(session.expiresAt)}
+            </span>
+          </div>
+
+          <!-- Right: Delete button -->
+          <Button
+            variant="destructive"
+            onclick={() => handleDeleteSession(session.id)}
+            disabled={isDeletingId !== null}
+          >
+            {isDeletingId === session.id ? 'Deleting...' : 'Delete'}
+          </Button>
+        </li>
+      {/each}
+    </ul>
+
+    <!-- Pagination -->
+    {#if totalPages > 1}
+      <Pagination.Root
+        count={totalItems}
+        bind:page={currentPage}
+        onPageChange={(page) => handlePageChange(page)}
+      >
+        {#snippet children({ pages, currentPage })}
+          <Pagination.Content>
+            <Pagination.Item>
+              <Pagination.Previous />
+            </Pagination.Item>
+            {#each pages as page (page.key)}
+              {#if page.type === 'ellipsis'}
+                <Pagination.Item>
+                  <Pagination.Ellipsis />
+                </Pagination.Item>
+              {:else}
+                <Pagination.Item>
+                  <Pagination.Link {page} isActive={currentPage === page.value}>
+                    {page.value}
+                  </Pagination.Link>
+                </Pagination.Item>
+              {/if}
+            {/each}
+            <Pagination.Item>
+              <Pagination.Next />
+            </Pagination.Item>
+          </Pagination.Content>
+        {/snippet}
+      </Pagination.Root>
+    {/if}
+  {/if}
+</div>

@@ -32,31 +32,6 @@
   let configValue = $state('');
   let isSubmitting = $state(false);
 
-  // TODO: Remove fake data once API is connected
-  const FAKE_INTEGRATIONS: Integration[] = [
-    {
-      domain: 'gmail',
-      name: 'Gmail',
-      icon: '/api/v1/integration/gmail/icon.png',
-      description: 'Connect your Gmail account to search through emails',
-      version: '1.0.0',
-    },
-    {
-      domain: 'slack',
-      name: 'Slack',
-      icon: '/api/v1/integration/slack/icon.png',
-      description: 'Search messages and files from Slack workspaces',
-      version: '1.2.0',
-    },
-    {
-      domain: 'google-drive',
-      name: 'Google Drive',
-      icon: '/api/v1/integration/google-drive/icon.png',
-      description: 'Index and search files from Google Drive',
-      version: '2.0.1',
-    },
-  ];
-
   // handlers
 
   /**

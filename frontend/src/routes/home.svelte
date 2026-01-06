@@ -35,6 +35,11 @@
       url: 'user-integration/test',
       name: 'User Integration By Id',
     },
+
+    {
+      url: 'user-session',
+      name: 'User Session',
+    },
   ];
 </script>
 

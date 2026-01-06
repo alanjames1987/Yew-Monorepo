@@ -11,6 +11,7 @@
   import User from './routes/user.svelte';
   import UserIntegration from './routes/user-integration.svelte';
   import UserIntegrationById from './routes/user-integration-by-id.svelte';
+  import UserSession from './routes/user-session.svelte';
   import Search from './routes/search.svelte';
 
   const routes = {
@@ -20,6 +21,7 @@
     '/user': User,
     '/user-integration': UserIntegration,
     '/user-integration/:id': UserIntegrationById,
+    '/user-session': UserSession,
     '/search': Search,
   };
 
