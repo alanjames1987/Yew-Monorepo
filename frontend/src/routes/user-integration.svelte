@@ -122,10 +122,10 @@
   </div>
   <!-- Header -->
   <header class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight md:text-4xl">User Integrations</h1>
-    <p class="text-muted-foreground mt-2">
-      Your configured data sources.
-    </p>
+    <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+      User Integrations
+    </h1>
+    <p class="text-muted-foreground mt-2">Your configured data sources.</p>
   </header>
 
   <!-- Loading State -->
