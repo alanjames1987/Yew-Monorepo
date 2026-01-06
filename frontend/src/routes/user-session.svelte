@@ -347,7 +347,9 @@
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel onclick={handleCancelDelete}>Cancel</AlertDialog.Cancel>
+      <AlertDialog.Cancel onclick={handleCancelDelete}
+        >Cancel</AlertDialog.Cancel
+      >
       <AlertDialog.Action
         onclick={handleConfirmDelete}
         disabled={isDeletingId !== null}
