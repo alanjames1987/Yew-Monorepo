@@ -6,6 +6,7 @@
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import * as Pagination from '$lib/components/ui/pagination';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import { config } from '$lib/config';
 
   // Types
@@ -43,6 +44,7 @@
   let totalItems = $state(0);
   let itemsPerPage = $state(10);
   let currentSessionId = $state<string | null>(null);
+  let sessionToDelete = $state<string | null>(null);
 
   // Helpers
 
@@ -79,9 +81,19 @@
   // Handlers
 
   /**
-   * handleDeleteSession - Deletes a session and updates UI
+   * handleDeleteClick - Opens confirmation dialog
    */
-  async function handleDeleteSession(sessionId: string) {
+  function handleDeleteClick(sessionId: string) {
+    sessionToDelete = sessionId;
+  }
+
+  /**
+   * handleConfirmDelete - Executes deletion after user confirms
+   */
+  async function handleConfirmDelete() {
+    if (!sessionToDelete) return;
+
+    const sessionId = sessionToDelete;
     isDeletingId = sessionId;
 
     try {
@@ -99,7 +111,7 @@
         });
 
         // Remove session from UI immediately
-        sessions = sessions.filter((s) => s.id !== sessionId);
+        sessions = sessions.filter((s) => s.sessionId !== sessionId);
 
         // Refetch to update pagination
         await fetchSessions();
@@ -115,7 +127,15 @@
       });
     } finally {
       isDeletingId = null;
+      sessionToDelete = null; // Close dialog
     }
+  }
+
+  /**
+   * handleCancelDelete - Closes dialog without deleting
+   */
+  function handleCancelDelete() {
+    sessionToDelete = null;
   }
 
   /**
@@ -272,10 +292,10 @@
           <!-- Right: Delete button -->
           <Button
             variant="destructive"
-            onclick={() => handleDeleteSession(session.sessionId)}
+            onclick={() => handleDeleteClick(session.sessionId)}
             disabled={isDeletingId !== null}
           >
-            {isDeletingId === session.sessionId ? 'Deleting...' : 'Delete'}
+            Delete
           </Button>
         </li>
       {/each}
@@ -315,3 +335,25 @@
     {/if}
   {/if}
 </div>
+
+<!-- Delete Confirmation Dialog -->
+<AlertDialog.Root open={sessionToDelete !== null}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Delete Session?</AlertDialog.Title>
+      <AlertDialog.Description>
+        Are you sure you want to delete this session? This action cannot be
+        undone and will immediately log you out from that device or location.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel onclick={handleCancelDelete}>Cancel</AlertDialog.Cancel>
+      <AlertDialog.Action
+        onclick={handleConfirmDelete}
+        disabled={isDeletingId !== null}
+      >
+        {isDeletingId === sessionToDelete ? 'Deleting...' : 'Delete Session'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>
