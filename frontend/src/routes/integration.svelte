@@ -207,6 +207,10 @@
       </DialogDescription>
     </DialogHeader>
 
+    <p style="white-space: pre-wrap; font-family: monospace; font-size: 12px; max-height: 400px; overflow-y: auto;">
+      {JSON.stringify(selectedIntegration, null, 2)}
+    </p>
+
     <div class="py-4">
       <Input
         bind:value={configValue}

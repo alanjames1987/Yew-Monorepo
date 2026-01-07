@@ -17,7 +17,9 @@ export interface Integration {
   name: string;
   description: string;
   version: string;
-  author?: string;
+  author: string;
+  manifest: string;
+  controlFlow: any;
 }
 
 export interface IntegrationReadManyInput {
@@ -82,6 +84,8 @@ export class IntegrationService {
           description: integration.manifest.description,
           version: integration.manifest.version,
           author: integration.manifest.author,
+          manifest: integration.manifest.manifest,
+          controlFlow: integration.manifest.controlFlow,
         }),
       );
 
@@ -177,6 +181,8 @@ export class IntegrationService {
         description: loadedIntegration.manifest.description,
         version: loadedIntegration.manifest.version,
         author: loadedIntegration.manifest.author,
+        manifest: loadedIntegration.manifest.manifest,
+        controlFlow: loadedIntegration.manifest.controlFlow,
       };
 
       this.logger.logWithContext(

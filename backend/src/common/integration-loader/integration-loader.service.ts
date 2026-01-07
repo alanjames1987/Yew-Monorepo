@@ -14,6 +14,7 @@ export interface IntegrationManifest {
   version: string;
   description: string;
   author: string;
+  manifest: string;
   controlFlow: any;
 }
 

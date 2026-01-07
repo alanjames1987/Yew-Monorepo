@@ -37,7 +37,18 @@ export class IntegrationResult {
   })
   public author?: string;
 
-  // TODO: add other fields from the manifest.json structure as they are created
+  @ApiProperty({
+    type: String,
+    example: '1.0.0',
+    description: 'Manifest schema version',
+  })
+  public manifest: string;
+
+  @ApiProperty({
+    type: Object,
+    description: 'UI configuration flow definition',
+  })
+  public controlFlow: any;
 }
 
 export class IntegrationReadManyResponseDTO extends BaseReadManyResponseDTO {
