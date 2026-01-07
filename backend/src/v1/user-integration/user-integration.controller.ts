@@ -171,13 +171,7 @@ export class UserIntegrationController {
     @Res() res: Response,
   ) {
     try {
-      // TEMPORARY: Hardcode userId for testing without auth
-      // TODO: Remove this once frontend auth is implemented
-      // INSTRUCTIONS: Replace 'REPLACE_WITH_ACTUAL_USER_UUID' with the UUID from:
-      //   POST /v1/user { "name": "Test User", "email": "test@example.com", "password": "test123" }
-      // See OAUTH_TESTING.md for complete testing instructions
-      const userId = '587fc557-1236-41c3-84b1-7f763a5a72b6';
-      req.session.userId = userId;
+      const userId = req.session.userId;
 
       // Generate authorization URL
       const authUrl = await this.userIntegrationService.authorize(
@@ -194,7 +188,7 @@ export class UserIntegrationController {
       // On error, redirect to frontend error page
       const frontendUrl = FRONTEND_URL;
       return res.redirect(
-        `${frontendUrl}/integration/error?reason=authorization_failed&message=${encodeURIComponent(error.message)}`,
+        `${frontendUrl}/#/integration?error=true&reason=authorization_failed&message=${encodeURIComponent(error.message)}`,
       );
     }
   }
@@ -212,7 +206,7 @@ export class UserIntegrationController {
     if (error) {
       const frontendUrl = FRONTEND_URL;
       return res.redirect(
-        `${frontendUrl}/integration/error?reason=${error === 'access_denied' ? 'access_denied' : 'oauth_error'}`,
+        `${frontendUrl}/#/integration?error=true&reason=${error === 'access_denied' ? 'access_denied' : 'oauth_error'}`,
       );
     }
 
@@ -220,7 +214,7 @@ export class UserIntegrationController {
     if (!code || !state) {
       const frontendUrl = FRONTEND_URL;
       return res.redirect(
-        `${frontendUrl}/integration/error?reason=missing_parameters`,
+        `${frontendUrl}/#/integration?error=true&reason=missing_parameters`,
       );
     }
 

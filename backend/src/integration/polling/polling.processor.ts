@@ -3,6 +3,7 @@ import { Job } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
+import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
 
 import { ContentExistenceChecker } from '../_base/main';
 
@@ -26,14 +27,13 @@ export class PollingProcessor {
 
   @Process({ name: 'run-integration-task', concurrency: 10 })
   async handleTask(job: Job) {
-    const {
-      userIntegrationId,
-      userId,
-      integrationDomain,
-      credentials,
-      pollIntervalMinutes,
-      task,
-    } = job.data;
+    const { userIntegrationId, userId, integrationDomain, credentials, task } =
+      job.data;
+
+    // Early return if integrations are disabled (useful for development)
+    if (!INTEGRATIONS_ENABLED) {
+      return null;
+    }
 
     const context = {
       module: 'PollingProcessor',

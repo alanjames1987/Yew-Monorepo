@@ -191,6 +191,7 @@ async function bootstrap() {
         httpOnly: true,
         // secure: NODE_ENV === 'production',
         // sameSite: NODE_ENV === 'production' ? 'none' : 'lax',
+        // NOTE: keep this as secure false since Traefic forwards requets as HTTP and not HTTPS
         secure: false,
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
