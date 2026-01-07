@@ -15,6 +15,8 @@ push-any-then-backend-lint-e2e-tests:
   services:
     - name: postgres:16
       alias: localhost
+    - name: redis:8
+      alias: localhost
   variables:
     POSTGRES_DB: yew_test
     POSTGRES_USER: postgres
@@ -23,6 +25,9 @@ push-any-then-backend-lint-e2e-tests:
     POSTGRES_URL: localhost
     POSTGRES_PORT: "5432"
     POSTGRES_USERNAME: postgres
+    REDIS_HOST: localhost
+    REDIS_PORT: "6379"
+    REDIS_DB: "0"
     LOGGER: "TRUE"
     HTTP_PORT: "8443"
     MONGO_MEMORY: "TRUE"
