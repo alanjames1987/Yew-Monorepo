@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import { BACKEND_URL } from '../../common/config/secrets';
 
 import {
   IntegrationNotFoundError,
@@ -41,6 +42,22 @@ export interface IntegrationReadOneInput {
 
 export interface IntegrationReadOneIconInput {
   domain: string;
+}
+
+// Helper Functions
+
+/**
+ * Interpolates variables in an object by replacing {{VARIABLE}} patterns
+ * @param obj - Object to interpolate (typically manifest)
+ * @param vars - Variables to replace
+ * @returns New object with variables replaced
+ */
+function interpolateVariables(obj: any, vars: Record<string, string>): any {
+  const json = JSON.stringify(obj);
+  const replaced = json.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    return vars[key] || `{{${key}}}`;
+  });
+  return JSON.parse(replaced);
 }
 
 // Service
@@ -87,6 +104,15 @@ export class IntegrationService {
           manifest: integration.manifest.manifest,
           controlFlow: integration.manifest.controlFlow,
         }),
+      );
+
+      // Interpolate variables in manifests
+      const variables = {
+        BACKEND_URL: BACKEND_URL || '',
+      };
+
+      results = results.map((integration) =>
+        interpolateVariables(integration, variables),
       );
 
       // Apply search filter if provided
@@ -175,7 +201,7 @@ export class IntegrationService {
         throw new IntegrationNotFoundError(values.domain);
       }
 
-      const result: Integration = {
+      let result: Integration = {
         domain: loadedIntegration.manifest.domain,
         name: loadedIntegration.manifest.name,
         description: loadedIntegration.manifest.description,
@@ -184,6 +210,13 @@ export class IntegrationService {
         manifest: loadedIntegration.manifest.manifest,
         controlFlow: loadedIntegration.manifest.controlFlow,
       };
+
+      // Interpolate variables in manifest
+      const variables = {
+        BACKEND_URL: BACKEND_URL || '',
+      };
+
+      result = interpolateVariables(result, variables);
 
       this.logger.logWithContext(
         integrationLogs.readOneComplete.replace({
