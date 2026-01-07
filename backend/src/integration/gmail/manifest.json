@@ -10,7 +10,7 @@
       "type": "link",
       "name": "oauth_link",
       "label": "Authorize Gmail Access",
-      "url": "{{BACKEND_URL}}/v1/user-integration/gmail/oauth/authorize",
+      "url": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize",
       "buttonText": "Connect to Gmail",
       "helpText": "Click the button above to authorize access to your Gmail account",
       "openInNewTab": true
