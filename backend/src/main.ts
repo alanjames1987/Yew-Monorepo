@@ -83,7 +83,6 @@ import { TracingInterceptor } from './common/tracing/tracing.interceptor';
 // config
 
 import {
-  LOGGING_ENABLED,
   TRACING_ENABLED,
   METRICS_ENABLED,
   REDIS_HOST,
