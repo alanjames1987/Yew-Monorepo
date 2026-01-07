@@ -1,4 +1,5 @@
 {
+  "manifest": "1.0.0",
   "domain": "hello-world",
   "name": "Hello World",
   "version": "1.0.0",
