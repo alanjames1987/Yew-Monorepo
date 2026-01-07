@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan } from 'typeorm';
+import { default as Redis } from 'ioredis';
 
 import {
   BaseReadManyInput,
@@ -74,6 +75,8 @@ export class UserSessionService {
     private readonly userRepository: Repository<UserEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    @Inject('REDIS_CLIENT')
+    private readonly redisClient: Redis,
   ) {}
 
   /**
@@ -387,9 +390,33 @@ export class UserSessionService {
     );
 
     try {
+      // Delete from Postgres
       await this.sessionRepository.delete({
         sessionId: values.sessionId,
       });
+
+      // Delete from Redis (express-session format: sess:SESSION_ID)
+      const redisKey = `sess:${values.sessionId}`;
+      try {
+        await this.redisClient.del(redisKey);
+        this.logger.logWithContext(
+          `Deleted session from Redis: ${redisKey}`,
+          context,
+        );
+      } catch (redisError) {
+        // Log Redis deletion failure but don't throw
+        // Postgres deletion already succeeded
+        this.logger.warnWithContext(
+          `Failed to delete session from Redis: ${redisKey}`,
+          {
+            ...context,
+            redisError:
+              redisError instanceof Error
+                ? redisError.message
+                : String(redisError),
+          },
+        );
+      }
 
       this.logger.logWithContext(
         userSessionLogs.deleteOneComplete.replace({

@@ -88,6 +88,7 @@ import {
   REDIS_HOST,
   REDIS_PORT,
   REDIS_PASSWORD,
+  REDIS_DB,
   SESSION_SECRET,
   NODE_ENV,
   SESSION_DOMAIN,
@@ -141,8 +142,7 @@ async function bootstrap() {
   const redisClient = new RedisClient({
     host: REDIS_HOST || 'localhost',
     port: parseInt(REDIS_PORT || '6379'),
-    // db: parseInt(REDIS_DB || '0'),
-    db: 1,
+    db: parseInt(REDIS_DB || '0'),
     password: REDIS_PASSWORD || undefined,
   });
 
