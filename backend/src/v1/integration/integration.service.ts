@@ -231,7 +231,7 @@ export class IntegrationService {
       // Get integration from loader
       const loadedIntegration = this.integrationLoader.get(values.domain);
 
-      console.log(loadedIntegration)
+      console.log(loadedIntegration);
 
       if (!loadedIntegration || !loadedIntegration.icon) {
         this.logger.errorWithContext(

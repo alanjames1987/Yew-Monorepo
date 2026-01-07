@@ -1,18 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { toast } from 'svelte-sonner';
 
   import { Button } from '$lib/components/ui/button';
-  import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
   } from '$lib/components/ui/dialog';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
+  import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
   import { config } from '$lib/config';
 
   // Types
@@ -22,6 +22,7 @@
     icon: string;
     description: string;
     version: string;
+    controlFlow: any[];
   }
 
   // Component state
@@ -29,8 +30,6 @@
   let isLoading = $state(false);
   let isModalOpen = $state(false);
   let selectedIntegration = $state<Integration | null>(null);
-  let configValue = $state('');
-  let isSubmitting = $state(false);
 
   // handlers
 
@@ -38,7 +37,6 @@
    * handleModalCancel - Closes modal and clears state
    */
   function handleModalCancel() {
-    configValue = '';
     isModalOpen = false;
     selectedIntegration = null;
   }
@@ -47,53 +45,46 @@
    * handleAddClick - Opens modal to configure integration
    */
   function handleAddClick(integration: Integration) {
-    configValue = '';
     selectedIntegration = integration;
     isModalOpen = true;
   }
 
   /**
-   * handleModalSubmit - Submits integration configuration
+   * handleDynamicFormSubmit - Submits integration configuration
    */
-  async function handleModalSubmit() {
-    if (!configValue.trim() || !selectedIntegration) {
-      return;
-    }
-
-    isSubmitting = true;
+  async function handleDynamicFormSubmit(formData: Record<string, any>) {
+    if (!selectedIntegration) return;
 
     try {
-      // Simulate API delay
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // TODO: Replace with actual API call
-      // const response = await fetch('/api/v1/user-integration', {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({
-      //     domain: selectedIntegration.domain,
-      //     config: configValue
-      //   })
-      // });
-      //
-      // if (!response.ok) throw new Error('Failed to add integration');
-
-      console.log(
-        'Added integration:',
-        selectedIntegration.domain,
-        configValue,
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/user-integration`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            domain: selectedIntegration.domain,
+            config: formData,
+          }),
+        },
       );
 
-      // Close modal on success
+      if (!response.ok) {
+        throw new Error('Failed to add integration');
+      }
+
+      toast.success('Success', {
+        description: `${selectedIntegration.name} integration added successfully`,
+      });
+
       handleModalCancel();
 
-      // TODO: Navigate to user-integration page or show success message
-      // window.location.hash = '#/user-integration';
+      // TODO: Navigate to user-integration page or refresh list
     } catch (error) {
       console.error('Failed to add integration:', error);
-      // TODO: Show error toast
-    } finally {
-      isSubmitting = false;
+      toast.error('Error', {
+        description: 'Failed to add integration. Please try again.',
+      });
     }
   }
 
@@ -199,37 +190,20 @@
 
 <!-- Configuration Modal -->
 <Dialog bind:open={isModalOpen}>
-  <DialogContent>
-    <DialogHeader>
-      <DialogTitle>{selectedIntegration?.name}</DialogTitle>
-      <DialogDescription>
-        Configure your {selectedIntegration?.name} integration
-      </DialogDescription>
-    </DialogHeader>
+  <DialogContent class="max-h-[80vh] max-w-2xl overflow-y-auto">
+    {#if selectedIntegration}
+      <DialogHeader>
+        <DialogTitle>{selectedIntegration.name}</DialogTitle>
+        <DialogDescription>
+          Configure your {selectedIntegration.name} integration
+        </DialogDescription>
+      </DialogHeader>
 
-    <p style="white-space: pre-wrap; font-family: monospace; font-size: 12px; max-height: 400px; overflow-y: auto;">
-      {JSON.stringify(selectedIntegration, null, 2)}
-    </p>
-
-    <div class="py-4">
-      <Input
-        bind:value={configValue}
-        placeholder="Enter configuration value"
-        disabled={isSubmitting}
+      <DynamicIntegrationForm
+        controlFlow={selectedIntegration.controlFlow}
+        onSubmit={handleDynamicFormSubmit}
+        onCancel={handleModalCancel}
       />
-    </div>
-
-    <DialogFooter>
-      <Button
-        variant="outline"
-        onclick={handleModalCancel}
-        disabled={isSubmitting}
-      >
-        Cancel
-      </Button>
-      <Button onclick={handleModalSubmit} disabled={isSubmitting}>
-        {isSubmitting ? 'Adding...' : 'Add Integration'}
-      </Button>
-    </DialogFooter>
+    {/if}
   </DialogContent>
 </Dialog>

@@ -5,8 +5,17 @@
   "version": "1.0.0",
   "description": "Integration for Gmail API to list and download emails.",
   "author": "Alan James",
-  "controlFlow": {
-  },
+  "controlFlow": [
+    {
+      "type": "link",
+      "name": "oauth_link",
+      "label": "Authorize Gmail Access",
+      "url": "https://gmail.com",
+      "buttonText": "Connect to Gmail",
+      "helpText": "Click the button above to authorize access to your Gmail account",
+      "openInNewTab": true
+    }
+  ],
   "credentials": {
     "clientId": {
       "type": "string",
