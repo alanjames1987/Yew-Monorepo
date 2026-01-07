@@ -25,8 +25,6 @@ export class PollingScheduler {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async checkForDuePolls(): Promise<void> {
-    console.log(INTEGRATIONS_ENABLED);
-
     // Early return if integrations are disabled (useful for development)
     if (!INTEGRATIONS_ENABLED) {
       return null;
