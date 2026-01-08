@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, IsOptional, IsArray } from 'class-validator';
 
 // system libs
 
@@ -19,4 +19,24 @@ export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsOptional()
   @IsString()
   public q?: string;
+
+  @ApiPropertyOptional({
+    description: 'Integration domains to include in the filtered results',
+    type: [String],
+    example: ['gmail', 'slack'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  public inDomains?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Integration domains to exclude from the filtered results',
+    type: [String],
+    example: ['ftp'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  public ninDomains?: string[];
 }

@@ -46,6 +46,8 @@ export class IntegrationController {
     // Context (requestId, userId, traceId, spanId) automatically available via ContextService
     const { total, results } = await this.integrationService.readMany({
       q: query.q,
+      inDomains: query.inDomains,
+      ninDomains: query.ninDomains,
       skip: query.skip,
       limit: query.limit,
       sortKey: query.sortKey,

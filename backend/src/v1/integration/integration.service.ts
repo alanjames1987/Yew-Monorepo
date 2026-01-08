@@ -25,6 +25,8 @@ export interface Integration {
 
 export interface IntegrationReadManyInput {
   q?: string;
+  inDomains?: string[];
+  ninDomains?: string[];
   skip?: number;
   limit?: number;
   sortKey?: string;
@@ -83,6 +85,8 @@ export class IntegrationService {
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
       searchQuery: values.q,
+      inDomains: values.inDomains,
+      ninDomains: values.ninDomains,
       skip: values.skip,
       limit: values.limit,
     };
@@ -125,6 +129,20 @@ export class IntegrationService {
             integration.domain?.toLowerCase().includes(searchQuery)
           );
         });
+      }
+
+      // Apply domain inclusion filter if provided
+      if (values.inDomains && values.inDomains.length > 0) {
+        results = results.filter((integration) =>
+          values.inDomains!.includes(integration.domain),
+        );
+      }
+
+      // Apply domain exclusion filter if provided
+      if (values.ninDomains && values.ninDomains.length > 0) {
+        results = results.filter(
+          (integration) => !values.ninDomains!.includes(integration.domain),
+        );
       }
 
       // Apply sorting

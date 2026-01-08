@@ -94,6 +94,47 @@ describe('IntegrationController (e2e)', () => {
       expect(response.body.results[0].version).toBeDefined();
     });
 
+    it('(success) filter by inDomains', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration?inDomains[]=hello-world')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+
+      expect(response.body.operation).toBe('integration.readMany');
+
+      // Should only return integrations with hello-world domain
+      expect(response.body.pagination.total).toBeGreaterThan(0);
+
+      // All returned results must have hello-world as the domain
+      const domains = response.body.results.map((r: any) => r.domain);
+      expect(domains.every((d: string) => d === 'hello-world')).toBe(true);
+
+      // At least one result should have the Hello World name
+      const hasHelloWorld = response.body.results.some(
+        (r: any) => r.name === 'Hello World',
+      );
+      expect(hasHelloWorld).toBe(true);
+    });
+
+    it('(success) filter by ninDomains', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration?ninDomains[]=hello-world')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+
+      expect(response.body.operation).toBe('integration.readMany');
+
+      // None of the results should have hello-world as the domain
+      const domains = response.body.results.map((r: any) => r.domain);
+      expect(domains.includes('hello-world')).toBe(false);
+    });
+
     it('(error) throws 403 when not authenticated', async () => {
       await request(app.getHttpServer())
         .get('/v1/integration?q=hello-world')
