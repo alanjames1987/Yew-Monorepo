@@ -54,7 +54,7 @@ describe('IntegrationController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.total).toBeGreaterThan(0);
+      expect(response.body.pagination.total).toBeGreaterThan(0);
 
       // check for the known "hello-world" integration
       const integration = response.body.results.find((integration: any) => {
@@ -87,7 +87,7 @@ describe('IntegrationController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.total).toBe(1);
+      expect(response.body.pagination.total).toBe(1);
 
       expect(response.body.results[0].name).toBe('Hello World');
       expect(response.body.results[0].description).toBeDefined();

@@ -58,7 +58,7 @@ describe('UserSessionController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.total).toBe(1);
+      expect(response.body.pagination.total).toBe(1);
 
       // record 0
 
@@ -121,7 +121,7 @@ describe('UserSessionController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.total).toBe(1);
+      expect(response.body.pagination.total).toBe(1);
 
       // record 0
 

@@ -61,7 +61,7 @@ describe('UserIntegrationController (e2e)', () => {
 
       expect(response.body.operation).toBe('userIntegration.readMany');
 
-      expect(response.body.total).toBe(1);
+      expect(response.body.pagination.total).toBe(1);
 
       expect(response.body.results[0].id).toBeDefined();
       expect(response.body.results[0].createdAt).toBeDefined();
@@ -111,7 +111,7 @@ describe('UserIntegrationController (e2e)', () => {
 
       expect(response.body.operation).toBe('userIntegration.readMany');
 
-      expect(response.body.total).toBe(0);
+      expect(response.body.pagination.total).toBe(0);
     });
 
     it('(error) throws 403 when not authenticated', async () => {

@@ -59,7 +59,7 @@ describe('UserController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.total).toBe(2);
+      expect(response.body.pagination.total).toBe(2);
 
       // record 0
 

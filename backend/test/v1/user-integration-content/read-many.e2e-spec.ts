@@ -74,7 +74,7 @@ describe('UserIntegrationContentController (e2e)', () => {
 
       expect(response.body.operation).toBe('userIntegrationContent.readMany');
 
-      expect(response.body.total).toBe(1);
+      expect(response.body.pagination.total).toBe(1);
 
       expect(response.body.results[0].id).toBe(userIntegrationContent.id);
       expect(response.body.results[0].createdAt).toBeDefined();
