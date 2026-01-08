@@ -28,9 +28,7 @@
     operation: string;
     query: {};
     pagination: {
-      current: number;
       total: number;
-      items: number;
     };
     results: UserSession[];
   }
@@ -184,8 +182,8 @@
       const data: SessionResponse = await response.json();
 
       sessions = data.results;
-      totalPages = Math.ceil(data.pagination.items / itemsPerPage);
-      totalItems = data.pagination.items;
+      totalPages = Math.ceil(data.pagination.total / itemsPerPage);
+      totalItems = data.pagination.total;
     } catch (error) {
       console.error('Failed to fetch sessions:', error);
       toast.error('Error', {

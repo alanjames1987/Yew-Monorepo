@@ -12,6 +12,7 @@
     DialogTitle,
   } from '$lib/components/ui/dialog';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
+  import * as Pagination from '$lib/components/ui/pagination';
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
   import { config } from '$lib/config';
 
@@ -30,6 +31,10 @@
   let isLoading = $state(false);
   let isModalOpen = $state(false);
   let selectedIntegration = $state<Integration | null>(null);
+  let currentPage = $state(1);
+  let totalPages = $state(1);
+  let totalItems = $state(0);
+  let itemsPerPage = $state(10);
 
   // handlers
 
@@ -88,22 +93,75 @@
     }
   }
 
+  /**
+   * handlePageChange - Updates URL and fetches new page
+   */
+  function handlePageChange(newPage: number) {
+    const url = new URL(window.location.href);
+
+    if (newPage > 1) {
+      url.searchParams.set('page', newPage.toString());
+    } else {
+      url.searchParams.delete('page');
+    }
+
+    window.history.pushState({}, '', url);
+    fetchIntegrations();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /**
+   * fetchIntegrations - Fetches integrations from API
+   */
+  async function fetchIntegrations() {
+    isLoading = true;
+
+    try {
+      const skip = (currentPage - 1) * itemsPerPage;
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/integration?skip=${skip}&limit=${itemsPerPage}`,
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch integrations');
+      }
+
+      const data = await response.json();
+
+      integrations = data.results;
+      totalPages = Math.ceil(data.pagination.total / itemsPerPage);
+      totalItems = data.pagination.total;
+    } catch (error) {
+      console.error('Failed to fetch integrations:', error);
+      toast.error('Error', {
+        description: 'Failed to load integrations. Please try again.',
+      });
+    } finally {
+      isLoading = false;
+    }
+  }
+
   // lifecycle
 
   onMount(async () => {
-    isLoading = true;
+    // Read URL query parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    const page = urlParams.get('page');
 
-    const response = await fetch(config.BACKEND_URL + '/v1/integration', {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-    });
+    // Set page from URL if present
+    if (page) {
+      const pageNum = parseInt(page, 10);
+      if (!isNaN(pageNum) && pageNum > 0) {
+        currentPage = pageNum;
+      }
+    }
 
-    const data = await response.json();
-
-    integrations = data.results;
-
-    isLoading = false;
+    await fetchIntegrations();
   });
 </script>
 
@@ -185,6 +243,41 @@
         </li>
       {/each}
     </ul>
+
+    <!-- Pagination -->
+    {#if totalPages > 1}
+      <div class="mt-8">
+        <Pagination.Root
+          count={totalItems}
+          bind:page={currentPage}
+          onPageChange={(page) => handlePageChange(page)}
+        >
+          {#snippet children({ pages, currentPage })}
+            <Pagination.Content>
+              <Pagination.Item>
+                <Pagination.Previous />
+              </Pagination.Item>
+              {#each pages as page (page.key)}
+                {#if page.type === 'ellipsis'}
+                  <Pagination.Item>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                {:else}
+                  <Pagination.Item>
+                    <Pagination.Link {page} isActive={currentPage === page.value}>
+                      {page.value}
+                    </Pagination.Link>
+                  </Pagination.Item>
+                {/if}
+              {/each}
+              <Pagination.Item>
+                <Pagination.Next />
+              </Pagination.Item>
+            </Pagination.Content>
+          {/snippet}
+        </Pagination.Root>
+      </div>
+    {/if}
   {/if}
 </div>
 
