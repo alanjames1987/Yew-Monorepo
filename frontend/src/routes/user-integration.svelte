@@ -17,19 +17,53 @@
   import { config } from '$lib/config';
 
   // Types
-  interface Integration {
+
+  // User integration configuration data from /v1/user-integration
+  interface UserIntegration {
+    id: string;
+    userId: string;
+    integrationId: string;
+    integrationDomain: string;
+    config: Record<string, any>;
+    meta: Record<string, any>;
+    status: 'active' | 'inactive' | 'error';
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  // Integration manifest data from /v1/integration
+  interface IntegrationManifest {
     domain: string;
     name: string;
-    icon: string;
     description: string;
     version: string;
+    author: string;
+    manifest: string;
+    controlFlow: any;
+  }
+
+  // Combined data for display
+  interface UserIntegrationDisplay {
+    // From user-integration
+    id: string;
+    integrationDomain: string;
+    config: Record<string, any>;
+    status: 'active' | 'inactive' | 'error';
+    createdAt: string;
+    updatedAt: string;
+
+    // From integration manifest
+    name: string;
+    description: string;
+    version: string;
+    icon: string; // Constructed URL
   }
 
   // Component state
-  let integrations = $state<Integration[]>([]);
+  let integrations = $state<UserIntegrationDisplay[]>([]);
   let isLoading = $state(false);
   let isModalOpen = $state(false);
-  let selectedIntegration = $state<Integration | null>(null);
+  let selectedIntegration = $state<UserIntegrationDisplay | null>(null);
   let configValue = $state('');
   let isSubmitting = $state(false);
   let currentPage = $state(1);
@@ -51,7 +85,7 @@
   /**
    * handleRemoveClick - Opens modal to configure integration
    */
-  function handleRemoveClick(integration: Integration) {
+  function handleRemoveClick(integration: UserIntegrationDisplay) {
     configValue = '';
     selectedIntegration = integration;
     isModalOpen = true;
@@ -76,7 +110,7 @@
       //   method: 'POST',
       //   headers: { 'Content-Type': 'application/json' },
       //   body: JSON.stringify({
-      //     domain: selectedIntegration.domain,
+      //     domain: selectedIntegration.integrationDomain,
       //     config: configValue
       //   })
       // });
@@ -85,7 +119,7 @@
 
       console.log(
         'Added integration:',
-        selectedIntegration.domain,
+        selectedIntegration.integrationDomain,
         configValue,
       );
 
@@ -126,25 +160,86 @@
     isLoading = true;
 
     try {
+      // Step 1: Fetch user integrations with pagination
       const skip = (currentPage - 1) * itemsPerPage;
-      const response = await fetch(
+      const userIntegrationsResponse = await fetch(
         `${config.BACKEND_URL}/v1/user-integration?skip=${skip}&limit=${itemsPerPage}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-        }
+        },
       );
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch integrations');
+      if (!userIntegrationsResponse.ok) {
+        throw new Error('Failed to fetch user integrations');
       }
 
-      const data = await response.json();
+      const userIntegrationsData = await userIntegrationsResponse.json();
+      const userIntegrations: UserIntegration[] = userIntegrationsData.results;
 
-      integrations = data.results;
-      totalPages = Math.ceil(data.pagination.total / itemsPerPage);
-      totalItems = data.pagination.total;
+      // Update pagination based on user-integrations total
+      totalPages = Math.ceil(
+        userIntegrationsData.pagination.total / itemsPerPage,
+      );
+      totalItems = userIntegrationsData.pagination.total;
+
+      // Handle empty state
+      if (userIntegrations.length === 0) {
+        integrations = [];
+        return;
+      }
+
+      // Step 2: Extract unique domains
+      const domains = userIntegrations.map((ui) => ui.integrationDomain);
+
+      // Step 3: Fetch integration manifests using inDomains filter
+      const domainsQuery = domains
+        .map((d) => `inDomains[]=${encodeURIComponent(d)}`)
+        .join('&');
+      const integrationsResponse = await fetch(
+        `${config.BACKEND_URL}/v1/integration?${domainsQuery}`,
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+        },
+      );
+
+      if (!integrationsResponse.ok) {
+        throw new Error('Failed to fetch integration manifests');
+      }
+
+      const integrationsData = await integrationsResponse.json();
+      const integrationManifests: IntegrationManifest[] =
+        integrationsData.results;
+
+      // Step 4: Create lookup map for integration manifests by domain
+      const manifestMap = new Map<string, IntegrationManifest>();
+      integrationManifests.forEach((manifest) => {
+        manifestMap.set(manifest.domain, manifest);
+      });
+
+      // Step 5: Combine data
+      integrations = userIntegrations.map((ui) => {
+        const manifest = manifestMap.get(ui.integrationDomain);
+
+        return {
+          // From user-integration
+          id: ui.id,
+          integrationDomain: ui.integrationDomain,
+          config: ui.config,
+          status: ui.status,
+          createdAt: ui.createdAt,
+          updatedAt: ui.updatedAt,
+
+          // From integration manifest (with fallbacks)
+          name: manifest?.name || ui.integrationDomain,
+          description: manifest?.description || 'No description available',
+          version: manifest?.version || 'Unknown',
+          icon: `${config.BACKEND_URL}/v1/integration/${ui.integrationDomain}/icon.png`,
+        };
+      });
     } catch (error) {
       console.error('Failed to fetch integrations:', error);
       // Could add toast notification here
@@ -213,7 +308,7 @@
     <!-- Integration List -->
   {:else}
     <ul class="space-y-0">
-      {#each integrations as integration (integration.domain)}
+      {#each integrations as integration (integration.id)}
         <li
           class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"
         >
@@ -221,7 +316,7 @@
           <div class="flex items-center gap-4">
             <!-- Icon -->
             <img
-              src={`${config.BACKEND_URL}/v1/integration/${integration.domain}/icon.png`}
+              src={integration.icon}
               alt={`${integration.name} icon`}
               onerror={(e) => {
                 (e.currentTarget as HTMLImageElement).src = '/images/icon.png';
@@ -237,9 +332,11 @@
               <p class="text-muted-foreground text-sm">
                 {integration.description}
               </p>
-              <span class="text-muted-foreground text-xs">
-                Version {integration.version}
-              </span>
+              <div class="text-muted-foreground flex gap-2 text-xs">
+                <span>Version {integration.version}</span>
+                <span>•</span>
+                <span class="capitalize">{integration.status}</span>
+              </div>
             </div>
           </div>
 
@@ -271,7 +368,10 @@
                   </Pagination.Item>
                 {:else}
                   <Pagination.Item>
-                    <Pagination.Link {page} isActive={currentPage === page.value}>
+                    <Pagination.Link
+                      {page}
+                      isActive={currentPage === page.value}
+                    >
                       {page.value}
                     </Pagination.Link>
                   </Pagination.Item>
