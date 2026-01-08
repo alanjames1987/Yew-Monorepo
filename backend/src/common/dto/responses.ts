@@ -78,19 +78,13 @@ export class BaseManyResponsePagination {
 
   @ApiProperty({
     type: Number,
+    description: 'Total count of items matching the query',
+    example: 42,
   })
-  public current: number = 1;
+  public total: number;
 
-  @ApiProperty({
-    type: Number,
-  })
-  public total: number = 0;
-
-  @ApiProperty({
-    type: Number,
-    example: 1000,
-  })
-  items: number;
+  // Future pagination fields can be added here:
+  // page, pageSize, hasMore, totalPages
 }
 
 export class BaseManyResponseDTO extends BaseResponseDTO {

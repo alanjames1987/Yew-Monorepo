@@ -58,12 +58,6 @@ export class UserReadManyResponseDTO extends BaseReadManyResponseDTO {
   public query: UserReadManyQueryDTO;
 
   @ApiProperty({
-    type: Number,
-    description: 'Total count of users',
-  })
-  public total: number;
-
-  @ApiProperty({
     type: [UserResult],
     description: 'List of users',
   })

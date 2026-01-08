@@ -111,12 +111,6 @@ export class UserIntegrationContentReadManyResponseDTO extends BaseReadManyRespo
   public query: UserIntegrationContentReadManyQueryDTO;
 
   @ApiProperty({
-    type: Number,
-    description: 'Total count of content records',
-  })
-  public total: number;
-
-  @ApiProperty({
     type: [UserIntegrationContentResult],
     description: 'List of content records',
   })

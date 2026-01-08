@@ -95,7 +95,7 @@ export class UserController {
 
     return new UserReadManyResponseDTO({
       query: query,
-      total: total,
+      pagination: { total },
       results: results,
     });
   }

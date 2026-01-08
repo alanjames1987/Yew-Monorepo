@@ -102,7 +102,7 @@ export class UserSessionController {
 
     return new UserSessionReadManyResponseDTO({
       query,
-      total,
+      pagination: { total },
       results,
     });
   }

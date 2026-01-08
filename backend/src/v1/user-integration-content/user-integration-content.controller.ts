@@ -66,7 +66,7 @@ export class UserIntegrationContentController {
 
     return new UserIntegrationContentReadManyResponseDTO({
       query: query,
-      total: total,
+      pagination: { total },
       results: results,
     });
   }

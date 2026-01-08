@@ -87,12 +87,6 @@ export class UserIntegrationReadManyResponseDTO extends BaseReadManyResponseDTO 
   public query: UserIntegrationReadManyQueryDTO;
 
   @ApiProperty({
-    type: Number,
-    description: 'Total count of user integrations',
-  })
-  public total: number;
-
-  @ApiProperty({
     type: [UserIntegrationResult],
     description: 'List of user integrations',
   })

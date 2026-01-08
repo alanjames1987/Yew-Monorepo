@@ -54,7 +54,7 @@ export class IntegrationController {
 
     return new IntegrationReadManyResponseDTO({
       query: query,
-      total: total,
+      pagination: { total },
       results: results,
     });
   }
