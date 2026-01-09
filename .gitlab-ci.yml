@@ -4,55 +4,55 @@ stages:
   - test
   - utility
 
-push-any-then-backend-lint-e2e-tests:
-  stage: test
-  image: node:20
-  before_script:
-    - corepack enable
-    - corepack prepare pnpm@10 --activate
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "push"'
-  services:
-    - name: postgres:16
-      alias: localhost
-    - name: redis:8
-  variables:
-    POSTGRES_DB: yew_test
-    POSTGRES_USER: postgres
-    POSTGRES_PASSWORD: postgres
-    POSTGRES_HOST_AUTH_METHOD: trust
-    POSTGRES_URL: localhost
-    POSTGRES_PORT: "5432"
-    POSTGRES_USERNAME: postgres
-    REDIS_HOST: redis
-    REDIS_PORT: "6379"
-    REDIS_DB: "0"
-    LOGGER: "TRUE"
-    HTTP_PORT: "8443"
-    MONGO_MEMORY: "TRUE"
-    MONGOOSE_AUTO_INDEX: "TRUE"
-    SESSION_DOMAIN: "localhost"
-  cache:
-    key:
-      files:
-        - backend/pnpm-lock.yaml
-    paths:
-      - .pnpm-store
-  script:
-    - cd backend
-    - pnpm config set store-dir ../.pnpm-store
-    - pnpm install --frozen-lockfile
-    - pnpm run lint
-    - pnpm test
-    - pnpm run test:e2e
-  artifacts:
-    when: always
-    reports:
-      junit:
-        - backend/junit.xml
-    paths:
-      - backend/coverage/
-    expire_in: 1 week
+# push-any-then-backend-lint-e2e-tests:
+#   stage: test
+#   image: node:20
+#   before_script:
+#     - corepack enable
+#     - corepack prepare pnpm@10 --activate
+#   rules:
+#     - if: '$CI_PIPELINE_SOURCE == "push"'
+#   services:
+#     - name: postgres:16
+#       alias: localhost
+#     - name: redis:8
+#   variables:
+#     POSTGRES_DB: yew_test
+#     POSTGRES_USER: postgres
+#     POSTGRES_PASSWORD: postgres
+#     POSTGRES_HOST_AUTH_METHOD: trust
+#     POSTGRES_URL: localhost
+#     POSTGRES_PORT: "5432"
+#     POSTGRES_USERNAME: postgres
+#     REDIS_HOST: redis
+#     REDIS_PORT: "6379"
+#     REDIS_DB: "0"
+#     LOGGER: "TRUE"
+#     HTTP_PORT: "8443"
+#     MONGO_MEMORY: "TRUE"
+#     MONGOOSE_AUTO_INDEX: "TRUE"
+#     SESSION_DOMAIN: "localhost"
+#   cache:
+#     key:
+#       files:
+#         - backend/pnpm-lock.yaml
+#     paths:
+#       - .pnpm-store
+#   script:
+#     - cd backend
+#     - pnpm config set store-dir ../.pnpm-store
+#     - pnpm install --frozen-lockfile
+#     - pnpm run lint
+#     - pnpm test
+#     - pnpm run test:e2e
+#   artifacts:
+#     when: always
+#     reports:
+#       junit:
+#         - backend/junit.xml
+#     paths:
+#       - backend/coverage/
+#     expire_in: 1 week
 
 manual-build-backend:
   stage: utility

@@ -280,6 +280,8 @@ export class UserIntegrationContentService {
     }
   }
 
+  // Note: this method is used by the polling server to insert new data from integrations
+  // it is not exposed via an API and should not be ever exposed via an API
   /**
    * Create a new content record
    * @param values - Input containing all required content fields
