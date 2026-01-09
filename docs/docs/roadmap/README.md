@@ -20,7 +20,8 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 ### Backend
 
 - User authentication system (cookie-based sessions, never JWT)
-  - User registration and login endpoints
+  - Users are created via CLI command
+  - User login endpoints
   - Session management (create, validate, delete)
   - Argon2 password hashing
   - Redis session store for auth lookups
@@ -70,7 +71,6 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
   - Basic layout and navigation
 - Authentication pages
   - Login page
-  - Register page
   - Cookie-based auth
 - Search interface
   - Search input and results display
