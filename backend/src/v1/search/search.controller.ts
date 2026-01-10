@@ -6,6 +6,7 @@ import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { SearchService } from './search.service';
+import { SearchQueryService } from './search-query.service';
 
 import { SearchReadManyQueryDTO } from './dto/request.dto';
 import { SearchReadManyResponseDTO } from './dto/response.dto';
@@ -16,7 +17,10 @@ import { SearchReadManyResponseDTO } from './dto/response.dto';
   path: 'search',
 })
 export class SearchController {
-  constructor(private readonly searchService: SearchService) {}
+  constructor(
+    private readonly searchService: SearchService,
+    private readonly searchQueryService: SearchQueryService,
+  ) {}
 
   @Get()
   @UseGuards(AuthorizationGuard)
@@ -26,6 +30,20 @@ export class SearchController {
     @Req() req: BaseRequest,
     @Query() query: SearchReadManyQueryDTO,
   ): Promise<SearchReadManyResponseDTO> {
+    // Record the search query for analytics
+    await this.searchQueryService.createOne({
+      userId: req.user.id,
+      query: {
+        q: query.q,
+        createdAtFrom: query.createdAtFrom,
+        createdAtTo: query.createdAtTo,
+        inUserIntegrationIds: query.inUserIntegrationIds,
+        ninUserIntegrationIds: query.ninUserIntegrationIds,
+        skip: query.skip,
+        limit: query.limit,
+      },
+    });
+
     const { total, results } = await this.searchService.search(req.user.id, {
       q: query.q,
       createdAtFrom: query.createdAtFrom,
