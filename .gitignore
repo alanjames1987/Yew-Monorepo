@@ -60,3 +60,5 @@ dist
 node_modules
 claude-session
 docker-compose.yml
+
+plans

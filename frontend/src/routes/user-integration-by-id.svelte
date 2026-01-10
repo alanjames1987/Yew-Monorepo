@@ -1,10 +1,584 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { toast } from 'svelte-sonner';
+  import { ArrowLeft } from 'lucide-svelte';
+
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
+  import { Card } from '$lib/components/ui/card';
+  import { Button } from '$lib/components/ui/button';
+  import { Skeleton } from '$lib/components/ui/skeleton';
+  import { Separator } from '$lib/components/ui/separator';
+  import { Toaster } from '$lib/components/ui/sonner';
+  import {
+    PaginationContent,
+    PaginationEllipsis,
+  } from '$lib/components/ui/pagination';
+  import { config } from '$lib/config';
+
+  // Props - route params from svelte-spa-router
+  let { params = { id: '' } }: { params: { id: string } } = $props();
+
+  // TypeScript Interfaces
+  interface UserIntegration {
+    id: string;
+    userId: string;
+    integrationId: string;
+    integrationDomain: string;
+    config: Record<string, any> | null;
+    status: string;
+    lastSyncAt: string | null;
+    nextSyncAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  interface IntegrationManifest {
+    integrationId: string;
+    integrationDomain: string;
+    name: string;
+    description: string;
+    version: string;
+    author: string;
+  }
+
+  interface UserIntegrationContent {
+    id: string;
+    userId: string;
+    userIntegrationId: string;
+    integrationDomain: string;
+    content: Record<string, any>;
+    contentSize: number | null;
+    externalId: string | null;
+    externalTimestamp: string | null;
+    searchableText: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  interface ContentDisplayItem {
+    id: string;
+    title: string;
+    subtitle: string;
+    body: string;
+    icon: string;
+    source: string;
+    timestamp: string;
+  }
+
+  // Constants
+  const ITEMS_PER_PAGE = 10;
+
+  const INTEGRATION_INFO: Record<string, { icon: string; name: string }> = {
+    gmail: { icon: '📧', name: 'Gmail' },
+    slack: { icon: '💬', name: 'Slack' },
+    'google-drive': { icon: '📄', name: 'Google Drive' },
+    'hello-world': { icon: '👋', name: 'Hello World' },
+  };
+
+  // Loading states
+  let isLoadingIntegration = $state(true);
+  let isLoadingContent = $state(true);
+  let isLoadingManifest = $state(true);
+
+  // Data states
+  let userIntegration = $state<UserIntegration | null>(null);
+  let manifest = $state<IntegrationManifest | null>(null);
+  let contentItems = $state<UserIntegrationContent[]>([]);
+
+  // Pagination states
+  let currentPage = $state(1);
+  let totalPages = $state(1);
+  let totalItems = $state(0);
+
+  // Error state
+  let error = $state<string | null>(null);
+
+  // Helper Functions
+
+  function formatTimestamp(timestamp: string | null): string {
+    if (!timestamp) return 'Unknown';
+
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60)
+      return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+    if (diffHours < 24)
+      return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function formatRelativeTime(timestamp: string | null): string {
+    if (!timestamp) return 'Unknown';
+
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diffMs = date.getTime() - now.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+
+    if (diffMins < 0) return 'Overdue';
+    if (diffMins < 1) return 'Now';
+    if (diffMins < 60) return `in ${diffMins} minute${diffMins > 1 ? 's' : ''}`;
+    if (diffHours < 24)
+      return `in ${diffHours} hour${diffHours > 1 ? 's' : ''}`;
+
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function getStatusBadge(status: string) {
+    const statusLower = status.toLowerCase();
+
+    switch (statusLower) {
+      case 'active':
+        return {
+          text: 'Active',
+          classes:
+            'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+          icon: '✓',
+        };
+      case 'error':
+        return {
+          text: 'Error',
+          classes: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
+          icon: '✗',
+        };
+      case 'inactive':
+        return {
+          text: 'Inactive',
+          classes:
+            'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
+          icon: '○',
+        };
+      default:
+        return {
+          text: status,
+          classes:
+            'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
+          icon: '●',
+        };
+    }
+  }
+
+  function formatGmailContent(
+    item: UserIntegrationContent,
+  ): ContentDisplayItem {
+    return {
+      id: item.id,
+      title: item.content.subject || 'No Subject',
+      subtitle: `From: ${item.content.from || 'Unknown'}`,
+      body: (item.searchableText || item.content.body || '').substring(0, 200),
+      icon: '📧',
+      source: 'Gmail',
+      timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
+    };
+  }
+
+  function formatHelloWorldContent(
+    item: UserIntegrationContent,
+  ): ContentDisplayItem {
+    return {
+      id: item.id,
+      title: item.content.message || 'Hello World',
+      subtitle: `Type: ${item.content.type || 'greeting'}`,
+      body: item.searchableText || '',
+      icon: '👋',
+      source: 'Hello World',
+      timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
+    };
+  }
+
+  function formatGenericContent(
+    item: UserIntegrationContent,
+  ): ContentDisplayItem {
+    return {
+      id: item.id,
+      title: item.externalId || 'Content Item',
+      subtitle: `Domain: ${item.integrationDomain}`,
+      body:
+        item.searchableText ||
+        JSON.stringify(item.content).substring(0, 150) ||
+        'No content',
+      icon: '📄',
+      source: item.integrationDomain,
+      timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
+    };
+  }
+
+  function formatContentItem(item: UserIntegrationContent): ContentDisplayItem {
+    switch (item.integrationDomain) {
+      case 'gmail':
+        return formatGmailContent(item);
+      case 'hello-world':
+        return formatHelloWorldContent(item);
+      default:
+        return formatGenericContent(item);
+    }
+  }
+
+  // API Functions
+
+  async function fetchUserIntegration(id: string) {
+    isLoadingIntegration = true;
+    try {
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/user-integration/${id}`,
+        { credentials: 'include' },
+      );
+
+      if (!response.ok) {
+        if (response.status === 403) {
+          toast.error('You must be logged in to view this integration');
+          window.location.href = '/#/login';
+          return;
+        }
+        if (response.status === 404) {
+          throw new Error('Integration not found');
+        }
+        throw new Error('Failed to load integration');
+      }
+
+      const data = await response.json();
+      userIntegration = data.result;
+
+      // Fetch manifest after we have the domain
+      if (userIntegration) {
+        await fetchManifest(userIntegration.integrationDomain);
+      }
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(error);
+    } finally {
+      isLoadingIntegration = false;
+    }
+  }
+
+  async function fetchManifest(domain: string) {
+    isLoadingManifest = true;
+    try {
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/integration?inDomains[]=${domain}`,
+        { credentials: 'include' },
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        manifest = data.results[0] || null;
+      }
+    } catch (err) {
+      console.error('Failed to load manifest:', err);
+      // Non-critical, continue without manifest
+    } finally {
+      isLoadingManifest = false;
+    }
+  }
+
+  async function fetchContent(page: number = 1) {
+    if (!userIntegration) return;
+
+    isLoadingContent = true;
+    try {
+      const skip = (page - 1) * ITEMS_PER_PAGE;
+      const url = new URL(`${config.BACKEND_URL}/v1/user-integration-content`);
+      url.searchParams.set('inUserIntegrationIds[]', userIntegration.id);
+      url.searchParams.set('skip', skip.toString());
+      url.searchParams.set('limit', ITEMS_PER_PAGE.toString());
+      url.searchParams.set('sort', '-externalTimestamp');
+
+      const response = await fetch(url.toString(), {
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to load content');
+      }
+
+      const data = await response.json();
+      contentItems = data.results;
+      totalItems = data.pagination.total;
+      totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+      currentPage = page;
+    } catch (err) {
+      console.error('Failed to load content:', err);
+      toast.error('Failed to load content items');
+    } finally {
+      isLoadingContent = false;
+    }
+  }
+
+  function handlePageChange(newPage: number) {
+    if (newPage < 1 || newPage > totalPages) return;
+    fetchContent(newPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleBackClick() {
+    window.location.href = '/#/user-integration';
+  }
+
+  // Lifecycle
+  onMount(async () => {
+    const id = params.id;
+
+    if (!id) {
+      error = 'No integration ID provided';
+      toast.error(error);
+      return;
+    }
+
+    await fetchUserIntegration(id);
+    await fetchContent(1);
+  });
+
+  // Computed values
+  $effect(() => {
+    if (userIntegration && manifest) {
+      const info =
+        INTEGRATION_INFO[userIntegration.integrationDomain] ||
+        INTEGRATION_INFO['hello-world'];
+    }
+  });
 </script>
 
-<div class="bg-background text-foreground mx-auto min-h-screen max-w-4xl p-6">
-  <div class="mb-4">
+<Toaster />
+
+<div class="bg-background min-h-screen">
+  <div class="p-4">
     <SidebarTrigger />
   </div>
-  <h1 class="text-2xl font-bold">User Integration By Id</h1>
+
+  <div class="text-foreground mx-auto max-w-4xl p-6">
+    <!-- Back Button -->
+    <Button
+      variant="ghost"
+      onclick={handleBackClick}
+      class="mb-6 gap-2"
+      aria-label="Back to user integrations"
+    >
+      <ArrowLeft class="h-4 w-4" />
+      Back to User Integrations
+    </Button>
+
+    <!-- Error State -->
+    {#if error && !isLoadingIntegration}
+      <Card class="p-8 text-center">
+        <h2 class="mb-4 text-xl font-bold">Integration Not Found</h2>
+        <p class="text-muted-foreground mb-6">
+          The integration you're looking for doesn't exist or you don't have
+          permission to view it.
+        </p>
+        <Button onclick={handleBackClick}>← Back to User Integrations</Button>
+      </Card>
+    {:else}
+      <!-- Header Section -->
+      {#if isLoadingIntegration || isLoadingManifest}
+        <Skeleton class="mb-2 h-8 w-64" />
+        <Skeleton class="mb-6 h-6 w-48" />
+        <Skeleton class="mb-6 h-48 w-full" />
+      {:else if userIntegration}
+        {@const statusBadge = getStatusBadge(userIntegration.status)}
+        {@const info = INTEGRATION_INFO[userIntegration.integrationDomain] || {
+          icon: '📄',
+          name: userIntegration.integrationDomain,
+        }}
+
+        <div class="mb-6">
+          <div class="mb-2 flex items-center justify-between">
+            <h1 class="flex items-center gap-3 text-3xl font-bold">
+              <span class="text-4xl">{info.icon}</span>
+              {manifest?.name || info.name}
+            </h1>
+            <span
+              class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium {statusBadge.classes}"
+            >
+              {statusBadge.icon}
+              {statusBadge.text}
+            </span>
+          </div>
+          <p class="text-muted-foreground">
+            {manifest?.description || `Connected ${info.name} integration`}
+          </p>
+        </div>
+
+        <!-- Integration Details Card -->
+        <Card class="mb-6 p-6">
+          <h2 class="mb-4 text-xl font-semibold">Integration Details</h2>
+
+          <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="space-y-1">
+              <p class="text-muted-foreground text-sm">Last Sync</p>
+              <p class="font-medium">
+                {userIntegration.lastSyncAt
+                  ? formatTimestamp(userIntegration.lastSyncAt)
+                  : 'Never'}
+              </p>
+            </div>
+            <div class="space-y-1">
+              <p class="text-muted-foreground text-sm">Next Sync</p>
+              <p class="font-medium">
+                {userIntegration.nextSyncAt
+                  ? formatRelativeTime(userIntegration.nextSyncAt)
+                  : 'Not scheduled'}
+              </p>
+            </div>
+            <div class="space-y-1">
+              <p class="text-muted-foreground text-sm">Status</p>
+              <p class="font-medium">{statusBadge.icon} {statusBadge.text}</p>
+            </div>
+          </div>
+
+          <Separator class="my-4" />
+
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div class="space-y-1">
+              <p class="text-muted-foreground text-sm">Total Items</p>
+              <p class="font-medium">{totalItems.toLocaleString()}</p>
+            </div>
+            <div class="space-y-1">
+              <p class="text-muted-foreground text-sm">Integration ID</p>
+              <p class="font-mono text-sm font-medium">
+                {userIntegration.integrationId}
+              </p>
+            </div>
+            <div class="space-y-1">
+              <p class="text-muted-foreground text-sm">Created</p>
+              <p class="font-medium">
+                {new Date(userIntegration.createdAt).toLocaleDateString(
+                  'en-US',
+                  { year: 'numeric', month: 'short', day: 'numeric' },
+                )}
+              </p>
+            </div>
+          </div>
+        </Card>
+
+        <Separator class="my-8" />
+
+        <!-- Content Section -->
+        <div>
+          <h2 class="mb-4 text-xl font-semibold">
+            Recent Content
+            <span class="text-muted-foreground text-base font-normal"
+              >({totalItems.toLocaleString()} items)</span
+            >
+          </h2>
+
+          {#if isLoadingContent}
+            <!-- Loading Skeletons -->
+            <div class="space-y-4">
+              {#each Array(5) as _}
+                <Skeleton class="h-32 w-full" />
+              {/each}
+            </div>
+          {:else if contentItems.length === 0}
+            <!-- Empty State -->
+            <Card class="p-12 text-center">
+              <div class="mb-4 text-6xl">📭</div>
+              <h3 class="mb-2 text-lg font-semibold">No content synced yet</h3>
+              <p class="text-muted-foreground mb-4">
+                This integration is connected but hasn't synced any content yet.
+                Content will appear here after the next sync.
+              </p>
+              {#if userIntegration.nextSyncAt}
+                <p class="text-muted-foreground text-sm">
+                  Next sync: {formatRelativeTime(userIntegration.nextSyncAt)}
+                </p>
+              {/if}
+            </Card>
+          {:else}
+            <!-- Content Items -->
+            <div class="space-y-4">
+              {#each contentItems as item (item.id)}
+                {@const displayItem = formatContentItem(item)}
+                <Card class="p-6 transition-shadow hover:shadow-md">
+                  <h3 class="mb-1 text-lg font-semibold">
+                    {displayItem.title}
+                  </h3>
+                  <p class="text-muted-foreground mb-2 text-sm">
+                    {displayItem.subtitle}
+                  </p>
+                  <p class="mb-3 text-sm leading-relaxed">
+                    {displayItem.body}
+                  </p>
+                  <div
+                    class="text-muted-foreground flex items-center gap-2 text-xs"
+                  >
+                    <span>{displayItem.icon}</span>
+                    <span>{displayItem.source}</span>
+                    <span>•</span>
+                    <span>{displayItem.timestamp}</span>
+                  </div>
+                </Card>
+              {/each}
+            </div>
+
+            <!-- Pagination -->
+            {#if totalPages > 1}
+              <nav
+                class="mx-auto mt-8 flex w-full justify-center"
+                aria-label="pagination"
+              >
+                <PaginationContent>
+                  <Button
+                    variant="ghost"
+                    size="default"
+                    class="gap-1 px-2.5"
+                    onclick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    <span class="hidden sm:block">Previous</span>
+                  </Button>
+
+                  {#each Array(totalPages) as _, i}
+                    {#if i + 1 === 1 || i + 1 === totalPages || (i + 1 >= currentPage - 1 && i + 1 <= currentPage + 1)}
+                      <Button
+                        variant={currentPage === i + 1 ? 'outline' : 'ghost'}
+                        size="icon"
+                        onclick={() => handlePageChange(i + 1)}
+                        aria-current={currentPage === i + 1
+                          ? 'page'
+                          : undefined}
+                      >
+                        {i + 1}
+                      </Button>
+                    {:else if i + 1 === currentPage - 2 || i + 1 === currentPage + 2}
+                      <PaginationEllipsis />
+                    {/if}
+                  {/each}
+
+                  <Button
+                    variant="ghost"
+                    size="default"
+                    class="gap-1 px-2.5"
+                    onclick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    <span class="hidden sm:block">Next</span>
+                  </Button>
+                </PaginationContent>
+              </nav>
+            {/if}
+          {/if}
+        </div>
+      {/if}
+    {/if}
+  </div>
 </div>
