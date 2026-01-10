@@ -1,19 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { toast } from 'svelte-sonner';
+  import { Eye } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
-  import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
-  import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-  } from '$lib/components/ui/dialog';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
+  import { Toaster } from '$lib/components/ui/sonner';
   import * as Pagination from '$lib/components/ui/pagination';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import { config } from '$lib/config';
 
   // Types
@@ -62,10 +57,8 @@
   // Component state
   let integrations = $state<UserIntegrationDisplay[]>([]);
   let isLoading = $state(false);
-  let isModalOpen = $state(false);
-  let selectedIntegration = $state<UserIntegrationDisplay | null>(null);
-  let configValue = $state('');
-  let isSubmitting = $state(false);
+  let integrationToDelete = $state<UserIntegrationDisplay | null>(null);
+  let isDeletingId = $state<string | null>(null);
   let currentPage = $state(1);
   let totalPages = $state(1);
   let totalItems = $state(0);
@@ -74,65 +67,67 @@
   // handlers
 
   /**
-   * handleModalCancel - Closes modal and clears state
+   * handleViewDetailsClick - Navigates to integration detail page
    */
-  function handleModalCancel() {
-    configValue = '';
-    isModalOpen = false;
-    selectedIntegration = null;
+  function handleViewDetailsClick(integration: UserIntegrationDisplay) {
+    window.location.href = `/#/user-integration/${integration.id}`;
   }
 
   /**
-   * handleRemoveClick - Opens modal to configure integration
+   * handleRemoveClick - Opens confirmation dialog
    */
   function handleRemoveClick(integration: UserIntegrationDisplay) {
-    configValue = '';
-    selectedIntegration = integration;
-    isModalOpen = true;
+    integrationToDelete = integration;
   }
 
   /**
-   * handleModalSubmit - Submits integration configuration
+   * handleCancelDelete - Closes dialog without deleting
    */
-  async function handleModalSubmit() {
-    if (!configValue.trim() || !selectedIntegration) {
-      return;
-    }
+  function handleCancelDelete() {
+    integrationToDelete = null;
+  }
 
-    isSubmitting = true;
+  /**
+   * handleConfirmDelete - Executes deletion after user confirms
+   */
+  async function handleConfirmDelete() {
+    if (!integrationToDelete) return;
+
+    const integrationId = integrationToDelete.id;
+    isDeletingId = integrationId;
 
     try {
-      // Simulate API delay
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // TODO: Replace with actual API call
-      // const response = await fetch('/api/v1/user-integration', {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({
-      //     domain: selectedIntegration.integrationDomain,
-      //     config: configValue
-      //   })
-      // });
-      //
-      // if (!response.ok) throw new Error('Failed to add integration');
-
-      console.log(
-        'Added integration:',
-        selectedIntegration.integrationDomain,
-        configValue,
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/user-integration/${integrationId}`,
+        {
+          method: 'DELETE',
+          credentials: 'include',
+        },
       );
 
-      // Close modal on success
-      handleModalCancel();
+      if (response.ok) {
+        toast.success('Success', {
+          description: 'Integration removed successfully',
+        });
 
-      // TODO: Navigate to user-integration page or show success message
-      // window.location.hash = '#/user-integration';
+        // Remove integration from UI immediately
+        integrations = integrations.filter((i) => i.id !== integrationId);
+
+        // Refetch to update pagination
+        await fetchIntegrations();
+      } else {
+        toast.error('Error', {
+          description: 'Failed to remove integration. Please try again.',
+        });
+      }
     } catch (error) {
-      console.error('Failed to add integration:', error);
-      // TODO: Show error toast
+      console.error('Failed to remove integration:', error);
+      toast.error('Error', {
+        description: 'Failed to remove integration. Please try again.',
+      });
     } finally {
-      isSubmitting = false;
+      isDeletingId = null;
+      integrationToDelete = null; // Close dialog
     }
   }
 
@@ -340,10 +335,24 @@
             </div>
           </div>
 
-          <!-- Right: Remove button -->
-          <Button onclick={() => handleRemoveClick(integration)}>
-            Remove Integration
-          </Button>
+          <!-- Right: Action buttons -->
+          <div class="flex gap-2">
+            <Button
+              variant="outline"
+              onclick={() => handleViewDetailsClick(integration)}
+              class="gap-2"
+            >
+              <Eye class="h-4 w-4" />
+              View Details
+            </Button>
+            <Button
+              variant="destructive"
+              onclick={() => handleRemoveClick(integration)}
+              disabled={isDeletingId !== null}
+            >
+              Remove Integration
+            </Button>
+          </div>
         </li>
       {/each}
     </ul>
@@ -388,35 +397,31 @@
   {/if}
 </div>
 
-<!-- Configuration Modal -->
-<Dialog bind:open={isModalOpen}>
-  <DialogContent>
-    <DialogHeader>
-      <DialogTitle>{selectedIntegration?.name}</DialogTitle>
-      <DialogDescription>
-        Configure your {selectedIntegration?.name} integration
-      </DialogDescription>
-    </DialogHeader>
+<Toaster />
 
-    <div class="py-4">
-      <Input
-        bind:value={configValue}
-        placeholder="Enter configuration value"
-        disabled={isSubmitting}
-      />
-    </div>
-
-    <DialogFooter>
-      <Button
-        variant="outline"
-        onclick={handleModalCancel}
-        disabled={isSubmitting}
+<!-- Delete Confirmation Dialog -->
+<AlertDialog.Root open={integrationToDelete !== null}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Remove Integration?</AlertDialog.Title>
+      <AlertDialog.Description>
+        Are you sure you want to remove "{integrationToDelete?.name}"? This
+        action cannot be undone and will delete all synced content from this
+        integration.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel onclick={handleCancelDelete}
+        >Cancel</AlertDialog.Cancel
       >
-        Cancel
-      </Button>
-      <Button onclick={handleModalSubmit} disabled={isSubmitting}>
-        {isSubmitting ? 'Adding...' : 'Add Integration'}
-      </Button>
-    </DialogFooter>
-  </DialogContent>
-</Dialog>
+      <AlertDialog.Action
+        onclick={handleConfirmDelete}
+        disabled={isDeletingId !== null}
+      >
+        {isDeletingId === integrationToDelete?.id
+          ? 'Removing...'
+          : 'Remove Integration'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

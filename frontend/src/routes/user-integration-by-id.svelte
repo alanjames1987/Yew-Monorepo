@@ -75,6 +75,11 @@
     'hello-world': { icon: '👋', name: 'Hello World' },
   };
 
+  // Helper to get integration icon URL
+  function getIntegrationIconUrl(domain: string): string {
+    return `${config.BACKEND_URL}/v1/integration/${domain}/icon.png`;
+  }
+
   // Loading states
   let isLoadingIntegration = $state(true);
   let isLoadingContent = $state(true);
@@ -403,7 +408,15 @@
         <div class="mb-6">
           <div class="mb-2 flex items-center justify-between">
             <h1 class="flex items-center gap-3 text-3xl font-bold">
-              <span class="text-4xl">{info.icon}</span>
+              <img
+                src={getIntegrationIconUrl(userIntegration.integrationDomain)}
+                alt={`${manifest?.name || info.name} icon`}
+                onerror={(e) => {
+                  (e.currentTarget as HTMLImageElement).src =
+                    '/images/icon.png';
+                }}
+                class="h-12 w-12 rounded"
+              />
               {manifest?.name || info.name}
             </h1>
             <span
