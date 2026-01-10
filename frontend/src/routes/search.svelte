@@ -255,9 +255,7 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <div class="p-4">
-    <SidebarTrigger />
-  </div>
+  <SidebarTrigger />
   {#if !hasSearched}
     <!-- Initial State: Centered Search -->
     <div class="flex min-h-screen items-center justify-center px-4">

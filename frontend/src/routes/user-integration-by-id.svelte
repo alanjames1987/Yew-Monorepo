@@ -366,9 +366,7 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <div class="p-4">
-    <SidebarTrigger />
-  </div>
+  <SidebarTrigger />
 
   <div class="text-foreground mx-auto max-w-4xl p-6">
     <!-- Back Button -->

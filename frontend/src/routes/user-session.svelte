@@ -214,13 +214,11 @@
   });
 </script>
 
-<div class="bg-background text-foreground mx-auto min-h-screen p-6">
-  <div class="mb-4">
-    <SidebarTrigger />
-  </div>
-
-  <!-- Header -->
-  <header class="mb-8">
+<div class="bg-background min-h-screen">
+  <SidebarTrigger />
+  <div class="text-foreground mx-auto p-6 pt-0">
+    <!-- Header -->
+    <header class="mb-8">
     <h1 class="text-3xl font-bold tracking-tight md:text-4xl">User Sessions</h1>
     <p class="text-muted-foreground mt-2">
       Manage your active sessions across different devices and locations
@@ -332,6 +330,7 @@
       </Pagination.Root>
     {/if}
   {/if}
+  </div>
 </div>
 
 <!-- Delete Confirmation Dialog -->
