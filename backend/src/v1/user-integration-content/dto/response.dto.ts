@@ -83,6 +83,14 @@ export class UserIntegrationContentResult {
   public externalTimestamp: Date | null;
 
   @ApiProperty({
+    type: String,
+    example: 'Meeting notes from today discussing project roadmap...',
+    description: 'Searchable text extracted from content',
+    nullable: true,
+  })
+  public searchableText: string | null;
+
+  @ApiProperty({
     type: Date,
     example: '2025-10-10T10:00:05Z',
     description: 'Content record creation timestamp',

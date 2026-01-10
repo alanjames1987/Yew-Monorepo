@@ -2,6 +2,7 @@
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search } from 'lucide-svelte';
   import { onMount } from 'svelte';
+  import { toast } from 'svelte-sonner';
 
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
@@ -11,66 +12,8 @@
     PaginationContent,
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
-
-  // TODO: remove this once the API is connected
-  const allFakeResults: SearchResult[] = [
-    {
-      id: '1',
-      title: 'Meeting Tomorrow at 2pm',
-      body: "Hey team, just a reminder about our meeting tomorrow at 2pm. We'll be discussing the Q4 roadmap and reviewing the latest sprint results. Please come prepared with your updates.",
-      url: 'gmail.com/mail/u/0/#inbox/abc123',
-      icon: '📧',
-      source: 'Gmail',
-    },
-    {
-      id: '2',
-      title: 'Project Documentation - Getting Started',
-      body: 'This guide will help you get started with the project. It covers installation, configuration, and basic usage patterns. Make sure to read through the prerequisites section before beginning.',
-      url: 'drive.google.com/file/d/xyz789',
-      icon: '📄',
-      source: 'Google Drive',
-    },
-    {
-      id: '3',
-      title: 'Design System Updates - Slack Thread',
-      body: "The new design system is live! Check out the updated components in Figma. We've added dark mode support and improved accessibility across all components.",
-      url: 'slack.com/archives/C12345/p1234567890',
-      icon: '💬',
-      source: 'Slack',
-    },
-    {
-      id: '4',
-      title: 'Budget Review Q4 2024',
-      body: 'Quarterly budget review showing increased revenue from new product launches. Marketing spend ROI improved by 45%. Looking forward to continued growth in Q1 2025.',
-      url: 'drive.google.com/file/d/budget2024',
-      icon: '📊',
-      source: 'Google Drive',
-    },
-    {
-      id: '5',
-      title: 'Team Lunch Today at Noon',
-      body: 'Quick reminder that we have our team lunch today at noon. Meet at the front lobby. Looking forward to seeing everyone there!',
-      url: 'gmail.com/mail/u/0/#inbox/lunch123',
-      icon: '📧',
-      source: 'Gmail',
-    },
-    {
-      id: '6',
-      title: 'API Integration Guide',
-      body: 'Complete guide for integrating with our REST API. Includes authentication, rate limiting, and best practices for handling responses.',
-      url: 'docs.example.com/api-guide',
-      icon: '📚',
-      source: 'Documentation',
-    },
-    {
-      id: '7',
-      title: 'Sprint Retrospective Notes',
-      body: 'Notes from our last sprint retrospective. Key takeaways include improved communication and faster deployment cycles.',
-      url: 'slack.com/archives/C67890/p9876543210',
-      icon: '💬',
-      source: 'Slack',
-    },
-  ];
+  import { Toaster } from '$lib/components/ui/sonner';
+  import { config } from '$lib/config';
 
   // Types
   interface SearchResult {
@@ -82,6 +25,46 @@
     source: string;
   }
 
+  interface ApiSearchResult {
+    id: string;
+    userId: string;
+    userIntegrationId: string;
+    integrationDomain: string;
+    content: Record<string, any>;
+    contentSize: number | null;
+    externalId: string | null;
+    externalTimestamp: string | null;
+    searchableText: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  interface ApiSearchResponse {
+    requestId: string;
+    timestamp: string;
+    operation: string;
+    query: {
+      q: string;
+      skip: number;
+      limit: number;
+    };
+    pagination: {
+      total: number;
+    };
+    results: ApiSearchResult[];
+  }
+
+  // Constants
+  const RESULTS_PER_PAGE = 10;
+
+  // Integration icon and name mapping
+  const INTEGRATION_INFO: Record<string, { icon: string; name: string }> = {
+    gmail: { icon: '📧', name: 'Gmail' },
+    slack: { icon: '💬', name: 'Slack' },
+    'google-drive': { icon: '📄', name: 'Google Drive' },
+    'hello-world': { icon: '👋', name: 'Hello World' },
+  };
+
   // State
   let searchQuery = $state('');
   let searchInput = $state('');
@@ -91,7 +74,45 @@
 
   // Pagination state
   let currentPage = $state(1);
-  let totalPages = 1; // TODO: get this from the API later
+  let totalPages = $state(1);
+  let totalResults = $state(0);
+
+  // Helper functions
+
+  /**
+   * Map API search result to display format
+   */
+  function mapApiResultToDisplay(apiResult: ApiSearchResult): SearchResult {
+    const integration =
+      INTEGRATION_INFO[apiResult.integrationDomain] ||
+      INTEGRATION_INFO['hello-world'];
+
+    // Extract title and body from content based on integration type
+    let title = 'Untitled';
+    let body = apiResult.searchableText || 'No content available';
+    let url = '#';
+
+    if (apiResult.integrationDomain === 'gmail' && apiResult.content) {
+      title = apiResult.content.subject || 'No Subject';
+      body = apiResult.searchableText || apiResult.content.body || '';
+      url = `gmail.com/mail/u/0/#inbox/${apiResult.externalId}`;
+    } else if (
+      apiResult.integrationDomain === 'hello-world' &&
+      apiResult.content
+    ) {
+      title = apiResult.content.message || 'Hello World';
+      body = apiResult.searchableText || apiResult.content.message || '';
+    }
+
+    return {
+      id: apiResult.id,
+      title: title.substring(0, 200), // Limit title length
+      body: body.substring(0, 300), // Limit body length
+      url,
+      icon: integration.icon,
+      source: integration.name,
+    };
+  }
 
   // handlers
 
@@ -153,26 +174,52 @@
     isLoading = true;
 
     try {
-      // Simulate API delay
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      // Calculate skip for pagination
+      const skip = (currentPage - 1) * RESULTS_PER_PAGE;
 
-      // TODO: Replace with actual API call
-      // const response = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&page=${currentPage}`);
-      // const data = await response.json();
-      // searchResults = data.results;
-      // totalPages = data.totalPages;
+      // Build API URL with query parameters
+      const apiUrl = new URL(`${config.BACKEND_URL}/v1/search`);
+      apiUrl.searchParams.set('q', searchQuery);
+      apiUrl.searchParams.set('skip', skip.toString());
+      apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
 
-      // Filter fake results (temporary until API is connected)
-      const lowerQuery = searchQuery.toLowerCase();
-      searchResults = allFakeResults.filter(
-        (result) =>
-          result.title.toLowerCase().includes(lowerQuery) ||
-          result.body.toLowerCase().includes(lowerQuery) ||
-          result.source.toLowerCase().includes(lowerQuery),
-      );
+      // Call the API
+      const response = await fetch(apiUrl.toString(), {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        if (response.status === 403) {
+          toast.error('You must be logged in to search');
+          window.location.href = '/#/login';
+          return;
+        }
+        throw new Error(`Search failed: ${response.statusText}`);
+      }
+
+      const data: ApiSearchResponse = await response.json();
+
+      // Map API results to display format
+      searchResults = data.results.map(mapApiResultToDisplay);
+
+      // Update pagination state
+      totalResults = data.pagination.total;
+      totalPages = Math.ceil(totalResults / RESULTS_PER_PAGE);
 
       // Scroll to top of results
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (error) {
+      console.error('Search error:', error);
+      toast.error(
+        error instanceof Error ? error.message : 'Failed to perform search',
+      );
+      searchResults = [];
+      totalResults = 0;
+      totalPages = 1;
     } finally {
       isLoading = false;
     }
@@ -204,6 +251,8 @@
     }
   });
 </script>
+
+<Toaster />
 
 <div class="bg-background min-h-screen">
   <div class="p-4">
