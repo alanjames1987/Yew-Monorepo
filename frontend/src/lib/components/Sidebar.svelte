@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { Home, Search, User, Palette, Layers, Puzzle } from 'lucide-svelte';
+  import {
+    Home,
+    Search,
+    User,
+    Palette,
+    Layers,
+    Puzzle,
+    Settings,
+    KeyRound,
+  } from 'lucide-svelte';
   import {
     Sidebar,
     SidebarContent,
@@ -13,11 +22,11 @@
 
   // Navigation links
   const navLinks = [
-    { href: '/#/', label: 'Home', icon: Home },
     { href: '/#/search', label: 'Search', icon: Search },
     { href: '/#/integration', label: 'Integrations', icon: Puzzle },
-    { href: '/#/user-integration', label: 'User Integrations', icon: Puzzle },
+    { href: '/#/user-integration', label: 'User Integrations', icon: Settings },
     { href: '/#/user', label: 'User', icon: User },
+    { href: '/#/user-session', label: 'User Sessions', icon: KeyRound },
   ];
 
   // Theme toggle
