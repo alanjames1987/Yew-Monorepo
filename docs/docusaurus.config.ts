@@ -127,7 +127,7 @@ const config: Config = {
         //   ],
         // },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} Yew Search, Inc. Built with Docusaurus.`,
+      copyright: `Copyright © ${new Date().getFullYear()} Yew Search, Inc.`
     },
     prism: {
       theme: prismThemes.github,

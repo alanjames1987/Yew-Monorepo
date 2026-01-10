@@ -29,14 +29,18 @@
   --ifm-link-color: var(--ifm-color-primary);
 
   /* --- Borders --- */
-  --ifm-color-emphasis-300: hsl(240 5.9% 90%);
+  --ifm-color-emphasis-300: hsl(240 5.9% 90%); /* Light mode border color */
   --ifm-hr-border-color: var(--ifm-color-emphasis-300);
 
   /* --- Components --- */
   --ifm-card-background-color: hsl(0 0% 100%);
-  --ifm-navbar-background-color: hsl(240 4.8% 95.9%);
-  --ifm-footer-background-color: hsl(240 4.8% 95.9%);
-  --ifm-footer-color: hsl(240 3.8% 46.1%);
+  --ifm-navbar-background-color: hsl(240 4.8% 95.9%); /* Frontend --secondary */
+  --ifm-navbar-link-color: var(--ifm-font-color-base);
+  --ifm-navbar-link-hover-color: var(--ifm-color-primary);
+  --ifm-footer-background-color: hsl(240 4.8% 95.9%); /* Frontend --secondary */
+  --ifm-footer-color: hsl(240 3.8% 46.1%); /* Frontend --muted-foreground */
+  --ifm-footer-link-color: var(--ifm-font-color-base);
+  --ifm-footer-title-color: var(--ifm-font-color-base);
   --ifm-code-background: hsl(240 4.8% 95.9%);
 
   /* --- Misc --- */
@@ -61,14 +65,18 @@
   --ifm-link-color: var(--ifm-color-primary);
 
   /* --- Borders (Dark) --- */
-  --ifm-color-emphasis-300: hsl(240 3.7% 15.9%);
+  --ifm-color-emphasis-300: hsl(240 3.7% 15.9%); /* Dark mode border color */
   --ifm-hr-border-color: var(--ifm-color-emphasis-300);
 
   /* --- Components (Dark) --- */
   --ifm-card-background-color: hsl(24 9.8% 10%);
-  --ifm-navbar-background-color: hsl(240 3.7% 15.9%);
-  --ifm-footer-background-color: hsl(240 3.7% 15.9%);
-  --ifm-footer-color: hsl(240 5% 64.9%);
+  --ifm-navbar-background-color: hsl(24 9.8% 10%); /* Frontend --card / --sidebar */
+  --ifm-navbar-link-color: var(--ifm-font-color-base);
+  --ifm-navbar-link-hover-color: var(--ifm-color-primary);
+  --ifm-footer-background-color: hsl(24 9.8% 10%); /* Frontend --card / --sidebar */
+  --ifm-footer-color: hsl(240 5% 64.9%); /* Frontend --muted-foreground */
+  --ifm-footer-link-color: var(--ifm-font-color-base);
+  --ifm-footer-title-color: var(--ifm-font-color-base);
   --ifm-code-background: hsl(240 3.7% 15.9%);
 
   /* --- Misc (Dark) --- */
