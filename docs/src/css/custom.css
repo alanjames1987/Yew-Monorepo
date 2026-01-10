@@ -4,27 +4,73 @@
  * work well for content-centric websites.
  */
 
-/* You can override the default Infima variables here. */
+/* 
+ * ============================================================================
+ * THEME OVERRIDE
+ * ============================================================================
+ * This file overrides the default Docusaurus (Infima) theme to match the 
+ * main frontend application's theme defined in `frontend/src/app.css`.
+ * ============================================================================
+ */
+
 :root {
-  --ifm-color-primary: #2e8555;
-  --ifm-color-primary-dark: #29784c;
-  --ifm-color-primary-darker: #277148;
-  --ifm-color-primary-darkest: #205d3b;
-  --ifm-color-primary-light: #33925d;
-  --ifm-color-primary-lighter: #359962;
-  --ifm-color-primary-lightest: #3cad6e;
+  /* --- Primary Color Palette --- */
+  --ifm-color-primary: hsl(142.1 76.2% 36.3%);
+  --ifm-color-primary-dark: hsl(142.1, 76.2%, 32.3%);
+  --ifm-color-primary-darker: hsl(142.1, 76.2%, 28.3%);
+  --ifm-color-primary-darkest: hsl(142.1, 76.2%, 24.3%);
+  --ifm-color-primary-light: hsl(142.1, 76.2%, 40.3%);
+  --ifm-color-primary-lighter: hsl(142.1, 76.2%, 44.3%);
+  --ifm-color-primary-lightest: hsl(142.1, 76.2%, 48.3%);
+
+  /* --- Base Theme --- */
+  --ifm-background-color: hsl(0 0% 100%);
+  --ifm-font-color-base: hsl(240 10% 3.9%);
+  --ifm-link-color: var(--ifm-color-primary);
+
+  /* --- Borders --- */
+  --ifm-color-emphasis-300: hsl(240 5.9% 90%);
+  --ifm-hr-border-color: var(--ifm-color-emphasis-300);
+
+  /* --- Components --- */
+  --ifm-card-background-color: hsl(0 0% 100%);
+  --ifm-navbar-background-color: hsl(240 4.8% 95.9%);
+  --ifm-footer-background-color: hsl(240 4.8% 95.9%);
+  --ifm-footer-color: hsl(240 3.8% 46.1%);
+  --ifm-code-background: hsl(240 4.8% 95.9%);
+
+  /* --- Misc --- */
   --ifm-code-font-size: 95%;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
 }
 
 /* For readability concerns, you should choose a lighter palette in dark mode. */
 [data-theme='dark'] {
-  --ifm-color-primary: #25c2a0;
-  --ifm-color-primary-dark: #21af90;
-  --ifm-color-primary-darker: #1fa588;
-  --ifm-color-primary-darkest: #1a8870;
-  --ifm-color-primary-light: #29d5b0;
-  --ifm-color-primary-lighter: #32d8b4;
-  --ifm-color-primary-lightest: #4fddbf;
+  /* --- Primary Color Palette (Dark) --- */
+  --ifm-color-primary: hsl(142.1 70.6% 45.3%);
+  --ifm-color-primary-dark: hsl(142.1, 70.6%, 41.3%);
+  --ifm-color-primary-darker: hsl(142.1, 70.6%, 37.3%);
+  --ifm-color-primary-darkest: hsl(142.1, 70.6%, 33.3%);
+  --ifm-color-primary-light: hsl(142.1, 70.6%, 49.3%);
+  --ifm-color-primary-lighter: hsl(142.1, 70.6%, 53.3%);
+  --ifm-color-primary-lightest: hsl(142.1, 70.6%, 57.3%);
+
+  /* --- Base Theme (Dark) --- */
+  --ifm-background-color: hsl(20 14.3% 4.1%);
+  --ifm-font-color-base: hsl(0 0% 95%);
+  --ifm-link-color: var(--ifm-color-primary);
+
+  /* --- Borders (Dark) --- */
+  --ifm-color-emphasis-300: hsl(240 3.7% 15.9%);
+  --ifm-hr-border-color: var(--ifm-color-emphasis-300);
+
+  /* --- Components (Dark) --- */
+  --ifm-card-background-color: hsl(24 9.8% 10%);
+  --ifm-navbar-background-color: hsl(240 3.7% 15.9%);
+  --ifm-footer-background-color: hsl(240 3.7% 15.9%);
+  --ifm-footer-color: hsl(240 5% 64.9%);
+  --ifm-code-background: hsl(240 3.7% 15.9%);
+
+  /* --- Misc (Dark) --- */
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
