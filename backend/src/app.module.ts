@@ -30,6 +30,7 @@ import { UserModule } from './v1/user/user.module';
 import { UserSessionModule } from './v1/user-session/user-session.module';
 import { UserIntegrationModule } from './v1/user-integration/user-integration.module';
 import { UserIntegrationContentModule } from './v1/user-integration-content/user-integration-content.module';
+import { SearchModule } from './v1/search/search.module';
 
 import { TestingModule } from './v1/testing/testing.module';
 
@@ -90,6 +91,7 @@ import {
     UserSessionModule,
     UserIntegrationModule,
     UserIntegrationContentModule,
+    SearchModule,
 
     TestingModule,
 

@@ -83,6 +83,7 @@ export class PollingService {
             content: (output as any).content || {},
             externalId: externalId || null,
             externalTimestamp: (output as any).timestamp || null,
+            searchableText: (output as any).searchableText || '',
           });
           savedCount++;
         }

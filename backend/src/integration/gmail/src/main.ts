@@ -56,17 +56,20 @@ export class GmailTaskOutput extends BaseTaskOutput {
   id: string;
   content: GmailTaskOutputContent;
   timestamp: Date | null;
+  searchableText: string;
 
   constructor(config: {
     code: number;
     id: string;
     content: GmailTaskOutputContent;
     timestamp: Date | null;
+    searchableText: string;
   }) {
     super(config);
     this.id = config.id;
     this.content = config.content;
     this.timestamp = config.timestamp;
+    this.searchableText = config.searchableText;
   }
 }
 
@@ -440,22 +443,25 @@ export class GmailIntegration extends BaseIntegration {
         ? new Date(parseInt(response.data.internalDate))
         : null;
 
+      const content = {
+        subject: subject || '(No Subject)',
+        from,
+        to,
+        cc,
+        body: body || '',
+        threadId,
+        labelIds,
+        hasAttachments: attachments.length > 0,
+        attachmentCount: attachments.length,
+      };
+
       output.push(
         new GmailTaskOutput({
           code: 200,
           id: emailId!,
           timestamp: internalDate,
-          content: {
-            subject: subject || '(No Subject)',
-            from,
-            to,
-            cc,
-            body: body || '',
-            threadId,
-            labelIds,
-            hasAttachments: attachments.length > 0,
-            attachmentCount: attachments.length,
-          },
+          content,
+          searchableText: this.toSearchableText(content),
         }),
       );
     } catch (error) {
@@ -469,22 +475,25 @@ export class GmailIntegration extends BaseIntegration {
       }
 
       console.error(`Error downloading email ${emailId}:`, error);
+      const errorContent = {
+        subject: 'Error',
+        from: '',
+        to: '',
+        cc: '',
+        body: 'Failed to download email',
+        threadId: '',
+        labelIds: [],
+        hasAttachments: false,
+        attachmentCount: 0,
+      };
+
       output.push(
         new GmailTaskOutput({
           code: 500,
           id: emailId!,
           timestamp: null,
-          content: {
-            subject: 'Error',
-            from: '',
-            to: '',
-            cc: '',
-            body: 'Failed to download email',
-            threadId: '',
-            labelIds: [],
-            hasAttachments: false,
-            attachmentCount: 0,
-          },
+          content: errorContent,
+          searchableText: this.toSearchableText(errorContent),
         }),
       );
     }
@@ -621,6 +630,23 @@ export class GmailIntegration extends BaseIntegration {
     if (this.oAuth2Client) {
       this.oAuth2Client.setCredentials({});
     }
+  }
+
+  /**
+   * Transform Gmail content into searchable text
+   * Concatenates subject, from, to, cc, and body for full-text search
+   */
+  public toSearchableText(content: GmailTaskOutputContent): string {
+    return [
+      content.subject || '',
+      content.from || '',
+      content.to || '',
+      content.cc || '',
+      content.body || '',
+    ]
+      .join(' ')
+      .trim()
+      .substring(0, 50000);
   }
 }
 

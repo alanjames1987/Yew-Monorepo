@@ -44,17 +44,20 @@ export class HelloWorldTaskOutput extends BaseTaskOutput {
   id: string;
   content: HelloWorldTaskOutputContent;
   timestamp: Date | null;
+  searchableText: string;
 
   constructor(config: {
     code: number;
     id: string;
     content: HelloWorldTaskOutputContent;
     timestamp: Date | null;
+    searchableText: string;
   }) {
     super(config);
     this.id = config.id;
     this.content = config.content;
     this.timestamp = config.timestamp;
+    this.searchableText = config.searchableText;
   }
 }
 
@@ -97,15 +100,18 @@ export class HelloWorldIntegration extends BaseIntegration {
       // Delegate to helloworld task
       const message = helloWorld();
 
+      const greetingContent = {
+        message,
+        type: 'greeting',
+      };
+
       output.push(
         new HelloWorldTaskOutput({
           code: 200,
           id: `hello-${Date.now()}`,
           timestamp: new Date(),
-          content: {
-            message,
-            type: 'greeting',
-          },
+          content: greetingContent,
+          searchableText: this.toSearchableText(greetingContent),
         }),
       );
 
@@ -116,16 +122,18 @@ export class HelloWorldIntegration extends BaseIntegration {
       );
     } else if (task.type === 'helloworld') {
       const message = helloWorld();
+      const greetingContent = {
+        message,
+        type: 'greeting',
+      };
 
       output.push(
         new HelloWorldTaskOutput({
           code: 200,
           id: `hello-${Date.now()}`,
           timestamp: new Date(),
-          content: {
-            message,
-            type: 'greeting',
-          },
+          content: greetingContent,
+          searchableText: this.toSearchableText(greetingContent),
         }),
       );
 
@@ -135,15 +143,18 @@ export class HelloWorldIntegration extends BaseIntegration {
         }),
       );
     } else if (task.type === 'goodbye') {
+      const farewellContent = {
+        message: task.payload.sentence,
+        type: 'farewell',
+      };
+
       output.push(
         new HelloWorldTaskOutput({
           code: 200,
           id: `goodbye-${Date.now()}`,
           timestamp: new Date(),
-          content: {
-            message: task.payload.sentence,
-            type: 'farewell',
-          },
+          content: farewellContent,
+          searchableText: this.toSearchableText(farewellContent),
         }),
       );
     }
@@ -152,6 +163,14 @@ export class HelloWorldIntegration extends BaseIntegration {
       output,
       tasks,
     });
+  }
+
+  /**
+   * Transform HelloWorld content into searchable text
+   * Returns the message field for full-text search
+   */
+  public toSearchableText(content: HelloWorldTaskOutputContent): string {
+    return content.message || '';
   }
 }
 

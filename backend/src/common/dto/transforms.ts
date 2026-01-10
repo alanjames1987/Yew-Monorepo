@@ -144,7 +144,7 @@ export const transformValueToDate = (value: any): Date => {
     const date = new Date(parseInt(value));
 
     // check if the date is valid
-    if (isNaN(date.getTime())) {
+    if (!isNaN(date.getTime())) {
       return date;
     }
   }

@@ -26,6 +26,7 @@ export interface UserIntegrationContent {
   contentSize: number | null;
   externalId: string | null;
   externalTimestamp: Date | null;
+  searchableText: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,6 +57,7 @@ export interface UserIntegrationContentCreateOneInput {
   content: Record<string, any>;
   externalId: string | null;
   externalTimestamp: Date | null;
+  searchableText: string | null;
 }
 
 // Outputs
@@ -93,6 +95,7 @@ export class UserIntegrationContentService {
       contentSize: entity.contentSize,
       externalId: entity.externalId,
       externalTimestamp: entity.externalTimestamp,
+      searchableText: entity.searchableText,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -323,6 +326,7 @@ export class UserIntegrationContentService {
         contentSize,
         externalId: values.externalId,
         externalTimestamp: values.externalTimestamp,
+        searchableText: values.searchableText,
       });
 
       const savedEntity = await this.contentRepository.save(entity);

@@ -32,12 +32,17 @@ export class BaseTaskOutput {
   // When the content was created in the external system
   timestamp?: Date | null;
 
+  // Searchable text generated from content for full-text search (REQUIRED)
+  // Integrations must generate this when creating outputs
+  searchableText: string;
+
   constructor(config?: Partial<BaseTaskOutput>) {
     // Setting code to 0 by default to ensure explicit success/failure indication
     this.code = config?.code || 0;
     this.id = config?.id;
     this.content = config?.content;
     this.timestamp = config?.timestamp;
+    this.searchableText = config?.searchableText || '';
   }
 }
 
@@ -92,6 +97,14 @@ export abstract class BaseIntegration {
    * This can return raw payloads, pages, or queued items.
    */
   abstract runTask(task: BaseTask): Promise<BaseTaskResult>;
+
+  /**
+   * Transform integration-specific content into searchable text for full-text search.
+   * This method should concatenate relevant fields from the content into a single string.
+   * @param content - The integration-specific content structure
+   * @returns Searchable text string (should be trimmed and limited to reasonable size)
+   */
+  abstract toSearchableText(content: any): string;
 
   /** Optional: clean-up logic or disconnect */
   async shutdown(): Promise<void> {

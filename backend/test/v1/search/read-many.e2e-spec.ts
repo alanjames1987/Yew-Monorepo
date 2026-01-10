@@ -1,0 +1,308 @@
+import { INestApplication } from '@nestjs/common';
+
+import { default as request } from 'supertest';
+
+import { App } from '../../util/app.module';
+
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
+describe('SearchController (e2e)', () => {
+  let options: any;
+  let app: INestApplication;
+  let cookie;
+  let user;
+
+  beforeAll(async () => {
+    options = await App.init();
+    app = options.app;
+    await App.clearDatabase();
+  });
+
+  afterAll(async () => {
+    await App.clearDatabase();
+    await App.close();
+  });
+
+  describe('GET /v1/search', () => {
+    beforeEach(async () => {
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
+    });
+
+    afterEach(async () => {
+      // clean up between tests
+      await App.clearDatabase();
+    });
+
+    it('(success) search with query string', async () => {
+      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      // Create content with searchable text
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Hello world' },
+          searchableText: 'Hello world',
+          externalId: 'hello-1',
+          externalTimestamp: new Date(),
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Goodbye world' },
+          searchableText: 'Goodbye world',
+          externalId: 'goodbye-1',
+          externalTimestamp: new Date(),
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/search')
+        .query({ q: 'Hello' })
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.requestId).toBeDefined();
+      expect(response.body.timestamp).toBeDefined();
+      expect(response.body.operation).toBe('search.readMany');
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].searchableText).toBe('Hello world');
+    });
+
+    it('(success) search with date range filters', async () => {
+      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const oldDate = new Date('2024-01-01');
+      const recentDate = new Date('2024-12-01');
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Old content' },
+          searchableText: 'Old content',
+          externalId: 'old-1',
+          externalTimestamp: oldDate,
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Recent content' },
+          searchableText: 'Recent content',
+          externalId: 'recent-1',
+          externalTimestamp: recentDate,
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/search')
+        .query({
+          q: 'content',
+          createdAtFrom: new Date('2024-11-01').getTime(),
+        })
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.operation).toBe('search.readMany');
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].searchableText).toBe('Recent content');
+    });
+
+    it('(success) search with inUserIntegrationIds filter', async () => {
+      const userIntegration1 = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world-1',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const userIntegration2 = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world-2',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration1.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Integration 1 content' },
+          searchableText: 'Integration 1 content',
+          externalId: 'int1-1',
+          externalTimestamp: new Date(),
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration2.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Integration 2 content' },
+          searchableText: 'Integration 2 content',
+          externalId: 'int2-1',
+          externalTimestamp: new Date(),
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get(
+          `/v1/search?q=Integration&inUserIntegrationIds[]=${userIntegration1.id}`,
+        )
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.operation).toBe('search.readMany');
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].searchableText).toBe(
+        'Integration 1 content',
+      );
+    });
+
+    it('(success) search with ninUserIntegrationIds filter', async () => {
+      const userIntegration1 = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world-1',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const userIntegration2 = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world-2',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration1.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Integration 1 content' },
+          searchableText: 'Integration 1 content',
+          externalId: 'int1-1',
+          externalTimestamp: new Date(),
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration2.id,
+          integrationDomain: 'hello-world',
+          content: { message: 'Integration 2 content' },
+          searchableText: 'Integration 2 content',
+          externalId: 'int2-1',
+          externalTimestamp: new Date(),
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get(
+          `/v1/search?q=Integration&ninUserIntegrationIds[]=${userIntegration1.id}`,
+        )
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.operation).toBe('search.readMany');
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].searchableText).toBe(
+        'Integration 2 content',
+      );
+    });
+
+    it('(success) search with pagination', async () => {
+      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      // Create 5 content items
+      for (let i = 1; i <= 5; i++) {
+        await options.REPOSITORIES.userIntegrationContent.save(
+          options.REPOSITORIES.userIntegrationContent.create({
+            userId: user.id,
+            userIntegrationId: userIntegration.id,
+            integrationDomain: 'hello-world',
+            content: { message: `Content ${i}` },
+            searchableText: `Content ${i}`,
+            externalId: `content-${i}`,
+            externalTimestamp: new Date(),
+          }),
+        );
+      }
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/search')
+        .query({ q: 'Content', skip: 0, limit: 2 })
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.operation).toBe('search.readMany');
+      expect(response.body.pagination.total).toBe(5);
+      expect(response.body.results.length).toBe(2);
+    });
+
+    it('(error) throws 400 when query parameter is missing', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/search')
+        .set('Cookie', cookie)
+        .expect(400);
+    });
+
+    it('(error) throws 403 when not authenticated', async () => {
+      await request(app.getHttpServer()).get('/v1/search?q=test').expect(403);
+    });
+  });
+});
