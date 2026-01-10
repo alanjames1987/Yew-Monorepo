@@ -219,117 +219,122 @@
   <div class="text-foreground mx-auto p-6 pt-0">
     <!-- Header -->
     <header class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight md:text-4xl">User Sessions</h1>
-    <p class="text-muted-foreground mt-2">
-      Manage your active sessions across different devices and locations
-    </p>
-  </header>
+      <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+        User Sessions
+      </h1>
+      <p class="text-muted-foreground mt-2">
+        Manage your active sessions across different devices and locations
+      </p>
+    </header>
 
-  <!-- Loading State -->
-  {#if isLoading}
-    <div class="space-y-4">
-      {#each Array(3) as _}
-        <div
-          class="border-border flex items-center justify-between border-b py-4"
-        >
-          <div class="flex flex-col gap-2">
-            <Skeleton class="h-5 w-48" />
-            <Skeleton class="h-4 w-96" />
-            <Skeleton class="h-3 w-64" />
-            <Skeleton class="h-3 w-32" />
-            <Skeleton class="h-3 w-32" />
-          </div>
-          <Skeleton class="h-9 w-24" />
-        </div>
-      {/each}
-    </div>
-
-    <!-- Empty State -->
-  {:else if sessions.length === 0}
-    <div class="py-12 text-center">
-      <p class="text-muted-foreground text-lg">No active sessions found</p>
-    </div>
-
-    <!-- Session List -->
-  {:else}
-    <ul class="space-y-0">
-      {#each sessions as session (session.sessionId)}
-        <li
-          class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"
-        >
-          <!-- Left: Session info -->
-          <div class="flex flex-col gap-1">
-            <div class="flex items-center gap-2">
-              <h2 class="text-foreground text-lg font-semibold">
-                {session.ipAddress}
-              </h2>
-              {#if session.sessionId === currentSessionId}
-                <span
-                  class="bg-primary text-primary-foreground rounded px-2 py-0.5 text-xs font-medium"
-                >
-                  Current Session
-                </span>
-              {/if}
-            </div>
-            <p class="text-muted-foreground text-sm">
-              {session.userAgent}
-            </p>
-            <span class="text-muted-foreground truncate text-xs">
-              Session ID: {session.sessionId}
-            </span>
-            <span class="text-muted-foreground text-xs">
-              Created: {formatDate(session.createdAt)}
-            </span>
-            <span class="text-muted-foreground text-xs">
-              Expires: {formatDate(session.expiresAt)}
-            </span>
-          </div>
-
-          <!-- Right: Delete button -->
-          <Button
-            variant="destructive"
-            onclick={() => handleDeleteClick(session.sessionId)}
-            disabled={isDeletingId !== null}
+    <!-- Loading State -->
+    {#if isLoading}
+      <div class="space-y-4">
+        {#each Array(3) as _}
+          <div
+            class="border-border flex items-center justify-between border-b py-4"
           >
-            Delete
-          </Button>
-        </li>
-      {/each}
-    </ul>
+            <div class="flex flex-col gap-2">
+              <Skeleton class="h-5 w-48" />
+              <Skeleton class="h-4 w-96" />
+              <Skeleton class="h-3 w-64" />
+              <Skeleton class="h-3 w-32" />
+              <Skeleton class="h-3 w-32" />
+            </div>
+            <Skeleton class="h-9 w-24" />
+          </div>
+        {/each}
+      </div>
 
-    <!-- Pagination -->
-    {#if totalPages > 1}
-      <Pagination.Root
-        count={totalItems}
-        bind:page={currentPage}
-        onPageChange={(page) => handlePageChange(page)}
-      >
-        {#snippet children({ pages, currentPage })}
-          <Pagination.Content>
-            <Pagination.Item>
-              <Pagination.Previous />
-            </Pagination.Item>
-            {#each pages as page (page.key)}
-              {#if page.type === 'ellipsis'}
-                <Pagination.Item>
-                  <Pagination.Ellipsis />
-                </Pagination.Item>
-              {:else}
-                <Pagination.Item>
-                  <Pagination.Link {page} isActive={currentPage === page.value}>
-                    {page.value}
-                  </Pagination.Link>
-                </Pagination.Item>
-              {/if}
-            {/each}
-            <Pagination.Item>
-              <Pagination.Next />
-            </Pagination.Item>
-          </Pagination.Content>
-        {/snippet}
-      </Pagination.Root>
+      <!-- Empty State -->
+    {:else if sessions.length === 0}
+      <div class="py-12 text-center">
+        <p class="text-muted-foreground text-lg">No active sessions found</p>
+      </div>
+
+      <!-- Session List -->
+    {:else}
+      <ul class="space-y-0">
+        {#each sessions as session (session.sessionId)}
+          <li
+            class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"
+          >
+            <!-- Left: Session info -->
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <h2 class="text-foreground text-lg font-semibold">
+                  {session.ipAddress}
+                </h2>
+                {#if session.sessionId === currentSessionId}
+                  <span
+                    class="bg-primary text-primary-foreground rounded px-2 py-0.5 text-xs font-medium"
+                  >
+                    Current Session
+                  </span>
+                {/if}
+              </div>
+              <p class="text-muted-foreground text-sm">
+                {session.userAgent}
+              </p>
+              <span class="text-muted-foreground truncate text-xs">
+                Session ID: {session.sessionId}
+              </span>
+              <span class="text-muted-foreground text-xs">
+                Created: {formatDate(session.createdAt)}
+              </span>
+              <span class="text-muted-foreground text-xs">
+                Expires: {formatDate(session.expiresAt)}
+              </span>
+            </div>
+
+            <!-- Right: Delete button -->
+            <Button
+              variant="destructive"
+              onclick={() => handleDeleteClick(session.sessionId)}
+              disabled={isDeletingId !== null}
+            >
+              Delete
+            </Button>
+          </li>
+        {/each}
+      </ul>
+
+      <!-- Pagination -->
+      {#if totalPages > 1}
+        <Pagination.Root
+          count={totalItems}
+          bind:page={currentPage}
+          onPageChange={(page) => handlePageChange(page)}
+        >
+          {#snippet children({ pages, currentPage })}
+            <Pagination.Content>
+              <Pagination.Item>
+                <Pagination.Previous />
+              </Pagination.Item>
+              {#each pages as page (page.key)}
+                {#if page.type === 'ellipsis'}
+                  <Pagination.Item>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                {:else}
+                  <Pagination.Item>
+                    <Pagination.Link
+                      {page}
+                      isActive={currentPage === page.value}
+                    >
+                      {page.value}
+                    </Pagination.Link>
+                  </Pagination.Item>
+                {/if}
+              {/each}
+              <Pagination.Item>
+                <Pagination.Next />
+              </Pagination.Item>
+            </Pagination.Content>
+          {/snippet}
+        </Pagination.Root>
+      {/if}
     {/if}
-  {/if}
   </div>
 </div>
 

@@ -349,6 +349,19 @@
       return;
     }
 
+    // Check for OAuth success messages (success redirects here)
+    const urlParams = new URLSearchParams(window.location.search);
+    const success = urlParams.get('success');
+    const message = urlParams.get('message');
+
+    if (success === 'true' && message) {
+      toast.success('Success', {
+        description: decodeURIComponent(message),
+      });
+      // Clean URL to remove query params (keep the ID in the path)
+      window.history.replaceState({}, '', `/#/user-integration/${id}`);
+    }
+
     await fetchUserIntegration(id);
     await fetchContent(1);
   });

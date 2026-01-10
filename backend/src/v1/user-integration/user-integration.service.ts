@@ -674,7 +674,7 @@ export class UserIntegrationService {
       if (!session.oauth) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/integration/error?reason=session_expired`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('OAuth session expired. Please try again.')}#/integration`,
           error: 'OAuth session not found',
         };
       }
@@ -683,7 +683,7 @@ export class UserIntegrationService {
       if (session.oauth.state !== state) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/integration/error?reason=invalid_state`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Invalid OAuth state. Please try again.')}#/integration`,
           error: 'State validation failed',
         };
       }
@@ -692,7 +692,7 @@ export class UserIntegrationService {
       if (Date.now() > session.oauth.expiresAt) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/integration/error?reason=session_expired`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('OAuth session expired. Please try again.')}#/integration`,
           error: 'OAuth session expired',
         };
       }
@@ -701,7 +701,7 @@ export class UserIntegrationService {
       if (session.oauth.integration !== integrationDomain) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/integration/error?reason=integration_mismatch`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Integration mismatch. Please try again.')}#/integration`,
           error: 'Integration mismatch',
         };
       }
@@ -713,7 +713,7 @@ export class UserIntegrationService {
       if (!integrationData) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/integration/error?reason=integration_not_found`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Integration not found. Please contact support.')}#/integration`,
           error: `Integration "${integrationDomain}" not found`,
         };
       }
@@ -728,7 +728,7 @@ export class UserIntegrationService {
       ) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/integration/error?reason=oauth_not_supported`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('This integration does not support OAuth.')}#/integration`,
           error: `Integration "${integrationDomain}" does not support OAuth`,
         };
       }
@@ -746,7 +746,7 @@ export class UserIntegrationService {
       const credentials = IntegrationClass.validateTokens(rawTokens);
 
       // Save integration to database
-      await this.createOne({
+      const userIntegration = await this.createOne({
         userId: session.oauth.userId,
         integrationId: manifest.domain,
         integrationDomain: manifest.domain,
@@ -759,7 +759,7 @@ export class UserIntegrationService {
 
       return {
         success: true,
-        redirectUrl: `${frontendUrl}/integration/${integrationDomain}/success`,
+        redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration added successfully`)}#/user-integration/${userIntegration.id}`,
       };
     } catch (error: any) {
       console.log(error);
@@ -771,7 +771,7 @@ export class UserIntegrationService {
 
       return {
         success: false,
-        redirectUrl: `${frontendUrl}/integration/error?reason=auth_failed`,
+        redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Authorization failed. Please try again.')}#/integration`,
         error: error.message || 'Token exchange failed',
       };
     }

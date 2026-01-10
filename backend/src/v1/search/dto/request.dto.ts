@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsArray, IsUUID } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsArray,
+  IsUUID,
+  MinLength,
+  MaxLength,
+} from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
@@ -14,8 +21,12 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
     type: String,
     example: 'meeting notes',
     required: true,
+    minLength: 1,
+    maxLength: 500,
   })
   @IsString()
+  @MinLength(1)
+  @MaxLength(500)
   public q: string;
 
   @ApiPropertyOptional({
