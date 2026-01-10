@@ -557,7 +557,7 @@ POLLING_BATCH_SIZE=100              # Max integrations per cron run
 
 ## References
 
-- [Existing Integration System](./README.md)
+- [Existing Integration System](../README.md)
 - [BaseIntegration Class](./_base/main.ts)
 - [Gmail Integration Example](./gmail/src/main.ts)
 - [Bull Documentation](https://github.com/OptimalBits/bull)

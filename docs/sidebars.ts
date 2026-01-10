@@ -39,7 +39,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'CLI',
       items: [
-        'backend/cli/commands',
+        'backend/cli/writing-commands',
       ],
     },
 

@@ -346,7 +346,7 @@ See: [Writing Integrations](integration/writing-integrations.md)
 - Small teams need databases that enforce order automatically
 - TypeORM provides excellent PostgreSQL support
 
-See: [Why Postgres](backend/data-storage/why-postgres.md)
+See: [Why Postgres](what-we-picked/why-postgres)
 
 ### Why Cookie Sessions Over JWT?
 
@@ -651,8 +651,8 @@ Now that you understand the high-level architecture, dive deeper into specific a
 - [Metrics](observability/metric.md)
 
 **Coding Standards:**
-- [Coding Style](style/coding-style.md)
-- [General Style](style/style.md)
+- [Coding Style](style/README.md)
+- [General Style](style/README.md)
 
 **Project Planning:**
 - [Roadmap](roadmap/)
