@@ -95,7 +95,7 @@
     if (apiResult.integrationDomain === 'gmail' && apiResult.content) {
       title = apiResult.content.subject || 'No Subject';
       body = apiResult.searchableText || apiResult.content.body || '';
-      url = `gmail.com/mail/u/0/#inbox/${apiResult.externalId}`;
+      url = `https://mail.google.com/mail/u/0/#inbox/${apiResult.externalId}`;
     } else if (
       apiResult.integrationDomain === 'hello-world' &&
       apiResult.content
@@ -347,7 +347,8 @@
             <div class="group">
               <!-- Title (clickable) -->
               <a
-                href={`#${result.url}`}
+                href={`${result.url}`}
+                target="_blank"
                 class="text-primary visited:text-primary/70 mb-1 block cursor-pointer text-xl hover:underline"
               >
                 {result.title}
