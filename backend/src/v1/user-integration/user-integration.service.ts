@@ -60,6 +60,7 @@ export interface UserIntegrationCreateOneInput {
   config?: Record<string, any>;
   meta?: Record<string, any>;
   status?: UserIntegrationStatus;
+  pollIntervalMinutes?: number;
 }
 
 export interface UserIntegrationReadManyInput extends BaseReadManyInput {
@@ -200,6 +201,9 @@ export class UserIntegrationService {
         );
       }
 
+      const now = new Date();
+      const pollIntervalMinutes = values.pollIntervalMinutes || 15;
+
       const userIntegration = this.userIntegrationRepository.create({
         userId: values.userId,
         integrationId: values.integrationId, // TODO: do we have an integrationId?
@@ -208,6 +212,10 @@ export class UserIntegrationService {
         config: values.config || {},
         meta: values.meta || {},
         status: values.status || UserIntegrationStatus.PENDING,
+        pollIntervalMinutes,
+        syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        lastSyncAt: null,
+        nextSyncAt: now, // Initialize to now - will be picked up immediately by scheduler
       });
 
       const savedUserIntegration =
@@ -482,6 +490,16 @@ export class UserIntegrationService {
 
       if (values.pollIntervalMinutes !== undefined) {
         entity.pollIntervalMinutes = values.pollIntervalMinutes;
+
+        // Recalculate nextSyncAt when interval changes
+        if (entity.syncStatus === UserIntegrationSyncStatus.ACTIVE) {
+          const now = new Date();
+          const lastSync = entity.lastSyncAt || now;
+          const nextSyncAt = new Date(
+            lastSync.getTime() + values.pollIntervalMinutes * 60 * 1000,
+          );
+          entity.nextSyncAt = nextSyncAt;
+        }
       }
 
       const savedUserIntegration =

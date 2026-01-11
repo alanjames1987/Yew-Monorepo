@@ -8,6 +8,7 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -41,6 +42,7 @@ import {
 import {
   UserIntegrationReadManyQueryDTO,
   UserIntegrationCreateOneBodyDTO,
+  UserIntegrationUpdateOneBodyDTO,
 } from './dto/request.dto';
 
 import {
@@ -129,6 +131,40 @@ export class UserIntegrationController {
       });
 
       return new UserIntegrationReadOneResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof UserIntegrationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'User integration unique identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiBody({ type: UserIntegrationUpdateOneBodyDTO })
+  @ApiOkResponse({ type: UserIntegrationUpdateOneResponseDTO })
+  async updateOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+    @Body() body: UserIntegrationUpdateOneBodyDTO,
+  ): Promise<UserIntegrationUpdateOneResponseDTO> {
+    try {
+      const result = await this.userIntegrationService.updateOne({
+        user: req.user,
+        id,
+        config: body.config,
+        meta: body.meta,
+        pollIntervalMinutes: body.pollIntervalMinutes,
+      });
+
+      return new UserIntegrationUpdateOneResponseDTO({
         result,
       });
     } catch (error) {

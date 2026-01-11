@@ -28,6 +28,7 @@
     status: string;
     lastSyncAt: string | null;
     nextSyncAt: string | null;
+    pollIntervalMinutes: number;
     createdAt: string;
     updatedAt: string;
   }
@@ -97,6 +98,10 @@
 
   // Error state
   let error = $state<string | null>(null);
+
+  // Polling interval state
+  let pollIntervalMinutes = $state<number>(15);
+  let isSavingPollInterval = $state(false);
 
   // Helper Functions
 
@@ -339,6 +344,40 @@
     window.location.href = '/#/user-integration';
   }
 
+  async function updatePollInterval() {
+    if (!userIntegration) return;
+
+    isSavingPollInterval = true;
+    try {
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/user-integration/${userIntegration.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ pollIntervalMinutes }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to update polling interval');
+      }
+
+      const data = await response.json();
+      userIntegration = data.result;
+
+      toast.success('Poll interval updated', {
+        description: `Integration will check for new content every ${pollIntervalMinutes} minutes`,
+      });
+    } catch (err) {
+      toast.error('Failed to update interval', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    } finally {
+      isSavingPollInterval = false;
+    }
+  }
+
   // Lifecycle
   onMount(async () => {
     const id = params.id;
@@ -372,6 +411,13 @@
       const info =
         INTEGRATION_INFO[userIntegration.integrationDomain] ||
         INTEGRATION_INFO['hello-world'];
+    }
+  });
+
+  // Initialize poll interval from user integration
+  $effect(() => {
+    if (userIntegration) {
+      pollIntervalMinutes = userIntegration.pollIntervalMinutes || 15;
     }
   });
 </script>
@@ -490,6 +536,99 @@
                   { year: 'numeric', month: 'short', day: 'numeric' },
                 )}
               </p>
+            </div>
+          </div>
+        </Card>
+
+        <!-- Sync Settings Card -->
+        <Card class="mb-6 p-6">
+          <h2 class="mb-4 text-xl font-semibold">Sync Settings</h2>
+
+          <div class="space-y-4">
+            <div>
+              <label for="poll-interval" class="mb-2 block text-sm font-medium">
+                Check for new content every:
+              </label>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <input
+                  id="poll-interval"
+                  type="number"
+                  bind:value={pollIntervalMinutes}
+                  min="5"
+                  max="1440"
+                  class="w-24 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <span class="text-muted-foreground text-sm">minutes</span>
+
+                <Button
+                  onclick={updatePollInterval}
+                  disabled={isSavingPollInterval ||
+                    pollIntervalMinutes === userIntegration.pollIntervalMinutes}
+                  size="sm"
+                >
+                  {isSavingPollInterval ? 'Saving...' : 'Update'}
+                </Button>
+              </div>
+
+              <!-- Preset buttons -->
+              <div class="mt-3 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={() => (pollIntervalMinutes = 5)}
+                >
+                  Realtime (5 min)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={() => (pollIntervalMinutes = 15)}
+                >
+                  Frequent (15 min)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={() => (pollIntervalMinutes = 60)}
+                >
+                  Hourly
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={() => (pollIntervalMinutes = 1440)}
+                >
+                  Daily
+                </Button>
+              </div>
+            </div>
+
+            <Separator />
+
+            <!-- Sync status display -->
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div>
+                <p class="text-muted-foreground text-sm">Next check:</p>
+                <p class="font-medium">
+                  {userIntegration.nextSyncAt
+                    ? formatRelativeTime(userIntegration.nextSyncAt)
+                    : 'Not scheduled'}
+                  {#if userIntegration.nextSyncAt}
+                    <span class="text-muted-foreground text-sm">
+                      ({new Date(userIntegration.nextSyncAt).toLocaleTimeString()})
+                    </span>
+                  {/if}
+                </p>
+              </div>
+              {#if userIntegration.lastSyncAt}
+                <div>
+                  <p class="text-muted-foreground text-sm">Last check:</p>
+                  <p class="font-medium">
+                    {formatTimestamp(userIntegration.lastSyncAt)}
+                  </p>
+                </div>
+              {/if}
             </div>
           </div>
         </Card>
