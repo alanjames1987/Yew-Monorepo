@@ -1,4 +1,4 @@
-# NestJS Service Standards
+# Service Standards
 
 Services contain all business logic, data access, and domain operations. They're independent of HTTP (no HTTP exceptions), return domain objects (not entities), and communicate errors through custom error classes.
 
@@ -211,7 +211,7 @@ try {
 
 ## Anti-Patterns
 
-**❌ Don't throw HTTP exceptions**
+**Don't throw HTTP exceptions**
 Services should be independent of HTTP. Throw domain errors.
 ```typescript
 // Bad - HTTP exception in service
@@ -233,7 +233,7 @@ async readOne(id: string) {
 }
 ```
 
-**❌ Don't return entities**
+**Don't return entities**
 Convert to domain objects to hide ORM details.
 ```typescript
 // Bad - returns entity
@@ -248,7 +248,7 @@ async readOne(id: string): Promise<User> {
 }
 ```
 
-**❌ Don't put business logic in controllers**
+**Don't put business logic in controllers**
 Services own business logic. Controllers just orchestrate.
 ```typescript
 // Bad - logic in controller
@@ -282,7 +282,7 @@ async createUser(@Body() body: CreateUserDTO) {
 }
 ```
 
-**❌ Don't mix repository and service responsibilities**
+**Don't mix repository and service responsibilities**
 Services orchestrate, repositories handle database access.
 ```typescript
 // Bad - SQL in service
@@ -299,8 +299,8 @@ async findUsers(email: string) {
 ```
 
 **Other common mistakes:**
-- ❌ Not defining domain interfaces at top of service file
-- ❌ Not converting entities to domain objects
-- ❌ Not using private methods for entity conversion
-- ❌ Not extending `BaseReadManyInput` for list query inputs
-- ❌ Not using `applyBaseReadManyFilters()` in `readMany` methods
+- Not defining domain interfaces at top of service file
+- Not converting entities to domain objects
+- Not using private methods for entity conversion
+- Not extending `BaseReadManyInput` for list query inputs
+- Not using `applyBaseReadManyFilters()` in `readMany` methods

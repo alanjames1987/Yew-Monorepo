@@ -172,7 +172,7 @@ src/
 
 ## What NOT to Do
 
-### ❌ Don't create separate .ts files for each page
+### Don't create separate .ts files for each page
 
 **Bad:**
 ```
@@ -194,7 +194,7 @@ routes/
 └── page1.svelte  (everything in one file)
 ```
 
-### ❌ Don't create separate .css files for each page
+### Don't create separate .css files for each page
 
 **Why not:**
 - Lose Svelte's automatic scoped styling
@@ -202,7 +202,7 @@ routes/
 - Tailwind already handles most styling needs
 - Harder to see which styles apply to which markup
 
-### ❌ Don't put everything in one file forever
+### Don't put everything in one file forever
 
 **When a page grows too large (>200 lines):**
 - Extract reusable components

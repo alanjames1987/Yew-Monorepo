@@ -1,5 +1,7 @@
 # Why Cookies
 
+- By Alan James
+
 When working with authorization you usually pick between cookie based and JWT based systems.
 
 I've worked with both and had the same experience with JWT every time.

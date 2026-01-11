@@ -252,8 +252,11 @@ export class UserReadOneResponseDTO extends BaseReadOneResponseDTO {
 No third-party SaaS dependencies. Everything must run on Raspberry Pi 4+.
 
 ```
-❌ MongoDB Atlas, AWS SQS, Datadog
-✅ PostgreSQL, RabbitMQ, Self-hosted monitoring
+Bad
+MongoDB Atlas, AWS SQS, Datadog
+
+Good
+PostgreSQL, RabbitMQ, Loki, Prometheus, Tempo, Grafana
 ```
 
 ## Workflow

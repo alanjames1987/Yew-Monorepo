@@ -36,9 +36,9 @@ Observability exists to help developers debug issues and understand system behav
 
 ### What We Deliberately Don't Have
 
-- ❌ **Service-Level Tracing** - No `traceAsync` wrappers around service methods
-- ❌ **Manual Span Creation** - No span.setAttributes() or span.addEvent() in business logic
-- ❌ **Complex Instrumentation** - No custom metric collectors or profilers
+- **Service-Level Tracing** - No `traceAsync` wrappers around service methods
+- **Manual Span Creation** - No span.setAttributes() or span.addEvent() in business logic
+- **Complex Instrumentation** - No custom metric collectors or profilers
 
 ### Why This Works for V1
 

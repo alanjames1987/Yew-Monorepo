@@ -1,4 +1,4 @@
-# NestJS DTO (Data Transfer Object) Standards
+# DTO (Data Transfer Object) Standards
 
 DTOs define the shape of data sent to and received from API endpoints. They provide type safety, validation, and Swagger documentation.
 
@@ -323,7 +323,7 @@ export class UserReadOneResponseDTO extends BaseReadOneResponseDTO {
 
 ## Anti-Patterns
 
-**❌ Don't return plain objects**
+**Don't return plain objects**
 
 Controllers must return instantiated DTO classes.
 
@@ -343,7 +343,7 @@ async readMany(@Query() query: QueryDTO) {
 }
 ```
 
-**❌ Don't skip constructors**
+**Don't skip constructors**
 
 Every DTO needs a constructor that calls `Object.assign()`.
 
@@ -365,7 +365,7 @@ export class UserBodyDTO {
 }
 ```
 
-**❌ Don't forget validation decorators**
+**Don't forget validation decorators**
 
 Every field needs validation, even if just `@IsOptional()`.
 
@@ -381,7 +381,7 @@ public name?: string;
 public name?: string;
 ```
 
-**❌ Don't use @ApiProperty on optional fields**
+**Don't use @ApiProperty on optional fields**
 
 Use `@ApiPropertyOptional` for optional fields.
 
@@ -397,7 +397,7 @@ public bio?: string;
 public bio?: string;
 ```
 
-**❌ Don't forget operation names**
+**Don't forget operation names**
 
 Response DTOs need `this.operation` set in constructor.
 
@@ -416,7 +416,7 @@ constructor(value: any) {
 }
 ```
 
-**❌ Don't skip examples and descriptions**
+**Don't skip examples and descriptions**
 
 Every `@ApiProperty` needs description and example for Swagger docs.
 
@@ -435,10 +435,10 @@ public name: string;
 ```
 
 **Other common mistakes:**
-- ❌ Using `@ApiProperty()` instead of `@ApiPropertyOptional()` for optional fields
-- ❌ Forgetting `public` modifier on properties
-- ❌ Not extending base classes (`BaseReadManyQueryDTO`, `BaseReadManyResponseDTO`)
-- ❌ Using underscore for result class names (`UserResult`, not `User_Result`)
+- Using `@ApiProperty()` instead of `@ApiPropertyOptional()` for optional fields
+- Forgetting `public` modifier on properties
+- Not extending base classes (`BaseReadManyQueryDTO`, `BaseReadManyResponseDTO`)
+- Using underscore for result class names (`UserResult`, not `User_Result`)
 
 ## Service Layer Implementation
 

@@ -155,7 +155,7 @@ Always include a timestamp in event payloads.
 
 ## Anti-Patterns
 
-**❌ Don't mix HTTP and events in the same file**
+**Don't mix HTTP and events in the same file**
 Controllers for HTTP only. Handlers for events only.
 ```typescript
 // Bad - mixing concerns
@@ -173,7 +173,7 @@ export class UserController {
 // user.handler.ts - Events only
 ```
 
-**❌ Don't forget to acknowledge messages**
+**Don't forget to acknowledge messages**
 Without `ack` or `nack`, messages stay in memory and crash the app.
 ```typescript
 // Bad - no acknowledgment
@@ -197,7 +197,7 @@ async handleCreated(@Payload() data: any, @Ctx() context: RmqContext) {
 }
 ```
 
-**❌ Don't skip try-catch blocks**
+**Don't skip try-catch blocks**
 Unhandled errors will crash your handler and messages will never be acknowledged.
 ```typescript
 // Bad - no error handling
@@ -220,7 +220,7 @@ async handleCreated(@Payload() data: any, @Ctx() context: RmqContext) {
 }
 ```
 
-**❌ Don't put business logic in handlers**
+**Don't put business logic in handlers**
 Handlers should be thin - delegate to services.
 ```typescript
 // Bad - business logic in handler
@@ -237,7 +237,7 @@ async handleCreated(@Payload() data: any) {
 }
 ```
 
-**❌ Don't emit events from services**
+**Don't emit events from services**
 Services should be transport-agnostic. Emit from controllers/handlers.
 ```typescript
 // Bad - service knows about RabbitMQ
@@ -264,8 +264,8 @@ export class UserController {
 ```
 
 **Other common mistakes:**
-- ❌ Using `noAck: true` in production (messages can be lost)
-- ❌ Requeuing failed messages indefinitely (use dead letter queues)
-- ❌ Forgetting to include timestamps in events
-- ❌ Using generic event names (`created` instead of `user.created`)
-- ❌ Registering handlers in `providers` array (they go in `controllers`)
+- Using `noAck: true` in production (messages can be lost)
+- Requeuing failed messages indefinitely (use dead letter queues)
+- Forgetting to include timestamps in events
+- Using generic event names (`created` instead of `user.created`)
+- Registering handlers in `providers` array (they go in `controllers`)

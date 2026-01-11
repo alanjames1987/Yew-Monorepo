@@ -1,3 +1,7 @@
+# Companies that Inspire Us
+
+There are several companies that we look up to and hope to emulate at Yew Search. These companies are selected mostly because of their approach to being open source / source available companies and how they divide their commercial product from their community products. They allow individuals to self host their products while still maintaining a clear value to larger companies and organizations.
+
 - GitLab (Community Edition) – MIT + proprietary dual-license model
 
     - GitLab CE is open source under MIT. GitLab EE adds proprietary features under a commercial license.
@@ -5,14 +9,6 @@
     - Restriction: enterprise features, scalability features, and some integrations are not open source and require an enterprise license.
 
     - Core idea: open core model; individuals and small teams can use CE freely, but businesses needing enterprise functionality must pay.
-
-- MongoDB – Server Side Public License (SSPL)
-
-    - Source-available license derived from AGPL.
-
-    - Restriction: if you offer MongoDB as a service, you must release all source code used to operate the service under SSPL. This effectively blocks commercial SaaS competitors.
-
-    - Internal use, on-premise hosting, and self-hosted deployments are allowed without restriction.
 
 - n8n – Sustainable Use License (SUL)
 
@@ -29,6 +25,14 @@
     - Restriction: production use requires a commercial enterprise license. Certain features are entirely proprietary and ship only in the EE build.
 
     - Hybrid open-core: some features remain MIT-licensed; enterprise features remain proprietary.
+
+- MongoDB – Server Side Public License (SSPL)
+
+    - Source-available license derived from AGPL.
+
+    - Restriction: if you offer MongoDB as a service, you must release all source code used to operate the service under SSPL. This effectively blocks commercial SaaS competitors.
+
+    - Internal use, on-premise hosting, and self-hosted deployments are allowed without restriction.
 
 - Elasticsearch / Kibana (Elastic) – Elastic License 2.0 (ELv2)
 
@@ -75,3 +79,19 @@
     - Source-available unified OAuth + API integration manager.
 
     - Restriction: may not offer Nango or derivatives as a hosted SaaS competing with the vendor.
+
+---
+
+## Honorable Mention
+
+Home Assistant is a huge inspiration to us but is not a  company we plan to emulate. It is a true open-source product and not fair-code like Yew Search is. However, without Home Assistant and Nabu Casa we would not have the daringness to have started Yew Search.
+
+- Home Assistant – Apache License 2.0 (core) + proprietary cloud services
+
+    - Home Assistant Core is fully open source under Apache 2.0.
+
+    - Restriction: none at the software license level; commercial use, modification, and redistribution are permitted.
+
+    - Cloud offering (Home Assistant Cloud / Nabu Casa) is proprietary and paid, but optional.
+
+    - Core idea: fully open-source self-hosted platform, monetized via an optional proprietary SaaS service rather than license restrictions.

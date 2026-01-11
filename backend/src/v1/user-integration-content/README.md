@@ -72,19 +72,13 @@ When advanced search is needed:
 | **user_id**                 | UUID            | ✅ FK   | ✅       | References the user who owns this content                                            |
 | **user_integration_id**     | UUID            | ✅ FK   | ✅       | References the user-integration that retrieved this content                          |
 | **integration_domain**      | varchar         | ✅      | ✅       | Integration source (e.g. `gmail`, `ftp`, `slack`)                                    |
-| **content_type**            | varchar         | ✅      | ✅       | Type of content (e.g. `email`, `file`, `message`)                                    |
 | **content**                 | JSONB           | ❌      | ✅       | The actual content data - flexible structure per integration                         |
-| **content_metadata**        | JSONB           | ❌      | ✅       | Additional metadata about the content                                                |
-| **content_size**            | bigint          | ❌      | ✅       | Size in bytes - used to track if external storage is needed                          |
-| **content_storage_key**     | varchar         | ❌      | ⚠️ Future | S3 reference for large content (null in V1)                                         |
-| **is_external_content**     | boolean         | ❌      | ⚠️ Future | True if content is in S3 (always false in V1)                                       |
-| **content_checksum**        | varchar         | ❌      | ⚠️ Future | SHA-256 checksum for external content verification (null in V1)                     |
+| **content_size**            | int             | ❌      | ✅       | Size in bytes - used to track if external storage is needed                          |
 | **external_id**             | varchar         | ✅      | ✅       | Original ID from external system (Gmail message ID, FTP path, etc.)                  |
 | **external_timestamp**      | timestamp       | ✅      | ✅       | When content was created in the external system                                      |
-| **retrieved_at**            | timestamp       | ✅      | ✅       | When we retrieved this content                                                       |
-| **status**                  | enum            | ✅      | ✅       | Processing state: `pending`, `processed`, `archived`, `error`                        |
-| **created_at**              | timestamp       | ✅      | ✅       | When this record was created                                                         |
-| **updated_at**              | timestamp       | ✅      | ✅       | When this record was last updated                                                    |
+| **searchable_text**         | text            | ❌      | ✅       | Searchable text generated from content for full-text search                          |
+| **created_at**              | timestamp       | ❌      | ✅       | When this record was created                                                         |
+| **updated_at**              | timestamp       | ❌      | ✅       | When this record was last updated                                                    |
 | **deleted_at**              | timestamp       | ❌      | ✅       | Soft delete timestamp                                                                |
 
 ## Example Records
@@ -97,7 +91,6 @@ When advanced search is needed:
   "userId": "user_123",
   "userIntegrationId": "ui_456",
   "integrationDomain": "gmail",
-  "contentType": "email",
   "content": {
     "from": "sender@example.com",
     "to": "user@example.com",
@@ -105,109 +98,13 @@ When advanced search is needed:
     "bodyText": "Here is the latest update on the project...",
     "bodyHtml": "<html><body>Here is the latest update...</body></html>"
   },
-  "contentMetadata": {
-    "messageId": "<msg123@gmail.com>",
-    "threadId": "thread_456",
-    "labels": ["INBOX", "IMPORTANT"],
-    "hasAttachments": false
-  },
   "contentSize": 2543,
-  "contentStorageKey": null,
-  "isExternalContent": false,
-  "contentChecksum": null,
   "externalId": "18a4b5c6d7e8f9",
   "externalTimestamp": "2025-10-10T09:30:00Z",
-  "retrievedAt": "2025-10-10T10:00:00Z",
-  "status": "processed",
+  "searchableText": "Project Update sender@example.com user@example.com Here is the latest update on the project...",
   "createdAt": "2025-10-10T10:00:05Z",
-  "updatedAt": "2025-10-10T10:00:15Z"
-}
-```
-
-### Gmail Email with Attachments (Reference to External Files)
-
-```json
-{
-  "id": "content_790",
-  "userId": "user_123",
-  "userIntegrationId": "ui_456",
-  "integrationDomain": "gmail",
-  "contentType": "email",
-  "content": {
-    "from": "sender@example.com",
-    "to": "user@example.com",
-    "subject": "Q4 Report",
-    "bodyText": "Please review the attached report."
-  },
-  "contentMetadata": {
-    "messageId": "<msg124@gmail.com>",
-    "threadId": "thread_457",
-    "labels": ["INBOX"],
-    "hasAttachments": true,
-    "attachments": [
-      {
-        "filename": "q4_report.pdf",
-        "storageUrl": "s3://yew-attachments/user_123/q4_report.pdf",
-        "size": 5242880,
-        "mimeType": "application/pdf"
-      }
-    ]
-  },
-  "contentSize": 1832,
-  "contentStorageKey": null,
-  "isExternalContent": false,
-  "externalId": "18a4b5c6d7e8fa",
-  "externalTimestamp": "2025-10-10T11:00:00Z",
-  "retrievedAt": "2025-10-10T11:05:00Z",
-  "status": "processed"
-}
-```
-
-**Note:** Email body is inline, but large attachment is stored in S3 (referenced in metadata). This keeps the database row small.
-
-### FTP CSV File (Large - Would Use External Storage in Future)
-
-```json
-{
-  "id": "content_791",
-  "userId": "user_123",
-  "userIntegrationId": "ui_457",
-  "integrationDomain": "ftp",
-  "contentType": "file",
-  "content": {
-    "filename": "invoices_2025_10.csv",
-    "filepath": "/uploads/invoices/invoices_2025_10.csv",
-    "mimeType": "text/csv",
-    "rows": 15234,
-    "columns": ["invoice_id", "customer", "amount", "date"],
-    "preview": "invoice_id,customer,amount,date\n12345,Acme Corp,1500.00,2025-10-01\n..."
-  },
-  "contentMetadata": {
-    "size": 2453892,
-    "lastModified": "2025-10-09T23:45:00Z",
-    "permissions": "rw-r--r--",
-    "encoding": "utf-8",
-    "checksum": "sha256:abc123..."
-  },
-  "contentSize": 2453892,
-  "contentStorageKey": null,
-  "isExternalContent": false,
-  "externalId": "/uploads/invoices/invoices_2025_10.csv",
-  "externalTimestamp": "2025-10-09T23:45:00Z",
-  "retrievedAt": "2025-10-10T01:00:00Z",
-  "status": "processed"
-}
-```
-
-**V1:** This 2.4MB file is stored inline (in JSONB). Warning logged for monitoring.
-
-**Future:** When we implement external storage, files > 100KB would be stored in S3:
-```json
-{
-  "content": null,
-  "contentStorageKey": "s3://yew-content/user_123/content_791.csv",
-  "isExternalContent": true,
-  "contentChecksum": "sha256:abc123..."
+  "updatedAt": "2025-10-10T10:00:15Z",
+  "deletedAt": null
 }
 ```
 
@@ -219,7 +116,6 @@ When advanced search is needed:
   "userId": "user_123",
   "userIntegrationId": "ui_458",
   "integrationDomain": "slack",
-  "contentType": "message",
   "content": {
     "channelId": "C123456",
     "channelName": "engineering",
@@ -233,22 +129,90 @@ When advanced search is needed:
     ],
     "threadTs": null
   },
-  "contentMetadata": {
-    "messageType": "message",
-    "isThread": false,
-    "replyCount": 0
-  },
   "contentSize": 487,
-  "contentStorageKey": null,
-  "isExternalContent": false,
   "externalId": "1234567890.123456",
   "externalTimestamp": "2025-10-10T14:30:00Z",
-  "retrievedAt": "2025-10-10T14:30:05Z",
-  "status": "processed"
+  "searchableText": "engineering John Doe Hey team, the deployment is complete!",
+  "createdAt": "2025-10-10T14:30:05Z",
+  "updatedAt": "2025-10-10T14:30:05Z",
+  "deletedAt": null
 }
 ```
 
 **Note:** Slack messages are almost always < 10KB, perfect for inline storage.
+
+## Searchable Text Generation
+
+The `searchable_text` field enables full-text search across all content. Each integration defines how to convert its content structure into searchable text via the `toSearchableText()` method.
+
+### How It Works
+
+1. **During Content Ingestion:** When content is retrieved from an integration, the integration's `toSearchableText()` method is called
+2. **Text Extraction:** The method extracts relevant text fields from the content structure
+3. **Storage:** The generated text is stored in the `searchable_text` column
+4. **Search:** The search service queries this field using PostgreSQL's full-text search
+
+### Integration Examples
+
+**Gmail Integration:**
+```typescript
+toSearchableText(content): string {
+  return [
+    content.subject,
+    content.from,
+    content.to,
+    content.bodyText,
+  ].filter(Boolean).join(' ');
+}
+```
+
+Result: `"Project Update sender@example.com user@example.com Here is the latest update on the project..."`
+
+**Slack Integration:**
+```typescript
+toSearchableText(content): string {
+  return [
+    content.channelName,
+    content.senderName,
+    content.message,
+  ].filter(Boolean).join(' ');
+}
+```
+
+Result: `"engineering John Doe Hey team, the deployment is complete!"`
+
+**FTP Integration:**
+```typescript
+toSearchableText(content): string {
+  return [
+    content.filename,
+    content.filepath,
+    content.preview?.substring(0, 1000), // First 1000 chars
+  ].filter(Boolean).join(' ');
+}
+```
+
+Result: `"invoices_2025_10.csv /uploads/invoices/invoices_2025_10.csv invoice_id,customer,amount,date..."`
+
+### Search Query
+
+The search service uses PostgreSQL's full-text search capabilities:
+
+```sql
+SELECT * FROM user_integration_content
+WHERE user_id = 'user_123'
+AND to_tsvector('english', searchable_text) @@ plainto_tsquery('english', 'project update')
+ORDER BY ts_rank(to_tsvector('english', searchable_text), plainto_tsquery('english', 'project update')) DESC
+LIMIT 10;
+```
+
+### Benefits
+
+- **Fast searches:** PostgreSQL's built-in full-text search (good for < 10M records)
+- **Relevance ranking:** Results sorted by how well they match the query
+- **Flexible:** Each integration controls what fields are searchable
+- **Simple:** No external search engine needed (V1)
+- **Future-ready:** Can migrate to Elasticsearch when needed (Phase 3)
 
 ## V1 Query Patterns
 
@@ -258,42 +222,42 @@ Fast queries using indexed fields:
 -- Get all content for a user
 SELECT * FROM user_integration_content
 WHERE user_id = 'user_123'
-ORDER BY retrieved_at DESC;
+ORDER BY external_timestamp DESC;
 
 -- Get all emails from Gmail for a user
 SELECT * FROM user_integration_content
 WHERE user_id = 'user_123'
 AND integration_domain = 'gmail'
-AND content_type = 'email'
 ORDER BY external_timestamp DESC;
 
 -- Get content from specific integration connection
 SELECT * FROM user_integration_content
 WHERE user_integration_id = 'ui_456'
-ORDER BY retrieved_at DESC;
+ORDER BY external_timestamp DESC;
 
 -- Get content from last 7 days
 SELECT * FROM user_integration_content
 WHERE user_id = 'user_123'
-AND retrieved_at > NOW() - INTERVAL '7 days';
+AND external_timestamp > NOW() - INTERVAL '7 days';
 
--- Get pending/error content that needs processing
+-- Full-text search across all content
 SELECT * FROM user_integration_content
 WHERE user_id = 'user_123'
-AND status IN ('pending', 'error')
-ORDER BY retrieved_at ASC;
+AND to_tsvector('english', searchable_text) @@ plainto_tsquery('english', 'meeting notes')
+ORDER BY ts_rank(to_tsvector('english', searchable_text), plainto_tsquery('english', 'meeting notes')) DESC,
+         external_timestamp DESC
+LIMIT 10;
 
 -- Monitor: How many large records? (guides external storage decision)
 SELECT
   integration_domain,
-  content_type,
   COUNT(*) as count,
-  AVG(content_size) as avg_size_kb,
-  MAX(content_size) as max_size_kb
+  AVG(content_size) as avg_size_bytes,
+  MAX(content_size) as max_size_bytes
 FROM user_integration_content
 WHERE content_size > 102400 -- > 100KB
-GROUP BY integration_domain, content_type
-ORDER BY max_size_kb DESC;
+GROUP BY integration_domain
+ORDER BY max_size_bytes DESC;
 ```
 
 ## Content Size Guidelines

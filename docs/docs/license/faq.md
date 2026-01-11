@@ -135,8 +135,3 @@ If you are a company:
 
 The only restrictions exist to prevent unfair commercial exploitation and to
 ensure the project remains healthy and sustainable.
-
----
-
-If you have licensing questions or want to discuss commercial use, please
-contact Yew Labs.

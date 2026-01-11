@@ -73,9 +73,9 @@ $effect(() => {
 
 ### Never Use $effect For:
 
-❌ **User interaction logic** - Use handlers instead
+**User interaction logic** - Use handlers instead
 ```typescript
-// ❌ Bad - Creates reactive loops
+// Bad - Creates reactive loops
 $effect(() => {
   if (searchInput) {
     performSearch();
@@ -243,9 +243,9 @@ onMount(() => {
 
 ## Anti-Patterns to Avoid
 
-❌ **Don't use $effect for user interactions**
+**Don't use $effect for user interactions**
 ```typescript
-// ❌ Bad
+// Bad
 $effect(() => {
   if (inputValue) doSomething();
 });
@@ -256,9 +256,9 @@ function handleInputChange() {
 }
 ```
 
-❌ **Don't put complex logic inline**
+**Don't put complex logic inline**
 ```svelte
-<!-- ❌ Bad -->
+<!-- Bad -->
 <Button onclick={() => {
   if (!validate()) return;
   isSubmitting = true;
@@ -269,9 +269,9 @@ function handleInputChange() {
 <Button onclick={handleSave}>Save</Button>
 ```
 
-❌ **Don't forget preventDefault on forms**
+**Don't forget preventDefault on forms**
 ```typescript
-// ❌ Bad
+// Bad
 function handleSubmit() {
   saveData();
 }

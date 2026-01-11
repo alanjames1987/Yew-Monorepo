@@ -123,7 +123,7 @@ this.metricsService.incrementCounter('api_requests_total', {
 
 ## Anti-Patterns
 
-**❌ Don't use high cardinality labels**
+**Don't use high cardinality labels**
 Labels create new time series. Avoid user IDs, timestamps, or unbounded values.
 
 ```typescript
@@ -140,7 +140,7 @@ this.metricsService.incrementCounter('requests_total', {
 });
 ```
 
-**❌ Don't forget to track errors**
+**Don't forget to track errors**
 Count both successes and failures.
 
 ```typescript
@@ -157,7 +157,7 @@ try {
 }
 ```
 
-**❌ Don't record durations in milliseconds**
+**Don't record durations in milliseconds**
 Use seconds for duration metrics.
 
 ```typescript
@@ -169,7 +169,7 @@ const duration = (Date.now() - start) / 1000;
 this.metricsService.recordHistogram('duration_seconds', duration);
 ```
 
-**❌ Don't use counters for values that decrease**
+**Don't use counters for values that decrease**
 Use gauges for values that go up and down.
 
 ```typescript
@@ -181,7 +181,7 @@ this.metricsService.setGauge('active_connections', count);
 ```
 
 **Other mistakes:**
-- ❌ Not tracking operation duration
-- ❌ Missing error metrics
-- ❌ Inconsistent naming conventions
-- ❌ Not exposing /metrics endpoint
+- Not tracking operation duration
+- Missing error metrics
+- Inconsistent naming conventions
+- Not exposing /metrics endpoint

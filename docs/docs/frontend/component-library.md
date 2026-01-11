@@ -1,7 +1,5 @@
 # Component Library
 
-Available UI components and usage patterns in Yew Search.
-
 ## Overview
 
 We use [Shadcn/ui for Svelte](https://www.shadcn-svelte.com/) - components are copied into the project (not installed as dependencies), allowing full customization.

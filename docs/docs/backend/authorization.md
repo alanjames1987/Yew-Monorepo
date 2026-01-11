@@ -1,4 +1,4 @@
-# NestJS Authorization Standards
+# Authorization Standards
 
 Yew Search uses cookie-based session authentication for all user interactions. This document explains our authentication architecture, the rationale behind choosing cookies over JWT, and how sessions are managed throughout the application.
 

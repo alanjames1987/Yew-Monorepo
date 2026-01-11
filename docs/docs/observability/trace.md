@@ -167,7 +167,7 @@ try {
 
 ## Anti-Patterns
 
-**❌ Don't trace every method**
+**Don't trace every method**
 Only trace important business operations. HTTP and database are automatic.
 
 ```typescript
@@ -186,7 +186,7 @@ async processOrder(values: OrderInput): Promise<Order> {
 }
 ```
 
-**❌ Don't forget to pass span to callback**
+**Don't forget to pass span to callback**
 The span parameter is needed to add attributes and events.
 
 ```typescript
@@ -203,7 +203,7 @@ this.tracingService.traceAsync('operation', async (span) => {
 });
 ```
 
-**❌ Don't add high cardinality attributes**
+**Don't add high cardinality attributes**
 Avoid unbounded values like user IDs in span names or high-cardinality attributes.
 
 ```typescript
@@ -216,11 +216,11 @@ this.tracingService.traceAsync('UserService.getUser', async (span) => {
 });
 ```
 
-**❌ Don't block on tracing**
+**Don't block on tracing**
 Tracing is async and non-blocking. Don't await span operations.
 
 **Other mistakes:**
-- ❌ Forgetting to set span status on errors
-- ❌ Not adding useful attributes to spans
-- ❌ Creating spans for trivial operations
-- ❌ Not using traceAsync for error handling
+- Forgetting to set span status on errors
+- Not adding useful attributes to spans
+- Creating spans for trivial operations
+- Not using traceAsync for error handling

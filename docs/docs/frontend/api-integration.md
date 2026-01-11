@@ -13,7 +13,7 @@ import { config } from '$lib/config';
 const url = `${config.BACKEND_URL}/v1/search`;
 ```
 
-Default: `http://localhost:3000`
+Default: `http://localhost:8443`
 
 ## Authentication
 

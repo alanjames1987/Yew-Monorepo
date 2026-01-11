@@ -775,7 +775,7 @@ If history is unavailable (token expired, API doesn't support it):
 - Use high priority for history check tasks
 - Filter deleted content from user queries by default
 
-❌ **DON'T**:
+**DON'T**:
 - Hard delete content (you lose audit trail)
 - Ignore token expiration (can miss deletions)
 - Check history too infrequently (defeats the purpose)

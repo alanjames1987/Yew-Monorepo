@@ -19,27 +19,29 @@ const sidebars: SidebarsConfig = {
       items: [
         'what-we-picked/why-postgres',
         'what-we-picked/why-cookies',
+        'what-we-picked/why-hash-routing',
       ],
     },
 
     // backend
     {
       type: 'category',
-      label: 'Backend Standards',
+      label: 'Backend',
       items: [
+        'backend/getting-started',
         'backend/authorization',
+        'backend/module',
         'backend/controller',
         'backend/dto',
-        'backend/module',
         'backend/service',
         'backend/data-storage/entity',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'CLI',
-      items: [
-        'backend/cli/writing-commands',
+        {
+          type: 'category',
+          label: 'CLI',
+          items: [
+            'backend/cli/writing-commands',
+          ],
+        },
       ],
     },
 
@@ -49,7 +51,11 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Frontend',
       items: [
-        'frontend/README',
+        'frontend/getting-started',
+        'frontend/component-library',
+        'frontend/page-structure',
+        'frontend/event-handling',
+        'frontend/api-integration',
       ],
     },
 
@@ -62,8 +68,8 @@ const sidebars: SidebarsConfig = {
         'integration/writing-integrations',
         'integration/oauth',
         'integration/idempotency',
-        'integration/plan/plan-short',
-        'integration/plan/plan',
+        // 'integration/plan/plan-short',
+        // 'integration/plan/plan',
       ],
     },
 
@@ -74,6 +80,16 @@ const sidebars: SidebarsConfig = {
       label: 'Migration',
       items: [
         'migration/README',
+      ],
+    },
+
+    // deployment
+
+    {
+      type: 'category',
+      label: 'Deployment',
+      items: [
+        'deployment/README',
       ],
     },
 
@@ -112,7 +128,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'doc',
       id: 'other-companies/company-inspiration',
-      label: 'Other Company Inspiration',
+      label: 'Companies that Inspire Us',
     },
 
     // license

@@ -73,9 +73,9 @@ Without manual tracing code, you get:
 - ✅ Database query timing (via automatic database tracing)
 
 What you don't get (and probably don't need for V1):
-- ❌ Precise method-level timing breakdown within a service
-- ❌ Distributed trace visualization across multiple background jobs
-- ❌ Complex span relationships for async operations
+- Precise method-level timing breakdown within a service
+- Distributed trace visualization across multiple background jobs
+- Complex span relationships for async operations
 
 **For 95% of debugging, logs + requestId + HTTP/DB traces are sufficient.**
 
@@ -266,7 +266,7 @@ integrationLogs.integrationLoadFailed.replace({
 - Error messages and reasons
 - Status and state values
 
-**❌ DON'T use variables for:**
+**DON'T use variables for:**
 - Sensitive data (passwords, tokens, API keys)
 - Large payloads (entire objects, long arrays)
 - Data already in the context object (unless needed for immediate visibility)
@@ -364,7 +364,7 @@ export const userLogs = createLogs('userLogs', {
 
 ## Anti-Patterns
 
-**❌ Don't log the same error twice**
+**Don't log the same error twice**
 Check error type before logging in catch blocks.
 
 ```typescript
@@ -384,10 +384,10 @@ catch (error) {
 }
 ```
 
-**❌ Don't use console.log**
+**Don't use console.log**
 Always use `CustomLoggerService` methods.
 
-**❌ Don't use duplicate log messages**
+**Don't use duplicate log messages**
 Every log message should be unique across the codebase. This makes logs searchable and helps identify exactly where a log came from.
 
 All log messages must be defined in `.log.ts` files using the `createLogs` helper. Each module must have its own `.log.ts` file.
@@ -413,10 +413,10 @@ this.logger.logWithContext(userLogs.userCreationComplete, context);
 - **Better alerting**: Create alerts based on specific log codes
 - **Type-safe**: TypeScript autocomplete prevents typos
 
-**❌ Don't log sensitive data**
+**Don't log sensitive data**
 Never log passwords, tokens, credit cards, API keys.
 
-**❌ Don't pass requestId/userId manually**
+**Don't pass requestId/userId manually**
 Use `ContextService.getLoggingContext()` instead.
 
 ```typescript
@@ -437,6 +437,6 @@ const context = {
 ```
 
 **Other mistakes:**
-- ❌ Forgetting to log method start and completion
-- ❌ Not including error stack traces
-- ❌ Missing ContextService in constructor
+- Forgetting to log method start and completion
+- Not including error stack traces
+- Missing ContextService in constructor

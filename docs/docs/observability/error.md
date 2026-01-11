@@ -167,7 +167,7 @@ try {
 
 ## Anti-Patterns
 
-**❌ Don't throw HTTP exceptions from services**
+**Don't throw HTTP exceptions from services**
 Services should be HTTP-agnostic.
 
 ```typescript
@@ -190,7 +190,7 @@ async readOne(id: string) {
 }
 ```
 
-**❌ Don't use generic Error class**
+**Don't use generic Error class**
 Create specific error classes.
 
 ```typescript
@@ -201,7 +201,7 @@ throw new Error('User not found');
 throw new UserNotFoundError(userId);
 ```
 
-**❌ Don't forget to set error.name**
+**Don't forget to set error.name**
 The name property is used for logging and monitoring.
 
 ```typescript
@@ -222,7 +222,7 @@ export class UserNotFoundError extends Error {
 }
 ```
 
-**❌ Don't skip error context**
+**Don't skip error context**
 Include relevant context in constructor parameters.
 
 ```typescript
@@ -243,7 +243,7 @@ export class ValidationError extends Error {
 ```
 
 **Other mistakes:**
-- ❌ Not catching errors in controllers
-- ❌ Using string literals instead of ERROR_CODES constants
-- ❌ Forgetting `as const` on ERROR_CODES
-- ❌ Not making constructor parameters `public`
+- Not catching errors in controllers
+- Using string literals instead of ERROR_CODES constants
+- Forgetting `as const` on ERROR_CODES
+- Not making constructor parameters `public`

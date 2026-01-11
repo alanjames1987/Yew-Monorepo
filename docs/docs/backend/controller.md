@@ -1,4 +1,4 @@
-# NestJS Controller Standards
+# Controller Standards
 
 Controllers handle HTTP requests. They validate input, call services, transform errors to HTTP exceptions, and return response DTOs. Keep them thin - business logic belongs in services.
 
@@ -171,7 +171,7 @@ All endpoints need Swagger decorators for API documentation.
 
 ## Anti-Patterns
 
-**❌ Don't put business logic in controllers**
+**Don't put business logic in controllers**
 Controllers orchestrate, services contain logic.
 ```typescript
 // Bad - business logic in controller
@@ -195,7 +195,7 @@ async createUser(@Body() body: CreateUserBodyDTO) {
 }
 ```
 
-**❌ Don't return plain objects**
+**Don't return plain objects**
 Always return instantiated DTO classes.
 ```typescript
 // Bad - plain object
@@ -213,7 +213,7 @@ async readOne(@Param('id') id: string) {
 }
 ```
 
-**❌ Don't skip error handling**
+**Don't skip error handling**
 Catch custom service errors and convert to HTTP exceptions.
 ```typescript
 // Bad - no error handling
@@ -239,7 +239,7 @@ async readOne(@Param('id') id: string) {
 }
 ```
 
-**❌ Don't use @Res() for JSON responses**
+**Don't use @Res() for JSON responses**
 Only use for binary data. JSON responses should return DTOs.
 ```typescript
 // Bad - manual response
@@ -258,7 +258,7 @@ async readOne(@Param('id') id: string) {
 ```
 
 **Other common mistakes:**
-- ❌ Forgetting Swagger decorators (`@ApiOkResponse`, `@ApiParam`, etc.)
-- ❌ Not versioning controllers (`version: '1'` is required)
-- ❌ Using generic names (`@ApiTags('API')` instead of `@ApiTags('Users')`)
-- ❌ Forgetting `@ApiTags()` at class level
+- Forgetting Swagger decorators (`@ApiOkResponse`, `@ApiParam`, etc.)
+- Not versioning controllers (`version: '1'` is required)
+- Using generic names (`@ApiTags('API')` instead of `@ApiTags('Users')`)
+- Forgetting `@ApiTags()` at class level

@@ -174,7 +174,7 @@ public posts: PostEntity[];
 
 Common mistakes to avoid. These will save you hours of debugging.
 
-**❌ Don't use optional chaining for required fields**
+**Don't use optional chaining for required fields**
 Masks bugs by making required fields behave like optional ones.
 ```typescript
 // Bad - hides missing values
@@ -184,7 +184,7 @@ to: (value: string) => value?.toLowerCase() || ''
 to: (value: string) => value.toLowerCase()
 ```
 
-**❌ Don't forget soft delete filter on unique indexes**
+**Don't forget soft delete filter on unique indexes**
 Without the `where` clause, you can't reuse the same email after soft delete. Remember: raw SQL uses database column names (snake_case).
 ```typescript
 // Bad - can't reuse email after delete
@@ -195,7 +195,7 @@ Without the `where` clause, you can't reuse the same email after soft delete. Re
 @Index(['email'], { unique: true, where: '"deleted_at" IS NULL' })
 ```
 
-**❌ Don't rehash already hashed passwords**
+**Don't rehash already hashed passwords**
 Without the check, updates will hash an already-hashed password.
 ```typescript
 // Bad - hashes the hash on updates
@@ -211,7 +211,7 @@ async hashPassword() {
 }
 ```
 
-**❌ Don't expose sensitive fields**
+**Don't expose sensitive fields**
 Two layers of protection: exclude from queries AND exclude from JSON.
 ```typescript
 // Layer 1: Never load from DB
@@ -226,6 +226,6 @@ toJSON() {
 ```
 
 **Other common mistakes:**
-- ❌ Using auto-increment IDs instead of UUID
-- ❌ Using plural table names (`users` instead of `user`)
-- ❌ Forgetting `public` modifier on properties
+- Using auto-increment IDs instead of UUID
+- Using plural table names (`users` instead of `user`)
+- Forgetting `public` modifier on properties

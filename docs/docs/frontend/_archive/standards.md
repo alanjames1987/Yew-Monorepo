@@ -31,9 +31,9 @@ This document outlines all technical standards and conventions for this Svelte p
 - Backend APIs are consumed as separate services
 
 **Implications:**
-- ❌ No server-side rendering
-- ❌ No API routes in this codebase
-- ❌ No server-side data fetching
+- No server-side rendering
+- No API routes in this codebase
+- No server-side data fetching
 - ✅ Can deploy as static files
 - ✅ Works with any backend API
 - ✅ Simple Docker deployment with nginx
@@ -83,10 +83,10 @@ This document outlines all technical standards and conventions for this Svelte p
 - ✅ Simple and pragmatic
 
 **Why NOT History API routing:**
-- ❌ Requires complex server-side configuration
-- ❌ Needs custom Link components to prevent page reloads
-- ❌ More Docker/nginx complexity
-- ❌ Only benefit is slightly cleaner URLs
+- Requires complex server-side configuration
+- Needs custom Link components to prevent page reloads
+- More Docker/nginx complexity
+- Only benefit is slightly cleaner URLs
 
 ### Route Structure
 
@@ -210,7 +210,7 @@ let count = $state(0);
 let user = $state<User | null>(null);
 let items = $state<Item[]>([]);
 
-// ❌ Bad - Not reactive
+// Bad - Not reactive
 let count = 0;
 ```
 
@@ -264,11 +264,11 @@ $effect(() => {
 });
 ```
 
-**❌ Bad Use Cases:**
+**Bad Use Cases:**
 
 **User interaction logic:**
 ```typescript
-// ❌ Bad - Creates reactive loops, hard to debug
+// Bad - Creates reactive loops, hard to debug
 $effect(() => {
   if (searchInput) {
     performSearch();
@@ -285,7 +285,7 @@ function handleSearchClick() {
 
 **State synchronization:**
 ```typescript
-// ❌ Bad - Unnecessary reactivity
+// Bad - Unnecessary reactivity
 $effect(() => {
   derivedValue = baseValue * 2;
 });
@@ -483,7 +483,7 @@ See [page_structure.md](./page_structure.md) for detailed page structure standar
 import { cn } from '$lib/utils'
 import Card from '$lib/components/ui/card.svelte'
 
-// ❌ Bad
+// Bad
 import { cn } from '../lib/utils'
 import Card from '../lib/components/ui/card.svelte'
 ```
@@ -608,11 +608,11 @@ npm run build
 
 ### What We're NOT Using
 
-- ❌ SvelteKit (too much for frontend-only)
-- ❌ History API routing (unnecessary complexity)
-- ❌ CSS-in-JS (Tailwind is sufficient)
-- ❌ State management library (Svelte stores are enough)
-- ❌ Testing framework (not yet - add when needed)
+- SvelteKit (too much for frontend-only)
+- History API routing (unnecessary complexity)
+- CSS-in-JS (Tailwind is sufficient)
+- State management library (Svelte stores are enough)
+- Testing framework (not yet - add when needed)
 
 ---
 

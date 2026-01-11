@@ -3,5 +3,5 @@
 // In production, config.js is generated automatically by entrypoint.sh from BACKEND_URL env var
 
 window.APP_CONFIG = {
-  BACKEND_URL: 'http://localhost:3000',
+  BACKEND_URL: 'http://localhost:8443',
 };

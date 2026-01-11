@@ -457,7 +457,7 @@ public pollIntervalMinutes: number;
 | Pagination | Manual in adapter | Automatic via task spawning |
 | Location | `integration-polling/adapters/` | `integration/` (existing!) |
 | Flexibility | One-shot fetch | Recursive, composable tasks |
-| Matches existing code | ❌ New pattern | ✅ Uses existing pattern |
+| Matches existing code | New pattern | ✅ Uses existing pattern |
 
 ## Implementation Phases
 

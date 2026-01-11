@@ -1,4 +1,4 @@
-# NestJS Module Standards
+# Module Standards
 
 Modules organize related components together. Each module groups its controllers, services, and other providers into a cohesive unit.
 
@@ -118,7 +118,7 @@ export class UserModule {}
 
 ## Anti-Patterns
 
-**❌ Don't forget to export services**
+**Don't forget to export services**
 If other modules need your service, add it to `exports`.
 
 ```typescript
@@ -134,7 +134,7 @@ If other modules need your service, add it to `exports`.
 })
 ```
 
-**❌ Don't put handlers in providers**
+**Don't put handlers in providers**
 RabbitMQ event handlers go in `controllers`, not `providers`.
 
 ```typescript
@@ -151,7 +151,7 @@ RabbitMQ event handlers go in `controllers`, not `providers`.
 })
 ```
 
-**❌ Don't create circular dependencies without forwardRef**
+**Don't create circular dependencies without forwardRef**
 Use `forwardRef()` for circular imports.
 
 ```typescript
@@ -167,6 +167,6 @@ Use `forwardRef()` for circular imports.
 ```
 
 **Other common mistakes:**
-- ❌ Not importing TypeOrmModule.forFeature() for entities
-- ❌ Forgetting to register controllers in the module
-- ❌ Not using @Global() for shared utilities (logger, config, etc.)
+- Not importing TypeOrmModule.forFeature() for entities
+- Forgetting to register controllers in the module
+- Not using @Global() for shared utilities (logger, config, etc.)

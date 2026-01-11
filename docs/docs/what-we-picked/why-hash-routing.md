@@ -1,23 +1,25 @@
 # Why Hash-Based Routing
 
+- By Alan James
+
 I spent time deciding how routing should work in the frontend.
 
 On the surface, this looks like a small, almost cosmetic decision. Whether URLs look like `/page1` or `#/page1` feels trivial. But, just like database and authentication choices, routing decisions have second-order effects that only show up over time.
 
 I’ve built and maintained multiple SPAs using History API routing, hash-based routing, and framework-managed routing. Every time, the same pattern emerges.
 
-> Q: What is the size of the team?
-A: As small as possible.
+> Q: What is the size of the team? <br />
+> A: As small as possible.
 
-> Q: What causes frontend systems to degrade over time?
-A: Implicit behavior, hidden coupling, and rules that must be remembered rather than enforced.
+> Q: What causes frontend systems to degrade over time? <br />
+> A: Implicit behavior, hidden coupling, and rules that must be remembered rather than enforced.
 
-> Q: What keeps frontend systems healthy long-term?
-A: Clear ownership boundaries and platforms that prevent incorrect behavior by default.
+> Q: What keeps frontend systems healthy long-term? <br />
+> A: Clear ownership boundaries and platforms that prevent incorrect behavior by default.
 
 ---
 
-## The problem with History API routing
+## The Problem with History API Routing
 
 History API routing (`/page1`) looks clean, but it introduces invisible dependencies.
 
@@ -25,7 +27,7 @@ The browser treats `/page1` as a real resource. That means:
 
 - The server must be configured to always return `index.html`
 - Reverse proxies must be correctly rewritten
-- Docker, nginx, and hosting configs must stay aligned
+- Docker, NGINX, and hosting configs must stay aligned
 - Every internal link must intercept navigation
 - Developers must remember not to use plain `<a>` tags
 - One missed rule causes a full page reload
@@ -38,7 +40,7 @@ History API routing relies on everyone doing the right thing, every time.
 
 ---
 
-## What hash-based routing actually does
+## What Hash-Based Routing Actually Does
 
 Hash-based routing (`#/page1`) draws a hard line of responsibility.
 
@@ -49,23 +51,23 @@ The browser enforces this boundary.
 
 Because of that:
 
-- Route changes never trigger a network request
+- Route changes never trigger a network request (other than API requests from mount events)
 - No server rewrites are required
-- nginx configuration becomes trivial
+- NGINX configuration becomes trivial
 - Docker images stay simple
 - Plain `<a>` tags work correctly
 - Back/forward behavior works automatically
-- It is impossible to accidentally cause a full page reload
+- It is nearly impossible to accidentally cause a full page reload
 
 This is not a workaround. It is using the browser as designed.
 
 ---
 
-## Why this matters for a small team
+## Why This Matters for a Small Team
 
 Over time, frontend codebases decay in predictable ways:
 
-- Someone forgets to use the Link component
+- Someone forgets to use the `Link` component when using Next
 - Someone adds a direct `<a href="/page">`
 - Someone changes server config without realizing routing depends on it
 - Someone introduces a new hosting target with slightly different behavior
@@ -82,26 +84,32 @@ It simply cannot break in those ways.
 
 ---
 
-## The tradeoff
+## The Tradeoff
 
-The tradeoff is aesthetic.
+The tradeoff is mostly aesthetic.
 
 `#/page1` is less visually clean than `/page1`.
 
-That is the only real downside.
+The only functional change is that `URLSearchParams` does not find query parameters set after the `#`.
 
-For this application:
+So `URLSearchParams` will not work for `/#/search?page=1` but will work for `?page=1#/search`.
+
+Again, this mostly comes back to aesthetics.
+
+Additionally, the majority of users do not manually alter their URLs to navigate to pages.
+
+The average user will never even notice the URL structure.
+
+These types of URLs can also hurt SEO, but for this application:
 - Everything is behind login
 - SEO is irrelevant
 - No public marketing pages exist
 - URLs are for users, not crawlers
 - Stability matters more than appearance
 
-The tradeoff is obvious.
-
 ---
 
-## The broader pattern
+## The Broader Pattern
 
 This choice mirrors other decisions in the system:
 
@@ -134,7 +142,7 @@ Hash routing enforces order, and that is what this project needs.
 
 
 
-NOTES:
+<!-- NOTES:
 
 
 Hash routing
@@ -162,4 +170,4 @@ Gmail route with hash routes
 Amazon routes with full page reloads
 Google Maps routes with history API and server side something?
 
-Lastly, no one cares about your vanity URLs that do not have a hash in them
+Lastly, no one cares about your vanity URLs that do not have a hash in them -->
