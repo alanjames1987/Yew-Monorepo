@@ -10,6 +10,7 @@
   import * as Pagination from '$lib/components/ui/pagination';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import { config } from '$lib/config';
+  import { authenticatedFetch } from '$lib/api';
 
   // Types
 
@@ -97,11 +98,10 @@
     isDeletingId = integrationId;
 
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-integration/${integrationId}`,
         {
           method: 'DELETE',
-          credentials: 'include',
         },
       );
 
@@ -157,12 +157,11 @@
     try {
       // Step 1: Fetch user integrations with pagination
       const skip = (currentPage - 1) * itemsPerPage;
-      const userIntegrationsResponse = await fetch(
+      const userIntegrationsResponse = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-integration?skip=${skip}&limit=${itemsPerPage}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
         },
       );
 
@@ -192,12 +191,11 @@
       const domainsQuery = domains
         .map((d) => `inDomains[]=${encodeURIComponent(d)}`)
         .join('&');
-      const integrationsResponse = await fetch(
+      const integrationsResponse = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/integration?${domainsQuery}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
         },
       );
 

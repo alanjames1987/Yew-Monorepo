@@ -52,7 +52,7 @@ export class UserIntegrationContentEntity {
   public externalId: string | null;
 
   // When the content was created/sent in the external system
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   public externalTimestamp: Date | null;
 
   // Searchable text generated from content for full-text search

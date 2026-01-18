@@ -71,11 +71,11 @@ export class UserIntegrationEntity {
 
   // Polling state tracking
   // When the last sync completed
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   public lastSyncAt: Date | null;
 
   // When the next sync should occur
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   @Index()
   public nextSyncAt: Date | null;
 

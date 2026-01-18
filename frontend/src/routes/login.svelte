@@ -1,11 +1,13 @@
 <script lang="ts">
   import { toast } from 'svelte-sonner';
+  import { push } from 'svelte-spa-router';
 
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
   import { Toaster } from '$lib/components/ui/sonner';
 
   import { config } from '$lib/config';
+  import { authStore } from '$lib/stores/auth';
 
   // Email validation regex
   // TODO: replace this with a more reliable system
@@ -69,9 +71,20 @@
       });
 
       if (response.ok) {
-        // Redirect to dashboard or home page
-        window.location.href = '/#/search';
+        // Fetch user data and update auth store
+        const userResponse = await fetch(config.BACKEND_URL + '/v1/user/me', {
+          method: 'GET',
+          credentials: 'include',
+        });
+
+        if (userResponse.ok) {
+          const userData = await userResponse.json();
+          authStore.setAuthenticated(userData.result);
+        }
+
+        // Redirect to search page
         toast('Login successful. Redirecting.');
+        push('/search');
       } else {
         // Handle error response
         const error = await response.json();

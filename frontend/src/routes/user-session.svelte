@@ -8,6 +8,7 @@
   import * as Pagination from '$lib/components/ui/pagination';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import { config } from '$lib/config';
+  import { authenticatedFetch } from '$lib/api';
 
   // Types
   interface UserSession {
@@ -58,10 +59,9 @@
    */
   async function fetchCurrentSession() {
     try {
-      const response = await fetch(`${config.BACKEND_URL}/v1/user-session/me`, {
+      const response = await authenticatedFetch(`${config.BACKEND_URL}/v1/user-session/me`, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
       });
 
       if (!response.ok) {
@@ -95,11 +95,10 @@
     isDeletingId = sessionId;
 
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-session/${sessionId}`,
         {
           method: 'DELETE',
-          credentials: 'include',
         },
       );
 
@@ -166,12 +165,11 @@
 
     try {
       const skip = (currentPage - 1) * itemsPerPage;
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-session?skip=${skip}&limit=${itemsPerPage}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
         },
       );
 

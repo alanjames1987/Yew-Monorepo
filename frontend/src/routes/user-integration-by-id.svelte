@@ -14,6 +14,7 @@
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
   import { config } from '$lib/config';
+  import { authenticatedFetch } from '$lib/api';
 
   // Props - route params from svelte-spa-router
   let { params = { id: '' } }: { params: { id: string } } = $props();
@@ -249,9 +250,9 @@
   async function fetchUserIntegration(id: string) {
     isLoadingIntegration = true;
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-integration/${id}`,
-        { credentials: 'include' },
+        {},
       );
 
       if (!response.ok) {
@@ -284,9 +285,9 @@
   async function fetchManifest(domain: string) {
     isLoadingManifest = true;
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/integration?inDomains[]=${domain}`,
-        { credentials: 'include' },
+        {},
       );
 
       if (response.ok) {
@@ -313,9 +314,7 @@
       url.searchParams.set('limit', ITEMS_PER_PAGE.toString());
       url.searchParams.set('sort', '-externalTimestamp');
 
-      const response = await fetch(url.toString(), {
-        credentials: 'include',
-      });
+      const response = await authenticatedFetch(url.toString(), {});
 
       if (!response.ok) {
         throw new Error('Failed to load content');
@@ -349,12 +348,11 @@
 
     isSavingPollInterval = true;
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-integration/${userIntegration.id}`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
           body: JSON.stringify({ pollIntervalMinutes }),
         },
       );

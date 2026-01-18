@@ -44,7 +44,7 @@ export class UserSessionEntity {
   public userAgent: string | null;
 
   @Column({
-    type: 'timestamp',
+    type: 'timestamptz',
   })
   public expiresAt: Date;
 

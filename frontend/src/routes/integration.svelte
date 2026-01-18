@@ -18,6 +18,7 @@
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
 
   import { config } from '$lib/config';
+  import { authenticatedFetch } from '$lib/api';
 
   // Types
   interface Integration {
@@ -64,12 +65,11 @@
     if (!selectedIntegration) return;
 
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-integration`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
           body: JSON.stringify({
             domain: selectedIntegration.domain,
             config: formData,
@@ -121,12 +121,11 @@
 
     try {
       const skip = (currentPage - 1) * itemsPerPage;
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/integration?skip=${skip}&limit=${itemsPerPage}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
         },
       );
 

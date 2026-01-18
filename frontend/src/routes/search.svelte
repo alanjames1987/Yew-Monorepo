@@ -14,6 +14,7 @@
   } from '$lib/components/ui/pagination';
   import { Toaster } from '$lib/components/ui/sonner';
   import { config } from '$lib/config';
+  import { authenticatedFetch } from '$lib/api';
 
   // Types
   interface SearchResult {
@@ -184,20 +185,14 @@
       apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
 
       // Call the API
-      const response = await fetch(apiUrl.toString(), {
+      const response = await authenticatedFetch(apiUrl.toString(), {
         method: 'GET',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
       });
 
       if (!response.ok) {
-        if (response.status === 403) {
-          toast.error('You must be logged in to search');
-          window.location.href = '/#/login';
-          return;
-        }
         throw new Error(`Search failed: ${response.statusText}`);
       }
 
