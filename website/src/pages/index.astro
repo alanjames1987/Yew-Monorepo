@@ -2,11 +2,11 @@
 import { Picture } from "astro:assets";
 
 import Layout from "@layouts/Layout.astro";
-
 import Container from "@components/container.astro";
+import Features from "@components/features.astro";
 
-
-import heroImage from "assets/hero.png";
+import heroImage from "assets/hero-logo.png";
+import { config } from "../config";
 ---
 
 <Layout title="Yew Search">
@@ -36,11 +36,78 @@ import heroImage from "assets/hero.png";
           class="text-5xl lg:text-6xl xl:text-7xl font-bold lg:tracking-tight xl:tracking-tighter">
           Your privacy focused personal search engine.
         </h1>
-        <p class="text-lg mt-4 text-slate-600 max-w-xl">
-          <!-- Your privacy focused personal search engine. -->
+        <p class="text-lg mt-6 text-slate-600 dark:text-slate-400 max-w-xl">
+          Search across Gmail, Slack, Google Drive, and more - all in one place. Self-hosted. Private. Under your control.
         </p>
+        <div class="mt-8 flex flex-col sm:flex-row gap-4">
+          <a
+            href={config.loginUrl}
+            class="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-white bg-[hsl(142.1,76.2%,36.3%)] hover:bg-[hsl(142.1,76.2%,32%)] rounded-lg transition-colors">
+            Get Started
+          </a>
+          <a
+            href={config.docsUrl}
+            class="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors">
+            View Documentation
+          </a>
+        </div>
       </div>
     </main>
+  </Container>
 
+  <Features />
+
+  <!-- How It Works Section -->
+  <Container>
+    <div class="mt-24 mb-24">
+      <div class="text-center mb-16">
+        <h2 class="text-4xl lg:text-5xl font-bold lg:tracking-tight">
+          How It Works
+        </h2>
+        <p class="text-lg mt-4 text-slate-600 dark:text-slate-400">
+          Get started in three simple steps
+        </p>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-10">
+        <div class="text-center">
+          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-[hsl(142.1,76.2%,36.3%)] text-white text-2xl font-bold">
+            1
+          </div>
+          <h3 class="text-xl font-semibold mb-2">Install on Your Server</h3>
+          <p class="text-slate-600 dark:text-slate-400">
+            Deploy with Docker on your Raspberry Pi, homelab server, or any Linux machine.
+          </p>
+        </div>
+
+        <div class="text-center">
+          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-[hsl(142.1,76.2%,36.3%)] text-white text-2xl font-bold">
+            2
+          </div>
+          <h3 class="text-xl font-semibold mb-2">Connect Your Accounts</h3>
+          <p class="text-slate-600 dark:text-slate-400">
+            Use OAuth to securely connect Gmail, Slack, Google Drive, and other services.
+          </p>
+        </div>
+
+        <div class="text-center">
+          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-[hsl(142.1,76.2%,36.3%)] text-white text-2xl font-bold">
+            3
+          </div>
+          <h3 class="text-xl font-semibold mb-2">Start Searching</h3>
+          <p class="text-slate-600 dark:text-slate-400">
+            Search all your data in one place. Fast, private, and always under your control.
+          </p>
+        </div>
+      </div>
+
+      <div class="text-center mt-12">
+        <a
+          href={config.docsUrl}
+          class="inline-flex items-center text-[hsl(142.1,76.2%,36.3%)] hover:text-[hsl(142.1,76.2%,32%)] font-medium">
+          Read the installation guide →
+        </a>
+      </div>
+    </div>
   </Container>
 </Layout>

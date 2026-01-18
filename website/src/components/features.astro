@@ -4,41 +4,41 @@ import { Icon } from "astro-icon/components";
 
 const features = [
   {
-    title: "Bring Your Own Framework",
+    title: "Privacy First",
     description:
-      "Build your site using React, Svelte, Vue, Preact, web components, or just plain ol' HTML + JavaScript.",
-    icon: "bx:bxs-briefcase",
+      "Self-hosted on your hardware. Your data never leaves your infrastructure. No third-party services, no tracking, no data mining.",
+    icon: "bx:bxs-lock-alt",
   },
   {
-    title: "100% Static HTML, No JS",
+    title: "Search Everything",
     description:
-      "Astro renders your entire page to static HTML, removing all JavaScript from your final build by default.",
-    icon: "bx:bxs-window-alt",
+      "One search box for Gmail, Slack, Google Drive, and more. Full-text search with relevance ranking. Find what you need, instantly.",
+    icon: "bx:bxs-search-alt-2",
   },
   {
-    title: "On-Demand Components",
+    title: "Raspberry Pi Ready",
     description:
-      "Need some JS? Astro can automatically hydrate interactive components when they become visible on the page.  ",
-    icon: "bx:bxs-data",
+      "Runs on Raspberry Pi 4 (4GB+). Minimal resource usage. No cloud dependencies. Perfect for homelabs.",
+    icon: "bx:bxs-server",
   },
-  // {
-  //   title: "Broad Integration",
-  //   description:
-  //     "Astro supports TypeScript, Scoped CSS, CSS Modules, Sass, Tailwind, Markdown, MDX, and any other npm packages.",
-  //   icon: "bx:bxs-bot",
-  // },
-  // {
-  //   title: "SEO Enabled",
-  //   description:
-  //     "Automatic sitemaps, RSS feeds, pagination and collections take the pain out of SEO and syndication. It just works!",
-  //   icon: "bx:bxs-file-find",
-  // },
-  // {
-  //   title: "Community",
-  //   description:
-  //     "Astro is an open source project powered by hundreds of contributors making thousands of individual contributions.",
-  //   icon: "bx:bxs-user",
-  // },
+  {
+    title: "Plugin Architecture",
+    description:
+      "Connect services with OAuth in seconds. Extensible plugin system. Add new integrations easily.",
+    icon: "bx:bxs-plug",
+  },
+  {
+    title: "Automatic Sync",
+    description:
+      "Background polling keeps your data up-to-date. Configurable sync intervals. Never miss an email or message.",
+    icon: "bx:bx-refresh",
+  },
+  {
+    title: "Free for Personal Use",
+    description:
+      "Fair-code licensed. Free for homelab and personal use. Transparent, auditable code. Commercial licenses available.",
+    icon: "bx:bxs-file-doc",
+  },
 ];
 ---
 
@@ -46,12 +46,12 @@ const features = [
   {
     features.map((item) => (
       <div class="flex gap-4 items-start">
-        <div class="mt-1 bg-black rounded-full  p-2 w-8 h-8 shrink-0">
+        <div class="mt-1 bg-[hsl(142.1,76.2%,36.3%)] rounded-full p-2 w-8 h-8 shrink-0">
           <Icon class="text-white" name={item.icon} />
         </div>
         <div>
           <h3 class="font-semibold text-lg">{item.title}</h3>{" "}
-          <p class="text-slate-500 mt-2 leading-relaxed">{item.description}</p>
+          <p class="text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">{item.description}</p>
         </div>
       </div>
     ))

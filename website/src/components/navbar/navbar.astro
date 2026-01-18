@@ -1,10 +1,9 @@
 ---
 import { Astronav, MenuItems, MenuIcon } from "astro-navbar";
 
-
 import Container from "@components/container.astro";
 import Link from "@components/ui/link.astro";
-import Dropdown from "./dropdown.astro";
+import { config } from "../../config";
 
 const menuItems = [
   {
@@ -12,8 +11,8 @@ const menuItems = [
     path: "/about",
   },
   {
-    title: "Developers",
-    path: "https://developers.yewsearchdev.com",
+    title: "Docs",
+    path: config.docsUrl,
   },
 ];
 ---
@@ -23,12 +22,12 @@ const menuItems = [
     <Astronav>
       <div class="flex w-full lg:w-auto items-center justify-between">
         <a href="/" class="text-lg">
-          <span class="font-bold text-green-600">
+          <span class="font-bold text-[hsl(142.1,76.2%,36.3%)]">
             Yew Search
           </span>
         </a>
         <div class="block lg:hidden">
-          <MenuIcon class="w-4 h-4 text-green-600" />
+          <MenuIcon class="w-4 h-4 text-[hsl(142.1,76.2%,36.3%)]" />
         </div>
       </div>
       <MenuItems class="hidden w-full lg:w-auto mt-2 lg:flex lg:mt-0">
@@ -39,7 +38,7 @@ const menuItems = [
                 <li>
                   <a
                     href={item.path}
-                    class="flex lg:px-3 py-2 items-center text-green-600 hover:text-green-900">
+                    class="flex lg:px-3 py-2 items-center text-[hsl(142.1,76.2%,36.3%)] hover:text-[hsl(142.1,76.2%,32%)]">
                     <span> {item.title}</span>
                   </a>
                 </li>
@@ -48,14 +47,62 @@ const menuItems = [
           }
         </ul>
         <div class="lg:hidden flex items-center mt-3 gap-4">
-          <Link href="#" size="md" block>Download</Link>
+          <!-- <button id="theme-toggle-mobile" class="text-slate-600 dark:text-slate-400 hover:text-[hsl(142.1,76.2%,36.3%)]" aria-label="Toggle theme">
+            <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+            </svg>
+            <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+            </svg>
+          </button> -->
+          <Link href={config.loginUrl} size="md" block>Get Started</Link>
         </div>
       </MenuItems>
     </Astronav>
     <div>
       <div class="hidden lg:flex items-center gap-4">
-        <Link href="#" size="md">Download</Link>
+        <!-- <button id="theme-toggle" class="text-slate-600 dark:text-slate-400 hover:text-[hsl(142.1,76.2%,36.3%)]" aria-label="Toggle theme">
+          <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+          </svg>
+          <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+          </svg>
+        </button> -->
+        <Link href={config.loginUrl} size="md">Get Started</Link>
       </div>
     </div>
   </header>
 </Container>
+
+<script>
+  function toggleTheme() {
+    const isDark = document.documentElement.classList.contains('dark');
+
+    if (isDark) {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    } else {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    }
+  }
+
+  function setupToggleButtons() {
+    const desktopToggle = document.getElementById('theme-toggle');
+    const mobileToggle = document.getElementById('theme-toggle-mobile');
+
+    if (desktopToggle) {
+      desktopToggle.addEventListener('click', toggleTheme);
+    }
+    if (mobileToggle) {
+      mobileToggle.addEventListener('click', toggleTheme);
+    }
+  }
+
+  // Setup on initial load
+  document.addEventListener('DOMContentLoaded', setupToggleButtons);
+
+  // Re-setup on Astro page transitions
+  document.addEventListener('astro:page-load', setupToggleButtons);
+</script>

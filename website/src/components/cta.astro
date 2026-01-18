@@ -1,10 +1,11 @@
 ---
 import Link from "./ui/link.astro";
+import { config } from "../config";
 ---
 
 <div
   class="
-    bg-green-800
+    bg-[hsl(142.1,76.2%,36.3%)]
     p-8
     md:px-20
     md:py-20
@@ -23,21 +24,21 @@ import Link from "./ui/link.astro";
     md:text-6xl
     tracking-tight
   ">
-    Build faster websites.
+    Ready to take control of your data?
   </h2>
   <p class="
-    text-green-400
+    text-white
+    text-opacity-90
     mt-4
     text-lg
     md:text-xl
   ">
-    Pull content from anywhere and serve it fast with Astro's next-gen island
-    architecture.
+    Join homelab enthusiasts running Yew Search. Self-hosted. Private. Under your control.
   </p>
   <div class="
     flex
     mt-5
   ">
-    <Link href="#" style="inverted">Get Started</Link>
+    <Link href={config.loginUrl} style="inverted">Get Started</Link>
   </div>
 </div>

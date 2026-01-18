@@ -1,57 +1,125 @@
 ---
-import { getCollection } from "astro:content";
-import { Picture } from "astro:assets";
 import Layout from "@layouts/Layout.astro";
 import Container from "@components/container.astro";
 import Sectionhead from "@components/sectionhead.astro";
-
-// Filter team entries with 'draft: false' & date before current date
-const publishedTeamMembers = await getCollection("team", ({ data }) => {
-  return !data.draft && data.publishDate < new Date();
-});
+import { config } from "../config";
 ---
 
-<Layout title="About">
+<Layout title="About - Yew Search">
   <Container>
     <Sectionhead>
-      <Fragment slot="title">About</Fragment>
-      <Fragment slot="desc">We are a small passionate team.</Fragment>
+      <Fragment slot="title">About Yew Search</Fragment>
+      <Fragment slot="desc">Privacy-focused personal search for everyone</Fragment>
     </Sectionhead>
 
-    <div class="flex flex-col gap-3 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-green-800">
-        Empowering the world with Astro.
+    <!-- What is Yew Search? -->
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        What is Yew Search?
       </h2>
-      <p class="text-lg leading-relaxed text-slate-500">
-        We're a multi-cultural team from around the world! We come from diverse
-        backgrounds, bringing different personalities, experiences and skills to
-        the job. This is what makes our team so special.
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search is a privacy-focused personal search engine that aggregates data from your external services (Gmail, Slack, Google Drive, etc.) and makes it all searchable in one place. Think of it as "Google search for your personal data" - but you own the data and control who can access it.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Your information is scattered across dozens of services. Finding that important email, message, or document means searching multiple platforms, remembering which service you used, and hoping their search actually works. Yew Search solves this by creating a unified, private index of everything you've given it access to.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Unlike cloud-based solutions, Yew Search runs on <strong>your infrastructure</strong>. Your data never leaves your server. No third parties. No data mining. No tracking. Just fast, private search across all your services.
       </p>
     </div>
-    <div class="grid md:grid-cols-3 gap-10 mx-auto max-w-4xl mt-12">
-      {
-        publishedTeamMembers.map((teamMemberEntry) => (
-          <div class="group">
-            <div class="w-full aspect-square">
-              <Picture
-                src={teamMemberEntry.data.avatar.src}
-                alt={teamMemberEntry.data.avatar.alt}
-                sizes="(max-width: 800px) 100vw, 400px"
-                width={400}
-                height={400}
-                class="w-full rounded-md rounded transition group-hover:-translate-y-1 group-hover:shadow-xl bg-white object-cover object-center aspect-square"
-              />
-            </div>
 
-            <div class="mt-4 text-center">
-              <h2 class="text-lg text-green-800">{teamMemberEntry.data.name}</h2>
-              <h3 class="text-sm text-slate-500">
-                {teamMemberEntry.data.title}
-              </h3>
-            </div>
-          </div>
-        ))
-      }
+    <!-- Why We Built This -->
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Why We Built This
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        We believe your personal data should be <strong>private by default</strong>. Every cloud service that touches your emails, documents, and messages is another potential data leak, another company monetizing your information, another target for hackers.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        The homelab community has proven that self-hosting is viable for individuals. You can run your own photo storage, password manager, and home automation. Why not your own search engine?
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search is built for people who value <strong>privacy</strong>, <strong>control</strong>, and <strong>transparency</strong>. It's designed to run on modest hardware (even a Raspberry Pi), use standard OAuth for connections, and provide the same search experience you'd expect from a commercial service - without the compromises.
+      </p>
+    </div>
+
+    <!-- Open Source & Licensing -->
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Open Source & Licensing
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search uses a <strong>fair-code</strong> dual licensing model, similar to GitLab, Mattermost, and N8N. This means:
+      </p>
+      <div class="bg-slate-100 dark:bg-slate-800 p-6 rounded-lg">
+        <h3 class="font-semibold text-xl mb-3 text-[hsl(142.1,76.2%,36.3%)]">Free License (Personal Use)</h3>
+        <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400">
+          <li>✅ Self-host for personal/non-commercial use</li>
+          <li>✅ Internal business use (within your own organization)</li>
+          <li>✅ Full access to source code</li>
+          <li>✅ Community support</li>
+          <li>❌ Cannot offer as SaaS to others</li>
+          <li>❌ Cannot embed in commercial products</li>
+        </ul>
+      </div>
+      <div class="bg-slate-100 dark:bg-slate-800 p-6 rounded-lg">
+        <h3 class="font-semibold text-xl mb-3 text-[hsl(142.1,76.2%,36.3%)]">Commercial License (Available)</h3>
+        <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400">
+          <li>✅ Commercial production deployments</li>
+          <li>✅ Multi-user/team features</li>
+          <li>✅ Priority support</li>
+          <li>✅ Updates and security patches</li>
+        </ul>
+      </div>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        The fair-code model ensures the project remains <strong>transparent and auditable</strong> while providing a sustainable path for development. You can read the code, verify what it does, and run it yourself - without restrictions for personal use.
+      </p>
+    </div>
+
+    <!-- Project Status -->
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Project Status
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search is currently in <strong>V1 MVP</strong> status. The core search functionality works end-to-end, authentication and sessions are stable, and the system is ready for early adopters in the homelab community.
+      </p>
+      <div class="grid md:grid-cols-2 gap-6">
+        <div>
+          <h3 class="font-semibold text-xl mb-3 text-[hsl(142.1,76.2%,36.3%)]">✅ Currently Available</h3>
+          <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400">
+            <li>Gmail integration (OAuth)</li>
+            <li>Full-text search with ranking</li>
+            <li>Cookie-based authentication</li>
+            <li>Session management</li>
+            <li>Background polling/sync</li>
+            <li>Docker deployment</li>
+            <li>Raspberry Pi 4 support</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-semibold text-xl mb-3 text-slate-600 dark:text-slate-400">🚧 Planned for V2</h3>
+          <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400">
+            <li>Slack integration</li>
+            <li>Google Drive integration</li>
+            <li>FTP/SFTP/Rsync support</li>
+            <li>Advanced search filters</li>
+            <li>LLM integration</li>
+            <li>Multi-tenancy (SaaS mode)</li>
+          </ul>
+        </div>
+      </div>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Development is active and ongoing. We prioritize <strong>stability</strong> and <strong>privacy</strong> over feature velocity. Every integration is thoroughly tested, every OAuth flow is secure, and every data migration is idempotent.
+      </p>
+      <div class="text-center mt-8">
+        <a
+          href={config.docsUrl}
+          class="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-white bg-[hsl(142.1,76.2%,36.3%)] hover:bg-[hsl(142.1,76.2%,32%)] rounded-lg transition-colors">
+          Read the Documentation
+        </a>
+      </div>
     </div>
   </Container>
 </Layout>
