@@ -58,7 +58,8 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       undefined,
       logCode,
     );
-    super.log(formattedMessage, context.module);
+    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    super.log(consoleMessage, context.module);
     this.sendToLoki(logEntry);
   }
 
@@ -85,7 +86,8 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       trace,
       logCode,
     );
-    super.error(formattedMessage, trace, context.module);
+    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    super.error(consoleMessage, trace, context.module);
     this.sendToLoki(logEntry);
   }
 
@@ -107,7 +109,8 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       undefined,
       logCode,
     );
-    super.warn(formattedMessage, context.module);
+    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    super.warn(consoleMessage, context.module);
     this.sendToLoki(logEntry);
   }
 
@@ -129,8 +132,39 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       undefined,
       logCode,
     );
-    super.debug(formattedMessage, context.module);
+    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    super.debug(consoleMessage, context.module);
     this.sendToLoki(logEntry);
+  }
+
+  /**
+   * Format message with context for console output
+   * Appends all context fields (except module) as key-value pairs to the message
+   * @param message - The log message
+   * @param context - The context object
+   * @returns Formatted message with context appended
+   */
+  private formatMessageWithContext(message: string, context: LogContext): string {
+    // Extract context fields, excluding 'module' since it's shown separately
+    const contextEntries = Object.entries(context)
+      .filter(([key]) => key !== 'module')
+      .map(([key, value]) => {
+        // Format the value appropriately
+        if (value === null || value === undefined) {
+          return `${key}: ${value}`;
+        }
+        if (typeof value === 'object') {
+          return `${key}: ${JSON.stringify(value)}`;
+        }
+        return `${key}: ${value}`;
+      });
+
+    // If there are context entries, append them to the message
+    if (contextEntries.length > 0) {
+      return `${message} - ${contextEntries.join(', ')}`;
+    }
+
+    return message;
   }
 
   /**
