@@ -37,6 +37,7 @@ export class PollingLoader {
       contentExists,
       this.credentialService,
       userIntegrationId,
+      this.logger, // Pass logger to integration instance
     );
 
     if (!instance) {

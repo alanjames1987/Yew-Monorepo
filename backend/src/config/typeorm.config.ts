@@ -1,6 +1,8 @@
 // CRITICAL: Load .env file BEFORE any other imports
 // This ensures secrets.ts can read from process.env when it's imported
-require('dotenv').config();
+import * as dotenv from 'dotenv';
+
+dotenv.config();
 
 import { DataSource } from 'typeorm';
 

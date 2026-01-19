@@ -211,8 +211,36 @@ export class GmailIntegration extends BaseIntegration {
     contentExists?: any,
     credentialService?: any,
     userIntegrationId?: string,
+    logger?: any,
   ) {
-    super(credentials, contentExists, credentialService, userIntegrationId);
+    super(
+      credentials,
+      contentExists,
+      credentialService,
+      userIntegrationId,
+      logger,
+    );
+
+    if (this.logger) {
+      this.logger.logWithContext('[Gmail] Constructor called', {
+        module: 'GmailIntegration',
+        method: 'constructor',
+        userIntegrationId,
+        hasCredentialService: !!credentialService,
+        hasLogger: !!logger,
+        credentialsProvided: {
+          hasClientId: !!credentials.clientId,
+          clientIdLength: credentials.clientId?.length,
+          clientIdPrefix: credentials.clientId?.substring(0, 10),
+          hasClientSecret: !!credentials.clientSecret,
+          clientSecretLength: credentials.clientSecret?.length,
+          hasAccessToken: !!credentials.accessToken,
+          accessTokenLength: credentials.accessToken?.length,
+          hasRefreshToken: !!credentials.refreshToken,
+          refreshTokenLength: credentials.refreshToken?.length,
+        },
+      });
+    }
 
     this.oAuth2Client = new google.auth.OAuth2(
       this.getCredential('clientId') as string,
@@ -227,16 +255,58 @@ export class GmailIntegration extends BaseIntegration {
 
   public async initialize(): Promise<void> {
     const accessToken = this.getCredential('accessToken') as string;
+    const refreshToken = this.getCredential('refreshToken') as string;
+    const clientId = this.getCredential('clientId') as string;
+    const clientSecret = this.getCredential('clientSecret') as string;
+
+    if (this.logger) {
+      this.logger.logWithContext('[Gmail] Initialize called', {
+        module: 'GmailIntegration',
+        method: 'initialize',
+        userIntegrationId: this.userIntegrationId,
+        hasAccessToken: !!accessToken,
+        accessTokenLength: accessToken?.length,
+        accessTokenPrefix: accessToken?.substring(0, 10),
+        hasRefreshToken: !!refreshToken,
+        refreshTokenLength: refreshToken?.length,
+        refreshTokenPrefix: refreshToken?.substring(0, 10),
+        hasClientId: !!clientId,
+        clientIdLength: clientId?.length,
+        clientIdPrefix: clientId?.substring(0, 10),
+        hasClientSecret: !!clientSecret,
+        clientSecretLength: clientSecret?.length,
+      });
+    }
 
     if (!accessToken) {
-      // TODO: add logging
+      if (this.logger) {
+        this.logger.warnWithContext(
+          '[Gmail] No access token found during initialization',
+          {
+            module: 'GmailIntegration',
+            method: 'initialize',
+            userIntegrationId: this.userIntegrationId,
+          },
+        );
+      }
       return;
     }
 
     const credentials: any = {
-      refresh_token: this.getCredential('refreshToken') as string,
+      access_token: accessToken,
+      refresh_token: refreshToken,
     };
 
+    if (this.logger) {
+      this.logger.logWithContext(
+        '[Gmail] Setting credentials on OAuth2 client',
+        {
+          module: 'GmailIntegration',
+          method: 'initialize',
+          userIntegrationId: this.userIntegrationId,
+        },
+      );
+    }
     this.oAuth2Client.setCredentials(credentials);
   }
 
@@ -249,7 +319,18 @@ export class GmailIntegration extends BaseIntegration {
       });
       return true;
     } catch (err) {
-      // TODO: add logging
+      if (this.logger) {
+        this.logger.errorWithContext(
+          '[Gmail] Authentication validation failed',
+          err instanceof Error ? err.stack || '' : String(err),
+          {
+            module: 'GmailIntegration',
+            method: 'validateAuthentication',
+            userIntegrationId: this.userIntegrationId,
+            errorMessage: err instanceof Error ? err.message : String(err),
+          },
+        );
+      }
       return false;
     }
   }
@@ -265,37 +346,152 @@ export class GmailIntegration extends BaseIntegration {
       );
     }
 
+    if (this.logger) {
+      this.logger.logWithContext('[Gmail] Starting credential refresh', {
+        module: 'GmailIntegration',
+        method: 'refreshCredentials',
+        userIntegrationId: this.userIntegrationId,
+      });
+    }
+
     const newCredentials = await this.credentialService.getOAuthCredentials(
       this.userIntegrationId,
       async (currentCreds: any) => {
         // This callback only executes if we acquired the lock
+        // Log credential structure (redact sensitive values)
+        if (this.logger) {
+          this.logger.logWithContext('[Gmail] Current credentials structure', {
+            module: 'GmailIntegration',
+            method: 'refreshCredentials',
+            userIntegrationId: this.userIntegrationId,
+            hasClientId: !!currentCreds.clientId,
+            clientIdLength: currentCreds.clientId?.length,
+            clientIdPrefix: currentCreds.clientId?.substring(0, 10),
+            hasClientSecret: !!currentCreds.clientSecret,
+            clientSecretLength: currentCreds.clientSecret?.length,
+            hasAccessToken: !!currentCreds.accessToken,
+            accessTokenLength: currentCreds.accessToken?.length,
+            hasRefreshToken: !!currentCreds.refreshToken,
+            refreshTokenLength: currentCreds.refreshToken?.length,
+            refreshTokenPrefix: currentCreds.refreshToken?.substring(0, 10),
+          });
+        }
+
         // Perform actual OAuth refresh with Google
         const oauth2Client = new google.auth.OAuth2(
           currentCreds.clientId,
           currentCreds.clientSecret,
         );
 
+        if (this.logger) {
+          this.logger.logWithContext('[Gmail] OAuth2 client created', {
+            module: 'GmailIntegration',
+            method: 'refreshCredentials',
+            userIntegrationId: this.userIntegrationId,
+            clientIdMatch: oauth2Client._clientId === currentCreds.clientId,
+            clientSecretMatch:
+              oauth2Client._clientSecret === currentCreds.clientSecret,
+          });
+        }
+
         oauth2Client.setCredentials({
           refresh_token: currentCreds.refreshToken,
         });
 
-        const { credentials } = await oauth2Client.refreshAccessToken();
+        if (this.logger) {
+          this.logger.logWithContext(
+            '[Gmail] Attempting to refresh access token with Google API',
+            {
+              module: 'GmailIntegration',
+              method: 'refreshCredentials',
+              userIntegrationId: this.userIntegrationId,
+            },
+          );
+        }
 
-        return {
-          clientId: currentCreds.clientId,
-          clientSecret: currentCreds.clientSecret,
-          accessToken: credentials.access_token,
-          refreshToken: credentials.refresh_token || currentCreds.refreshToken,
-        };
+        try {
+          const { credentials } = await oauth2Client.refreshAccessToken();
+
+          if (this.logger) {
+            this.logger.logWithContext(
+              '[Gmail] Successfully refreshed access token',
+              {
+                module: 'GmailIntegration',
+                method: 'refreshCredentials',
+                userIntegrationId: this.userIntegrationId,
+                hasAccessToken: !!credentials.access_token,
+                hasRefreshToken: !!credentials.refresh_token,
+                hasExpiryDate: !!credentials.expiry_date,
+                expiryDate: credentials.expiry_date,
+                scope: credentials.scope,
+                tokenType: credentials.token_type,
+              },
+            );
+          }
+
+          return {
+            clientId: currentCreds.clientId,
+            clientSecret: currentCreds.clientSecret,
+            accessToken: credentials.access_token,
+            refreshToken:
+              credentials.refresh_token || currentCreds.refreshToken,
+          };
+        } catch (error: any) {
+          if (this.logger) {
+            this.logger.errorWithContext(
+              '[Gmail] Error during OAuth token refresh',
+              error.stack || '',
+              {
+                module: 'GmailIntegration',
+                method: 'refreshCredentials',
+                userIntegrationId: this.userIntegrationId,
+                errorMessage: error.message,
+                errorCode: error.code,
+                errorResponse: error.response?.data,
+                errorStatus: error.response?.status,
+                errorStatusText: error.response?.statusText,
+                errorConfig: {
+                  url: error.config?.url,
+                  method: error.config?.method,
+                  hasData: !!error.config?.data,
+                },
+              },
+            );
+          }
+          throw error;
+        }
       },
     );
 
     // Update our local credentials and OAuth client with fresh tokens
+    if (this.logger) {
+      this.logger.logWithContext(
+        '[Gmail] Updating local credentials with refreshed tokens',
+        {
+          module: 'GmailIntegration',
+          method: 'refreshCredentials',
+          userIntegrationId: this.userIntegrationId,
+          hasAccessToken: !!newCredentials.accessToken,
+          accessTokenLength: newCredentials.accessToken?.length,
+          hasRefreshToken: !!newCredentials.refreshToken,
+          refreshTokenLength: newCredentials.refreshToken?.length,
+        },
+      );
+    }
+
     this.credentials = newCredentials;
     this.oAuth2Client.setCredentials({
       access_token: newCredentials.accessToken,
       refresh_token: newCredentials.refreshToken,
     });
+
+    if (this.logger) {
+      this.logger.logWithContext('[Gmail] Credential refresh complete', {
+        module: 'GmailIntegration',
+        method: 'refreshCredentials',
+        userIntegrationId: this.userIntegrationId,
+      });
+    }
   }
 
   /**
@@ -341,9 +537,18 @@ export class GmailIntegration extends BaseIntegration {
     // This prevents paginating through thousands of old emails on subsequent syncs
     const MAX_EMPTY_PAGES = 3;
     if (consecutiveEmptyPages >= MAX_EMPTY_PAGES) {
-      console.log(
-        `Stopping pagination after ${MAX_EMPTY_PAGES} consecutive pages with no new emails`,
-      );
+      if (this.logger) {
+        this.logger.logWithContext(
+          `[Gmail] Stopping pagination after ${MAX_EMPTY_PAGES} consecutive pages with no new emails`,
+          {
+            module: 'GmailIntegration',
+            method: 'handleGetEmailList',
+            userIntegrationId: this.userIntegrationId,
+            consecutiveEmptyPages,
+            maxEmptyPages: MAX_EMPTY_PAGES,
+          },
+        );
+      }
       return new GmailTaskResult({ output, tasks });
     }
 
@@ -402,15 +607,42 @@ export class GmailIntegration extends BaseIntegration {
           ),
         );
       }
-    } catch (error) {
+    } catch (error: any) {
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
-        console.log('Auth error detected, refreshing credentials and retrying');
+        if (this.logger) {
+          this.logger.logWithContext(
+            '[Gmail] Auth error detected in handleGetEmailList, refreshing credentials and retrying',
+            {
+              module: 'GmailIntegration',
+              method: 'handleGetEmailList',
+              userIntegrationId: this.userIntegrationId,
+              errorMessage: error.message,
+              errorCode: error.code,
+              errorStatus: error.response?.status,
+              errorStatusText: error.response?.statusText,
+              retryCount,
+            },
+          );
+        }
         await this.refreshCredentials();
         return await this.handleGetEmailList(task, retryCount + 1);
       }
 
-      console.error('Error fetching email list:', error);
+      if (this.logger) {
+        this.logger.errorWithContext(
+          '[Gmail] Error fetching email list',
+          error.stack || '',
+          {
+            module: 'GmailIntegration',
+            method: 'handleGetEmailList',
+            userIntegrationId: this.userIntegrationId,
+            errorMessage: error.message,
+            errorCode: error.code,
+            retryCount,
+          },
+        );
+      }
     }
 
     return new GmailTaskResult({ output, tasks });
@@ -464,17 +696,41 @@ export class GmailIntegration extends BaseIntegration {
           searchableText: this.toSearchableText(content),
         }),
       );
-    } catch (error) {
+    } catch (error: any) {
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
-        console.log(
-          `Auth error detected while downloading email ${emailId}, refreshing credentials and retrying`,
-        );
+        if (this.logger) {
+          this.logger.logWithContext(
+            `[Gmail] Auth error detected while downloading email, refreshing credentials and retrying`,
+            {
+              module: 'GmailIntegration',
+              method: 'handleDownloadEmail',
+              userIntegrationId: this.userIntegrationId,
+              emailId,
+              errorMessage: error.message,
+              errorCode: error.code,
+              retryCount,
+            },
+          );
+        }
         await this.refreshCredentials();
         return await this.handleDownloadEmail(task, retryCount + 1);
       }
 
-      console.error(`Error downloading email ${emailId}:`, error);
+      if (this.logger) {
+        this.logger.errorWithContext(
+          '[Gmail] Error downloading email',
+          error.stack || '',
+          {
+            module: 'GmailIntegration',
+            method: 'handleDownloadEmail',
+            userIntegrationId: this.userIntegrationId,
+            emailId,
+            errorMessage: error.message,
+            retryCount,
+          },
+        );
+      }
       const errorContent = {
         subject: 'Error',
         from: '',
@@ -552,8 +808,19 @@ export class GmailIntegration extends BaseIntegration {
         // Gmail uses base64url encoding (- and _ instead of + and /)
         const base64 = data.replace(/-/g, '+').replace(/_/g, '/');
         return Buffer.from(base64, 'base64').toString('utf-8');
-      } catch (error) {
-        console.error('Error decoding base64 body:', error);
+      } catch (error: any) {
+        if (this.logger) {
+          this.logger.errorWithContext(
+            '[Gmail] Error decoding base64 body',
+            error.stack || '',
+            {
+              module: 'GmailIntegration',
+              method: 'extractBody',
+              userIntegrationId: this.userIntegrationId,
+              errorMessage: error.message,
+            },
+          );
+        }
         return '';
       }
     };

@@ -71,17 +71,20 @@ export abstract class BaseIntegration {
   protected contentExists: ContentExistenceChecker;
   protected credentialService?: any; // CredentialService from common/credential
   protected userIntegrationId?: string;
+  protected logger?: any; // CustomLoggerService from common/logger
 
   constructor(
     credentials: any,
     contentExists?: ContentExistenceChecker,
     credentialService?: any,
     userIntegrationId?: string,
+    logger?: any,
   ) {
     this.credentials = credentials;
     this.contentExists = contentExists || (async () => new Set());
     this.credentialService = credentialService;
     this.userIntegrationId = userIntegrationId;
+    this.logger = logger;
   }
 
   /** Validate the provided credentials */

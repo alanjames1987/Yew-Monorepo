@@ -398,6 +398,7 @@ export class IntegrationLoaderService implements OnModuleInit {
     contentExists?: any,
     credentialService?: any,
     userIntegrationId?: string,
+    logger?: any,
   ): any | undefined {
     const context = {
       module: IntegrationLoaderService.name,
@@ -419,6 +420,7 @@ export class IntegrationLoaderService implements OnModuleInit {
         contentExists,
         credentialService,
         userIntegrationId,
+        logger || this.logger, // Use provided logger or fall back to this.logger
       );
       return instance;
     } catch (error) {
