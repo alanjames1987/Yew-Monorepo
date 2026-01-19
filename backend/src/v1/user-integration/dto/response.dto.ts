@@ -135,10 +135,10 @@ export class UserIntegrationUpdateOneResponseDTO extends BaseReadOneResponseDTO 
   public result: UserIntegrationResult;
 }
 
-export class UserIntegrationReadManyPollingDueResponseDTO extends BaseReadManyResponseDTO {
+export class UserIntegrationDebugReadManyPollingDueResponseDTO extends BaseReadManyResponseDTO {
   constructor(value: any) {
     super(value);
-    this.operation = 'userIntegration.readManyPollingDue';
+    this.operation = 'userIntegration.debugReadManyPollingDue';
     Object.assign(this, value);
   }
 

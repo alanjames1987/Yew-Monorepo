@@ -50,7 +50,7 @@ import {
   UserIntegrationReadOneResponseDTO,
   UserIntegrationCreateOneResponseDTO,
   UserIntegrationUpdateOneResponseDTO,
-  UserIntegrationReadManyPollingDueResponseDTO,
+  UserIntegrationDebugReadManyPollingDueResponseDTO,
 } from './dto/response.dto';
 
 @ApiTags('User Integration')
@@ -113,11 +113,11 @@ export class UserIntegrationController {
     });
   }
 
-  @Get('polling-due')
-  @ApiOkResponse({ type: UserIntegrationReadManyPollingDueResponseDTO })
-  async readManyPollingDue(
+  @Get('debug/polling-due')
+  @ApiOkResponse({ type: UserIntegrationDebugReadManyPollingDueResponseDTO })
+  async debugReadManyPollingDue(
     @Req() req: BaseRequest,
-  ): Promise<UserIntegrationReadManyPollingDueResponseDTO> {
+  ): Promise<UserIntegrationDebugReadManyPollingDueResponseDTO> {
     // Check environment - return 404 if not development
     if (NODE_ENV !== 'development') {
       throw new NotFoundException(
@@ -127,9 +127,9 @@ export class UserIntegrationController {
 
     // Call service method
     const { query, total, results } =
-      await this.userIntegrationService.readManyPollingDue();
+      await this.userIntegrationService.debugReadManyPollingDue();
 
-    return new UserIntegrationReadManyPollingDueResponseDTO({
+    return new UserIntegrationDebugReadManyPollingDueResponseDTO({
       query,
       pagination: { total },
       results,

@@ -64,10 +64,9 @@ export class CredentialService {
         );
 
         try {
-          // Get current credentials from database
-          const integration = await this.userIntegrationService.readOne({
-            id: userIntegrationId,
-          });
+          // Get current credentials from database (includes credentials for refresh)
+          const integration =
+            await this.userIntegrationService.readOnePolling(userIntegrationId);
 
           this.logger.logWithContext(
             `Performing OAuth token refresh for user-integration ${userIntegrationId}`,

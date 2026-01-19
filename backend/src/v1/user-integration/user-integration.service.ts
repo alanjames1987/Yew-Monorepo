@@ -354,6 +354,120 @@ export class UserIntegrationService {
   }
 
   /**
+   * Read one user integration for polling system
+   *
+   * This method is used by the polling system and credential refresh system
+   * to access integrations with credentials. It bypasses user-based filtering
+   * since the polling system operates on all integrations regardless of ownership.
+   *
+   * @param id - User integration UUID
+   * @returns User integration with credentials included
+   * @throws {UserIntegrationNotFoundError} When user integration is not found
+   */
+  async readOnePolling(id: string): Promise<UserIntegration> {
+    const context = {
+      module: 'UserIntegrationService',
+      method: 'readOnePolling',
+      ...this.contextService.getLoggingContext(),
+      id,
+    };
+
+    this.logger.logWithContext(
+      userIntegrationLogs.readOneStarting.replace({ id }),
+      context,
+    );
+
+    try {
+      const entity = await this.userIntegrationRepository.findOne({
+        where: { id },
+      });
+
+      if (!entity) {
+        this.logger.errorWithContext(
+          userIntegrationLogs.readOneNotFoundError.replace({ id }),
+          '',
+          context,
+        );
+        throw new UserIntegrationNotFoundError(id);
+      }
+
+      this.logger.logWithContext(
+        userIntegrationLogs.readOneComplete.replace({
+          id,
+          userId: entity.userId,
+          integrationId: entity.integrationId,
+        }),
+        {
+          ...context,
+          userId: entity.userId,
+          integrationId: entity.integrationId,
+        },
+      );
+
+      return this.toUserIntegration(entity, { includeCredentials: true });
+    } catch (error) {
+      if (!(error instanceof UserIntegrationNotFoundError)) {
+        this.logger.errorWithContext(
+          userIntegrationLogs.readOneUnexpectedError.replace({
+            id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Read user integrations due for polling
+   *
+   * Encapsulates the polling scheduler's query logic. Returns all active integrations
+   * where nextSyncAt is less than or equal to now, limited to 100 results.
+   * Includes credentials for OAuth refresh and polling operations.
+   *
+   * @returns List of user integrations ready for polling
+   */
+  async readManyPolling(): Promise<UserIntegration[]> {
+    const context = {
+      module: 'UserIntegrationService',
+      method: 'readManyPolling',
+      ...this.contextService.getLoggingContext(),
+    };
+
+    this.logger.logWithContext(
+      'Finding user integrations due for polling',
+      context,
+    );
+
+    try {
+      const now = new Date();
+
+      const { results } = await this.readMany({
+        syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        nextSyncAtLte: now,
+        limit: 100,
+        includeCredentials: true,
+      });
+
+      this.logger.logWithContext(
+        `Found ${results.length} user integrations due for polling`,
+        { ...context, count: results.length },
+      );
+
+      return results;
+    } catch (error) {
+      this.logger.errorWithContext(
+        'Error finding integrations due for polling',
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+
+  /**
    * Read user integrations that are due for polling (development only)
    *
    * This method replicates the exact query used by PollingScheduler.checkForDuePolls()
@@ -361,7 +475,7 @@ export class UserIntegrationService {
    *
    * @returns Query parameters used, total count, and list of integrations due for polling
    */
-  async readManyPollingDue(): Promise<{
+  async debugReadManyPollingDue(): Promise<{
     query: any;
     total: number;
     results: UserIntegration[];
@@ -409,8 +523,17 @@ export class UserIntegrationService {
     );
 
     try {
+      const whereClause: any = { id: values.id };
+
+      // Only filter by userId if user is provided
+      // the polling system can use this service to read credentials used when polling
+      // when the system uses this service it does not pass a user field, which is why it is optional
+      if (values.user?.id) {
+        whereClause.userId = values.user.id;
+      }
+
       const entity = await this.userIntegrationRepository.findOne({
-        where: { id: values.id, userId: values.user.id },
+        where: whereClause,
       });
 
       if (!entity) {

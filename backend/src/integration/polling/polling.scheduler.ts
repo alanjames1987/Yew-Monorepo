@@ -9,7 +9,6 @@ import {
   UserIntegrationService,
   UserIntegration,
 } from '../../v1/user-integration/user-integration.service';
-import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
 import { PollingProducer } from './polling.producer';
 import { pollingLogs } from './polling.log';
@@ -39,14 +38,8 @@ export class PollingScheduler {
     this.logger.logWithContext(pollingLogs.cycleStarting, context);
 
     try {
-      const now = new Date();
-
-      const { results } = await this.userIntegrationService.readMany({
-        syncStatus: UserIntegrationSyncStatus.ACTIVE,
-        nextSyncAtLte: now,
-        limit: 100,
-        includeCredentials: true,
-      });
+      // Get all integrations due for polling (encapsulated query)
+      const results = await this.userIntegrationService.readManyPolling();
 
       this.logger.logWithContext(
         pollingLogs.integrationsDueForSync.replace({
