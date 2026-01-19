@@ -30,7 +30,7 @@ import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 
 import { BaseRequest } from '../../common/dto/requests';
 
-import { FRONTEND_URL } from '../../common/config/secrets';
+import { FRONTEND_URL, NODE_ENV } from '../../common/config/secrets';
 
 import { UserIntegrationService } from './user-integration.service';
 
@@ -50,6 +50,7 @@ import {
   UserIntegrationReadOneResponseDTO,
   UserIntegrationCreateOneResponseDTO,
   UserIntegrationUpdateOneResponseDTO,
+  UserIntegrationReadManyPollingDueResponseDTO,
 } from './dto/response.dto';
 
 @ApiTags('User Integration')
@@ -109,6 +110,29 @@ export class UserIntegrationController {
       query: query,
       pagination: { total },
       results: results,
+    });
+  }
+
+  @Get('polling-due')
+  @ApiOkResponse({ type: UserIntegrationReadManyPollingDueResponseDTO })
+  async readManyPollingDue(
+    @Req() req: BaseRequest,
+  ): Promise<UserIntegrationReadManyPollingDueResponseDTO> {
+    // Check environment - return 404 if not development
+    if (NODE_ENV !== 'development') {
+      throw new NotFoundException(
+        'This endpoint is only available in development mode',
+      );
+    }
+
+    // Call service method
+    const { query, total, results } =
+      await this.userIntegrationService.readManyPollingDue();
+
+    return new UserIntegrationReadManyPollingDueResponseDTO({
+      query,
+      pagination: { total },
+      results,
     });
   }
 

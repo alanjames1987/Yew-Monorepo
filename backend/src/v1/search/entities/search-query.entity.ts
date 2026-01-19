@@ -27,7 +27,7 @@ export class SearchQueryEntity {
   })
   public query: Record<string, any>;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 
   // Relations

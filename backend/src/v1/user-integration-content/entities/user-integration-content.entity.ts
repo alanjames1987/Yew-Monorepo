@@ -60,13 +60,13 @@ export class UserIntegrationContentEntity {
   @Column({ type: 'text', nullable: true })
   public searchableText: string | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   public updatedAt: Date;
 
-  @DeleteDateColumn()
+  @DeleteDateColumn({ type: 'timestamptz' })
   public deletedAt: Date | null;
 
   // Relations

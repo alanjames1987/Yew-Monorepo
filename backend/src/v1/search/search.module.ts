@@ -21,10 +21,7 @@ import { SearchQueryService } from './search-query.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      UserIntegrationContentEntity,
-      SearchQueryEntity,
-    ]),
+    TypeOrmModule.forFeature([UserIntegrationContentEntity, SearchQueryEntity]),
     forwardRef(() => AuthorizationModule),
   ],
   controllers: [SearchController],

@@ -354,6 +354,42 @@ export class UserIntegrationService {
   }
 
   /**
+   * Read user integrations that are due for polling (development only)
+   *
+   * This method replicates the exact query used by PollingScheduler.checkForDuePolls()
+   * for debugging purposes. It performs a read-only query without updating any records.
+   *
+   * @returns Query parameters used, total count, and list of integrations due for polling
+   */
+  async readManyPollingDue(): Promise<{
+    query: any;
+    total: number;
+    results: UserIntegration[];
+  }> {
+    const now = new Date();
+
+    // Exact query from polling.scheduler.ts line 44-49
+    const { total, results } = await this.readMany({
+      syncStatus: UserIntegrationSyncStatus.ACTIVE,
+      nextSyncAtLte: now,
+      limit: 100,
+      includeCredentials: true,
+    });
+
+    // Return query parameters for transparency
+    return {
+      query: {
+        syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        nextSyncAtLte: now,
+        limit: 100,
+        includeCredentials: true,
+      },
+      total,
+      results,
+    };
+  }
+
+  /**
    * Read a single user integration by ID
    * @param values - Input containing the user integration identifier
    * @returns The user integration domain object

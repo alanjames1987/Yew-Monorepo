@@ -134,3 +134,29 @@ export class UserIntegrationUpdateOneResponseDTO extends BaseReadOneResponseDTO 
   })
   public result: UserIntegrationResult;
 }
+
+export class UserIntegrationReadManyPollingDueResponseDTO extends BaseReadManyResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'userIntegration.readManyPollingDue';
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    type: Object,
+    description: 'The hardcoded query parameters used (for transparency)',
+    example: {
+      syncStatus: 'active',
+      nextSyncAtLte: '2026-01-19T12:34:56.789Z',
+      limit: 100,
+      includeCredentials: true,
+    },
+  })
+  public query: any;
+
+  @ApiProperty({
+    type: [UserIntegrationResult],
+    description: 'List of user integrations due for polling',
+  })
+  public results: UserIntegrationResult[];
+}

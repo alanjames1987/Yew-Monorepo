@@ -95,13 +95,13 @@ export class UserIntegrationEntity {
   @Column({ type: 'int', default: 15 })
   public pollIntervalMinutes: number;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   public updatedAt: Date;
 
-  @DeleteDateColumn()
+  @DeleteDateColumn({ type: 'timestamptz' })
   public deletedAt: Date | null;
 
   // Relations

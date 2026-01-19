@@ -1,0 +1,63 @@
+// CRITICAL: Load .env file BEFORE any other imports
+// This ensures secrets.ts can read from process.env when it's imported
+require('dotenv').config();
+
+import { DataSource } from 'typeorm';
+
+// Import all entities explicitly for migrations
+import { UserEntity } from '../v1/user/entities/user.entity';
+import { SearchQueryEntity } from '../v1/search/entities/search-query.entity';
+import { UserSessionEntity } from '../v1/user-session/entities/user-session.entity';
+import { UserIntegrationEntity } from '../v1/user-integration/entities/user-integration.entity';
+import { UserIntegrationContentEntity } from '../v1/user-integration-content/entities/user-integration-content.entity';
+
+// Import centralized secrets configuration
+// This import happens AFTER dotenv.config() has loaded the .env file
+import {
+  POSTGRES_URL,
+  POSTGRES_PORT,
+  POSTGRES_USERNAME,
+  POSTGRES_PASSWORD,
+  POSTGRES_DB,
+  NODE_ENV,
+} from '../common/config/secrets';
+
+/**
+ * TypeORM DataSource configuration for migrations
+ *
+ * This configuration is used by the TypeORM CLI for migration operations.
+ * It runs independently of the NestJS application runtime.
+ *
+ * IMPORTANT: Keep this in sync with TypeOrmModule configuration in app.module.ts
+ */
+export default new DataSource({
+  type: 'postgres',
+  host: POSTGRES_URL || 'localhost',
+  port: parseInt(POSTGRES_PORT || '5432'),
+  username: POSTGRES_USERNAME || 'postgres',
+  password: POSTGRES_PASSWORD || 'postgres',
+  database: POSTGRES_DB || 'yew',
+
+  // Explicitly list all entities
+  // This ensures TypeORM knows the expected schema for migration generation
+  entities: [
+    UserEntity,
+    SearchQueryEntity,
+    UserSessionEntity,
+    UserIntegrationEntity,
+    UserIntegrationContentEntity,
+  ],
+
+  // Migration files location
+  migrations: ['src/migrations/*{.ts,.js}'],
+
+  // Table name for tracking migration history
+  migrationsTableName: 'migrations',
+
+  // CRITICAL: Never use synchronize with migrations
+  // synchronize auto-alters schema and can cause data loss
+  synchronize: false,
+
+  // Enable logging in development for debugging
+  logging: NODE_ENV === 'development',
+});
