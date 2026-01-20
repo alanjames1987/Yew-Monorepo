@@ -922,22 +922,59 @@ export class UserIntegrationService {
       // Validate and structure tokens
       const credentials = IntegrationClass.validateTokens(rawTokens);
 
-      // Save integration to database
-      const userIntegration = await this.createOne({
-        userId: session.oauth.userId,
-        integrationId: manifest.domain,
-        integrationDomain: manifest.domain,
-        credentials,
-        status: UserIntegrationStatus.ACTIVE,
-      });
+      // Check if this is a reauth flow
+      const userIntegrationId = session.oauth.userIntegrationId;
 
-      // Clear OAuth session data
-      delete session.oauth;
+      if (userIntegrationId) {
+        // REAUTH FLOW: Update existing integration
 
-      return {
-        success: true,
-        redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration added successfully`)}#/user-integration/${userIntegration.id}`,
-      };
+        // Verify the integration exists and user owns it
+        const existingIntegration = await this.readOne({
+          id: userIntegrationId,
+        });
+
+        if (existingIntegration.userId !== session.oauth.userId) {
+          return {
+            success: false,
+            redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Unauthorized: You do not own this integration.')}#/integration`,
+            error: 'User does not own this integration',
+          };
+        }
+
+        // Update credentials and reset status to ACTIVE
+        await this.updateOne({
+          id: userIntegrationId,
+          credentials,
+          syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        });
+
+        // Clear OAuth session data
+        delete session.oauth;
+
+        return {
+          success: true,
+          redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration re-authenticated successfully`)}#/user-integration/${userIntegrationId}`,
+        };
+      } else {
+        // NEW INTEGRATION FLOW: Create new integration
+
+        // Save integration to database
+        const userIntegration = await this.createOne({
+          userId: session.oauth.userId,
+          integrationId: manifest.domain,
+          integrationDomain: manifest.domain,
+          credentials,
+          status: UserIntegrationStatus.ACTIVE,
+        });
+
+        // Clear OAuth session data
+        delete session.oauth;
+
+        return {
+          success: true,
+          redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration added successfully`)}#/user-integration/${userIntegration.id}`,
+        };
+      }
     } catch (error: any) {
       console.log(error);
 

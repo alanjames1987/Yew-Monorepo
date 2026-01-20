@@ -51,7 +51,10 @@ import {
   UserIntegrationCreateOneResponseDTO,
   UserIntegrationUpdateOneResponseDTO,
   UserIntegrationDebugReadManyPollingDueResponseDTO,
+  UserIntegrationReauthUrlResponseDTO,
 } from './dto/response.dto';
+
+import { UserIntegrationSyncStatus } from './entities/user-integration.entity';
 
 @ApiTags('User Integration')
 @UseGuards(AuthorizationGuard)
@@ -156,6 +159,54 @@ export class UserIntegrationController {
 
       return new UserIntegrationReadOneResponseDTO({
         result,
+      });
+    } catch (error) {
+      if (error instanceof UserIntegrationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Get(':id/reauth-url')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'User integration unique identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiOkResponse({ type: UserIntegrationReauthUrlResponseDTO })
+  async getReauthUrl(
+    @Req() req: any, // Use 'any' to access session
+    @Param('id') id: string,
+  ): Promise<UserIntegrationReauthUrlResponseDTO> {
+    try {
+      // Fetch the user integration to verify ownership and get domain
+      const integration = await this.userIntegrationService.readOne({
+        user: req.user,
+        id,
+      });
+
+      // Optional: Verify integration is in REAUTH_REQUIRED state
+      // (Allow reauth even if not in this state for flexibility)
+      if (integration.syncStatus !== UserIntegrationSyncStatus.REAUTH_REQUIRED) {
+        // Log warning but allow - user might want to manually reauth
+        // Alternatively, could throw BadRequestException here
+      }
+
+      // Use existing authorize() method to generate OAuth URL
+      // This will create session.oauth with state, userId, integration domain
+      const authUrl = await this.userIntegrationService.authorize(
+        integration.integrationDomain,
+        req.session.userId,
+        req.session,
+      );
+
+      // Add userIntegrationId to session to mark this as a reauth flow
+      req.session.oauth.userIntegrationId = id;
+
+      return new UserIntegrationReauthUrlResponseDTO({
+        url: authUrl,
       });
     } catch (error) {
       if (error instanceof UserIntegrationNotFoundError) {

@@ -14,6 +14,11 @@ import { PollingService } from './polling.service';
 import { pollingLogs } from './polling.log';
 import { TaskExecutionFailedError } from './polling.error';
 
+import {
+  UserIntegrationService,
+} from '../../v1/user-integration/user-integration.service';
+import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
+
 @Processor('task-runner')
 export class PollingProcessor {
   constructor(
@@ -23,6 +28,7 @@ export class PollingProcessor {
     private readonly producer: PollingProducer,
     private readonly service: PollingService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
+    private readonly userIntegrationService: UserIntegrationService,
   ) {}
 
   @Process({ name: 'run-integration-task', concurrency: 10 })
@@ -129,6 +135,39 @@ export class PollingProcessor {
         followUpTaskCount: result.tasks?.length || 0,
       };
     } catch (error) {
+      // Check if this is a reauth-required error
+      const isReauthError = this.isReauthRequiredError(error);
+
+      if (isReauthError) {
+        this.logger.logWithContext(
+          'Integration requires re-authentication, updating status',
+          {
+            ...context,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+
+        try {
+          // Update syncStatus to REAUTH_REQUIRED
+          await this.userIntegrationService.updateOne({
+            id: userIntegrationId,
+            syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED,
+          });
+
+          this.logger.logWithContext(
+            'Successfully marked integration as requiring re-authentication',
+            context,
+          );
+        } catch (updateError) {
+          // Log but don't fail - the error will be thrown below anyway
+          this.logger.errorWithContext(
+            'Failed to update integration status to REAUTH_REQUIRED',
+            updateError instanceof Error ? updateError.stack || '' : String(updateError),
+            context,
+          );
+        }
+      }
+
       this.logger.errorWithContext(
         pollingLogs.taskProcessingFailed.replace({
           taskType: task.type,
@@ -145,5 +184,18 @@ export class PollingProcessor {
         error as Error,
       );
     }
+  }
+
+  /**
+   * Check if an error indicates that the integration requires re-authentication
+   */
+  private isReauthRequiredError(error: any): boolean {
+    return (
+      error.message?.includes('invalid_grant') ||
+      error.message?.includes('Token has been expired or revoked') ||
+      error.response?.data?.error === 'invalid_grant' ||
+      error.code === 401 ||
+      error.response?.status === 401
+    );
   }
 }

@@ -6,7 +6,10 @@ import {
 } from '../../../common/dto/responses';
 
 import { UserIntegrationReadManyQueryDTO } from './request.dto';
-import { UserIntegrationStatus } from '../entities/user-integration.entity';
+import {
+  UserIntegrationStatus,
+  UserIntegrationSyncStatus,
+} from '../entities/user-integration.entity';
 
 export class UserIntegrationResult {
   @ApiProperty({
@@ -57,6 +60,43 @@ export class UserIntegrationResult {
     description: 'Connection status',
   })
   public status: UserIntegrationStatus;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    example: '2025-01-01T00:00:00.000Z',
+    description: 'When the last sync completed',
+  })
+  public lastSyncAt: Date | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    example: '2025-01-01T00:15:00.000Z',
+    description: 'When the next sync should occur',
+  })
+  public nextSyncAt: Date | null;
+
+  @ApiProperty({
+    type: Object,
+    example: { historyId: '12345', cursor: 'abc123' },
+    description: 'Integration-specific sync state (cursors, tokens, last message IDs, etc.)',
+  })
+  public syncState: Record<string, any>;
+
+  @ApiProperty({
+    enum: UserIntegrationSyncStatus,
+    example: UserIntegrationSyncStatus.ACTIVE,
+    description: 'Polling status - whether background polling is active, paused, errored, or requires re-authentication. Values: active, paused, error, reauth_required',
+  })
+  public syncStatus: UserIntegrationSyncStatus;
+
+  @ApiProperty({
+    type: Number,
+    example: 15,
+    description: 'How often to poll this integration (in minutes)',
+  })
+  public pollIntervalMinutes: number;
 
   @ApiProperty({
     type: Date,
@@ -159,4 +199,17 @@ export class UserIntegrationDebugReadManyPollingDueResponseDTO extends BaseReadM
     description: 'List of user integrations due for polling',
   })
   public results: UserIntegrationResult[];
+}
+
+export class UserIntegrationReauthUrlResponseDTO {
+  @ApiProperty({
+    type: String,
+    description: 'OAuth authorization URL for re-authentication',
+    example: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=...&state=...',
+  })
+  public url: string;
+
+  constructor(config: { url: string }) {
+    this.url = config.url;
+  }
 }
