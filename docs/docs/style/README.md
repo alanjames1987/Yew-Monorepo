@@ -108,6 +108,10 @@ export * from './user.entity';
 import { UserService } from '../user/user.service';
 ```
 
+## File Naming
+
+All files in the codebase should be named with "kebab-case", this means all lowercase letters and hyphens that separate these words.
+
 ## Database Design
 
 ### No Arrays in Records (Exception: Denormalization)
