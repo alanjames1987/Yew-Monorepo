@@ -139,35 +139,6 @@ export class UserIntegrationController {
     });
   }
 
-  @Get(':id')
-  @ApiParam({
-    name: 'id',
-    type: String,
-    description: 'User integration unique identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @ApiOkResponse({ type: UserIntegrationReadOneResponseDTO })
-  async readOne(
-    @Req() req: BaseRequest,
-    @Param('id') id: string,
-  ): Promise<UserIntegrationReadOneResponseDTO> {
-    try {
-      const result = await this.userIntegrationService.readOne({
-        user: req.user,
-        id,
-      });
-
-      return new UserIntegrationReadOneResponseDTO({
-        result,
-      });
-    } catch (error) {
-      if (error instanceof UserIntegrationNotFoundError) {
-        throw new NotFoundException(error.message);
-      }
-      throw error;
-    }
-  }
-
   @Get(':id/reauth-url')
   @ApiParam({
     name: 'id',
@@ -209,6 +180,35 @@ export class UserIntegrationController {
 
       return new UserIntegrationReauthUrlResponseDTO({
         url: authUrl,
+      });
+    } catch (error) {
+      if (error instanceof UserIntegrationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Get(':id')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'User integration unique identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiOkResponse({ type: UserIntegrationReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<UserIntegrationReadOneResponseDTO> {
+    try {
+      const result = await this.userIntegrationService.readOne({
+        user: req.user,
+        id,
+      });
+
+      return new UserIntegrationReadOneResponseDTO({
+        result,
       });
     } catch (error) {
       if (error instanceof UserIntegrationNotFoundError) {
