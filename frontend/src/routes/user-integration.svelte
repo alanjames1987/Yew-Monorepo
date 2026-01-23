@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Eye } from 'lucide-svelte';
+  import { Eye, AlertTriangle, RefreshCw } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -23,6 +23,11 @@
     config: Record<string, any>;
     meta: Record<string, any>;
     status: 'active' | 'inactive' | 'error';
+    lastSyncAt: string | null;
+    nextSyncAt: string | null;
+    syncState: Record<string, any>;
+    syncStatus: 'active' | 'paused' | 'error' | 'REAUTH_REQUIRED';
+    pollIntervalMinutes: number;
     createdAt: string;
     updatedAt: string;
   }
@@ -45,6 +50,7 @@
     integrationDomain: string;
     config: Record<string, any>;
     status: 'active' | 'inactive' | 'error';
+    syncStatus: 'active' | 'paused' | 'error' | 'REAUTH_REQUIRED';
     createdAt: string;
     updatedAt: string;
 
@@ -53,6 +59,9 @@
     description: string;
     version: string;
     icon: string; // Constructed URL
+
+    // Reauth-specific
+    reauthUrl: string | null;
   }
 
   // Component state
@@ -60,6 +69,7 @@
   let isLoading = $state(false);
   let integrationToDelete = $state<UserIntegrationDisplay | null>(null);
   let isDeletingId = $state<string | null>(null);
+  let fetchingReauthId = $state<string | null>(null);
   let currentPage = $state(1);
   let totalPages = $state(1);
   let totalItems = $state(0);
@@ -128,6 +138,50 @@
     } finally {
       isDeletingId = null;
       integrationToDelete = null; // Close dialog
+    }
+  }
+
+  /**
+   * handleReauthClick - Fetches reauth URL and redirects
+   */
+  async function handleReauthClick(integration: UserIntegrationDisplay) {
+    if (fetchingReauthId !== null) return;
+
+    fetchingReauthId = integration.id;
+
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/${integration.id}/reauth-url`,
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
+
+      if (!response.ok) {
+        toast.error('Error', {
+          description: 'Failed to get re-authentication URL. Please try again.',
+        });
+        return;
+      }
+
+      const data = await response.json();
+
+      if (data.url) {
+        // Redirect to OAuth URL
+        window.location.href = data.url;
+      } else {
+        toast.error('Error', {
+          description: 'Invalid response from server.',
+        });
+      }
+    } catch (error) {
+      console.error('Failed to get reauth URL:', error);
+      toast.error('Error', {
+        description: 'Failed to get re-authentication URL. Please try again.',
+      });
+    } finally {
+      fetchingReauthId = null;
     }
   }
 
@@ -223,6 +277,7 @@
           integrationDomain: ui.integrationDomain,
           config: ui.config,
           status: ui.status,
+          syncStatus: ui.syncStatus,
           createdAt: ui.createdAt,
           updatedAt: ui.updatedAt,
 
@@ -231,6 +286,9 @@
           description: manifest?.description || 'No description available',
           version: manifest?.version || 'Unknown',
           icon: `${config.BACKEND_URL}/v1/integration/${ui.integrationDomain}/icon.png`,
+
+          // Reauth-specific
+          reauthUrl: null,
         };
       });
     } catch (error) {
@@ -247,6 +305,9 @@
     // Read URL query parameters
     const urlParams = new URLSearchParams(window.location.search);
     const page = urlParams.get('page');
+    const success = urlParams.get('success');
+    const error = urlParams.get('error');
+    const message = urlParams.get('message');
 
     // Set page from URL if present
     if (page) {
@@ -254,6 +315,29 @@
       if (!isNaN(pageNum) && pageNum > 0) {
         currentPage = pageNum;
       }
+    }
+
+    // Handle post-reauth redirect messages
+    if (success === 'true' && message) {
+      toast.success('Success', {
+        description: decodeURIComponent(message),
+      });
+
+      // Clean up URL parameters
+      urlParams.delete('success');
+      urlParams.delete('message');
+      const newUrl = `${window.location.pathname}${urlParams.toString() ? '?' + urlParams.toString() : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', newUrl);
+    } else if (error === 'true' && message) {
+      toast.error('Error', {
+        description: decodeURIComponent(message),
+      });
+
+      // Clean up URL parameters
+      urlParams.delete('error');
+      urlParams.delete('message');
+      const newUrl = `${window.location.pathname}${urlParams.toString() ? '?' + urlParams.toString() : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', newUrl);
     }
 
     await fetchIntegrations();
@@ -301,55 +385,104 @@
     {:else}
       <ul class="space-y-0">
         {#each integrations as integration (integration.id)}
-          <li
-            class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"
-          >
-            <!-- Left: Integration info -->
-            <div class="flex items-center gap-4">
-              <!-- Icon -->
-              <img
-                src={integration.icon}
-                alt={`${integration.name} icon`}
-                onerror={(e) => {
-                  (e.currentTarget as HTMLImageElement).src =
-                    '/images/icon.png';
-                }}
-                class="h-12 w-12 rounded"
-              />
-
-              <!-- Details -->
-              <div class="flex flex-col gap-1">
-                <h2 class="text-foreground text-lg font-semibold">
-                  {integration.name}
-                </h2>
-                <p class="text-muted-foreground text-sm">
-                  {integration.description}
-                </p>
-                <div class="text-muted-foreground flex gap-2 text-xs">
-                  <span>Version {integration.version}</span>
-                  <span>•</span>
-                  <span class="capitalize">{integration.status}</span>
+          <li class="border-border border-b">
+            <!-- Warning Banner for REAUTH_REQUIRED -->
+            {#if integration.syncStatus === 'REAUTH_REQUIRED'}
+              <div
+                class="flex items-start gap-3 bg-yellow-50 px-6 py-3 text-yellow-800 dark:bg-yellow-950/20 dark:text-yellow-200"
+              >
+                <AlertTriangle class="mt-0.5 h-5 w-5 flex-shrink-0" />
+                <div class="flex-1">
+                  <p class="text-sm font-semibold">
+                    Re-authentication Required
+                  </p>
+                  <p class="mt-1 text-xs opacity-90">
+                    This integration requires re-authentication. Your
+                    credentials may have expired or been revoked. Click
+                    "Re-authenticate" to restore access.
+                  </p>
                 </div>
               </div>
-            </div>
+            {/if}
 
-            <!-- Right: Action buttons -->
-            <div class="flex gap-2">
-              <Button
-                variant="outline"
-                onclick={() => handleViewDetailsClick(integration)}
-                class="gap-2"
-              >
-                <Eye class="h-4 w-4" />
-                View Details
-              </Button>
-              <Button
-                variant="destructive"
-                onclick={() => handleRemoveClick(integration)}
-                disabled={isDeletingId !== null}
-              >
-                Remove Integration
-              </Button>
+            <!-- Integration Info -->
+            <div
+              class="hover:bg-accent/50 flex items-center justify-between px-6 py-4 transition-colors"
+            >
+              <!-- Left: Integration info -->
+              <div class="flex items-center gap-4">
+                <!-- Icon -->
+                <img
+                  src={integration.icon}
+                  alt={`${integration.name} icon`}
+                  onerror={(e) => {
+                    (e.currentTarget as HTMLImageElement).src =
+                      '/images/icon.png';
+                  }}
+                  class="h-12 w-12 rounded"
+                />
+
+                <!-- Details -->
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-foreground text-lg font-semibold">
+                      {integration.name}
+                    </h2>
+                    {#if integration.syncStatus === 'REAUTH_REQUIRED'}
+                      <span
+                        class="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200"
+                      >
+                        <AlertTriangle class="h-3 w-3" />
+                        Action Required
+                      </span>
+                    {/if}
+                  </div>
+                  <p class="text-muted-foreground text-sm">
+                    {integration.description}
+                  </p>
+                  <div class="text-muted-foreground flex gap-2 text-xs">
+                    <span>Version {integration.version}</span>
+                    <span>•</span>
+                    <span class="capitalize">{integration.status}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Action buttons -->
+              <div class="flex gap-2">
+                {#if integration.syncStatus === 'REAUTH_REQUIRED'}
+                  <Button
+                    variant="default"
+                    onclick={() => handleReauthClick(integration)}
+                    disabled={fetchingReauthId !== null}
+                    class="gap-2 bg-yellow-600 hover:bg-yellow-700"
+                  >
+                    {#if fetchingReauthId === integration.id}
+                      <RefreshCw class="h-4 w-4 animate-spin" />
+                      Loading...
+                    {:else}
+                      <RefreshCw class="h-4 w-4" />
+                      Re-authenticate
+                    {/if}
+                  </Button>
+                {:else}
+                  <Button
+                    variant="outline"
+                    onclick={() => handleViewDetailsClick(integration)}
+                    class="gap-2"
+                  >
+                    <Eye class="h-4 w-4" />
+                    View Details
+                  </Button>
+                {/if}
+                <Button
+                  variant="destructive"
+                  onclick={() => handleRemoveClick(integration)}
+                  disabled={isDeletingId !== null}
+                >
+                  Remove Integration
+                </Button>
+              </div>
             </div>
           </li>
         {/each}

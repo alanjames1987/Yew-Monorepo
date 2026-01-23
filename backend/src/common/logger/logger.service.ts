@@ -58,7 +58,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       undefined,
       logCode,
     );
-    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    const consoleMessage = this.formatMessageWithContext(
+      formattedMessage,
+      context,
+    );
     super.log(consoleMessage, context.module);
     this.sendToLoki(logEntry);
   }
@@ -86,7 +89,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       trace,
       logCode,
     );
-    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    const consoleMessage = this.formatMessageWithContext(
+      formattedMessage,
+      context,
+    );
     super.error(consoleMessage, trace, context.module);
     this.sendToLoki(logEntry);
   }
@@ -109,7 +115,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       undefined,
       logCode,
     );
-    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    const consoleMessage = this.formatMessageWithContext(
+      formattedMessage,
+      context,
+    );
     super.warn(consoleMessage, context.module);
     this.sendToLoki(logEntry);
   }
@@ -132,7 +141,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
       undefined,
       logCode,
     );
-    const consoleMessage = this.formatMessageWithContext(formattedMessage, context);
+    const consoleMessage = this.formatMessageWithContext(
+      formattedMessage,
+      context,
+    );
     super.debug(consoleMessage, context.module);
     this.sendToLoki(logEntry);
   }
@@ -144,7 +156,10 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
    * @param context - The context object
    * @returns Formatted message with context appended
    */
-  private formatMessageWithContext(message: string, context: LogContext): string {
+  private formatMessageWithContext(
+    message: string,
+    context: LogContext,
+  ): string {
     // Extract context fields, excluding 'module' since it's shown separately
     const contextEntries = Object.entries(context)
       .filter(([key]) => key !== 'module')

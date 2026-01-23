@@ -47,11 +47,14 @@
 
     try {
       // Replace with real API when ready
-      const response = await authenticatedFetch(config.BACKEND_URL + '/v1/user/' + user.id, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim() }),
-      });
+      const response = await authenticatedFetch(
+        config.BACKEND_URL + '/v1/user/' + user.id,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name.trim() }),
+        },
+      );
 
       if (!response.ok) {
         throw new Error('Failed to update profile');
@@ -70,9 +73,12 @@
 
   onMount(async () => {
     try {
-      const response = await authenticatedFetch(config.BACKEND_URL + '/v1/user/me', {
-        method: 'GET',
-      });
+      const response = await authenticatedFetch(
+        config.BACKEND_URL + '/v1/user/me',
+        {
+          method: 'GET',
+        },
+      );
 
       if (!response.ok) {
         throw new Error('Request failed');

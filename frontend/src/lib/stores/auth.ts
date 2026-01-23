@@ -46,10 +46,13 @@ function createAuthStore() {
       try {
         update((state) => ({ ...state, isChecking: true }));
 
-        const response = await fetch(config.BACKEND_URL + '/v1/user-session/me', {
-          method: 'GET',
-          credentials: 'include',
-        });
+        const response = await fetch(
+          config.BACKEND_URL + '/v1/user-session/me',
+          {
+            method: 'GET',
+            credentials: 'include',
+          },
+        );
 
         if (response.ok) {
           const data = await response.json();

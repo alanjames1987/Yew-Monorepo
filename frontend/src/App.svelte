@@ -31,12 +31,24 @@
 
   const routes = {
     '/': wrap({ component: Home as any, conditions: [authGuard] }),
-    '/integration': wrap({ component: Integration as any, conditions: [authGuard] }),
+    '/integration': wrap({
+      component: Integration as any,
+      conditions: [authGuard],
+    }),
     '/login': Login as any,
     '/user': wrap({ component: User as any, conditions: [authGuard] }),
-    '/user-integration': wrap({ component: UserIntegration as any, conditions: [authGuard] }),
-    '/user-integration/:id': wrap({ component: UserIntegrationById as any, conditions: [authGuard] }),
-    '/user-session': wrap({ component: UserSession as any, conditions: [authGuard] }),
+    '/user-integration': wrap({
+      component: UserIntegration as any,
+      conditions: [authGuard],
+    }),
+    '/user-integration/:id': wrap({
+      component: UserIntegrationById as any,
+      conditions: [authGuard],
+    }),
+    '/user-session': wrap({
+      component: UserSession as any,
+      conditions: [authGuard],
+    }),
     '/search': wrap({ component: Search as any, conditions: [authGuard] }),
   };
 

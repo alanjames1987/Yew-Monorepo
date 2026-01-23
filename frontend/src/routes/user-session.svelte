@@ -59,10 +59,13 @@
    */
   async function fetchCurrentSession() {
     try {
-      const response = await authenticatedFetch(`${config.BACKEND_URL}/v1/user-session/me`, {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-      });
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-session/me`,
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
 
       if (!response.ok) {
         throw new Error('Failed to fetch current session');

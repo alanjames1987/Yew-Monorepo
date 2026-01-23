@@ -23,7 +23,7 @@ export enum UserIntegrationSyncStatus {
   ACTIVE = 'active',
   PAUSED = 'paused',
   ERROR = 'error',
-  REAUTH_REQUIRED = 'reauth_required',
+  REAUTH_REQUIRED = 'REAUTH_REQUIRED',
 }
 
 @Entity('user_integration')

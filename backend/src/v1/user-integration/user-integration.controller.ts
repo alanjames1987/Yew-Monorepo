@@ -189,7 +189,9 @@ export class UserIntegrationController {
 
       // Optional: Verify integration is in REAUTH_REQUIRED state
       // (Allow reauth even if not in this state for flexibility)
-      if (integration.syncStatus !== UserIntegrationSyncStatus.REAUTH_REQUIRED) {
+      if (
+        integration.syncStatus !== UserIntegrationSyncStatus.REAUTH_REQUIRED
+      ) {
         // Log warning but allow - user might want to manually reauth
         // Alternatively, could throw BadRequestException here
       }

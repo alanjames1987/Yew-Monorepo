@@ -32,7 +32,7 @@ async function revalidateSession(): Promise<boolean> {
  */
 export async function authenticatedFetch(
   url: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
 ): Promise<Response> {
   // Ensure credentials are included
   const fetchOptions: RequestInit = {

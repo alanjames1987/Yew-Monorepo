@@ -80,14 +80,16 @@ export class UserIntegrationResult {
   @ApiProperty({
     type: Object,
     example: { historyId: '12345', cursor: 'abc123' },
-    description: 'Integration-specific sync state (cursors, tokens, last message IDs, etc.)',
+    description:
+      'Integration-specific sync state (cursors, tokens, last message IDs, etc.)',
   })
   public syncState: Record<string, any>;
 
   @ApiProperty({
     enum: UserIntegrationSyncStatus,
     example: UserIntegrationSyncStatus.ACTIVE,
-    description: 'Polling status - whether background polling is active, paused, errored, or requires re-authentication. Values: active, paused, error, reauth_required',
+    description:
+      'Polling status - whether background polling is active, paused, errored, or requires re-authentication. Values: active, paused, error, REAUTH_REQUIRED',
   })
   public syncStatus: UserIntegrationSyncStatus;
 
@@ -205,7 +207,8 @@ export class UserIntegrationReauthUrlResponseDTO {
   @ApiProperty({
     type: String,
     description: 'OAuth authorization URL for re-authentication',
-    example: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=...&state=...',
+    example:
+      'https://accounts.google.com/o/oauth2/v2/auth?client_id=...&state=...',
   })
   public url: string;
 

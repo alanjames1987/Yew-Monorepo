@@ -14,9 +14,7 @@ import { PollingService } from './polling.service';
 import { pollingLogs } from './polling.log';
 import { TaskExecutionFailedError } from './polling.error';
 
-import {
-  UserIntegrationService,
-} from '../../v1/user-integration/user-integration.service';
+import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
 @Processor('task-runner')
@@ -162,7 +160,9 @@ export class PollingProcessor {
           // Log but don't fail - the error will be thrown below anyway
           this.logger.errorWithContext(
             'Failed to update integration status to REAUTH_REQUIRED',
-            updateError instanceof Error ? updateError.stack || '' : String(updateError),
+            updateError instanceof Error
+              ? updateError.stack || ''
+              : String(updateError),
             context,
           );
         }

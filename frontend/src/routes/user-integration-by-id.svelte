@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { ArrowLeft } from 'lucide-svelte';
+  import { ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-svelte';
 
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import { Card } from '$lib/components/ui/card';
@@ -27,6 +27,7 @@
     integrationDomain: string;
     config: Record<string, any> | null;
     status: string;
+    syncStatus: 'active' | 'paused' | 'error' | 'REAUTH_REQUIRED';
     lastSyncAt: string | null;
     nextSyncAt: string | null;
     pollIntervalMinutes: number;
@@ -86,6 +87,7 @@
   let isLoadingIntegration = $state(true);
   let isLoadingContent = $state(true);
   let isLoadingManifest = $state(true);
+  let isFetchingReauth = $state(false);
 
   // Data states
   let userIntegration = $state<UserIntegration | null>(null);
@@ -376,6 +378,45 @@
     }
   }
 
+  async function handleReauth() {
+    if (!userIntegration || isFetchingReauth) return;
+
+    isFetchingReauth = true;
+
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/${userIntegration.id}/reauth-url`,
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
+
+      if (!response.ok) {
+        toast.error('Failed to get re-authentication URL', {
+          description: 'Please try again later.',
+        });
+        return;
+      }
+
+      const data = await response.json();
+
+      if (data.url) {
+        // Redirect to OAuth URL
+        window.location.href = data.url;
+      } else {
+        toast.error('Invalid response from server');
+      }
+    } catch (err) {
+      console.error('Failed to get reauth URL:', err);
+      toast.error('Failed to get re-authentication URL', {
+        description: 'Please try again later.',
+      });
+    } finally {
+      isFetchingReauth = false;
+    }
+  }
+
   // Lifecycle
   onMount(async () => {
     const id = params.id;
@@ -386,9 +427,10 @@
       return;
     }
 
-    // Check for OAuth success messages (success redirects here)
+    // Check for OAuth success/error messages (redirects here after OAuth)
     const urlParams = new URLSearchParams(window.location.search);
     const success = urlParams.get('success');
+    const errorParam = urlParams.get('error');
     const message = urlParams.get('message');
 
     if (success === 'true' && message) {
@@ -396,6 +438,12 @@
         description: decodeURIComponent(message),
       });
       // Clean URL to remove query params (keep the ID in the path)
+      window.history.replaceState({}, '', `/#/user-integration/${id}`);
+    } else if (errorParam === 'true' && message) {
+      toast.error('Error', {
+        description: decodeURIComponent(message),
+      });
+      // Clean URL to remove query params
       window.history.replaceState({}, '', `/#/user-integration/${id}`);
     }
 
@@ -486,6 +534,48 @@
           </p>
         </div>
 
+        <!-- Reauth Warning Banner -->
+        {#if userIntegration.syncStatus === 'REAUTH_REQUIRED'}
+          <Card
+            class="mb-6 border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950/20"
+          >
+            <div class="p-6">
+              <div class="flex items-start gap-3">
+                <AlertTriangle
+                  class="mt-0.5 h-6 w-6 flex-shrink-0 text-yellow-600 dark:text-yellow-400"
+                />
+                <div class="flex-1">
+                  <h3
+                    class="mb-2 text-lg font-semibold text-yellow-900 dark:text-yellow-100"
+                  >
+                    Re-authentication Required
+                  </h3>
+                  <p
+                    class="mb-4 text-sm text-yellow-800 dark:text-yellow-200/90"
+                  >
+                    This integration requires re-authentication. Your
+                    credentials may have expired or been revoked. Click the
+                    button below to restore access and resume syncing.
+                  </p>
+                  <Button
+                    onclick={handleReauth}
+                    disabled={isFetchingReauth}
+                    class="gap-2 bg-yellow-600 hover:bg-yellow-700"
+                  >
+                    {#if isFetchingReauth}
+                      <RefreshCw class="h-4 w-4 animate-spin" />
+                      Loading...
+                    {:else}
+                      <RefreshCw class="h-4 w-4" />
+                      Re-authenticate Integration
+                    {/if}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Card>
+        {/if}
+
         <!-- Integration Details Card -->
         <Card class="mb-6 p-6">
           <h2 class="mb-4 text-xl font-semibold">Integration Details</h2>
@@ -555,7 +645,7 @@
                   bind:value={pollIntervalMinutes}
                   min="5"
                   max="1440"
-                  class="w-24 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  class="border-input bg-background ring-offset-background focus-visible:ring-ring w-24 rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
                 />
                 <span class="text-muted-foreground text-sm">minutes</span>
 
@@ -614,7 +704,9 @@
                     : 'Not scheduled'}
                   {#if userIntegration.nextSyncAt}
                     <span class="text-muted-foreground text-sm">
-                      ({new Date(userIntegration.nextSyncAt).toLocaleTimeString()})
+                      ({new Date(
+                        userIntegration.nextSyncAt,
+                      ).toLocaleTimeString()})
                     </span>
                   {/if}
                 </p>

@@ -411,17 +411,20 @@ export class GmailIntegration extends BaseIntegration {
           const { credentials } = await oauth2Client.refreshAccessToken();
 
           if (this.logger) {
-            this.logger.logWithContext('[Gmail] Successfully refreshed access token', {
-              module: 'GmailIntegration',
-              method: 'refreshCredentials',
-              userIntegrationId: this.userIntegrationId,
-              hasAccessToken: !!credentials.access_token,
-              hasRefreshToken: !!credentials.refresh_token,
-              hasExpiryDate: !!credentials.expiry_date,
-              expiryDate: credentials.expiry_date,
-              scope: credentials.scope,
-              tokenType: credentials.token_type,
-            });
+            this.logger.logWithContext(
+              '[Gmail] Successfully refreshed access token',
+              {
+                module: 'GmailIntegration',
+                method: 'refreshCredentials',
+                userIntegrationId: this.userIntegrationId,
+                hasAccessToken: !!credentials.access_token,
+                hasRefreshToken: !!credentials.refresh_token,
+                hasExpiryDate: !!credentials.expiry_date,
+                expiryDate: credentials.expiry_date,
+                scope: credentials.scope,
+                tokenType: credentials.token_type,
+              },
+            );
           }
 
           return {

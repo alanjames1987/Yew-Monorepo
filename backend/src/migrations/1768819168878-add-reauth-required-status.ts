@@ -4,9 +4,9 @@ export class AddReauthRequiredStatus1768819168878
   implements MigrationInterface
 {
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Add reauth_required to the user_integration_sync_status_enum
+    // Add REAUTH_REQUIRED to the user_integration_sync_status_enum
     await queryRunner.query(
-      `ALTER TYPE user_integration_sync_status_enum ADD VALUE 'reauth_required'`,
+      `ALTER TYPE user_integration_sync_status_enum ADD VALUE 'REAUTH_REQUIRED'`,
     );
 
     // Verify the enum value was added successfully
@@ -15,14 +15,14 @@ export class AddReauthRequiredStatus1768819168878
     `);
 
     const enumValues = result.map((row: any) => row.enum_value);
-    if (!enumValues.includes('reauth_required')) {
+    if (!enumValues.includes('REAUTH_REQUIRED')) {
       throw new Error(
-        'Migration failed: reauth_required was not added to user_integration_sync_status_enum',
+        'Migration failed: REAUTH_REQUIRED was not added to user_integration_sync_status_enum',
       );
     }
 
     console.log(
-      `✓ Successfully added reauth_required to user_integration_sync_status_enum. Current values: ${enumValues.join(', ')}`,
+      `✓ Successfully added REAUTH_REQUIRED to user_integration_sync_status_enum. Current values: ${enumValues.join(', ')}`,
     );
   }
 
@@ -37,8 +37,8 @@ export class AddReauthRequiredStatus1768819168878
 
     // For now, this migration is effectively irreversible
     console.warn(
-      'WARNING: Rolling back reauth_required enum value is not supported. ' +
-        'Ensure no user_integration records have syncStatus = reauth_required before proceeding.',
+      'WARNING: Rolling back REAUTH_REQUIRED enum value is not supported. ' +
+        'Ensure no user_integration records have syncStatus = REAUTH_REQUIRED before proceeding.',
     );
   }
 }
