@@ -1,0 +1,304 @@
+import { INestApplication } from '@nestjs/common';
+import { default as request } from 'supertest';
+
+import { App } from '../../util/app.module';
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
+import {
+  UserIntegrationStatus,
+  UserIntegrationSyncStatus,
+} from '../../../src/v1/user-integration/entities/user-integration.entity';
+
+describe('UserIntegration OAuth Reauth (e2e)', () => {
+  let options: any;
+  let app: INestApplication;
+  let user;
+  let cookie;
+
+  beforeAll(async () => {
+    options = await App.init();
+    app = options.app;
+    await App.clearDatabase();
+  });
+
+  afterAll(async () => {
+    await App.clearDatabase();
+    await App.close();
+  });
+
+  describe('OAuth Re-authentication Flow', () => {
+    let userIntegrationId: string;
+    let contentId: string;
+
+    beforeEach(async () => {
+      // Create user and session
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+      cookie = values.cookie;
+      user = values.user;
+
+      // Create a user integration with initial credentials
+      const integration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'gmail',
+          integrationDomain: 'gmail',
+          credentials: {
+            accessToken: 'old-access-token',
+            refreshToken: 'old-refresh-token',
+          },
+          config: {},
+          meta: {},
+          status: UserIntegrationStatus.ACTIVE,
+          syncStatus: UserIntegrationSyncStatus.ACTIVE,
+          pollIntervalMinutes: 15,
+          syncState: {},
+        }),
+      );
+      userIntegrationId = integration.id;
+
+      // Create some content linked to this integration
+      const content = await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: integration.id,
+          integrationDomain: 'gmail',
+          content: {
+            subject: 'Test Email',
+            from: 'test@example.com',
+          },
+          externalId: 'email-123',
+          externalTimestamp: new Date(),
+          searchableText: 'Test Email from test@example.com',
+        }),
+      );
+      contentId = content.id;
+    });
+
+    afterEach(async () => {
+      await App.clearDatabase();
+    });
+
+    it('should successfully get reauth URL for REAUTH_REQUIRED integration', async () => {
+      // Mark integration as requiring reauth
+      await options.REPOSITORIES.userIntegration.update(
+        { id: userIntegrationId },
+        { syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED },
+      );
+
+      // Get reauth URL
+      const response = await request(app.getHttpServer())
+        .get(`/v1/user-integration/${userIntegrationId}/reauth-url`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.url).toBeDefined();
+      expect(response.body.url).toContain('https://');
+      expect(response.body.url).toContain('oauth');
+    });
+
+    it('should allow reauth URL even if not in REAUTH_REQUIRED status', async () => {
+      // Integration is still ACTIVE (user might want to manually reauth)
+      const response = await request(app.getHttpServer())
+        .get(`/v1/user-integration/${userIntegrationId}/reauth-url`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.url).toBeDefined();
+      expect(response.body.url).toContain('https://');
+    });
+
+    it('should reject reauth URL for integration user does not own', async () => {
+      // Create another user
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create({
+          name: 'test2',
+          email: 'test2@test.com',
+          password: 'password',
+        }),
+      );
+
+      // Create integration for user2
+      const integration2 = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user2.id,
+          integrationId: 'gmail',
+          integrationDomain: 'gmail',
+          credentials: { accessToken: 'token' },
+          config: {},
+          meta: {},
+          status: UserIntegrationStatus.ACTIVE,
+          syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED,
+          pollIntervalMinutes: 15,
+          syncState: {},
+        }),
+      );
+
+      // Try to get reauth URL for user2's integration using user1's cookie
+      await request(app.getHttpServer())
+        .get(`/v1/user-integration/${integration2.id}/reauth-url`)
+        .set('Cookie', cookie)
+        .expect(404); // Should not find it due to ownership filter
+    });
+
+    it('should reject reauth URL for non-existent integration', async () => {
+      const fakeId = '00000000-0000-0000-0000-000000000000';
+
+      await request(app.getHttpServer())
+        .get(`/v1/user-integration/${fakeId}/reauth-url`)
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
+    it('should reject reauth URL when not authenticated', async () => {
+      await request(app.getHttpServer())
+        .get(`/v1/user-integration/${userIntegrationId}/reauth-url`)
+        .expect(403);
+    });
+
+    it('should verify content relationships preserved after reauth status change', async () => {
+      // Mark integration as requiring reauth
+      await options.REPOSITORIES.userIntegration.update(
+        { id: userIntegrationId },
+        { syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED },
+      );
+
+      // Verify content still exists and is linked
+      const content = await options.REPOSITORIES.userIntegrationContent.findOne(
+        {
+          where: { id: contentId },
+        },
+      );
+
+      expect(content).toBeDefined();
+      expect(content.userIntegrationId).toBe(userIntegrationId);
+      expect(content.content).toEqual({
+        subject: 'Test Email',
+        from: 'test@example.com',
+      });
+
+      // Verify we can query content by integration
+      const contents = await options.REPOSITORIES.userIntegrationContent.find({
+        where: { userIntegrationId },
+      });
+
+      expect(contents.length).toBe(1);
+      expect(contents[0].id).toBe(contentId);
+    });
+
+    it('should update syncStatus back to ACTIVE when credentials updated', async () => {
+      // Mark integration as requiring reauth
+      await options.REPOSITORIES.userIntegration.update(
+        { id: userIntegrationId },
+        { syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED },
+      );
+
+      // Verify it's in REAUTH_REQUIRED state
+      let integration = await options.REPOSITORIES.userIntegration.findOne({
+        where: { id: userIntegrationId },
+      });
+      expect(integration.syncStatus).toBe(
+        UserIntegrationSyncStatus.REAUTH_REQUIRED,
+      );
+
+      // Simulate updating credentials (what callback would do)
+      await options.REPOSITORIES.userIntegration.update(
+        { id: userIntegrationId },
+        {
+          credentials: {
+            accessToken: 'new-access-token',
+            refreshToken: 'new-refresh-token',
+          },
+          syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        },
+      );
+
+      // Verify it's back to ACTIVE
+      integration = await options.REPOSITORIES.userIntegration.findOne({
+        where: { id: userIntegrationId },
+      });
+      expect(integration.syncStatus).toBe(UserIntegrationSyncStatus.ACTIVE);
+      expect(integration.credentials.accessToken).toBe('new-access-token');
+      expect(integration.credentials.refreshToken).toBe('new-refresh-token');
+
+      // Verify content is still intact
+      const content = await options.REPOSITORIES.userIntegrationContent.findOne(
+        {
+          where: { id: contentId },
+        },
+      );
+      expect(content).toBeDefined();
+      expect(content.userIntegrationId).toBe(userIntegrationId);
+    });
+
+    it('should list integration with REAUTH_REQUIRED status in readMany', async () => {
+      // Mark integration as requiring reauth
+      await options.REPOSITORIES.userIntegration.update(
+        { id: userIntegrationId },
+        { syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED },
+      );
+
+      // List integrations
+      const response = await request(app.getHttpServer())
+        .get('/v1/user-integration')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].id).toBe(userIntegrationId);
+      expect(response.body.results[0].syncStatus).toBe('REAUTH_REQUIRED');
+    });
+
+    it('should filter integrations by REAUTH_REQUIRED syncStatus', async () => {
+      // Create additional integrations with different statuses
+      await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'slack',
+          integrationDomain: 'slack',
+          credentials: { token: 'slack-token' },
+          config: {},
+          meta: {},
+          status: UserIntegrationStatus.ACTIVE,
+          syncStatus: UserIntegrationSyncStatus.ACTIVE,
+          pollIntervalMinutes: 15,
+          syncState: {},
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'drive',
+          integrationDomain: 'drive',
+          credentials: { token: 'drive-token' },
+          config: {},
+          meta: {},
+          status: UserIntegrationStatus.ACTIVE,
+          syncStatus: UserIntegrationSyncStatus.ERROR,
+          pollIntervalMinutes: 15,
+          syncState: {},
+        }),
+      );
+
+      // Mark gmail integration as requiring reauth
+      await options.REPOSITORIES.userIntegration.update(
+        { id: userIntegrationId },
+        { syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED },
+      );
+
+      // Filter by REAUTH_REQUIRED status
+      const response = await request(app.getHttpServer())
+        .get('/v1/user-integration')
+        .query({ syncStatus: 'REAUTH_REQUIRED' })
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].integrationDomain).toBe('gmail');
+      expect(response.body.results[0].syncStatus).toBe('REAUTH_REQUIRED');
+    });
+  });
+});
