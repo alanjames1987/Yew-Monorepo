@@ -33,9 +33,7 @@
   const sidebar = useSidebar();
 
   // Navigation links grouped by category
-  const searchLinks = [
-    { href: '/#/search', label: 'Search', icon: Search },
-  ];
+  const searchLinks = [{ href: '/#/search', label: 'Search', icon: Search }];
 
   const integrationLinks = [
     { href: '/#/integration', label: 'Browse Integrations', icon: Puzzle },
@@ -64,13 +62,10 @@
   const handleLogout = async () => {
     try {
       // Delete the current session
-      const response = await fetch(
-        `${config.BACKEND_URL}/v1/user-session/me`,
-        {
-          method: 'DELETE',
-          credentials: 'include',
-        }
-      );
+      const response = await fetch(`${config.BACKEND_URL}/v1/user-session/me`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
 
       // Clear auth state regardless of response
       authStore.clearAuth();
@@ -99,18 +94,13 @@
 
 <Sidebar collapsible="icon">
   <!-- Header with toggle button and branding -->
-  <SidebarHeader class="border-b border-sidebar-border">
+  <SidebarHeader class="border-sidebar-border border-b">
     <div class="flex items-center gap-2">
       <SidebarTrigger />
       <div
         class="flex items-center gap-2 overflow-hidden transition-opacity group-data-[collapsible=icon]:opacity-0"
       >
-        <div
-          class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-lg"
-        >
-          Y
-        </div>
-        <span class="font-semibold text-lg truncate">Yew Search</span>
+        <span class="truncate text-lg font-semibold">Yew Search</span>
       </div>
     </div>
   </SidebarHeader>
@@ -187,14 +177,11 @@
   <SidebarSeparator />
 
   <!-- Footer Section -->
-  <SidebarFooter class="mt-auto bg-sidebar-accent/50">
+  <SidebarFooter class="bg-sidebar-accent/50 mt-auto">
     <SidebarMenu>
       <!-- Theme Toggle -->
       <SidebarMenuItem>
-        <SidebarMenuButton
-          onclick={toggleTheme}
-          tooltipContent={themeLabel}
-        >
+        <SidebarMenuButton onclick={toggleTheme} tooltipContent={themeLabel}>
           <ThemeIcon class="h-5 w-5" />
           <span>{themeLabel}</span>
         </SidebarMenuButton>

@@ -17,7 +17,7 @@
   const sidebar = useSidebar();
 </script>
 
-<div class="p-4">
+<div class="py-4">
   <Button
     data-sidebar="trigger"
     data-slot="sidebar-trigger"

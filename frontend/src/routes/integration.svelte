@@ -184,7 +184,7 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <div class="text-foreground mx-auto p-6 pt-0">
+  <div class="text-foreground mx-auto p-6">
     <!-- Header -->
     <header class="mb-8">
       <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
