@@ -62,20 +62,21 @@ manual-build-backend:
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
+    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile .
-    - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-      fi
+    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
+    - docker push "$IMAGE_NAME:latest"
     - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker push "$IMAGE_NAME:latest"
+      if [ -n "${VERSION_TAG}" ]; then
+        echo "Also tagging as ${VERSION_TAG}"
+        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
+        docker push "$IMAGE_NAME:${VERSION_TAG}"
       fi
 
 manual-build-frontend:
@@ -86,20 +87,21 @@ manual-build-frontend:
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/frontend"
+    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f frontend/Dockerfile .
-    - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-      fi
+    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
+    - docker push "$IMAGE_NAME:latest"
     - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker push "$IMAGE_NAME:latest"
+      if [ -n "${VERSION_TAG}" ]; then
+        echo "Also tagging as ${VERSION_TAG}"
+        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
+        docker push "$IMAGE_NAME:${VERSION_TAG}"
       fi
 
 manual-build-website:
@@ -110,20 +112,21 @@ manual-build-website:
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/website"
+    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f website/Dockerfile website
-    - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-      fi
+    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
+    - docker push "$IMAGE_NAME:latest"
     - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker push "$IMAGE_NAME:latest"
+      if [ -n "${VERSION_TAG}" ]; then
+        echo "Also tagging as ${VERSION_TAG}"
+        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
+        docker push "$IMAGE_NAME:${VERSION_TAG}"
       fi
 
 manual-build-docs:
@@ -134,20 +137,21 @@ manual-build-docs:
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/docs"
+    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f docs/Dockerfile docs
-    - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-      fi
+    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
+    - docker push "$IMAGE_NAME:latest"
     - |
-      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
-        docker push "$IMAGE_NAME:latest"
+      if [ -n "${VERSION_TAG}" ]; then
+        echo "Also tagging as ${VERSION_TAG}"
+        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
+        docker push "$IMAGE_NAME:${VERSION_TAG}"
       fi
 
 manual-hello-world:
