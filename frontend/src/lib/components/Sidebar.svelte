@@ -66,7 +66,7 @@
   const handleLogout = async () => {
     try {
       // Delete the current session
-      const response = await fetch(`${config.BACKEND_URL}/v1/user-session/me`, {
+      await fetch(`${config.BACKEND_URL}/v1/user-session/me`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -91,7 +91,6 @@
 
   // Close mobile sidebar on navigation
   const handleNavClick = () => {
-    console.log('tesat');
     if (sidebar.isMobile) {
       sidebar.setOpenMobile(false);
     }
@@ -193,7 +192,7 @@
     <SidebarMenu>
       <!-- Theme Toggle -->
       <SidebarMenuItem>
-        <SidebarMenuButton on:click={toggleTheme} tooltipContent={themeLabel}>
+        <SidebarMenuButton onclick={toggleTheme} tooltipContent={themeLabel}>
           <ThemeIcon class="h-5 w-5" />
           <span>{themeLabel}</span>
         </SidebarMenuButton>
@@ -201,7 +200,7 @@
 
       <!-- Logout Button -->
       <SidebarMenuItem>
-        <SidebarMenuButton on:click={handleLogout} tooltipContent="Logout">
+        <SidebarMenuButton onclick={handleLogout} tooltipContent="Logout">
           <LogOut class="h-5 w-5" />
           <span>Logout</span>
         </SidebarMenuButton>

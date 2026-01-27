@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Router from 'svelte-spa-router';
+  import Router, { location } from 'svelte-spa-router';
   import { wrap } from 'svelte-spa-router/wrap';
   import { push } from 'svelte-spa-router';
   import { onMount } from 'svelte';
@@ -7,6 +7,9 @@
   import { authStore } from '$lib/stores/auth';
   import { SidebarProvider, SidebarTrigger } from '$lib/components/ui/sidebar';
   import Sidebar from '$lib/components/Sidebar.svelte';
+
+  // Check if current route should show sidebar
+  $: isLoginPage = $location === '/login';
 
   import Home from './routes/home.svelte';
   import Integration from './routes/integration.svelte';
@@ -57,24 +60,34 @@
   });
 </script>
 
-<SidebarProvider open={true}>
-  <Sidebar />
-
-  <!-- Main content area with mobile header -->
-  <div class="flex flex-1 flex-col">
-    <!-- Mobile-only header with trigger -->
-    <header
-      class="bg-background border-border sticky top-0 z-50 flex items-center gap-2 border-b p-3 md:hidden"
-    >
-      <SidebarTrigger />
-      <div class="flex items-center gap-2">
-        <span class="text-lg font-semibold">Yew Search</span>
-      </div>
-    </header>
-
-    <!-- Page content -->
+{#if isLoginPage}
+  <!-- Login page without sidebar -->
+  <div class="flex min-h-screen w-full">
     <main class="flex-1">
       <Router {routes} />
     </main>
   </div>
-</SidebarProvider>
+{:else}
+  <!-- Authenticated pages with sidebar -->
+  <SidebarProvider open={true}>
+    <Sidebar />
+
+    <!-- Main content area with mobile header -->
+    <div class="flex h-screen flex-1 flex-col">
+      <!-- Mobile-only header with trigger -->
+      <header
+        class="bg-background border-border sticky top-0 z-50 flex items-center gap-2 border-b p-3 md:hidden"
+      >
+        <SidebarTrigger />
+        <div class="flex items-center gap-2">
+          <span class="text-lg font-semibold">Yew Search</span>
+        </div>
+      </header>
+
+      <!-- Page content -->
+      <main class="flex-1 overflow-auto">
+        <Router {routes} />
+      </main>
+    </div>
+  </SidebarProvider>
+{/if}
