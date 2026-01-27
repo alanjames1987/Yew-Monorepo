@@ -3,19 +3,14 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 const sidebars: SidebarsConfig = {
   tutorialSidebar: [
     {
-      type: 'doc',
-      id: 'getting-started',
+      type: 'category',
       label: 'Getting Started',
-    },
-    {
-      type: 'doc',
-      id: 'installation',
-      label: 'Installation',
-    },
-    {
-      type: 'doc',
-      id: 'architecture',
-      label: 'Architecture',
+      items: [
+        'getting-started/getting-started',
+        'getting-started/installation',
+        'getting-started/create-users',
+        'getting-started/architecture',
+      ],
     },
 
     {
@@ -46,6 +41,7 @@ const sidebars: SidebarsConfig = {
           label: 'CLI',
           items: [
             'backend/cli/writing-commands',
+            'backend/cli/list-of-commands',
           ],
         },
       ],
