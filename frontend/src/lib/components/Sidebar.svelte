@@ -1,54 +1,175 @@
 <script lang="ts">
+  import { push } from 'svelte-spa-router';
   import {
-    Home,
     Search,
-    User,
-    Palette,
-    Layers,
     Puzzle,
     Settings,
+    User,
     KeyRound,
+    LogOut,
+    Sun,
+    Moon,
+    Monitor,
   } from 'lucide-svelte';
   import {
     Sidebar,
     SidebarContent,
     SidebarFooter,
+    SidebarHeader,
     SidebarGroup,
+    SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuItem,
     SidebarMenuButton,
+    SidebarTrigger,
+    SidebarSeparator,
+    useSidebar,
   } from '$lib/components/ui/sidebar';
   import { themeStore, type Theme } from '$lib/stores/theme';
+  import { authStore } from '$lib/stores/auth';
+  import { config } from '$lib/config';
 
-  // Navigation links
-  const navLinks = [
+  // Get sidebar context
+  const sidebar = useSidebar();
+
+  // Navigation links grouped by category
+  const searchLinks = [
     { href: '/#/search', label: 'Search', icon: Search },
-    { href: '/#/integration', label: 'Integrations', icon: Puzzle },
-    { href: '/#/user-integration', label: 'User Integrations', icon: Settings },
-    { href: '/#/user', label: 'User', icon: User },
-    { href: '/#/user-session', label: 'User Sessions', icon: KeyRound },
   ];
 
-  // Theme toggle
+  const integrationLinks = [
+    { href: '/#/integration', label: 'Browse Integrations', icon: Puzzle },
+    { href: '/#/user-integration', label: 'My Integrations', icon: Settings },
+  ];
+
+  const accountLinks = [
+    { href: '/#/user', label: 'Profile', icon: User },
+    { href: '/#/user-session', label: 'Sessions', icon: KeyRound },
+  ];
+
+  // Theme icons
+  const themeIcons = {
+    light: Sun,
+    dark: Moon,
+    system: Monitor,
+  };
+
+  // Toggle theme
   const toggleTheme = () => {
     const next: Theme = $themeStore === 'dark' ? 'light' : 'dark';
     themeStore.setTheme(next);
+  };
+
+  // Logout handler
+  const handleLogout = async () => {
+    try {
+      // Delete the current session
+      const response = await fetch(
+        `${config.BACKEND_URL}/v1/user-session/me`,
+        {
+          method: 'DELETE',
+          credentials: 'include',
+        }
+      );
+
+      // Clear auth state regardless of response
+      authStore.clearAuth();
+
+      // Redirect to login
+      push('/login');
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Still clear auth and redirect even on error
+      authStore.clearAuth();
+      push('/login');
+    }
   };
 
   // Check if link is active
   function isActive(linkPath: string): boolean {
     return window.location.hash === linkPath;
   }
+
+  // Get current theme icon
+  $: ThemeIcon = themeIcons[$themeStore] || Sun;
+
+  // Get theme label
+  $: themeLabel = $themeStore === 'dark' ? 'Dark Mode' : 'Light Mode';
 </script>
 
-<Sidebar>
+<Sidebar collapsible="icon">
+  <!-- Header with toggle button and branding -->
+  <SidebarHeader class="border-b border-sidebar-border">
+    <div class="flex items-center gap-2">
+      <SidebarTrigger />
+      <div
+        class="flex items-center gap-2 overflow-hidden transition-opacity group-data-[collapsible=icon]:opacity-0"
+      >
+        <div
+          class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-lg"
+        >
+          Y
+        </div>
+        <span class="font-semibold text-lg truncate">Yew Search</span>
+      </div>
+    </div>
+  </SidebarHeader>
+
   <SidebarContent>
-    <!-- Navigation Section -->
+    <!-- Search Section -->
     <SidebarGroup>
+      <SidebarGroupLabel>Search</SidebarGroupLabel>
       <SidebarMenu>
-        {#each navLinks as link}
+        {#each searchLinks as link}
           <SidebarMenuItem>
-            <SidebarMenuButton isActive={isActive(link.href)}>
+            <SidebarMenuButton
+              isActive={isActive(link.href)}
+              tooltipContent={link.label}
+            >
+              {#snippet child({ props })}
+                <a href={link.href} {...props}>
+                  <link.icon class="h-5 w-5" />
+                  <span>{link.label}</span>
+                </a>
+              {/snippet}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        {/each}
+      </SidebarMenu>
+    </SidebarGroup>
+
+    <!-- Integrations Section -->
+    <SidebarGroup>
+      <SidebarGroupLabel>Integrations</SidebarGroupLabel>
+      <SidebarMenu>
+        {#each integrationLinks as link}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={isActive(link.href)}
+              tooltipContent={link.label}
+            >
+              {#snippet child({ props })}
+                <a href={link.href} {...props}>
+                  <link.icon class="h-5 w-5" />
+                  <span>{link.label}</span>
+                </a>
+              {/snippet}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        {/each}
+      </SidebarMenu>
+    </SidebarGroup>
+
+    <!-- Account Section -->
+    <SidebarGroup>
+      <SidebarGroupLabel>Account</SidebarGroupLabel>
+      <SidebarMenu>
+        {#each accountLinks as link}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={isActive(link.href)}
+              tooltipContent={link.label}
+            >
               {#snippet child({ props })}
                 <a href={link.href} {...props}>
                   <link.icon class="h-5 w-5" />
@@ -62,14 +183,28 @@
     </SidebarGroup>
   </SidebarContent>
 
+  <!-- Separator before footer -->
+  <SidebarSeparator />
+
   <!-- Footer Section -->
-  <SidebarFooter>
+  <SidebarFooter class="mt-auto bg-sidebar-accent/50">
     <SidebarMenu>
       <!-- Theme Toggle -->
       <SidebarMenuItem>
-        <SidebarMenuButton onclick={toggleTheme}>
-          <span class="text-xl">{$themeStore === 'dark' ? '🌙' : '☀️'}</span>
-          <span>{$themeStore === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+        <SidebarMenuButton
+          onclick={toggleTheme}
+          tooltipContent={themeLabel}
+        >
+          <ThemeIcon class="h-5 w-5" />
+          <span>{themeLabel}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+
+      <!-- Logout Button -->
+      <SidebarMenuItem>
+        <SidebarMenuButton onclick={handleLogout} tooltipContent="Logout">
+          <LogOut class="h-5 w-5" />
+          <span>Logout</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

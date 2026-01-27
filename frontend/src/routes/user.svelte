@@ -6,7 +6,6 @@
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
   import { Toaster } from '$lib/components/ui/sonner';
-  import { SidebarTrigger } from '$lib/components/ui/sidebar';
 
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
@@ -99,7 +98,6 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <SidebarTrigger />
   <div
     class="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8"
   >

@@ -4,7 +4,6 @@
 
   import { Button } from '$lib/components/ui/button';
   import { Skeleton } from '$lib/components/ui/skeleton';
-  import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import * as Pagination from '$lib/components/ui/pagination';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import { config } from '$lib/config';
@@ -216,7 +215,6 @@
 </script>
 
 <div class="bg-background min-h-screen">
-  <SidebarTrigger />
   <div class="text-foreground mx-auto p-6 pt-0">
     <!-- Header -->
     <header class="mb-8">

@@ -11,7 +11,6 @@
     DialogHeader,
     DialogTitle,
   } from '$lib/components/ui/dialog';
-  import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import * as Pagination from '$lib/components/ui/pagination';
   import { Toaster } from '$lib/components/ui/sonner';
 
@@ -185,7 +184,6 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <SidebarTrigger />
   <div class="text-foreground mx-auto p-6 pt-0">
     <!-- Header -->
     <header class="mb-8">

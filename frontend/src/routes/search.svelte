@@ -7,7 +7,6 @@
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
   import { Skeleton } from '$lib/components/ui/skeleton';
-  import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import {
     PaginationContent,
     PaginationEllipsis,
@@ -250,7 +249,6 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <SidebarTrigger />
   {#if !hasSearched}
     <!-- Initial State: Centered Search -->
     <div class="flex min-h-screen items-center justify-center px-4">

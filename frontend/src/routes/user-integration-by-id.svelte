@@ -3,7 +3,6 @@
   import { toast } from 'svelte-sonner';
   import { ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-svelte';
 
-  import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import { Card } from '$lib/components/ui/card';
   import { Button } from '$lib/components/ui/button';
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -471,8 +470,6 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <SidebarTrigger />
-
   <div class="text-foreground mx-auto max-w-4xl p-6">
     <!-- Back Button -->
     <Button

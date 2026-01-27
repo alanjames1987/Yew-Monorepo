@@ -345,7 +345,6 @@
 </script>
 
 <div class="bg-background min-h-screen">
-  <SidebarTrigger />
   <div class="text-foreground mx-auto p-6 pt-0">
     <!-- Header -->
     <header class="mb-8">

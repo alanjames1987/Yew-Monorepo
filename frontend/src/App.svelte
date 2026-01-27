@@ -57,7 +57,7 @@
   });
 </script>
 
-<SidebarProvider open={false}>
+<SidebarProvider open={true}>
   <Sidebar />
   <main class="flex-1">
     <Router {routes} />
