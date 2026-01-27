@@ -1,6 +1,6 @@
 # Creating Users
 
-Yew Search does not currently have a web-based onboarding or user registration process. This is intentional for the early alpha stage. All users must be created using the CLI (command-line interface) after installing the application. Future versions will include a proper onboarding flow, but for now, administrators create users directly through the backend container.
+Yew Search does not currently have a web-based onboarding or user registration process. This is intentional for the pre-alpha stage. All users must be created using the CLI (command-line interface) after installing the application. Future versions will include a proper onboarding flow, but for now, administrators create users directly through the backend container.
 
 ## Creating Your First User
 

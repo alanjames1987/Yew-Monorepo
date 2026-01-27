@@ -13,7 +13,7 @@ In addition to this we recommend that you run Yew Search with Traefik
 
 This is because Yew Search is currently designed to work behind the Traefik reverse proxy and has not been tested in other environments.
 
-**Please Note: Yew Search is still in early Alpha. Different deployment processes are coming but are not the priority currently.**
+**Please Note: Yew Search is still in pre-alpha. Different deployment processes are coming but are not the priority currently.**
 
 ```yaml
 networks:

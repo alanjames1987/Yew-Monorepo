@@ -18,7 +18,7 @@ If you are interested in contributing to Yew Search the best place to start is t
 
 If you are interested in installing and using Yew Search the best please to start is the [Installation](installation) page.
 
-**Please Note: Yew Search is in early Alpha and has limited deployment options.**
+**Please Note: Yew Search is in pre-alpha and has limited deployment options.**
 
 ## License
 
