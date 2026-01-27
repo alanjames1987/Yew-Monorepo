@@ -253,13 +253,6 @@
     <!-- Initial State: Centered Search -->
     <div class="flex min-h-screen items-center justify-center px-4">
       <div class="w-full max-w-2xl">
-        <!-- Title -->
-        <h1
-          class="text-foreground mb-8 text-center text-4xl font-bold tracking-tight md:text-5xl"
-        >
-          Yew Search
-        </h1>
-
         <!-- Search Bar -->
         <div class="flex gap-0">
           <Input

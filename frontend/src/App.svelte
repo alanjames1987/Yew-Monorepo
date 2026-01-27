@@ -5,7 +5,7 @@
   import { onMount } from 'svelte';
   import { themeStore } from '$lib/stores/theme';
   import { authStore } from '$lib/stores/auth';
-  import { SidebarProvider } from '$lib/components/ui/sidebar';
+  import { SidebarProvider, SidebarTrigger } from '$lib/components/ui/sidebar';
   import Sidebar from '$lib/components/Sidebar.svelte';
 
   import Home from './routes/home.svelte';
@@ -59,7 +59,22 @@
 
 <SidebarProvider open={true}>
   <Sidebar />
-  <main class="flex-1">
-    <Router {routes} />
-  </main>
+
+  <!-- Main content area with mobile header -->
+  <div class="flex flex-1 flex-col">
+    <!-- Mobile-only header with trigger -->
+    <header
+      class="bg-background border-border sticky top-0 z-50 flex items-center gap-2 border-b p-3 md:hidden"
+    >
+      <SidebarTrigger />
+      <div class="flex items-center gap-2">
+        <span class="text-lg font-semibold">Yew Search</span>
+      </div>
+    </header>
+
+    <!-- Page content -->
+    <main class="flex-1">
+      <Router {routes} />
+    </main>
+  </div>
 </SidebarProvider>

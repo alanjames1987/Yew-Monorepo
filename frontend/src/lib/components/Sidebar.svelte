@@ -11,6 +11,7 @@
     Moon,
     Monitor,
   } from 'lucide-svelte';
+
   import {
     Sidebar,
     SidebarContent,
@@ -25,9 +26,12 @@
     SidebarSeparator,
     useSidebar,
   } from '$lib/components/ui/sidebar';
+
   import { themeStore, type Theme } from '$lib/stores/theme';
   import { authStore } from '$lib/stores/auth';
+
   import { config } from '$lib/config';
+  import { onMount } from 'svelte';
 
   // Get sidebar context
   const sidebar = useSidebar();
@@ -85,6 +89,14 @@
     return window.location.hash === linkPath;
   }
 
+  // Close mobile sidebar on navigation
+  const handleNavClick = () => {
+    console.log('tesat');
+    if (sidebar.isMobile) {
+      sidebar.setOpenMobile(false);
+    }
+  };
+
   // Get current theme icon
   $: ThemeIcon = themeIcons[$themeStore] || Sun;
 
@@ -117,7 +129,7 @@
               tooltipContent={link.label}
             >
               {#snippet child({ props })}
-                <a href={link.href} {...props}>
+                <a href={link.href} on:click={handleNavClick} {...props}>
                   <link.icon class="h-5 w-5" />
                   <span>{link.label}</span>
                 </a>
@@ -139,7 +151,7 @@
               tooltipContent={link.label}
             >
               {#snippet child({ props })}
-                <a href={link.href} {...props}>
+                <a href={link.href} on:click={handleNavClick} {...props}>
                   <link.icon class="h-5 w-5" />
                   <span>{link.label}</span>
                 </a>
@@ -161,7 +173,7 @@
               tooltipContent={link.label}
             >
               {#snippet child({ props })}
-                <a href={link.href} {...props}>
+                <a href={link.href} on:click={handleNavClick} {...props}>
                   <link.icon class="h-5 w-5" />
                   <span>{link.label}</span>
                 </a>
@@ -181,7 +193,7 @@
     <SidebarMenu>
       <!-- Theme Toggle -->
       <SidebarMenuItem>
-        <SidebarMenuButton onclick={toggleTheme} tooltipContent={themeLabel}>
+        <SidebarMenuButton on:click={toggleTheme} tooltipContent={themeLabel}>
           <ThemeIcon class="h-5 w-5" />
           <span>{themeLabel}</span>
         </SidebarMenuButton>
@@ -189,7 +201,7 @@
 
       <!-- Logout Button -->
       <SidebarMenuItem>
-        <SidebarMenuButton onclick={handleLogout} tooltipContent="Logout">
+        <SidebarMenuButton on:click={handleLogout} tooltipContent="Logout">
           <LogOut class="h-5 w-5" />
           <span>Logout</span>
         </SidebarMenuButton>
