@@ -10,7 +10,15 @@ In some parts it also covers current and future stages of the project.
 
 ## Quick Start
 
-The best place to start is to understand the architecture of Yew Search. After that we recommend learning how to build an integration.
+### Contributing
+
+If you are interested in contributing to Yew Search the best place to start is to understand the [architecture](architecture) of Yew Search. After that we recommend learning how to build an integration.
+
+### Installation
+
+If you are interested in installing and using Yew Search the best please to start is the [Installation](installation) page.
+
+**Please Note: Yew Search is in early Alpha and has limited deployment options.**
 
 ## License
 

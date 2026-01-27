@@ -9,6 +9,11 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'doc',
+      id: 'installation',
+      label: 'Installation',
+    },
+    {
+      type: 'doc',
       id: 'architecture',
       label: 'Architecture',
     },
@@ -20,6 +25,7 @@ const sidebars: SidebarsConfig = {
         'what-we-picked/why-postgres',
         'what-we-picked/why-cookies',
         'what-we-picked/why-hash-routing',
+        'what-we-picked/why-calver',
       ],
     },
 
