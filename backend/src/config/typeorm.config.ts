@@ -39,6 +39,12 @@ export default new DataSource({
   username: POSTGRES_USERNAME || 'postgres',
   password: POSTGRES_PASSWORD || 'postgres',
   database: POSTGRES_DB || 'yew',
+  ssl:
+    NODE_ENV === 'production'
+      ? {
+          rejectUnauthorized: false,
+        }
+      : false,
 
   // Explicitly list all entities
   // This ensures TypeORM knows the expected schema for migration generation

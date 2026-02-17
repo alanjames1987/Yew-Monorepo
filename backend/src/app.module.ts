@@ -70,6 +70,12 @@ import {
       username: POSTGRES_USERNAME || 'postgres',
       password: POSTGRES_PASSWORD || 'postgres',
       database: POSTGRES_DB || 'yew',
+      ssl:
+        NODE_ENV === 'production'
+          ? {
+              rejectUnauthorized: false,
+            }
+          : false,
       autoLoadEntities: true,
       synchronize: NODE_ENV !== 'production', // Auto-sync in dev only
       logging: false,
