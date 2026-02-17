@@ -15,6 +15,16 @@ export const userLogs = createLogs('userLogs', {
   createOneUnexpectedError:
     'Unexpected error during user creation for email: $EMAIL with error: $ERROR',
 
+  // createBootstrap method
+  createBootstrapStarting:
+    'Bootstrap user creation process initiated for email: $EMAIL',
+  createBootstrapComplete:
+    'Bootstrap user successfully created with id: $ID and email: $EMAIL',
+  createBootstrapFirstUserAlreadyCreatedError:
+    'Bootstrap user creation blocked because first user already exists',
+  createBootstrapUnexpectedError:
+    'Unexpected error during bootstrap user creation for email: $EMAIL with error: $ERROR',
+
   // readMany method
   readManyStarting: 'User list retrieval initiated',
   readManyComplete:

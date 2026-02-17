@@ -1,6 +1,7 @@
 export const ERROR_CODES = {
   NOT_FOUND: 'user.notFound',
   ALREADY_EXISTS: 'user.alreadyExists',
+  FIRST_USER_ALREADY_CREATED: 'user.firstUserAlreadyCreated',
   INVALID_CREDENTIALS: 'user.invalidCredentials',
 } as const;
 
@@ -22,6 +23,13 @@ export class UserAlreadyExistsError extends Error {
   constructor(public email: string) {
     super(`User with email '${email}' already exists`);
     this.name = 'user.alreadyExistsError';
+  }
+}
+
+export class UserFirstUserAlreadyCreatedError extends Error {
+  constructor() {
+    super('First user has already been created');
+    this.name = 'user.firstUserAlreadyCreatedError';
   }
 }
 

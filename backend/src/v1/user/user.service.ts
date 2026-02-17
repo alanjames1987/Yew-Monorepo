@@ -12,7 +12,11 @@ import { ContextService } from '../../common/context/context.service';
 
 import { UserEntity } from './entities/user.entity';
 
-import { UserNotFoundError, UserAlreadyExistsError } from './user.error';
+import {
+  UserNotFoundError,
+  UserAlreadyExistsError,
+  UserFirstUserAlreadyCreatedError,
+} from './user.error';
 import { userLogs } from './user.log';
 
 // Domain Types
@@ -78,6 +82,8 @@ export interface UserReadManyOutput {
   total: number;
   results: User[];
 }
+
+const USER_BOOTSTRAP_ADVISORY_LOCK_KEY = 424242;
 
 // Service
 
@@ -162,6 +168,95 @@ export class UserService {
       if (!(error instanceof UserAlreadyExistsError)) {
         this.logger.errorWithContext(
           userLogs.createOneUnexpectedError.replace({
+            email: values.email,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          context,
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Create the first bootstrap user if and only if no users exist.
+   * Uses a transaction-scoped advisory lock to prevent race conditions.
+   * @param values - Input parameters including email and password
+   * @returns The created user domain object
+   * @throws {UserFirstUserAlreadyCreatedError} When any user already exists
+   */
+  async createBootstrap(values: UserCreateOneInput): Promise<User> {
+    const context = {
+      module: 'UserService',
+      method: 'createBootstrap',
+      ...this.contextService.getLoggingContext(),
+      email: values.email,
+    };
+
+    this.logger.logWithContext(
+      userLogs.createBootstrapStarting.replace({ email: values.email }),
+      context,
+    );
+
+    try {
+      let createdUser: User | null = null;
+
+      await this.userRepository.manager.transaction(
+        async (transactionalEntityManager) => {
+          await transactionalEntityManager.query(
+            'SELECT pg_advisory_xact_lock($1)',
+            [USER_BOOTSTRAP_ADVISORY_LOCK_KEY],
+          );
+
+          const rawCountResult = await transactionalEntityManager.query(
+            'SELECT COUNT(*)::int AS count FROM "user"',
+          );
+          const existingUserCount = Number(rawCountResult?.[0]?.count || 0);
+
+          if (existingUserCount > 0) {
+            this.logger.errorWithContext(
+              userLogs.createBootstrapFirstUserAlreadyCreatedError,
+              '',
+              context,
+            );
+            throw new UserFirstUserAlreadyCreatedError();
+          }
+
+          const transactionalUserRepository =
+            transactionalEntityManager.getRepository(UserEntity);
+
+          const entity = transactionalUserRepository.create({
+            name: values.name || '',
+            email: values.email,
+            password: values.password,
+          });
+
+          const savedUser = await transactionalUserRepository.save(entity);
+          createdUser = this.toUser(savedUser);
+        },
+      );
+
+      if (!createdUser) {
+        throw new Error('Failed to create bootstrap user');
+      }
+
+      this.logger.logWithContext(
+        userLogs.createBootstrapComplete.replace({
+          id: createdUser.id,
+          email: createdUser.email,
+        }),
+        {
+          ...context,
+          id: createdUser.id,
+        },
+      );
+
+      return createdUser;
+    } catch (error) {
+      if (!(error instanceof UserFirstUserAlreadyCreatedError)) {
+        this.logger.errorWithContext(
+          userLogs.createBootstrapUnexpectedError.replace({
             email: values.email,
             error: error instanceof Error ? error.message : String(error),
           }),

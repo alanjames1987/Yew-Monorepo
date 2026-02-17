@@ -106,6 +106,20 @@ export class UserCreateOneResponseDTO extends BaseReadOneResponseDTO {
   public result: UserResult;
 }
 
+export class UserCreateBootstrapResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'user.createBootstrap';
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    type: UserResult,
+    description: 'Created bootstrap user details',
+  })
+  public result: UserResult;
+}
+
 export class UserUpdateOneResponseDTO extends BaseReadOneResponseDTO {
   constructor(value: any) {
     super(value);

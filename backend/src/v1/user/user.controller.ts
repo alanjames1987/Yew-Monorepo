@@ -30,7 +30,11 @@ import { BaseRequest } from '../../common/dto/requests';
 
 import { UserService } from './user.service';
 
-import { UserNotFoundError, UserAlreadyExistsError } from './user.error';
+import {
+  UserNotFoundError,
+  UserAlreadyExistsError,
+  UserFirstUserAlreadyCreatedError,
+} from './user.error';
 
 import {
   UserReadManyQueryDTO,
@@ -43,6 +47,7 @@ import {
   UserReadOneResponseDTO,
   UserReadOneMeResponseDTO,
   UserCreateOneResponseDTO,
+  UserCreateBootstrapResponseDTO,
   UserUpdateOneResponseDTO,
 } from './dto/response.dto';
 
@@ -53,6 +58,36 @@ import {
 })
 export class UserController {
   constructor(private readonly userService: UserService) {}
+
+  @Post('bootstrap')
+  @ApiBody({ type: UserCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: UserCreateBootstrapResponseDTO })
+  async createBootstrap(
+    @Body() body: UserCreateOneBodyDTO,
+  ): Promise<UserCreateBootstrapResponseDTO> {
+    try {
+      const result = await this.userService.createBootstrap({
+        name: body.name,
+        email: body.email,
+        password: body.password,
+      });
+
+      return new UserCreateBootstrapResponseDTO({
+        result,
+      });
+    } catch (error) {
+      if (error instanceof UserFirstUserAlreadyCreatedError) {
+        throw new ConflictException({
+          message: error.message,
+          code: 'FIRST_USER_ALREADY_CREATED',
+        });
+      }
+      if (error instanceof UserAlreadyExistsError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
+  }
 
   @Post()
   @ApiBody({ type: UserCreateOneBodyDTO })
