@@ -9,7 +9,48 @@
 
   import { config } from '$lib/config';
   import { authStore } from '$lib/stores/auth';
-  import { getBootstrapStatus } from '$lib/bootstrap';
+
+  interface BootstrapStatus {
+    deploymentMode: string;
+    canCreateFirstUser: boolean;
+  }
+
+  function parseBootstrapStatus(data: any): BootstrapStatus | null {
+    const payload = data?.result ?? data;
+
+    if (
+      typeof payload?.deploymentMode === 'string' &&
+      typeof payload?.canCreateFirstUser === 'boolean'
+    ) {
+      return {
+        deploymentMode: payload.deploymentMode,
+        canCreateFirstUser: payload.canCreateFirstUser,
+      };
+    }
+
+    return null;
+  }
+
+  async function getBootstrapStatus(): Promise<BootstrapStatus | null> {
+    try {
+      const response = await fetch(
+        config.BACKEND_URL + '/v1/user/bootstrap-status',
+        {
+          method: 'GET',
+          credentials: 'include',
+        },
+      );
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const data = await response.json();
+      return parseBootstrapStatus(data);
+    } catch {
+      return null;
+    }
+  }
 
   // Email validation regex
   // TODO: replace this with a more reliable system
