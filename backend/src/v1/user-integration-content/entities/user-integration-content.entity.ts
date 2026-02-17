@@ -75,6 +75,9 @@ export class UserIntegrationContentEntity {
   public user: UserEntity;
 
   @ManyToOne(() => UserIntegrationEntity)
-  @JoinColumn({ name: 'user_integration_id' })
+  @JoinColumn([
+    { name: 'user_id', referencedColumnName: 'userId' },
+    { name: 'user_integration_id', referencedColumnName: 'id' },
+  ])
   public userIntegration: UserIntegrationEntity;
 }

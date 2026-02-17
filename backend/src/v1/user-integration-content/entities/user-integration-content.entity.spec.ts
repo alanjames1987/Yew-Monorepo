@@ -2,7 +2,7 @@ import { uuidv7 } from 'uuidv7';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 import { UserEntity } from '../../user/entities/user.entity';
@@ -249,5 +249,53 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     expect(savedContent.integrationDomain).toBe('ftp');
     expect(savedContent.content.filename).toBe('invoice_2025_10.csv');
     expect(savedContent.contentSize).toBe(45632);
+  });
+
+  it('should reject content when userId does not match userIntegration owner', async () => {
+    const userRepo = dataSource.getRepository(UserEntity);
+    const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
+    const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);
+
+    const user1 = await userRepo.save(
+      userRepo.create({
+        name: 'Owner User',
+        email: `${uuidv7()}@yewsearch.com`,
+        password: 'password123',
+      }),
+    );
+
+    const user2 = await userRepo.save(
+      userRepo.create({
+        name: 'Different User',
+        email: `${uuidv7()}@yewsearch.com`,
+        password: 'password123',
+      }),
+    );
+
+    const userIntegration = await userIntegrationRepo.save(
+      userIntegrationRepo.create({
+        userId: user1.id,
+        integrationId: 'hello-world',
+        integrationDomain: 'hello-world',
+        credentials: {},
+        config: {},
+        meta: {},
+        status: UserIntegrationStatus.ACTIVE,
+      }),
+    );
+
+    const content = contentRepo.create({
+      userId: user2.id,
+      userIntegrationId: userIntegration.id,
+      integrationDomain: 'hello-world',
+      content: {},
+      contentSize: 1,
+      externalId: 'abcd',
+      externalTimestamp: new Date(),
+    });
+
+    await expect(contentRepo.save(content)).rejects.toBeInstanceOf(
+      QueryFailedError,
+    );
   });
 });
