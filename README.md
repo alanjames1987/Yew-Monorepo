@@ -48,3 +48,19 @@ Yew Search uses a Fair-Code licensing model. See:
 - Architecture: https://developers.yewsearch.com/getting-started/architecture
 - Installation: https://developers.yewsearch.com/getting-started/installation
 - Roadmap: https://developers.yewsearch.com/roadmap
+
+<!--
+
+# Story
+
+You struggle with completing task that come so easy to everyone else. You struggle to drink enough water and often forget to eat. Household chores tend to pile up around you and you struggle to break down the task in to manageable steps.
+
+It makes you feel overwhelmed and triggers episodes of depression and anxiety.
+
+If only you had a buddy or friend to complete all these task with.
+
+You think this as you are carving a cute animal figure into a piece of yew wood.
+
+As soon as you finish carving your cute little yew wood creature it comes to life. Now it's your responsibility to help Yew survive by completing the your everyday task together, helping each other along the way.
+
+-->
