@@ -48,6 +48,7 @@ import {
   UserReadOneMeResponseDTO,
   UserCreateOneResponseDTO,
   UserCreateBootstrapResponseDTO,
+  UserReadBootstrapStatusResponseDTO,
   UserUpdateOneResponseDTO,
 } from './dto/response.dto';
 
@@ -58,6 +59,16 @@ import {
 })
 export class UserController {
   constructor(private readonly userService: UserService) {}
+
+  @Get('bootstrap-status')
+  @ApiOkResponse({ type: UserReadBootstrapStatusResponseDTO })
+  async readBootstrapStatus(): Promise<UserReadBootstrapStatusResponseDTO> {
+    const result = await this.userService.readBootstrapStatus();
+
+    return new UserReadBootstrapStatusResponseDTO({
+      result,
+    });
+  }
 
   @Post('bootstrap')
   @ApiBody({ type: UserCreateOneBodyDTO })

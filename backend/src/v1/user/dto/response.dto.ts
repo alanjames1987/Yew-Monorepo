@@ -133,3 +133,33 @@ export class UserUpdateOneResponseDTO extends BaseReadOneResponseDTO {
   })
   public result: UserResult;
 }
+
+export class UserBootstrapStatusResult {
+  @ApiProperty({
+    type: String,
+    example: 'homelab',
+    description: 'Deployment mode for signup behavior',
+  })
+  public deploymentMode: string;
+
+  @ApiProperty({
+    type: Boolean,
+    example: true,
+    description: 'Whether first user can be created from bootstrap endpoint',
+  })
+  public canCreateFirstUser: boolean;
+}
+
+export class UserReadBootstrapStatusResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'user.readBootstrapStatus';
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    type: UserBootstrapStatusResult,
+    description: 'Bootstrap status',
+  })
+  public result: UserBootstrapStatusResult;
+}

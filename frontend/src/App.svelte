@@ -8,9 +8,6 @@
   import { SidebarProvider, SidebarTrigger } from '$lib/components/ui/sidebar';
   import Sidebar from '$lib/components/Sidebar.svelte';
 
-  // Check if current route should show sidebar
-  $: isLoginPage = $location === '/login';
-
   import Home from './routes/home.svelte';
   import Integration from './routes/integration.svelte';
   import Login from './routes/login.svelte';
@@ -19,6 +16,7 @@
   import UserIntegrationById from './routes/user-integration-by-id.svelte';
   import UserSession from './routes/user-session.svelte';
   import Search from './routes/search.svelte';
+  import Bootstrap from './routes/bootstrap.svelte';
 
   // Auth guard function that checks authentication before allowing route access
   async function authGuard(): Promise<boolean> {
@@ -39,6 +37,7 @@
       conditions: [authGuard],
     }),
     '/login': Login as any,
+    '/bootstrap': Bootstrap as any,
     '/user': wrap({ component: User as any, conditions: [authGuard] }),
     '/user-integration': wrap({
       component: UserIntegration as any,
@@ -55,12 +54,15 @@
     '/search': wrap({ component: Search as any, conditions: [authGuard] }),
   };
 
+  // Check if current route should show sidebar
+  $: isAuthFreePage = $location === '/login' || $location === '/bootstrap';
+
   onMount(() => {
     themeStore.initialize();
   });
 </script>
 
-{#if isLoginPage}
+{#if isAuthFreePage}
   <!-- Login page without sidebar -->
   <div class="flex min-h-screen w-full">
     <main class="flex-1">

@@ -25,6 +25,10 @@ export const userLogs = createLogs('userLogs', {
   createBootstrapUnexpectedError:
     'Unexpected error during bootstrap user creation for email: $EMAIL with error: $ERROR',
 
+  // readBootstrapStatus method
+  readBootstrapStatusComplete:
+    'Bootstrap status read completed with existing user count: $COUNT',
+
   // readMany method
   readManyStarting: 'User list retrieval initiated',
   readManyComplete:

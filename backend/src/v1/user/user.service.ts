@@ -83,6 +83,11 @@ export interface UserReadManyOutput {
   results: User[];
 }
 
+export interface UserBootstrapStatus {
+  deploymentMode: 'homelab' | 'cloud';
+  canCreateFirstUser: boolean;
+}
+
 const USER_BOOTSTRAP_ADVISORY_LOCK_KEY = 424242;
 
 // Service
@@ -266,6 +271,38 @@ export class UserService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Read bootstrap status used by frontend first-run flow.
+   * @returns deployment mode and first-user availability
+   */
+  async readBootstrapStatus(): Promise<UserBootstrapStatus> {
+    const context = {
+      module: 'UserService',
+      method: 'readBootstrapStatus',
+      ...this.contextService.getLoggingContext(),
+    };
+
+    const existingUserCountResult = await this.userRepository.manager.query(
+      'SELECT COUNT(*)::int AS count FROM "user"',
+    );
+    const existingUserCount = Number(existingUserCountResult?.[0]?.count || 0);
+
+    this.logger.logWithContext(
+      userLogs.readBootstrapStatusComplete.replace({
+        count: existingUserCount.toString(),
+      }),
+      {
+        ...context,
+        count: existingUserCount,
+      },
+    );
+
+    return {
+      deploymentMode: 'homelab',
+      canCreateFirstUser: existingUserCount === 0,
+    };
   }
 
   /**

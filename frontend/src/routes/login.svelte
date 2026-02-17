@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { push } from 'svelte-spa-router';
 
@@ -8,6 +9,7 @@
 
   import { config } from '$lib/config';
   import { authStore } from '$lib/stores/auth';
+  import { getBootstrapStatus } from '$lib/bootstrap';
 
   // Email validation regex
   // TODO: replace this with a more reliable system
@@ -20,6 +22,14 @@
   let emailError = $state('');
   let passwordError = $state('');
   let isSubmitting = $state(false);
+
+  onMount(async () => {
+    const status = await getBootstrapStatus();
+
+    if (status?.deploymentMode === 'homelab' && status?.canCreateFirstUser) {
+      push('/bootstrap');
+    }
+  });
 
   // handlers
 

@@ -38,6 +38,27 @@ describe('UserController Bootstrap (e2e)', () => {
   });
 
   describe('POST /v1/user/bootstrap', () => {
+    it('(status) returns canCreateFirstUser=true when no users exist', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/user/bootstrap-status')
+        .expect(200);
+
+      expect(response.body.operation).toBe('user.readBootstrapStatus');
+      expect(response.body.result.deploymentMode).toBe('homelab');
+      expect(response.body.result.canCreateFirstUser).toBe(true);
+    });
+
+    it('(status) returns canCreateFirstUser=false when users exist', async () => {
+      await REPOSITORIES.user.save(REPOSITORIES.user.create(mockData.user));
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/user/bootstrap-status')
+        .expect(200);
+
+      expect(response.body.result.deploymentMode).toBe('homelab');
+      expect(response.body.result.canCreateFirstUser).toBe(false);
+    });
+
     it('(success) creates first user when database is empty', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user/bootstrap')
