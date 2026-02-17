@@ -1,11 +1,9 @@
 ---
-import { Picture } from "astro:assets";
-
 import Layout from "@layouts/Layout.astro";
 import Container from "@components/container.astro";
 import Features from "@components/features.astro";
 
-import heroImage from "assets/hero-logo.png";
+import heroLogo from "assets/yew-icon-black.svg";
 import { config } from "../config";
 ---
 
@@ -24,11 +22,11 @@ import { config } from "../config";
         md:order-1 md:block
         lg:order-1 lg:block
       ">
-        <Picture
-          src={heroImage}
+        <img
+          src={heroLogo.src}
           alt="Yew Search"
           loading="eager"
-          class="rounded-[110px] shadow-xl"
+          class="rounded-[110px]"
         />
       </div>
       <div>
