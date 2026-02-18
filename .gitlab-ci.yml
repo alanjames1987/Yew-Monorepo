@@ -1,12 +1,17 @@
 image: node:20
 
+variables:
+  VERSION_TAG:
+    value: "yyyy.mm.dd.version"
+    description: "Required. Use CalVer format: yyyy.mm.dd.version (example: 2026.02.18.1)"
+
 stages:
-  - test
-  - utility
-  - deploy
+  - Test
+  - Build
+  - Deploy
 
 # push-any-then-backend-lint-e2e-tests:
-#   stage: test
+#   stage: Test
 #   image: node:20
 #   before_script:
 #     - corepack enable
@@ -56,18 +61,19 @@ stages:
 #     expire_in: 1 week
 
 manual-build-backend:
-  stage: utility
+  stage: Build
   image: docker:24.0.7
   services:
     - docker:24.0.7-dind
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
-    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile .
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
@@ -81,18 +87,19 @@ manual-build-backend:
       fi
 
 manual-build-frontend:
-  stage: utility
+  stage: Build
   image: docker:24.0.7
   services:
     - docker:24.0.7-dind
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/frontend"
-    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f frontend/Dockerfile .
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
@@ -106,18 +113,19 @@ manual-build-frontend:
       fi
 
 manual-build-website:
-  stage: utility
+  stage: Build
   image: docker:24.0.7
   services:
     - docker:24.0.7-dind
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/website"
-    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f website/Dockerfile website
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
@@ -131,18 +139,19 @@ manual-build-website:
       fi
 
 manual-build-docs:
-  stage: utility
+  stage: Build
   image: docker:24.0.7
   services:
     - docker:24.0.7-dind
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/docs"
-    VERSION_TAG: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
   script:
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f docs/Dockerfile docs
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
@@ -156,7 +165,7 @@ manual-build-docs:
       fi
 
 manual-deploy-backend:
-  stage: deploy
+  stage: Deploy
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
@@ -173,7 +182,8 @@ manual-deploy-backend:
   before_script:
     - apk add --no-cache aws-cli bash
   script:
-    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
     - |
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
@@ -186,7 +196,7 @@ manual-deploy-backend:
     - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
 
 manual-deploy-frontend:
-  stage: deploy
+  stage: Deploy
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
@@ -203,7 +213,8 @@ manual-deploy-frontend:
   before_script:
     - apk add --no-cache aws-cli bash
   script:
-    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
     - |
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
@@ -216,7 +227,7 @@ manual-deploy-frontend:
     - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
 
 manual-deploy-website:
-  stage: deploy
+  stage: Deploy
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
@@ -233,7 +244,8 @@ manual-deploy-website:
   before_script:
     - apk add --no-cache aws-cli bash
   script:
-    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
     - |
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
@@ -246,7 +258,7 @@ manual-deploy-website:
     - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
 
 manual-deploy-docs:
-  stage: deploy
+  stage: Deploy
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
@@ -263,7 +275,8 @@ manual-deploy-docs:
   before_script:
     - apk add --no-cache aws-cli bash
   script:
-    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
     - |
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
