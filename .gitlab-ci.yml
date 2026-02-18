@@ -155,18 +155,12 @@ manual-build-docs:
         docker push "$IMAGE_NAME:${VERSION_TAG}"
       fi
 
-manual-hello-world:
-  stage: utility
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-      when: manual
-  script:
-    - echo "helloworld"
-
 manual-deploy-backend:
   stage: deploy
   image: hashicorp/terraform:1.7.5
   resource_group: terraform-apply-dev
+  needs:
+    - manual-build-backend
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
@@ -193,6 +187,8 @@ manual-deploy-frontend:
   stage: deploy
   image: hashicorp/terraform:1.7.5
   resource_group: terraform-apply-dev
+  needs:
+    - manual-build-frontend
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
@@ -219,6 +215,8 @@ manual-deploy-website:
   stage: deploy
   image: hashicorp/terraform:1.7.5
   resource_group: terraform-apply-dev
+  needs:
+    - manual-build-website
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
@@ -245,6 +243,8 @@ manual-deploy-docs:
   stage: deploy
   image: hashicorp/terraform:1.7.5
   resource_group: terraform-apply-dev
+  needs:
+    - manual-build-docs
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
