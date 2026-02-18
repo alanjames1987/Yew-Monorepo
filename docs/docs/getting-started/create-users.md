@@ -4,6 +4,14 @@ Yew Search does not currently have a web-based onboarding or user registration p
 
 ## Creating Your First User
 
+Yew Search has two ways to create your first user, the web interface after the first installation and via the CLI.
+
+### Web Interface
+
+After you first deploy Yew Search on your homelab you can navigate in a browser to `[your Yew Search frontend IP]/#!/bootstrap`. At that page you will see the first time setup interface. Fill this out and a new user will be created.
+
+### CLI
+
 After deploying Yew Search with Docker Compose, create your first user by executing the CLI command inside the running backend container:
 
 ```bash
