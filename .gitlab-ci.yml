@@ -157,7 +157,9 @@ manual-build-docs:
 
 manual-deploy-backend:
   stage: deploy
-  image: hashicorp/terraform:1.7.5
+  image:
+    name: hashicorp/terraform:1.7.5
+    entrypoint: [""]
   resource_group: terraform-apply-dev
   needs:
     - manual-build-backend
@@ -185,7 +187,9 @@ manual-deploy-backend:
 
 manual-deploy-frontend:
   stage: deploy
-  image: hashicorp/terraform:1.7.5
+  image:
+    name: hashicorp/terraform:1.7.5
+    entrypoint: [""]
   resource_group: terraform-apply-dev
   needs:
     - manual-build-frontend
@@ -213,7 +217,9 @@ manual-deploy-frontend:
 
 manual-deploy-website:
   stage: deploy
-  image: hashicorp/terraform:1.7.5
+  image:
+    name: hashicorp/terraform:1.7.5
+    entrypoint: [""]
   resource_group: terraform-apply-dev
   needs:
     - manual-build-website
@@ -241,7 +247,9 @@ manual-deploy-website:
 
 manual-deploy-docs:
   stage: deploy
-  image: hashicorp/terraform:1.7.5
+  image:
+    name: hashicorp/terraform:1.7.5
+    entrypoint: [""]
   resource_group: terraform-apply-dev
   needs:
     - manual-build-docs
