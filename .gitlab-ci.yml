@@ -3,6 +3,7 @@ image: node:20
 stages:
   - test
   - utility
+  - deploy
 
 # push-any-then-backend-lint-e2e-tests:
 #   stage: test
@@ -161,3 +162,107 @@ manual-hello-world:
       when: manual
   script:
     - echo "helloworld"
+
+manual-deploy-backend:
+  stage: deploy
+  image: hashicorp/terraform:1.7.5
+  resource_group: terraform-apply-dev
+  variables:
+    TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TF_IMAGE_VAR_NAME: "backend_image_tag"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  before_script:
+    - apk add --no-cache aws-cli bash
+  script:
+    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
+    - |
+      if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
+        sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
+      else
+        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+      fi
+    - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
+    - terraform -chdir=infra/aws init
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
+
+manual-deploy-frontend:
+  stage: deploy
+  image: hashicorp/terraform:1.7.5
+  resource_group: terraform-apply-dev
+  variables:
+    TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TF_IMAGE_VAR_NAME: "frontend_image_tag"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  before_script:
+    - apk add --no-cache aws-cli bash
+  script:
+    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
+    - |
+      if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
+        sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
+      else
+        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+      fi
+    - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
+    - terraform -chdir=infra/aws init
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
+
+manual-deploy-website:
+  stage: deploy
+  image: hashicorp/terraform:1.7.5
+  resource_group: terraform-apply-dev
+  variables:
+    TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TF_IMAGE_VAR_NAME: "website_image_tag"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  before_script:
+    - apk add --no-cache aws-cli bash
+  script:
+    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
+    - |
+      if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
+        sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
+      else
+        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+      fi
+    - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
+    - terraform -chdir=infra/aws init
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
+
+manual-deploy-docs:
+  stage: deploy
+  image: hashicorp/terraform:1.7.5
+  resource_group: terraform-apply-dev
+  variables:
+    TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TF_IMAGE_VAR_NAME: "developers_image_tag"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+  before_script:
+    - apk add --no-cache aws-cli bash
+  script:
+    - test -n "${VERSION_TAG}" || (echo "VERSION_TAG is required" && exit 1)
+    - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
+    - |
+      if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
+        sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
+      else
+        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+      fi
+    - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
+    - terraform -chdir=infra/aws init
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
