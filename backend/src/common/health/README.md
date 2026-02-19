@@ -1,6 +1,6 @@
 # HealthService
 
-Component health monitoring service that checks database, cache, RabbitMQ, and filesystem health.
+Component health monitoring service that checks database, cache, queue, and filesystem health.
 
 ## Usage
 

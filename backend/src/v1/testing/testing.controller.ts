@@ -1,13 +1,5 @@
-import { Controller, Get, Inject, Req } from '@nestjs/common';
+import { Controller, Get, Req } from '@nestjs/common';
 import { Request } from 'express';
-
-import {
-  EventPattern,
-  Payload,
-  Ctx,
-  RmqContext,
-  ClientProxy,
-} from '@nestjs/microservices';
 
 import { ApiTags } from '@nestjs/swagger';
 
@@ -20,10 +12,7 @@ import { TestingService } from './testing.service';
   path: 'testing',
 })
 export class TestingController {
-  constructor(
-    private readonly testingService: TestingService,
-    @Inject('RABBITMQ_SERVICE') private readonly rabbitMQClient: ClientProxy,
-  ) {}
+  constructor(private readonly testingService: TestingService) {}
 
   @Get()
   async getTesting(): Promise<any> {
@@ -33,12 +22,6 @@ export class TestingController {
       total: total,
       results: results,
     };
-  }
-
-  @Get('emit')
-  async emitEvent() {
-    const eventData = { message: 'Hello from NestJS!' };
-    // return this.rabbitMQClient.emit('your_queue_name', eventData);
   }
 
   @Get('session/set')
@@ -78,34 +61,5 @@ export class TestingController {
   @Get('session/get')
   async getSession(@Req() req: Request): Promise<any> {
     return req.session;
-  }
-}
-
-@Controller()
-export class RabbitMQListenerController {
-  @EventPattern('your_queue_name')
-  async handleMessage(@Payload() data: any, @Ctx() context: RmqContext) {
-    // const channel = context.getChannelRef();
-    // const originalMsg = context.getMessage();
-
-    console.log('Received message:', data);
-
-    // try {
-    //   // Process the message
-    //   console.log('Received message:', data);
-    //   await this.processMessage(data);
-
-    //   // Acknowledge the message
-    //   channel.ack(originalMsg);
-    // } catch (error) {
-    //   // Negative acknowledge the message if processing fails
-    //   channel.nack(originalMsg);
-    // }
-  }
-
-  private async processMessage(data: any) {
-    // Implement your message processing logic here
-    console.log('Processing message:', data);
-    // Add your custom logic to handle the message
   }
 }

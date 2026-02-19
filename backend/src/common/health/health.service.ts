@@ -69,7 +69,6 @@
 //     const checks: Promise<ComponentHealth>[] = [
 //       this.checkDatabase(),
 //       this.checkCache(),
-//       this.checkRabbitMQ(),
 //       this.checkFileSystem(),
 //     ];
 
@@ -79,7 +78,7 @@
 //       if (result.status === 'fulfilled') {
 //         return result.value;
 //       } else {
-//         const componentNames = ['database', 'cache', 'rabbitmq', 'filesystem'];
+//         const componentNames = ['database', 'cache', 'filesystem'];
 //         return {
 //           component: componentNames[index],
 //           healthy: false,
@@ -192,37 +191,6 @@
 //   }
 
 //   /**
-//    * Check RabbitMQ health
-//    */
-//   async checkRabbitMQ(): Promise<ComponentHealth> {
-//     const startTime = Date.now();
-
-//     try {
-//       // TODO: Implement actual RabbitMQ health check
-//       // Example: Check connection status
-
-//       const latency = (Date.now() - startTime) / 1000;
-
-//       return {
-//         component: 'rabbitmq',
-//         healthy: true,
-//         latency,
-//         timestamp: new Date(),
-//       };
-//     } catch (error) {
-//       const latency = (Date.now() - startTime) / 1000;
-
-//       return {
-//         component: 'rabbitmq',
-//         healthy: false,
-//         latency,
-//         error: error instanceof Error ? error.message : String(error),
-//         timestamp: new Date(),
-//       };
-//     }
-//   }
-
-//   /**
 //    * Check file system health
 //    */
 //   async checkFileSystem(): Promise<ComponentHealth> {
@@ -324,40 +292,6 @@
 //     this.metricsService.setGauge('cache_evictions_total', stats.evictions, {
 //       cache: 'redis',
 //     });
-//   }
-
-//   /**
-//    * Track RabbitMQ queue stats
-//    * Call this periodically to monitor queue health
-//    */
-//   trackQueueStats(
-//     queue: string,
-//     stats: {
-//       depth: number;
-//       consumers: number;
-//       ready: number;
-//       unacked: number;
-//     },
-//   ): void {
-//     this.metricsService.setGauge('rabbitmq_queue_depth', stats.depth, {
-//       queue,
-//     });
-
-//     this.metricsService.setGauge('rabbitmq_queue_consumers', stats.consumers, {
-//       queue,
-//     });
-
-//     this.metricsService.setGauge('rabbitmq_queue_messages_ready', stats.ready, {
-//       queue,
-//     });
-
-//     this.metricsService.setGauge(
-//       'rabbitmq_queue_messages_unacked',
-//       stats.unacked,
-//       {
-//         queue,
-//       },
-//     );
 //   }
 
 //   /**

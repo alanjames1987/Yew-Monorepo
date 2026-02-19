@@ -14,7 +14,6 @@ import { BaseOneResponseDTO } from './common/dto/responses';
 // secrets
 import {
   POSTGRES_URL,
-  RABBITMQ_CONNECTION_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
 } from './common/config/secrets';
@@ -32,17 +31,12 @@ export class SecretCheckController {
   @Get()
   async secretcheck(): Promise<any> {
     let postgresURIHash = '';
-    let rabbitmqURIHash = '';
     let googleClientIDHash = '';
     let googleClientSecretHash = '';
     const googleRedirectURIHash = '';
 
     try {
       postgresURIHash = await argon2.hash(POSTGRES_URL);
-    } catch (e) {}
-
-    try {
-      rabbitmqURIHash = await argon2.hash(RABBITMQ_CONNECTION_URL);
     } catch (e) {}
 
     try {
@@ -57,7 +51,6 @@ export class SecretCheckController {
       operation: 'check.secret',
       result: {
         postgresURIHash: postgresURIHash,
-        rabbitmqURIHash: rabbitmqURIHash,
         googleClientIDHash: googleClientIDHash,
         googleClientSecretHash: googleClientSecretHash,
         googleRedirectURIHash: googleRedirectURIHash,

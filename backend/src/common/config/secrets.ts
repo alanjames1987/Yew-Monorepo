@@ -62,8 +62,6 @@ let TEMPO_URL: string = '';
 // Legacy
 // ============================================================================
 
-let RABBITMQ_CONNECTION_URL: string = '';
-
 // parse from AWS Secrets Manager
 // this happens when running on AWS
 try {
@@ -107,8 +105,6 @@ try {
   LOKI_URL = secrets.LOKI_URL;
 
   TEMPO_URL = secrets.TEMPO_URL;
-
-  RABBITMQ_CONNECTION_URL = secrets.RABBITMQ_CONNECTION_URL;
 } catch (e) {
   NODE_ENV = process.env.NODE_ENV;
   SERVICE_NAME = process.env.SERVICE_NAME;
@@ -149,8 +145,6 @@ try {
   LOKI_URL = process.env.LOKI_URL;
 
   TEMPO_URL = process.env.TEMPO_URL;
-
-  RABBITMQ_CONNECTION_URL = process.env.RABBITMQ_CONNECTION_URL;
 }
 
 // Construct Redis connection URL
@@ -189,5 +183,4 @@ export {
   METRICS_ENABLED,
   LOKI_URL,
   TEMPO_URL,
-  RABBITMQ_CONNECTION_URL,
 };
