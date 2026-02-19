@@ -169,13 +169,14 @@ manual-deploy-backend:
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
-  resource_group: terraform-apply-dev
+  resource_group: terraform-apply-dev-api
   needs:
     - manual-build-backend
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "backend_image_tag"
+    TF_MODULE_TARGET: "module.compute_api"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
@@ -193,20 +194,21 @@ manual-deploy-backend:
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
 
 manual-deploy-frontend:
   stage: Deploy
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
-  resource_group: terraform-apply-dev
+  resource_group: terraform-apply-dev-app
   needs:
     - manual-build-frontend
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "frontend_image_tag"
+    TF_MODULE_TARGET: "module.compute_app"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
@@ -224,20 +226,21 @@ manual-deploy-frontend:
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
 
 manual-deploy-website:
   stage: Deploy
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
-  resource_group: terraform-apply-dev
+  resource_group: terraform-apply-dev-www
   needs:
     - manual-build-website
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "website_image_tag"
+    TF_MODULE_TARGET: "module.compute_www"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
@@ -255,20 +258,21 @@ manual-deploy-website:
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
 
 manual-deploy-docs:
   stage: Deploy
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
-  resource_group: terraform-apply-dev
+  resource_group: terraform-apply-dev-developers
   needs:
     - manual-build-docs
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "developers_image_tag"
+    TF_MODULE_TARGET: "module.compute_developers"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
       when: manual
@@ -286,4 +290,4 @@ manual-deploy-docs:
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars
+    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
