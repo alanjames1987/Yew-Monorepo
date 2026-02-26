@@ -12,6 +12,7 @@ This directory contains provider-agnostic AI guidance for Yew Search.
 
 - `policies/`: shared engineering and collaboration rules
 - `workflows/`: task-oriented execution specs
+- `skills/`: provider-agnostic reusable skills (canonical source)
 
 ## Provider mapping
 
@@ -23,4 +24,4 @@ This directory contains provider-agnostic AI guidance for Yew Search.
 
 - No MCP server yet
 - Local repo workflows only
-- One supported skill today: integration creation
+- One supported skill today: integration creation (`ai/skills/integrations/`)

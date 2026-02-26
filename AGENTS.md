@@ -12,7 +12,8 @@ file overrides them.
 - Core policy: `ai/policies/core.md`
 - Workflow specs: `ai/workflows/`
 - Integration creation workflow: `ai/workflows/create-integration.md`
-- Shared integration skill: `.claude/skills/integrations/SKILL.md`
+- Skills (canonical): `ai/skills/`
+- Shared integration skill: `ai/skills/integrations/SKILL.md`
 
 If provider-specific files exist (`CLAUDE.md`, `GEMINI.md`), treat them as thin
 wrappers. Shared behavior belongs here and in `ai/`.
@@ -30,5 +31,7 @@ wrappers. Shared behavior belongs here and in `ai/`.
 - Keep changes scoped to the user request
 - Do not add speculative infrastructure
 - Document any new workflow in `ai/workflows/`
-- When adding a new integration, use the integrations skill and the integration
-  docs in `docs/docs/integration/`
+- When adding a new integration, use `ai/skills/integrations/SKILL.md` and the
+  integration docs in `docs/docs/integration/`
+- Keep provider-specific skill locations as wrappers to `ai/skills/`, not as a
+  second source of truth
