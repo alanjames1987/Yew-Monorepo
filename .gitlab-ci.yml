@@ -334,6 +334,16 @@ manual-run-production-migration:
         --region "${AWS_REGION}" \
         --query taskDefinition)
 
+      echo "Base task definition: ${BASE_TASK_DEFINITION}"
+      echo "Base containers:"
+      echo "${BASE_JSON}" | jq -r '.containerDefinitions[].name'
+
+      TARGET_CONTAINER_EXISTS=$(echo "${BASE_JSON}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" 'any(.containerDefinitions[]; .name == $NAME)')
+      if [ "${TARGET_CONTAINER_EXISTS}" != "true" ]; then
+        echo "BACKEND_CONTAINER_NAME '${BACKEND_CONTAINER_NAME}' not found in base task definition."
+        exit 1
+      fi
+
       NEW_JSON=$(echo "${BASE_JSON}" | jq \
         --arg IMAGE "${BACKEND_IMAGE_REPO}:${VERSION_TAG}" \
         --argjson COMMAND "${MIGRATION_CMD}" \
@@ -383,6 +393,8 @@ manual-run-production-migration:
         --query 'taskDefinition.taskDefinitionArn' \
         --output text)
       echo "Registered task definition: ${TEMP_TASK_DEF_ARN}"
+      echo "Migration image: ${BACKEND_IMAGE_REPO}:${VERSION_TAG}"
+      echo "Migration command: ${MIGRATION_CMD}"
 
     - |
       RUN_OUTPUT=$(aws ecs run-task \
@@ -417,21 +429,39 @@ manual-run-production-migration:
         --output json)
 
       EXIT_CODE=$(echo "${TASK_DESC}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.tasks[0].containers[] | select(.name == $NAME) | .exitCode // "null"')
+      STOP_CODE=$(echo "${TASK_DESC}" | jq -r '.tasks[0].stopCode // empty')
       STOP_REASON=$(echo "${TASK_DESC}" | jq -r '.tasks[0].stoppedReason // empty')
       CONTAINER_REASON=$(echo "${TASK_DESC}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.tasks[0].containers[] | select(.name == $NAME) | .reason // empty')
       LOG_STREAM=$(echo "${TASK_DESC}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.tasks[0].containers[] | select(.name == $NAME) | .logStreamName // empty')
 
+      echo "Task stop code: ${STOP_CODE}"
       echo "Stopped reason: ${STOP_REASON}"
       echo "Container reason: ${CONTAINER_REASON}"
       echo "Container exit code: ${EXIT_CODE}"
+      echo "Container states:"
+      echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | "- \(.name): status=\(.lastStatus), exit=\(.exitCode // "null"), reason=\(.reason // ""), logStream=\(.logStreamName // "")"'
 
       if [ -n "${LOG_STREAM}" ]; then
+        echo "Fetching logs from target stream: ${LOG_STREAM}"
         aws logs get-log-events \
           --log-group-name "${MIGRATION_LOG_GROUP}" \
           --log-stream-name "${LOG_STREAM}" \
           --query 'events[].message' \
           --output text \
           --region "${AWS_REGION}" || true
+      else
+        echo "No target container log stream found; trying all task container streams."
+        echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | .logStreamName // empty' | while IFS= read -r STREAM; do
+          if [ -n "${STREAM}" ]; then
+            echo "Fetching logs from stream: ${STREAM}"
+            aws logs get-log-events \
+              --log-group-name "${MIGRATION_LOG_GROUP}" \
+              --log-stream-name "${STREAM}" \
+              --query 'events[].message' \
+              --output text \
+              --region "${AWS_REGION}" || true
+          fi
+        done
       fi
 
       if [ "${EXIT_CODE}" != "0" ]; then
