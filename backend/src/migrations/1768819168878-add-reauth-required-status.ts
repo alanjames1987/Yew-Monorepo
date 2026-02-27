@@ -3,10 +3,27 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 export class AddReauthRequiredStatus1768819168878
   implements MigrationInterface
 {
+  // ALTER TYPE ... ADD VALUE can fail inside a transaction depending on PostgreSQL/version.
+  public transaction = false;
+
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Add REAUTH_REQUIRED to the user_integration_sync_status_enum
+    // Add value only if missing so the migration is safe in partially-drifted environments.
     await queryRunner.query(
-      `ALTER TYPE user_integration_sync_status_enum ADD VALUE 'REAUTH_REQUIRED'`,
+      `
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1
+          FROM pg_type t
+          JOIN pg_enum e ON e.enumtypid = t.oid
+          WHERE t.typname = 'user_integration_sync_status_enum'
+            AND e.enumlabel = 'REAUTH_REQUIRED'
+        ) THEN
+          ALTER TYPE user_integration_sync_status_enum ADD VALUE 'REAUTH_REQUIRED';
+        END IF;
+      END
+      $$;
+      `,
     );
 
     // Verify the enum value was added successfully
