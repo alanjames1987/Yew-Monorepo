@@ -317,7 +317,6 @@ manual-run-production-migration:
     - test -n "${BASE_TASK_DEFINITION}" || (echo "BASE_TASK_DEFINITION must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${ECS_SUBNET_IDS}" || (echo "ECS_SUBNET_IDS must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${ECS_SECURITY_GROUP_IDS}" || (echo "ECS_SECURITY_GROUP_IDS must be set in GitLab CI/CD variables" && exit 1)
-    - test -n "${MIGRATION_LOG_GROUP}" || (echo "MIGRATION_LOG_GROUP must be set in GitLab CI/CD variables" && exit 1)
     - aws sts get-caller-identity
     - yum install -y jq >/dev/null
   script:
@@ -371,12 +370,18 @@ manual-run-production-migration:
                   .image = $IMAGE
                   | .command = $COMMAND
                   | .essential = true
-                  | .logConfiguration = (
-                      (.logConfiguration // {logDriver: "awslogs", options: {}})
-                      | .logDriver = "awslogs"
-                      | .options["awslogs-group"] = $LOG_GROUP
-                      | .options["awslogs-region"] = $REGION
-                      | .options["awslogs-stream-prefix"] = "migration"
+                  | (
+                      if ($LOG_GROUP | length) > 0 then
+                        .logConfiguration = (
+                          (.logConfiguration // {logDriver: "awslogs", options: {}})
+                          | .logDriver = "awslogs"
+                          | .options["awslogs-group"] = $LOG_GROUP
+                          | .options["awslogs-region"] = $REGION
+                          | .options["awslogs-stream-prefix"] = "migration"
+                        )
+                      else
+                        .
+                      end
                     )
                 else
                   .
@@ -395,6 +400,17 @@ manual-run-production-migration:
       echo "Registered task definition: ${TEMP_TASK_DEF_ARN}"
       echo "Migration image: ${BACKEND_IMAGE_REPO}:${VERSION_TAG}"
       echo "Migration command: ${MIGRATION_CMD}"
+      echo "Migration log group override: ${MIGRATION_LOG_GROUP:-<using-base-task-log-config>}"
+
+      EFFECTIVE_DEF=$(aws ecs describe-task-definition \
+        --task-definition "${TEMP_TASK_DEF_ARN}" \
+        --region "${AWS_REGION}" \
+        --query taskDefinition)
+
+      echo "Effective migration container config:"
+      echo "${EFFECTIVE_DEF}" | jq -r \
+        --arg NAME "${BACKEND_CONTAINER_NAME}" \
+        '.containerDefinitions[] | select(.name == $NAME) | "- name=\(.name)\n  image=\(.image)\n  command=\((.command // []) | join(" "))\n  logDriver=\(.logConfiguration.logDriver // "")\n  logGroup=\(.logConfiguration.options["awslogs-group"] // "")\n  logPrefix=\(.logConfiguration.options["awslogs-stream-prefix"] // "")"'
 
     - |
       RUN_OUTPUT=$(aws ecs run-task \
@@ -441,21 +457,28 @@ manual-run-production-migration:
       echo "Container states:"
       echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | "- \(.name): status=\(.lastStatus), exit=\(.exitCode // "null"), reason=\(.reason // ""), logStream=\(.logStreamName // "")"'
 
-      if [ -n "${LOG_STREAM}" ]; then
+      LOG_GROUP_TO_READ="${MIGRATION_LOG_GROUP}"
+      if [ -z "${LOG_GROUP_TO_READ}" ]; then
+        LOG_GROUP_TO_READ=$(echo "${EFFECTIVE_DEF}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.containerDefinitions[] | select(.name == $NAME) | .logConfiguration.options["awslogs-group"] // empty')
+      fi
+
+      if [ -n "${LOG_STREAM}" ] && [ -n "${LOG_GROUP_TO_READ}" ]; then
         echo "Fetching logs from target stream: ${LOG_STREAM}"
         aws logs get-log-events \
-          --log-group-name "${MIGRATION_LOG_GROUP}" \
+          --log-group-name "${LOG_GROUP_TO_READ}" \
           --log-stream-name "${LOG_STREAM}" \
           --query 'events[].message' \
           --output text \
           --region "${AWS_REGION}" || true
+      elif [ -z "${LOG_GROUP_TO_READ}" ]; then
+        echo "No CloudWatch log group resolved from override or base task definition."
       else
         echo "No target container log stream found; trying all task container streams."
         echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | .logStreamName // empty' | while IFS= read -r STREAM; do
           if [ -n "${STREAM}" ]; then
             echo "Fetching logs from stream: ${STREAM}"
             aws logs get-log-events \
-              --log-group-name "${MIGRATION_LOG_GROUP}" \
+              --log-group-name "${LOG_GROUP_TO_READ}" \
               --log-stream-name "${STREAM}" \
               --query 'events[].message' \
               --output text \
