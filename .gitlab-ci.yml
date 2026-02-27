@@ -305,9 +305,6 @@ manual-run-production-migration:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'
       when: manual
-  id_tokens:
-    GITLAB_OIDC_TOKEN:
-      aud: https://gitlab.com
   variables:
     AWS_REGION: "us-east-1"
     BACKEND_IMAGE_REPO: "$CI_REGISTRY_IMAGE/backend"
@@ -316,21 +313,11 @@ manual-run-production-migration:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - test "${MIGRATION_DIRECTION}" = "up" -o "${MIGRATION_DIRECTION}" = "down" || (echo "MIGRATION_DIRECTION must be up or down" && exit 1)
-    - test -n "${AWS_ROLE_ARN}" || (echo "AWS_ROLE_ARN must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${ECS_CLUSTER}" || (echo "ECS_CLUSTER must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${BASE_TASK_DEFINITION}" || (echo "BASE_TASK_DEFINITION must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${ECS_SUBNET_IDS}" || (echo "ECS_SUBNET_IDS must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${ECS_SECURITY_GROUP_IDS}" || (echo "ECS_SECURITY_GROUP_IDS must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${MIGRATION_LOG_GROUP}" || (echo "MIGRATION_LOG_GROUP must be set in GitLab CI/CD variables" && exit 1)
-    - |
-      export $(printf "AWS_ACCESS_KEY_ID=%s AWS_SECRET_ACCESS_KEY=%s AWS_SESSION_TOKEN=%s" \
-      $(aws sts assume-role-with-web-identity \
-      --role-arn "${AWS_ROLE_ARN}" \
-      --role-session-name "GitLabMigration-${CI_PIPELINE_ID}" \
-      --web-identity-token "${GITLAB_OIDC_TOKEN}" \
-      --duration-seconds 3600 \
-      --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
-      --output text))
     - aws sts get-caller-identity
     - yum install -y jq >/dev/null
   script:
