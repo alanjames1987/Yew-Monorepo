@@ -151,6 +151,21 @@ export class UserIntegrationService {
     return domainObject;
   }
 
+  private extractPollIntervalMinutes(
+    credentials: Record<string, any> | undefined,
+  ): { pollIntervalMinutes?: number; credentials: Record<string, any> } {
+    const normalized = { ...(credentials || {}) };
+    const rawValue = normalized.pollIntervalMinutes;
+    if (rawValue !== undefined) {
+      delete normalized.pollIntervalMinutes;
+      const parsed = Number(rawValue);
+      if (Number.isInteger(parsed) && parsed >= 5 && parsed <= 1440) {
+        return { pollIntervalMinutes: parsed, credentials: normalized };
+      }
+    }
+    return { credentials: normalized };
+  }
+
   /**
    * Create a new user integration
    * @param values - Input parameters including userId, integrationId, credentials, etc.
@@ -202,13 +217,15 @@ export class UserIntegrationService {
       }
 
       const now = new Date();
-      const pollIntervalMinutes = values.pollIntervalMinutes || 15;
+      const extracted = this.extractPollIntervalMinutes(values.credentials);
+      const pollIntervalMinutes =
+        values.pollIntervalMinutes || extracted.pollIntervalMinutes || 15;
 
       const userIntegration = this.userIntegrationRepository.create({
         userId: values.userId,
         integrationId: values.integrationId, // TODO: do we have an integrationId?
         integrationDomain: values.integrationDomain,
-        credentials: values.credentials,
+        credentials: extracted.credentials,
         config: values.config || {},
         meta: values.meta || {},
         status: values.status || UserIntegrationStatus.PENDING,
@@ -615,8 +632,16 @@ export class UserIntegrationService {
         entity.integrationDomain = values.integrationDomain;
       }
 
+      let effectivePollInterval = values.pollIntervalMinutes;
       if (values.credentials !== undefined) {
-        entity.credentials = values.credentials;
+        const extracted = this.extractPollIntervalMinutes(values.credentials);
+        entity.credentials = extracted.credentials;
+        if (
+          effectivePollInterval === undefined &&
+          extracted.pollIntervalMinutes !== undefined
+        ) {
+          effectivePollInterval = extracted.pollIntervalMinutes;
+        }
       }
 
       if (values.config !== undefined) {
@@ -647,15 +672,15 @@ export class UserIntegrationService {
         entity.syncStatus = values.syncStatus;
       }
 
-      if (values.pollIntervalMinutes !== undefined) {
-        entity.pollIntervalMinutes = values.pollIntervalMinutes;
+      if (effectivePollInterval !== undefined) {
+        entity.pollIntervalMinutes = effectivePollInterval;
 
         // Recalculate nextSyncAt when interval changes
         if (entity.syncStatus === UserIntegrationSyncStatus.ACTIVE) {
           const now = new Date();
           const lastSync = entity.lastSyncAt || now;
           const nextSyncAt = new Date(
-            lastSync.getTime() + values.pollIntervalMinutes * 60 * 1000,
+            lastSync.getTime() + effectivePollInterval * 60 * 1000,
           );
           entity.nextSyncAt = nextSyncAt;
         }

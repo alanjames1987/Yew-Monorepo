@@ -43,39 +43,35 @@ export class PollingService {
     );
 
     try {
-      // Filter to only successful outputs with external IDs
-      const successfulOutputs = outputs.filter((output) => {
-        return output.code === 200 && (output as any).id;
+      // Persist any output with a stable ID (including non-200 outputs)
+      const outputsWithIds = outputs.filter((output) => {
+        return Boolean((output as any).id);
       });
 
-      if (successfulOutputs.length === 0) {
+      if (outputsWithIds.length === 0) {
         this.logger.logWithContext(pollingLogs.outputSavingComplete, context);
         return;
       }
 
       // Get all external IDs from outputs
-      const externalIds = successfulOutputs.map((output) => {
+      const externalIds = outputsWithIds.map((output) => {
         return (output as any).id;
       });
 
-      // Check which ones already exist in the database (final race condition check)
-      const { results } = await this.contentService.readMany({
-        inUserIntegrationIds: [userIntegrationId],
-        inExternalIds: externalIds,
-      });
+      const latestByExternalId =
+        await this.contentService.readLatestByExternalIds({
+          userIntegrationId,
+          externalIds,
+        });
 
-      const existingExternalIds = new Set(
-        results.map((r) => {
-          return r.externalId;
-        }),
-      );
-
-      // Only save outputs that don't already exist
+      // Save new records and changed versions (same externalId) only
       let savedCount = 0;
-      for (const output of successfulOutputs) {
+      for (const output of outputsWithIds) {
         const externalId = (output as any).id;
+        const latest = latestByExternalId.get(externalId);
+        const hasChanged = this.hasContentChanged(latest, output as any);
 
-        if (!existingExternalIds.has(externalId)) {
+        if (!latest || hasChanged) {
           await this.contentService.createOne({
             userIntegrationId,
             userId,
@@ -130,5 +126,30 @@ export class PollingService {
       }),
       context,
     );
+  }
+
+  private hasContentChanged(previous: any, next: any): boolean {
+    if (!previous) {
+      return true;
+    }
+
+    const previousTimestamp = previous.externalTimestamp
+      ? new Date(previous.externalTimestamp).getTime()
+      : null;
+    const nextTimestamp = next.timestamp ? new Date(next.timestamp).getTime() : null;
+
+    if (previousTimestamp !== nextTimestamp) {
+      return true;
+    }
+
+    const previousSearchable = previous.searchableText || '';
+    const nextSearchable = next.searchableText || '';
+    if (previousSearchable !== nextSearchable) {
+      return true;
+    }
+
+    const previousContent = JSON.stringify(previous.content || {});
+    const nextContent = JSON.stringify(next.content || {});
+    return previousContent !== nextContent;
   }
 }

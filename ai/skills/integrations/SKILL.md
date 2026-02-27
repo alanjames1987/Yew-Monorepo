@@ -19,9 +19,15 @@ are easy to extend.
 3. `docs/docs/integration/idempotency.md`
 4. `docs/docs/integration/oauth.md` (only if OAuth is required)
 5. `backend/src/integration/_base/main.ts`
-6. Example integrations:
+6. `backend/src/integration/_base/LANGUAGE.md` (manifest UI DSL; supported `controlFlow` field types and structure)
+7. Example integrations:
    - `backend/src/integration/hello-world/`
    - `backend/src/integration/gmail/`
+
+Manifest guardrails:
+
+- Build `controlFlow` as an array of supported field definitions from `LANGUAGE.md`.
+- Do not introduce unsupported wrapper types (for example, `type: "form"`) unless frontend support exists.
 
 ## Required output shape
 
@@ -33,6 +39,35 @@ Every integration should include:
 - Credentials model
 - `runTask` routing to task handlers
 
+Every integration task result must also match the polling persistence contract:
+
+```ts
+{
+  output: Array<{
+    code: number; // Persisted when id is present (including non-200)
+    id?: string; // Required for persistence/idempotency
+    content?: Record<string, any>; // Integration-specific payload
+    timestamp?: Date | null; // External system timestamp
+    searchableText: string; // Required for search indexing
+  }>;
+  tasks?: BaseTask[];
+}
+```
+
+Important mapping used by polling:
+
+- `output.id` is treated as the integration item identity.
+- Polling saves `output.id` into DB `externalId`.
+- Polling persists outputs with `id` present.
+- Polling maps `output.content` -> `content`.
+- Polling maps `output.timestamp` -> `externalTimestamp`.
+- Polling maps `output.searchableText` -> `searchableText`.
+
+Idempotency implication:
+
+- Integrations must set a stable `output.id` for each source item.
+- For crawler-style integrations, if idempotency is URL-based, emit canonical URL identity as `output.id` (not `output.externalId`).
+
 ## Workflow
 
 1. Determine integration auth type (OAuth or credential-based)
@@ -42,8 +77,24 @@ Every integration should include:
 5. Add/adjust tests
 6. Confirm loader and polling compatibility
 
+## Testing Structure
+
+Use the same test layout pattern as existing integrations (for example Gmail):
+
+- Primary integration tests live at `backend/src/integration/<domain>/test/test.ts`.
+- Integration implementation stays at `backend/src/integration/<domain>/src/main.ts`.
+
+Testing guidance:
+
+- Prefer deterministic unit-style tests with mocked network calls.
+- If a live/integration test is needed, keep it explicit/optional (for example `it.skip(...)`) and isolate credentials in `<integration>/.env`.
+- For crawler integration tests, use `https://yewsearch.com` as the domain fixture to keep testing on owned infrastructure.
+- Validate output contract fields in tests: `code`, `id`, `content`, `timestamp`, `searchableText`.
+- Validate task contract fields in tests: `type`, `payload`.
+
 ## Constraints
 
 - Do not introduce MCP or external workflow infra
 - Keep changes scoped to integration behavior
 - Reuse existing patterns before adding new abstractions
+- Match polling/output contract exactly so task-runner can persist results correctly

@@ -50,6 +50,11 @@ export interface UserIntegrationContentReadOneInput {
   id: string;
 }
 
+export interface UserIntegrationContentReadLatestByExternalIdsInput {
+  userIntegrationId: string;
+  externalIds: string[];
+}
+
 export interface UserIntegrationContentCreateOneInput {
   userId: string;
   userIntegrationId: string;
@@ -349,5 +354,36 @@ export class UserIntegrationContentService {
       );
       throw error;
     }
+  }
+
+  async readLatestByExternalIds(
+    values: UserIntegrationContentReadLatestByExternalIdsInput,
+  ): Promise<Map<string, UserIntegrationContent>> {
+    if (!values.externalIds || values.externalIds.length === 0) {
+      return new Map<string, UserIntegrationContent>();
+    }
+
+    const queryBuilder = this.contentRepository.createQueryBuilder('content');
+    queryBuilder
+      .distinctOn(['content.externalId'])
+      .where('content.userIntegrationId = :userIntegrationId', {
+        userIntegrationId: values.userIntegrationId,
+      })
+      .andWhere('content.externalId IN (:...externalIds)', {
+        externalIds: values.externalIds,
+      })
+      .orderBy('content.externalId', 'ASC')
+      .addOrderBy('content.createdAt', 'DESC');
+
+    const entities = await queryBuilder.getMany();
+    const map = new Map<string, UserIntegrationContent>();
+    for (const entity of entities) {
+      if (!entity.externalId) {
+        continue;
+      }
+      map.set(entity.externalId, this.toContent(entity));
+    }
+
+    return map;
   }
 }

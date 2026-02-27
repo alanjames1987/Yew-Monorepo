@@ -5,7 +5,7 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
 
-import { ContentExistenceChecker } from '../_base/main';
+import { ContentExistenceChecker, ContentState } from '../_base/main';
 
 import { PollingLoader } from './polling.loader';
 import { PollingProducer } from './polling.producer';
@@ -31,8 +31,14 @@ export class PollingProcessor {
 
   @Process({ name: 'run-integration-task', concurrency: 10 })
   async handleTask(job: Job) {
-    const { userIntegrationId, userId, integrationDomain, credentials, task } =
-      job.data;
+    const {
+      userIntegrationId,
+      userId,
+      integrationDomain,
+      credentials,
+      config,
+      task,
+    } = job.data;
 
     // Early return if integrations are disabled (useful for development)
     if (!INTEGRATIONS_ENABLED) {
@@ -73,6 +79,7 @@ export class PollingProcessor {
         }
 
         const { results } = await this.userIntegrationContentService.readMany({
+          inUserIntegrationIds: [userIntegrationId],
           inExternalIds: externalIds,
         });
 
@@ -80,11 +87,39 @@ export class PollingProcessor {
         return existingIds;
       };
 
+      const contentStateReader = async (
+        externalIds: string[],
+      ): Promise<Map<string, ContentState>> => {
+        const latest =
+          await this.userIntegrationContentService.readLatestByExternalIds({
+            userIntegrationId,
+            externalIds,
+          });
+
+        const map = new Map<string, any>();
+        for (const [externalId, content] of latest.entries()) {
+          map.set(externalId, {
+            externalId,
+            externalTimestamp: content.externalTimestamp,
+            createdAt: content.createdAt,
+            content: content.content,
+            searchableText: content.searchableText,
+          });
+        }
+        return map;
+      };
+
+      const integrationInputCredentials = {
+        ...(credentials || {}),
+        __config: config || {},
+      };
+
       const integration = this.loader.loadIntegrationInstance(
         integrationDomain,
-        credentials,
+        integrationInputCredentials,
         contentExists,
         userIntegrationId,
+        contentStateReader,
       );
 
       // Initialize if needed
@@ -133,6 +168,31 @@ export class PollingProcessor {
         followUpTaskCount: result.tasks?.length || 0,
       };
     } catch (error) {
+      const retryDelayMs = this.getRetryDelayMs(job.data, error);
+      if (retryDelayMs !== null) {
+        await this.producer.enqueueRetryTask(
+          job.data,
+          retryDelayMs,
+          this.getRetryReason(error),
+        );
+
+        this.logger.logWithContext(
+          `Retry scheduled for task ${task.type} on integration ${userIntegrationId} after ${retryDelayMs}ms`,
+          {
+            ...context,
+            retryDelayMs,
+            retryCount: Number(job.data?.retryCount || 0) + 1,
+          },
+        );
+
+        return {
+          outputCount: 0,
+          followUpTaskCount: 0,
+          retryScheduled: true,
+          retryDelayMs,
+        };
+      }
+
       // Check if this is a reauth-required error
       const isReauthError = this.isReauthRequiredError(error);
 
@@ -196,6 +256,82 @@ export class PollingProcessor {
       error.response?.data?.error === 'invalid_grant' ||
       error.code === 401 ||
       error.response?.status === 401
+    );
+  }
+
+  private getRetryDelayMs(jobData: any, error: any): number | null {
+    if (!this.isRetryableError(error)) {
+      return null;
+    }
+
+    const retryCount = Number(jobData?.retryCount || 0);
+    const maxRetries = 5;
+    if (retryCount >= maxRetries) {
+      return null;
+    }
+
+    const retryAfterMs = this.getRetryAfterMs(error);
+    const exponentialMs = Math.min(60000, Math.pow(2, retryCount) * 1000);
+    const jitterMs = Math.floor(Math.random() * 500);
+    const computedDelay = exponentialMs + jitterMs;
+
+    if (retryAfterMs === null) {
+      return computedDelay;
+    }
+
+    return Math.max(computedDelay, retryAfterMs);
+  }
+
+  private getRetryReason(error: any): string {
+    return (
+      error?.message ||
+      error?.code ||
+      error?.response?.status?.toString() ||
+      'retryable error'
+    );
+  }
+
+  private getRetryAfterMs(error: any): number | null {
+    const raw = error?.response?.headers?.['retry-after'];
+    if (!raw) {
+      return null;
+    }
+
+    const asNumber = Number(raw);
+    if (!Number.isNaN(asNumber)) {
+      return Math.max(0, asNumber * 1000);
+    }
+
+    const asDate = new Date(raw);
+    if (Number.isNaN(asDate.getTime())) {
+      return null;
+    }
+
+    return Math.max(0, asDate.getTime() - Date.now());
+  }
+
+  private isRetryableError(error: any): boolean {
+    const status = Number(error?.response?.status || error?.status || 0);
+    const code = String(error?.code || '').toUpperCase();
+    const message = String(error?.message || '').toLowerCase();
+
+    if ([429, 503, 504].includes(status)) {
+      return true;
+    }
+
+    if (
+      code.includes('ETIMEDOUT') ||
+      code.includes('ECONNRESET') ||
+      code.includes('ENOTFOUND') ||
+      code.includes('EAI_AGAIN')
+    ) {
+      return true;
+    }
+
+    return (
+      message.includes('timeout') ||
+      message.includes('connection reset') ||
+      message.includes('temporary failure')
     );
   }
 }

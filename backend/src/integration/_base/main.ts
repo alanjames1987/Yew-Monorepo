@@ -6,6 +6,18 @@ export type ContentExistenceChecker = (
   externalIds: string[],
 ) => Promise<Set<string>>;
 
+export interface ContentState {
+  externalId: string;
+  externalTimestamp: Date | null;
+  createdAt: Date | null;
+  content?: Record<string, any>;
+  searchableText?: string | null;
+}
+
+export type ContentStateReader = (
+  externalIds: string[],
+) => Promise<Map<string, ContentState>>;
+
 export abstract class BaseTask {
   type: string;
   payload: any;
@@ -69,6 +81,7 @@ export abstract class BaseAuthCredentials {
 export abstract class BaseIntegration {
   protected credentials: any;
   protected contentExists: ContentExistenceChecker;
+  protected contentStateReader: ContentStateReader;
   protected credentialService?: any; // CredentialService from common/credential
   protected userIntegrationId?: string;
   protected logger?: any; // CustomLoggerService from common/logger
@@ -79,9 +92,24 @@ export abstract class BaseIntegration {
     credentialService?: any,
     userIntegrationId?: string,
     logger?: any,
+    contentStateReader?: ContentStateReader,
   ) {
     this.credentials = credentials;
     this.contentExists = contentExists || (async () => new Set());
+    this.contentStateReader =
+      contentStateReader ||
+      (async (externalIds: string[]) => {
+        const existing = await this.contentExists(externalIds);
+        const map = new Map<string, ContentState>();
+        for (const externalId of existing) {
+          map.set(externalId, {
+            externalId,
+            externalTimestamp: null,
+            createdAt: null,
+          });
+        }
+        return map;
+      });
     this.credentialService = credentialService;
     this.userIntegrationId = userIntegrationId;
     this.logger = logger;
@@ -117,5 +145,12 @@ export abstract class BaseIntegration {
   /** Utility to get auth key */
   getCredential(key: string): string | number | undefined {
     return this.credentials[key];
+  }
+
+  async getContentState(externalIds: string[]): Promise<Map<string, ContentState>> {
+    if (!externalIds || externalIds.length === 0) {
+      return new Map<string, ContentState>();
+    }
+    return this.contentStateReader(externalIds);
   }
 }

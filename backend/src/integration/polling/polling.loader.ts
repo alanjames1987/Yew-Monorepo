@@ -23,6 +23,7 @@ export class PollingLoader {
     credentials: any,
     contentExists?: any,
     userIntegrationId?: string,
+    contentStateReader?: any,
   ): BaseIntegration {
     const context = {
       module: 'PollingLoader',
@@ -38,6 +39,7 @@ export class PollingLoader {
       this.credentialService,
       userIntegrationId,
       this.logger, // Pass logger to integration instance
+      contentStateReader,
     );
 
     if (!instance) {

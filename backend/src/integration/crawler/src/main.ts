@@ -1,0 +1,433 @@
+import {
+  BaseIntegration,
+  BaseAuthCredentials,
+  BaseTask,
+  BaseTaskOutput,
+  BaseTaskResult,
+} from '../../_base/main';
+
+export type CrawlerTaskType = 'start' | 'crawlPage';
+
+export class CrawlerTaskPayload {
+  url?: string;
+  depth?: number;
+  discoveredFrom?: string | null;
+
+  constructor(config?: CrawlerTaskPayload) {
+    this.url = config?.url;
+    this.depth = config?.depth || 0;
+    this.discoveredFrom = config?.discoveredFrom || null;
+  }
+}
+
+export class CrawlerTask extends BaseTask {
+  type: CrawlerTaskType;
+  payload: CrawlerTaskPayload;
+
+  constructor(type: CrawlerTaskType, payload: CrawlerTaskPayload) {
+    super({ type, payload });
+    this.type = type;
+    this.payload = payload;
+  }
+}
+
+export interface CrawlerTaskOutputContent {
+  url: string;
+  canonicalUrl: string;
+  title: string;
+  html: string;
+  statusCode: number;
+  contentType: string;
+  discoveredAt: string;
+}
+
+export class CrawlerTaskOutput extends BaseTaskOutput {
+  id: string;
+  content: CrawlerTaskOutputContent;
+  timestamp: Date | null;
+  searchableText: string;
+
+  constructor(config: {
+    code: number;
+    id: string;
+    content: CrawlerTaskOutputContent;
+    timestamp: Date | null;
+    searchableText: string;
+  }) {
+    super(config);
+    this.id = config.id;
+    this.content = config.content;
+    this.timestamp = config.timestamp;
+    this.searchableText = config.searchableText;
+  }
+}
+
+export class CrawlerTaskResult extends BaseTaskResult {
+  output: CrawlerTaskOutput[];
+  tasks?: CrawlerTask[];
+
+  constructor(config?: CrawlerTaskResult) {
+    super();
+    this.output = config?.output || [];
+    this.tasks = config?.tasks || [];
+  }
+}
+
+export class CrawlerAuthCredentials extends BaseAuthCredentials {
+  seedUrl: string;
+  maxDepth: number;
+  refreshMode: string;
+  refreshIntervalMinutes: number;
+
+  constructor(credentials: any) {
+    super();
+    this.seedUrl = credentials.seedUrl;
+    this.maxDepth = Number.isFinite(Number(credentials.maxDepth))
+      ? Number(credentials.maxDepth)
+      : 2;
+    this.refreshMode = String(credentials.refreshMode || 'new_only');
+    this.refreshIntervalMinutes = Number.isFinite(
+      Number(credentials.refreshIntervalMinutes),
+    )
+      ? Number(credentials.refreshIntervalMinutes)
+      : 1440;
+  }
+}
+
+export class CrawlerIntegration extends BaseIntegration {
+  private refreshMode: 'new_only' | 'stale_only' | 'always';
+  private refreshIntervalMinutes: number;
+
+  constructor(
+    credentials: CrawlerAuthCredentials,
+    contentExists?: any,
+    credentialService?: any,
+    userIntegrationId?: string,
+    logger?: any,
+    contentStateReader?: any,
+  ) {
+    super(
+      credentials,
+      contentExists,
+      credentialService,
+      userIntegrationId,
+      logger,
+      contentStateReader,
+    );
+
+    const config = (credentials as any).__config || {};
+    this.refreshMode = this.parseRefreshMode(
+      String(credentials.refreshMode || config.refreshMode || 'new_only'),
+    );
+    this.refreshIntervalMinutes = this.parsePositiveInt(
+      credentials.refreshIntervalMinutes || config.refreshIntervalMinutes,
+      1440,
+    );
+  }
+
+  public async initialize(): Promise<void> {
+    return;
+  }
+
+  public async validateAuthentication(): Promise<boolean> {
+    try {
+      const seedUrl = String(this.getCredential('seedUrl') || '');
+      const parsed = new URL(seedUrl);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  public async runTask(task: CrawlerTask): Promise<CrawlerTaskResult> {
+    if (task.type === 'start') {
+      const seedUrl = String(this.getCredential('seedUrl') || '');
+      if (!seedUrl) {
+        return new CrawlerTaskResult({ output: [], tasks: [] });
+      }
+
+      return new CrawlerTaskResult({
+        output: [],
+        tasks: [
+          new CrawlerTask(
+            'crawlPage',
+            new CrawlerTaskPayload({
+              url: seedUrl,
+              depth: 0,
+              discoveredFrom: null,
+            }),
+          ),
+        ],
+      });
+    }
+
+    if (task.type === 'crawlPage') {
+      return this.handleCrawlPage(task);
+    }
+
+    return new CrawlerTaskResult({ output: [], tasks: [] });
+  }
+
+  public toSearchableText(content: CrawlerTaskOutputContent): string {
+    const value = [content.url, content.title, content.html]
+      .filter(Boolean)
+      .join(' ')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    return value.slice(0, 10000);
+  }
+
+  private async handleCrawlPage(task: CrawlerTask): Promise<CrawlerTaskResult> {
+    const output: CrawlerTaskOutput[] = [];
+    const tasks: CrawlerTask[] = [];
+
+    const seedUrl = String(this.getCredential('seedUrl') || '');
+    const parsedMaxDepth = Number(this.getCredential('maxDepth') || 2);
+    const maxDepth = Number.isFinite(parsedMaxDepth) ? parsedMaxDepth : 2;
+    const currentUrl = String(task.payload.url || '').trim();
+    const depth = Number(task.payload.depth || 0);
+
+    if (!seedUrl || !currentUrl) {
+      return new CrawlerTaskResult({ output, tasks });
+    }
+
+    const seed = new URL(seedUrl);
+    const currentParsed = new URL(currentUrl);
+
+    if (!this.isAllowedProtocol(currentParsed.protocol)) {
+      return new CrawlerTaskResult({ output, tasks });
+    }
+
+    // Strict same-host policy even for directly queued tasks.
+    if (currentParsed.hostname.toLowerCase() !== seed.hostname.toLowerCase()) {
+      return new CrawlerTaskResult({ output, tasks });
+    }
+
+    const normalizedCurrentUrl = this.normalizeUrl(currentUrl);
+
+    const existingCurrent = await this.getContentState([normalizedCurrentUrl]);
+    const currentState = existingCurrent.get(normalizedCurrentUrl);
+    if (!this.shouldFetch(currentState)) {
+      return new CrawlerTaskResult({ output, tasks });
+    }
+
+    let response: any;
+    try {
+      response = await fetch(currentUrl, {
+        method: 'GET',
+        redirect: 'follow',
+      });
+    } catch (error: any) {
+      const wrapped: any = new Error(
+        `Crawler request failed for ${currentUrl}: ${error?.message || 'unknown error'}`,
+      );
+      wrapped.code = error?.code;
+      wrapped.cause = error;
+      throw wrapped;
+    }
+
+    const statusCode = response.status;
+    const contentType = response.headers.get('content-type') || '';
+    const html = await response.text();
+    const canonicalUrl = this.normalizeUrl(response.url || currentUrl);
+    const title = this.extractTitle(html);
+
+    const content: CrawlerTaskOutputContent = {
+      url: response.url || currentUrl,
+      canonicalUrl,
+      title,
+      html,
+      statusCode,
+      contentType,
+      discoveredAt: new Date().toISOString(),
+    };
+
+    output.push(
+      new CrawlerTaskOutput({
+        code: statusCode,
+        id: canonicalUrl,
+        content,
+        timestamp: new Date(),
+        searchableText: this.toSearchableText(content),
+      }),
+    );
+
+    const isHtml = contentType.toLowerCase().includes('text/html');
+    const canTraverse =
+      statusCode >= 200 && statusCode < 300 && isHtml && depth < maxDepth;
+
+    if (!canTraverse) {
+      return new CrawlerTaskResult({ output, tasks });
+    }
+
+    const links = this.extractLinks(html);
+    const candidates = new Set<string>();
+
+    for (const href of links) {
+      const resolved = this.resolveUrl(href, response.url || currentUrl);
+      if (!resolved) {
+        continue;
+      }
+
+      if (!this.isAllowedProtocol(resolved.protocol)) {
+        continue;
+      }
+
+      // strict same-host policy: no subdomains
+      if (resolved.hostname.toLowerCase() !== seed.hostname.toLowerCase()) {
+        continue;
+      }
+
+      candidates.add(this.normalizeUrl(resolved.toString()));
+    }
+
+    const candidateIds = Array.from(candidates);
+    const existingCandidates = await this.getContentState(candidateIds);
+
+    for (const candidate of candidateIds) {
+      const state = existingCandidates.get(candidate);
+      if (!this.shouldFetch(state)) {
+        continue;
+      }
+
+      tasks.push(
+        new CrawlerTask(
+          'crawlPage',
+          new CrawlerTaskPayload({
+            url: candidate,
+            depth: depth + 1,
+            discoveredFrom: canonicalUrl,
+          }),
+        ),
+      );
+    }
+
+    return new CrawlerTaskResult({ output, tasks });
+  }
+
+  private normalizeUrl(value: string): string {
+    const url = new URL(value);
+
+    url.protocol = url.protocol.toLowerCase();
+    url.hostname = url.hostname.toLowerCase();
+    url.hash = '';
+
+    if (
+      (url.protocol === 'http:' && url.port === '80') ||
+      (url.protocol === 'https:' && url.port === '443')
+    ) {
+      url.port = '';
+    }
+
+    const normalizedPathname =
+      (url.pathname || '/').replace(/\/+/g, '/').replace(/\/$/, '') || '/';
+
+    url.pathname = normalizedPathname.startsWith('/')
+      ? normalizedPathname
+      : `/${normalizedPathname}`;
+
+    const entries = Array.from(url.searchParams.entries()).sort((a, b) => {
+      if (a[0] !== b[0]) {
+        return a[0].localeCompare(b[0]);
+      }
+
+      return a[1].localeCompare(b[1]);
+    });
+
+    url.search = '';
+    for (const [key, val] of entries) {
+      url.searchParams.append(key, val);
+    }
+
+    return url.toString();
+  }
+
+  private extractTitle(html: string): string {
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    return titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : '';
+  }
+
+  private extractLinks(html: string): string[] {
+    const links: string[] = [];
+
+    const regex = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+    let match: RegExpExecArray | null = regex.exec(html);
+
+    while (match) {
+      const href = match[1] || match[2] || match[3];
+      if (href) {
+        links.push(href.trim());
+      }
+
+      match = regex.exec(html);
+    }
+
+    return links;
+  }
+
+  private resolveUrl(href: string, baseUrl: string): URL | null {
+    try {
+      return new URL(href, baseUrl);
+    } catch {
+      return null;
+    }
+  }
+
+  private isAllowedProtocol(protocol: string): boolean {
+    const lower = protocol.toLowerCase();
+    return lower === 'http:' || lower === 'https:';
+  }
+
+  private parseRefreshMode(
+    rawValue: string,
+  ): 'new_only' | 'stale_only' | 'always' {
+    const value = String(rawValue || '')
+      .trim()
+      .toLowerCase();
+    if (value === 'always' || value === 'stale_only') {
+      return value;
+    }
+    return 'new_only';
+  }
+
+  private parsePositiveInt(value: any, fallback: number): number {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      return fallback;
+    }
+    return Math.max(1, Math.floor(parsed));
+  }
+
+  private shouldFetch(state: any): boolean {
+    if (!state) {
+      return true;
+    }
+
+    if (this.refreshMode === 'always') {
+      return true;
+    }
+
+    if (this.refreshMode === 'new_only') {
+      return false;
+    }
+
+    const timestamp = state.externalTimestamp || state.createdAt;
+    if (!timestamp) {
+      return true;
+    }
+
+    const ageMs = Date.now() - new Date(timestamp).getTime();
+    return ageMs >= this.refreshIntervalMinutes * 60 * 1000;
+  }
+}
+
+export const integration = () => {
+  return {
+    manifest: require('../manifest.json'),
+    Integration: CrawlerIntegration,
+  };
+};

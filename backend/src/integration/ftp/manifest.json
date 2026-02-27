@@ -1,0 +1,136 @@
+{
+  "manifest": "1.0.0",
+  "domain": "ftp",
+  "name": "FTP Server",
+  "version": "1.0.0",
+  "description": "Integration for FTP servers to discover and download text files",
+  "author": "Yew Search",
+  "controlFlow": [
+    {
+      "name": "host",
+      "label": "FTP Host",
+      "type": "text",
+      "required": true,
+      "placeholder": "ftp.example.com"
+    },
+    {
+      "name": "port",
+      "label": "FTP Port",
+      "type": "text",
+      "required": false,
+      "placeholder": "21",
+      "helpText": "Optional. Defaults to 21 when left empty."
+    },
+    {
+      "name": "username",
+      "label": "Username",
+      "type": "text",
+      "required": true
+    },
+    {
+      "name": "password",
+      "label": "Password",
+      "type": "password",
+      "required": true
+    },
+    {
+      "name": "baseLocation",
+      "label": "Base Directory",
+      "type": "text",
+      "required": false,
+      "placeholder": "/documents"
+    },
+    {
+      "name": "fileTypes",
+      "label": "File Types",
+      "type": "text",
+      "required": false,
+      "placeholder": ".md,.txt,.json",
+      "helpText": "Comma-separated file extensions to download (e.g., .md,.txt). Leave empty to download all UTF-8 readable files. Periods are optional and will be stripped."
+    },
+    {
+      "name": "refreshMode",
+      "label": "Refresh Mode",
+      "type": "text",
+      "required": false,
+      "placeholder": "new_only",
+      "helpText": "Use one of: new_only, stale_only, always."
+    },
+    {
+      "name": "refreshIntervalMinutes",
+      "label": "Refresh Interval (Minutes)",
+      "type": "text",
+      "required": false,
+      "placeholder": "1440",
+      "helpText": "Used when refreshMode=stale_only. Re-download when older than this age."
+    }
+  ],
+  "credentials": {
+    "host": {
+      "type": "string",
+      "required": true,
+      "description": "FTP server hostname or IP address"
+    },
+    "port": {
+      "type": "number",
+      "required": false,
+      "default": 21,
+      "description": "FTP server port"
+    },
+    "username": {
+      "type": "string",
+      "required": true,
+      "description": "FTP username"
+    },
+    "password": {
+      "type": "string",
+      "required": true,
+      "description": "FTP password"
+    },
+    "baseLocation": {
+      "type": "string",
+      "required": false,
+      "default": "/",
+      "description": "Starting directory path"
+    },
+    "fileTypes": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated file extensions to download (e.g., .md,.txt). Periods are stripped when saving. Leave empty to download all UTF-8 readable files."
+    },
+    "recursive": {
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "description": "Whether to recursively traverse subdirectories"
+    },
+    "maxDepth": {
+      "type": "number",
+      "required": false,
+      "default": 8,
+      "description": "Maximum directory recursion depth"
+    },
+    "maxFileBytes": {
+      "type": "number",
+      "required": false,
+      "default": 5242880,
+      "description": "Maximum bytes allowed per file download"
+    },
+    "refreshMode": {
+      "type": "string",
+      "required": false,
+      "description": "Download policy: new_only, stale_only, always"
+    },
+    "refreshIntervalMinutes": {
+      "type": "number",
+      "required": false,
+      "description": "Re-download age threshold in minutes for stale_only mode"
+    },
+    "secure": {
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "description": "Whether to use FTPS (FTP over TLS/SSL)"
+    }
+  }
+}

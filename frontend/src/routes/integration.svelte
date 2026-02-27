@@ -64,14 +64,28 @@
     if (!selectedIntegration) return;
 
     try {
+      const rawPollInterval = formData.pollIntervalMinutes;
+      const parsedPollInterval =
+        rawPollInterval !== undefined && rawPollInterval !== null && rawPollInterval !== ''
+          ? Number(rawPollInterval)
+          : undefined;
+
+      const credentials = { ...formData };
+      delete credentials.pollIntervalMinutes;
+
       const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user-integration`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            domain: selectedIntegration.domain,
-            config: formData,
+            integrationId: selectedIntegration.domain,
+            integrationDomain: selectedIntegration.domain,
+            credentials,
+            status: 'active',
+            ...(Number.isFinite(parsedPollInterval)
+              ? { pollIntervalMinutes: parsedPollInterval }
+              : {}),
           }),
         },
       );

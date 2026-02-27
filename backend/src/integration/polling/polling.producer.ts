@@ -58,10 +58,12 @@ export class PollingProducer {
         userId: integration.userId,
         integrationDomain: integration.integrationDomain,
         credentials: integration.credentials,
+        config: integration.config,
         syncState: integration.syncState,
         pollIntervalMinutes: integration.pollIntervalMinutes,
         task: initialTask,
         currentPriority: 1, // Track priority for gradual degradation
+        retryCount: 0,
       },
       {
         // Don't set jobId for start tasks - allow multiple to queue
@@ -120,6 +122,7 @@ export class PollingProducer {
           ...jobData,
           task,
           currentPriority: nextPriority,
+          retryCount: 0,
         },
         {
           jobId, // Deduplication - Bull will reject if this jobId already exists
@@ -134,6 +137,42 @@ export class PollingProducer {
     }
 
     this.logger.logWithContext(pollingLogs.followUpTasksEnqueued, context);
+  }
+
+  async enqueueRetryTask(
+    jobData: any,
+    delayMs: number,
+    reason?: string,
+  ): Promise<void> {
+    const context = {
+      module: 'PollingProducer',
+      method: 'enqueueRetryTask',
+      ...this.contextService.getLoggingContext(),
+      integrationId: jobData.userIntegrationId,
+      taskType: jobData.task?.type,
+      delayMs,
+      reason,
+    };
+
+    const nextRetryCount = Number(jobData.retryCount || 0) + 1;
+
+    await this.queue.add(
+      'run-integration-task',
+      {
+        ...jobData,
+        retryCount: nextRetryCount,
+      },
+      {
+        priority: Number(jobData.currentPriority || 5),
+        attempts: 1,
+        delay: Math.max(0, delayMs),
+      },
+    );
+
+    this.logger.logWithContext(
+      `Retry task enqueued for integration ${jobData.userIntegrationId} (${jobData.task?.type}) with delay ${delayMs}ms`,
+      context,
+    );
   }
 
   private getInitialTask(integrationDomain: string): BaseTask {

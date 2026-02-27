@@ -4,10 +4,14 @@ variables:
   VERSION_TAG:
     value: "yyyy.mm.dd.version"
     description: "Required. Use CalVer format: yyyy.mm.dd.version (example: 2026.02.18.1)"
+  MIGRATION_DIRECTION:
+    value: "up"
+    description: "Required for migration job. Allowed values: up or down"
 
 stages:
   - Test
   - Build
+  - Migrate
   - Deploy
 
 # push-any-then-backend-lint-e2e-tests:
@@ -291,3 +295,158 @@ manual-deploy-docs:
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws init
     - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
+
+manual-run-production-migration:
+  stage: Migrate
+  image:
+    name: amazon/aws-cli:2.17.0
+    entrypoint: [""]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'
+      when: manual
+  id_tokens:
+    GITLAB_OIDC_TOKEN:
+      aud: https://gitlab.com
+  variables:
+    AWS_REGION: "us-east-1"
+    BACKEND_IMAGE_REPO: "$CI_REGISTRY_IMAGE/backend"
+    BACKEND_CONTAINER_NAME: "api"
+  before_script:
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
+    - test "${MIGRATION_DIRECTION}" = "up" -o "${MIGRATION_DIRECTION}" = "down" || (echo "MIGRATION_DIRECTION must be up or down" && exit 1)
+    - test -n "${AWS_ROLE_ARN}" || (echo "AWS_ROLE_ARN must be set in GitLab CI/CD variables" && exit 1)
+    - test -n "${ECS_CLUSTER}" || (echo "ECS_CLUSTER must be set in GitLab CI/CD variables" && exit 1)
+    - test -n "${BASE_TASK_DEFINITION}" || (echo "BASE_TASK_DEFINITION must be set in GitLab CI/CD variables" && exit 1)
+    - test -n "${ECS_SUBNET_IDS}" || (echo "ECS_SUBNET_IDS must be set in GitLab CI/CD variables" && exit 1)
+    - test -n "${ECS_SECURITY_GROUP_IDS}" || (echo "ECS_SECURITY_GROUP_IDS must be set in GitLab CI/CD variables" && exit 1)
+    - test -n "${MIGRATION_LOG_GROUP}" || (echo "MIGRATION_LOG_GROUP must be set in GitLab CI/CD variables" && exit 1)
+    - |
+      export $(printf "AWS_ACCESS_KEY_ID=%s AWS_SECRET_ACCESS_KEY=%s AWS_SESSION_TOKEN=%s" \
+      $(aws sts assume-role-with-web-identity \
+      --role-arn "${AWS_ROLE_ARN}" \
+      --role-session-name "GitLabMigration-${CI_PIPELINE_ID}" \
+      --web-identity-token "${GITLAB_OIDC_TOKEN}" \
+      --duration-seconds 3600 \
+      --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+      --output text))
+    - aws sts get-caller-identity
+    - yum install -y jq >/dev/null
+  script:
+    - |
+      if [ "${MIGRATION_DIRECTION}" = "up" ]; then
+        MIGRATION_CMD='["npm","run","migration:run"]'
+      else
+        MIGRATION_CMD='["npm","run","migration:revert"]'
+      fi
+
+    - |
+      BASE_JSON=$(aws ecs describe-task-definition \
+        --task-definition "${BASE_TASK_DEFINITION}" \
+        --region "${AWS_REGION}" \
+        --query taskDefinition)
+
+      NEW_JSON=$(echo "${BASE_JSON}" | jq \
+        --arg IMAGE "${BACKEND_IMAGE_REPO}:${VERSION_TAG}" \
+        --argjson COMMAND "${MIGRATION_CMD}" \
+        --arg CONTAINER_NAME "${BACKEND_CONTAINER_NAME}" \
+        --arg LOG_GROUP "${MIGRATION_LOG_GROUP}" \
+        --arg REGION "${AWS_REGION}" \
+        '
+        {
+          family,
+          taskRoleArn,
+          executionRoleArn,
+          networkMode,
+          requiresCompatibilities,
+          cpu,
+          memory,
+          runtimePlatform,
+          ephemeralStorage,
+          volumes,
+          placementConstraints,
+          proxyConfiguration,
+          containerDefinitions: (
+            .containerDefinitions
+            | map(
+                if .name == $CONTAINER_NAME then
+                  .image = $IMAGE
+                  | .command = $COMMAND
+                  | .essential = true
+                  | .logConfiguration = (
+                      (.logConfiguration // {logDriver: "awslogs", options: {}})
+                      | .logDriver = "awslogs"
+                      | .options["awslogs-group"] = $LOG_GROUP
+                      | .options["awslogs-region"] = $REGION
+                      | .options["awslogs-stream-prefix"] = "migration"
+                    )
+                else
+                  .
+                end
+              )
+          )
+        }
+        | with_entries(select(.value != null))
+        ')
+
+      TEMP_TASK_DEF_ARN=$(aws ecs register-task-definition \
+        --region "${AWS_REGION}" \
+        --cli-input-json "${NEW_JSON}" \
+        --query 'taskDefinition.taskDefinitionArn' \
+        --output text)
+      echo "Registered task definition: ${TEMP_TASK_DEF_ARN}"
+
+    - |
+      RUN_OUTPUT=$(aws ecs run-task \
+        --cluster "${ECS_CLUSTER}" \
+        --task-definition "${TEMP_TASK_DEF_ARN}" \
+        --launch-type FARGATE \
+        --network-configuration "awsvpcConfiguration={subnets=[${ECS_SUBNET_IDS}],securityGroups=[${ECS_SECURITY_GROUP_IDS}],assignPublicIp=DISABLED}" \
+        --region "${AWS_REGION}" \
+        --output json)
+
+      TASK_ARN=$(echo "${RUN_OUTPUT}" | jq -r '.tasks[0].taskArn // empty')
+      FAILURE_REASON=$(echo "${RUN_OUTPUT}" | jq -r '.failures[0].reason // empty')
+
+      if [ -z "${TASK_ARN}" ]; then
+        echo "Failed to start migration task: ${FAILURE_REASON}"
+        echo "${RUN_OUTPUT}"
+        exit 1
+      fi
+
+      echo "Migration task started: ${TASK_ARN}"
+
+    - |
+      aws ecs wait tasks-stopped \
+        --cluster "${ECS_CLUSTER}" \
+        --tasks "${TASK_ARN}" \
+        --region "${AWS_REGION}"
+
+      TASK_DESC=$(aws ecs describe-tasks \
+        --cluster "${ECS_CLUSTER}" \
+        --tasks "${TASK_ARN}" \
+        --region "${AWS_REGION}" \
+        --output json)
+
+      EXIT_CODE=$(echo "${TASK_DESC}" | jq -r '.tasks[0].containers[0].exitCode // "null"')
+      STOP_REASON=$(echo "${TASK_DESC}" | jq -r '.tasks[0].stoppedReason // empty')
+      LOG_STREAM=$(echo "${TASK_DESC}" | jq -r '.tasks[0].containers[0].logStreamName // empty')
+
+      echo "Stopped reason: ${STOP_REASON}"
+      echo "Container exit code: ${EXIT_CODE}"
+
+      if [ -n "${LOG_STREAM}" ]; then
+        aws logs get-log-events \
+          --log-group-name "${MIGRATION_LOG_GROUP}" \
+          --log-stream-name "${LOG_STREAM}" \
+          --query 'events[].message' \
+          --output text \
+          --region "${AWS_REGION}" || true
+      fi
+
+      if [ "${EXIT_CODE}" != "0" ]; then
+        echo "Migration failed."
+        exit 1
+      fi
+
+      echo "Migration completed successfully."

@@ -77,12 +77,13 @@ export class UserIntegrationController {
     try {
       const result = await this.userIntegrationService.createOne({
         user: req.user,
-        userId: body.userId,
+        userId: req.user.id,
         integrationId: body.integrationId, // TODO: do we have an integrationId?
         integrationDomain: body.integrationDomain,
         credentials: body.credentials,
         config: body.config,
         meta: body.meta,
+        pollIntervalMinutes: body.pollIntervalMinutes,
         status: body.status,
       });
 
@@ -236,6 +237,7 @@ export class UserIntegrationController {
       const result = await this.userIntegrationService.updateOne({
         user: req.user,
         id,
+        credentials: body.credentials,
         config: body.config,
         meta: body.meta,
         pollIntervalMinutes: body.pollIntervalMinutes,

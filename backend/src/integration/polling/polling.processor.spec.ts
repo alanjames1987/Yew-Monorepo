@@ -49,6 +49,7 @@ describe('PollingProcessor', () => {
           provide: PollingProducer,
           useValue: {
             enqueueFollowUpTasks: jest.fn(),
+            enqueueRetryTask: jest.fn(),
           },
         },
         {
@@ -62,6 +63,7 @@ describe('PollingProcessor', () => {
           provide: UserIntegrationContentService,
           useValue: {
             readMany: jest.fn(),
+            readLatestByExternalIds: jest.fn().mockResolvedValue(new Map()),
           },
         },
         {
@@ -126,7 +128,7 @@ describe('PollingProcessor', () => {
       expect(result).toBe(true);
     });
 
-    it('should return false for non-auth errors', () => {
+    it('should return false for retryable non-auth errors', () => {
       const error = new Error('Network timeout');
       const result = processor['isReauthRequiredError'](error);
       expect(result).toBe(false);
@@ -201,7 +203,7 @@ describe('PollingProcessor', () => {
       );
     });
 
-    it('should not update syncStatus for non-auth errors', async () => {
+    it('should schedule retry for retryable non-auth errors and not update syncStatus', async () => {
       const mockJob: Partial<Job> = {
         id: 'test-job-id',
         data: {
@@ -226,8 +228,18 @@ describe('PollingProcessor', () => {
 
       jest.spyOn(userIntegrationService, 'updateOne');
 
-      // Execute and expect it to throw
-      await expect(processor.handleTask(mockJob as Job)).rejects.toThrow();
+      const producer = processor['producer'] as any;
+      producer.enqueueRetryTask = jest.fn().mockResolvedValue(undefined);
+
+      // Execute and expect retry scheduling instead of throw
+      const result = await processor.handleTask(mockJob as Job);
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          retryScheduled: true,
+        }),
+      );
+      expect(producer.enqueueRetryTask).toHaveBeenCalled();
 
       // Verify that updateOne was NOT called
       expect(userIntegrationService.updateOne).not.toHaveBeenCalled();

@@ -1,0 +1,63 @@
+{
+  "manifest": "1.0.0",
+  "domain": "crawler",
+  "name": "Crawler",
+  "version": "1.0.0",
+  "description": "Static HTML crawler that traverses same-host links from a seed URL.",
+  "author": "Alan James",
+  "controlFlow": [
+    {
+      "type": "url",
+      "name": "seedUrl",
+      "label": "Seed URL",
+      "placeholder": "https://example.com",
+      "required": true
+    },
+    {
+      "type": "text",
+      "name": "maxDepth",
+      "label": "Max Crawl Depth",
+      "placeholder": "2",
+      "helpText": "Optional. Enter a number from 0 to 10. Defaults to 2.",
+      "required": false
+    },
+    {
+      "type": "text",
+      "name": "refreshMode",
+      "label": "Refresh Mode",
+      "placeholder": "new_only",
+      "helpText": "Use one of: new_only, stale_only, always.",
+      "required": false
+    },
+    {
+      "type": "text",
+      "name": "refreshIntervalMinutes",
+      "label": "Refresh Interval (Minutes)",
+      "placeholder": "1440",
+      "helpText": "Used when refreshMode=stale_only. Recrawl when older than this age.",
+      "required": false
+    }
+  ],
+  "credentials": {
+    "seedUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Seed URL for crawler start"
+    },
+    "maxDepth": {
+      "type": "number",
+      "required": false,
+      "description": "Maximum link depth to crawl"
+    },
+    "refreshMode": {
+      "type": "string",
+      "required": false,
+      "description": "Recrawl policy: new_only, stale_only, always"
+    },
+    "refreshIntervalMinutes": {
+      "type": "number",
+      "required": false,
+      "description": "Recrawl age threshold in minutes for stale_only mode"
+    }
+  }
+}

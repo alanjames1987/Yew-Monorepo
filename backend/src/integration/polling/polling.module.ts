@@ -21,6 +21,11 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     }),
     BullModule.registerQueue({
       name: 'task-runner',
+      limiter: {
+        // Global throttle to keep crawler throughput safe by default
+        max: 10,
+        duration: 1000,
+      },
       defaultJobOptions: {
         // Priority levels (gradual degradation):
         // 1 = 'start' tasks from cron (highest)
