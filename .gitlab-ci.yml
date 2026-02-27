@@ -309,6 +309,7 @@ manual-run-production-migration:
     AWS_REGION: "us-east-1"
     BACKEND_IMAGE_REPO: "$CI_REGISTRY_IMAGE/backend"
     BACKEND_CONTAINER_NAME: "api"
+    ECS_ASSIGN_PUBLIC_IP: "DISABLED"
   before_script:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
@@ -317,15 +318,24 @@ manual-run-production-migration:
     - test -n "${BASE_TASK_DEFINITION}" || (echo "BASE_TASK_DEFINITION must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${ECS_SUBNET_IDS}" || (echo "ECS_SUBNET_IDS must be set in GitLab CI/CD variables" && exit 1)
     - test -n "${ECS_SECURITY_GROUP_IDS}" || (echo "ECS_SECURITY_GROUP_IDS must be set in GitLab CI/CD variables" && exit 1)
+    - test "${ECS_ASSIGN_PUBLIC_IP}" = "ENABLED" -o "${ECS_ASSIGN_PUBLIC_IP}" = "DISABLED" || (echo "ECS_ASSIGN_PUBLIC_IP must be ENABLED or DISABLED" && exit 1)
     - aws sts get-caller-identity
     - yum install -y jq >/dev/null
   script:
     - |
       if [ "${MIGRATION_DIRECTION}" = "up" ]; then
-        MIGRATION_CMD='["npm","run","migration:run:prod"]'
+        MIGRATION_STEP="migration:run:prod"
       else
-        MIGRATION_CMD='["npm","run","migration:revert:prod"]'
+        MIGRATION_STEP="migration:revert:prod"
       fi
+
+      MIGRATION_SHELL_CMD='set -e
+      test -f dist/config/typeorm.config.js || exit 41
+      test -n "${YEW_SECRETS}" || exit 42
+      node -e "const s=JSON.parse(process.env.YEW_SECRETS||\"{}\"); if(!s.POSTGRES_URL||!s.POSTGRES_PORT||!s.POSTGRES_USERNAME||!s.POSTGRES_DB){process.exit(44)}" || exit $?
+      npm run '"${MIGRATION_STEP}"' || exit 45'
+
+      MIGRATION_CMD=$(jq -cn --arg CMD "${MIGRATION_SHELL_CMD}" '["sh","-lc",$CMD]')
 
     - |
       BASE_JSON=$(aws ecs describe-task-definition \
@@ -402,7 +412,7 @@ manual-run-production-migration:
         --cluster "${ECS_CLUSTER}" \
         --task-definition "${TEMP_TASK_DEF_ARN}" \
         --launch-type FARGATE \
-        --network-configuration "awsvpcConfiguration={subnets=[${ECS_SUBNET_IDS}],securityGroups=[${ECS_SECURITY_GROUP_IDS}],assignPublicIp=DISABLED}" \
+        --network-configuration "awsvpcConfiguration={subnets=[${ECS_SUBNET_IDS}],securityGroups=[${ECS_SECURITY_GROUP_IDS}],assignPublicIp=${ECS_ASSIGN_PUBLIC_IP}}" \
         --region "${AWS_REGION}" \
         --output json)
 
@@ -442,6 +452,10 @@ manual-run-production-migration:
       echo "Stopped reason: ${STOP_REASON}"
       echo "Container reason: ${CONTAINER_REASON}"
       echo "Container exit code: ${EXIT_CODE}"
+      if [ "${EXIT_CODE}" = "41" ]; then echo "Diagnostic: dist/config/typeorm.config.js not found in image."; fi
+      if [ "${EXIT_CODE}" = "42" ]; then echo "Diagnostic: YEW_SECRETS is not present in task environment."; fi
+      if [ "${EXIT_CODE}" = "44" ]; then echo "Diagnostic: required POSTGRES fields missing in YEW_SECRETS JSON."; fi
+      if [ "${EXIT_CODE}" = "45" ]; then echo "Diagnostic: migration command executed but failed (likely DB/connectivity/query error)."; fi
       echo "Container states:"
       echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | "- \(.name): status=\(.lastStatus), exit=\(.exitCode // "null"), reason=\(.reason // ""), logStream=\(.logStreamName // "")"'
 
