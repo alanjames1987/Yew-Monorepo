@@ -105,6 +105,7 @@ export class CrawlerIntegration extends BaseIntegration {
     userIntegrationId?: string,
     logger?: any,
     contentStateReader?: any,
+    manifest?: any,
   ) {
     super(
       credentials,
@@ -113,6 +114,7 @@ export class CrawlerIntegration extends BaseIntegration {
       userIntegrationId,
       logger,
       contentStateReader,
+      manifest,
     );
 
     const config = (credentials as any).__config || {};

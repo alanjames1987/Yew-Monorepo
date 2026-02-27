@@ -212,6 +212,8 @@ export class GmailIntegration extends BaseIntegration {
     credentialService?: any,
     userIntegrationId?: string,
     logger?: any,
+    contentStateReader?: any,
+    manifest?: any,
   ) {
     super(
       credentials,
@@ -219,6 +221,8 @@ export class GmailIntegration extends BaseIntegration {
       credentialService,
       userIntegrationId,
       logger,
+      contentStateReader,
+      manifest,
     );
 
     if (this.logger) {

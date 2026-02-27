@@ -183,6 +183,8 @@ export class FtpIntegration extends BaseIntegration {
     credentialService?: any,
     userIntegrationId?: string,
     logger?: any,
+    contentStateReader?: any,
+    manifest?: any,
   ) {
     super(
       credentials,
@@ -190,6 +192,8 @@ export class FtpIntegration extends BaseIntegration {
       credentialService,
       userIntegrationId,
       logger,
+      contentStateReader,
+      manifest,
     );
 
     this.ftpClient = new Client();
@@ -217,9 +221,16 @@ export class FtpIntegration extends BaseIntegration {
    */
   public async initialize(): Promise<void> {
     try {
+      const portCandidate = this.getCredentialWithManifestDefault('port');
+      const parsedPort = Number(portCandidate);
+      const port =
+        Number.isFinite(parsedPort) && parsedPort >= 0 && parsedPort < 65536
+          ? parsedPort
+          : 21;
+
       await this.ftpClient.access({
         host: this.getCredential('host') as string,
-        port: this.getCredential('port') as number,
+        port,
         user: this.getCredential('username') as string,
         password: this.getCredential('password') as string,
         secure: this.secure,

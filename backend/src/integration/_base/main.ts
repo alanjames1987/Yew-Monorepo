@@ -80,6 +80,7 @@ export abstract class BaseAuthCredentials {
 
 export abstract class BaseIntegration {
   protected credentials: any;
+  protected manifest: Record<string, any>;
   protected contentExists: ContentExistenceChecker;
   protected contentStateReader: ContentStateReader;
   protected credentialService?: any; // CredentialService from common/credential
@@ -93,8 +94,10 @@ export abstract class BaseIntegration {
     userIntegrationId?: string,
     logger?: any,
     contentStateReader?: ContentStateReader,
+    manifest?: Record<string, any>,
   ) {
     this.credentials = credentials;
+    this.manifest = manifest || {};
     this.contentExists = contentExists || (async () => new Set());
     this.contentStateReader =
       contentStateReader ||
@@ -145,6 +148,19 @@ export abstract class BaseIntegration {
   /** Utility to get auth key */
   getCredential(key: string): string | number | undefined {
     return this.credentials[key];
+  }
+
+  protected getManifestCredentialDefault(key: string): any {
+    return this.manifest?.credentials?.[key]?.default;
+  }
+
+  protected getCredentialWithManifestDefault(key: string): any {
+    const value = this.getCredential(key);
+    const isEmptyString = typeof value === 'string' && value.trim() === '';
+    if (value === undefined || value === null || isEmptyString) {
+      return this.getManifestCredentialDefault(key);
+    }
+    return value;
   }
 
   async getContentState(externalIds: string[]): Promise<Map<string, ContentState>> {

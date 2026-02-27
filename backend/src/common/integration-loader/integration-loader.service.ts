@@ -16,6 +16,15 @@ export interface IntegrationManifest {
   author: string;
   manifest: string;
   controlFlow: any;
+  credentials?: Record<
+    string,
+    {
+      type?: string;
+      required?: boolean;
+      default?: any;
+      description?: string;
+    }
+  >;
 }
 
 export interface Integration {
@@ -423,6 +432,7 @@ export class IntegrationLoaderService implements OnModuleInit {
         userIntegrationId,
         logger || this.logger, // Use provided logger or fall back to this.logger
         contentStateReader,
+        integration.manifest,
       );
       return instance;
     } catch (error) {

@@ -79,8 +79,24 @@ export class HelloWorldAuthCredentials extends BaseAuthCredentials {
 }
 
 export class HelloWorldIntegration extends BaseIntegration {
-  constructor(credentials: HelloWorldAuthCredentials) {
-    super(credentials);
+  constructor(
+    credentials: HelloWorldAuthCredentials,
+    contentExists?: any,
+    credentialService?: any,
+    userIntegrationId?: string,
+    logger?: any,
+    contentStateReader?: any,
+    manifest?: any,
+  ) {
+    super(
+      credentials,
+      contentExists,
+      credentialService,
+      userIntegrationId,
+      logger,
+      contentStateReader,
+      manifest,
+    );
   }
 
   // TODO: should this try catch?
