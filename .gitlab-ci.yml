@@ -330,10 +330,19 @@ manual-run-production-migration:
       fi
 
       MIGRATION_SHELL_CMD='set -e
+      echo "__MIGRATION_PRECHECK_START__"
       test -f dist/config/typeorm.config.js || exit 41
       test -n "${YEW_SECRETS}" || exit 42
       node -e "const s=JSON.parse(process.env.YEW_SECRETS||\"{}\"); if(!s.POSTGRES_URL||!s.POSTGRES_PORT||!s.POSTGRES_USERNAME||!s.POSTGRES_DB){process.exit(44)}" || exit $?
-      npm run '"${MIGRATION_STEP}"' || exit 45'
+      echo "__MIGRATION_PRECHECK_OK__"
+      node -e "(async()=>{const s=JSON.parse(process.env.YEW_SECRETS||\"{}\"); const {Client}=require(\"pg\"); const c=new Client({host:s.POSTGRES_URL,port:Number(s.POSTGRES_PORT||5432),user:s.POSTGRES_USERNAME,password:s.POSTGRES_PASSWORD,database:s.POSTGRES_DB,ssl:{rejectUnauthorized:false},connectionTimeoutMillis:10000}); try{await c.connect(); await c.query(\"select 1\"); console.log(\"__PG_CONNECT_OK__\"); await c.end();}catch(e){console.error(\"__PG_CONNECT_FAIL__\", (e&&e.message)||e); process.exit(46);}})();" || exit $?
+      echo "__MIGRATION_RUN_START__"
+      set +e
+      npm run '"${MIGRATION_STEP}"'
+      RC=$?
+      set -e
+      echo "__MIGRATION_RUN_EXIT__=${RC}"
+      test "${RC}" = "0" || exit 45'
 
       MIGRATION_CMD=$(jq -cn --arg CMD "${MIGRATION_SHELL_CMD}" '["sh","-lc",$CMD]')
 
@@ -455,6 +464,7 @@ manual-run-production-migration:
       if [ "${EXIT_CODE}" = "41" ]; then echo "Diagnostic: dist/config/typeorm.config.js not found in image."; fi
       if [ "${EXIT_CODE}" = "42" ]; then echo "Diagnostic: YEW_SECRETS is not present in task environment."; fi
       if [ "${EXIT_CODE}" = "44" ]; then echo "Diagnostic: required POSTGRES fields missing in YEW_SECRETS JSON."; fi
+      if [ "${EXIT_CODE}" = "46" ]; then echo "Diagnostic: direct PostgreSQL connectivity test failed from container."; fi
       if [ "${EXIT_CODE}" = "45" ]; then echo "Diagnostic: migration command executed but failed (likely DB/connectivity/query error)."; fi
       echo "Container states:"
       echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | "- \(.name): status=\(.lastStatus), exit=\(.exitCode // "null"), reason=\(.reason // ""), logStream=\(.logStreamName // "")"'
