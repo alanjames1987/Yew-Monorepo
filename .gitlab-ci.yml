@@ -347,8 +347,6 @@ manual-run-production-migration:
         --arg IMAGE "${BACKEND_IMAGE_REPO}:${VERSION_TAG}" \
         --argjson COMMAND "${MIGRATION_CMD}" \
         --arg CONTAINER_NAME "${BACKEND_CONTAINER_NAME}" \
-        --arg LOG_GROUP "${MIGRATION_LOG_GROUP}" \
-        --arg REGION "${AWS_REGION}" \
         '
         {
           family,
@@ -370,19 +368,6 @@ manual-run-production-migration:
                   .image = $IMAGE
                   | .command = $COMMAND
                   | .essential = true
-                  | (
-                      if ($LOG_GROUP | length) > 0 then
-                        .logConfiguration = (
-                          (.logConfiguration // {logDriver: "awslogs", options: {}})
-                          | .logDriver = "awslogs"
-                          | .options["awslogs-group"] = $LOG_GROUP
-                          | .options["awslogs-region"] = $REGION
-                          | .options["awslogs-stream-prefix"] = "migration"
-                        )
-                      else
-                        .
-                      end
-                    )
                 else
                   .
                 end
@@ -400,7 +385,7 @@ manual-run-production-migration:
       echo "Registered task definition: ${TEMP_TASK_DEF_ARN}"
       echo "Migration image: ${BACKEND_IMAGE_REPO}:${VERSION_TAG}"
       echo "Migration command: ${MIGRATION_CMD}"
-      echo "Migration log group override: ${MIGRATION_LOG_GROUP:-<using-base-task-log-config>}"
+      echo "Migration log group override: <disabled; using base task container log config>"
 
       EFFECTIVE_DEF=$(aws ecs describe-task-definition \
         --task-definition "${TEMP_TASK_DEF_ARN}" \
@@ -444,6 +429,9 @@ manual-run-production-migration:
         --region "${AWS_REGION}" \
         --output json)
 
+      echo "Full task description:"
+      echo "${TASK_DESC}" | jq .
+
       EXIT_CODE=$(echo "${TASK_DESC}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.tasks[0].containers[] | select(.name == $NAME) | .exitCode // "null"')
       STOP_CODE=$(echo "${TASK_DESC}" | jq -r '.tasks[0].stopCode // empty')
       STOP_REASON=$(echo "${TASK_DESC}" | jq -r '.tasks[0].stoppedReason // empty')
@@ -457,10 +445,7 @@ manual-run-production-migration:
       echo "Container states:"
       echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | "- \(.name): status=\(.lastStatus), exit=\(.exitCode // "null"), reason=\(.reason // ""), logStream=\(.logStreamName // "")"'
 
-      LOG_GROUP_TO_READ="${MIGRATION_LOG_GROUP}"
-      if [ -z "${LOG_GROUP_TO_READ}" ]; then
-        LOG_GROUP_TO_READ=$(echo "${EFFECTIVE_DEF}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.containerDefinitions[] | select(.name == $NAME) | .logConfiguration.options["awslogs-group"] // empty')
-      fi
+      LOG_GROUP_TO_READ=$(echo "${EFFECTIVE_DEF}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.containerDefinitions[] | select(.name == $NAME) | .logConfiguration.options["awslogs-group"] // empty')
 
       if [ -n "${LOG_STREAM}" ] && [ -n "${LOG_GROUP_TO_READ}" ]; then
         echo "Fetching logs from target stream: ${LOG_STREAM}"
