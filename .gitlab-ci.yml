@@ -323,9 +323,9 @@ manual-run-production-migration:
   script:
     - |
       if [ "${MIGRATION_DIRECTION}" = "up" ]; then
-        MIGRATION_CMD='["npm","run","migration:run"]'
+        MIGRATION_CMD='["npm","run","migration:run:prod"]'
       else
-        MIGRATION_CMD='["npm","run","migration:revert"]'
+        MIGRATION_CMD='["npm","run","migration:revert:prod"]'
       fi
 
     - |
@@ -416,11 +416,13 @@ manual-run-production-migration:
         --region "${AWS_REGION}" \
         --output json)
 
-      EXIT_CODE=$(echo "${TASK_DESC}" | jq -r '.tasks[0].containers[0].exitCode // "null"')
+      EXIT_CODE=$(echo "${TASK_DESC}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.tasks[0].containers[] | select(.name == $NAME) | .exitCode // "null"')
       STOP_REASON=$(echo "${TASK_DESC}" | jq -r '.tasks[0].stoppedReason // empty')
-      LOG_STREAM=$(echo "${TASK_DESC}" | jq -r '.tasks[0].containers[0].logStreamName // empty')
+      CONTAINER_REASON=$(echo "${TASK_DESC}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.tasks[0].containers[] | select(.name == $NAME) | .reason // empty')
+      LOG_STREAM=$(echo "${TASK_DESC}" | jq -r --arg NAME "${BACKEND_CONTAINER_NAME}" '.tasks[0].containers[] | select(.name == $NAME) | .logStreamName // empty')
 
       echo "Stopped reason: ${STOP_REASON}"
+      echo "Container reason: ${CONTAINER_REASON}"
       echo "Container exit code: ${EXIT_CODE}"
 
       if [ -n "${LOG_STREAM}" ]; then

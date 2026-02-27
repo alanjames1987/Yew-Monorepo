@@ -17,11 +17,15 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand --detectOpenHandles",
     "typeorm": "typeorm-ts-node-commonjs",
+    "typeorm:prod": "node ./node_modules/typeorm/cli.js",
     "migration:generate": "npm run typeorm -- migration:generate -d src/config/typeorm.config.ts",
     "migration:create": "npm run typeorm -- migration:create",
     "migration:run": "npm run typeorm -- migration:run -d src/config/typeorm.config.ts",
     "migration:revert": "npm run typeorm -- migration:revert -d src/config/typeorm.config.ts",
-    "migration:show": "npm run typeorm -- migration:show -d src/config/typeorm.config.ts"
+    "migration:show": "npm run typeorm -- migration:show -d src/config/typeorm.config.ts",
+    "migration:run:prod": "npm run typeorm:prod -- migration:run -d dist/config/typeorm.config.js",
+    "migration:revert:prod": "npm run typeorm:prod -- migration:revert -d dist/config/typeorm.config.js",
+    "migration:show:prod": "npm run typeorm:prod -- migration:show -d dist/config/typeorm.config.js"
   },
   "dependencies": {
     "@dubdubdublabs/gmailer": "^1.2.0",

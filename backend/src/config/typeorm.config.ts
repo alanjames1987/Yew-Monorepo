@@ -5,6 +5,7 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 import { DataSource } from 'typeorm';
+import { join } from 'path';
 
 // Import all entities explicitly for migrations
 import { UserEntity } from '../v1/user/entities/user.entity';
@@ -57,7 +58,7 @@ export default new DataSource({
   ],
 
   // Migration files location
-  migrations: ['src/migrations/*{.ts,.js}'],
+  migrations: [join(__dirname, '../migrations/*{.ts,.js}')],
 
   // Table name for tracking migration history
   migrationsTableName: 'migrations',
