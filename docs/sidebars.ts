@@ -7,7 +7,9 @@ const sidebars: SidebarsConfig = {
       label: 'Getting Started',
       items: [
         'getting-started/getting-started',
-        'getting-started/installation',
+        'getting-started/local-deployment',
+        'getting-started/local-deployment-checklist',
+        'getting-started/server-deployment',
         'getting-started/create-users',
         'getting-started/architecture',
       ],

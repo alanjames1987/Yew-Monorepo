@@ -74,7 +74,7 @@ function HomepageHeader() {
           </Link>
           <Link
             className="button button--outline button--secondary button--lg"
-            to="docs/getting-started/installation">
+            to="docs/getting-started/server-deployment">
             Installation Guide
           </Link>
         </div>

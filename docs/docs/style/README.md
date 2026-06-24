@@ -337,6 +337,10 @@ try {
 - Variable name length (balance clarity vs brevity)
 - One operation per line (sometimes clarity suffers)
 
+## Markdown Style
+
+See [Markdown Style](markdown.md) for all rules covering prose, headings, structure, and documentation comments. Those rules apply to every `.md` file in this repository.
+
 ## Enforcement
 
 - **Linting:** ESLint + Prettier enforce code style (runs in CI/CD)

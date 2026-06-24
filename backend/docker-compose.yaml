@@ -1,19 +1,26 @@
 services:
-  mongo:
-    image: mongo:latest
-    container_name: api_mongo
-    restart: always
+  postgres:
+    image: postgres:latest
+    container_name: yew-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: main
     ports:
-      - 27017:27017
+      - "5432:5432"
     volumes:
-      - mongo-data:/data/db
+      - postgres-data:/var/lib/postgresql/data
 
   redis:
     image: redis:latest
-    container_name: api_redis
-    restart: always
+    container_name: yew-redis
+    restart: unless-stopped
     ports:
-      - 6379:6379
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
 
 volumes:
-  mongo-data:
+  postgres-data:
+  redis-data:

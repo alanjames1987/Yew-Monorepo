@@ -1,4 +1,6 @@
-# Installation
+# Server Deployment
+
+> **Just want to run it on your laptop?** See the [Local Development Setup](local-development.md) guide instead. This page covers production deployment with Traefik and Docker.
 
 <b>Yew Search</b> can currently only be installed using Docker and we specifically recommend using a `docker-compose.yaml` file to manage the installation.
 

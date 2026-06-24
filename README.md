@@ -10,6 +10,19 @@ Primary docs site: **https://developers.yewsearch.com**
 
 If you are getting started, contributing, or deploying Yew Search, begin there.
 
+To run the docs site locally:
+
+```bash
+cd docs
+npm install
+npm run start
+```
+
+The docs will be available at `http://localhost:3000`.
+
+For the full step-by-step guide including troubleshooting and OAuth setup, see
+[`docs/docs/getting-started/local-development.md`](docs/docs/getting-started/local-development.md).
+
 ## Project Status
 
 Yew Search is currently in **pre-alpha**. Deployment and onboarding workflows are actively evolving.
