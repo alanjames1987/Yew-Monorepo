@@ -10,7 +10,7 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: ['app-dev.yewsearch.com'],
+    allowedHosts: ['app-dev.yewsearch.com', 'localhost'],
     proxy: {
       '/api': {
         target: 'https://api.yewsearch.com',

@@ -15,17 +15,6 @@ const sidebars: SidebarsConfig = {
       ],
     },
 
-    {
-      type: 'category',
-      label: 'Why We Picked What We Picked',
-      items: [
-        'what-we-picked/why-postgres',
-        'what-we-picked/why-cookies',
-        'what-we-picked/why-hash-routing',
-        'what-we-picked/why-calver',
-      ],
-    },
-
     // backend
     {
       type: 'category',
@@ -87,13 +76,13 @@ const sidebars: SidebarsConfig = {
       ],
     },
 
-    // deployment
+    // CI/CD Deployment
 
     {
       type: 'category',
-      label: 'Deployment',
+      label: 'CI/CD',
       items: [
-        'deployment/README',
+        'ci_cd/README',
       ],
     },
 
@@ -125,6 +114,17 @@ const sidebars: SidebarsConfig = {
       type: 'doc',
       id: 'roadmap/README',
       label: 'Roadmap',
+    },
+
+    {
+      type: 'category',
+      label: 'Why We Picked What We Picked',
+      items: [
+        'what-we-picked/why-postgres',
+        'what-we-picked/why-cookies',
+        'what-we-picked/why-hash-routing',
+        'what-we-picked/why-calver',
+      ],
     },
 
     // companies

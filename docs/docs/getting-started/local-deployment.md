@@ -405,3 +405,44 @@ pnpm run dev
 ```
 
 Open `http://localhost:5173`.
+
+---
+
+## Verifying the environment with lab scripts
+
+Once the backend is running, use the scripts in `lab/alan/` to confirm each layer of the stack is reachable and working. These scripts are the approved way to verify connectivity — do not test by clicking through the UI.
+
+### Check service connectivity
+
+Confirms that Postgres, Redis, and other services are reachable from your machine:
+
+```bash
+cd lab/alan/testing-connection
+npm install
+node postgres.js
+node redis.js
+```
+
+### Check the queue
+
+Confirms that Bull can enqueue and process jobs via Redis:
+
+```bash
+cd lab/alan/testing-queuing
+npm install
+npm run test:combined
+```
+
+You should see jobs added, processed, and a final success rate in the output.
+
+### Check logging
+
+Confirms that structured log output is flowing correctly from the backend:
+
+```bash
+cd lab/alan/testing-logging
+npm install
+node index.js
+```
+
+If all three pass, your local environment is fully operational. See [Testing](../testing/README.md) for the full testing philosophy and how to write your own lab scripts.
