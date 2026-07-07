@@ -11,7 +11,7 @@ import { PollingProducer } from './polling.producer';
 import { PollingProcessor } from './polling.processor';
 import { PollingService } from './polling.service';
 
-import { REDIS_CONNECTION_URL, NODE_ENV } from '../../common/config/secrets';
+import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 
 @Module({
   imports: [
@@ -38,14 +38,13 @@ import { REDIS_CONNECTION_URL, NODE_ENV } from '../../common/config/secrets';
         // PollingProducer.generateJobId) - without cleanup, a completed or
         // failed job's ID is "used up" forever, silently blocking any future
         // re-run of that exact task (re-crawling a page, re-downloading a
-        // file, etc.), no matter what refreshMode says. removeOnComplete
-        // frees the ID as soon as a job finishes successfully; removeOnFail
-        // keeps a short history in development for debugging, but frees the
-        // ID immediately elsewhere so a failed task can actually be retried
-        // on the next cron cycle instead of being stuck forever.
+        // file, etc.), no matter what refreshMode says. Always remove on
+        // both complete and fail, in every environment - failure detail
+        // belongs in the logs (see PollingProcessor's error logging), not
+        // in leftover Redis job records, which just accumulate forever
+        // since nothing else sweeps the queue.
         removeOnComplete: true,
         removeOnFail: true,
-        // removeOnFail: NODE_ENV === 'development' ? 1 : true,
       },
     }),
     CredentialModule.forRoot(REDIS_CONNECTION_URL),

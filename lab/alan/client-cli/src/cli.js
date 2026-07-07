@@ -33,6 +33,7 @@ const commands = {
   "user-integration-reauth-url-read-one": require("./commands/user-integration-reauth-url-read-one"),
   "user-integration-authorize": require("./commands/user-integration-authorize"),
   "user-integration-debug-polling-due-read-many": require("./commands/user-integration-debug-polling-due-read-many"),
+  "user-integration-debug-tasks-queued-read-many": require("./commands/user-integration-debug-tasks-queued-read-many"),
 
   // user-integration-content
   "user-integration-content-read-many": require("./commands/user-integration-content-read-many"),
@@ -90,6 +91,7 @@ User integration:
   user-integration-reauth-url-read-one            Get a re-auth OAuth URL for an existing integration
   user-integration-authorize                      Get an OAuth URL to connect a new integration
   user-integration-debug-polling-due-read-many    (dev servers only) list integrations due for polling
+  user-integration-debug-tasks-queued-read-many   (dev servers only) list tasks sitting in the Bull queue
 
 User integration content:
   user-integration-content-read-many              List synced content

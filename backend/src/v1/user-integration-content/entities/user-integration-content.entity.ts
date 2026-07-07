@@ -11,7 +11,6 @@ import {
 } from 'typeorm';
 
 import { UserEntity } from '../../user/entities/user.entity';
-import { UserIntegrationEntity } from '../../user-integration/entities/user-integration.entity';
 
 @Entity('user_integration_content')
 @Index(['userId'])
@@ -79,14 +78,16 @@ export class UserIntegrationContentEntity {
   public deletedAt: Date | null;
 
   // Relations
+  //
+  // Only user_id -> user(id) is modeled here. A userIntegration relation
+  // used to also join on user_id (composite FK into user_integration, via
+  // referencedColumnName: 'userId') to mirror the ownership-enforcing
+  // constraint added by migrations/1769952000000-enforce-user-integration-
+  // content-ownership.ts - but that constraint is a raw DB-level guarantee,
+  // not something that needs a second ORM relation double-claiming this
+  // column. Reusing user_id across two relations was corrupting FK
+  // constraint generation (see FK_f79c86ec99c5837221795c1c121 investigation).
   @ManyToOne(() => UserEntity)
   @JoinColumn({ name: 'user_id' })
   public user: UserEntity;
-
-  @ManyToOne(() => UserIntegrationEntity)
-  @JoinColumn([
-    { name: 'user_id', referencedColumnName: 'userId' },
-    { name: 'user_integration_id', referencedColumnName: 'id' },
-  ])
-  public userIntegration: UserIntegrationEntity;
 }

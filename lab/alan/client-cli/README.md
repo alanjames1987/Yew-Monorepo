@@ -216,9 +216,24 @@ following it and prints the URL for you to open manually.
 
 ### `yew user-integration-debug-polling-due-read-many [--url=<baseUrl>]`
 
-`GET /v1/user-integration/debug/polling-due`. Requires a saved session.
-Dev-only: the backend 404s this unless the *target server* has
-`NODE_ENV=development`, regardless of how this CLI is run locally.
+`GET /v1/user-integration/debug/polling-due`. No auth required - this route
+has no `AuthorizationGuard`. Dev-only: the backend 404s this unless the
+*target server* has `NODE_ENV=development`, regardless of how this CLI is
+run locally.
+
+### `yew user-integration-debug-tasks-queued-read-many [--skip=<n>] [--limit=<n>] [--url=<baseUrl>]`
+
+`GET /v1/user-integration/debug/tasks-queued`. No auth required - this route
+has no `AuthorizationGuard`. Dev-only: the backend 404s this unless the
+*target server* has `NODE_ENV=development`, regardless of how this CLI is
+run locally.
+
+Lists tasks currently sitting in the backend's `task-runner` Bull queue
+(waiting, active, delayed, paused, completed, failed), across all
+integrations - useful for seeing what's actually backed up when a poller
+looks stuck. `skip`/`limit` paginate a global, newest-first view built by
+merging and re-sorting Bull's per-status job lists, since Bull itself only
+paginates within a single status at a time.
 
 ## User integration content
 
