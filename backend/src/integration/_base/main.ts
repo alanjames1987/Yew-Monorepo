@@ -1,4 +1,20 @@
 /**
+ * The consistent shape every integration must produce for its `content`, regardless
+ * of source (email, crawled page, file, etc.). `title`/`summary`/`body`/`source` are
+ * all required - every integration must populate them (synthesizing a value where
+ * there's no natural fit, e.g. a constructed deep link for `source`). Anything that
+ * doesn't fit this shape - and isn't consistent across integrations - goes in
+ * `metadata` instead. See plans/user-integration-content-polymorphic.md.
+ */
+export interface BaseContent {
+  title: string; // the one field every render path can trust
+  summary: string; // short plain-text preview (a few hundred chars)
+  body: string; // main textual content, plain text where feasible
+  source: string; // reference back to where this came from (URL, path, deep link, etc.)
+  metadata: Record<string, any>; // everything integration-specific goes here instead
+}
+
+/**
  * @param externalIds An array of unique identifiers from the external source (e.g., Gmail message IDs).
  * @returns A Promise that resolves to a Set containing the subset of IDs that already exist in our database.
  */
@@ -38,8 +54,8 @@ export class BaseTaskOutput {
   // External ID from the source system (for idempotency)
   id?: string;
 
-  // Integration-specific content structure (each integration defines its own)
-  content?: any;
+  // The consistent content contract (REQUIRED) - see BaseContent above
+  content: BaseContent;
 
   // When the content was created in the external system
   timestamp?: Date | null;
@@ -52,7 +68,13 @@ export class BaseTaskOutput {
     // Setting code to 0 by default to ensure explicit success/failure indication
     this.code = config?.code || 0;
     this.id = config?.id;
-    this.content = config?.content;
+    this.content = config?.content || {
+      title: '',
+      summary: '',
+      body: '',
+      source: '',
+      metadata: {},
+    };
     this.timestamp = config?.timestamp;
     this.searchableText = config?.searchableText || '';
   }
@@ -60,7 +82,7 @@ export class BaseTaskOutput {
 
 export abstract class BaseTaskResult {
   // processed documents, messages, etc.
-  output: any[];
+  output: BaseTaskOutput[];
 
   // optional: follow-up tasks like subdirectories or files
   tasks?: BaseTask[];
@@ -133,12 +155,28 @@ export abstract class BaseIntegration {
   abstract runTask(task: BaseTask): Promise<BaseTaskResult>;
 
   /**
-   * Transform integration-specific content into searchable text for full-text search.
-   * This method should concatenate relevant fields from the content into a single string.
-   * @param content - The integration-specific content structure
-   * @returns Searchable text string (should be trimmed and limited to reasonable size)
+   * Transform whatever raw data the integration fetched (a parsed email, a crawled
+   * page, a file listing entry, etc.) into the consistent BaseContent shape.
+   * This is the one place per integration where domain-specific fields get mapped
+   * into title/summary/body/source, with everything else going into metadata.
+   * @param raw - Integration-specific raw input (shape varies per integration)
    */
-  abstract toSearchableText(content: any): string;
+  abstract toContent(raw: any): BaseContent;
+
+  /**
+   * Derive searchable text from a BaseContent object for full-text search.
+   * Default implementation concatenates title/summary/body - integrations only need
+   * to override this if they want additional searchable terms not present in body
+   * (e.g. a sender's email address that lives in `metadata`, not `body`).
+   * @param content - The consistent content structure
+   * @returns Searchable text string (trimmed)
+   */
+  toSearchableText(content: BaseContent): string {
+    return [content.title, content.summary, content.body]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+  }
 
   /** Optional: clean-up logic or disconnect */
   async shutdown(): Promise<void> {
@@ -163,7 +201,9 @@ export abstract class BaseIntegration {
     return value;
   }
 
-  async getContentState(externalIds: string[]): Promise<Map<string, ContentState>> {
+  async getContentState(
+    externalIds: string[],
+  ): Promise<Map<string, ContentState>> {
     if (!externalIds || externalIds.length === 0) {
       return new Map<string, ContentState>();
     }

@@ -6,6 +6,7 @@ import {
   BaseTask,
   BaseTaskOutput,
   BaseTaskResult,
+  BaseContent,
 } from '../../_base/main';
 
 export type HelloWorldTaskType = 'start' | 'helloworld' | 'goodbye';
@@ -35,21 +36,22 @@ export class HelloWorldTask extends BaseTask {
   }
 }
 
-export interface HelloWorldTaskOutputContent {
+// Raw fields before mapping into the consistent BaseContent shape via toContent().
+export interface HelloWorldRawGreeting {
   message: string;
   type: string;
 }
 
 export class HelloWorldTaskOutput extends BaseTaskOutput {
   id: string;
-  content: HelloWorldTaskOutputContent;
+  content: BaseContent;
   timestamp: Date | null;
   searchableText: string;
 
   constructor(config: {
     code: number;
     id: string;
-    content: HelloWorldTaskOutputContent;
+    content: BaseContent;
     timestamp: Date | null;
     searchableText: string;
   }) {
@@ -115,19 +117,15 @@ export class HelloWorldIntegration extends BaseIntegration {
       // "start" task initiates the hello world flow
       // Delegate to helloworld task
       const message = helloWorld();
-
-      const greetingContent = {
-        message,
-        type: 'greeting',
-      };
+      const content = this.toContent({ message, type: 'greeting' });
 
       output.push(
         new HelloWorldTaskOutput({
           code: 200,
           id: `hello-${Date.now()}`,
           timestamp: new Date(),
-          content: greetingContent,
-          searchableText: this.toSearchableText(greetingContent),
+          content,
+          searchableText: this.toSearchableText(content),
         }),
       );
 
@@ -138,18 +136,15 @@ export class HelloWorldIntegration extends BaseIntegration {
       );
     } else if (task.type === 'helloworld') {
       const message = helloWorld();
-      const greetingContent = {
-        message,
-        type: 'greeting',
-      };
+      const content = this.toContent({ message, type: 'greeting' });
 
       output.push(
         new HelloWorldTaskOutput({
           code: 200,
           id: `hello-${Date.now()}`,
           timestamp: new Date(),
-          content: greetingContent,
-          searchableText: this.toSearchableText(greetingContent),
+          content,
+          searchableText: this.toSearchableText(content),
         }),
       );
 
@@ -159,18 +154,18 @@ export class HelloWorldIntegration extends BaseIntegration {
         }),
       );
     } else if (task.type === 'goodbye') {
-      const farewellContent = {
+      const content = this.toContent({
         message: task.payload.sentence,
         type: 'farewell',
-      };
+      });
 
       output.push(
         new HelloWorldTaskOutput({
           code: 200,
           id: `goodbye-${Date.now()}`,
           timestamp: new Date(),
-          content: farewellContent,
-          searchableText: this.toSearchableText(farewellContent),
+          content,
+          searchableText: this.toSearchableText(content),
         }),
       );
     }
@@ -182,11 +177,21 @@ export class HelloWorldIntegration extends BaseIntegration {
   }
 
   /**
-   * Transform HelloWorld content into searchable text
-   * Returns the message field for full-text search
+   * Map a raw greeting/farewell into the consistent BaseContent shape.
+   * No natural `source` for a toy/test-only integration with nothing to
+   * reference back to - left as an empty string.
    */
-  public toSearchableText(content: HelloWorldTaskOutputContent): string {
-    return content.message || '';
+  public toContent(raw: HelloWorldRawGreeting): BaseContent {
+    const title =
+      raw.type === 'farewell' ? 'Goodbye message' : 'Hello World greeting';
+
+    return {
+      title,
+      summary: raw.message || '',
+      body: raw.message || '',
+      source: '',
+      metadata: { type: raw.type },
+    };
   }
 }
 

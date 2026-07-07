@@ -39,24 +39,23 @@ export class UserIntegrationContentResult {
   @ApiProperty({
     type: Object,
     example: {
-      from: 'sender@example.com',
-      to: 'user@example.com',
-      subject: 'Test Email',
-      bodyText: 'Email content...',
+      title: 'Test Email',
+      summary: 'Email content preview...',
+      body: 'Full email content...',
+      source: 'https://mail.google.com/mail/u/0/#inbox/18a4b5c6d7e8f9',
+      metadata: {
+        from: 'sender@example.com',
+        to: 'user@example.com',
+        threadId: '<msg123@gmail.com>',
+        hasAttachments: false,
+      },
     },
-    description: 'The actual content data',
+    description:
+      'Consistent content shape - title/summary/body/source are populated by ' +
+      'every integration; metadata holds anything integration-specific ' +
+      '(see plans/user-integration-content-polymorphic.md)',
   })
   public content: Record<string, any>;
-
-  @ApiProperty({
-    type: Object,
-    example: {
-      messageId: '<msg123@gmail.com>',
-      hasAttachments: false,
-    },
-    description: 'Additional content metadata',
-  })
-  public contentMetadata: Record<string, any>;
 
   @ApiProperty({
     type: Number,

@@ -23,7 +23,10 @@ const requiredEnv = [
   'FTP_TEST_FILE_PATH',
 ];
 
-function splitFilePath(fullPath: string): { directory: string; filename: string } {
+function splitFilePath(fullPath: string): {
+  directory: string;
+  filename: string;
+} {
   const normalized = fullPath.replace(/\/+/g, '/');
   const idx = normalized.lastIndexOf('/');
   if (idx <= 0 || idx === normalized.length - 1) {
@@ -42,7 +45,9 @@ describeLive('FTP Integration (Real Server)', () => {
   beforeAll(async () => {
     for (const key of requiredEnv) {
       if (!process.env[key]) {
-        throw new Error(`Missing required env var for FTP integration tests: ${key}`);
+        throw new Error(
+          `Missing required env var for FTP integration tests: ${key}`,
+        );
       }
     }
 
@@ -111,9 +116,9 @@ describeLive('FTP Integration (Real Server)', () => {
         code: 200,
         id: filePath,
         content: expect.objectContaining({
-          filename,
-          path: filePath,
-          content: expect.any(String),
+          title: filename,
+          source: filePath,
+          body: expect.any(String),
         }),
         searchableText: expect.any(String),
       }),

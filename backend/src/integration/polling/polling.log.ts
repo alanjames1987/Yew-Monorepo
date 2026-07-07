@@ -33,6 +33,8 @@ export const pollingLogs = createLogs('pollingLogs', {
   outputSavingStarting:
     'Saving $COUNT outputs to database for user-integration $INTEGRATION_ID',
   outputSavingComplete: 'Outputs saved successfully to database',
+  contentShapeFallbackApplied:
+    'Output for user-integration $INTEGRATION_ID (externalId $EXTERNAL_ID) was missing required content field(s) [$FIELDS] - applied fallback values',
   syncCompleteMarking:
     'Marking sync complete for user-integration $INTEGRATION_ID',
   syncCompleteMarked:

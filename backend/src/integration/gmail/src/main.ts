@@ -8,6 +8,7 @@ import {
   BaseTask,
   BaseTaskOutput,
   BaseTaskResult,
+  BaseContent,
 } from '../../_base/main';
 
 import {
@@ -40,7 +41,10 @@ export class GmailTask extends BaseTask {
   }
 }
 
-export interface GmailTaskOutputContent {
+// Raw fields extracted from the Gmail API message payload, before mapping into
+// the consistent BaseContent shape via toContent().
+export interface GmailRawEmail {
+  id: string;
   subject: string;
   from: string;
   to: string;
@@ -54,14 +58,14 @@ export interface GmailTaskOutputContent {
 
 export class GmailTaskOutput extends BaseTaskOutput {
   id: string;
-  content: GmailTaskOutputContent;
+  content: BaseContent;
   timestamp: Date | null;
   searchableText: string;
 
   constructor(config: {
     code: number;
     id: string;
-    content: GmailTaskOutputContent;
+    content: BaseContent;
     timestamp: Date | null;
     searchableText: string;
   }) {
@@ -677,7 +681,8 @@ export class GmailIntegration extends BaseIntegration {
         ? new Date(parseInt(response.data.internalDate))
         : null;
 
-      const content = {
+      const raw: GmailRawEmail = {
+        id: emailId!,
         subject: subject || '(No Subject)',
         from,
         to,
@@ -688,6 +693,8 @@ export class GmailIntegration extends BaseIntegration {
         hasAttachments: attachments.length > 0,
         attachmentCount: attachments.length,
       };
+
+      const content = this.toContent(raw);
 
       output.push(
         new GmailTaskOutput({
@@ -733,16 +740,20 @@ export class GmailIntegration extends BaseIntegration {
           },
         );
       }
-      const errorContent = {
-        subject: 'Error',
-        from: '',
-        to: '',
-        cc: '',
+      const errorContent: BaseContent = {
+        title: 'Error',
+        summary: 'Failed to download email',
         body: 'Failed to download email',
-        threadId: '',
-        labelIds: [],
-        hasAttachments: false,
-        attachmentCount: 0,
+        source: `https://mail.google.com/mail/u/0/#inbox/${emailId}`,
+        metadata: {
+          from: '',
+          to: '',
+          cc: '',
+          threadId: '',
+          labelIds: [],
+          hasAttachments: false,
+          attachmentCount: 0,
+        },
       };
 
       output.push(
@@ -902,20 +913,51 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   /**
-   * Transform Gmail content into searchable text
-   * Concatenates subject, from, to, cc, and body for full-text search
+   * Map a raw Gmail message into the consistent BaseContent shape.
+   * `body` is stripped to plain text - Gmail's extractBody() prefers HTML, but
+   * the content contract calls for plain text where feasible.
    */
-  public toSearchableText(content: GmailTaskOutputContent): string {
-    return [
-      content.subject || '',
-      content.from || '',
-      content.to || '',
-      content.cc || '',
-      content.body || '',
-    ]
+  public toContent(raw: GmailRawEmail): BaseContent {
+    const plainBody = this.stripHtml(raw.body).substring(0, 50000);
+
+    return {
+      title: raw.subject || '(No Subject)',
+      summary: plainBody.slice(0, 200),
+      body: plainBody,
+      source: `https://mail.google.com/mail/u/0/#inbox/${raw.id}`,
+      metadata: {
+        from: raw.from,
+        to: raw.to,
+        cc: raw.cc,
+        threadId: raw.threadId,
+        labelIds: raw.labelIds,
+        hasAttachments: raw.hasAttachments,
+        attachmentCount: raw.attachmentCount,
+      },
+    };
+  }
+
+  /**
+   * Searchable text = title/summary/body (base default) plus from/to/cc, so
+   * emails stay searchable by sender/recipient even though those live in
+   * metadata, not body.
+   */
+  public toSearchableText(content: BaseContent): string {
+    const { from, to, cc } = content.metadata || {};
+    return [super.toSearchableText(content), from, to, cc]
+      .filter(Boolean)
       .join(' ')
       .trim()
       .substring(0, 50000);
+  }
+
+  private stripHtml(value: string): string {
+    return (value || '')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 }
 

@@ -4,6 +4,7 @@ import {
   BaseTask,
   BaseTaskOutput,
   BaseTaskResult,
+  BaseContent,
 } from '../../_base/main';
 
 export type CrawlerTaskType = 'start' | 'crawlPage';
@@ -31,7 +32,9 @@ export class CrawlerTask extends BaseTask {
   }
 }
 
-export interface CrawlerTaskOutputContent {
+// Raw fields fetched for a crawled page, before mapping into the consistent
+// BaseContent shape via toContent().
+export interface CrawlerRawPage {
   url: string;
   canonicalUrl: string;
   title: string;
@@ -43,14 +46,14 @@ export interface CrawlerTaskOutputContent {
 
 export class CrawlerTaskOutput extends BaseTaskOutput {
   id: string;
-  content: CrawlerTaskOutputContent;
+  content: BaseContent;
   timestamp: Date | null;
   searchableText: string;
 
   constructor(config: {
     code: number;
     id: string;
-    content: CrawlerTaskOutputContent;
+    content: BaseContent;
     timestamp: Date | null;
     searchableText: string;
   }) {
@@ -170,17 +173,48 @@ export class CrawlerIntegration extends BaseIntegration {
     return new CrawlerTaskResult({ output: [], tasks: [] });
   }
 
-  public toSearchableText(content: CrawlerTaskOutputContent): string {
-    const value = [content.url, content.title, content.html]
+  /**
+   * Map a raw crawled page into the consistent BaseContent shape. `body` is the
+   * page's HTML with tags stripped to plain text (reusing the same stripping this
+   * integration always did when building searchableText).
+   */
+  public toContent(raw: CrawlerRawPage): BaseContent {
+    const strippedText = this.stripHtml(raw.html).slice(0, 10000);
+
+    return {
+      title: raw.title || raw.url,
+      summary: strippedText.slice(0, 200),
+      body: strippedText,
+      source: raw.url,
+      metadata: {
+        canonicalUrl: raw.canonicalUrl,
+        statusCode: raw.statusCode,
+        contentType: raw.contentType,
+        discoveredAt: raw.discoveredAt,
+        html: raw.html,
+      },
+    };
+  }
+
+  /**
+   * Searchable text = title/summary/body (base default) plus source (the page's
+   * own URL), so pages stay searchable by URL/path segments as they were before.
+   */
+  public toSearchableText(content: BaseContent): string {
+    return [super.toSearchableText(content), content.source]
       .filter(Boolean)
       .join(' ')
+      .trim()
+      .slice(0, 10000);
+  }
+
+  private stripHtml(html: string): string {
+    return (html || '')
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-
-    return value.slice(0, 10000);
   }
 
   private async handleCrawlPage(task: CrawlerTask): Promise<CrawlerTaskResult> {
@@ -238,7 +272,7 @@ export class CrawlerIntegration extends BaseIntegration {
     const canonicalUrl = this.normalizeUrl(response.url || currentUrl);
     const title = this.extractTitle(html);
 
-    const content: CrawlerTaskOutputContent = {
+    const raw: CrawlerRawPage = {
       url: response.url || currentUrl,
       canonicalUrl,
       title,
@@ -247,6 +281,8 @@ export class CrawlerIntegration extends BaseIntegration {
       contentType,
       discoveredAt: new Date().toISOString(),
     };
+
+    const content = this.toContent(raw);
 
     output.push(
       new CrawlerTaskOutput({

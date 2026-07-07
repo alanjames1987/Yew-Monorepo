@@ -72,11 +72,27 @@ export class PollingService {
         const hasChanged = this.hasContentChanged(latest, output as any);
 
         if (!latest || hasChanged) {
+          const { content, issues } = this.ensureValidContent(
+            (output as any).content,
+            externalId,
+          );
+
+          if (issues.length > 0) {
+            this.logger.warnWithContext(
+              pollingLogs.contentShapeFallbackApplied.replace({
+                integrationId: userIntegrationId,
+                externalId,
+                fields: issues.join(', '),
+              }),
+              context,
+            );
+          }
+
           await this.contentService.createOne({
             userIntegrationId,
             userId,
             integrationDomain,
-            content: (output as any).content || {},
+            content,
             externalId: externalId || null,
             externalTimestamp: (output as any).timestamp || null,
             searchableText: (output as any).searchableText || '',
@@ -128,6 +144,55 @@ export class PollingService {
     );
   }
 
+  /**
+   * Validate that an integration's output.content conforms to the BaseContent
+   * contract (title/summary/body/source all strings, metadata an object) before
+   * it's persisted. Rather than dropping the item or failing the whole batch
+   * (matches the existing idempotency principle - "one failed item shouldn't
+   * block others"), missing/invalid fields are backfilled with a synthesized
+   * fallback and reported back so the caller can log it.
+   */
+  private ensureValidContent(
+    content: any,
+    externalId: string,
+  ): { content: Record<string, any>; issues: string[] } {
+    const issues: string[] = [];
+    const isNonEmptyString = (value: any): value is string =>
+      typeof value === 'string' && value.trim() !== '';
+
+    const safe: Record<string, any> =
+      content && typeof content === 'object' ? { ...content } : {};
+
+    if (!isNonEmptyString(safe.title)) {
+      safe.title = externalId || 'Untitled';
+      issues.push('title');
+    }
+
+    if (!isNonEmptyString(safe.body)) {
+      safe.body = isNonEmptyString(safe.summary) ? safe.summary : safe.title;
+      issues.push('body');
+    }
+
+    if (!isNonEmptyString(safe.summary)) {
+      safe.summary = isNonEmptyString(safe.body) ? safe.body : safe.title;
+      issues.push('summary');
+    }
+
+    if (typeof safe.source !== 'string') {
+      // Empty string is a valid, deliberate value (e.g. hello-world) - only
+      // fall back when it's missing/wrong-typed entirely.
+      safe.source = '';
+      issues.push('source');
+    }
+
+    if (!safe.metadata || typeof safe.metadata !== 'object') {
+      safe.metadata = {};
+      issues.push('metadata');
+    }
+
+    return { content: safe, issues };
+  }
+
   private hasContentChanged(previous: any, next: any): boolean {
     if (!previous) {
       return true;
@@ -136,7 +201,9 @@ export class PollingService {
     const previousTimestamp = previous.externalTimestamp
       ? new Date(previous.externalTimestamp).getTime()
       : null;
-    const nextTimestamp = next.timestamp ? new Date(next.timestamp).getTime() : null;
+    const nextTimestamp = next.timestamp
+      ? new Date(next.timestamp).getTime()
+      : null;
 
     if (previousTimestamp !== nextTimestamp) {
       return true;

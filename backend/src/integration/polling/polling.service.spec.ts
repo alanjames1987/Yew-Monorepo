@@ -20,6 +20,7 @@ describe('PollingService', () => {
           useValue: {
             logWithContext: jest.fn(),
             errorWithContext: jest.fn(),
+            warnWithContext: jest.fn(),
           },
         },
         {

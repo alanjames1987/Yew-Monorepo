@@ -7,6 +7,7 @@ import {
   BaseTask,
   BaseTaskOutput,
   BaseTaskResult,
+  BaseContent,
   ContentExistenceChecker,
 } from '../../_base/main';
 
@@ -52,10 +53,11 @@ export class FtpTask extends BaseTask {
 }
 
 /**
- * Task output content - structure of FTP file data
- * This is the integration-specific payload stored in the database 'content' field
+ * Raw fields fetched for a single FTP file, before mapping into the consistent
+ * BaseContent shape via toContent(). `diff` lives in metadata afterward but is
+ * computed from the previous BaseContent.body (see computeDiffSummary).
  */
-export interface FtpTaskOutputContent {
+export interface FtpRawFile {
   filename: string; // Name of the file (e.g., "report.txt")
   path: string; // Full path to the file including extension (e.g., "/documents/report.txt")
   size: number; // File size in bytes
@@ -81,14 +83,14 @@ export interface FtpTaskOutputContent {
 export class FtpTaskOutput extends BaseTaskOutput {
   code: number; // FTP emits only successful persisted outputs with code 200
   id: string; // Unique identifier from source system (maps to DB externalId)
-  content: FtpTaskOutputContent; // Integration-specific data (maps to DB content JSON)
+  content: BaseContent; // Consistent content shape (maps to DB content JSON)
   timestamp: Date | null; // File modification date (maps to DB externalTimestamp)
   searchableText: string; // Full-text search content (REQUIRED, maps to DB searchableText)
 
   constructor(config: {
     code: number;
     id: string;
-    content: FtpTaskOutputContent;
+    content: BaseContent;
     timestamp: Date | null;
     searchableText: string;
   }) {
@@ -356,17 +358,36 @@ export class FtpIntegration extends BaseIntegration {
   }
 
   /**
-   * Transform FTP content into searchable text
-   * Concatenates filename, path, and file content for full-text search
+   * Map a raw FTP file into the consistent BaseContent shape.
+   */
+  public toContent(raw: FtpRawFile): BaseContent {
+    const body = raw.content || '';
+
+    return {
+      title: raw.filename,
+      summary: body.slice(0, 200),
+      body,
+      source: raw.path,
+      metadata: {
+        path: raw.path,
+        size: raw.size,
+        modifiedDate: raw.modifiedDate,
+        mimeType: raw.mimeType,
+        encoding: raw.encoding,
+        diff: raw.diff,
+      },
+    };
+  }
+
+  /**
+   * Searchable text = title/summary/body (base default) plus source (the file's
+   * path), so files stay discoverable by location as they were before.
    *
    * CRITICAL: This method generates the searchableText field, which is REQUIRED by the polling contract.
    */
-  public toSearchableText(content: FtpTaskOutputContent): string {
-    return [
-      content.filename, // Makes files discoverable by name
-      content.path, // Makes files discoverable by location
-      content.content, // Makes files discoverable by content
-    ]
+  public toSearchableText(content: BaseContent): string {
+    return [super.toSearchableText(content), content.source]
+      .filter(Boolean)
       .join(' ')
       .trim()
       .substring(0, 50000); // Limit to 50K characters to prevent excessive index size
@@ -621,8 +642,8 @@ export class FtpIntegration extends BaseIntegration {
       const textContent = this.bufferToText(buffer, encoding);
       const diff = this.computeDiffSummary(previousState?.content, textContent);
 
-      // Build content structure (will be stored as JSON in database 'content' field)
-      const content: FtpTaskOutputContent = {
+      // Build raw file data, then map it into the consistent content shape
+      const raw: FtpRawFile = {
         filename: filename,
         path: fullPath,
         size: fileInfo?.size || buffer.length,
@@ -632,6 +653,8 @@ export class FtpIntegration extends BaseIntegration {
         encoding: encoding,
         diff,
       };
+
+      const content = this.toContent(raw);
 
       // Create output matching polling system contract
       output.push(
@@ -736,21 +759,27 @@ export class FtpIntegration extends BaseIntegration {
   }
 
   private hasRemoteChanged(existingState: any, remoteFile: any): boolean {
-    const previous = existingState?.content || {};
-    const previousSize = Number(previous.size || 0);
+    // Previously-stored content's FTP-specific fields now live under `metadata`
+    // (see BaseContent) instead of directly on `content`.
+    const previousMetadata = existingState?.content?.metadata || {};
+    const previousSize = Number(previousMetadata.size || 0);
     const remoteSize = Number(remoteFile?.size || 0);
 
     if (previousSize > 0 && remoteSize > 0 && previousSize !== remoteSize) {
       return true;
     }
 
-    const previousModified = previous.modifiedDate
-      ? new Date(previous.modifiedDate).getTime()
+    const previousModified = previousMetadata.modifiedDate
+      ? new Date(previousMetadata.modifiedDate).getTime()
       : null;
     const remoteModified = remoteFile?.modifiedAt
       ? new Date(remoteFile.modifiedAt).getTime()
       : null;
-    if (previousModified && remoteModified && previousModified !== remoteModified) {
+    if (
+      previousModified &&
+      remoteModified &&
+      previousModified !== remoteModified
+    ) {
       return true;
     }
 
@@ -760,9 +789,11 @@ export class FtpIntegration extends BaseIntegration {
   private computeDiffSummary(
     previousContent: any,
     currentText: string,
-  ): FtpTaskOutputContent['diff'] {
+  ): FtpRawFile['diff'] {
+    // Previously-stored file text now lives at `content.body` instead of the
+    // old `content.content` nesting.
     const previousText =
-      typeof previousContent?.content === 'string' ? previousContent.content : '';
+      typeof previousContent?.body === 'string' ? previousContent.body : '';
 
     const previousHash = this.hashText(previousText);
     const currentHash = this.hashText(currentText);
@@ -809,7 +840,9 @@ export class FtpIntegration extends BaseIntegration {
   }
 
   private hashText(value: string): string {
-    return createHash('sha256').update(value || '').digest('hex');
+    return createHash('sha256')
+      .update(value || '')
+      .digest('hex');
   }
 
   /**
