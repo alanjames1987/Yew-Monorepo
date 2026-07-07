@@ -5,6 +5,7 @@ import { ContextService } from '../../common/context/context.service';
 
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
+import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
 import { BaseTaskOutput } from '../_base/main';
@@ -88,16 +89,27 @@ export class PollingService {
             );
           }
 
-          await this.contentService.createOne({
-            userIntegrationId,
-            userId,
-            integrationDomain,
-            content,
-            externalId: externalId || null,
-            externalTimestamp: (output as any).timestamp || null,
-            searchableText: (output as any).searchableText || '',
-          });
-          savedCount++;
+          try {
+            await this.contentService.createOne({
+              userIntegrationId,
+              userId,
+              integrationDomain,
+              content,
+              externalId: externalId || null,
+              externalTimestamp: (output as any).timestamp || null,
+              searchableText: (output as any).searchableText || '',
+            });
+            savedCount++;
+          } catch (createError) {
+            // Lost a concurrent insert race to another task - the DB-level
+            // unique index did its job. Benign: someone else already saved
+            // this exact content, so just move on to the next output
+            // instead of failing the whole batch.
+            if (createError instanceof UserIntegrationContentDuplicateError) {
+              continue;
+            }
+            throw createError;
+          }
         }
       }
 

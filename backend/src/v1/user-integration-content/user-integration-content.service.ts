@@ -12,7 +12,10 @@ import { ContextService } from '../../common/context/context.service';
 
 import { UserIntegrationContentEntity } from './entities/user-integration-content.entity';
 
-import { UserIntegrationContentNotFoundError } from './user-integration-content.error';
+import {
+  UserIntegrationContentNotFoundError,
+  UserIntegrationContentDuplicateError,
+} from './user-integration-content.error';
 import { userIntegrationContentLogs } from './user-integration-content.log';
 
 // Domain Types
@@ -344,7 +347,26 @@ export class UserIntegrationContentService {
       );
 
       return this.toContent(savedEntity);
-    } catch (error) {
+    } catch (error: any) {
+      // Postgres unique_violation on the (userIntegrationId, externalId)
+      // index - almost always a concurrently-processed task winning a race
+      // against this one, not a real failure. See
+      // IDX_user_integration_content_user_integration_id_external_id.
+      const pgCode = error?.code || error?.driverError?.code;
+      if (pgCode === '23505') {
+        this.logger.warnWithContext(
+          userIntegrationContentLogs.createOneDuplicateSkipped.replace({
+            integrationId: values.userIntegrationId,
+            externalId: values.externalId || '',
+          }),
+          context,
+        );
+        throw new UserIntegrationContentDuplicateError(
+          values.userIntegrationId,
+          values.externalId || '',
+        );
+      }
+
       this.logger.errorWithContext(
         userIntegrationContentLogs.createOneUnexpectedError.replace({
           integrationId: values.userIntegrationId,

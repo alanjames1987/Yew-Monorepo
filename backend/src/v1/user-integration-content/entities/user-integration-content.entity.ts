@@ -19,6 +19,15 @@ import { UserIntegrationEntity } from '../../user-integration/entities/user-inte
 @Index(['integrationDomain'])
 @Index(['externalId'])
 @Index(['externalTimestamp'])
+// Prevents duplicate rows for the same (user_integration_id, external_id)
+// pair - closes a check-then-insert race in PollingService.saveOutput().
+// Partial: scoped to active (non-deleted) rows with a real external_id.
+// See migrations/1770100000000-add-user-integration-content-dedupe-index.ts.
+@Index(
+  'IDX_user_integration_content_user_integration_id_external_id',
+  ['userIntegrationId', 'externalId'],
+  { unique: true, where: '"deleted_at" IS NULL AND "external_id" IS NOT NULL' },
+)
 export class UserIntegrationContentEntity {
   // Unique identifier for this content record
   @PrimaryGeneratedColumn('uuid')

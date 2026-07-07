@@ -26,6 +26,8 @@ export const userIntegrationContentLogs = createLogs(
     createOneStarting:
       'Creating content for user-integration $INTEGRATION_ID, user $USER_ID, domain $DOMAIN',
     createOneComplete: 'Content created successfully with id: $ID',
+    createOneDuplicateSkipped:
+      'Content for external ID $EXTERNAL_ID on user-integration $INTEGRATION_ID already exists (lost a concurrent insert race) - skipping',
     createOneUnexpectedError:
       'Unexpected error occurred during createOne operation for user-integration $INTEGRATION_ID',
 

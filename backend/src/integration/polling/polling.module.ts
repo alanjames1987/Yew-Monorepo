@@ -44,7 +44,8 @@ import { REDIS_CONNECTION_URL, NODE_ENV } from '../../common/config/secrets';
         // ID immediately elsewhere so a failed task can actually be retried
         // on the next cron cycle instead of being stuck forever.
         removeOnComplete: true,
-        removeOnFail: NODE_ENV === 'development' ? 100 : true,
+        removeOnFail: true,
+        // removeOnFail: NODE_ENV === 'development' ? 1 : true,
       },
     }),
     CredentialModule.forRoot(REDIS_CONNECTION_URL),
