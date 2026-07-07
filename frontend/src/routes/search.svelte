@@ -63,6 +63,8 @@
     slack: { icon: '💬', name: 'Slack' },
     'google-drive': { icon: '📄', name: 'Google Drive' },
     'hello-world': { icon: '👋', name: 'Hello World' },
+    crawler: { icon: '🌐', name: 'Crawler' },
+    ftp: { icon: '📁', name: 'FTP' },
   };
 
   // State
@@ -81,28 +83,26 @@
 
   /**
    * Map API search result to display format
+   *
+   * Every integration now produces a consistent content shape
+   * (title/summary/body/source/metadata - see
+   * plans/user-integration-content-polymorphic.md), so no per-domain
+   * branching is needed here anymore.
    */
   function mapApiResultToDisplay(apiResult: ApiSearchResult): SearchResult {
-    const integration =
-      INTEGRATION_INFO[apiResult.integrationDomain] ||
-      INTEGRATION_INFO['hello-world'];
+    const integration = INTEGRATION_INFO[apiResult.integrationDomain] || {
+      icon: '📄',
+      name: apiResult.integrationDomain,
+    };
+    const content = apiResult.content || {};
 
-    // Extract title and body from content based on integration type
-    let title = 'Untitled';
-    let body = apiResult.searchableText || 'No content available';
-    let url = '#';
-
-    if (apiResult.integrationDomain === 'gmail' && apiResult.content) {
-      title = apiResult.content.subject || 'No Subject';
-      body = apiResult.searchableText || apiResult.content.body || '';
-      url = `https://mail.google.com/mail/u/0/#inbox/${apiResult.externalId}`;
-    } else if (
-      apiResult.integrationDomain === 'hello-world' &&
-      apiResult.content
-    ) {
-      title = apiResult.content.message || 'Hello World';
-      body = apiResult.searchableText || apiResult.content.message || '';
-    }
+    const title = content.title || 'Untitled';
+    const body =
+      content.summary ||
+      content.body ||
+      apiResult.searchableText ||
+      'No content available';
+    const url = content.source || '#';
 
     return {
       id: apiResult.id,

@@ -66,7 +66,9 @@
     try {
       const rawPollInterval = formData.pollIntervalMinutes;
       const parsedPollInterval =
-        rawPollInterval !== undefined && rawPollInterval !== null && rawPollInterval !== ''
+        rawPollInterval !== undefined &&
+        rawPollInterval !== null &&
+        rawPollInterval !== ''
           ? Number(rawPollInterval)
           : undefined;
 

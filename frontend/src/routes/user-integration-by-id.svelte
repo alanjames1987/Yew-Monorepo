@@ -75,6 +75,8 @@
     slack: { icon: '💬', name: 'Slack' },
     'google-drive': { icon: '📄', name: 'Google Drive' },
     'hello-world': { icon: '👋', name: 'Hello World' },
+    crawler: { icon: '🌐', name: 'Crawler' },
+    ftp: { icon: '📁', name: 'FTP' },
   };
 
   // Helper to get integration icon URL
@@ -190,60 +192,33 @@
     }
   }
 
-  function formatGmailContent(
-    item: UserIntegrationContent,
-  ): ContentDisplayItem {
-    return {
-      id: item.id,
-      title: item.content.subject || 'No Subject',
-      subtitle: `From: ${item.content.from || 'Unknown'}`,
-      body: (item.searchableText || item.content.body || '').substring(0, 200),
-      icon: '📧',
-      source: 'Gmail',
-      timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
-    };
-  }
-
-  function formatHelloWorldContent(
-    item: UserIntegrationContent,
-  ): ContentDisplayItem {
-    return {
-      id: item.id,
-      title: item.content.message || 'Hello World',
-      subtitle: `Type: ${item.content.type || 'greeting'}`,
-      body: item.searchableText || '',
-      icon: '👋',
-      source: 'Hello World',
-      timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
-    };
-  }
-
-  function formatGenericContent(
-    item: UserIntegrationContent,
-  ): ContentDisplayItem {
-    return {
-      id: item.id,
-      title: item.externalId || 'Content Item',
-      subtitle: `Domain: ${item.integrationDomain}`,
-      body:
-        item.searchableText ||
-        JSON.stringify(item.content).substring(0, 150) ||
-        'No content',
-      icon: '📄',
-      source: item.integrationDomain,
-      timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
-    };
-  }
-
+  /**
+   * Every integration now produces a consistent content shape
+   * (title/summary/body/source/metadata - see
+   * plans/user-integration-content-polymorphic.md), so no per-domain
+   * branching is needed here anymore.
+   */
   function formatContentItem(item: UserIntegrationContent): ContentDisplayItem {
-    switch (item.integrationDomain) {
-      case 'gmail':
-        return formatGmailContent(item);
-      case 'hello-world':
-        return formatHelloWorldContent(item);
-      default:
-        return formatGenericContent(item);
-    }
+    const integration = INTEGRATION_INFO[item.integrationDomain] || {
+      icon: '📄',
+      name: item.integrationDomain,
+    };
+    const content = item.content || {};
+
+    return {
+      id: item.id,
+      title: content.title || item.externalId || 'Content Item',
+      subtitle: content.source || '',
+      body: (
+        content.summary ||
+        content.body ||
+        item.searchableText ||
+        'No content available'
+      ).substring(0, 200),
+      icon: integration.icon,
+      source: integration.name,
+      timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
+    };
   }
 
   // API Functions
