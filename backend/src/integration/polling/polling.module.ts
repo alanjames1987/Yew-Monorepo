@@ -43,8 +43,8 @@ import { REDIS_CONNECTION_URL, NODE_ENV } from '../../common/config/secrets';
         // keeps a short history in development for debugging, but frees the
         // ID immediately elsewhere so a failed task can actually be retried
         // on the next cron cycle instead of being stuck forever.
-        removeOnComplete: true,
-        removeOnFail: true,
+        removeOnComplete: { age: 3600 },
+        removeOnFail: { age: 3600 },
         // removeOnFail: NODE_ENV === 'development' ? 1 : true,
       },
     }),

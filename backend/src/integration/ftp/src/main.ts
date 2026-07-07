@@ -1,5 +1,6 @@
 import { Client } from 'basic-ftp';
 import { createHash } from 'crypto';
+import { Writable } from 'stream';
 
 import {
   BaseIntegration,
@@ -604,26 +605,38 @@ export class FtpIntegration extends BaseIntegration {
       const fileList = await this.ftpClient.list(normalizedDirectoryPath);
       const fileInfo = fileList.find((f) => f.name === filename);
       const knownSize = Number(fileInfo?.size || 0);
+      if (this.logger) {
+        this.logger.logWithContext(
+          `[FTP][DEBUG] LIST-reported size for ${fullPath}: ${fileInfo?.size} (rawModifiedAt: ${fileInfo?.modifiedAt})`,
+          {
+            module: 'FtpIntegration',
+            method: 'handleDownloadFile',
+            userIntegrationId: this.userIntegrationId,
+          },
+        );
+      }
       if (knownSize > 0 && knownSize > this.maxFileBytes) {
         return new FtpTaskResult({ output, tasks });
       }
 
-      // Download file as buffer
+      // Download file as buffer. basic-ftp pipes the data socket into this
+      // via stream.pipeline(), which requires a real Writable (it calls
+      // .once() on it) - a plain { write, end } object fails with
+      // "destination.once is not a function".
       const chunks: Buffer[] = [];
       let totalBytes = 0;
-      await this.ftpClient.downloadTo(
-        {
-          write: (chunk: Buffer) => {
-            totalBytes += chunk.length;
-            if (totalBytes > this.maxFileBytes) {
-              throw new Error(`FTP_FILE_SIZE_LIMIT_EXCEEDED:${fullPath}`);
-            }
-            chunks.push(chunk);
-          },
-          end: () => {},
-        } as any,
-        fullPath,
-      );
+      const destination = new Writable({
+        write: (chunk: Buffer, _encoding, callback) => {
+          totalBytes += chunk.length;
+          if (totalBytes > this.maxFileBytes) {
+            callback(new Error(`FTP_FILE_SIZE_LIMIT_EXCEEDED:${fullPath}`));
+            return;
+          }
+          chunks.push(chunk);
+          callback();
+        },
+      });
+      await this.ftpClient.downloadTo(destination, fullPath);
 
       const buffer = Buffer.concat(chunks);
 

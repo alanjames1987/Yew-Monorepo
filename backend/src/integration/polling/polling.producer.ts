@@ -118,6 +118,12 @@ export class PollingProducer implements OnModuleInit {
       context,
     );
 
+    const jobId = this.generateJobId(
+      integration.integrationDomain,
+      integration.id,
+      initialTask,
+    );
+
     const job = await this.queue.add(
       'run-integration-task',
       {
@@ -133,8 +139,11 @@ export class PollingProducer implements OnModuleInit {
         retryCount: 0,
       },
       {
-        // Don't set jobId for start tasks - allow multiple to queue
-        // This ensures fresh syncs happen every minute even if previous ones are still processing
+        // Same content-derived jobId scheme as follow-up tasks (see
+        // generateJobId) - Bull will reject a new 'start' task for this
+        // integration while a prior one is still queued/running, until it
+        // completes and its jobId is freed (see polling.module.ts cleanup).
+        jobId,
         priority: 1, // HIGHEST PRIORITY - fresh sync tasks go first
         attempts: 3,
         backoff: {
