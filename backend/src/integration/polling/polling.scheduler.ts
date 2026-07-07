@@ -50,18 +50,17 @@ export class PollingScheduler {
 
       for (const integration of results) {
         try {
-          // Update nextSyncAt BEFORE creating task to prevent duplicate tasks
-          const now = new Date();
-          const nextSyncAt = new Date(
-            now.getTime() + integration.pollIntervalMinutes * 60 * 1000,
-          );
-
-          await this.userIntegrationService.updateOne({
-            id: integration.id,
-            nextSyncAt,
-          });
-
-          // Now create the task
+          // Deliberately no nextSyncAt pre-write here. Integrations are
+          // selected by "hasn't actually completed a sync recently"
+          // (lastSyncAt staleness - see readManyPolling), not a pre-committed
+          // future timestamp. Re-queuing a 'start' task every cron tick for
+          // an integration that's genuinely still in progress is intentional
+          // and harmless (see PollingProducer.createInitialPollTask - start
+          // tasks are allowed to queue without dedup for exactly this
+          // reason); an integration only stops showing up here once
+          // updateLastSyncAt() actually fires, which only happens on real
+          // completion. Bumping a future timestamp eagerly, as before, made
+          // permanently stuck integrations look on-schedule forever.
           await this.producer.createInitialPollTask(integration);
         } catch (error) {
           // Log error but continue processing other integrations

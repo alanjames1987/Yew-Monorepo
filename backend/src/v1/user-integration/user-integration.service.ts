@@ -69,7 +69,13 @@ export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   integrationId?: string;
   status?: UserIntegrationStatus;
   syncStatus?: UserIntegrationSyncStatus;
-  nextSyncAtLte?: Date; // Find integrations due for sync (nextSyncAt <= this date)
+  // Find integrations that haven't actually completed a sync recently:
+  // lastSyncAt is NULL (never synced) or older than that row's own
+  // pollIntervalMinutes. Deliberately NOT based on nextSyncAt - a
+  // pre-committed future timestamp can get bumped forward by the scheduler
+  // even when the sync never actually completed, silently masking stuck
+  // integrations. See plans/ discussion on polling reliability.
+  dueForPolling?: boolean;
   includeCredentials?: boolean;
 }
 
@@ -314,12 +320,12 @@ export class UserIntegrationService {
         });
       }
 
-      if (values.nextSyncAtLte) {
+      if (values.dueForPolling) {
         queryBuilder.andWhere(
-          '(user_integration.nextSyncAt IS NULL OR user_integration.nextSyncAt <= :nextSyncAtLte)',
-          {
-            nextSyncAtLte: values.nextSyncAtLte,
-          },
+          `(
+            user_integration.lastSyncAt IS NULL
+            OR user_integration.lastSyncAt <= NOW() - (user_integration.pollIntervalMinutes * INTERVAL '1 minute')
+          )`,
         );
       }
 
@@ -441,7 +447,8 @@ export class UserIntegrationService {
    * Read user integrations due for polling
    *
    * Encapsulates the polling scheduler's query logic. Returns all active integrations
-   * where nextSyncAt is less than or equal to now, limited to 100 results.
+   * that haven't actually completed a sync recently - lastSyncAt is NULL or older
+   * than that integration's own pollIntervalMinutes - limited to 100 results.
    * Includes credentials for OAuth refresh and polling operations.
    *
    * @returns List of user integrations ready for polling
@@ -459,11 +466,9 @@ export class UserIntegrationService {
     );
 
     try {
-      const now = new Date();
-
       const { results } = await this.readMany({
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
-        nextSyncAtLte: now,
+        dueForPolling: true,
         limit: 100,
         includeCredentials: true,
       });
@@ -497,12 +502,10 @@ export class UserIntegrationService {
     total: number;
     results: UserIntegration[];
   }> {
-    const now = new Date();
-
-    // Exact query from polling.scheduler.ts line 44-49
+    // Exact query from readManyPolling()
     const { total, results } = await this.readMany({
       syncStatus: UserIntegrationSyncStatus.ACTIVE,
-      nextSyncAtLte: now,
+      dueForPolling: true,
       limit: 100,
       includeCredentials: true,
     });
@@ -511,7 +514,7 @@ export class UserIntegrationService {
     return {
       query: {
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
-        nextSyncAtLte: now,
+        dueForPolling: true,
         limit: 100,
         includeCredentials: true,
       },

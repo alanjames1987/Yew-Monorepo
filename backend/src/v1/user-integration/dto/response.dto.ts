@@ -189,7 +189,7 @@ export class UserIntegrationDebugReadManyPollingDueResponseDTO extends BaseReadM
     description: 'The hardcoded query parameters used (for transparency)',
     example: {
       syncStatus: 'active',
-      nextSyncAtLte: '2026-01-19T12:34:56.789Z',
+      dueForPolling: true,
       limit: 100,
       includeCredentials: true,
     },
