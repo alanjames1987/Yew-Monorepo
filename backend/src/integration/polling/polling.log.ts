@@ -39,6 +39,8 @@ export const pollingLogs = createLogs('pollingLogs', {
     'Initializing integration instance for $INTEGRATION_ID',
   integrationInitializeComplete:
     'Integration instance initialized successfully',
+  integrationShutdownFailed:
+    'Failed to shut down integration instance for user-integration $INTEGRATION_ID: $ERROR',
 
   // Service
   outputSavingStarting:

@@ -66,6 +66,12 @@ export class PollingProcessor {
       context,
     );
 
+    // Hoisted so the finally block below can always shut it down -
+    // integrations that hold a stateful connection (e.g. FTP) otherwise
+    // leak that connection on every single task run, since getInstance()
+    // creates a brand-new instance per job.
+    let integration: any;
+
     try {
       // Load and instantiate the integration plugin
       this.logger.logWithContext(
@@ -91,7 +97,7 @@ export class PollingProcessor {
       // friendly API error response, not an exception). Here we want the
       // opposite: a thrown error so it lands in the catch block below and
       // goes through the normal retry/reauth handling.
-      const integration = this.integrationLoaderService.getInstance(
+      integration = this.integrationLoaderService.getInstance(
         integrationDomain,
         integrationInputCredentials,
         contentLookup.exists,
@@ -233,6 +239,29 @@ export class PollingProcessor {
         userIntegrationId,
         error as Error,
       );
+    } finally {
+      // Always release whatever the integration opened in initialize()
+      // (e.g. FTP's connection) - independent instance per job means this
+      // runs for every task, success or failure.
+      if (integration) {
+        try {
+          await integration.shutdown();
+        } catch (shutdownError) {
+          this.logger.errorWithContext(
+            pollingLogs.integrationShutdownFailed.replace({
+              integrationId: userIntegrationId,
+              error:
+                shutdownError instanceof Error
+                  ? shutdownError.message
+                  : String(shutdownError),
+            }),
+            shutdownError instanceof Error
+              ? shutdownError.stack || ''
+              : String(shutdownError),
+            context,
+          );
+        }
+      }
     }
   }
 
