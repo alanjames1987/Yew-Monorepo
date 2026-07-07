@@ -4,14 +4,18 @@ import { Job } from 'bull';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
+import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import { CredentialService } from '../../common/credential/credential.service';
 
-import { PollingLoader } from './polling.loader';
 import { PollingProducer } from './polling.producer';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { PollingService } from './polling.service';
 import { UserIntegrationContentLookup } from './content-lookup';
 import { pollingLogs } from './polling.log';
-import { TaskExecutionFailedError } from './polling.error';
+import {
+  TaskExecutionFailedError,
+  IntegrationNotFoundError,
+} from './polling.error';
 
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
@@ -21,9 +25,10 @@ export class PollingProcessor {
   constructor(
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly loader: PollingLoader,
-    private readonly producer: PollingProducer,
-    private readonly service: PollingService,
+    private readonly integrationLoaderService: IntegrationLoaderService,
+    private readonly credentialService: CredentialService,
+    private readonly pollingProducer: PollingProducer,
+    private readonly pollingService: PollingService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly userIntegrationService: UserIntegrationService,
   ) {}
@@ -80,13 +85,32 @@ export class PollingProcessor {
         __config: config || {},
       };
 
-      const integration = this.loader.loadIntegrationInstance(
+      // IntegrationLoaderService.getInstance() deliberately returns undefined
+      // (+ logs its own warning) rather than throwing - that's the right
+      // contract for its other caller (the OAuth callback, which wants a
+      // friendly API error response, not an exception). Here we want the
+      // opposite: a thrown error so it lands in the catch block below and
+      // goes through the normal retry/reauth handling.
+      const integration = this.integrationLoaderService.getInstance(
         integrationDomain,
         integrationInputCredentials,
         contentLookup.exists,
+        this.credentialService,
         userIntegrationId,
+        this.logger,
         contentLookup.readStates,
       );
+
+      if (!integration) {
+        this.logger.errorWithContext(
+          pollingLogs.integrationNotFound.replace({
+            domain: integrationDomain,
+          }),
+          '',
+          context,
+        );
+        throw new IntegrationNotFoundError(integrationDomain);
+      }
 
       // Initialize if needed
       await integration.initialize();
@@ -110,7 +134,7 @@ export class PollingProcessor {
 
       // Save output to database
       if (result.output.length > 0) {
-        await this.service.saveOutput(
+        await this.pollingService.saveOutput(
           userIntegrationId,
           userId,
           integrationDomain,
@@ -120,13 +144,13 @@ export class PollingProcessor {
 
       // Enqueue follow-up tasks
       if (result.tasks && result.tasks.length > 0) {
-        await this.producer.enqueueFollowUpTasks(job.data, result.tasks);
+        await this.pollingProducer.enqueueFollowUpTasks(job.data, result.tasks);
       }
 
       // Update lastSyncAt to track when we last processed content
       // But do NOT update nextSyncAt - that's controlled by the scheduler
       if (result.output.length > 0) {
-        await this.service.updateLastSyncAt(userIntegrationId);
+        await this.pollingService.updateLastSyncAt(userIntegrationId);
       }
 
       return {
@@ -136,7 +160,7 @@ export class PollingProcessor {
     } catch (error) {
       const retryDelayMs = this.getRetryDelayMs(job.data, error);
       if (retryDelayMs !== null) {
-        await this.producer.enqueueRetryTask(
+        await this.pollingProducer.enqueueRetryTask(
           job.data,
           retryDelayMs,
           this.getRetryReason(error),

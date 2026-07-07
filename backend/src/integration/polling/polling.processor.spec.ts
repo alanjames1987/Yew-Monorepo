@@ -3,11 +3,12 @@ import { Job } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
+import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import { CredentialService } from '../../common/credential/credential.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
-import { PollingLoader } from './polling.loader';
 import { PollingProducer } from './polling.producer';
 import { PollingService } from './polling.service';
 import { PollingProcessor } from './polling.processor';
@@ -40,10 +41,14 @@ describe('PollingProcessor', () => {
           },
         },
         {
-          provide: PollingLoader,
+          provide: IntegrationLoaderService,
           useValue: {
-            loadIntegrationInstance: jest.fn(),
+            getInstance: jest.fn(),
           },
+        },
+        {
+          provide: CredentialService,
+          useValue: {},
         },
         {
           provide: PollingProducer,
@@ -171,13 +176,17 @@ describe('PollingProcessor', () => {
       const authError = new Error('invalid_grant: refresh token expired');
 
       // Mock the loader to throw an auth error
-      const loader = processor['loader'] as any;
-      loader.loadIntegrationInstance = jest.fn().mockImplementation(() => {
-        return {
-          initialize: jest.fn().mockResolvedValue(undefined),
-          runTask: jest.fn().mockRejectedValue(authError),
-        };
-      });
+      const integrationLoaderService = processor[
+        'integrationLoaderService'
+      ] as any;
+      integrationLoaderService.getInstance = jest
+        .fn()
+        .mockImplementation(() => {
+          return {
+            initialize: jest.fn().mockResolvedValue(undefined),
+            runTask: jest.fn().mockRejectedValue(authError),
+          };
+        });
 
       // Mock updateOne
       jest.spyOn(userIntegrationService, 'updateOne').mockResolvedValue({
@@ -218,17 +227,21 @@ describe('PollingProcessor', () => {
       const networkError = new Error('Network timeout');
 
       // Mock the loader to throw a non-auth error
-      const loader = processor['loader'] as any;
-      loader.loadIntegrationInstance = jest.fn().mockImplementation(() => {
-        return {
-          initialize: jest.fn().mockResolvedValue(undefined),
-          runTask: jest.fn().mockRejectedValue(networkError),
-        };
-      });
+      const integrationLoaderService = processor[
+        'integrationLoaderService'
+      ] as any;
+      integrationLoaderService.getInstance = jest
+        .fn()
+        .mockImplementation(() => {
+          return {
+            initialize: jest.fn().mockResolvedValue(undefined),
+            runTask: jest.fn().mockRejectedValue(networkError),
+          };
+        });
 
       jest.spyOn(userIntegrationService, 'updateOne');
 
-      const producer = processor['producer'] as any;
+      const producer = processor['pollingProducer'] as any;
       producer.enqueueRetryTask = jest.fn().mockResolvedValue(undefined);
 
       // Execute and expect retry scheduling instead of throw

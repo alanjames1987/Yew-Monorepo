@@ -10,14 +10,25 @@ export const pollingLogs = createLogs('pollingLogs', {
   taskCreationStarting:
     'Creating initial task for user-integration $INTEGRATION_ID ($DOMAIN)',
   taskCreationComplete:
-    'Initial task created and enqueued for integration $INTEGRATION_ID',
+    'Initial task created and enqueued for integration $INTEGRATION_ID (job $JOB_ID)',
   taskCreationSkippedNoCreds:
     'Skipping task creation for integration $INTEGRATION_ID due to missing credentials.',
   taskCreationFailed:
     'Failed to create task for integration $INTEGRATION_ID ($DOMAIN): $ERROR',
   followUpTasksEnqueuing:
     'Enqueuing $COUNT follow-up tasks for user-integration $INTEGRATION_ID',
-  followUpTasksEnqueued: 'Follow-up tasks enqueued successfully',
+  followUpTasksEnqueued:
+    'Follow-up tasks enqueued successfully (job ids: $JOB_IDS)',
+
+  // Queue-level (Bull/Redis health, not task-level - see Queue.on() in
+  // PollingProducer). These catch problems that never reach our own
+  // try/catch blocks, e.g. a Redis connection drop or a worker dying
+  // mid-task.
+  queueError: 'Bull queue error on task-runner: $ERROR',
+  jobFailed:
+    'Job $JOB_ID ($TASK_TYPE) failed for user-integration $INTEGRATION_ID after all attempts: $ERROR',
+  jobStalled:
+    'Job $JOB_ID stalled (worker likely died or hung mid-task) for user-integration $INTEGRATION_ID',
 
   // Processor
   taskProcessingStarting:

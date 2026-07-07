@@ -109,9 +109,14 @@ export class PollingScheduler {
         }
       }
 
+      // Live Redis-backed queue depth, not just what this cycle did - the
+      // most direct answer to "is anything actually in the queue right now"
+      // without needing to inspect Redis by hand.
+      const queueCounts = await this.pollingProducer.getQueueCounts();
+
       this.logger.logWithContext(
         pollingLogs.cycleComplete.replace({
-          count: `${queuedCount} queued, ${skippedCount} skipped, ${due.length} due`,
+          count: `${queuedCount} queued, ${skippedCount} skipped, ${due.length} due, queue=${JSON.stringify(queueCounts)}`,
         }),
         context,
       );

@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
-import { Queue } from 'bull';
+import { Job, JobCounts, Queue } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -11,12 +11,63 @@ import { pollingLogs } from './polling.log';
 import { UnknownIntegrationDomainError } from './polling.error';
 
 @Injectable()
-export class PollingProducer {
+export class PollingProducer implements OnModuleInit {
   constructor(
     @InjectQueue('task-runner') private queue: Queue,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
+
+  /**
+   * These listen at the Bull/Redis level, not the task level - a job-level
+   * try/catch (in the scheduler or processor) only ever sees errors thrown
+   * by OUR code. A dropped Redis connection, a worker process that dies
+   * mid-task, or a job that silently stalls would otherwise never appear in
+   * any of our logs at all.
+   */
+  onModuleInit(): void {
+    const context = {
+      module: 'PollingProducer',
+      method: 'onModuleInit',
+      ...this.contextService.getLoggingContext(),
+    };
+
+    this.queue.on('error', (error: Error) => {
+      this.logger.errorWithContext(
+        pollingLogs.queueError.replace({ error: error.message }),
+        error.stack || '',
+        context,
+      );
+    });
+
+    this.queue.on('failed', (job: Job, error: Error) => {
+      this.logger.errorWithContext(
+        pollingLogs.jobFailed.replace({
+          jobId: job.id,
+          taskType: job.data?.task?.type || 'unknown',
+          integrationId: job.data?.userIntegrationId || 'unknown',
+          error: error.message,
+        }),
+        error.stack || '',
+        { ...context, jobId: job.id },
+      );
+    });
+
+    this.queue.on('stalled', (job: Job) => {
+      this.logger.warnWithContext(
+        pollingLogs.jobStalled.replace({
+          jobId: job.id,
+          integrationId: job.data?.userIntegrationId || 'unknown',
+        }),
+        { ...context, jobId: job.id },
+      );
+    });
+  }
+
+  /** Live snapshot of what's actually sitting in Redis right now. */
+  async getQueueCounts(): Promise<JobCounts> {
+    return this.queue.getJobCounts();
+  }
 
   async createInitialPollTask(integration: UserIntegration): Promise<void> {
     const context = {
@@ -59,20 +110,15 @@ export class PollingProducer {
       payload: {},
     };
 
-    console.log({
-      userIntegrationId: integration.id,
-      userId: integration.userId,
-      integrationDomain: integration.integrationDomain,
-      credentials: integration.credentials,
-      config: integration.config,
-      syncState: integration.syncState,
-      pollIntervalMinutes: integration.pollIntervalMinutes,
-      task: initialTask,
-      currentPriority: 1, // Track priority for gradual degradation
-      retryCount: 0,
-    });
+    // Never log credentials themselves - just confirm which fields are
+    // present, useful for spotting a misconfigured/empty credentials object
+    // without leaking secrets into logs.
+    this.logger.debugWithContext(
+      `Enqueuing 'start' task for ${integration.integrationDomain} (${integration.id}), credential keys: [${Object.keys(integration.credentials).join(', ')}]`,
+      context,
+    );
 
-    await this.queue.add(
+    const job = await this.queue.add(
       'run-integration-task',
       {
         userIntegrationId: integration.id,
@@ -101,8 +147,9 @@ export class PollingProducer {
     this.logger.logWithContext(
       pollingLogs.taskCreationComplete.replace({
         integrationId: integration.id,
+        jobId: job.id,
       }),
-      context,
+      { ...context, jobId: job.id },
     );
   }
 
@@ -122,6 +169,8 @@ export class PollingProducer {
       context,
     );
 
+    const jobIds: (string | number)[] = [];
+
     for (const task of tasks) {
       // Gradual priority degradation:
       // Each generation of tasks gets slightly lower priority
@@ -137,7 +186,7 @@ export class PollingProducer {
         task,
       );
 
-      await this.queue.add(
+      const job = await this.queue.add(
         'run-integration-task',
         {
           ...jobData,
@@ -155,9 +204,14 @@ export class PollingProducer {
           },
         },
       );
+
+      jobIds.push(job.id);
     }
 
-    this.logger.logWithContext(pollingLogs.followUpTasksEnqueued, context);
+    this.logger.logWithContext(
+      pollingLogs.followUpTasksEnqueued.replace({ jobIds: jobIds.join(', ') }),
+      context,
+    );
   }
 
   async enqueueRetryTask(

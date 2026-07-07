@@ -10,9 +10,8 @@ import { PollingScheduler } from './polling.scheduler';
 import { PollingProducer } from './polling.producer';
 import { PollingProcessor } from './polling.processor';
 import { PollingService } from './polling.service';
-import { PollingLoader } from './polling.loader';
 
-import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
+import { REDIS_CONNECTION_URL, NODE_ENV } from '../../common/config/secrets';
 
 @Module({
   imports: [
@@ -35,6 +34,17 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
         // 5+ = Deeper generations
         // 10 = Maximum (lowest priority, deep backfill tasks)
         priority: 10,
+        // Jobs use content-derived, permanent jobIds for dedup (see
+        // PollingProducer.generateJobId) - without cleanup, a completed or
+        // failed job's ID is "used up" forever, silently blocking any future
+        // re-run of that exact task (re-crawling a page, re-downloading a
+        // file, etc.), no matter what refreshMode says. removeOnComplete
+        // frees the ID as soon as a job finishes successfully; removeOnFail
+        // keeps a short history in development for debugging, but frees the
+        // ID immediately elsewhere so a failed task can actually be retried
+        // on the next cron cycle instead of being stuck forever.
+        removeOnComplete: true,
+        removeOnFail: NODE_ENV === 'development' ? 100 : true,
       },
     }),
     CredentialModule.forRoot(REDIS_CONNECTION_URL),
@@ -47,7 +57,6 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     PollingProducer,
     PollingProcessor,
     PollingService,
-    PollingLoader,
   ],
   exports: [PollingService],
 })
