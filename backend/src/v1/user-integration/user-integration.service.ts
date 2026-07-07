@@ -69,13 +69,6 @@ export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   integrationId?: string;
   status?: UserIntegrationStatus;
   syncStatus?: UserIntegrationSyncStatus;
-  // Find integrations that haven't actually completed a sync recently:
-  // lastSyncAt is NULL (never synced) or older than that row's own
-  // pollIntervalMinutes. Deliberately NOT based on nextSyncAt - a
-  // pre-committed future timestamp can get bumped forward by the scheduler
-  // even when the sync never actually completed, silently masking stuck
-  // integrations. See plans/ discussion on polling reliability.
-  dueForPolling?: boolean;
   includeCredentials?: boolean;
 }
 
@@ -320,15 +313,6 @@ export class UserIntegrationService {
         });
       }
 
-      if (values.dueForPolling) {
-        queryBuilder.andWhere(
-          `(
-            user_integration.lastSyncAt IS NULL
-            OR user_integration.lastSyncAt <= NOW() - (user_integration.pollIntervalMinutes * INTERVAL '1 minute')
-          )`,
-        );
-      }
-
       const total = await queryBuilder.getCount();
 
       if (values.sortKey && values.sortValue) {
@@ -466,12 +450,35 @@ export class UserIntegrationService {
     );
 
     try {
-      const { results } = await this.readMany({
-        syncStatus: UserIntegrationSyncStatus.ACTIVE,
-        dueForPolling: true,
-        limit: 100,
-        includeCredentials: true,
-      });
+      // Deliberately a single, self-contained query rather than routed
+      // through the generic readMany()/filter pipeline used by the public
+      // paginated list endpoint - this is the entire "is it due?" rule, and
+      // it should be possible to read it in one place and know it's correct.
+      //
+      // "Due" = hasn't completed a sync within its own pollIntervalMinutes
+      // (or has never synced at all). NOT based on a pre-committed future
+      // timestamp (the old nextSyncAt approach) - that could get bumped
+      // forward every cron tick regardless of whether a sync actually
+      // completed, silently masking integrations that were permanently stuck.
+      const entities = await this.userIntegrationRepository
+        .createQueryBuilder('user_integration')
+        .where('user_integration.syncStatus = :syncStatus', {
+          syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        })
+        .andWhere(
+          `(
+            user_integration.lastSyncAt IS NULL
+            OR user_integration.lastSyncAt <= NOW() - (user_integration.pollIntervalMinutes * INTERVAL '1 minute')
+          )`,
+        )
+        // Never-synced and most-overdue integrations first.
+        .orderBy('user_integration.lastSyncAt', 'ASC', 'NULLS FIRST')
+        .limit(100)
+        .getMany();
+
+      const results = entities.map((entity) =>
+        this.toUserIntegration(entity, { includeCredentials: true }),
+      );
 
       this.logger.logWithContext(
         `Found ${results.length} user integrations due for polling`,
@@ -492,33 +499,26 @@ export class UserIntegrationService {
   /**
    * Read user integrations that are due for polling (development only)
    *
-   * This method replicates the exact query used by PollingScheduler.checkForDuePolls()
-   * for debugging purposes. It performs a read-only query without updating any records.
+   * Exposes the exact same query as readManyPolling() for debugging, without
+   * creating any tasks - see PollingScheduler.checkForDuePolls().
    *
-   * @returns Query parameters used, total count, and list of integrations due for polling
+   * @returns Total count and list of integrations currently due for polling
    */
   async debugReadManyPollingDue(): Promise<{
     query: any;
     total: number;
     results: UserIntegration[];
   }> {
-    // Exact query from readManyPolling()
-    const { total, results } = await this.readMany({
-      syncStatus: UserIntegrationSyncStatus.ACTIVE,
-      dueForPolling: true,
-      limit: 100,
-      includeCredentials: true,
-    });
+    const results = await this.readManyPolling();
 
-    // Return query parameters for transparency
     return {
       query: {
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
-        dueForPolling: true,
+        rule: 'lastSyncAt IS NULL OR lastSyncAt <= NOW() - pollIntervalMinutes',
         limit: 100,
         includeCredentials: true,
       },
-      total,
+      total: results.length,
       results,
     };
   }

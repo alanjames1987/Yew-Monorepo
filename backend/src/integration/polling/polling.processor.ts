@@ -5,12 +5,11 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
 
-import { ContentExistenceChecker, ContentState } from '../_base/main';
-
 import { PollingLoader } from './polling.loader';
 import { PollingProducer } from './polling.producer';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { PollingService } from './polling.service';
+import { UserIntegrationContentLookup } from './content-lookup';
 import { pollingLogs } from './polling.log';
 import { TaskExecutionFailedError } from './polling.error';
 
@@ -71,43 +70,10 @@ export class PollingProcessor {
         context,
       );
 
-      const contentExists: ContentExistenceChecker = async (
-        externalIds: string[],
-      ): Promise<Set<string>> => {
-        if (externalIds.length === 0) {
-          return new Set<string>();
-        }
-
-        const { results } = await this.userIntegrationContentService.readMany({
-          inUserIntegrationIds: [userIntegrationId],
-          inExternalIds: externalIds,
-        });
-
-        const existingIds = new Set(results.map((r) => r.externalId));
-        return existingIds;
-      };
-
-      const contentStateReader = async (
-        externalIds: string[],
-      ): Promise<Map<string, ContentState>> => {
-        const latest =
-          await this.userIntegrationContentService.readLatestByExternalIds({
-            userIntegrationId,
-            externalIds,
-          });
-
-        const map = new Map<string, any>();
-        for (const [externalId, content] of latest.entries()) {
-          map.set(externalId, {
-            externalId,
-            externalTimestamp: content.externalTimestamp,
-            createdAt: content.createdAt,
-            content: content.content,
-            searchableText: content.searchableText,
-          });
-        }
-        return map;
-      };
+      const contentLookup = new UserIntegrationContentLookup(
+        this.userIntegrationContentService,
+        userIntegrationId,
+      );
 
       const integrationInputCredentials = {
         ...(credentials || {}),
@@ -117,9 +83,9 @@ export class PollingProcessor {
       const integration = this.loader.loadIntegrationInstance(
         integrationDomain,
         integrationInputCredentials,
-        contentExists,
+        contentLookup.exists,
         userIntegrationId,
-        contentStateReader,
+        contentLookup.readStates,
       );
 
       // Initialize if needed

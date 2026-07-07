@@ -5,28 +5,43 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
 
-import {
-  UserIntegrationService,
-  UserIntegration,
-} from '../../v1/user-integration/user-integration.service';
+import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 
 import { PollingProducer } from './polling.producer';
 import { pollingLogs } from './polling.log';
 
+/**
+ * The entire scheduling rule, once per minute:
+ *
+ *   1. Look at user_integration for rows that haven't completed a sync
+ *      within their own pollIntervalMinutes (see
+ *      UserIntegrationService.readManyPolling - lastSyncAt IS NULL or older
+ *      than pollIntervalMinutes ago). This is the ONLY thing that decides
+ *      "is this due?" - deliberately not a pre-committed future timestamp,
+ *      which can get bumped forward regardless of whether a sync actually
+ *      completed, silently hiding integrations that are permanently stuck.
+ *   2. For each one, create its initial 'start' task. What "start" means is
+ *      entirely up to that integration (crawler goes to its seed page,
+ *      gmail starts at the most recent email, etc.) - the scheduler doesn't
+ *      know or care.
+ *   3. Re-queuing 'start' for an integration whose previous sync is still
+ *      genuinely in progress is expected, not a bug: it stops showing up
+ *      here the moment it actually finishes (lastSyncAt updates), not a
+ *      moment before.
+ */
 @Injectable()
 export class PollingScheduler {
   constructor(
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly producer: PollingProducer,
+    private readonly pollingProducer: PollingProducer,
     private readonly userIntegrationService: UserIntegrationService,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
   async checkForDuePolls(): Promise<void> {
-    // Early return if integrations are disabled (useful for development)
     if (!INTEGRATIONS_ENABLED) {
-      return null;
+      return;
     }
 
     const context = {
@@ -38,32 +53,50 @@ export class PollingScheduler {
     this.logger.logWithContext(pollingLogs.cycleStarting, context);
 
     try {
-      // Get all integrations due for polling (encapsulated query)
-      const results = await this.userIntegrationService.readManyPolling();
+      // get all the userIntegration records that need to be run
+      // this query is what changes how the system pulls in new records
+      const due = await this.userIntegrationService.readManyPolling();
 
       this.logger.logWithContext(
-        pollingLogs.integrationsDueForSync.replace({
-          count: results.length,
-        }),
+        pollingLogs.integrationsDueForSync.replace({ count: due.length }),
         context,
       );
 
-      for (const integration of results) {
+      let queuedCount = 0;
+      let skippedCount = 0;
+
+      for (const integration of due) {
+        const integrationContext = {
+          ...context,
+          integrationId: integration.id,
+          domain: integration.integrationDomain,
+        };
+
+        // check if the integration has credentials
+        // if not skip it and log it
+        // this cannot happen in production
+        // but can happen in dev when an OAuth integration is manually removed
+        // and then added back in
+        // since OAuth integrations cannot get new credentials from OAuth providers immediately
+        if (
+          !integration.credentials ||
+          Object.keys(integration.credentials).length === 0
+        ) {
+          skippedCount++;
+          this.logger.warnWithContext(
+            pollingLogs.taskCreationSkippedNoCreds.replace({
+              integrationId: integration.id,
+            }),
+            integrationContext,
+          );
+          continue;
+        }
+
         try {
-          // Deliberately no nextSyncAt pre-write here. Integrations are
-          // selected by "hasn't actually completed a sync recently"
-          // (lastSyncAt staleness - see readManyPolling), not a pre-committed
-          // future timestamp. Re-queuing a 'start' task every cron tick for
-          // an integration that's genuinely still in progress is intentional
-          // and harmless (see PollingProducer.createInitialPollTask - start
-          // tasks are allowed to queue without dedup for exactly this
-          // reason); an integration only stops showing up here once
-          // updateLastSyncAt() actually fires, which only happens on real
-          // completion. Bumping a future timestamp eagerly, as before, made
-          // permanently stuck integrations look on-schedule forever.
-          await this.producer.createInitialPollTask(integration);
+          await this.pollingProducer.createInitialPollTask(integration);
+          queuedCount++;
         } catch (error) {
-          // Log error but continue processing other integrations
+          skippedCount++;
           this.logger.errorWithContext(
             pollingLogs.taskCreationFailed.replace({
               integrationId: integration.id,
@@ -71,18 +104,14 @@ export class PollingScheduler {
               error: error instanceof Error ? error.message : String(error),
             }),
             error instanceof Error ? error.stack || '' : String(error),
-            {
-              ...context,
-              integrationId: integration.id,
-              domain: integration.integrationDomain,
-            },
+            integrationContext,
           );
         }
       }
 
       this.logger.logWithContext(
         pollingLogs.cycleComplete.replace({
-          count: results.length,
+          count: `${queuedCount} queued, ${skippedCount} skipped, ${due.length} due`,
         }),
         context,
       );
@@ -94,7 +123,7 @@ export class PollingScheduler {
         error instanceof Error ? error.stack || '' : String(error),
         context,
       );
-      // Don't rethrow - we want the cron to continue running
+      // Don't rethrow - the cron must keep running on the next tick.
     }
   }
 }

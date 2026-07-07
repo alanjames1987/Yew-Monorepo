@@ -3,7 +3,7 @@ import { createLogs } from '../../common/logger/create-logs.helper';
 export const pollingLogs = createLogs('pollingLogs', {
   // Scheduler
   cycleStarting: 'Polling cycle initiated',
-  cycleComplete: 'Polling cycle completed with $COUNT integrations processed',
+  cycleComplete: 'Polling cycle completed: $COUNT',
   integrationsDueForSync: 'Found $COUNT integrations due for synchronization',
 
   // Producer

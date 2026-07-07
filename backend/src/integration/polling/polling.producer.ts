@@ -35,7 +35,12 @@ export class PollingProducer {
       context,
     );
 
-    // Add a check here
+    // check if the integration has credentials
+    // if not skip it and log it
+    // this cannot happen in production
+    // but can happen in dev when an OAuth integration is manually removed
+    // and then added back in
+    // since OAuth integrations cannot get new credentials from OAuth providers immediately
     if (
       !integration.credentials ||
       Object.keys(integration.credentials).length === 0
@@ -49,7 +54,23 @@ export class PollingProducer {
       return;
     }
 
-    const initialTask = this.getInitialTask(integration.integrationDomain);
+    const initialTask = {
+      type: 'start',
+      payload: {},
+    };
+
+    console.log({
+      userIntegrationId: integration.id,
+      userId: integration.userId,
+      integrationDomain: integration.integrationDomain,
+      credentials: integration.credentials,
+      config: integration.config,
+      syncState: integration.syncState,
+      pollIntervalMinutes: integration.pollIntervalMinutes,
+      task: initialTask,
+      currentPriority: 1, // Track priority for gradual degradation
+      retryCount: 0,
+    });
 
     await this.queue.add(
       'run-integration-task',
@@ -173,15 +194,6 @@ export class PollingProducer {
       `Retry task enqueued for integration ${jobData.userIntegrationId} (${jobData.task?.type}) with delay ${delayMs}ms`,
       context,
     );
-  }
-
-  private getInitialTask(integrationDomain: string): BaseTask {
-    // All integrations use a standard "start" task type
-    // The integration itself decides what "start" means
-    return {
-      type: 'start',
-      payload: {},
-    };
   }
 
   /**
