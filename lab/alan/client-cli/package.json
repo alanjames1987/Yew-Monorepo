@@ -1,0 +1,19 @@
+{
+  "name": "client-cli",
+  "version": "1.0.0",
+  "description": "Dev-focused CLI for authenticating and issuing commands against a remote Yew Search API",
+  "main": "bin/yew.js",
+  "bin": {
+    "yew": "bin/yew.js"
+  },
+  "scripts": {
+    "start": "node bin/yew.js",
+    "format": "prettier --write \"**/*.js\""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "prettier": "^3.0.0"
+  }
+}
