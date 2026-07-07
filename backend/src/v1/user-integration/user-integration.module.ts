@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { IntegrationLoaderModule } from '../../common/integration-loader/integration-loader.module';
+import { UserIntegrationContentModule } from '../user-integration-content/user-integration-content.module';
 
 // entities
 
@@ -23,6 +24,9 @@ import { UserIntegrationService } from './user-integration.service';
     TypeOrmModule.forFeature([UserIntegrationEntity]),
     forwardRef(() => AuthorizationModule),
     IntegrationLoaderModule,
+    // Needed so deleteOne() can cascade the soft delete to this
+    // integration's content rows - see UserIntegrationService.deleteOne().
+    UserIntegrationContentModule,
   ],
   controllers: [UserIntegrationController],
   providers: [UserIntegrationService],

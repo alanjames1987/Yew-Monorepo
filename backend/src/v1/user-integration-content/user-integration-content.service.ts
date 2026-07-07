@@ -378,6 +378,55 @@ export class UserIntegrationContentService {
     }
   }
 
+  /**
+   * Soft delete every content row belonging to a user integration - called
+   * when that user integration itself is soft deleted, so a deleted
+   * integration doesn't leave its content behind still readable/searchable.
+   * A single bulk UPDATE, not one delete per row.
+   */
+  async softDeleteByUserIntegrationId(
+    userIntegrationId: string,
+  ): Promise<void> {
+    const context = {
+      module: 'UserIntegrationContentService',
+      method: 'softDeleteByUserIntegrationId',
+      ...this.contextService.getLoggingContext(),
+      userIntegrationId,
+    };
+
+    this.logger.logWithContext(
+      userIntegrationContentLogs.softDeleteByUserIntegrationIdStarting.replace({
+        integrationId: userIntegrationId,
+      }),
+      context,
+    );
+
+    try {
+      const result = await this.contentRepository.softDelete({
+        userIntegrationId,
+      });
+
+      this.logger.logWithContext(
+        userIntegrationContentLogs.softDeleteByUserIntegrationIdComplete.replace(
+          { integrationId: userIntegrationId, count: result.affected || 0 },
+        ),
+        context,
+      );
+    } catch (error) {
+      this.logger.errorWithContext(
+        userIntegrationContentLogs.softDeleteByUserIntegrationIdUnexpectedError.replace(
+          {
+            integrationId: userIntegrationId,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        ),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+
   async readLatestByExternalIds(
     values: UserIntegrationContentReadLatestByExternalIdsInput,
   ): Promise<Map<string, UserIntegrationContent>> {

@@ -11,6 +11,7 @@ import {
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import { UserIntegrationContentService } from '../user-integration-content/user-integration-content.service';
 import {
   OAUTH_REDIRECT_BASE_URL,
   FRONTEND_URL,
@@ -22,10 +23,7 @@ import {
   UserIntegrationSyncStatus,
 } from './entities/user-integration.entity';
 
-import {
-  UserIntegrationNotFoundError,
-  UserIntegrationAlreadyExistsError,
-} from './user-integration.error';
+import { UserIntegrationNotFoundError } from './user-integration.error';
 
 import { userIntegrationLogs } from './user-integration.log';
 
@@ -114,6 +112,7 @@ export class UserIntegrationService {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly integrationLoaderService: IntegrationLoaderService,
+    private readonly userIntegrationContentService: UserIntegrationContentService,
   ) {}
 
   /**
@@ -167,9 +166,13 @@ export class UserIntegrationService {
 
   /**
    * Create a new user integration
+   *
+   * No uniqueness check on (userId, integrationId) - a user can have
+   * multiple integrations of the same domain (e.g. several crawlers
+   * pointed at different sites). See
+   * migrations/1770200000000-drop-user-integration-domain-uniqueness.ts.
    * @param values - Input parameters including userId, integrationId, credentials, etc.
    * @returns The created user integration domain object
-   * @throws {UserIntegrationAlreadyExistsError} When a user integration for this user and integration already exists
    */
   async createOne(
     values: UserIntegrationCreateOneInput,
@@ -191,30 +194,6 @@ export class UserIntegrationService {
     );
 
     try {
-      // Check if user integration already exists
-      const existingUserIntegration =
-        await this.userIntegrationRepository.findOne({
-          where: {
-            userId: values.userId,
-            integrationId: values.integrationId,
-          },
-        });
-
-      if (existingUserIntegration) {
-        this.logger.errorWithContext(
-          userIntegrationLogs.createOneAlreadyExistsError.replace({
-            userId: values.userId,
-            integrationId: values.integrationId,
-          }),
-          '',
-          context,
-        );
-        throw new UserIntegrationAlreadyExistsError(
-          values.userId,
-          values.integrationId,
-        );
-      }
-
       const now = new Date();
       const extracted = this.extractPollIntervalMinutes(values.credentials);
       const pollIntervalMinutes =
@@ -248,18 +227,15 @@ export class UserIntegrationService {
 
       return this.toUserIntegration(savedUserIntegration);
     } catch (error) {
-      // Only log if not already logged
-      if (!(error instanceof UserIntegrationAlreadyExistsError)) {
-        this.logger.errorWithContext(
-          userIntegrationLogs.createOneUnexpectedError.replace({
-            userId: values.userId,
-            integrationId: values.integrationId,
-            error: error instanceof Error ? error.message : String(error),
-          }),
-          error instanceof Error ? error.stack || '' : String(error),
-          context,
-        );
-      }
+      this.logger.errorWithContext(
+        userIntegrationLogs.createOneUnexpectedError.replace({
+          userId: values.userId,
+          integrationId: values.integrationId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
       throw error;
     }
   }
@@ -756,6 +732,13 @@ export class UserIntegrationService {
       }
 
       await this.userIntegrationRepository.softRemove(entity);
+
+      // Cascade: a deleted integration shouldn't leave its content behind
+      // still readable/searchable. Separate call rather than a DB-level
+      // cascade since the two entities live in different modules/services.
+      await this.userIntegrationContentService.softDeleteByUserIntegrationId(
+        values.id,
+      );
 
       this.logger.logWithContext(
         userIntegrationLogs.deleteOneComplete.replace({ id: values.id }),

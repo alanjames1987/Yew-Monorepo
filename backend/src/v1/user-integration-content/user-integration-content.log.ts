@@ -31,6 +31,14 @@ export const userIntegrationContentLogs = createLogs(
     createOneUnexpectedError:
       'Unexpected error occurred during createOne operation for user-integration $INTEGRATION_ID',
 
+    // softDeleteByUserIntegrationId (cascades from user-integration soft delete)
+    softDeleteByUserIntegrationIdStarting:
+      'Soft deleting all content for user-integration $INTEGRATION_ID',
+    softDeleteByUserIntegrationIdComplete:
+      'Soft deleted $COUNT content row(s) for user-integration $INTEGRATION_ID',
+    softDeleteByUserIntegrationIdUnexpectedError:
+      'Unexpected error occurred while soft deleting content for user-integration $INTEGRATION_ID',
+
     // Size monitoring
     largeContentWarning:
       'Large content detected: $SIZE MB for user-integration: $INTEGRATION, type: $TYPE',

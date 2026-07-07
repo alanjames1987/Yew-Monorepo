@@ -29,7 +29,17 @@ export enum UserIntegrationSyncStatus {
 @Entity('user_integration')
 @Index(['userId'])
 @Index(['integrationId'])
-@Index(['userId', 'integrationId'], { unique: true })
+// No uniqueness constraint on (userId, integrationId) - a user can have
+// multiple integrations of the same domain (e.g. several crawlers pointed
+// at different sites). Not partial-indexable anyway even if we wanted
+// uniqueness back: see the note on the FK-backing index below.
+//
+// (userId, id) stays a full, non-partial unique index - it backs the
+// composite FK from user_integration_content (see
+// migrations/1769952000000-enforce-user-integration-content-ownership.ts).
+// Postgres requires a FK's referenced unique index to be non-partial, so
+// this one can't be scoped to "WHERE deleted_at IS NULL" even though it'd
+// otherwise qualify.
 @Index(['userId', 'id'], { unique: true })
 export class UserIntegrationEntity {
   // Unique identifier for this user integration record
