@@ -23,9 +23,9 @@ export class DropUserIntegrationDomainUniqueness1770200000000
           AND i.indisunique = true
           AND (
             SELECT array_agg(a.attname ORDER BY a.attname)
-            FROM unnest(i.indkey) AS attnum
+            FROM unnest(i.indkey) AS keycol
             JOIN pg_attribute a
-              ON a.attrelid = t.oid AND a.attnum = attnum
+              ON a.attrelid = t.oid AND a.attnum = keycol
           ) = ARRAY['integration_id', 'user_id']::name[];
 
         IF idx_name IS NOT NULL THEN
