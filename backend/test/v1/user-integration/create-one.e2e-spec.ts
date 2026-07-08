@@ -74,9 +74,12 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.result.credentials).toBeUndefined();
     });
 
-    it('(error) should return 409 if integration already exists for the user', async () => {
-      // Create the integration first
-      await request(app.getHttpServer())
+    it('(success) should allow multiple integrations of the same domain for one user', async () => {
+      // No uniqueness constraint on (userId, integrationId) - a user can
+      // have several integrations of the same domain (e.g. multiple
+      // crawlers pointed at different sites). See the comment on
+      // UserIntegrationEntity's indexes.
+      const first = await request(app.getHttpServer())
         .post('/v1/user-integration')
         .set('Cookie', cookie)
         .send({
@@ -87,8 +90,7 @@ describe('UserIntegrationController (e2e)', () => {
         })
         .expect(201);
 
-      // Attempt to create it again
-      const response = await request(app.getHttpServer())
+      const second = await request(app.getHttpServer())
         .post('/v1/user-integration')
         .set('Cookie', cookie)
         .send({
@@ -97,9 +99,12 @@ describe('UserIntegrationController (e2e)', () => {
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
-        .expect(409);
+        .expect(201);
 
-      expect(response.body.message).toContain('already exists');
+      expect(second.body.result.id).not.toBe(first.body.result.id);
+      expect(second.body.result.integrationDomain).toBe(
+        mockData.integration.integrationDomain,
+      );
     });
 
     it('(error) should return 403 if not authenticated', async () => {

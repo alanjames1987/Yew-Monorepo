@@ -143,18 +143,22 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     expect(plain.credentials).toBe('***REDACTED***');
   });
 
-  it('should enforce unique constraint on userId + integrationId', async () => {
+  it('should allow multiple integrations of the same domain for one user', async () => {
+    // Deliberately no uniqueness constraint on (userId, integrationId) - a
+    // user can have several integrations of the same domain (e.g. multiple
+    // crawlers pointed at different sites). See the comment on this
+    // entity's @Index decorators. (userId, id) is a separate unique index
+    // that exists only to back a composite FK from
+    // user_integration_content, not to enforce per-domain uniqueness.
     const userRepo = dataSource.getRepository(UserEntity);
     const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
 
-    // Create a test user first
     const user = new UserEntity();
     user.name = 'Test User';
     user.email = `${uuidv7()}@yewsearch.com`;
     user.password = 'password123';
     await userRepo.save(user);
 
-    // Create first user integration
     const userIntegration1 = new UserIntegrationEntity();
     userIntegration1.userId = user.id;
     userIntegration1.integrationId = 'gmail';
@@ -165,7 +169,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     await userIntegrationRepo.save(userIntegration1);
 
-    // Try to create duplicate
     const userIntegration2 = new UserIntegrationEntity();
     userIntegration2.userId = user.id;
     userIntegration2.integrationId = 'gmail';
@@ -174,6 +177,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     userIntegration2.config = {};
     userIntegration2.meta = {};
 
-    await expect(userIntegrationRepo.save(userIntegration2)).rejects.toThrow();
+    const saved = await userIntegrationRepo.save(userIntegration2);
+    expect(saved.id).not.toBe(userIntegration1.id);
   });
 });

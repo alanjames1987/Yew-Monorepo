@@ -1,11 +1,11 @@
-// import { Module, Global } from '@nestjs/common';
-// import { HealthService } from './health.service';
-// import { HealthController } from './health.controller';
+import { Module, Global } from '@nestjs/common';
+import { HealthService } from './health.service';
+import { HealthController } from './health.controller';
 
-// @Global()
-// @Module({
-//   controllers: [HealthController],
-//   providers: [HealthService],
-//   exports: [HealthService],
-// })
-// export class HealthModule {}
+@Global()
+@Module({
+  controllers: [HealthController],
+  providers: [HealthService],
+  exports: [HealthService],
+})
+export class HealthModule {}

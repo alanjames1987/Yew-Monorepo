@@ -48,6 +48,26 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     }).compile();
 
     dataSource = moduleRef.get(DataSource);
+
+    // The (user_id, user_integration_id) -> user_integration(user_id, id)
+    // composite FK that enforces content ownership is created via raw SQL
+    // in migrations/1769952000000-enforce-user-integration-content-ownership.ts,
+    // not via TypeORM entity decorators - `synchronize: true` above has no
+    // way to generate it from the entity classes alone. Apply the same SQL
+    // here so this test exercises the real production constraint instead of
+    // silently testing nothing. See docs/docs/testing/README.md.
+    await dataSource.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "IDX_user_integration_user_id_id"
+      ON "user_integration" ("user_id", "id");
+    `);
+    await dataSource.query(`
+      ALTER TABLE "user_integration_content"
+      ADD CONSTRAINT "FK_user_integration_content_user_id_user_integration_id"
+      FOREIGN KEY ("user_id", "user_integration_id")
+      REFERENCES "user_integration" ("user_id", "id")
+      ON DELETE NO ACTION
+      ON UPDATE NO ACTION;
+    `);
   });
 
   afterAll(async () => {

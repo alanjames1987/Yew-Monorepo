@@ -48,4 +48,8 @@ export const userIntegrationLogs = createLogs('userIntegrationLogs', {
     'User integration deletion failed - not found for id: $ID',
   deleteOneUnexpectedError:
     'Unexpected error during user integration deletion for id: $ID with error: $ERROR',
+
+  // callback method (OAuth)
+  callbackUnexpectedError:
+    'Unexpected error during OAuth callback for integration: $INTEGRATION_DOMAIN with error: $ERROR',
 });

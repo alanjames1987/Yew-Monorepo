@@ -57,8 +57,6 @@ export class PollingScheduler {
       // this query is what changes how the system pulls in new records
       const due = await this.userIntegrationService.readManyPolling();
 
-      console.log(due);
-
       this.logger.logWithContext(
         pollingLogs.integrationsDueForSync.replace({ count: due.length }),
         context,

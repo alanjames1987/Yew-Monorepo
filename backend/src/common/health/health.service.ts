@@ -1,322 +1,340 @@
-// import { Injectable, OnModuleInit } from '@nestjs/common';
-// import { CustomMetricsService } from '../metrics/metrics.service';
-// import { CustomLoggerService } from '../logger/logger.service';
+import {
+  Inject,
+  Injectable,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { default as RedisClient } from 'ioredis';
+import { promises as fs, constants as fsConstants } from 'fs';
+import * as path from 'path';
 
-// export interface HealthCheckResult {
-//   healthy: boolean;
-//   latency?: number;
-//   error?: string;
-// }
+import { CustomMetricsService } from '../metrics/metrics.service';
+import { CustomLoggerService } from '../logger/logger.service';
 
-// export interface ComponentHealth {
-//   component: string;
-//   healthy: boolean;
-//   latency?: number;
-//   error?: string;
-//   timestamp: Date;
-// }
+export interface HealthCheckResult {
+  healthy: boolean;
+  latency?: number;
+  error?: string;
+}
 
-// /**
-//  * Health check service that monitors various application components
-//  * and exports health metrics to Prometheus/Datadog
-//  */
-// @Injectable()
-// export class HealthService implements OnModuleInit {
-//   private healthCheckInterval: NodeJS.Timeout;
+export interface ComponentHealth {
+  component: string;
+  healthy: boolean;
+  latency?: number;
+  error?: string;
+  timestamp: Date;
+}
 
-//   constructor(
-//     private readonly metricsService: CustomMetricsService,
-//     private readonly logger: CustomLoggerService,
-//   ) {}
+/**
+ * Health check service that monitors various application components
+ * and exports health metrics to Prometheus/Datadog
+ */
+@Injectable()
+export class HealthService implements OnModuleInit, OnModuleDestroy {
+  private healthCheckInterval: NodeJS.Timeout;
 
-//   onModuleInit() {
-//     // Start periodic health checks every 30 seconds
-//     this.healthCheckInterval = setInterval(() => {
-//       this.performHealthChecks().catch((error) => {
-//         this.logger.errorWithContext(
-//           'Error performing health checks',
-//           error instanceof Error ? error.stack || '' : String(error),
-//           {
-//             module: 'HealthService',
-//             method: 'performHealthChecks',
-//             error: error instanceof Error ? error.message : String(error),
-//           },
-//         );
-//       });
-//     }, 30000);
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject('REDIS_CLIENT') private readonly redisClient: RedisClient,
+    private readonly metricsService: CustomMetricsService,
+    private readonly logger: CustomLoggerService,
+  ) {}
 
-//     // Perform initial health check
-//     this.performHealthChecks();
+  onModuleInit() {
+    // Start periodic health checks every 30 seconds
+    this.healthCheckInterval = setInterval(() => {
+      this.performHealthChecks().catch((error) => {
+        this.logger.errorWithContext(
+          'Error performing health checks',
+          error instanceof Error ? error.stack || '' : String(error),
+          {
+            module: 'HealthService',
+            method: 'performHealthChecks',
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+      });
+    }, 30000);
 
-//     // Record application startup
-//     this.metricsService.setGauge('application_uptime_seconds', 0);
-//     this.metricsService.setGauge('application_version_info', 1, {
-//       version: process.env.APP_VERSION || '1.0.0',
-//       environment: process.env.NODE_ENV || 'development',
-//     });
-//   }
+    // Perform initial health check
+    this.performHealthChecks().catch((error) => {
+      this.logger.errorWithContext(
+        'Error performing initial health check',
+        error instanceof Error ? error.stack || '' : String(error),
+        {
+          module: 'HealthService',
+          method: 'onModuleInit',
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+    });
 
-//   onModuleDestroy() {
-//     if (this.healthCheckInterval) {
-//       clearInterval(this.healthCheckInterval);
-//     }
-//   }
+    // Record application startup
+    this.metricsService.setGauge('application_uptime_seconds', 0);
+    this.metricsService.setGauge('application_version_info', 1, {
+      version: process.env.APP_VERSION || '1.0.0',
+      environment: process.env.NODE_ENV || 'development',
+    });
+  }
 
-//   /**
-//    * Perform health checks on all components
-//    */
-//   async performHealthChecks(): Promise<ComponentHealth[]> {
-//     const checks: Promise<ComponentHealth>[] = [
-//       this.checkDatabase(),
-//       this.checkCache(),
-//       this.checkFileSystem(),
-//     ];
+  onModuleDestroy() {
+    if (this.healthCheckInterval) {
+      clearInterval(this.healthCheckInterval);
+    }
+  }
 
-//     const results = await Promise.allSettled(checks);
+  /**
+   * Perform health checks on all components
+   */
+  async performHealthChecks(): Promise<ComponentHealth[]> {
+    const checks: Promise<ComponentHealth>[] = [
+      this.checkDatabase(),
+      this.checkCache(),
+      this.checkFileSystem(),
+    ];
 
-//     const healthResults: ComponentHealth[] = results.map((result, index) => {
-//       if (result.status === 'fulfilled') {
-//         return result.value;
-//       } else {
-//         const componentNames = ['database', 'cache', 'filesystem'];
-//         return {
-//           component: componentNames[index],
-//           healthy: false,
-//           error: result.reason?.message || 'Unknown error',
-//           timestamp: new Date(),
-//         };
-//       }
-//     });
+    const results = await Promise.allSettled(checks);
 
-//     // Record health metrics
-//     healthResults.forEach((health) => {
-//       this.metricsService.setGauge(
-//         'application_health_status',
-//         health.healthy ? 1 : 0,
-//         {
-//           component: health.component,
-//         },
-//       );
+    const healthResults: ComponentHealth[] = results.map((result, index) => {
+      if (result.status === 'fulfilled') {
+        return result.value;
+      } else {
+        const componentNames = ['database', 'cache', 'filesystem'];
+        return {
+          component: componentNames[index],
+          healthy: false,
+          error: result.reason?.message || 'Unknown error',
+          timestamp: new Date(),
+        };
+      }
+    });
 
-//       if (health.latency) {
-//         this.metricsService.recordHistogram(
-//           'health_check_duration_seconds',
-//           health.latency,
-//           {
-//             component: health.component,
-//           },
-//         );
-//       }
-//     });
+    // Record health metrics
+    healthResults.forEach((health) => {
+      this.metricsService.setGauge(
+        'application_health_status',
+        health.healthy ? 1 : 0,
+        {
+          component: health.component,
+        },
+      );
 
-//     // Record overall health
-//     const allHealthy = healthResults.every((h) => h.healthy);
-//     this.metricsService.setGauge(
-//       'application_health_status',
-//       allHealthy ? 1 : 0,
-//       {
-//         component: 'overall',
-//       },
-//     );
+      if (health.latency) {
+        this.metricsService.recordHistogram(
+          'health_check_duration_seconds',
+          health.latency,
+          {
+            component: health.component,
+          },
+        );
+      }
+    });
 
-//     // Update uptime
-//     this.metricsService.setGauge(
-//       'application_uptime_seconds',
-//       process.uptime(),
-//     );
+    // Record overall health
+    const allHealthy = healthResults.every((h) => h.healthy);
+    this.metricsService.setGauge(
+      'application_health_status',
+      allHealthy ? 1 : 0,
+      {
+        component: 'overall',
+      },
+    );
 
-//     return healthResults;
-//   }
+    // Update uptime
+    this.metricsService.setGauge(
+      'application_uptime_seconds',
+      process.uptime(),
+    );
 
-//   /**
-//    * Check database health
-//    */
-//   async checkDatabase(): Promise<ComponentHealth> {
-//     const startTime = Date.now();
+    return healthResults;
+  }
 
-//     try {
-//       // TODO: Implement actual database health check
-//       // Example: await this.dataSource.query('SELECT 1');
+  /**
+   * Check database health
+   */
+  async checkDatabase(): Promise<ComponentHealth> {
+    const startTime = Date.now();
 
-//       const latency = (Date.now() - startTime) / 1000;
+    try {
+      await this.dataSource.query('SELECT 1');
 
-//       return {
-//         component: 'database',
-//         healthy: true,
-//         latency,
-//         timestamp: new Date(),
-//       };
-//     } catch (error) {
-//       const latency = (Date.now() - startTime) / 1000;
+      const latency = (Date.now() - startTime) / 1000;
 
-//       return {
-//         component: 'database',
-//         healthy: false,
-//         latency,
-//         error: error instanceof Error ? error.message : String(error),
-//         timestamp: new Date(),
-//       };
-//     }
-//   }
+      return {
+        component: 'database',
+        healthy: true,
+        latency,
+        timestamp: new Date(),
+      };
+    } catch (error) {
+      const latency = (Date.now() - startTime) / 1000;
 
-//   /**
-//    * Check cache (Redis) health
-//    */
-//   async checkCache(): Promise<ComponentHealth> {
-//     const startTime = Date.now();
+      return {
+        component: 'database',
+        healthy: false,
+        latency,
+        error: error instanceof Error ? error.message : String(error),
+        timestamp: new Date(),
+      };
+    }
+  }
 
-//     try {
-//       // TODO: Implement actual cache health check
-//       // Example: await this.redis.ping();
+  /**
+   * Check cache (Redis) health
+   */
+  async checkCache(): Promise<ComponentHealth> {
+    const startTime = Date.now();
 
-//       const latency = (Date.now() - startTime) / 1000;
+    try {
+      await this.redisClient.ping();
 
-//       return {
-//         component: 'cache',
-//         healthy: true,
-//         latency,
-//         timestamp: new Date(),
-//       };
-//     } catch (error) {
-//       const latency = (Date.now() - startTime) / 1000;
+      const latency = (Date.now() - startTime) / 1000;
 
-//       return {
-//         component: 'cache',
-//         healthy: false,
-//         latency,
-//         error: error instanceof Error ? error.message : String(error),
-//         timestamp: new Date(),
-//       };
-//     }
-//   }
+      return {
+        component: 'cache',
+        healthy: true,
+        latency,
+        timestamp: new Date(),
+      };
+    } catch (error) {
+      const latency = (Date.now() - startTime) / 1000;
 
-//   /**
-//    * Check file system health
-//    */
-//   async checkFileSystem(): Promise<ComponentHealth> {
-//     const startTime = Date.now();
+      return {
+        component: 'cache',
+        healthy: false,
+        latency,
+        error: error instanceof Error ? error.message : String(error),
+        timestamp: new Date(),
+      };
+    }
+  }
 
-//     try {
-//       const fs = require('fs').promises;
-//       const path = require('path');
+  /**
+   * Check file system health
+   */
+  async checkFileSystem(): Promise<ComponentHealth> {
+    const startTime = Date.now();
 
-//       // Check if integration directory is readable
-//       const integrationPath = path.join(__dirname, '../../integration');
-//       await fs.access(integrationPath, fs.constants.R_OK);
+    try {
+      // Check if integration directory is readable
+      const integrationPath = path.join(__dirname, '../../integration');
+      await fs.access(integrationPath, fsConstants.R_OK);
 
-//       const latency = (Date.now() - startTime) / 1000;
+      const latency = (Date.now() - startTime) / 1000;
 
-//       return {
-//         component: 'filesystem',
-//         healthy: true,
-//         latency,
-//         timestamp: new Date(),
-//       };
-//     } catch (error) {
-//       const latency = (Date.now() - startTime) / 1000;
+      return {
+        component: 'filesystem',
+        healthy: true,
+        latency,
+        timestamp: new Date(),
+      };
+    } catch (error) {
+      const latency = (Date.now() - startTime) / 1000;
 
-//       return {
-//         component: 'filesystem',
-//         healthy: false,
-//         latency,
-//         error: error instanceof Error ? error.message : String(error),
-//         timestamp: new Date(),
-//       };
-//     }
-//   }
+      return {
+        component: 'filesystem',
+        healthy: false,
+        latency,
+        error: error instanceof Error ? error.message : String(error),
+        timestamp: new Date(),
+      };
+    }
+  }
 
-//   /**
-//    * Track database connection pool stats
-//    * Call this periodically or when pool stats change
-//    */
-//   trackDatabasePoolStats(stats: {
-//     active: number;
-//     idle: number;
-//     waiting: number;
-//     max: number;
-//   }): void {
-//     this.metricsService.setGauge('database_connections_active', stats.active, {
-//       database: 'postgresql',
-//     });
+  /**
+   * Track database connection pool stats
+   * Call this periodically or when pool stats change
+   */
+  trackDatabasePoolStats(stats: {
+    active: number;
+    idle: number;
+    waiting: number;
+    max: number;
+  }): void {
+    this.metricsService.setGauge('database_connections_active', stats.active, {
+      database: 'postgresql',
+    });
 
-//     this.metricsService.setGauge('database_connections_idle', stats.idle, {
-//       database: 'postgresql',
-//     });
+    this.metricsService.setGauge('database_connections_idle', stats.idle, {
+      database: 'postgresql',
+    });
 
-//     this.metricsService.setGauge(
-//       'database_connections_waiting',
-//       stats.waiting,
-//       {
-//         database: 'postgresql',
-//       },
-//     );
+    this.metricsService.setGauge(
+      'database_connections_waiting',
+      stats.waiting,
+      {
+        database: 'postgresql',
+      },
+    );
 
-//     this.metricsService.setGauge('database_connections_max', stats.max, {
-//       database: 'postgresql',
-//     });
+    this.metricsService.setGauge('database_connections_max', stats.max, {
+      database: 'postgresql',
+    });
 
-//     // Calculate utilization percentage
-//     const utilization = stats.active / stats.max;
-//     this.metricsService.setGauge(
-//       'database_connection_pool_utilization',
-//       utilization,
-//       {
-//         database: 'postgresql',
-//       },
-//     );
-//   }
+    // Calculate utilization percentage
+    const utilization = stats.active / stats.max;
+    this.metricsService.setGauge(
+      'database_connection_pool_utilization',
+      utilization,
+      {
+        database: 'postgresql',
+      },
+    );
+  }
 
-//   /**
-//    * Track cache stats
-//    * Call this periodically to monitor cache health
-//    */
-//   trackCacheStats(stats: {
-//     size: number;
-//     hits: number;
-//     misses: number;
-//     evictions: number;
-//   }): void {
-//     this.metricsService.setGauge('cache_size_bytes', stats.size, {
-//       cache: 'redis',
-//     });
+  /**
+   * Track cache stats
+   * Call this periodically to monitor cache health
+   */
+  trackCacheStats(stats: {
+    size: number;
+    hits: number;
+    misses: number;
+    evictions: number;
+  }): void {
+    this.metricsService.setGauge('cache_size_bytes', stats.size, {
+      cache: 'redis',
+    });
 
-//     // Calculate hit ratio
-//     const total = stats.hits + stats.misses;
-//     if (total > 0) {
-//       const hitRatio = stats.hits / total;
-//       this.metricsService.setGauge('cache_hit_ratio', hitRatio, {
-//         cache: 'redis',
-//       });
-//     }
+    // Calculate hit ratio
+    const total = stats.hits + stats.misses;
+    if (total > 0) {
+      const hitRatio = stats.hits / total;
+      this.metricsService.setGauge('cache_hit_ratio', hitRatio, {
+        cache: 'redis',
+      });
+    }
 
-//     this.metricsService.setGauge('cache_evictions_total', stats.evictions, {
-//       cache: 'redis',
-//     });
-//   }
+    this.metricsService.setGauge('cache_evictions_total', stats.evictions, {
+      cache: 'redis',
+    });
+  }
 
-//   /**
-//    * Track business metrics
-//    */
-//   trackBusinessMetric(
-//     name: string,
-//     value: number,
-//     labels?: Record<string, string>,
-//   ): void {
-//     this.metricsService.setGauge(`business_metric_${name}`, value, labels);
-//   }
+  /**
+   * Track business metrics
+   */
+  trackBusinessMetric(
+    name: string,
+    value: number,
+    labels?: Record<string, string>,
+  ): void {
+    this.metricsService.setGauge(`business_metric_${name}`, value, labels);
+  }
 
-//   /**
-//    * Increment business counter
-//    */
-//   incrementBusinessCounter(
-//     name: string,
-//     labels?: Record<string, string>,
-//     value: number = 1,
-//   ): void {
-//     this.metricsService.incrementCounter(
-//       `business_metric_${name}`,
-//       labels,
-//       value,
-//     );
-//   }
-// }
+  /**
+   * Increment business counter
+   */
+  incrementBusinessCounter(
+    name: string,
+    labels?: Record<string, string>,
+    value: number = 1,
+  ): void {
+    this.metricsService.incrementCounter(
+      `business_metric_${name}`,
+      labels,
+      value,
+    );
+  }
+}

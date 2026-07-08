@@ -1074,7 +1074,19 @@ export class UserIntegrationService {
         };
       }
     } catch (error: any) {
-      console.log(error);
+      this.logger.errorWithContext(
+        userIntegrationLogs.callbackUnexpectedError.replace({
+          integrationDomain,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        {
+          module: 'UserIntegrationService',
+          method: 'callback',
+          ...this.contextService.getLoggingContext(),
+          integrationDomain,
+        },
+      );
 
       // Clear OAuth session data on error
       if (session.oauth) {

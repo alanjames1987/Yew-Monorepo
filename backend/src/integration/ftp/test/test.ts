@@ -29,7 +29,9 @@ function splitFilePath(fullPath: string): {
 } {
   const normalized = fullPath.replace(/\/+/g, '/');
   const idx = normalized.lastIndexOf('/');
-  if (idx <= 0 || idx === normalized.length - 1) {
+  // idx === 0 is a valid root-level path (e.g. "/test.txt") - only reject
+  // when there's no slash at all, or the path ends in one (no filename).
+  if (idx === -1 || idx === normalized.length - 1) {
     throw new Error(`Invalid FTP_TEST_FILE_PATH: ${fullPath}`);
   }
 

@@ -9,7 +9,7 @@ import { userMock, createUser } from '../../util/user.mock';
 describe('UserSessionController (POST)', () => {
   let options: any;
   let app: INestApplication;
-  let REPOSITORIES: any = {};
+  const REPOSITORIES: any = {};
 
   beforeAll(async () => {
     options = await App.init();

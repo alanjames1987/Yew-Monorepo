@@ -28,12 +28,12 @@ export class DatabaseService {
       max: 20,
     });
 
-    // Track queue depth
-    this.healthService.trackQueueStats('example_queue', {
-      depth: 100,
-      consumers: 2,
-      ready: 80,
-      unacked: 20,
+    // Track cache stats
+    this.healthService.trackCacheStats({
+      size: 1024,
+      hits: 80,
+      misses: 20,
+      evictions: 0,
     });
   }
 }
