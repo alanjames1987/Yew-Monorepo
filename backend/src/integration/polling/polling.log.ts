@@ -29,6 +29,10 @@ export const pollingLogs = createLogs('pollingLogs', {
     'Job $JOB_ID ($TASK_TYPE) failed for user-integration $INTEGRATION_ID after all attempts: $ERROR',
   jobStalled:
     'Job $JOB_ID stalled (worker likely died or hung mid-task) for user-integration $INTEGRATION_ID',
+  duplicateJobCollisionFreed:
+    'Duplicate jobId collision on $JOB_ID - existing job was already $STATE and should have been removed on finish, but was not. Removed it now to unblock future retries of this exact task.',
+  queueCleanupSweepComplete:
+    'Queue cleanup sweep ($REASON): removed $COMPLETED_REMOVED completed and $FAILED_REMOVED failed jobs older than $GRACE_MS ms',
 
   // Processor
   taskProcessingStarting:

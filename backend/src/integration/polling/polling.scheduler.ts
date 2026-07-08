@@ -133,4 +133,38 @@ export class PollingScheduler {
       // Don't rethrow - the cron must keep running on the next tick.
     }
   }
+
+  /**
+   * Backstop for PollingProducer's 'duplicated'-event self-heal (see
+   * onModuleInit there): force-removes completed/failed jobs on a schedule,
+   * independent of removeOnComplete/removeOnFail and independent of a
+   * collision ever occurring to trigger the reactive handler. Grace period
+   * is generous (5 min) since this isn't the primary cleanup path - it's
+   * insurance against that path being broken in some way we haven't seen
+   * yet.
+   */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async cleanupFinishedJobs(): Promise<void> {
+    if (!INTEGRATIONS_ENABLED) {
+      return;
+    }
+
+    const context = {
+      module: 'PollingScheduler',
+      method: 'cleanupFinishedJobs',
+      ...this.contextService.getLoggingContext(),
+    };
+
+    try {
+      await this.pollingProducer.cleanFinishedJobs(5 * 60 * 1000, 'cron');
+    } catch (error) {
+      this.logger.errorWithContext(
+        pollingLogs.unexpectedError.replace({
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+    }
+  }
 }

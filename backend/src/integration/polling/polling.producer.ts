@@ -25,7 +25,7 @@ export class PollingProducer implements OnModuleInit {
    * mid-task, or a job that silently stalls would otherwise never appear in
    * any of our logs at all.
    */
-  onModuleInit(): void {
+  async onModuleInit(): Promise<void> {
     const context = {
       module: 'PollingProducer',
       method: 'onModuleInit',
@@ -62,11 +62,100 @@ export class PollingProducer implements OnModuleInit {
         { ...context, jobId: job.id },
       );
     });
+
+    // Bull silently no-ops queue.add() when the custom jobId we pass already
+    // exists in Redis (see addJob-6.lua) - no error, no new job, it just
+    // hands back the existing job's id. Content-derived jobIds (see
+    // generateJobId below) are permanent and reused every time the same
+    // task would recur (e.g. every cron cycle for a 'start' task), so if
+    // removeOnComplete/removeOnFail ever fail to actually free a finished
+    // job's id - a misconfiguration, a bad deploy, whatever - that id is
+    // stuck forever and this integration silently stops syncing, with
+    // nothing in the logs to say so. This is exactly what happened in
+    // production on 2026-07-07. React to the 'duplicated' event Bull emits
+    // on every such collision and self-heal: if the job blocking the id has
+    // already reached a terminal state, remove it so the next attempt (next
+    // cron tick) succeeds instead of colliding again.
+    this.queue.on('duplicated', async (jobId: string) => {
+      const job = await this.queue.getJob(jobId);
+      if (!job) {
+        return;
+      }
+
+      const state = await job.getState();
+      if (state !== 'completed' && state !== 'failed') {
+        // A genuine, working dedup hit (e.g. the same download task queued
+        // twice while the first is still waiting/active) - expected and
+        // desired, leave it alone.
+        return;
+      }
+
+      await job.remove();
+      this.logger.warnWithContext(
+        pollingLogs.duplicateJobCollisionFreed.replace({ jobId, state }),
+        { ...context, jobId },
+      );
+    });
+
+    // Belt-and-suspenders for the same failure mode: even without a
+    // collision ever occurring (e.g. an integration nobody's actively
+    // re-polling), a stuck finished job should never survive a restart.
+    // grace=0 removes anything currently sitting there, since nothing
+    // should still legitimately be "freshly completed" at the moment the
+    // app boots.
+    try {
+      await this.cleanFinishedJobs(0, 'startup');
+    } catch (error) {
+      this.logger.errorWithContext(
+        pollingLogs.queueError.replace({
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+    }
   }
 
   /** Live snapshot of what's actually sitting in Redis right now. */
   async getQueueCounts(): Promise<JobCounts> {
     return this.queue.getJobCounts();
+  }
+
+  /**
+   * Force-removes completed/failed jobs older than graceMs, independent of
+   * removeOnComplete/removeOnFail. Called once at startup (grace=0) and on
+   * a recurring cron (see PollingScheduler) as a backstop that doesn't rely
+   * on the 'duplicated' collision handler above ever firing.
+   */
+  async cleanFinishedJobs(
+    graceMs: number,
+    reason: string,
+  ): Promise<{ completedRemoved: number; failedRemoved: number }> {
+    const context = {
+      module: 'PollingProducer',
+      method: 'cleanFinishedJobs',
+      ...this.contextService.getLoggingContext(),
+    };
+
+    const [completedRemoved, failedRemoved] = await Promise.all([
+      this.queue.clean(graceMs, 'completed'),
+      this.queue.clean(graceMs, 'failed'),
+    ]);
+
+    this.logger.logWithContext(
+      pollingLogs.queueCleanupSweepComplete.replace({
+        reason,
+        completedRemoved: completedRemoved.length,
+        failedRemoved: failedRemoved.length,
+        graceMs,
+      }),
+      context,
+    );
+
+    return {
+      completedRemoved: completedRemoved.length,
+      failedRemoved: failedRemoved.length,
+    };
   }
 
   async createInitialPollTask(integration: UserIntegration): Promise<void> {
