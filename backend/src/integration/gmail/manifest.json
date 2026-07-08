@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Integration for Gmail API to list and download emails.",
   "author": "Alan James",
+  "authType": "oauth",
   "controlFlow": [
     {
       "type": "link",

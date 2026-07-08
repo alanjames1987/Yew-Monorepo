@@ -1,6 +1,6 @@
 # List of CLI Commands
 
-This document lists all available CLI commands for Yew Search. Commands are executed from within the backend Docker container using the `pnpm run cli` script.
+This document lists all available CLI commands for Yew Search. Commands are executed from within the backend Docker container using the `pnpm run cli:prod` script.
 
 ## User Management Commands
 
@@ -12,7 +12,7 @@ Create a new user account.
 
 **Usage:**
 ```bash
-docker exec -it yew-backend pnpm run cli user:create --email="admin@example.com" --name="Admin User"
+docker exec -it yew-backend pnpm run cli:prod user:create --email="admin@example.com" --name="Admin User"
 ```
 
 **Options:**
@@ -41,10 +41,10 @@ Update an existing user's password.
 **Usage:**
 ```bash
 # Update by email
-docker exec -it yew-backend pnpm run cli user:update-password --email="admin@example.com"
+docker exec -it yew-backend pnpm run cli:prod user:update-password --email="admin@example.com"
 
 # Update by user ID
-docker exec -it yew-backend pnpm run cli user:update-password --id="01234567-89ab-cdef-0123-456789abcdef"
+docker exec -it yew-backend pnpm run cli:prod user:update-password --id="01234567-89ab-cdef-0123-456789abcdef"
 ```
 
 **Options:**
@@ -75,7 +75,7 @@ Create a test user integration.
 
 **Usage:**
 ```bash
-docker exec -it yew-backend pnpm run cli user-integration:create
+docker exec -it yew-backend pnpm run cli:prod user-integration:create
 ```
 
 **Options:** None
@@ -97,7 +97,7 @@ List all registered CLI commands and their descriptions.
 
 **Usage:**
 ```bash
-docker exec -it yew-backend pnpm run cli --help
+docker exec -it yew-backend pnpm run cli:prod --help
 ```
 
 ### View command-specific help
@@ -106,7 +106,7 @@ Get detailed help for a specific command.
 
 **Usage:**
 ```bash
-docker exec -it yew-backend pnpm run cli user:create --help
+docker exec -it yew-backend pnpm run cli:prod user:create --help
 ```
 
 ---
@@ -118,7 +118,7 @@ docker exec -it yew-backend pnpm run cli user:create --help
 When running Yew Search in Docker Compose, execute commands inside the backend container:
 
 ```bash
-docker exec -it yew-backend pnpm run cli <command-name> [options]
+docker exec -it yew-backend pnpm run cli:prod <command-name> [options]
 ```
 
 ### From Local Development
@@ -162,6 +162,27 @@ Success messages use the `✓` symbol:
 ```
 
 ---
+
+## Troubleshooting
+
+### Command produces zero output and exits with code 1 in Docker
+
+Use `pnpm run cli:prod` (compiled, `node dist/cli/cli.js`), not `pnpm run
+cli` (`ts-node` against `src/cli/cli.ts`) — the backend Dockerfile deletes
+`src/` after building, so the `ts-node`-based script has nothing to run
+against inside the container and fails silently. `pnpm run cli` is for
+native local development only (`cd backend && pnpm run start:dev` flow),
+where `src/` still exists.
+
+If output is still silent with `cli:prod`, it's likely a NestJS module
+bootstrap failure inside `CliModule` (e.g. a missing provider/import) —
+`nest-commander`'s error logging can itself get suppressed depending on
+the logger level passed to `CommandFactory.run`, so a broken DI graph can
+fail with no visible error at all. `backend/src/cli/cli.ts` passes
+`['error', 'warn']` specifically so this stays visible; if you still see
+nothing, bypass `nest-commander` and call
+`NestFactory.createApplicationContext(CliModule, { logger: ['error',
+'warn', 'log'] })` directly to surface the real error.
 
 ## Development
 

@@ -12,8 +12,15 @@ import { CliModule } from './cli.module';
 
 async function bootstrap() {
   try {
-    // Disable NestJS built-in logging
-    await CommandFactory.run(CliModule, false);
+    // Suppress routine NestJS startup chatter (InstanceLoader, RoutesResolver,
+    // etc.) but keep error/warn visible. Passing `false` here instead hides
+    // errors too - when module bootstrap fails, Nest's own exceptions-zone
+    // teardown calls process.exit(1) directly (before our catch below ever
+    // runs), and with logging fully disabled that exit is completely silent:
+    // no stack trace, no message, nothing. Cost an hour to debug once
+    // (missing BullModule registration in CliModule) - keep ['error', 'warn']
+    // so the next bootstrap failure prints something.
+    await CommandFactory.run(CliModule, ['error', 'warn']);
   } catch (error) {
     console.error('Bootstrap error:', error);
     process.exit(1);

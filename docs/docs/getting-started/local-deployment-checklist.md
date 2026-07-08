@@ -6,7 +6,7 @@ Come back to it after each step and tick off what is working.
 ---
 
 ### Infrastructure
-- [ ] PostgreSQL is running on port 5432
+- [ ] PostgreSQL is running on port 5432 (`cd infra/docker && docker compose up -d`)
 - [ ] Redis is running on port 6379
 
 ### Backend

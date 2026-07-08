@@ -1,0 +1,27 @@
+# Frontend container only. Serves the built Svelte SPA on port 3000 and
+# reads BACKEND_URL at container start (see entrypoint.sh) to generate
+# config.js for the browser. Requires the backend to already be reachable
+# from the browser at the URL configured in .env.docker-compose — either
+# bring backend/docker-compose.yaml up first, or use the repo-root
+# docker-compose.yaml which includes both. See plans/root-deployment.yaml.
+#
+# The `yew` network is declared here (not `external: true`) — see the
+# comment in backend/docker-compose.yaml for why.
+
+networks:
+  yew:
+    driver: bridge
+
+services:
+  yew-frontend:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    container_name: yew-frontend
+    restart: unless-stopped
+    env_file:
+      - .env.docker-compose
+    ports:
+      - '3000:3000'
+    networks:
+      - yew

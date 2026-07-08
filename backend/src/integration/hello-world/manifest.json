@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Basic Hello World integration for testing purposes.",
   "author": "Alan James",
+  "authType": "credentials",
   "controlFlow": [
     {
       "type": "text",
@@ -34,5 +35,27 @@
       "placeholder": "Enter your API key",
       "required": true
     }
-  ]
+  ],
+  "credentials": {
+    "username": {
+      "type": "string",
+      "required": true,
+      "description": "Any placeholder value - not read by the integration"
+    },
+    "email": {
+      "type": "string",
+      "required": true,
+      "description": "Any placeholder value - not read by the integration"
+    },
+    "website": {
+      "type": "string",
+      "required": false,
+      "description": "Any placeholder value - not read by the integration"
+    },
+    "api_key": {
+      "type": "string",
+      "required": true,
+      "description": "Any placeholder value - not read by the integration"
+    }
+  }
 }

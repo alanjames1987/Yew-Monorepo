@@ -28,6 +28,7 @@ Manifest guardrails:
 
 - Build `controlFlow` as an array of supported field definitions from `LANGUAGE.md`.
 - Do not introduce unsupported wrapper types (for example, `type: "form"`) unless frontend support exists.
+- Set `authType` accurately: `"oauth"` for integrations requiring an external auth redirect, `"credentials"` (default) for integrations authenticated purely by user-supplied fields. `OFFLINE_MODE=true` excludes `"oauth"` integrations from loading entirely — see `docs/docs/integration/writing-integrations.md`.
 
 ## Required output shape
 
@@ -62,6 +63,19 @@ Important mapping used by polling:
 - Polling maps `output.content` -> `content`.
 - Polling maps `output.timestamp` -> `externalTimestamp`.
 - Polling maps `output.searchableText` -> `searchableText`.
+
+Polling precondition — non-obvious, confirmed by hitting it directly on
+2026-07-08: `PollingScheduler` unconditionally skips any user-integration
+whose `credentials` object has zero keys (`taskCreationSkippedNoCreds`),
+**even if the integration's own code never reads any credential value**.
+`hello-world` originally shipped with `controlFlow` fields but no
+`credentials` block, which meant `client-cli`'s manifest-driven prompt
+found nothing to ask for, created the integration with `{}` credentials,
+and polling silently skipped it forever. Every integration's manifest
+needs a non-empty `credentials` block with at least one field, even if
+that field is a placeholder never read by `runTask()` — see
+`hello-world/manifest.json` for the pattern (each `controlFlow` field
+mirrored in `credentials`, described as "not read by the integration").
 
 Idempotency implication:
 

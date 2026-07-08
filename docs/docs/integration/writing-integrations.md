@@ -309,11 +309,25 @@ export const integration = () => {
   "version": "1.0.0",
   "description": "Gmail email integration",
   "author": "Your Name",
+  "authType": "oauth",
   "controlFlow": {
     // TBD: this is for a future UI layer to setup your integration
   }
 }
 ```
+
+**`authType`** declares how the integration authenticates:
+
+- `"oauth"` - Requires an externally reachable redirect URL (Gmail-style
+  OAuth flow). These integrations are excluded entirely when the backend
+  runs with `OFFLINE_MODE=true`.
+- `"credentials"` (default when omitted) - Authenticates with
+  user-supplied credentials only (host/username/password, API key, seed
+  URL, etc.) and works fully offline. Crawler, FTP, and Hello World use
+  this.
+
+Set `authType` accurately on every new integration so it behaves correctly
+in offline deployments.
 
 ## Core Concepts
 
@@ -798,7 +812,7 @@ If history is unavailable (token expired, API doesn't support it):
 - [ ] Use `contentExists` to prevent duplicates
 - [ ] Handle pagination by creating new tasks
 - [ ] Implement early stop optimization (track consecutive empty pages)
-- [ ] Create `manifest.json` with all task types listed
+- [ ] Create `manifest.json` with all task types listed and an accurate `authType` (`"oauth"` or `"credentials"`)
 - [ ] Register integration with `integration()` export
 - [ ] (Optional) Implement history/delta checking for deletions
 

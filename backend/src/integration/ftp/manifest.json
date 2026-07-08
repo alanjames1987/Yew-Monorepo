@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Integration for FTP servers to discover and download text files",
   "author": "Yew Search",
+  "authType": "credentials",
   "controlFlow": [
     {
       "name": "host",

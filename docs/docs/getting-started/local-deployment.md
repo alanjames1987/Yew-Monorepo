@@ -20,6 +20,11 @@ By the end of this guide you will have:
 You will **not** have Gmail or any real OAuth integration working. That requires a
 publicly-accessible callback URL and is covered at the bottom of this guide.
 
+> **Just want the whole stack running with one command, fully offline?**
+> Skip to [Fully Offline: One-Command Docker Compose](#fully-offline-one-command-docker-compose)
+> at the bottom of this guide instead. This step-by-step walkthrough below is
+> for active backend/frontend development with fast reload.
+
 ---
 
 ## What Gets Deployed
@@ -33,8 +38,11 @@ Four things run locally. Two are managed by Docker Compose, two run natively via
 | NestJS backend | `pnpm run start:dev` | 8443 | REST API, polling scheduler, OAuth handling, search |
 | Svelte frontend | `pnpm run dev` | 5173 | Browser UI — login, search, integration management |
 
-**Docker Compose** (`backend/docker-compose.yaml`) starts and manages PostgreSQL and
-Redis. Data is persisted in named Docker volumes so it survives container restarts.
+**Docker Compose** (`infra/docker/docker-compose.yaml`) starts and manages PostgreSQL
+and Redis. Data is persisted in named Docker volumes so it survives container restarts.
+(There is also a repo-root `docker-compose.yaml` that containerizes the backend and
+frontend too, for running the entire application with one command — see
+[Fully Offline: One-Command Docker Compose](#fully-offline-one-command-docker-compose).)
 
 **The backend** runs natively (not in Docker) so you get fast TypeScript watch-mode
 reloading. It connects to PostgreSQL and Redis on localhost. On first boot it
@@ -62,10 +70,10 @@ Install these before you start. If you already have them, skip ahead.
 
 ## Step 1 — Start PostgreSQL and Redis
 
-The backend requires both of these. A `docker-compose.yaml` in `backend/` defines
+The backend requires both of these. `infra/docker/docker-compose.yaml` defines
 both services with credentials that match the default `.env.example` values.
 
-From the `backend/` directory, run:
+From the `infra/docker/` directory, run:
 
 ```bash
 docker compose up -d
@@ -284,7 +292,7 @@ see results appear.
 
 ### Backend will not start
 
-- Are Postgres and Redis running? `cd backend && docker compose ps`
+- Are Postgres and Redis running? `cd infra/docker && docker compose ps`
 - Did you copy `.env.example` to `.env`? Check with `ls -la backend/.env`
 - Look at the error in the terminal — TypeORM connection errors usually say
   "Connection refused" and tell you exactly which host/port it tried
@@ -317,30 +325,40 @@ container restarts because data is stored in named Docker volumes.
 To stop the containers:
 
 ```bash
-cd backend
+cd infra/docker
 docker compose stop
 ```
 
 To start them again:
 
 ```bash
-cd backend
+cd infra/docker
 docker compose start
 ```
 
 To wipe everything and start completely fresh (this deletes all database data):
 
 ```bash
-cd backend
+cd infra/docker
 docker compose down -v
 docker compose up -d
 ```
+
+See also the `db-reset` recipe in `ai/skills/backend-admin-cli/SKILL.md`.
 
 ---
 
 ## What does not work locally
 
 ### OAuth integrations (Gmail, Slack, etc.)
+
+OAuth integrations only load at all when `OFFLINE_MODE` is not `true` (see
+[Fully Offline](#fully-offline-one-command-docker-compose) below) — with
+`OFFLINE_MODE=true`, gmail and any future OAuth integration (manifest
+`authType: "oauth"`) is excluded from the integration catalog entirely, so
+there is nothing to click. With `OFFLINE_MODE=false` (the default for the
+native `pnpm run start:dev` flow in this guide), OAuth integrations do load
+but still can't complete the flow locally, for the reason below.
 
 OAuth requires a publicly-accessible callback URL. When you click "Connect Gmail",
 Google sends the user back to a URL like `http://localhost:8443/v1/user-integration/oauth/gmail/callback`.
@@ -393,7 +411,7 @@ Once everything is set up, here is how to start it each day:
 
 ```bash
 # Start infrastructure (if not already running)
-cd backend && docker compose start
+cd infra/docker && docker compose start
 
 # Terminal 1 — backend
 cd backend
@@ -446,3 +464,59 @@ node index.js
 ```
 
 If all three pass, your local environment is fully operational. See [Testing](../testing/README.md) for the full testing philosophy and how to write your own lab scripts.
+
+---
+
+## Fully Offline: One-Command Docker Compose
+
+Everything above runs the backend and frontend natively for fast reload
+during active development. If you instead want the entire application —
+Postgres, Redis, backend, and frontend — running as containers with a
+single command and no external network access required, use the repo-root
+`docker-compose.yaml`:
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+This brings up all four services on the shared `yew` Docker network:
+
+| Service | Container | Port |
+|---|---|---|
+| PostgreSQL | `yew-postgres` | 5432 |
+| Redis | `yew-redis` | 6379 |
+| Backend | `yew-backend` | 8443 |
+| Frontend | `yew-frontend` | 3000 |
+
+Backend container config lives in `backend/.env.docker-compose`, and
+frontend config lives in `frontend/.env.docker-compose` — edit those
+directly rather than the root `.env` (which only covers the Postgres/Redis
+credentials shared by the root compose invocation).
+
+**`OFFLINE_MODE=true` by default** in `backend/.env.docker-compose` — only
+credential-based integrations (`crawler`, `ftp`, `hello-world`) are loaded;
+OAuth-based integrations like `gmail` are excluded entirely, since there is
+no reachable external callback URL in this mode. Set it to `false` if this
+deployment does have internet access and you want OAuth integrations
+available too.
+
+Because the backend rebuilds a Docker image on every code change, this flow
+is slower to iterate against than the native `pnpm run start:dev` flow
+above — use it to verify the whole app runs correctly as it would be
+deployed, not as your primary edit-save-reload loop.
+
+Bring individual layers up on their own too, matching the same pattern as
+the native flow:
+
+```bash
+# Infra only (same as Step 1 above)
+docker compose -f infra/docker/docker-compose.yaml up -d
+
+# Infra + backend (no frontend container)
+docker compose -f infra/docker/docker-compose.yaml -f backend/docker-compose.yaml up -d
+```
+
+See `ai/skills/local-stack/SKILL.md` for the day-to-day recipe an agent
+uses to bring this stack up, check it's healthy, and tail logs, and
+`plans/root-deployment.yaml` for the full layered compose design.

@@ -12,6 +12,11 @@ let FRONTEND_URL: string = '';
 
 let INTEGRATIONS_ENABLED: boolean = true; // Default to true for production
 
+// When true, integrations whose manifest declares `authType: "oauth"` are
+// excluded from loading entirely (no external auth redirect is reachable
+// when running fully offline). See docs/docs/integration/writing-integrations.md.
+let OFFLINE_MODE: boolean = false;
+
 let GOOGLE_CLIENT_ID: string = '';
 let GOOGLE_CLIENT_SECRET: string = '';
 
@@ -77,6 +82,8 @@ try {
 
   INTEGRATIONS_ENABLED = secrets.INTEGRATIONS_ENABLED?.toLowerCase() === 'true';
 
+  OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
+
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = secrets.GOOGLE_CLIENT_SECRET;
 
@@ -116,6 +123,8 @@ try {
 
   INTEGRATIONS_ENABLED =
     process.env.INTEGRATIONS_ENABLED?.toLowerCase() !== 'false';
+
+  OFFLINE_MODE = process.env.OFFLINE_MODE?.toLowerCase() === 'true';
 
   GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
@@ -162,6 +171,7 @@ export {
   BACKEND_URL,
   FRONTEND_URL,
   INTEGRATIONS_ENABLED,
+  OFFLINE_MODE,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   OAUTH_REDIRECT_BASE_URL,

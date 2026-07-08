@@ -12,6 +12,7 @@ file overrides them.
 - Core policy: `ai/policies/core.md`
 - Workflow specs: `ai/workflows/`
 - Integration creation workflow: `ai/workflows/create-integration.md`
+- Agentic local-dev loop: `ai/workflows/agentic-loop.md`
 - Skills (canonical): `ai/skills/`
 - Shared integration skill: `ai/skills/integrations/SKILL.md`
 

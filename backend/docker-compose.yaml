@@ -1,26 +1,31 @@
+# Backend API container only. Requires Postgres/Redis to already be reachable
+# on the `yew` network (see infra/docker/docker-compose.yaml) — either bring
+# that file up first, or use the repo-root docker-compose.yaml which includes
+# both. See plans/root-deployment.yaml for the full layered compose design.
+#
+# The `yew` network is declared here (not `external: true`) because Compose's
+# `include:` directive does not reconcile an `external: true` network in one
+# included file against the same network owned (non-external) by another —
+# it fails plan-time validation ("declared as external, but could not be
+# found") even though the owning file is included in the same run. Declaring
+# it identically (driver: bridge) in every file that uses it lets Compose
+# merge them into one shared network regardless of whether files are combined
+# via `include:` or classic `-f file1 -f file2`.
+
+networks:
+  yew:
+    driver: bridge
+
 services:
-  postgres:
-    image: postgres:latest
-    container_name: yew-postgres
+  yew-backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    container_name: yew-backend
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin
-      POSTGRES_DB: main
+    env_file:
+      - .env.docker-compose
     ports:
-      - "5432:5432"
-    volumes:
-      - postgres-data:/var/lib/postgresql
-
-  redis:
-    image: redis:latest
-    container_name: yew-redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-
-volumes:
-  postgres-data:
-  redis-data:
+      - '${HTTP_PORT:-8443}:8443'
+    networks:
+      - yew
