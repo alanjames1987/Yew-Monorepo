@@ -21,6 +21,7 @@ jest.mock('../../common/config/secrets', () => ({
 describe('PollingProcessor', () => {
   let processor: PollingProcessor;
   let userIntegrationService: UserIntegrationService;
+  let pollingService: PollingService;
   let logger: CustomLoggerService;
 
   beforeEach(async () => {
@@ -84,6 +85,7 @@ describe('PollingProcessor', () => {
     userIntegrationService = module.get<UserIntegrationService>(
       UserIntegrationService,
     );
+    pollingService = module.get<PollingService>(PollingService);
     logger = module.get<CustomLoggerService>(CustomLoggerService);
   });
 
@@ -256,6 +258,63 @@ describe('PollingProcessor', () => {
 
       // Verify that updateOne was NOT called
       expect(userIntegrationService.updateOne).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('handleTask - lastSyncAt update on success', () => {
+    const buildJob = (): Partial<Job> => ({
+      id: 'test-job-id',
+      data: {
+        userIntegrationId: 'integration-123',
+        userId: 'user-456',
+        integrationDomain: 'crawler',
+        credentials: { seedUrl: 'https://example.com' },
+        task: { type: 'start', payload: {} },
+      },
+    });
+
+    const mockRunTask = (result: { output: unknown[]; tasks: unknown[] }) => {
+      const integrationLoaderService = processor[
+        'integrationLoaderService'
+      ] as any;
+      integrationLoaderService.getInstance = jest
+        .fn()
+        .mockImplementation(() => ({
+          initialize: jest.fn().mockResolvedValue(undefined),
+          shutdown: jest.fn().mockResolvedValue(undefined),
+          runTask: jest.fn().mockResolvedValue(result),
+        }));
+    };
+
+    it('updates lastSyncAt when a terminal task finds no new output', async () => {
+      mockRunTask({ output: [], tasks: [] });
+
+      await processor.handleTask(buildJob() as Job);
+
+      expect(pollingService.updateLastSyncAt).toHaveBeenCalledWith(
+        'integration-123',
+      );
+    });
+
+    it('does not update lastSyncAt when the chain still has follow-up tasks queued', async () => {
+      mockRunTask({ output: [], tasks: [{ type: 'crawlPage', payload: {} }] });
+
+      await processor.handleTask(buildJob() as Job);
+
+      expect(pollingService.updateLastSyncAt).not.toHaveBeenCalled();
+    });
+
+    it('updates lastSyncAt when output was produced even if more tasks are queued', async () => {
+      mockRunTask({
+        output: [{ id: '1', content: {}, searchableText: '' }],
+        tasks: [{ type: 'crawlPage', payload: {} }],
+      });
+
+      await processor.handleTask(buildJob() as Job);
+
+      expect(pollingService.updateLastSyncAt).toHaveBeenCalledWith(
+        'integration-123',
+      );
     });
   });
 });

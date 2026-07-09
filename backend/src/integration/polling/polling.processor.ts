@@ -153,9 +153,14 @@ export class PollingProcessor {
         await this.pollingProducer.enqueueFollowUpTasks(job.data, result.tasks);
       }
 
-      // Update lastSyncAt to track when we last processed content
-      // But do NOT update nextSyncAt - that's controlled by the scheduler
-      if (result.output.length > 0) {
+      // Update lastSyncAt once this branch of the task chain is done -
+      // either it produced output, or it's a terminal task with no more
+      // follow-ups queued (genuinely caught up, nothing new found). Only
+      // gating on output>0 left a fully-synced integration with no new
+      // content permanently "due", since nothing ever marked it synced.
+      // Do NOT update nextSyncAt - that's controlled by the scheduler
+      const isTerminalTask = !result.tasks || result.tasks.length === 0;
+      if (result.output.length > 0 || isTerminalTask) {
         await this.pollingService.updateLastSyncAt(userIntegrationId);
       }
 
