@@ -36,7 +36,7 @@ import { TestingModule } from './v1/testing/testing.module';
 
 // integration polling
 
-import { PollingModule } from './integration/polling/polling.module';
+import { PollingModule } from './integration/_polling/polling.module';
 
 import {
   POSTGRES_URL,

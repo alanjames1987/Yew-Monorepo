@@ -45,7 +45,7 @@ import { UserIntegrationContentEntity } from '../../src/v1/user-integration-cont
 
 // integration polling
 
-import { PollingModule } from '../../src/integration/polling/polling.module';
+import { PollingModule } from '../../src/integration/_polling/polling.module';
 
 // variables
 
