@@ -42,6 +42,7 @@ export class PollingProcessor {
       credentials,
       config,
       task,
+      pollIntervalMinutes,
     } = job.data;
 
     // Early return if integrations are disabled (useful for development)
@@ -153,15 +154,18 @@ export class PollingProcessor {
         await this.pollingProducer.enqueueFollowUpTasks(job.data, result.tasks);
       }
 
-      // Update lastSyncAt once this branch of the task chain is done -
-      // either it produced output, or it's a terminal task with no more
-      // follow-ups queued (genuinely caught up, nothing new found). Only
-      // gating on output>0 left a fully-synced integration with no new
-      // content permanently "due", since nothing ever marked it synced.
-      // Do NOT update nextSyncAt - that's controlled by the scheduler
+      // Update lastSyncAt (and nextSyncAt, for display) once this branch of
+      // the task chain is done - either it produced output, or it's a
+      // terminal task with no more follow-ups queued (genuinely caught up,
+      // nothing new found). Only gating on output>0 left a fully-synced
+      // integration with no new content permanently "due", since nothing
+      // ever marked it synced.
       const isTerminalTask = !result.tasks || result.tasks.length === 0;
       if (result.output.length > 0 || isTerminalTask) {
-        await this.pollingService.updateLastSyncAt(userIntegrationId);
+        await this.pollingService.updateLastSyncAt(
+          userIntegrationId,
+          pollIntervalMinutes,
+        );
       }
 
       return {

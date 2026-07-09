@@ -132,7 +132,10 @@ export class PollingService {
     }
   }
 
-  async updateLastSyncAt(userIntegrationId: string): Promise<void> {
+  async updateLastSyncAt(
+    userIntegrationId: string,
+    pollIntervalMinutes: number,
+  ): Promise<void> {
     const context = {
       module: 'PollingService',
       method: 'updateLastSyncAt',
@@ -141,16 +144,22 @@ export class PollingService {
     };
 
     const now = new Date();
+    // Keep nextSyncAt meaningful for display (frontend "Next sync"/Overdue) -
+    // the scheduler itself never reads it (see readManyPolling), so this is
+    // purely so the field reflects reality instead of freezing at whatever
+    // it was set to at creation time.
+    const nextSyncAt = new Date(now.getTime() + pollIntervalMinutes * 60000);
 
     await this.userIntegrationService.updateOne({
       id: userIntegrationId,
       lastSyncAt: now,
+      nextSyncAt,
       syncStatus: UserIntegrationSyncStatus.ACTIVE,
     });
 
     this.logger.logWithContext(
       pollingLogs.syncCompleteMarked.replace({
-        nextSyncAt: 'unchanged',
+        nextSyncAt: nextSyncAt.toISOString(),
       }),
       context,
     );

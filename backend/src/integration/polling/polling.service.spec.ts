@@ -10,6 +10,7 @@ import { PollingService } from './polling.service';
 describe('PollingService', () => {
   let service: PollingService;
   let contentService: UserIntegrationContentService;
+  let userIntegrationService: UserIntegrationService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -50,6 +51,9 @@ describe('PollingService', () => {
     contentService = module.get<UserIntegrationContentService>(
       UserIntegrationContentService,
     );
+    userIntegrationService = module.get<UserIntegrationService>(
+      UserIntegrationService,
+    );
   });
 
   it('persists non-200 outputs when they have a stable id', async () => {
@@ -84,5 +88,21 @@ describe('PollingService', () => {
     ]);
 
     expect(contentService.createOne).not.toHaveBeenCalled();
+  });
+
+  it('recomputes nextSyncAt from now + pollIntervalMinutes when marking sync complete', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    await service.updateLastSyncAt('ui-1', 5);
+
+    expect(userIntegrationService.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'ui-1',
+        lastSyncAt: new Date('2026-01-01T00:00:00.000Z'),
+        nextSyncAt: new Date('2026-01-01T00:05:00.000Z'),
+      }),
+    );
+
+    jest.useRealTimers();
   });
 });

@@ -270,6 +270,7 @@ describe('PollingProcessor', () => {
         integrationDomain: 'crawler',
         credentials: { seedUrl: 'https://example.com' },
         task: { type: 'start', payload: {} },
+        pollIntervalMinutes: 5,
       },
     });
 
@@ -293,6 +294,7 @@ describe('PollingProcessor', () => {
 
       expect(pollingService.updateLastSyncAt).toHaveBeenCalledWith(
         'integration-123',
+        5,
       );
     });
 
@@ -314,6 +316,7 @@ describe('PollingProcessor', () => {
 
       expect(pollingService.updateLastSyncAt).toHaveBeenCalledWith(
         'integration-123',
+        5,
       );
     });
   });
