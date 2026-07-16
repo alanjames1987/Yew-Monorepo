@@ -1,14 +1,26 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsString,
   IsOptional,
   IsArray,
   IsUUID,
+  IsEnum,
   MinLength,
   MaxLength,
 } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
+import { SearchEngine } from '../search.service';
+
+// A querystring with exactly one `inEngines=x` (the common case - the
+// frontend dropdown only ever sends one at a time) parses to a bare string,
+// not a single-element array, under Nest's default query parser - only
+// repeated keys (`inEngines=x&inEngines=y`) parse as an array. Normalize
+// both shapes here so `@IsArray()` below doesn't reject the single-value
+// case with "must be an array".
+const toArray = ({ value }: { value: unknown }): unknown =>
+  value === undefined || Array.isArray(value) ? value : [value];
 
 export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -48,4 +60,29 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsArray()
   @IsUUID('4', { each: true })
   public ninUserIntegrationIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Search engines to include - defaults to postgres only when neither inEngines nor ninEngines is given',
+    enum: SearchEngine,
+    isArray: true,
+    example: [SearchEngine.POSTGRES],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsEnum(SearchEngine, { each: true })
+  public inEngines?: SearchEngine[];
+
+  @ApiPropertyOptional({
+    description: 'Search engines to exclude',
+    enum: SearchEngine,
+    isArray: true,
+    example: [SearchEngine.ELASTICSEARCH],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsEnum(SearchEngine, { each: true })
+  public ninEngines?: SearchEngine[];
 }

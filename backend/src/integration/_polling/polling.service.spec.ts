@@ -4,6 +4,7 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
+import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
 
 import { PollingService } from './polling.service';
 
@@ -41,7 +42,16 @@ describe('PollingService', () => {
           useValue: {
             readMany: jest.fn().mockResolvedValue({ results: [] }),
             readLatestByExternalIds: jest.fn().mockResolvedValue(new Map()),
-            createOne: jest.fn().mockResolvedValue({}),
+            createOne: jest.fn().mockResolvedValue({
+              id: 'content-1',
+              userIntegrationId: 'ui-1',
+            }),
+          },
+        },
+        {
+          provide: ElasticsearchContentService,
+          useValue: {
+            indexOne: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],

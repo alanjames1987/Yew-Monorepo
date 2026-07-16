@@ -15,10 +15,13 @@ import { UserIntegrationService } from '../v1/user-integration/user-integration.
 import { UserIntegrationContentEntity } from '../v1/user-integration-content/entities/user-integration-content.entity';
 import { UserIntegrationContentService } from '../v1/user-integration-content/user-integration-content.service';
 
+import { ElasticsearchPingCommand } from '../common/elasticsearch/commands/elasticsearch-ping';
+
 // Observability modules required by services
 import { ContextModule } from '../common/context/context.module';
 import { LoggerModule } from '../common/logger/logger.module';
 import { TracingModule } from '../common/tracing/tracing.module';
+import { ElasticsearchModule } from '../common/elasticsearch/elasticsearch.module';
 
 // Integration loader required by UserIntegrationService
 import { IntegrationLoaderModule } from '../common/integration-loader/integration-loader.module';
@@ -60,6 +63,10 @@ import {
     LoggerModule,
     TracingModule,
 
+    // Elasticsearch client (Global module, but explicit for clarity in the
+    // narrower CLI context - provides ELASTICSEARCH_CLIENT)
+    ElasticsearchModule,
+
     // Import integration loader for UserIntegrationService
     IntegrationLoaderModule,
 
@@ -84,6 +91,7 @@ import {
     UserCreateCommand,
     UserUpdatePasswordCommand,
     UserIntegrationCreateCommand,
+    ElasticsearchPingCommand,
   ],
 })
 export class CliModule {}

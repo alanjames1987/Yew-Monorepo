@@ -8,6 +8,12 @@
   import { Button } from '$lib/components/ui/button';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+  } from '$lib/components/ui/select';
+  import {
     PaginationContent,
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
@@ -57,6 +63,16 @@
   // Constants
   const RESULTS_PER_PAGE = 10;
 
+  // Search engine selector (in/nin API shape - see
+  // plans/elasticsearch-part-1.md; the dropdown itself only ever picks one,
+  // sent as a single-element inEngines array to the array-shaped API)
+  type SearchEngine = 'postgres' | 'elasticsearch';
+
+  const ENGINE_LABELS: Record<SearchEngine, string> = {
+    postgres: 'Postgres',
+    elasticsearch: 'Elasticsearch',
+  };
+
   // Integration icon and name mapping
   const INTEGRATION_INFO: Record<string, { icon: string; name: string }> = {
     gmail: { icon: '📧', name: 'Gmail' },
@@ -70,6 +86,7 @@
   // State
   let searchQuery = $state('');
   let searchInput = $state('');
+  let searchEngine = $state<SearchEngine>('postgres');
   let searchResults = $state<SearchResult[]>([]);
   let isLoading = $state(false);
   let hasSearched = $state(false);
@@ -151,6 +168,19 @@
     performSearch();
   }
 
+  /**
+   * handleEngineChange - Switches which search engine answers the query.
+   * Re-runs the current search immediately if one is already active.
+   */
+  function handleEngineChange(engine: SearchEngine) {
+    searchEngine = engine;
+
+    if (hasSearched) {
+      currentPage = 1;
+      performSearch();
+    }
+  }
+
   // core logic
 
   /**
@@ -161,6 +191,7 @@
     // Update URL with current query and page
     const url = new URL(window.location.href);
     url.searchParams.set('q', searchQuery);
+    url.searchParams.set('inEngines', searchEngine);
 
     if (currentPage > 1) {
       url.searchParams.set('page', currentPage.toString());
@@ -182,6 +213,7 @@
       apiUrl.searchParams.set('q', searchQuery);
       apiUrl.searchParams.set('skip', skip.toString());
       apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
+      apiUrl.searchParams.append('inEngines', searchEngine);
 
       // Call the API
       const response = await authenticatedFetch(apiUrl.toString(), {
@@ -225,6 +257,11 @@
     const urlParams = new URLSearchParams(window.location.search);
     const query = urlParams.get('q') || '';
     const page = urlParams.get('page');
+    const engine = urlParams.get('inEngines');
+
+    if (engine === 'postgres' || engine === 'elasticsearch') {
+      searchEngine = engine;
+    }
 
     // Set query from URL
     if (query) {
@@ -271,13 +308,30 @@
             <Search />
           </Button>
         </div>
+
+        <!-- Search Engine Selector -->
+        <div class="mt-2 flex justify-center">
+          <Select
+            type="single"
+            value={searchEngine}
+            onValueChange={(v) => handleEngineChange(v as SearchEngine)}
+          >
+            <SelectTrigger class="w-48" aria-label="Search engine">
+              {ENGINE_LABELS[searchEngine]}
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="postgres" label="Postgres" />
+              <SelectItem value="elasticsearch" label="Elasticsearch" />
+            </SelectContent>
+          </Select>
+        </div>
       </div>
     </div>
   {:else}
     <!-- Results State: Top Search + Results -->
     <div class="text-foreground mx-auto max-w-4xl p-6">
       <!-- Search Bar at Top -->
-      <div class="mb-8 flex gap-0">
+      <div class="mb-2 flex gap-0">
         <Input
           type="search"
           bind:value={searchInput}
@@ -293,6 +347,23 @@
         >
           <Search />
         </Button>
+      </div>
+
+      <!-- Search Engine Selector -->
+      <div class="mb-8">
+        <Select
+          type="single"
+          value={searchEngine}
+          onValueChange={(v) => handleEngineChange(v as SearchEngine)}
+        >
+          <SelectTrigger class="w-48" aria-label="Search engine">
+            {ENGINE_LABELS[searchEngine]}
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="postgres" label="Postgres" />
+            <SelectItem value="elasticsearch" label="Elasticsearch" />
+          </SelectContent>
+        </Select>
       </div>
 
       <!-- Loading State: Skeleton Loaders -->

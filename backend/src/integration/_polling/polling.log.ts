@@ -52,6 +52,8 @@ export const pollingLogs = createLogs('pollingLogs', {
   outputSavingComplete: 'Outputs saved successfully to database',
   contentShapeFallbackApplied:
     'Output for user-integration $INTEGRATION_ID (externalId $EXTERNAL_ID) was missing required content field(s) [$FIELDS] - applied fallback values',
+  elasticsearchIndexingFailed:
+    'Failed to index content $CONTENT_ID into Elasticsearch for user-integration $INTEGRATION_ID (Postgres write already succeeded): $ERROR',
   syncCompleteMarking:
     'Marking sync complete for user-integration $INTEGRATION_ID',
   syncCompleteMarked:

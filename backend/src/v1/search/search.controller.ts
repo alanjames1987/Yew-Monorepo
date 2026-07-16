@@ -39,6 +39,8 @@ export class SearchController {
         createdAtTo: query.createdAtTo,
         inUserIntegrationIds: query.inUserIntegrationIds,
         ninUserIntegrationIds: query.ninUserIntegrationIds,
+        inEngines: query.inEngines,
+        ninEngines: query.ninEngines,
         skip: query.skip,
         limit: query.limit,
       },
@@ -50,6 +52,8 @@ export class SearchController {
       createdAtTo: query.createdAtTo,
       inUserIntegrationIds: query.inUserIntegrationIds,
       ninUserIntegrationIds: query.ninUserIntegrationIds,
+      inEngines: query.inEngines,
+      ninEngines: query.ninEngines,
       skip: query.skip,
       limit: query.limit,
     });

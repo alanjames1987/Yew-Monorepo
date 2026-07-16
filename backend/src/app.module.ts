@@ -21,6 +21,7 @@ import { LoggerModule } from './common/logger/logger.module';
 import { TracingModule } from './common/tracing/tracing.module';
 import { MetricsModule } from './common/metrics/metrics.module';
 import { RedisModule } from './common/redis/redis.module';
+import { ElasticsearchModule } from './common/elasticsearch/elasticsearch.module';
 import { HealthModule } from './common/health/health.module';
 
 // resource modules
@@ -88,6 +89,7 @@ import {
     TracingModule,
     MetricsModule,
     RedisModule,
+    ElasticsearchModule,
     HealthModule,
 
     AuthorizationModule,

@@ -1,0 +1,83 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Client } from '@elastic/elasticsearch';
+
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
+import { UserIntegrationContent } from './user-integration-content.service';
+import { elasticsearchContentLogs } from './elasticsearch-content.log';
+
+// Shared with SearchService's searchElasticsearch strategy - one index for
+// V1, dynamic-mapped, no analyzers/boosting (see
+// plans/elasticsearch-part-1.md).
+export const USER_INTEGRATION_CONTENT_INDEX = 'user_integration_content';
+
+@Injectable()
+export class ElasticsearchContentService {
+  constructor(
+    @Inject('ELASTICSEARCH_CLIENT') private readonly client: Client,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
+  ) {}
+
+  /**
+   * Index a single content row into Elasticsearch, mirroring what was just
+   * saved to Postgres. The document id is the Postgres row's own uuid, so
+   * a re-index (e.g. content changed on a later sync) overwrites the same
+   * document instead of creating a duplicate - the same idempotency
+   * principle already enforced on the Postgres side by the
+   * (userIntegrationId, externalId) unique index.
+   */
+  async indexOne(content: UserIntegrationContent): Promise<void> {
+    const context = {
+      module: 'ElasticsearchContentService',
+      method: 'indexOne',
+      ...this.contextService.getLoggingContext(),
+      contentId: content.id,
+      userIntegrationId: content.userIntegrationId,
+    };
+
+    this.logger.logWithContext(
+      elasticsearchContentLogs.indexOneStarting.replace({
+        id: content.id,
+        integrationId: content.userIntegrationId,
+      }),
+      context,
+    );
+
+    try {
+      await this.client.index({
+        index: USER_INTEGRATION_CONTENT_INDEX,
+        id: content.id,
+        document: {
+          userId: content.userId,
+          userIntegrationId: content.userIntegrationId,
+          integrationDomain: content.integrationDomain,
+          content: content.content,
+          contentSize: content.contentSize,
+          externalId: content.externalId,
+          externalTimestamp: content.externalTimestamp,
+          searchableText: content.searchableText,
+          createdAt: content.createdAt,
+          updatedAt: content.updatedAt,
+        },
+      });
+
+      this.logger.logWithContext(
+        elasticsearchContentLogs.indexOneComplete.replace({ id: content.id }),
+        context,
+      );
+    } catch (error) {
+      this.logger.errorWithContext(
+        elasticsearchContentLogs.indexOneFailed.replace({
+          id: content.id,
+          integrationId: content.userIntegrationId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+}

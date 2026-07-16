@@ -4,7 +4,11 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
-import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
+import {
+  UserIntegrationContentService,
+  UserIntegrationContent,
+} from '../../v1/user-integration-content/user-integration-content.service';
+import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
@@ -19,6 +23,7 @@ export class PollingService {
     private readonly contextService: ContextService,
     private readonly userIntegrationService: UserIntegrationService,
     private readonly contentService: UserIntegrationContentService,
+    private readonly elasticsearchContentService: ElasticsearchContentService,
   ) {}
 
   async saveOutput(
@@ -91,8 +96,9 @@ export class PollingService {
             );
           }
 
+          let saved: UserIntegrationContent;
           try {
-            await this.contentService.createOne({
+            saved = await this.contentService.createOne({
               userIntegrationId,
               userId,
               integrationDomain,
@@ -112,6 +118,26 @@ export class PollingService {
               continue;
             }
             throw createError;
+          }
+
+          // Mirror into Elasticsearch. An indexing failure must not fail
+          // the Postgres write that already succeeded, nor the rest of the
+          // batch - same "one bad item doesn't block others" principle as
+          // the duplicate-key handling above. Log and move on.
+          try {
+            await this.elasticsearchContentService.indexOne(saved);
+          } catch (indexError) {
+            this.logger.warnWithContext(
+              pollingLogs.elasticsearchIndexingFailed.replace({
+                integrationId: userIntegrationId,
+                contentId: saved.id,
+                error:
+                  indexError instanceof Error
+                    ? indexError.message
+                    : String(indexError),
+              }),
+              context,
+            );
           }
         }
       }

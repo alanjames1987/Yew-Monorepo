@@ -38,6 +38,9 @@ let REDIS_PASSWORD: string = '';
 let REDIS_DB: string = '';
 let REDIS_CONNECTION_URL: string = '';
 
+let ELASTICSEARCH_HOST: string = '';
+let ELASTICSEARCH_PORT: string = '';
+
 // ============================================================================
 // Session Configuration
 // ============================================================================
@@ -100,6 +103,9 @@ try {
   REDIS_PASSWORD = secrets.REDIS_PASSWORD;
   REDIS_DB = secrets.REDIS_DB;
 
+  ELASTICSEARCH_HOST = secrets.ELASTICSEARCH_HOST;
+  ELASTICSEARCH_PORT = secrets.ELASTICSEARCH_PORT;
+
   SESSION_SECRET = secrets.SESSION_SECRET;
   SESSION_DOMAIN = secrets.SESSION_DOMAIN;
 
@@ -141,6 +147,9 @@ try {
   REDIS_PORT = process.env.REDIS_PORT;
   REDIS_PASSWORD = process.env.REDIS_PASSWORD;
   REDIS_DB = process.env.REDIS_DB;
+
+  ELASTICSEARCH_HOST = process.env.ELASTICSEARCH_HOST;
+  ELASTICSEARCH_PORT = process.env.ELASTICSEARCH_PORT;
 
   SESSION_SECRET = process.env.SESSION_SECRET;
   SESSION_DOMAIN = process.env.SESSION_DOMAIN;
@@ -185,6 +194,8 @@ export {
   REDIS_PASSWORD,
   REDIS_DB,
   REDIS_CONNECTION_URL,
+  ELASTICSEARCH_HOST,
+  ELASTICSEARCH_PORT,
   SESSION_SECRET,
   SESSION_DOMAIN,
   CORS_ORIGINS,
