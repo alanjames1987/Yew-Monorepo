@@ -207,13 +207,78 @@ export class SearchService {
     );
 
     try {
-      const engines = this.resolveEngines(values.inEngines, values.ninEngines);
+      // Resolve which engines to search - neither inEngines nor ninEngines
+      // given -> defaults to Postgres only, preserving pre-multi-engine
+      // behavior exactly.
+      let engines: SearchEngine[];
+      if (values.inEngines && values.inEngines.length > 0) {
+        engines = values.inEngines;
+      } else if (values.ninEngines && values.ninEngines.length > 0) {
+        engines = ALL_SEARCH_ENGINES.filter(
+          (engine) => !values.ninEngines!.includes(engine),
+        );
+      } else {
+        engines = [SearchEngine.POSTGRES];
+      }
 
       const engineResults = await Promise.all(
-        engines.map((engine) => this.dispatchEngine(engine, userId, values)),
+        engines.map((engine) => {
+          switch (engine) {
+            case SearchEngine.POSTGRES:
+              return this.searchPostgres(userId, values);
+            case SearchEngine.ELASTICSEARCH:
+              return this.searchElasticsearch(userId, values);
+            default:
+              throw new Error(`Unsupported search engine: ${engine}`);
+          }
+        }),
       );
 
-      const { total, results } = this.mergeEngineResults(engineResults, values);
+      // Merge more than one engine's results together - only matters when
+      // the caller actually requested multiple engines; the common case
+      // (a single engine resolved) just uses that engine's result as-is.
+      // Dedupes by id (favoring the earliest engine in resolution order),
+      // since the same Postgres row id is also used as the Elasticsearch
+      // document id (see ElasticsearchContentService.indexOne). Sorts by
+      // externalTimestamp desc rather than relevance score, since
+      // Postgres's ts_rank and Elasticsearch's BM25 _score aren't on a
+      // comparable scale. `total` is the sum of each engine's own total -
+      // an approximation, not a deduped count (see
+      // plans/elasticsearch-part-1.md Open Questions).
+      let total: number;
+      let results: UserIntegrationContent[];
+
+      if (engineResults.length === 1) {
+        total = engineResults[0].total;
+        results = engineResults[0].results;
+      } else {
+        const seen = new Map<string, UserIntegrationContent>();
+        total = 0;
+
+        for (const engineResult of engineResults) {
+          total += engineResult.total;
+          for (const result of engineResult.results) {
+            if (!seen.has(result.id)) {
+              seen.set(result.id, result);
+            }
+          }
+        }
+
+        const merged = Array.from(seen.values()).sort((a, b) => {
+          const aTime = a.externalTimestamp
+            ? new Date(a.externalTimestamp).getTime()
+            : 0;
+          const bTime = b.externalTimestamp
+            ? new Date(b.externalTimestamp).getTime()
+            : 0;
+          return bTime - aTime;
+        });
+
+        const skip = values.skip ?? 0;
+        const limit = values.limit ?? 10;
+
+        results = merged.slice(skip, skip + limit);
+      }
 
       this.logger.logWithContext(
         searchLogs.searchComplete.replace({ count: total }),
@@ -328,7 +393,20 @@ export class SearchService {
       }
 
       const entities = await queryBuilder.getMany();
-      const results = entities.map((entity) => this.toContent(entity));
+      const results: UserIntegrationContent[] = entities.map((entity) => ({
+        id: entity.id,
+        userId: entity.userId,
+        userIntegrationId: entity.userIntegrationId,
+        integrationDomain: entity.integrationDomain,
+        integrationVersion: entity.integrationVersion,
+        content: entity.content,
+        contentSize: entity.contentSize,
+        externalId: entity.externalId,
+        externalTimestamp: entity.externalTimestamp,
+        searchableText: entity.searchableText,
+        createdAt: entity.createdAt,
+        updatedAt: entity.updatedAt,
+      }));
 
       this.logger.logWithContext(
         searchLogs.postgresSearchComplete.replace({ count: total }),
@@ -454,6 +532,7 @@ export class SearchService {
             userId: source.userId,
             userIntegrationId: source.userIntegrationId,
             integrationDomain: source.integrationDomain,
+            integrationVersion: source.integrationVersion,
             content: source.content,
             contentSize: source.contentSize,
             externalId: source.externalId,

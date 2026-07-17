@@ -53,6 +53,7 @@ export class ElasticsearchContentService {
           userId: content.userId,
           userIntegrationId: content.userIntegrationId,
           integrationDomain: content.integrationDomain,
+          integrationVersion: content.integrationVersion,
           content: content.content,
           contentSize: content.contentSize,
           externalId: content.externalId,
