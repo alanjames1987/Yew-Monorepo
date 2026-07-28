@@ -3,14 +3,18 @@ import { Client } from '@elastic/elasticsearch';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
+import { ELASTICSEARCH_INDEX } from '../../common/config/secrets';
 
 import { UserIntegrationContent } from './user-integration-content.service';
 import { elasticsearchContentLogs } from './elasticsearch-content.log';
 
 // Shared with SearchService's searchElasticsearch strategy - one index for
 // V1, dynamic-mapped, no analyzers/boosting (see
-// plans/elasticsearch-part-1.md).
-export const USER_INTEGRATION_CONTENT_INDEX = 'user_integration_content';
+// plans/elasticsearch-part-1.md). Overridable via ELASTICSEARCH_INDEX so
+// deployments sharing one Elasticsearch cluster across environments don't
+// collide in the same index.
+export const USER_INTEGRATION_CONTENT_INDEX =
+  ELASTICSEARCH_INDEX || 'user_integration_content';
 
 @Injectable()
 export class ElasticsearchContentService {

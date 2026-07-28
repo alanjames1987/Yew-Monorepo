@@ -1,7 +1,12 @@
 import { Module, Global, Injectable } from '@nestjs/common';
 import { Client } from '@elastic/elasticsearch';
 
-import { ELASTICSEARCH_HOST, ELASTICSEARCH_PORT } from '../config/secrets';
+import {
+  ELASTICSEARCH_HOST,
+  ELASTICSEARCH_PORT,
+  ELASTICSEARCH_USERNAME,
+  ELASTICSEARCH_PASSWORD,
+} from '../config/secrets';
 
 @Injectable()
 class ElasticsearchService {
@@ -13,6 +18,14 @@ class ElasticsearchService {
 
     this.client = new Client({
       node: `http://${host}:${port}`,
+      ...(ELASTICSEARCH_USERNAME && ELASTICSEARCH_PASSWORD
+        ? {
+            auth: {
+              username: ELASTICSEARCH_USERNAME,
+              password: ELASTICSEARCH_PASSWORD,
+            },
+          }
+        : {}),
     });
   }
 
