@@ -5,6 +5,7 @@
   import UrlField from './UrlField.svelte';
   import PasswordField from './PasswordField.svelte';
   import LinkField from './LinkField.svelte';
+  import BooleanField from './BooleanField.svelte';
 
   interface Props {
     controlFlow: any[];
@@ -20,6 +21,10 @@
     for (const field of controlFlow) {
       // Skip display-only fields like 'link'
       if (field.type === 'link') continue;
+      if (field.type === 'boolean') {
+        data[field.name] = field.default ?? false;
+        continue;
+      }
       data[field.name] = '';
     }
     return data;
@@ -38,6 +43,9 @@
   }
 
   function validateField(field: any, value: any): string | null {
+    // Boolean fields are never "missing" - false is a valid, deliberate value.
+    if (field.type === 'boolean') return null;
+
     // Required validation
     if (field.required && !value) {
       return field.errorMessage || `${field.label} is required`;
@@ -122,6 +130,12 @@
         />
       {:else if field.type === 'link'}
         <LinkField {field} />
+      {:else if field.type === 'boolean'}
+        <BooleanField
+          {field}
+          bind:value={formData[field.name]}
+          error={errors[field.name]}
+        />
       {:else}
         <!-- Unsupported field type -->
         <div class="bg-muted border-border rounded border p-4">

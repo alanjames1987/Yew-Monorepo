@@ -201,9 +201,14 @@ export class FtpIntegration extends BaseIntegration {
 
     this.ftpClient = new Client();
     this.baseLocation = credentials.baseLocation;
-    // Convert string back to boolean (credentials store as strings due to BaseAuthCredentials constraint)
-    this.recursive = credentials.recursive === 'true';
-    this.secure = credentials.secure === 'true';
+    // Convert string back to boolean (credentials store as strings due to BaseAuthCredentials constraint).
+    // Saved integrations from before this field existed have no `recursive` key at all - manifest
+    // default is true, so undefined must mean true here, not false.
+    this.recursive =
+      credentials.recursive === undefined
+        ? true
+        : String(credentials.recursive) === 'true';
+    this.secure = String(credentials.secure) === 'true';
     this.allowedExtensions = this.parseFileTypes(
       credentials.fileTypes || undefined,
     );

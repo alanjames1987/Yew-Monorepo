@@ -50,6 +50,14 @@
       "helpText": "Comma-separated file extensions to download (e.g., .md,.txt). Leave empty to download all UTF-8 readable files. Periods are optional and will be stripped."
     },
     {
+      "name": "recursive",
+      "label": "Scan subdirectories",
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "helpText": "When enabled, scans every subdirectory under the base directory, not just its top level."
+    },
+    {
       "name": "refreshMode",
       "label": "Refresh Mode",
       "type": "text",
