@@ -18,6 +18,7 @@ import { UserEntity } from '../../user/entities/user.entity';
 @Index(['integrationDomain'])
 @Index(['externalId'])
 @Index(['externalTimestamp'])
+@Index(['integrationDomain', 'integrationVersion'])
 // Prevents duplicate rows for the same (user_integration_id, external_id)
 // pair - closes a check-then-insert race in PollingService.saveOutput().
 // Partial: scoped to active (non-deleted) rows with a real external_id.
@@ -43,6 +44,14 @@ export class UserIntegrationContentEntity {
   // Integration source (e.g., "gmail", "ftp", "slack")
   @Column({ type: 'varchar', length: 255 })
   public integrationDomain: string;
+
+  // Version of the integration (IntegrationManifest.version) that produced
+  // this content row. Lets a later migration target only rows produced by a
+  // specific integration version, if that integration's output shape
+  // changes. Nullable: rows written before this column existed have no
+  // value and stay that way (not backfilled).
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  public integrationVersion: string | null;
 
   // The actual content data - flexible structure per integration type
   // Each integration defines its own content structure

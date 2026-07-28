@@ -37,6 +37,14 @@ export class UserIntegrationContentResult {
   public integrationDomain: string;
 
   @ApiProperty({
+    type: String,
+    example: '1.0.0',
+    description: 'Version of the integration that produced this content',
+    nullable: true,
+  })
+  public integrationVersion: string | null;
+
+  @ApiProperty({
     type: Object,
     example: {
       title: 'Test Email',

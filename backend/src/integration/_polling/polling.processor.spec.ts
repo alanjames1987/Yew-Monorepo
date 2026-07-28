@@ -45,6 +45,9 @@ describe('PollingProcessor', () => {
           provide: IntegrationLoaderService,
           useValue: {
             getInstance: jest.fn(),
+            get: jest.fn().mockReturnValue({
+              manifest: { version: '1.0.0' },
+            }),
           },
         },
         {

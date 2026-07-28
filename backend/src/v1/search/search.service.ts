@@ -53,6 +53,7 @@ export class SearchService {
       userId: entity.userId,
       userIntegrationId: entity.userIntegrationId,
       integrationDomain: entity.integrationDomain,
+      integrationVersion: entity.integrationVersion,
       content: entity.content,
       contentSize: entity.contentSize,
       externalId: entity.externalId,

@@ -25,6 +25,7 @@ export class PollingService {
     userIntegrationId: string,
     userId: string,
     integrationDomain: string,
+    integrationVersion: string,
     outputs: BaseTaskOutput[],
   ): Promise<void> {
     const context = {
@@ -33,6 +34,7 @@ export class PollingService {
       ...this.contextService.getLoggingContext(),
       userIntegrationId,
       integrationDomain,
+      integrationVersion,
     };
 
     this.logger.logWithContext(
@@ -94,6 +96,7 @@ export class PollingService {
               userIntegrationId,
               userId,
               integrationDomain,
+              integrationVersion,
               content,
               externalId: externalId || null,
               externalTimestamp: (output as any).timestamp || null,

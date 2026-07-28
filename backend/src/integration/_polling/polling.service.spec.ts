@@ -57,7 +57,7 @@ describe('PollingService', () => {
   });
 
   it('persists non-200 outputs when they have a stable id', async () => {
-    await service.saveOutput('ui-1', 'u-1', 'crawler', [
+    await service.saveOutput('ui-1', 'u-1', 'crawler', '1.0.0', [
       {
         code: 500,
         id: 'https://example.com/error',
@@ -72,6 +72,7 @@ describe('PollingService', () => {
         userIntegrationId: 'ui-1',
         userId: 'u-1',
         integrationDomain: 'crawler',
+        integrationVersion: '1.0.0',
         externalId: 'https://example.com/error',
         searchableText: 'error page',
       }),
@@ -79,7 +80,7 @@ describe('PollingService', () => {
   });
 
   it('skips outputs without id', async () => {
-    await service.saveOutput('ui-1', 'u-1', 'crawler', [
+    await service.saveOutput('ui-1', 'u-1', 'crawler', '1.0.0', [
       {
         code: 200,
         content: { ok: true },

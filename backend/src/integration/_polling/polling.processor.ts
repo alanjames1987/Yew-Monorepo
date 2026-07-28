@@ -119,6 +119,13 @@ export class PollingProcessor {
         throw new IntegrationNotFoundError(integrationDomain);
       }
 
+      // Version of the integration that will produce this task's output -
+      // stored on each content row so a future migration can target rows
+      // by (domain, version) if that integration's output shape changes.
+      const integrationVersion =
+        this.integrationLoaderService.get(integrationDomain)?.manifest
+          .version ?? 'unknown';
+
       // Initialize if needed
       await integration.initialize();
 
@@ -145,6 +152,7 @@ export class PollingProcessor {
           userIntegrationId,
           userId,
           integrationDomain,
+          integrationVersion,
           result.output,
         );
       }

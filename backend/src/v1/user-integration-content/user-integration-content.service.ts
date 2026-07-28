@@ -25,6 +25,7 @@ export interface UserIntegrationContent {
   userId: string;
   userIntegrationId: string;
   integrationDomain: string;
+  integrationVersion: string | null;
   content: Record<string, any>;
   contentSize: number | null;
   externalId: string | null;
@@ -62,6 +63,7 @@ export interface UserIntegrationContentCreateOneInput {
   userId: string;
   userIntegrationId: string;
   integrationDomain: string;
+  integrationVersion: string;
   content: Record<string, any>;
   externalId: string | null;
   externalTimestamp: Date | null;
@@ -99,6 +101,7 @@ export class UserIntegrationContentService {
       userId: entity.userId,
       userIntegrationId: entity.userIntegrationId,
       integrationDomain: entity.integrationDomain,
+      integrationVersion: entity.integrationVersion,
       content: entity.content,
       contentSize: entity.contentSize,
       externalId: entity.externalId,
@@ -330,6 +333,7 @@ export class UserIntegrationContentService {
         userId: values.userId,
         userIntegrationId: values.userIntegrationId,
         integrationDomain: values.integrationDomain,
+        integrationVersion: values.integrationVersion,
         content: values.content,
         contentSize,
         externalId: values.externalId,
