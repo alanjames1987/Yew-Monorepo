@@ -4,6 +4,7 @@ import { BullModule } from '@nestjs/bull';
 import { IntegrationLoaderModule } from '../../common/integration-loader/integration-loader.module';
 import { UserIntegrationModule } from '../../v1/user-integration/user-integration.module';
 import { UserIntegrationContentModule } from '../../v1/user-integration-content/user-integration-content.module';
+import { EmbeddingConfigModule } from '../../v1/embedding-config/embedding-config.module';
 import { CredentialModule } from '../../common/credential/credential.module';
 
 import { PollingScheduler } from './polling.scheduler';
@@ -51,6 +52,7 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     IntegrationLoaderModule,
     UserIntegrationModule,
     UserIntegrationContentModule,
+    EmbeddingConfigModule,
   ],
   providers: [
     PollingScheduler,

@@ -85,4 +85,22 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsArray()
   @IsEnum(SearchEngine, { each: true })
   public ninEngines?: SearchEngine[];
+
+  // Orthogonal to inEngines/ninEngines, deliberately not a SearchEngine
+  // value - embedding_config rows are dynamic and user-created, not a
+  // fixed enum. Any combination is allowed: omit for today's behavior
+  // unchanged, pass with engines excluded for pure vector search, or
+  // combine with engines for BM25 + one or more vector searches merged
+  // together. See plans/advanced-search-vector-embeddings.md "Search flow".
+  @ApiPropertyOptional({
+    description:
+      'Embedding config IDs to additionally run vector (kNN) search against - one search per id, merged with whatever inEngines/ninEngines resolves to',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public embeddingConfigIds?: string[];
 }

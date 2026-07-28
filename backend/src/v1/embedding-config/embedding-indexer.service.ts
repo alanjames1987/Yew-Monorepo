@@ -1,0 +1,179 @@
+import { Injectable } from '@nestjs/common';
+
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
+import {
+  UserIntegrationContentService,
+  UserIntegrationContent,
+} from '../user-integration-content/user-integration-content.service';
+
+import {
+  EmbeddingConfigService,
+  EmbeddingConfig,
+} from './embedding-config.service';
+import {
+  EmbeddingElasticsearchService,
+  EmbeddingChunkDocument,
+} from './embedding-elasticsearch.service';
+import { buildEmbeddings } from './providers/build-embeddings';
+import { chunkText } from './chunk';
+
+const DEFAULT_CHUNK_SIZE = 2000;
+const DEFAULT_CHUNK_OVERLAP = 200;
+
+@Injectable()
+export class EmbeddingIndexerService {
+  constructor(
+    private readonly embeddingConfigService: EmbeddingConfigService,
+    private readonly embeddingElasticsearchService: EmbeddingElasticsearchService,
+    private readonly userIntegrationContentService: UserIntegrationContentService,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
+  ) {}
+
+  /**
+   * Step 2-3 of the indexing flow: look up every embedding_config
+   * attached to this content's userIntegrationId, and for each, chunk +
+   * embed + write. Mirrors ElasticsearchContentService.indexOne's call
+   * site in PollingService.saveOutput - see
+   * plans/advanced-search-vector-embeddings.md "Indexing flow". One
+   * config failing (bad credentials, provider outage) must not block the
+   * others, same "one bad item doesn't block others" principle already
+   * used for the plain-text ES mirror.
+   */
+  async indexOne(content: UserIntegrationContent): Promise<void> {
+    const attachedConfigs = await this.embeddingConfigService.readManyAttached(
+      content.userIntegrationId,
+    );
+
+    for (const config of attachedConfigs) {
+      try {
+        await this.embedContentForConfig(content, config);
+      } catch (error) {
+        this.logger.warnWithContext(
+          `Failed to embed content ${content.id} against embedding config ${config.id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          {
+            module: 'EmbeddingIndexerService',
+            method: 'indexOne',
+            ...this.contextService.getLoggingContext(),
+            contentId: content.id,
+            embeddingConfigId: config.id,
+          },
+        );
+      }
+    }
+  }
+
+  /**
+   * Re-indexing (Problem 5) and new-config backfill both reuse this:
+   * recompute the full user_integration_content x
+   * currently-attached-embedding_config cross product and regenerate
+   * embeddings for all of it. Doesn't re-pull from the external source -
+   * only reprocesses content already stored locally.
+   */
+  async reindexIntegration(
+    userIntegrationId: string,
+  ): Promise<{ contentCount: number }> {
+    const attachedConfigs =
+      await this.embeddingConfigService.readManyAttached(userIntegrationId);
+
+    if (attachedConfigs.length === 0) {
+      return { contentCount: 0 };
+    }
+
+    const pageSize = 50;
+    let skip = 0;
+    let contentCount = 0;
+
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const { results, total } =
+        await this.userIntegrationContentService.readMany({
+          inUserIntegrationIds: [userIntegrationId],
+          skip,
+          limit: pageSize,
+        });
+
+      for (const content of results) {
+        for (const config of attachedConfigs) {
+          try {
+            await this.embedContentForConfig(content, config);
+          } catch (error) {
+            this.logger.warnWithContext(
+              `Failed to re-embed content ${content.id} against embedding config ${config.id}: ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+              {
+                module: 'EmbeddingIndexerService',
+                method: 'reindexIntegration',
+                ...this.contextService.getLoggingContext(),
+                userIntegrationId,
+                contentId: content.id,
+                embeddingConfigId: config.id,
+              },
+            );
+          }
+        }
+        contentCount++;
+      }
+
+      skip += pageSize;
+      if (skip >= total || results.length === 0) {
+        break;
+      }
+    }
+
+    return { contentCount };
+  }
+
+  private async embedContentForConfig(
+    content: UserIntegrationContent,
+    config: EmbeddingConfig,
+  ): Promise<void> {
+    const body = content.content?.body || content.searchableText || '';
+    if (!body) {
+      return;
+    }
+
+    const chunkSize = config.config?.chunkSize || DEFAULT_CHUNK_SIZE;
+    const chunkOverlap = config.config?.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP;
+    const chunks = chunkText(body, chunkSize, chunkOverlap);
+
+    if (chunks.length === 0) {
+      return;
+    }
+
+    const embeddings = await buildEmbeddings(
+      config.provider,
+      config.credentials || {},
+      config.config || {},
+    );
+
+    const vectors = await embeddings.embedDocuments(
+      chunks.map((chunk) => chunk.chunkText),
+    );
+
+    // LangChain's unified Embeddings interface (embedDocuments/embedQuery)
+    // doesn't surface token usage - that would require bypassing the
+    // abstraction per-provider. Deferred; tokenCount stays null until
+    // that's built (see plans/advanced-search-vector-embeddings.md
+    // "Metrics / cost tracking").
+    const documents: EmbeddingChunkDocument[] = chunks.map((chunk, index) => ({
+      contentId: content.id,
+      embeddingConfigId: config.id,
+      userId: content.userId,
+      userIntegrationId: content.userIntegrationId,
+      chunkIndex: chunk.chunkIndex,
+      chunkStart: chunk.chunkStart,
+      chunkEnd: chunk.chunkEnd,
+      chunkText: chunk.chunkText,
+      vector: vectors[index],
+      tokenCount: null,
+    }));
+
+    await this.embeddingElasticsearchService.indexChunks(config.id, documents);
+  }
+}

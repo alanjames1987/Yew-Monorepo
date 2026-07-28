@@ -5,6 +5,7 @@ import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
+import { EmbeddingIndexerService } from '../../v1/embedding-config/embedding-indexer.service';
 
 import { PollingService } from './polling.service';
 
@@ -50,6 +51,12 @@ describe('PollingService', () => {
         },
         {
           provide: ElasticsearchContentService,
+          useValue: {
+            indexOne: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: EmbeddingIndexerService,
           useValue: {
             indexOne: jest.fn().mockResolvedValue(undefined),
           },

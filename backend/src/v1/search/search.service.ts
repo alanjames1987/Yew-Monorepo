@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Brackets } from 'typeorm';
+import { Repository, Brackets, In } from 'typeorm';
 import { Client } from '@elastic/elasticsearch';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
@@ -10,6 +10,10 @@ import { UserIntegrationContentEntity } from '../user-integration-content/entiti
 import { UserIntegrationContent } from '../user-integration-content/user-integration-content.service';
 import { USER_INTEGRATION_CONTENT_INDEX } from '../user-integration-content/elasticsearch-content.service';
 
+import { EmbeddingConfigService } from '../embedding-config/embedding-config.service';
+import { EmbeddingElasticsearchService } from '../embedding-config/embedding-elasticsearch.service';
+import { buildEmbeddings } from '../embedding-config/providers/build-embeddings';
+
 import { searchLogs } from './search.log';
 
 // Engines
@@ -17,15 +21,26 @@ import { searchLogs } from './search.log';
 export enum SearchEngine {
   POSTGRES = 'postgres',
   ELASTICSEARCH = 'elasticsearch',
-  // VECTOR = 'vector' - reserved for the later vector-search part; not a
-  // valid value yet, listed here only so the shape doesn't change when
-  // that part lands - just adds a value + a searchVector() strategy.
+  // No VECTOR value here, deliberately - embedding_config rows are
+  // dynamic, user-created, with no fixed enumeration, so vector search
+  // doesn't fit as a SearchEngine value the way Postgres/Elasticsearch do
+  // (a small, fixed, code-defined set). It's a separate, orthogonal
+  // `embeddingConfigIds` field on the request instead - see
+  // plans/advanced-search-vector-embeddings.md "Search flow".
 }
 
 const ALL_SEARCH_ENGINES: SearchEngine[] = [
   SearchEngine.POSTGRES,
   SearchEngine.ELASTICSEARCH,
 ];
+
+// Reciprocal rank fusion constant - standard default. Chosen as a
+// pragmatic starting point for combining ranked lists whose raw scores
+// aren't comparable (ts_rank, BM25, cosine similarity from different
+// embedding spaces), not asserted as the ultimate right answer - see
+// plans/advanced-search-vector-embeddings.md "Merge strategy must
+// change, not just extend".
+const RRF_K = 60;
 
 // Inputs
 
@@ -37,6 +52,14 @@ export interface SearchReadManyInput {
   ninUserIntegrationIds?: string[];
   inEngines?: SearchEngine[];
   ninEngines?: SearchEngine[];
+  // Orthogonal to inEngines/ninEngines - one kNN search per id, each
+  // against its own embedding_chunks_{id} index (one index per config,
+  // forced by dense_vector's fixed-dims-per-field constraint), fanned
+  // into the same merge as the text engines. Any combination is valid:
+  // omitted -> today's behavior unchanged; given with engines
+  // excluded -> pure vector search; given alongside engines -> BM25 +
+  // one or more vector searches merged together.
+  embeddingConfigIds?: string[];
   skip?: number;
   limit?: number;
 }
@@ -62,6 +85,8 @@ export class SearchService {
     private readonly contentRepository: Repository<UserIntegrationContentEntity>,
     @Inject('ELASTICSEARCH_CLIENT')
     private readonly elasticsearchClient: Client,
+    private readonly embeddingConfigService: EmbeddingConfigService,
+    private readonly embeddingElasticsearchService: EmbeddingElasticsearchService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -128,55 +153,54 @@ export class SearchService {
   }
 
   /**
-   * Merge more than one engine's results together. Only matters when the
-   * caller actually requested multiple engines - the common case (one
-   * engine resolved) skips all of this and returns that engine's result
-   * untouched.
+   * Merge results from any number of ranked lists - text engines
+   * (Postgres/Elasticsearch, already full UserIntegrationContent[], in
+   * relevance order) and vector searches (deduped-by-contentId id lists,
+   * also in relevance order) - via reciprocal rank fusion rather than
+   * comparing raw scores directly. Necessary, not optional, once vector
+   * search is in the mix: ts_rank, BM25, and cosine similarity from
+   * different embedding spaces aren't on a comparable scale, so sorting
+   * by anything score-like across sources would be meaningless. RRF
+   * combines purely by *position* within each list, which works
+   * uniformly whether there are 2 lists or 100 - see
+   * plans/advanced-search-vector-embeddings.md "Merge strategy must
+   * change, not just extend". Adopted as a pragmatic starting point, not
+   * asserted as the ultimate right answer.
    *
-   * Dedupes by id (favoring the earliest engine in resolution order),
-   * since the same Postgres row id is also used as the Elasticsearch
-   * document id (see ElasticsearchContentService.indexOne). Sorts by
-   * externalTimestamp desc rather than relevance score, since Postgres's
-   * ts_rank and Elasticsearch's BM25 _score aren't on a comparable scale.
-   * `total` is the sum of each engine's own total - an approximation, not
-   * a deduped count (see plans/elasticsearch-part-1.md Open Questions).
+   * `total` is the size of the deduped union of ids across all lists -
+   * an improvement over the old "sum of each list's own total" (which
+   * doesn't even make sense once k-nearest vector results, which have no
+   * natural "total matches" concept, are one of the lists).
    */
-  private mergeEngineResults(
-    engineResults: EngineSearchResult[],
+  private mergeRankedLists(
+    rankedLists: string[][],
+    contentById: Map<string, UserIntegrationContent>,
     values: SearchReadManyInput,
   ): EngineSearchResult {
-    if (engineResults.length === 1) {
-      return engineResults[0];
+    const rrfScores = new Map<string, number>();
+
+    for (const list of rankedLists) {
+      list.forEach((id, index) => {
+        const rank = index + 1;
+        rrfScores.set(id, (rrfScores.get(id) ?? 0) + 1 / (RRF_K + rank));
+      });
     }
 
-    const seen = new Map<string, UserIntegrationContent>();
-    let total = 0;
-
-    for (const engineResult of engineResults) {
-      total += engineResult.total;
-      for (const result of engineResult.results) {
-        if (!seen.has(result.id)) {
-          seen.set(result.id, result);
-        }
-      }
-    }
-
-    const merged = Array.from(seen.values()).sort((a, b) => {
-      const aTime = a.externalTimestamp
-        ? new Date(a.externalTimestamp).getTime()
-        : 0;
-      const bTime = b.externalTimestamp
-        ? new Date(b.externalTimestamp).getTime()
-        : 0;
-      return bTime - aTime;
-    });
+    const sortedIds = Array.from(rrfScores.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => id);
 
     const skip = values.skip ?? 0;
     const limit = values.limit ?? 10;
 
+    const results = sortedIds
+      .slice(skip, skip + limit)
+      .map((id) => contentById.get(id))
+      .filter((content): content is UserIntegrationContent => Boolean(content));
+
     return {
-      total,
-      results: merged.slice(skip, skip + limit),
+      total: sortedIds.length,
+      results,
     };
   }
 
@@ -209,75 +233,68 @@ export class SearchService {
     try {
       // Resolve which engines to search - neither inEngines nor ninEngines
       // given -> defaults to Postgres only, preserving pre-multi-engine
-      // behavior exactly.
-      let engines: SearchEngine[];
-      if (values.inEngines && values.inEngines.length > 0) {
-        engines = values.inEngines;
-      } else if (values.ninEngines && values.ninEngines.length > 0) {
-        engines = ALL_SEARCH_ENGINES.filter(
-          (engine) => !values.ninEngines!.includes(engine),
-        );
-      } else {
-        engines = [SearchEngine.POSTGRES];
-      }
+      // behavior exactly. embeddingConfigIds is orthogonal to this
+      // resolution entirely - it can be empty, or combined with any
+      // engine resolution, in any combination.
+      const engines = this.resolveEngines(values.inEngines, values.ninEngines);
+      const embeddingConfigIds = values.embeddingConfigIds ?? [];
 
-      const engineResults = await Promise.all(
-        engines.map((engine) => {
-          switch (engine) {
-            case SearchEngine.POSTGRES:
-              return this.searchPostgres(userId, values);
-            case SearchEngine.ELASTICSEARCH:
-              return this.searchElasticsearch(userId, values);
-            default:
-              throw new Error(`Unsupported search engine: ${engine}`);
-          }
-        }),
-      );
+      const [engineResults, vectorResults] = await Promise.all([
+        Promise.all(
+          engines.map((engine) => this.dispatchEngine(engine, userId, values)),
+        ),
+        Promise.all(
+          embeddingConfigIds.map((embeddingConfigId) =>
+            this.searchVectorConfig(userId, embeddingConfigId, values),
+          ),
+        ),
+      ]);
 
-      // Merge more than one engine's results together - only matters when
-      // the caller actually requested multiple engines; the common case
-      // (a single engine resolved) just uses that engine's result as-is.
-      // Dedupes by id (favoring the earliest engine in resolution order),
-      // since the same Postgres row id is also used as the Elasticsearch
-      // document id (see ElasticsearchContentService.indexOne). Sorts by
-      // externalTimestamp desc rather than relevance score, since
-      // Postgres's ts_rank and Elasticsearch's BM25 _score aren't on a
-      // comparable scale. `total` is the sum of each engine's own total -
-      // an approximation, not a deduped count (see
-      // plans/elasticsearch-part-1.md Open Questions).
+      // Fast path: exactly one text engine and no vector searches -
+      // preserves pre-multi-source behavior exactly, same as before
+      // vector search existed.
       let total: number;
       let results: UserIntegrationContent[];
 
-      if (engineResults.length === 1) {
+      if (engineResults.length === 1 && vectorResults.length === 0) {
         total = engineResults[0].total;
         results = engineResults[0].results;
       } else {
-        const seen = new Map<string, UserIntegrationContent>();
-        total = 0;
+        const contentById = new Map<string, UserIntegrationContent>();
+        const rankedLists: string[][] = [];
 
         for (const engineResult of engineResults) {
-          total += engineResult.total;
+          rankedLists.push(engineResult.results.map((result) => result.id));
           for (const result of engineResult.results) {
-            if (!seen.has(result.id)) {
-              seen.set(result.id, result);
+            contentById.set(result.id, result);
+          }
+        }
+
+        const missingIds = new Set<string>();
+        for (const vectorResult of vectorResults) {
+          rankedLists.push(vectorResult.contentIds);
+          for (const contentId of vectorResult.contentIds) {
+            if (!contentById.has(contentId)) {
+              missingIds.add(contentId);
             }
           }
         }
 
-        const merged = Array.from(seen.values()).sort((a, b) => {
-          const aTime = a.externalTimestamp
-            ? new Date(a.externalTimestamp).getTime()
-            : 0;
-          const bTime = b.externalTimestamp
-            ? new Date(b.externalTimestamp).getTime()
-            : 0;
-          return bTime - aTime;
-        });
+        // Vector hits only carry contentId/chunkText/score, not the full
+        // content record - hydrate whatever wasn't already fetched by a
+        // text engine in one batch query.
+        if (missingIds.size > 0) {
+          const missingEntities = await this.contentRepository.find({
+            where: { id: In(Array.from(missingIds)), userId },
+          });
+          for (const entity of missingEntities) {
+            contentById.set(entity.id, this.toContent(entity));
+          }
+        }
 
-        const skip = values.skip ?? 0;
-        const limit = values.limit ?? 10;
-
-        results = merged.slice(skip, skip + limit);
+        const merged = this.mergeRankedLists(rankedLists, contentById, values);
+        total = merged.total;
+        results = merged.results;
       }
 
       this.logger.logWithContext(
@@ -560,6 +577,85 @@ export class SearchService {
         searchLogs.elasticsearchSearchFailed.replace({
           error: error instanceof Error ? error.message : String(error),
         }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Vector search strategy - one call per requested embeddingConfigId,
+   * each against its own embedding_chunks_{id} Elasticsearch index (one
+   * index per config, forced by dense_vector's fixed-dims-per-field
+   * constraint - see plans/advanced-search-vector-embeddings.md). Loads
+   * the config (ownership-checked - see
+   * EmbeddingConfigService.readOneWithCredentialsForUser) to embed the
+   * query text with that config's own provider/model, since a query
+   * vector only means something relative to the space it was embedded
+   * into.
+   *
+   * Returns a ranked, deduped-by-contentId list of ids rather than full
+   * content - a single document can match on more than one chunk, and
+   * the hit itself only carries chunk-level fields, not the full
+   * UserIntegrationContent record (hydrated later in search()).
+   */
+  private async searchVectorConfig(
+    userId: string,
+    embeddingConfigId: string,
+    values: SearchReadManyInput,
+  ): Promise<{ embeddingConfigId: string; contentIds: string[] }> {
+    const context = {
+      module: 'SearchService',
+      method: 'searchVectorConfig',
+      ...this.contextService.getLoggingContext(),
+      userId,
+      embeddingConfigId,
+      query: values.q,
+    };
+
+    try {
+      const config =
+        await this.embeddingConfigService.readOneWithCredentialsForUser(
+          userId,
+          embeddingConfigId,
+        );
+
+      const embeddings = await buildEmbeddings(
+        config.provider,
+        config.credentials || {},
+        config.config || {},
+      );
+      const queryVector = await embeddings.embedQuery(values.q);
+
+      const skip = values.skip ?? 0;
+      const limit = values.limit ?? 10;
+
+      const hits = await this.embeddingElasticsearchService.searchVector(
+        embeddingConfigId,
+        queryVector,
+        userId,
+        {
+          k: skip + limit,
+          inUserIntegrationIds: values.inUserIntegrationIds,
+        },
+      );
+
+      const seen = new Set<string>();
+      const contentIds: string[] = [];
+      for (const hit of hits) {
+        if (!seen.has(hit.contentId)) {
+          seen.add(hit.contentId);
+          contentIds.push(hit.contentId);
+        }
+      }
+
+      return { embeddingConfigId, contentIds };
+    } catch (error) {
+      this.logger.errorWithContext(
+        `Vector search failed for embedding config ${embeddingConfigId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
         error instanceof Error ? error.stack || '' : String(error),
         context,
       );

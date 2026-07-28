@@ -13,6 +13,8 @@ import { SearchQueryEntity } from '../v1/search/entities/search-query.entity';
 import { UserSessionEntity } from '../v1/user-session/entities/user-session.entity';
 import { UserIntegrationEntity } from '../v1/user-integration/entities/user-integration.entity';
 import { UserIntegrationContentEntity } from '../v1/user-integration-content/entities/user-integration-content.entity';
+import { EmbeddingConfigEntity } from '../v1/embedding-config/entities/embedding-config.entity';
+import { UserIntegrationEmbeddingConfigEntity } from '../v1/embedding-config/entities/user-integration-embedding-config.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file
@@ -55,6 +57,8 @@ export default new DataSource({
     UserSessionEntity,
     UserIntegrationEntity,
     UserIntegrationContentEntity,
+    EmbeddingConfigEntity,
+    UserIntegrationEmbeddingConfigEntity,
   ],
 
   // Migration files location

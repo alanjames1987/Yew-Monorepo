@@ -9,6 +9,7 @@ import {
   UserIntegrationContent,
 } from '../../v1/user-integration-content/user-integration-content.service';
 import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
+import { EmbeddingIndexerService } from '../../v1/embedding-config/embedding-indexer.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
@@ -24,6 +25,7 @@ export class PollingService {
     private readonly userIntegrationService: UserIntegrationService,
     private readonly contentService: UserIntegrationContentService,
     private readonly elasticsearchContentService: ElasticsearchContentService,
+    private readonly embeddingIndexerService: EmbeddingIndexerService,
   ) {}
 
   async saveOutput(
@@ -136,6 +138,24 @@ export class PollingService {
                     ? indexError.message
                     : String(indexError),
               }),
+              context,
+            );
+          }
+
+          // Generate embeddings for every embedding_config attached to
+          // this integration - see EmbeddingIndexerService.indexOne. Same
+          // "one bad item doesn't block others" principle: an embedding
+          // failure (or no configs attached at all, the common case)
+          // must not fail the Postgres write or the rest of the batch.
+          try {
+            await this.embeddingIndexerService.indexOne(saved);
+          } catch (embeddingError) {
+            this.logger.warnWithContext(
+              `Failed to generate embeddings for content ${saved.id} on user-integration ${userIntegrationId}: ${
+                embeddingError instanceof Error
+                  ? embeddingError.message
+                  : String(embeddingError)
+              }`,
               context,
             );
           }

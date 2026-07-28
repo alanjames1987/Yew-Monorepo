@@ -18,7 +18,7 @@ import { config } from "../config";
         What is Yew Search?
       </h2>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Yew Search is a privacy-focused personal search engine that aggregates data from your external services (Gmail, Slack, Google Drive, etc.) and makes it all searchable in one place. Think of it as "Google search for your personal data" - but you own the data and control who can access it.
+        Yew Search is a privacy-focused personal search engine that aggregates data from your external services and your own infrastructure (Gmail, websites you crawl, FTP servers, and more) and makes it all searchable in one place. Think of it as "Google search for your personal data" - but you own the data and control who can access it.
       </p>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
         Your information is scattered across dozens of services. Finding that important email, message, or document means searching multiple platforms, remembering which service you used, and hoping their search actually works. Yew Search solves this by creating a unified, private index of everything you've given it access to.
@@ -40,7 +40,7 @@ import { config } from "../config";
         The homelab community has proven that self-hosting is viable for individuals. You can run your own photo storage, password manager, and home automation. Why not your own search engine?
       </p>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Yew Search is built for people who value <strong>privacy</strong>, <strong>control</strong>, and <strong>transparency</strong>. It's designed to run on modest hardware (even a Raspberry Pi), use standard OAuth for connections, and provide the same search experience you'd expect from a commercial service - without the compromises.
+        Yew Search is built for people who value <strong>privacy</strong>, <strong>control</strong>, and <strong>transparency</strong>. It's designed to run on modest hardware (even a Raspberry Pi), connect to your accounts via standard OAuth or crawl your own websites and FTP servers directly, and provide the same search experience you'd expect from a commercial service - without the compromises.
       </p>
     </div>
 
@@ -90,6 +90,8 @@ import { config } from "../config";
           <h3 class="font-semibold text-xl mb-3 text-[hsl(142.1,76.2%,36.3%)]">✅ Currently Available</h3>
           <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400">
             <li>Gmail integration (OAuth)</li>
+            <li>HTTP crawler (index your own websites)</li>
+            <li>FTP integration (recursive directory scanning)</li>
             <li>Full-text search with ranking</li>
             <li>Cookie-based authentication</li>
             <li>Session management</li>
@@ -103,7 +105,7 @@ import { config } from "../config";
           <ul class="list-disc list-inside space-y-2 text-slate-600 dark:text-slate-400">
             <li>Slack integration</li>
             <li>Google Drive integration</li>
-            <li>FTP/SFTP/Rsync support</li>
+            <li>SFTP/Rsync support</li>
             <li>Advanced search filters</li>
             <li>LLM integration</li>
             <li>Multi-tenancy (SaaS mode)</li>

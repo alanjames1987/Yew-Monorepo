@@ -41,6 +41,7 @@ export class SearchController {
         ninUserIntegrationIds: query.ninUserIntegrationIds,
         inEngines: query.inEngines,
         ninEngines: query.ninEngines,
+        embeddingConfigIds: query.embeddingConfigIds,
         skip: query.skip,
         limit: query.limit,
       },
@@ -54,6 +55,7 @@ export class SearchController {
       ninUserIntegrationIds: query.ninUserIntegrationIds,
       inEngines: query.inEngines,
       ninEngines: query.ninEngines,
+      embeddingConfigIds: query.embeddingConfigIds,
       skip: query.skip,
       limit: query.limit,
     });

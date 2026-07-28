@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 // modules
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
+import { EmbeddingConfigModule } from '../embedding-config/embedding-config.module';
 
 // entities
 
@@ -23,6 +24,7 @@ import { SearchQueryService } from './search-query.service';
   imports: [
     TypeOrmModule.forFeature([UserIntegrationContentEntity, SearchQueryEntity]),
     forwardRef(() => AuthorizationModule),
+    EmbeddingConfigModule,
   ],
   controllers: [SearchController],
   providers: [SearchService, SearchQueryService],
