@@ -49,27 +49,3 @@ export class EmbeddingConfigReadManyResponseDTO extends BaseReadManyResponseDTO 
   @ApiProperty({ type: [EmbeddingConfigResult] })
   public results: EmbeddingConfigResult[];
 }
-
-export class UserIntegrationEmbeddingConfigResult {
-  @ApiProperty({ type: String })
-  public id: string;
-
-  @ApiProperty({ type: String })
-  public userIntegrationId: string;
-
-  @ApiProperty({ type: String })
-  public embeddingConfigId: string;
-
-  @ApiProperty({ type: Date })
-  public createdAt: Date;
-}
-
-export class UserIntegrationEmbeddingConfigCreateOneResponseDTO extends BaseCreateOneResponseDTO {
-  @ApiProperty({ type: UserIntegrationEmbeddingConfigResult })
-  public result: UserIntegrationEmbeddingConfigResult;
-}
-
-export class UserIntegrationEmbeddingConfigReadManyResponseDTO extends BaseReadManyResponseDTO {
-  @ApiProperty({ type: [UserIntegrationEmbeddingConfigResult] })
-  public results: UserIntegrationEmbeddingConfigResult[];
-}

@@ -14,7 +14,7 @@ import { UserSessionEntity } from '../v1/user-session/entities/user-session.enti
 import { UserIntegrationEntity } from '../v1/user-integration/entities/user-integration.entity';
 import { UserIntegrationContentEntity } from '../v1/user-integration-content/entities/user-integration-content.entity';
 import { EmbeddingConfigEntity } from '../v1/embedding-config/entities/embedding-config.entity';
-import { UserIntegrationEmbeddingConfigEntity } from '../v1/embedding-config/entities/user-integration-embedding-config.entity';
+import { UserIntegrationEmbeddingConfigEntity } from '../v1/user-integration-embedding-config/entities/user-integration-embedding-config.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file

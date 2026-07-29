@@ -83,44 +83,69 @@ Docs: https://docs.mistral.ai/capabilities/embeddings/
 
 ## Chunking
 
-`config.chunkSize` and `config.chunkOverlap` are measured in
-**characters**, not tokens - deliberately, so chunking never depends on
-a provider-specific tokenizer. Defaults to 2000/200 if omitted. One
-generic chunker is used for every provider and content type - there's no
-per-content-type strategy; pick sizes appropriate to what you're
-attaching this config to (e.g. a larger `chunkSize` for long-form FTP
-text vs. a smaller one for short emails).
+Chunk size/overlap are measured in **characters**, not tokens -
+deliberately, so chunking never depends on a provider-specific
+tokenizer. `config.chunkSize`/`config.chunkOverlap` on the
+`embedding_config` itself set the default (falls back to 2000/200 if
+omitted); a `user_integration_embedding_config` attachment can override
+either per integration - see below. One generic chunker is used for
+every provider and content type - there's no per-content-type strategy;
+pick sizes appropriate to what you're attaching this config to (e.g. a
+larger chunk size for long-form FTP text vs. a smaller one for short
+emails).
 
 ## Attaching a config to an integration
 
 Vector search selection happens at the integration level, not per
-content row - attach a config to a `user_integration` and every piece of
-content under it gets embedded against every attached config
-automatically:
+content row. Attaching is its own full resource,
+`user_integration_embedding_config`, not a nested action on
+`embedding_config` - creating an attachment is a real record with its
+own id, not just a boolean flag:
 
 ```
-POST /v1/embedding-config/:userIntegrationId/attachments
-{ "embeddingConfigId": "..." }
+POST /v1/user-integration-embedding-config
+{
+  "userIntegrationId": "...",
+  "embeddingConfigId": "...",
+  "chunkSize": 1500,
+  "chunkOverlap": 150
+}
 ```
 
-Attach more than one config (different providers, or the same provider
-with different chunking settings) to compare them side by side. Detach
-via `DELETE /v1/embedding-config/:userIntegrationId/attachments/:embeddingConfigId`
-- existing embeddings for a detached config are left in place as inert
-leftovers, not cleaned up.
+`chunkSize`/`chunkOverlap` are optional overrides for this attachment
+only - omit them to use the `embedding_config`'s own values. This is
+what lets one `embedding_config` (one provider, one API key) be reused
+across integrations with different chunking needs without duplicating
+credentials just to vary chunk size. Attach more than one config to the
+same integration (different providers, or the same provider with
+different chunk overrides) to compare them side by side.
 
-`embedding_config` rows themselves cannot be deleted in V1 - only
+Standard resource shape, same as everywhere else in this API:
+
+- `GET /v1/user-integration-embedding-config` - list, filterable by
+  `inUserIntegrationIds`/`ninUserIntegrationIds`/`inEmbeddingConfigIds`/`ninEmbeddingConfigIds`
+- `GET /v1/user-integration-embedding-config/:id` - get one
+- `PATCH /v1/user-integration-embedding-config/:id` - update
+  `chunkSize`/`chunkOverlap` only; `userIntegrationId`/`embeddingConfigId`
+  aren't mutable, detach and re-attach instead
+- `DELETE /v1/user-integration-embedding-config/:id` - detach (soft
+  delete). Existing embeddings for a detached config are left in place
+  as inert leftovers, not cleaned up. Re-attaching the same
+  (`userIntegrationId`, `embeddingConfigId`) pair after detaching is
+  fine, the uniqueness constraint only applies to active attachments.
+
+`embedding_config` rows themselves still cannot be deleted in V1 - only
 detached from an integration.
 
 ## Re-indexing
 
-`POST /v1/embedding-config/:userIntegrationId/reindex` reprocesses all of
-that integration's already-stored content against its currently attached
-configs - without re-crawling or re-fetching from the external source.
-Use this after attaching a new config to an integration that already has
-content, so existing content gets backfilled against it. This is
-synchronous for V1 and will block for the duration of a large
-integration's full re-embed.
+`POST /v1/user-integration-embedding-config/reindex/:userIntegrationId`
+reprocesses all of that integration's already-stored content against its
+currently attached configs - without re-crawling or re-fetching from the
+external source. Use this after attaching a new config to an integration
+that already has content, so existing content gets backfilled against
+it. This is synchronous for V1 and will block for the duration of a
+large integration's full re-embed.
 
 ## Searching
 

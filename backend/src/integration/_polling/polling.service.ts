@@ -9,7 +9,7 @@ import {
   UserIntegrationContent,
 } from '../../v1/user-integration-content/user-integration-content.service';
 import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
-import { EmbeddingIndexerService } from '../../v1/embedding-config/embedding-indexer.service';
+import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
@@ -30,8 +30,6 @@ export class PollingService {
 
   async saveOutput(
     userIntegrationId: string,
-    userId: string,
-    integrationDomain: string,
     integrationVersion: string,
     outputs: BaseTaskOutput[],
   ): Promise<void> {
@@ -40,7 +38,6 @@ export class PollingService {
       method: 'saveOutput',
       ...this.contextService.getLoggingContext(),
       userIntegrationId,
-      integrationDomain,
       integrationVersion,
     };
 
@@ -53,6 +50,18 @@ export class PollingService {
     );
 
     try {
+      // Parent lookup, once per batch rather than once per row - every
+      // content row's userId/integrationDomain is denormalized from its
+      // immediate parent (user_integration), read fresh here rather than
+      // trusted from whatever was true when the job was enqueued. No
+      // `user` passed - this is the internal/polling access path, not a
+      // user-scoped request (see UserIntegrationService.readOne).
+      const userIntegration = await this.userIntegrationService.readOne({
+        id: userIntegrationId,
+      });
+      const userId = userIntegration.userId;
+      const integrationDomain = userIntegration.integrationDomain;
+
       // Persist any output with a stable ID (including non-200 outputs)
       const outputsWithIds = outputs.filter((output) => {
         return Boolean((output as any).id);

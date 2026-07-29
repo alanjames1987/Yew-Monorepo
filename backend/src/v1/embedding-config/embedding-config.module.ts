@@ -2,38 +2,27 @@ import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
-import { UserIntegrationModule } from '../user-integration/user-integration.module';
-import { UserIntegrationContentModule } from '../user-integration-content/user-integration-content.module';
 
 import { EmbeddingConfigEntity } from './entities/embedding-config.entity';
-import { UserIntegrationEmbeddingConfigEntity } from './entities/user-integration-embedding-config.entity';
 
 import { EmbeddingConfigController } from './embedding-config.controller';
 
 import { EmbeddingConfigService } from './embedding-config.service';
 import { EmbeddingElasticsearchService } from './embedding-elasticsearch.service';
-import { EmbeddingIndexerService } from './embedding-indexer.service';
 
+// Scoped to embedding_config itself - create/validate/provision, list,
+// get. Attaching a config to an integration lives in
+// UserIntegrationEmbeddingConfigModule, which depends on this module
+// (not the reverse) for ownership checks and Elasticsearch access - see
+// that module's comment for why that one-directional shape avoids a
+// circular dependency.
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      EmbeddingConfigEntity,
-      UserIntegrationEmbeddingConfigEntity,
-    ]),
+    TypeOrmModule.forFeature([EmbeddingConfigEntity]),
     forwardRef(() => AuthorizationModule),
-    forwardRef(() => UserIntegrationModule),
-    UserIntegrationContentModule,
   ],
   controllers: [EmbeddingConfigController],
-  providers: [
-    EmbeddingConfigService,
-    EmbeddingElasticsearchService,
-    EmbeddingIndexerService,
-  ],
-  exports: [
-    EmbeddingConfigService,
-    EmbeddingElasticsearchService,
-    EmbeddingIndexerService,
-  ],
+  providers: [EmbeddingConfigService, EmbeddingElasticsearchService],
+  exports: [EmbeddingConfigService, EmbeddingElasticsearchService],
 })
 export class EmbeddingConfigModule {}

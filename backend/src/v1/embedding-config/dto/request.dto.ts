@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsObject, IsUUID } from 'class-validator';
+import { IsString, IsObject } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
@@ -47,18 +47,4 @@ export class EmbeddingConfigReadManyQueryDTO extends BaseReadManyQueryDTO {
     super(value);
     Object.assign(this, value);
   }
-}
-
-export class UserIntegrationEmbeddingConfigAttachBodyDTO {
-  constructor(value: any) {
-    Object.assign(this, value);
-  }
-
-  @ApiProperty({
-    type: String,
-    description: 'Embedding config id to attach to this user integration',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  public embeddingConfigId: string;
 }

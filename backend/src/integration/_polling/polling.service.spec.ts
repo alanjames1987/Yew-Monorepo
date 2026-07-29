@@ -5,7 +5,7 @@ import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
-import { EmbeddingIndexerService } from '../../v1/embedding-config/embedding-indexer.service';
+import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
 
 import { PollingService } from './polling.service';
 
@@ -36,6 +36,11 @@ describe('PollingService', () => {
           provide: UserIntegrationService,
           useValue: {
             updateOne: jest.fn(),
+            readOne: jest.fn().mockResolvedValue({
+              id: 'ui-1',
+              userId: 'u-1',
+              integrationDomain: 'crawler',
+            }),
           },
         },
         {
@@ -74,7 +79,7 @@ describe('PollingService', () => {
   });
 
   it('persists non-200 outputs when they have a stable id', async () => {
-    await service.saveOutput('ui-1', 'u-1', 'crawler', '1.0.0', [
+    await service.saveOutput('ui-1', '1.0.0', [
       {
         code: 500,
         id: 'https://example.com/error',
@@ -97,7 +102,7 @@ describe('PollingService', () => {
   });
 
   it('skips outputs without id', async () => {
-    await service.saveOutput('ui-1', 'u-1', 'crawler', '1.0.0', [
+    await service.saveOutput('ui-1', '1.0.0', [
       {
         code: 200,
         content: { ok: true },

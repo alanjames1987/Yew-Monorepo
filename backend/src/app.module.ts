@@ -32,6 +32,7 @@ import { UserSessionModule } from './v1/user-session/user-session.module';
 import { UserIntegrationModule } from './v1/user-integration/user-integration.module';
 import { UserIntegrationContentModule } from './v1/user-integration-content/user-integration-content.module';
 import { EmbeddingConfigModule } from './v1/embedding-config/embedding-config.module';
+import { UserIntegrationEmbeddingConfigModule } from './v1/user-integration-embedding-config/user-integration-embedding-config.module';
 import { SearchModule } from './v1/search/search.module';
 
 import { TestingModule } from './v1/testing/testing.module';
@@ -101,6 +102,7 @@ import {
     UserIntegrationModule,
     UserIntegrationContentModule,
     EmbeddingConfigModule,
+    UserIntegrationEmbeddingConfigModule,
     SearchModule,
 
     TestingModule,

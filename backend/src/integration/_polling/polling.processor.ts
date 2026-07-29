@@ -37,7 +37,6 @@ export class PollingProcessor {
   async handleTask(job: Job) {
     const {
       userIntegrationId,
-      userId,
       integrationDomain,
       credentials,
       config,
@@ -150,8 +149,6 @@ export class PollingProcessor {
       if (result.output.length > 0) {
         await this.pollingService.saveOutput(
           userIntegrationId,
-          userId,
-          integrationDomain,
           integrationVersion,
           result.output,
         );

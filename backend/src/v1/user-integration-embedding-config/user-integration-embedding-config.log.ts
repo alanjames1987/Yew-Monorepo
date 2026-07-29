@@ -1,0 +1,43 @@
+import { createLogs } from '../../common/logger/create-logs.helper';
+
+/**
+ * User Integration Embedding Config Log Messages
+ *
+ * Each log message is unique across the codebase for easy searchability.
+ */
+export const userIntegrationEmbeddingConfigLogs = createLogs(
+  'userIntegrationEmbeddingConfigLogs',
+  {
+    // createOne method
+    createOneStarting:
+      'User integration embedding config creation initiated for userIntegrationId: $USER_INTEGRATION_ID and embeddingConfigId: $EMBEDDING_CONFIG_ID',
+    createOneComplete:
+      'User integration embedding config $ID created for userIntegrationId: $USER_INTEGRATION_ID and embeddingConfigId: $EMBEDDING_CONFIG_ID',
+    createOneAlreadyExistsError:
+      'User integration embedding config creation failed - already exists for userIntegrationId: $USER_INTEGRATION_ID and embeddingConfigId: $EMBEDDING_CONFIG_ID',
+
+    // readMany method
+    readManyStarting:
+      'User integration embedding config list retrieval initiated',
+    readManyComplete:
+      'User integration embedding config list retrieval completed with total: $TOTAL',
+
+    // readOne method
+    readOneNotFoundError:
+      'User integration embedding config not found for id: $ID',
+
+    // updateOne method
+    updateOneStarting:
+      'User integration embedding config update initiated for id: $ID',
+    updateOneComplete: 'User integration embedding config $ID updated',
+    updateOneNotFoundError:
+      'User integration embedding config update failed - not found for id: $ID',
+
+    // deleteOne method
+    deleteOneStarting:
+      'User integration embedding config deletion initiated for id: $ID',
+    deleteOneComplete: 'User integration embedding config $ID deleted',
+    deleteOneNotFoundError:
+      'User integration embedding config deletion failed - not found for id: $ID',
+  },
+);

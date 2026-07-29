@@ -22,27 +22,3 @@ export class EmbeddingConfigValidationFailedError extends Error {
     this.name = 'embeddingConfig.validationFailed';
   }
 }
-
-export class UserIntegrationEmbeddingConfigAlreadyAttachedError extends Error {
-  constructor(
-    public userIntegrationId: string,
-    public embeddingConfigId: string,
-  ) {
-    super(
-      `Embedding config '${embeddingConfigId}' is already attached to user integration '${userIntegrationId}'`,
-    );
-    this.name = 'embeddingConfig.alreadyAttached';
-  }
-}
-
-export class UserIntegrationEmbeddingConfigNotFoundError extends Error {
-  constructor(
-    public userIntegrationId: string,
-    public embeddingConfigId: string,
-  ) {
-    super(
-      `No attachment found between user integration '${userIntegrationId}' and embedding config '${embeddingConfigId}'`,
-    );
-    this.name = 'embeddingConfig.attachmentNotFound';
-  }
-}

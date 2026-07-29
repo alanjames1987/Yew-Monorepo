@@ -26,18 +26,4 @@ export const embeddingConfigLogs = createLogs('embeddingConfigLogs', {
   readManyComplete:
     'Embedding config list retrieval completed with total: $TOTAL',
   readOneNotFoundError: 'Embedding config not found for id: $ID',
-
-  // attach/detach
-  attachStarting:
-    'Attaching embedding config $EMBEDDING_CONFIG_ID to user integration $USER_INTEGRATION_ID',
-  attachComplete:
-    'Embedding config $EMBEDDING_CONFIG_ID attached to user integration $USER_INTEGRATION_ID',
-  attachAlreadyExistsError:
-    'Embedding config $EMBEDDING_CONFIG_ID is already attached to user integration $USER_INTEGRATION_ID',
-  detachStarting:
-    'Detaching embedding config $EMBEDDING_CONFIG_ID from user integration $USER_INTEGRATION_ID',
-  detachComplete:
-    'Embedding config $EMBEDDING_CONFIG_ID detached from user integration $USER_INTEGRATION_ID',
-  detachNotFoundError:
-    'No attachment found between user integration $USER_INTEGRATION_ID and embedding config $EMBEDDING_CONFIG_ID',
 });

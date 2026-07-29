@@ -170,6 +170,76 @@ public userId: string;  // Foreign key (becomes user_id in DB)
 public posts: PostEntity[];
 ```
 
+## Denormalizing Ancestor Ids
+
+A child entity carries a foreign key column for every ancestor, not just its immediate parent (see the style guide's "Cascade Foreign Keys"). A `comment` that belongs to a `post` that belongs to a `user` gets both `postId` and `userId` columns, so a query for "all comments by this user" doesn't need a join through `post`.
+
+```typescript
+@Entity('comment')
+export class CommentEntity {
+  @PrimaryGeneratedColumn('uuid')
+  public id: string;
+
+  // Immediate parent
+  @Column({ type: 'uuid' })
+  public postId: string;
+
+  // Grandparent, denormalized from post.userId - not a real foreign key
+  // on this table's own relation, just a copy for filtering
+  @Column({ type: 'uuid' })
+  public userId: string;
+
+  @ManyToOne(() => PostEntity)
+  @JoinColumn({ name: 'post_id' })
+  public post: PostEntity;
+}
+```
+
+The service that creates a `CommentEntity` fetches `PostEntity` anyway (to check the post exists / the caller can comment on it), so `userId` comes from that same fetch, not from a separately-trusted value on the request:
+
+```typescript
+async createOne(values: CreateCommentInput): Promise<Comment> {
+  const post = await this.postService.readOne({ id: values.postId });
+
+  const entity = this.commentRepository.create({
+    postId: values.postId,
+    userId: post.userId, // from the parent, not values.userId
+    body: values.body,
+  });
+
+  return this.toDomain(await this.commentRepository.save(entity));
+}
+```
+
+This is why a child only ever needs to look at its *immediate* parent to inherit the whole ancestor chain: `post.userId` is itself already denormalized from `post`'s own parent, so `comment` never needs to reach past `post` to get it.
+
+**Batch writes look up the parent once, not once per row.** If many rows share one parent (e.g. every item saved from a single sync job), fetch the parent before the loop:
+
+```typescript
+// Good - one lookup for the whole batch
+async saveMany(postId: string, items: Item[]): Promise<void> {
+  const post = await this.postService.readOne({ id: postId });
+
+  for (const item of items) {
+    await this.commentRepository.save(
+      this.commentRepository.create({ postId, userId: post.userId, ...item }),
+    );
+  }
+}
+
+// Bad - re-fetches the same parent on every iteration
+async saveMany(postId: string, items: Item[]): Promise<void> {
+  for (const item of items) {
+    const post = await this.postService.readOne({ id: postId });
+    await this.commentRepository.save(
+      this.commentRepository.create({ postId, userId: post.userId, ...item }),
+    );
+  }
+}
+```
+
+For a real multi-parent example (a join table denormalizing from two parents that share a common grandparent), see `backend/src/v1/user-integration-embedding-config/user-integration-embedding-config.service.ts` and `backend/src/integration/_polling/polling.service.ts`.
+
 ## Anti-Patterns
 
 Common mistakes to avoid. These will save you hours of debugging.

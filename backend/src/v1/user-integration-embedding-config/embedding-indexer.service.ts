@@ -8,16 +8,15 @@ import {
   UserIntegrationContent,
 } from '../user-integration-content/user-integration-content.service';
 
+import { EmbeddingElasticsearchService } from '../embedding-config/embedding-elasticsearch.service';
+import { EmbeddingChunkDocument } from '../embedding-config/embedding-elasticsearch.service';
+import { buildEmbeddings } from '../embedding-config/providers/build-embeddings';
+import { chunkText } from '../embedding-config/chunk';
+
 import {
-  EmbeddingConfigService,
-  EmbeddingConfig,
-} from './embedding-config.service';
-import {
-  EmbeddingElasticsearchService,
-  EmbeddingChunkDocument,
-} from './embedding-elasticsearch.service';
-import { buildEmbeddings } from './providers/build-embeddings';
-import { chunkText } from './chunk';
+  UserIntegrationEmbeddingConfigService,
+  AttachedEmbeddingConfig,
+} from './user-integration-embedding-config.service';
 
 const DEFAULT_CHUNK_SIZE = 2000;
 const DEFAULT_CHUNK_OVERLAP = 200;
@@ -25,7 +24,7 @@ const DEFAULT_CHUNK_OVERLAP = 200;
 @Injectable()
 export class EmbeddingIndexerService {
   constructor(
-    private readonly embeddingConfigService: EmbeddingConfigService,
+    private readonly userIntegrationEmbeddingConfigService: UserIntegrationEmbeddingConfigService,
     private readonly embeddingElasticsearchService: EmbeddingElasticsearchService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly logger: CustomLoggerService,
@@ -43,16 +42,17 @@ export class EmbeddingIndexerService {
    * used for the plain-text ES mirror.
    */
   async indexOne(content: UserIntegrationContent): Promise<void> {
-    const attachedConfigs = await this.embeddingConfigService.readManyAttached(
-      content.userIntegrationId,
-    );
+    const attached =
+      await this.userIntegrationEmbeddingConfigService.readManyAttached(
+        content.userIntegrationId,
+      );
 
-    for (const config of attachedConfigs) {
+    for (const attachment of attached) {
       try {
-        await this.embedContentForConfig(content, config);
+        await this.embedContentForConfig(content, attachment);
       } catch (error) {
         this.logger.warnWithContext(
-          `Failed to embed content ${content.id} against embedding config ${config.id}: ${
+          `Failed to embed content ${content.id} against embedding config ${attachment.embeddingConfig.id}: ${
             error instanceof Error ? error.message : String(error)
           }`,
           {
@@ -60,7 +60,7 @@ export class EmbeddingIndexerService {
             method: 'indexOne',
             ...this.contextService.getLoggingContext(),
             contentId: content.id,
-            embeddingConfigId: config.id,
+            embeddingConfigId: attachment.embeddingConfig.id,
           },
         );
       }
@@ -77,10 +77,12 @@ export class EmbeddingIndexerService {
   async reindexIntegration(
     userIntegrationId: string,
   ): Promise<{ contentCount: number }> {
-    const attachedConfigs =
-      await this.embeddingConfigService.readManyAttached(userIntegrationId);
+    const attached =
+      await this.userIntegrationEmbeddingConfigService.readManyAttached(
+        userIntegrationId,
+      );
 
-    if (attachedConfigs.length === 0) {
+    if (attached.length === 0) {
       return { contentCount: 0 };
     }
 
@@ -98,12 +100,12 @@ export class EmbeddingIndexerService {
         });
 
       for (const content of results) {
-        for (const config of attachedConfigs) {
+        for (const attachment of attached) {
           try {
-            await this.embedContentForConfig(content, config);
+            await this.embedContentForConfig(content, attachment);
           } catch (error) {
             this.logger.warnWithContext(
-              `Failed to re-embed content ${content.id} against embedding config ${config.id}: ${
+              `Failed to re-embed content ${content.id} against embedding config ${attachment.embeddingConfig.id}: ${
                 error instanceof Error ? error.message : String(error)
               }`,
               {
@@ -112,7 +114,7 @@ export class EmbeddingIndexerService {
                 ...this.contextService.getLoggingContext(),
                 userIntegrationId,
                 contentId: content.id,
-                embeddingConfigId: config.id,
+                embeddingConfigId: attachment.embeddingConfig.id,
               },
             );
           }
@@ -131,15 +133,29 @@ export class EmbeddingIndexerService {
 
   private async embedContentForConfig(
     content: UserIntegrationContent,
-    config: EmbeddingConfig,
+    attachment: AttachedEmbeddingConfig,
   ): Promise<void> {
     const body = content.content?.body || content.searchableText || '';
     if (!body) {
       return;
     }
 
-    const chunkSize = config.config?.chunkSize || DEFAULT_CHUNK_SIZE;
-    const chunkOverlap = config.config?.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP;
+    const { embeddingConfig } = attachment;
+
+    // Resolution order: this attachment's own override -> the
+    // embedding_config's own config value -> hardcoded default. Lets one
+    // embedding_config be reused across integrations with different
+    // chunking needs without duplicating credentials just to vary chunk
+    // size - see plans/advanced-search-vector-embeddings.md.
+    const chunkSize =
+      attachment.chunkSize ??
+      embeddingConfig.config?.chunkSize ??
+      DEFAULT_CHUNK_SIZE;
+    const chunkOverlap =
+      attachment.chunkOverlap ??
+      embeddingConfig.config?.chunkOverlap ??
+      DEFAULT_CHUNK_OVERLAP;
+
     const chunks = chunkText(body, chunkSize, chunkOverlap);
 
     if (chunks.length === 0) {
@@ -147,9 +163,9 @@ export class EmbeddingIndexerService {
     }
 
     const embeddings = await buildEmbeddings(
-      config.provider,
-      config.credentials || {},
-      config.config || {},
+      embeddingConfig.provider,
+      embeddingConfig.credentials || {},
+      embeddingConfig.config || {},
     );
 
     const vectors = await embeddings.embedDocuments(
@@ -163,7 +179,7 @@ export class EmbeddingIndexerService {
     // "Metrics / cost tracking").
     const documents: EmbeddingChunkDocument[] = chunks.map((chunk, index) => ({
       contentId: content.id,
-      embeddingConfigId: config.id,
+      embeddingConfigId: embeddingConfig.id,
       userId: content.userId,
       userIntegrationId: content.userIntegrationId,
       chunkIndex: chunk.chunkIndex,
@@ -174,6 +190,9 @@ export class EmbeddingIndexerService {
       tokenCount: null,
     }));
 
-    await this.embeddingElasticsearchService.indexChunks(config.id, documents);
+    await this.embeddingElasticsearchService.indexChunks(
+      embeddingConfig.id,
+      documents,
+    );
   }
 }

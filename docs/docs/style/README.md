@@ -158,6 +158,27 @@ Table B: id, a_id
 Table C: id, a_id, b_id  (references both A and B)
 ```
 
+Populate ancestor ids by reading them off the immediate parent at creation time, not from caller-supplied input. Every parent already carries its own ancestor ids, so a child only ever needs to look up one level up to inherit the full chain, never the whole path.
+
+```typescript
+// Bad - trusts a value the caller passed in, which may not match the
+// actual parent record
+const entity = repository.create({
+  userId: values.userId,
+  parentId: values.parentId,
+});
+
+// Good - derived from the parent record itself, fetched for the
+// ownership check anyway
+const parent = await parentService.readOne({ id: values.parentId });
+const entity = repository.create({
+  userId: parent.userId,
+  parentId: values.parentId,
+});
+```
+
+When records are created in a batch (e.g. many rows from one sync job, all sharing the same parent), look the parent up once per batch, not once per row. See `backend/data-storage/entity.md` for a full worked example.
+
 ### Always Use Soft Deletes
 
 Never hard delete. Use `deletedAt` timestamp or `isDeleted` boolean.

@@ -1,0 +1,213 @@
+import {
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+
+import {
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { UserIntegrationEmbeddingConfigService } from './user-integration-embedding-config.service';
+import { EmbeddingIndexerService } from './embedding-indexer.service';
+
+import {
+  UserIntegrationEmbeddingConfigNotFoundError,
+  UserIntegrationEmbeddingConfigAlreadyExistsError,
+} from './user-integration-embedding-config.error';
+import { UserIntegrationService } from '../user-integration/user-integration.service';
+import { UserIntegrationNotFoundError } from '../user-integration/user-integration.error';
+import { EmbeddingConfigNotFoundError } from '../embedding-config/embedding-config.error';
+
+import {
+  UserIntegrationEmbeddingConfigCreateOneBodyDTO,
+  UserIntegrationEmbeddingConfigReadManyQueryDTO,
+  UserIntegrationEmbeddingConfigUpdateOneBodyDTO,
+} from './dto/request.dto';
+
+import {
+  UserIntegrationEmbeddingConfigCreateOneResponseDTO,
+  UserIntegrationEmbeddingConfigReadManyResponseDTO,
+  UserIntegrationEmbeddingConfigReadOneResponseDTO,
+  UserIntegrationEmbeddingConfigUpdateOneResponseDTO,
+} from './dto/response.dto';
+
+// Full first-class resource, same shape as every other resource in this
+// API (createOne/readMany/readOne/updateOne/deleteOne) - deliberately not
+// a nested "attach/detach" action under /v1/embedding-config, since a
+// user_integration_embedding_config row is a real record (id, timestamps,
+// its own chunk overrides), not just a boolean flag on some other
+// resource. See plans/advanced-search-vector-embeddings.md.
+@ApiTags('User Integration Embedding Config')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'user-integration-embedding-config',
+})
+export class UserIntegrationEmbeddingConfigController {
+  constructor(
+    private readonly service: UserIntegrationEmbeddingConfigService,
+    private readonly embeddingIndexerService: EmbeddingIndexerService,
+    private readonly userIntegrationService: UserIntegrationService,
+  ) {}
+
+  @Post()
+  @ApiBody({ type: UserIntegrationEmbeddingConfigCreateOneBodyDTO })
+  @ApiCreatedResponse({
+    type: UserIntegrationEmbeddingConfigCreateOneResponseDTO,
+  })
+  async createOne(
+    @Req() req: BaseRequest,
+    @Body() body: UserIntegrationEmbeddingConfigCreateOneBodyDTO,
+  ): Promise<UserIntegrationEmbeddingConfigCreateOneResponseDTO> {
+    try {
+      const result = await this.service.createOne({
+        userId: req.user.id,
+        userIntegrationId: body.userIntegrationId,
+        embeddingConfigId: body.embeddingConfigId,
+        chunkSize: body.chunkSize,
+        chunkOverlap: body.chunkOverlap,
+      });
+
+      return new UserIntegrationEmbeddingConfigCreateOneResponseDTO({ result });
+    } catch (error) {
+      if (
+        error instanceof UserIntegrationNotFoundError ||
+        error instanceof EmbeddingConfigNotFoundError
+      ) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof UserIntegrationEmbeddingConfigAlreadyExistsError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  // Reprocesses every content row for this integration against all of
+  // its currently-attached configs - doesn't re-pull from the external
+  // source, only reprocesses content already stored locally. Synchronous
+  // for V1, matching the "fewest steps to prove the pipeline" scope - a
+  // large integration's full re-embed will block this request for its
+  // whole duration. Registered ahead of the readMany/:id routes below so
+  // "reindex" as a path segment is never ambiguous with them.
+  @Post('reindex/:userIntegrationId')
+  @HttpCode(HttpStatus.OK)
+  async reindex(
+    @Req() req: BaseRequest,
+    @Param('userIntegrationId') userIntegrationId: string,
+  ): Promise<{ contentCount: number }> {
+    try {
+      // Ownership check - throws UserIntegrationNotFoundError if this
+      // integration isn't the caller's.
+      await this.userIntegrationService.readOne({
+        user: { id: req.user.id },
+        id: userIntegrationId,
+      });
+
+      return await this.embeddingIndexerService.reindexIntegration(
+        userIntegrationId,
+      );
+    } catch (error) {
+      if (error instanceof UserIntegrationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Get()
+  @ApiQuery({ type: UserIntegrationEmbeddingConfigReadManyQueryDTO })
+  @ApiOkResponse({ type: UserIntegrationEmbeddingConfigReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: UserIntegrationEmbeddingConfigReadManyQueryDTO,
+  ): Promise<UserIntegrationEmbeddingConfigReadManyResponseDTO> {
+    const { total, results } = await this.service.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new UserIntegrationEmbeddingConfigReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: UserIntegrationEmbeddingConfigReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<UserIntegrationEmbeddingConfigReadOneResponseDTO> {
+    try {
+      const result = await this.service.readOne(req.user.id, id);
+      return new UserIntegrationEmbeddingConfigReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof UserIntegrationEmbeddingConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @ApiBody({ type: UserIntegrationEmbeddingConfigUpdateOneBodyDTO })
+  @ApiOkResponse({ type: UserIntegrationEmbeddingConfigUpdateOneResponseDTO })
+  async updateOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+    @Body() body: UserIntegrationEmbeddingConfigUpdateOneBodyDTO,
+  ): Promise<UserIntegrationEmbeddingConfigUpdateOneResponseDTO> {
+    try {
+      const result = await this.service.updateOne({
+        userId: req.user.id,
+        id,
+        chunkSize: body.chunkSize,
+        chunkOverlap: body.chunkOverlap,
+      });
+
+      return new UserIntegrationEmbeddingConfigUpdateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof UserIntegrationEmbeddingConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.service.deleteOne({ userId: req.user.id, id });
+    } catch (error) {
+      if (error instanceof UserIntegrationEmbeddingConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}
