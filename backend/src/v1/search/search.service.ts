@@ -62,18 +62,39 @@ export interface SearchReadManyInput {
   embeddingConfigIds?: string[];
   skip?: number;
   limit?: number;
+  // When true, the response includes a `debug` field with the raw,
+  // unfiltered query sent to each engine/vector index, plus a summary of
+  // what actually ran and how it was merged. Off by default - building
+  // and returning these isn't free (a vector search's raw request
+  // includes the full query embedding array) and there's no reason to
+  // pay that cost on the normal search path.
+  debug?: boolean;
 }
 
 // Outputs
 
+export interface SearchDebugInfo {
+  engines: SearchEngine[];
+  embeddingConfigIds: string[];
+  mergeStrategy: 'single-source' | 'reciprocal-rank-fusion';
+  rankedListCount: number;
+  queries: {
+    postgres?: { sql: string; parameters: any[] };
+    elasticsearch?: Record<string, any>;
+    vector?: Array<{ embeddingConfigId: string; request: Record<string, any> }>;
+  };
+}
+
 export interface SearchReadManyOutput {
   total: number;
   results: UserIntegrationContent[];
+  debug?: SearchDebugInfo;
 }
 
 interface EngineSearchResult {
   total: number;
   results: UserIntegrationContent[];
+  debugQuery?: Record<string, any>;
 }
 
 // Service
@@ -297,6 +318,46 @@ export class SearchService {
         results = merged.results;
       }
 
+      // Assembled from the debugQuery each strategy already captured
+      // above (only populated when values.debug is set) - not a second
+      // pass, just collecting what's already in hand. See
+      // SearchReadManyInput.debug.
+      let debug: SearchDebugInfo | undefined;
+      if (values.debug) {
+        const queries: SearchDebugInfo['queries'] = {};
+
+        engines.forEach((engine, index) => {
+          const debugQuery = engineResults[index].debugQuery;
+          if (!debugQuery) {
+            return;
+          }
+          if (engine === SearchEngine.POSTGRES) {
+            queries.postgres = debugQuery as { sql: string; parameters: any[] };
+          }
+          if (engine === SearchEngine.ELASTICSEARCH) {
+            queries.elasticsearch = debugQuery;
+          }
+        });
+
+        if (vectorResults.length > 0) {
+          queries.vector = vectorResults.map((vectorResult) => ({
+            embeddingConfigId: vectorResult.embeddingConfigId,
+            request: vectorResult.debugQuery ?? {},
+          }));
+        }
+
+        debug = {
+          engines,
+          embeddingConfigIds,
+          mergeStrategy:
+            engineResults.length === 1 && vectorResults.length === 0
+              ? 'single-source'
+              : 'reciprocal-rank-fusion',
+          rankedListCount: engineResults.length + vectorResults.length,
+          queries,
+        };
+      }
+
       this.logger.logWithContext(
         searchLogs.searchComplete.replace({ count: total }),
         context,
@@ -305,6 +366,7 @@ export class SearchService {
       return {
         total,
         results,
+        debug,
       };
     } catch (error) {
       this.logger.errorWithContext(
@@ -409,6 +471,19 @@ export class SearchService {
         queryBuilder.take(10); // Default limit
       }
 
+      // Captured after every clause is applied, so it's the exact query
+      // that runs below - not a reconstruction. Only built when asked
+      // for (see SearchReadManyInput.debug); getQueryAndParameters()
+      // itself is cheap (it just serializes already-built query builder
+      // state), but there's no reason to hold the raw SQL/params around
+      // on the normal search path.
+      const debugQuery = values.debug
+        ? (() => {
+            const [sql, parameters] = queryBuilder.getQueryAndParameters();
+            return { sql, parameters };
+          })()
+        : undefined;
+
       const entities = await queryBuilder.getMany();
       const results: UserIntegrationContent[] = entities.map((entity) => ({
         id: entity.id,
@@ -433,6 +508,7 @@ export class SearchService {
       return {
         total,
         results,
+        debugQuery,
       };
     } catch (error) {
       this.logger.errorWithContext(
@@ -507,7 +583,10 @@ export class SearchService {
       const skip = values.skip ?? 0;
       const limit = values.limit ?? 10;
 
-      const response = await this.elasticsearchClient.search({
+      // Built as its own value, not inline, so it can double as the
+      // `debug=true` response field (see SearchReadManyInput.debug) - the
+      // exact request object sent below, not a reconstruction.
+      const request = {
         index: USER_INTEGRATION_CONTENT_INDEX,
         from: skip,
         size: limit,
@@ -534,7 +613,9 @@ export class SearchService {
           { _score: { order: 'desc' } },
           { externalTimestamp: { order: 'desc' } },
         ],
-      });
+      };
+
+      const response = await this.elasticsearchClient.search(request);
 
       const total =
         typeof response.hits.total === 'number'
@@ -571,6 +652,7 @@ export class SearchService {
       return {
         total,
         results,
+        debugQuery: values.debug ? request : undefined,
       };
     } catch (error) {
       this.logger.errorWithContext(
@@ -604,7 +686,11 @@ export class SearchService {
     userId: string,
     embeddingConfigId: string,
     values: SearchReadManyInput,
-  ): Promise<{ embeddingConfigId: string; contentIds: string[] }> {
+  ): Promise<{
+    embeddingConfigId: string;
+    contentIds: string[];
+    debugQuery?: Record<string, any>;
+  }> {
     const context = {
       module: 'SearchService',
       method: 'searchVectorConfig',
@@ -631,15 +717,16 @@ export class SearchService {
       const skip = values.skip ?? 0;
       const limit = values.limit ?? 10;
 
-      const hits = await this.embeddingElasticsearchService.searchVector(
-        embeddingConfigId,
-        queryVector,
-        userId,
-        {
-          k: skip + limit,
-          inUserIntegrationIds: values.inUserIntegrationIds,
-        },
-      );
+      const { hits, request } =
+        await this.embeddingElasticsearchService.searchVector(
+          embeddingConfigId,
+          queryVector,
+          userId,
+          {
+            k: skip + limit,
+            inUserIntegrationIds: values.inUserIntegrationIds,
+          },
+        );
 
       const seen = new Set<string>();
       const contentIds: string[] = [];
@@ -650,7 +737,11 @@ export class SearchService {
         }
       }
 
-      return { embeddingConfigId, contentIds };
+      return {
+        embeddingConfigId,
+        contentIds,
+        debugQuery: values.debug ? request : undefined,
+      };
     } catch (error) {
       this.logger.errorWithContext(
         `Vector search failed for embedding config ${embeddingConfigId}: ${

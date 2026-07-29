@@ -139,21 +139,30 @@ User Action → Event Handler → Update State → Central Logic → UI Updates
 ```
 
 **Example:**
+
+Modal open state is a `?modal=` query parameter, not a local boolean, so a reload doesn't silently close it. See `url-state.md` for the full standard.
+
 ```typescript
 // State
-let isModalOpen = $state(false);
+let modalParam = $state<string | null>(null);
 let inputValue = $state('');
 let isSubmitting = $state(false);
 
 // Handlers
 function handleAddClick() {
   inputValue = '';
-  isModalOpen = true;
+  const url = new URL(window.location.href);
+  url.searchParams.set('modal', 'add-item');
+  window.history.pushState({}, '', url);
+  modalParam = 'add-item';
 }
 
 function handleModalCancel() {
   inputValue = '';
-  isModalOpen = false;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('modal');
+  window.history.pushState({}, '', url);
+  modalParam = null;
 }
 
 async function handleModalSubmit() {
@@ -169,6 +178,11 @@ async function handleModalSubmit() {
     isSubmitting = false;
   }
 }
+
+// Restore on load
+onMount(() => {
+  modalParam = new URLSearchParams(window.location.search).get('modal');
+});
 ```
 
 ---
@@ -304,8 +318,9 @@ function handleSubmit(event: Event) {
 ## Examples from Codebase
 
 - **search.svelte** - `handleSearchClick()`, `handlePaginationClick()`, `performSearch()`
-- **integration.svelte** - `handleAddClick()`, `handleModalCancel()`, `handleModalSubmit()`
+
+The modal example above is the target pattern (see `url-state.md`), not yet applied in `integration.svelte`, `user-integration.svelte`, or `user-session.svelte` - those still use a local `isModalOpen` boolean and need retrofitting.
 
 ---
 
-*Last Updated: 2025-12-30*
+*Last Updated: 2026-07-28*

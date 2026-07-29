@@ -162,7 +162,10 @@ export class EmbeddingElasticsearchService {
       inUserIntegrationIds?: string[];
       ninUserIntegrationIds?: string[];
     } = {},
-  ): Promise<EmbeddingVectorSearchHit[]> {
+  ): Promise<{
+    hits: EmbeddingVectorSearchHit[];
+    request: Record<string, any>;
+  }> {
     const index = embeddingIndexName(embeddingConfigId);
     const k = options.k ?? 10;
 
@@ -181,20 +184,25 @@ export class EmbeddingElasticsearchService {
       index,
     };
 
-    try {
-      const response = await this.client.search({
-        index,
-        knn: {
-          field: 'vector',
-          query_vector: queryVector,
-          k,
-          num_candidates: Math.max(k * 10, 50),
-          filter,
-        },
-        size: k,
-      });
+    // Built once and reused for both the actual call and the debug
+    // response (SearchService's `debug=true` query param) - see
+    // docs/docs/backend/embeddings-setup.md and search.service.ts.
+    const request = {
+      index,
+      knn: {
+        field: 'vector',
+        query_vector: queryVector,
+        k,
+        num_candidates: Math.max(k * 10, 50),
+        filter,
+      },
+      size: k,
+    };
 
-      return response.hits.hits.map((hit) => {
+    try {
+      const response = await this.client.search(request);
+
+      const hits = response.hits.hits.map((hit) => {
         const source = hit._source as Record<string, any>;
         return {
           contentId: source.contentId,
@@ -204,6 +212,8 @@ export class EmbeddingElasticsearchService {
           score: hit._score ?? 0,
         };
       });
+
+      return { hits, request };
     } catch (error) {
       // Index may not exist yet if a config was just attached and nothing
       // has been (re-)indexed against it - treat as "no results" rather
@@ -214,7 +224,7 @@ export class EmbeddingElasticsearchService {
         }`,
         context,
       );
-      return [];
+      return { hits: [], request };
     }
   }
 }

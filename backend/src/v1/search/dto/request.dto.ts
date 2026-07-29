@@ -6,11 +6,13 @@ import {
   IsArray,
   IsUUID,
   IsEnum,
+  IsBoolean,
   MinLength,
   MaxLength,
 } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
+import { ToBoolean } from '../../../common/dto/transforms';
 import { SearchEngine } from '../search.service';
 
 // A querystring with exactly one `inEngines=x` (the common case - the
@@ -103,4 +105,18 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsArray()
   @IsUUID('4', { each: true })
   public embeddingConfigIds?: string[];
+
+  // Off by default - see SearchReadManyInput.debug in search.service.ts
+  // for why this isn't free to always compute (a vector search's raw
+  // request includes the full query embedding array).
+  @ApiPropertyOptional({
+    description:
+      'When true, include a `debug` field in the response with the raw, unfiltered query sent to each engine/vector index, plus a summary of what actually ran and how results were merged',
+    type: Boolean,
+    example: false,
+  })
+  @IsOptional()
+  @ToBoolean()
+  @IsBoolean()
+  public debug?: boolean;
 }

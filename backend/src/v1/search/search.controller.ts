@@ -44,26 +44,32 @@ export class SearchController {
         embeddingConfigIds: query.embeddingConfigIds,
         skip: query.skip,
         limit: query.limit,
+        debug: query.debug,
       },
     });
 
-    const { total, results } = await this.searchService.search(req.user.id, {
-      q: query.q,
-      createdAtFrom: query.createdAtFrom,
-      createdAtTo: query.createdAtTo,
-      inUserIntegrationIds: query.inUserIntegrationIds,
-      ninUserIntegrationIds: query.ninUserIntegrationIds,
-      inEngines: query.inEngines,
-      ninEngines: query.ninEngines,
-      embeddingConfigIds: query.embeddingConfigIds,
-      skip: query.skip,
-      limit: query.limit,
-    });
+    const { total, results, debug } = await this.searchService.search(
+      req.user.id,
+      {
+        q: query.q,
+        createdAtFrom: query.createdAtFrom,
+        createdAtTo: query.createdAtTo,
+        inUserIntegrationIds: query.inUserIntegrationIds,
+        ninUserIntegrationIds: query.ninUserIntegrationIds,
+        inEngines: query.inEngines,
+        ninEngines: query.ninEngines,
+        embeddingConfigIds: query.embeddingConfigIds,
+        skip: query.skip,
+        limit: query.limit,
+        debug: query.debug,
+      },
+    );
 
     return new SearchReadManyResponseDTO({
       query: query,
       pagination: { total },
       results: results,
+      debug,
     });
   }
 }
