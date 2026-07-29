@@ -96,6 +96,22 @@ jobs:
         working-directory: ./backend
         run: pnpm run test:e2e
         env:
+          # Stopgap, not a fix: test/util/app.module.ts's App.init() boots
+          # the entire AppModule fresh once per e2e spec file, and
+          # --runInBand runs all of them in one process. That was already
+          # borderline before the embedding-config module added more
+          # entities/providers and a heavier dependency graph
+          # (@langchain/*, plus the full MongoDB driver via
+          # @langchain/mongodb) to every one of those boots - it now
+          # reliably exceeds V8's default old-space ceiling (~2GB) partway
+          # through the run. Raising the ceiling avoids the crash without
+          # addressing the actual cause (24 full app bootstraps
+          # accumulating in a single long-lived process, worsened by
+          # --detectOpenHandles tracking every async resource across the
+          # whole run) - revisit by sharing one compiled app instance
+          # across e2e specs, or splitting the run across workers, rather
+          # than raising this further as the dependency graph grows.
+          NODE_OPTIONS: '--max-old-space-size=4096'
           # PostgreSQL connection settings
           POSTGRES_URL: localhost
           POSTGRES_PORT: 5432
