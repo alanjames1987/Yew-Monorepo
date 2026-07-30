@@ -1,3 +1,79 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file tests `PollingProcessor.handleTask` (and its private error-
+ * classification helpers) against a NestJS `TestingModule` where every
+ * constructor dependency - `IntegrationLoaderService`, `PollingProducer`,
+ * `PollingService`, `UserIntegrationContentService`, `UserIntegrationService`
+ * - is replaced with a `jest.fn()` mock, and the integration plugin itself
+ * is a hand-built fake object standing in for whatever
+ * `IntegrationLoaderService.getInstance()` would normally return. It checks
+ * that a failed auth token gets flagged for reauthorization via
+ * `UserIntegrationService.updateOne`, that a temporary failure gets
+ * scheduled for retry via `PollingProducer.enqueueRetryTask` instead of
+ * throwing, and that `PollingService.updateLastSyncAt` only gets called
+ * once a task chain is actually done, not while there's still follow-up
+ * work queued behind it.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * 1. jest.mock('../../common/config/secrets', ...) - forces INTEGRATIONS_ENABLED
+ *    to true for every test in this file (handleTask's first line is an
+ *    early-return if it's false).
+ *
+ * 2. beforeEach - builds a fresh TestingModule with PollingProcessor as the
+ *    real class under test, and mock providers for every constructor
+ *    dependency (CustomLoggerService, ContextService, IntegrationLoaderService,
+ *    CredentialService, PollingProducer, PollingService,
+ *    UserIntegrationContentService, UserIntegrationService). Only the
+ *    methods each test actually needs are given jest.fn() implementations.
+ *
+ * 3. describe('isReauthRequiredError') - calls the private method directly
+ *    via processor['isReauthRequiredError'](error) (bracket access bypasses
+ *    TypeScript's private modifier at the type level; it's still a real
+ *    private method at runtime). Covers: invalid_grant in message, "Token
+ *    has been expired or revoked" in message, code 401, response.status 401,
+ *    response.data.error === 'invalid_grant', and three false cases (network
+ *    timeout, 404, 500).
+ *
+ * 4. describe('handleTask - reauth error handling')
+ *    - 'should update syncStatus to REAUTH_REQUIRED on auth error': mocks
+ *      getInstance() to return a fake integration whose runTask() rejects
+ *      with an invalid_grant Error. Asserts handleTask(...) rejects (the
+ *      TaskExecutionFailedError rethrow), AND that
+ *      userIntegrationService.updateOne was called with { id:
+ *      'integration-123', syncStatus: REAUTH_REQUIRED }, AND that the
+ *      "requires re-authentication" log line fired.
+ *    - 'should schedule retry for retryable non-auth errors and not update
+ *      syncStatus': same setup but runTask() rejects with a plain "Network
+ *      timeout" Error. Asserts handleTask(...) resolves (not rejects) with
+ *      { retryScheduled: true, ... }, pollingProducer.enqueueRetryTask was
+ *      called, and updateOne was NOT called.
+ *
+ * 5. describe('handleTask - lastSyncAt update on success')
+ *    - buildJob(): Partial<Job> - shared fixture, job.data = {
+ *      userIntegrationId: 'integration-123', userId: 'user-456',
+ *      integrationDomain: 'crawler', credentials: { seedUrl: '...' }, task:
+ *      { type: 'start', payload: {} }, pollIntervalMinutes: 5 }.
+ *    - mockRunTask(result: { output: unknown[]; tasks: unknown[] }) - wires
+ *      getInstance() to return a fake integration whose initialize/shutdown
+ *      resolve immediately and whose runTask() resolves with the given
+ *      result.
+ *    - Three cases, each asserting whether pollingService.updateLastSyncAt
+ *      was called:
+ *        a. { output: [], tasks: [] } (terminal, no output) -> called.
+ *        b. { output: [], tasks: [{ type: 'crawlPage', ... }] } (more work
+ *           queued, no output yet) -> NOT called.
+ *        c. { output: [{ id: '1', ... }], tasks: [{ type: 'crawlPage', ... }] }
+ *           (output produced even though more tasks remain) -> called.
+ *      This is the exact truth table PollingProcessor.handleTask's
+ *      isTerminalTask logic implements - see that file's step 4.
+ */
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { Job } from 'bull';
 

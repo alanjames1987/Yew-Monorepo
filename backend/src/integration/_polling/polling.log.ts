@@ -1,3 +1,60 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file defines `pollingLogs`, one object holding every log message
+ * string that `PollingScheduler`, `PollingProducer`, `PollingProcessor`, and
+ * `PollingService` write, grouped by which of those four classes writes
+ * each message. Nothing here decides when to log - `pollingLogs` is just
+ * the wording, with `$PLACEHOLDER` tokens that get filled in with real
+ * values (like a specific `userIntegrationId` or error message) at the
+ * moment one of those four classes actually calls `.replace(vars)` on a
+ * message and logs it.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * Built via createLogs() (common/logger/create-logs.helper.ts), which turns
+ * this object into { key: { code, message, replace(vars) } } - `code` is
+ * `pollingLogs.<key>` (e.g. 'pollingLogs.cycleStarting'), and `.replace(vars)`
+ * fills in the $PLACEHOLDER tokens in each message (camelCase key ->
+ * $SCREAMING_SNAKE token, e.g. { taskType } fills in $TASK_TYPE).
+ *
+ * Grouped by the comments already in the object below, matching which file
+ * in this directory calls each group:
+ *
+ * 1. Scheduler group (cycleStarting, cycleComplete, integrationsDueForSync)
+ *    - emitted by polling.scheduler.ts's checkForDuePolls().
+ *
+ * 2. Producer group (taskCreationStarting through followUpTasksEnqueued) -
+ *    emitted by polling.producer.ts's createInitialPollTask/
+ *    enqueueFollowUpTasks.
+ *
+ * 3. Queue-level group (queueError, jobFailed, jobStalled,
+ *    duplicateJobCollisionFreed, queueCleanupSweepComplete) - emitted by
+ *    polling.producer.ts's onModuleInit() Bull event listeners and
+ *    cleanFinishedJobs(). Deliberately separate from the Producer group
+ *    above: these catch Bull/Redis-level problems (a dropped connection, a
+ *    worker dying mid-task) that never pass through our own try/catch
+ *    blocks at all.
+ *
+ * 4. Processor group (taskProcessingStarting through
+ *    integrationShutdownFailed) - emitted by polling.processor.ts's
+ *    handleTask().
+ *
+ * 5. Service group (outputSavingStarting through syncCompleteMarked) -
+ *    emitted by polling.service.ts's saveOutput()/updateLastSyncAt().
+ *
+ * 6. Loader group (integrationNotFound) - emitted by polling.processor.ts
+ *    when IntegrationLoaderService.getInstance() returns undefined.
+ *
+ * 7. Errors group (taskProcessingFailed, integrationLoadFailed,
+ *    outputSavingFailed, unexpectedError) - the failure-path counterparts to
+ *    groups 1-5 above, one per catch block across this directory.
+ */
+
 import { createLogs } from '../../common/logger/create-logs.helper';
 
 export const pollingLogs = createLogs('pollingLogs', {

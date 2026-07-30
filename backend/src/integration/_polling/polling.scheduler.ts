@@ -1,3 +1,56 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file defines `PollingScheduler`, the clock that kicks everything else
+ * off. Its `checkForDuePolls()` method runs once a minute and asks
+ * `UserIntegrationService` which integrations haven't synced recently
+ * enough. For each one that's due, `PollingScheduler` calls
+ * `PollingProducer.createInitialPollTask(integration)` to queue a `'start'`
+ * task for it. `PollingScheduler` doesn't run the sync itself, and it
+ * doesn't need to know what "syncing" actually involves for any given
+ * integration - it only decides who's due and hands the job to
+ * `PollingProducer`. A second method on the same class,
+ * `cleanupFinishedJobs()`, runs every 10 minutes as a safety net, calling
+ * `PollingProducer.cleanFinishedJobs(...)` to clear out finished jobs that
+ * should have been removed already but weren't. See `PollingProcessor` for
+ * what happens once a task is actually picked up off the queue.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * 1. checkForDuePolls() - @Cron(EVERY_MINUTE)
+ *    a. Bails immediately if INTEGRATIONS_ENABLED is false (secrets.ts).
+ *    b. due = await userIntegrationService.readManyPolling()
+ *       -> Promise<UserIntegration[]>. This query IS the scheduling rule:
+ *       rows where lastSyncAt is NULL or older than their own
+ *       pollIntervalMinutes. Deliberately not a pre-committed nextSyncAt
+ *       timestamp - that could get bumped forward without a sync actually
+ *       completing, silently hiding stuck integrations.
+ *    c. For each UserIntegration in `due`:
+ *       - Skip (log via pollingLogs.taskCreationSkippedNoCreds) if
+ *         integration.credentials is missing/empty.
+ *       - Otherwise await pollingProducer.createInitialPollTask(integration)
+ *         - takes the full UserIntegration object, returns void (or logs +
+ *           continues past the loop iteration on failure, never throws out
+ *           of the loop).
+ *    d. queueCounts = await pollingProducer.getQueueCounts() -> JobCounts
+ *       (Bull's live counts: waiting/active/completed/failed/delayed), logged
+ *       for visibility only.
+ *    e. Whole method is wrapped in try/catch that logs and does NOT rethrow -
+ *       a bad cycle must not stop the cron from running again next minute.
+ *
+ * 2. cleanupFinishedJobs() - @Cron(EVERY_10_MINUTES)
+ *    Backstop for PollingProducer's reactive 'duplicated'-event self-heal
+ *    (see that file). Calls
+ *    pollingProducer.cleanFinishedJobs(5 * 60 * 1000, 'cron') ->
+ *    Promise<{ completedRemoved: number; failedRemoved: number }>, on a 5
+ *    minute grace period. Also INTEGRATIONS_ENABLED-gated and
+ *    try/catch-without-rethrow, same reasoning as above.
+ */
+
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 

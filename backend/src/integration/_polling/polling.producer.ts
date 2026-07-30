@@ -1,3 +1,109 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file defines `PollingProducer`, the on-ramp to the Bull `task-runner`
+ * queue. Anything that needs a task run comes through one of its three
+ * methods: `PollingScheduler` calls `createInitialPollTask(integration)` for
+ * the very first task of a sync, and `PollingProcessor` calls
+ * `enqueueFollowUpTasks(jobData, tasks)` when a task's own result includes
+ * more work, or `enqueueRetryTask(jobData, delayMs, reason)` after a
+ * failure that should be retried instead of thrown. `PollingProducer` also
+ * keeps an eye on the queue itself, independent of any single task: its
+ * `onModuleInit()` method attaches listeners directly to the Bull `Queue`
+ * for `'error'`, `'stalled'`, and `'failed'` events (a dropped Redis
+ * connection, a stalled job, a worker that died mid-task), and reacts to
+ * one specific failure mode via the `'duplicated'` event, where a finished
+ * job's id doesn't get freed up the way it should, which would otherwise
+ * silently stop that integration from ever syncing again.
+ * `PollingProducer` never runs a task itself or touches saved content - it
+ * only shapes and queues Bull jobs, and reacts to what the queue reports
+ * back.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * 1. onModuleInit() - runs once at app boot (OnModuleInit lifecycle hook)
+ *    Registers four Bull event listeners directly on the Queue instance:
+ *      - 'error'   -> logs via pollingLogs.queueError
+ *      - 'failed'  -> (job: Job, error: Error) - logs via pollingLogs.jobFailed
+ *      - 'stalled' -> (job: Job) - logs via pollingLogs.jobStalled
+ *      - 'duplicated' -> (jobId: string) - THE SELF-HEAL. Bull emits this
+ *        whenever queue.add() is called with a jobId that already exists in
+ *        Redis (silent no-op otherwise). Handler: look up the job
+ *        (queue.getJob(jobId) -> Job | undefined), check its state
+ *        (job.getState() -> 'completed'|'failed'|'active'|'waiting'|...). If
+ *        it's still genuinely in-flight, leave it (expected dedup). If it's
+ *        completed/failed but still occupying the id (removeOnComplete/
+ *        removeOnFail didn't fire), call job.remove() and log via
+ *        pollingLogs.duplicateJobCollisionFreed - see the long comment above
+ *        this listener for the 2026-07-07 production incident this fixes.
+ *    Then calls cleanFinishedJobs(0, 'startup') as a one-time sweep on boot,
+ *    wrapped in its own try/catch (a failure here must not crash startup).
+ *
+ * 2. getQueueCounts(): Promise<JobCounts>
+ *    Thin pass-through to queue.getJobCounts(). Called by PollingScheduler
+ *    after each cycle purely for logging visibility.
+ *
+ * 3. cleanFinishedJobs(graceMs: number, reason: string):
+ *    Promise<{ completedRemoved: number; failedRemoved: number }>
+ *    Force-removes completed/failed jobs older than graceMs via
+ *    queue.clean(graceMs, 'completed') / queue.clean(graceMs, 'failed') (run
+ *    in parallel). Called with graceMs=0 once at startup (above) and with
+ *    graceMs=5*60*1000 every 10 minutes by PollingScheduler.cleanupFinishedJobs
+ *    - independent backstop that doesn't rely on the 'duplicated' handler
+ *    ever firing.
+ *
+ * 4. createInitialPollTask(integration: UserIntegration): Promise<void>
+ *    Called by PollingScheduler for each integration it decides is due.
+ *      - Input: the full UserIntegration domain object (id, userId,
+ *        integrationDomain, credentials, config, syncState,
+ *        pollIntervalMinutes, ...).
+ *      - Skips (logs, returns early) if integration.credentials is empty.
+ *      - Builds initialTask = { type: 'start', payload: {} }.
+ *      - jobId = generateJobId(integrationDomain, integration.id, initialTask)
+ *        (see #6) - this is what makes Bull reject a second 'start' task for
+ *        the same integration while one is already queued/running.
+ *      - queue.add('run-integration-task', jobData, jobOptions) where
+ *        jobData = { userIntegrationId, userId, integrationDomain,
+ *        credentials, config, syncState, pollIntervalMinutes, task:
+ *        initialTask, currentPriority: 1, retryCount: 0 } and jobOptions =
+ *        { jobId, priority: 1, attempts: 3, backoff: { type: 'exponential',
+ *        delay: 2000 } }. This exact jobData shape is what
+ *        PollingProcessor.handleTask destructures out of job.data.
+ *
+ * 5. enqueueFollowUpTasks(jobData: any, tasks: BaseTask[]): Promise<void>
+ *    Called by PollingProcessor when a task's result includes more tasks to
+ *    run (e.g. crawler found more links). For each BaseTask in `tasks`:
+ *      - nextPriority = min(jobData.currentPriority + 1, 10) - gradual
+ *        priority degradation so fresh syncs keep an edge for a few
+ *        generations, capped at 10.
+ *      - jobId = generateJobId(jobData.integrationDomain,
+ *        jobData.userIntegrationId, task)
+ *      - queue.add('run-integration-task', { ...jobData, task, currentPriority:
+ *        nextPriority, retryCount: 0 }, { jobId, priority: nextPriority,
+ *        attempts: 3, backoff: {...} })
+ *
+ * 6. enqueueRetryTask(jobData: any, delayMs: number, reason?: string): Promise<void>
+ *    Called by PollingProcessor's catch block when a failure is retryable.
+ *    nextRetryCount = (jobData.retryCount || 0) + 1. Re-enqueues the SAME
+ *    task (no jobId override this time - a delayed retry, not a dedup
+ *    target) with { priority: jobData.currentPriority || 5, attempts: 1,
+ *    delay: delayMs }.
+ *
+ * 7. generateJobId(integrationDomain, userIntegrationId, task: BaseTask): string
+ *    (private) Format: `${domain}-${userIntegrationId}-${task.type}-${payloadHash}`,
+ *    where payloadHash = simpleHash(JSON.stringify(task.payload || {})).
+ *    Deterministic and content-derived - the same logical task always
+ *    produces the same jobId, which is the whole dedup mechanism.
+ *
+ * 8. simpleHash(str: string): string
+ *    (private) A basic 32-bit rolling hash, base36-encoded. Not
+ *    cryptographic - only needs to be stable and cheap, not collision-proof.
+ */
+
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import { Job, JobCounts, Queue } from 'bull';

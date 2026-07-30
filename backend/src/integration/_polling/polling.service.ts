@@ -1,3 +1,110 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file defines `PollingService`, which takes whatever an integration
+ * plugin found while running a task and actually saves it.
+ * `PollingProcessor` calls its `saveOutput(userIntegrationId,
+ * integrationVersion, outputs)` method with the plugin's raw `output` array.
+ * For each item in that array, `PollingService` first checks
+ * `UserIntegrationContentService` for whether something's already been
+ * saved for it and hasn't changed, skipping it if so. If it's new or
+ * different, `PollingService` makes sure the content is in the right shape,
+ * writes it via `UserIntegrationContentService.createOne(...)`, and then
+ * tries to make it searchable through both `ElasticsearchContentService`
+ * (full-text) and `EmbeddingIndexerService` (vector embeddings) - without
+ * letting a failure in either of those last two calls undo the database
+ * write that already succeeded. `PollingService.updateLastSyncAt(...)` is
+ * also the only place in this directory that marks an integration as
+ * caught up once a sync finishes, which is what makes it
+ * stop showing up as "due" in `PollingScheduler`'s next `readManyPolling()` check.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * 1. saveOutput(userIntegrationId: string, integrationVersion: string, outputs: BaseTaskOutput[]): Promise<void>
+ *    Called once per PollingProcessor.handleTask() run, with that task's
+ *    full output array.
+ *
+ *    a. Parent lookup (once per batch, not once per row - see
+ *       plans/advanced-search-vector-embeddings.md and
+ *       docs/docs/backend/data-storage/entity.md "Denormalizing Ancestor
+ *       Ids"): userIntegration = await userIntegrationService.readOne({ id:
+ *       userIntegrationId }) -> UserIntegration. No `user` field passed -
+ *       this is the internal/polling access path, unscoped by design (see
+ *       UserIntegrationService.readOne). userId and integrationDomain for
+ *       every row saved in this call come from userIntegration, not from a
+ *       parameter.
+ *
+ *    b. outputsWithIds = outputs.filter(o => Boolean(o.id)) - only outputs
+ *       with a stable external id get persisted (id is BaseTaskOutput's
+ *       idempotency key). Empty after filtering -> log + return early.
+ *
+ *    c. externalIds = outputsWithIds.map(o => o.id) -> string[]
+ *       latestByExternalId = await contentService.readLatestByExternalIds({
+ *       userIntegrationId, externalIds }) -> Map<string, UserIntegrationContent>
+ *       - the current saved state (if any) for each id, fetched in one query.
+ *
+ *    d. For each output in outputsWithIds:
+ *       - latest = latestByExternalId.get(output.id)
+ *       - hasChanged = hasContentChanged(latest, output) (#4) - skip entirely
+ *         (no-op) if latest exists and hasChanged is false.
+ *       - { content, issues } = ensureValidContent(output.content, output.id)
+ *         (#3) - content is always a valid BaseContent-shaped object after
+ *         this, issues lists which fields were backfilled (logged via
+ *         pollingLogs.contentShapeFallbackApplied if non-empty).
+ *       - saved = await contentService.createOne({ userIntegrationId, userId,
+ *         integrationDomain, integrationVersion, content, externalId:
+ *         output.id || null, externalTimestamp: output.timestamp || null,
+ *         searchableText: output.searchableText || '' }) -> UserIntegrationContent.
+ *         A UserIntegrationContentDuplicateError here (lost a concurrent
+ *         insert race on the same externalId) is caught and skipped via
+ *         `continue` - benign, someone else already saved it. Any other
+ *         error rethrows and fails the whole saveOutput call.
+ *       - await elasticsearchContentService.indexOne(saved) - wrapped in its
+ *         own try/catch; failure is logged
+ *         (pollingLogs.elasticsearchIndexingFailed) and swallowed, since the
+ *         Postgres write already succeeded and must not be undone by a
+ *         search-index problem.
+ *       - await embeddingIndexerService.indexOne(saved) - same pattern:
+ *         own try/catch, logged and swallowed on failure. Looks up every
+ *         embedding_config attached to this userIntegrationId and generates
+ *         chunk embeddings for `saved` against each (see
+ *         user-integration-embedding-config/embedding-indexer.service.ts).
+ *
+ *    e. Whole method wrapped in an outer try/catch: any error not already
+ *       handled above logs pollingLogs.outputSavingFailed and rethrows as
+ *       OutputSaveFailedError(userIntegrationId, error).
+ *
+ * 2. updateLastSyncAt(userIntegrationId: string, pollIntervalMinutes: number): Promise<void>
+ *    Called by PollingProcessor after a task run that either produced output
+ *    or was terminal (no follow-up tasks queued).
+ *      - now = new Date(); nextSyncAt = now + pollIntervalMinutes minutes
+ *        (purely for display - PollingScheduler's readManyPolling query
+ *        never reads nextSyncAt, only lastSyncAt).
+ *      - await userIntegrationService.updateOne({ id: userIntegrationId,
+ *        lastSyncAt: now, nextSyncAt, syncStatus: UserIntegrationSyncStatus.ACTIVE })
+ *
+ * 3. ensureValidContent(content: any, externalId: string): { content: Record<string, any>; issues: string[] } (private)
+ *    Guarantees every BaseContent field (title/summary/body/source/metadata)
+ *    is present and correctly typed before the row is saved, backfilling a
+ *    synthesized value and recording the field name in `issues` for any that
+ *    are missing/wrong-typed, rather than dropping the item or failing the
+ *    batch (same "one bad item doesn't block others" principle as the rest
+ *    of this file). Fallback chain: title <- externalId or 'Untitled'; body
+ *    <- summary or title; summary <- body or title; source <- '' (empty
+ *    string is a valid deliberate value, e.g. hello-world - only backfilled
+ *    if missing/wrong type entirely); metadata <- {}.
+ *
+ * 4. hasContentChanged(previous: any, next: any): boolean (private)
+ *    false only if ALL of: previous exists, externalTimestamp matches,
+ *    searchableText matches (string equality), and JSON.stringify(content)
+ *    matches. true (meaning "save it") if previous is falsy or any of those
+ *    differ.
+ */
+
 import { Injectable } from '@nestjs/common';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';

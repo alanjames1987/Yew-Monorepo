@@ -1,3 +1,62 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file, `PollingModule`, wires the whole polling system together for
+ * NestJS. It doesn't do any polling itself - instead it registers the Bull
+ * `task-runner` queue against Redis, sets the ground rules for how jobs on
+ * that queue behave (how many run at once, what happens when one finishes),
+ * and declares the four provider classes that do the actual work:
+ * `PollingScheduler` (decides what's due), `PollingProducer` (queues jobs),
+ * `PollingProcessor` (runs them), and `PollingService` (saves what they
+ * find). Only `PollingService` is exported for other modules to inject -
+ * the other three run purely because `PollingModule` registers them, not
+ * because anything outside this directory calls them directly.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * 1. BullModule.forRoot({ redis: REDIS_CONNECTION_URL })
+ *    Connects Bull to Redis once for the whole app. REDIS_CONNECTION_URL
+ *    comes from common/config/secrets.ts.
+ *
+ * 2. BullModule.registerQueue({ name: 'task-runner', limiter, defaultJobOptions })
+ *    Declares the single queue every polling job runs through, and its
+ *    defaults:
+ *      - limiter: { max: 10, duration: 1000 } - global throttle, at most 10
+ *        jobs/second across ALL integrations combined.
+ *      - defaultJobOptions.priority: 10 - see PollingProducer for the actual
+ *        priority scheme (1 = freshest, 10 = deepest backfill).
+ *      - defaultJobOptions.removeOnComplete / removeOnFail: true - jobs use
+ *        permanent, content-derived ids (PollingProducer.generateJobId), so a
+ *        finished job MUST be removed or its id stays "used up" forever and
+ *        silently blocks that exact task from ever running again.
+ *
+ * 3. imports: CredentialModule.forRoot(REDIS_CONNECTION_URL), IntegrationLoaderModule,
+ *    UserIntegrationModule, UserIntegrationContentModule, UserIntegrationEmbeddingConfigModule
+ *    Everything the four providers below need injected:
+ *      - CredentialModule -> CredentialService (OAuth token refresh, used by PollingProcessor)
+ *      - IntegrationLoaderModule -> IntegrationLoaderService (loads/instantiates integration plugins)
+ *      - UserIntegrationModule -> UserIntegrationService (reads/updates user_integration rows)
+ *      - UserIntegrationContentModule -> UserIntegrationContentService, ElasticsearchContentService
+ *      - UserIntegrationEmbeddingConfigModule -> EmbeddingIndexerService (generates
+ *        embeddings for saved content; see that module for why it, not
+ *        EmbeddingConfigModule, is imported here)
+ *
+ * 4. providers: PollingScheduler, PollingProducer, PollingProcessor, PollingService
+ *    The four files documented individually in this directory. Registering
+ *    them here is what makes PollingScheduler's @Cron() decorators and
+ *    PollingProcessor's @Process() decorator actually start running - there
+ *    is no other entry point that calls them directly.
+ *
+ * 5. exports: PollingService
+ *    The only thing another module can inject from this one. Used by
+ *    integration debug/admin endpoints that need to trigger saveOutput
+ *    directly; the scheduler/producer/processor are internal to this module.
+ */
+
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bull';
 

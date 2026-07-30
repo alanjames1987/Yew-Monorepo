@@ -9,10 +9,19 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // for that integration's content against it). See
 // plans/advanced-search-vector-embeddings.md "Data model" for the full
 // reasoning.
+//
+// Every statement below uses IF NOT EXISTS / IF EXISTS, deliberately -
+// this migration (and every migration in this project) must be safe to
+// run any number of times, including against a database where the
+// schema change was already applied by hand and never recorded in
+// TypeORM's own migrations table. See AUTO_MIGRATION in
+// backend/src/common/config/secrets.ts, which runs pending migrations on
+// every homelab startup - a migration that errors on "already exists"
+// would block the app from ever starting again.
 export class CreateEmbeddingConfig1770500000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
-      CREATE TABLE "embedding_config" (
+      CREATE TABLE IF NOT EXISTS "embedding_config" (
         "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
         "user_id" uuid NOT NULL,
         "provider" varchar(100) NOT NULL,
@@ -26,12 +35,12 @@ export class CreateEmbeddingConfig1770500000000 implements MigrationInterface {
     `);
 
     await queryRunner.query(`
-      CREATE INDEX "IDX_embedding_config_user_id"
+      CREATE INDEX IF NOT EXISTS "IDX_embedding_config_user_id"
       ON "embedding_config" ("user_id");
     `);
 
     await queryRunner.query(`
-      CREATE TABLE "user_integration_embedding_config" (
+      CREATE TABLE IF NOT EXISTS "user_integration_embedding_config" (
         "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
         "user_integration_id" uuid NOT NULL,
         "embedding_config_id" uuid NOT NULL,
@@ -45,17 +54,17 @@ export class CreateEmbeddingConfig1770500000000 implements MigrationInterface {
     `);
 
     await queryRunner.query(`
-      CREATE INDEX "IDX_uiec_user_integration_id"
+      CREATE INDEX IF NOT EXISTS "IDX_uiec_user_integration_id"
       ON "user_integration_embedding_config" ("user_integration_id");
     `);
 
     await queryRunner.query(`
-      CREATE INDEX "IDX_uiec_embedding_config_id"
+      CREATE INDEX IF NOT EXISTS "IDX_uiec_embedding_config_id"
       ON "user_integration_embedding_config" ("embedding_config_id");
     `);
 
     await queryRunner.query(`
-      CREATE UNIQUE INDEX "IDX_uiec_user_integration_embedding_config"
+      CREATE UNIQUE INDEX IF NOT EXISTS "IDX_uiec_user_integration_embedding_config"
       ON "user_integration_embedding_config" ("user_integration_id", "embedding_config_id");
     `);
   }

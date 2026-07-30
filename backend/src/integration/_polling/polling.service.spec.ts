@@ -1,3 +1,60 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file tests `PollingService.saveOutput` and `PollingService.updateLastSyncAt`
+ * against a NestJS `TestingModule` where `UserIntegrationService`,
+ * `UserIntegrationContentService`, `ElasticsearchContentService`, and
+ * `EmbeddingIndexerService` are all replaced with `jest.fn()` mocks. It
+ * checks that an output with a real `id` field gets passed to
+ * `UserIntegrationContentService.createOne`, that an output without one is
+ * skipped entirely, and that `updateLastSyncAt` computes the correct
+ * `nextSyncAt` from the current time plus `pollIntervalMinutes`.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * 1. beforeEach - builds a fresh TestingModule with PollingService as the
+ *    real class under test, and mock providers for CustomLoggerService,
+ *    ContextService, UserIntegrationService, UserIntegrationContentService,
+ *    ElasticsearchContentService, EmbeddingIndexerService.
+ *      - UserIntegrationService.readOne is mocked to resolve { id: 'ui-1',
+ *        userId: 'u-1', integrationDomain: 'crawler' } - this is the parent
+ *        lookup saveOutput now does at the top of every call (see
+ *        polling.service.ts step 1a) to derive userId/integrationDomain, so
+ *        every test implicitly gets those two values from here rather than
+ *        passing them as arguments.
+ *      - UserIntegrationContentService.createOne resolves { id: 'content-1',
+ *        userIntegrationId: 'ui-1' }.
+ *
+ * 2. 'persists non-200 outputs when they have a stable id'
+ *    Calls service.saveOutput('ui-1', '1.0.0', [outputs]) with one output
+ *    that has code: 500 but a real id ('https://example.com/error') and a
+ *    timestamp. Asserts contentService.createOne was called with an object
+ *    containing userIntegrationId: 'ui-1', userId: 'u-1' (from the mocked
+ *    readOne, not the call args), integrationDomain: 'crawler' (same),
+ *    integrationVersion: '1.0.0', externalId matching the output's id, and
+ *    searchableText passed through. Confirms saveOutput persists by id
+ *    presence, not by HTTP status code.
+ *
+ * 3. 'skips outputs without id'
+ *    Same call shape, but the output has code: 200 and no id field. Asserts
+ *    contentService.createOne was NOT called - this is the
+ *    outputsWithIds.length === 0 early-return path (polling.service.ts step
+ *    1b).
+ *
+ * 4. 'recomputes nextSyncAt from now + pollIntervalMinutes when marking sync
+ *    complete'
+ *    Freezes time via jest.useFakeTimers().setSystemTime(...), calls
+ *    service.updateLastSyncAt('ui-1', 5), and asserts
+ *    userIntegrationService.updateOne was called with { id: 'ui-1',
+ *    lastSyncAt: <frozen now>, nextSyncAt: <frozen now + 5 minutes> } -
+ *    verifies the exact minute-to-millisecond math in
+ *    PollingService.updateLastSyncAt.
+ */
+
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';

@@ -12,6 +12,17 @@ let FRONTEND_URL: string = '';
 
 let INTEGRATIONS_ENABLED: boolean = true; // Default to true for production
 
+// Whether to run pending TypeORM migrations at process startup, before
+// the app starts accepting traffic. Same "two deployment paths, two
+// defaults" split as INTEGRATIONS_ENABLED below - AWS/ECS deploys run
+// migrations as their own explicit, manual pipeline step (see
+// .gitlab-ci.yml manual-run-production-migration), so this defaults to
+// false there and would need YEW_SECRETS.AUTO_MIGRATION = "true" to
+// override. The homelab/plain-env path has no equivalent pipeline to run
+// a separate migration step from, so it defaults to true there - set
+// AUTO_MIGRATION=false explicitly to opt out.
+let AUTO_MIGRATION: boolean = false;
+
 // When true, integrations whose manifest declares `authType: "oauth"` are
 // excluded from loading entirely (no external auth redirect is reachable
 // when running fully offline). See docs/docs/integration/writing-integrations.md.
@@ -88,6 +99,8 @@ try {
 
   INTEGRATIONS_ENABLED = secrets.INTEGRATIONS_ENABLED?.toLowerCase() === 'true';
 
+  AUTO_MIGRATION = secrets.AUTO_MIGRATION?.toLowerCase() === 'true';
+
   OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
 
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
@@ -135,6 +148,8 @@ try {
 
   INTEGRATIONS_ENABLED =
     process.env.INTEGRATIONS_ENABLED?.toLowerCase() !== 'false';
+
+  AUTO_MIGRATION = process.env.AUTO_MIGRATION?.toLowerCase() !== 'false';
 
   OFFLINE_MODE = process.env.OFFLINE_MODE?.toLowerCase() === 'true';
 
@@ -189,6 +204,7 @@ export {
   BACKEND_URL,
   FRONTEND_URL,
   INTEGRATIONS_ENABLED,
+  AUTO_MIGRATION,
   OFFLINE_MODE,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,

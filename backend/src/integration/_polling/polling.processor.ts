@@ -1,3 +1,125 @@
+/**
+ * ============================================================================
+ * OVERVIEW
+ * ============================================================================
+ *
+ * This file defines `PollingProcessor`, where the actual work happens. Its
+ * `handleTask(job)` method is the single handler Bull calls for every job on
+ * the `task-runner` queue. It asks `IntegrationLoaderService` to load and
+ * construct the right integration plugin for the job's `integrationDomain`,
+ * runs the task by calling that plugin's own `runTask(task)` method, and
+ * then acts on whatever that call returns - an object with an `output`
+ * array and an optional `tasks` array. Any `output` gets handed to
+ * `PollingService.saveOutput(...)`; any follow-up `tasks` get handed to
+ * `PollingProducer.enqueueFollowUpTasks(...)`; and if the sync is actually
+ * done, `PollingProcessor` calls `PollingService.updateLastSyncAt(...)` to
+ * mark the integration caught up. When the plugin's `runTask` call throws
+ * instead, `PollingProcessor` has to work out what kind of failure it is -
+ * worth an automatic retry via `PollingProducer.enqueueRetryTask(...)`,
+ * a sign the connection needs reauthorization
+ * (`UserIntegrationService.updateOne({ syncStatus: REAUTH_REQUIRED })`), or
+ * a genuine failure that gets thrown as a `TaskExecutionFailedError`. No
+ * matter how a task ends, `PollingProcessor` always calls the plugin's own
+ * `shutdown()` method afterward so nothing it opened (like an FTP
+ * connection) gets left open.
+ *
+ * ============================================================================
+ * STEP BY STEP
+ * ============================================================================
+ *
+ * 1. handleTask(job: Job) - @Process({ name: 'run-integration-task', concurrency: 10 })
+ *    job.data is the exact jobData object PollingProducer built (see that
+ *    file's createInitialPollTask/enqueueFollowUpTasks/enqueueRetryTask).
+ *    Destructures: { userIntegrationId, integrationDomain, credentials,
+ *    config, task, pollIntervalMinutes } = job.data.
+ *
+ * 2. Early return null if !INTEGRATIONS_ENABLED (secrets.ts) - lets the app
+ *    run with polling fully disabled, e.g. local dev.
+ *
+ * 3. Load and initialize the integration plugin:
+ *    - contentLookup = new UserIntegrationContentLookup(userIntegrationContentService, userIntegrationId)
+ *      (see content-lookup.ts) - supplies the exists/readStates callbacks the
+ *      plugin needs to know what it's already saved.
+ *    - integrationInputCredentials = { ...credentials, __config: config }
+ *    - integration = integrationLoaderService.getInstance(integrationDomain,
+ *      integrationInputCredentials, contentLookup.exists, credentialService,
+ *      userIntegrationId, logger, contentLookup.readStates) -> the
+ *      instantiated plugin, or undefined. undefined here is turned into a
+ *      thrown IntegrationNotFoundError (getInstance() itself only warns +
+ *      returns undefined, it doesn't throw - that contract exists for its
+ *      OTHER caller, the OAuth callback, which wants a soft failure).
+ *    - `integration` is declared OUTSIDE the try block specifically so the
+ *      finally block (#7) can always reach it to call shutdown().
+ *    - integrationVersion = integrationLoaderService.get(integrationDomain)
+ *      ?.manifest.version ?? 'unknown' - stamped onto every saved content row.
+ *    - await integration.initialize()
+ *
+ * 4. Run the task and persist its output:
+ *    - result = await integration.runTask(task) -> { output: BaseTaskOutput[],
+ *      tasks?: BaseTask[] }
+ *    - if result.output.length > 0: await pollingService.saveOutput(
+ *      userIntegrationId, integrationVersion, result.output) - see
+ *      polling.service.ts for the full shape saveOutput expects/does.
+ *    - if result.tasks?.length > 0: await pollingProducer.enqueueFollowUpTasks(
+ *      job.data, result.tasks)
+ *    - isTerminalTask = !result.tasks || result.tasks.length === 0. If
+ *      result.output.length > 0 OR isTerminalTask: await
+ *      pollingService.updateLastSyncAt(userIntegrationId, pollIntervalMinutes)
+ *      - marks the integration "caught up" so it stops showing as due. Not
+ *      gated on output alone, because a fully-synced integration with
+ *      nothing new to report would otherwise never get marked synced.
+ *    - Returns { outputCount, followUpTaskCount } (Bull records this as the
+ *      job's result, not read by any of our own code).
+ *
+ * 5. catch (error) - error classification, in order:
+ *    a. retryDelayMs = getRetryDelayMs(job.data, error) -> number | null (see
+ *       #9). If not null: pollingProducer.enqueueRetryTask(job.data,
+ *       retryDelayMs, getRetryReason(error)), then RETURN (not throw) {
+ *       outputCount: 0, followUpTaskCount: 0, retryScheduled: true,
+ *       retryDelayMs } - Bull sees this job as succeeded; the retry is a
+ *       brand new job.
+ *    b. isReauthRequiredError(error) -> boolean (see #8). If true:
+ *       userIntegrationService.updateOne({ id: userIntegrationId, syncStatus:
+ *       UserIntegrationSyncStatus.REAUTH_REQUIRED }) - wrapped in its own
+ *       try/catch so a failure here doesn't swallow the original error.
+ *    c. Always logs pollingLogs.taskProcessingFailed, then throws
+ *       TaskExecutionFailedError(task.type, userIntegrationId, error) - this
+ *       IS a Bull-level failure (triggers the 'failed' event PollingProducer
+ *       listens for).
+ *
+ * 6. finally - if `integration` was ever assigned, await integration.shutdown(),
+ *    itself wrapped in try/catch (logs pollingLogs.integrationShutdownFailed
+ *    on failure, never throws out of finally). Runs on every path - success,
+ *    retry, or throw - since getInstance() builds a fresh instance per job
+ *    and stateful integrations (e.g. FTP) would otherwise leak a connection
+ *    per job.
+ *
+ * 7. isReauthRequiredError(error: any): boolean (private)
+ *    True if error.message includes 'invalid_grant' or 'Token has been
+ *    expired or revoked', OR error.response?.data?.error === 'invalid_grant',
+ *    OR error.code === 401, OR error.response?.status === 401.
+ *
+ * 8. getRetryDelayMs(jobData: any, error: any): number | null (private)
+ *    null if !isRetryableError(error) (#11) or jobData.retryCount >= 5
+ *    (maxRetries). Otherwise: exponentialMs = min(60000, 2^retryCount * 1000),
+ *    + up to 500ms jitter, then raised to at least getRetryAfterMs(error) (#10)
+ *    if the error carried a Retry-After header.
+ *
+ * 9. getRetryReason(error: any): string (private)
+ *    error.message ?? error.code ?? error.response?.status?.toString() ??
+ *    'retryable error' - purely for logging.
+ *
+ * 10. getRetryAfterMs(error: any): number | null (private)
+ *     Reads error.response?.headers?.['retry-after'], parses as a number of
+ *     seconds (-> ms) or an HTTP date (-> ms until then). null if absent/
+ *     unparseable.
+ *
+ * 11. isRetryableError(error: any): boolean (private)
+ *     True for HTTP 429/503/504, network error codes
+ *     (ETIMEDOUT/ECONNRESET/ENOTFOUND/EAI_AGAIN), or a message containing
+ *     'timeout' / 'connection reset' / 'temporary failure'.
+ */
+
 import { Process, Processor } from '@nestjs/bull';
 import { Job } from 'bull';
 
