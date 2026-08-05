@@ -21,3 +21,67 @@ include:
   - infra/docker/docker-compose.yaml
   - backend/docker-compose.yaml
   - frontend/docker-compose.yaml
+
+# headless-crawler + yew-proxy: optional JS-rendering + Tor-proxying support
+# for the Crawler integration. Declared directly in this file rather than as
+# their own included compose file, since neither benefits from standalone
+# use the way backend/frontend do (see plans/crawler-headless-rendering-and-proxy.md).
+# Local-development scope only - homelab/AWS deployment of these two is not
+# addressed here.
+#
+# `yew` is redeclared (not `external: true`) for the same reason
+# infra/docker/docker-compose.yaml and backend/docker-compose.yaml do -
+# Compose's `include:` can't reconcile an `external: true` network against
+# one owned elsewhere at plan time, but merges identically-declared
+# non-external networks across included files without issue.
+networks:
+  yew:
+    driver: bridge
+
+services:
+  yew-proxy:
+    build:
+      context: ./proxy
+    container_name: yew-proxy
+    restart: unless-stopped
+    environment:
+      NEW_IDENTITY_INTERVAL_MINUTES: ${NEW_IDENTITY_INTERVAL_MINUTES:-10}
+      YEW_PROXY_TOKEN: ${YEW_PROXY_TOKEN:-}
+    healthcheck:
+      # /healthz checks Tor's own reported bootstrap percentage (not just
+      # whether the SOCKS port accepts a TCP connection - confirmed live
+      # that the port opens well before Tor can actually route traffic).
+      # Real bootstraps observed taking 60-90s in this environment.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:8080/healthz',(r)=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 90s
+    networks:
+      - yew
+
+  headless-crawler:
+    image: ghcr.io/browserless/chromium:latest
+    container_name: headless-crawler
+    restart: unless-stopped
+    depends_on:
+      yew-proxy:
+        condition: service_healthy
+    environment:
+      TOKEN: ${HEADLESS_CRAWLER_TOKEN:-}
+      # NOTE: there is no container-level "default launch args" config in
+      # this browserless version (2.55.1) - verified live, no such env var
+      # exists. Proxy routing has to be supplied per-request instead, via a
+      # `launch` query-string JSON param on every call to /content. See
+      # HEADLESS_CRAWLER_PROXY_SERVER in the Yew backend's own env config,
+      # and plans/crawler-headless-rendering-and-proxy.md.
+    ports:
+      - '${HEADLESS_CRAWLER_PORT:-3030}:3000'
+    networks:
+      - yew

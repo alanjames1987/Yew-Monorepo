@@ -25,6 +25,12 @@ describe('Crawler Integration', () => {
     );
   };
 
+  // headless-crawler's own HTTP response is always 200/ok regardless of
+  // what the target page returned - the target's real status/final URL
+  // come back as X-Response-Code/X-Response-URL headers instead (confirmed
+  // against a real browserless/chrome instance). This mocks that actual
+  // shape, not a plain fetch() Response, since CrawlerIntegration.request()
+  // now calls headless-crawler rather than fetching `url` directly.
   const mockFetch = (response: {
     status: number;
     contentType: string;
@@ -32,17 +38,24 @@ describe('Crawler Integration', () => {
     url?: string;
   }) => {
     (global as any).fetch = jest.fn().mockResolvedValue({
-      status: response.status,
+      ok: true,
+      status: 200,
       headers: {
         get: (key: string) => {
-          if (key.toLowerCase() === 'content-type') {
+          const lower = key.toLowerCase();
+          if (lower === 'content-type') {
             return response.contentType;
+          }
+          if (lower === 'x-response-code') {
+            return String(response.status);
+          }
+          if (lower === 'x-response-url') {
+            return response.url || 'https://yewsearch.com/page?b=2&a=1';
           }
           return null;
         },
       },
       text: jest.fn().mockResolvedValue(response.body),
-      url: response.url || 'https://yewsearch.com/page?b=2&a=1',
     });
   };
 

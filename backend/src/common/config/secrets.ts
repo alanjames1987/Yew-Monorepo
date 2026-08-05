@@ -28,6 +28,21 @@ let AUTO_MIGRATION: boolean = false;
 // when running fully offline). See docs/docs/integration/writing-integrations.md.
 let OFFLINE_MODE: boolean = false;
 
+// The Crawler integration always renders pages through this HTTP service
+// (see backend/src/integration/crawler/src/main.ts and
+// plans/crawler-headless-rendering-and-proxy.md) rather than raw fetch(),
+// so it can handle JS-rendered pages. No fallback - if unset, Crawler tasks
+// fail (surfaced through the same retryable-error path as any other
+// connection failure).
+let HEADLESS_CRAWLER_URL: string = '';
+let HEADLESS_CRAWLER_TOKEN: string = '';
+
+// Optional. A SOCKS5/HTTP proxy URL (e.g. socks5://yew-proxy:9050) appended
+// to every headless-crawler request as a Chrome --proxy-server launch flag.
+// Unset means headless-crawler renders pages directly, no proxy at all -
+// this is never required just to use headless-crawler.
+let HEADLESS_CRAWLER_PROXY_SERVER: string = '';
+
 let GOOGLE_CLIENT_ID: string = '';
 let GOOGLE_CLIENT_SECRET: string = '';
 
@@ -103,6 +118,10 @@ try {
 
   OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
 
+  HEADLESS_CRAWLER_URL = secrets.HEADLESS_CRAWLER_URL;
+  HEADLESS_CRAWLER_TOKEN = secrets.HEADLESS_CRAWLER_TOKEN;
+  HEADLESS_CRAWLER_PROXY_SERVER = secrets.HEADLESS_CRAWLER_PROXY_SERVER;
+
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = secrets.GOOGLE_CLIENT_SECRET;
 
@@ -152,6 +171,10 @@ try {
   AUTO_MIGRATION = process.env.AUTO_MIGRATION?.toLowerCase() !== 'false';
 
   OFFLINE_MODE = process.env.OFFLINE_MODE?.toLowerCase() === 'true';
+
+  HEADLESS_CRAWLER_URL = process.env.HEADLESS_CRAWLER_URL;
+  HEADLESS_CRAWLER_TOKEN = process.env.HEADLESS_CRAWLER_TOKEN;
+  HEADLESS_CRAWLER_PROXY_SERVER = process.env.HEADLESS_CRAWLER_PROXY_SERVER;
 
   GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
@@ -206,6 +229,9 @@ export {
   INTEGRATIONS_ENABLED,
   AUTO_MIGRATION,
   OFFLINE_MODE,
+  HEADLESS_CRAWLER_URL,
+  HEADLESS_CRAWLER_TOKEN,
+  HEADLESS_CRAWLER_PROXY_SERVER,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   OAUTH_REDIRECT_BASE_URL,

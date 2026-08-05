@@ -6,6 +6,11 @@ import {
   BaseTaskResult,
   BaseContent,
 } from '../../_base/main';
+import {
+  HEADLESS_CRAWLER_URL,
+  HEADLESS_CRAWLER_TOKEN,
+  HEADLESS_CRAWLER_PROXY_SERVER,
+} from '../../../common/config/secrets';
 
 export type CrawlerTaskType = 'start' | 'crawlPage';
 
@@ -217,6 +222,63 @@ export class CrawlerIntegration extends BaseIntegration {
       .trim();
   }
 
+  /**
+   * Fetches a page by asking headless-crawler to render it in a real
+   * browser, rather than a raw fetch() - this is what lets Crawler handle
+   * JS-rendered pages. `protected`, not `private`, purely so it stays a
+   * clean, named seam for a future alternate fetch strategy - see
+   * plans/crawler-headless-rendering-and-proxy.md.
+   *
+   * headless-crawler's own HTTP response is always 200 regardless of what
+   * the target page returned - the target's real status/final URL come
+   * back as X-Response-Code/X-Response-URL response headers instead
+   * (confirmed against a real browserless/chrome instance), so those are
+   * what get mapped onto the returned object's `status`/`url`, not
+   * headless-crawler's own response.status.
+   */
+  protected async request(url: string): Promise<Response> {
+    const renderUrl = new URL('/content', HEADLESS_CRAWLER_URL);
+    if (HEADLESS_CRAWLER_TOKEN) {
+      renderUrl.searchParams.set('token', HEADLESS_CRAWLER_TOKEN);
+    }
+    if (HEADLESS_CRAWLER_PROXY_SERVER) {
+      renderUrl.searchParams.set(
+        'launch',
+        JSON.stringify({
+          args: [`--proxy-server=${HEADLESS_CRAWLER_PROXY_SERVER}`],
+        }),
+      );
+    }
+
+    const upstream = await fetch(renderUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+
+    if (!upstream.ok) {
+      throw new Error(
+        `headless-crawler request failed (${upstream.status}): ${await upstream.text()}`,
+      );
+    }
+
+    const targetStatus =
+      Number(upstream.headers.get('x-response-code')) || upstream.status;
+    const targetUrl = upstream.headers.get('x-response-url') || url;
+    const contentType = upstream.headers.get('content-type') || '';
+    const html = await upstream.text();
+
+    return {
+      status: targetStatus,
+      url: targetUrl,
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === 'content-type' ? contentType : null,
+      },
+      text: async () => html,
+    } as unknown as Response;
+  }
+
   private async handleCrawlPage(task: CrawlerTask): Promise<CrawlerTaskResult> {
     const output: CrawlerTaskOutput[] = [];
     const tasks: CrawlerTask[] = [];
@@ -253,10 +315,7 @@ export class CrawlerIntegration extends BaseIntegration {
 
     let response: any;
     try {
-      response = await fetch(currentUrl, {
-        method: 'GET',
-        redirect: 'follow',
-      });
+      response = await this.request(currentUrl);
     } catch (error: any) {
       const wrapped: any = new Error(
         `Crawler request failed for ${currentUrl}: ${error?.message || 'unknown error'}`,
