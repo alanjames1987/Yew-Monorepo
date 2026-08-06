@@ -1,0 +1,43 @@
+# yew-proxy
+
+A self-contained Tor SOCKS5 proxy with scheduled + on-demand identity
+rotation. Built for the `Crawler` integration's `headless-crawler` (see
+`plans/crawler-headless-rendering-and-proxy.md`) - no other container talks
+to this one directly.
+
+## What's inside
+
+- `tor`, configured via `torrc` with `ControlPort 127.0.0.1:9051` (cookie
+  auth, localhost-only) and `SocksPort 0.0.0.0:9050` (reachable from other
+  containers on the compose network).
+- A small dependency-free Node HTTP server (`src/server.js`) exposing:
+  - `GET /healthz` - returns 200 once Tor's own bootstrap percentage
+    (queried via the control port) reaches 100, not just when the SOCKS
+    port opens (which happens much earlier and does not mean Tor can
+    actually route traffic yet).
+  - `POST /rotate-identity` - authenticates to the control port and sends
+    `SIGNAL NEWNYM`. Requires `Authorization: Bearer $YEW_PROXY_TOKEN`;
+    returns 503 if `YEW_PROXY_TOKEN` isn't set at all (on-demand rotation
+    disabled rather than left open).
+- A timer (`NEW_IDENTITY_INTERVAL_MINUTES`, default 10) calling the same
+  rotation logic on a schedule. Set to `0` to disable and rely solely on
+  `/rotate-identity`.
+
+## Env vars
+
+| Var | Default | Purpose |
+| --- | --- | --- |
+| `NEW_IDENTITY_INTERVAL_MINUTES` | `10` | Scheduled rotation interval. `0` disables the timer. |
+| `YEW_PROXY_TOKEN` | (unset) | Bearer token required for `/rotate-identity`. Unset = endpoint disabled. |
+| `YEW_PROXY_HTTP_PORT` | `8080` | Port for the control HTTP server. |
+| `TOR_SOCKS_PORT` / `TOR_CONTROL_PORT` | `9050` / `9051` | Rarely need changing. |
+
+## Notes from building this
+
+- The Debian `tor` package pre-creates `/var/lib/tor` owned by the
+  `debian-tor` user at image-build time; since this container runs
+  everything as root (no privilege separation needed for a single-purpose
+  container), `entrypoint.sh` reclaims ownership before starting Tor.
+- Tor rate-limits its own `SIGNAL NEWNYM` if called too frequently
+  ("Rate limiting NEWNYM request: delaying by N second(s)") - a built-in
+  safety net against hammering `/rotate-identity`.

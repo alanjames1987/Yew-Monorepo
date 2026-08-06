@@ -1,0 +1,11 @@
+# yew-proxy's Tor config. SocksPort is reachable from other containers on
+# the compose network (headless-crawler proxies through it); ControlPort is
+# bound to localhost only - nothing outside this container should ever
+# reach it directly, only yew-proxy's own HTTP server (src/server.js), which
+# is the sole thing allowed to request a new identity.
+SocksPort 0.0.0.0:9050
+ControlPort 127.0.0.1:9051
+CookieAuthentication 1
+CookieAuthFileGroupReadable 1
+DataDirectory /var/lib/tor
+Log notice stdout
