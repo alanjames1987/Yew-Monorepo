@@ -1,0 +1,10 @@
+{
+  "uid": "af1yfnv1y7fggf",
+  "name": "brain-prometheus",
+  "type": "prometheus",
+  "access": "proxy",
+  "url": "https://prometheus.home.example.com",
+  "basicAuth": true,
+  "basicAuthUser": "FILL_IN_WITH_ENV",
+  "basicAuthPassword": "FILL_IN_WITH_ENV"
+}

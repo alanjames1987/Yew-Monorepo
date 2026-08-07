@@ -1,0 +1,10 @@
+{
+  "uid": "cf1yf82lz1zb4b",
+  "name": "brain-loki",
+  "type": "loki",
+  "access": "proxy",
+  "url": "https://loki.home.example.com",
+  "basicAuth": true,
+  "basicAuthUser": "FILL_IN_WITH_ENV",
+  "basicAuthPassword": "FILL_IN_WITH_ENV"
+}

@@ -1,0 +1,13 @@
+{
+  "uid": "test-sejovkk8",
+  "name": "brain-elasticsearch",
+  "type": "elasticsearch",
+  "access": "proxy",
+  "url": "http://home.example.com:9200",
+  "basicAuth": true,
+  "basicAuthUser": "FILL_IN_WITH_ENV",
+  "basicAuthPassword": "FILL_IN_WITH_ENV",
+  "jsonData": {
+    "timeField": "@timestamp"
+  }
+}

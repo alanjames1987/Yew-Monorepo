@@ -1,0 +1,16 @@
+{
+  "name": "script",
+  "version": "1.0.0",
+  "main": "app.js",
+  "author": "",
+  "description": "",
+  "scripts": {
+    "format": "prettier --write \"*.js\" \"data/**/*.json\""
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.6"
+  }
+}

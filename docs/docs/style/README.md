@@ -46,6 +46,42 @@ const parsed = await parse(response);
 const result = handleError(parsed);
 ```
 
+### Prefer Linear Flow
+
+Keep code as linear as possible. Avoid unnecessary branching, abstraction, or helper functions when the logic only happens once and can stay readable inline.
+
+```typescript
+// Bad
+const buildPayload = (source) => {
+  return source.type === 'foo' ? transformFoo(source) : transformBar(source);
+};
+
+// Good
+let payload = source;
+
+if (source.type === 'foo') {
+  payload = transformFoo(source);
+}
+
+if (source.type === 'bar') {
+  payload = transformBar(source);
+}
+```
+
+### Fail Fast Instead of Converting Formats
+
+Prefer throwing an error over silently reshaping or normalizing data. If input is not in the expected format, stop and report the problem.
+
+```typescript
+// Bad
+const payload = normalizePayload(input);
+
+// Good
+if (!input.type) {
+  throw new Error('Missing type');
+}
+```
+
 ### Use Descriptive Variable Names
 
 No abbreviations. Code is read more than written.
