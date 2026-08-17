@@ -8,6 +8,7 @@ import {
   BaseTaskResult,
   BaseContent,
 } from '../../_base/main';
+import { helloWorldLogs } from './hello-world.log';
 
 export type HelloWorldTaskType = 'start' | 'helloworld' | 'goodbye';
 
@@ -99,12 +100,44 @@ export class HelloWorldIntegration extends BaseIntegration {
       contentStateReader,
       manifest,
     );
+
+    if (this.logger) {
+      this.logger.logWithContext(helloWorldLogs.constructorCalled, {
+        module: 'HelloWorldIntegration',
+        method: 'constructor',
+        userIntegrationId,
+        hasLogger: !!logger,
+      });
+    }
   }
 
   // TODO: should this try catch?
-  public async initialize(): Promise<void> {}
+  public async initialize(): Promise<void> {
+    if (this.logger) {
+      this.logger.logWithContext(helloWorldLogs.initializeCalled, {
+        module: 'HelloWorldIntegration',
+        method: 'initialize',
+        userIntegrationId: this.userIntegrationId,
+      });
+    }
+  }
 
   public async validateAuthentication(): Promise<boolean> {
+    if (this.logger) {
+      this.logger.logWithContext(helloWorldLogs.validateAuthenticationCalled, {
+        module: 'HelloWorldIntegration',
+        method: 'validateAuthentication',
+        userIntegrationId: this.userIntegrationId,
+      });
+      this.logger.logWithContext(
+        helloWorldLogs.validateAuthenticationSucceeded,
+        {
+          module: 'HelloWorldIntegration',
+          method: 'validateAuthentication',
+          userIntegrationId: this.userIntegrationId,
+        },
+      );
+    }
     return true;
   }
 
@@ -112,8 +145,28 @@ export class HelloWorldIntegration extends BaseIntegration {
     const output: HelloWorldTaskOutput[] = [];
     const tasks: HelloWorldTask[] = [];
 
+    if (this.logger) {
+      this.logger.logWithContext(
+        helloWorldLogs.runTaskReceived.replace({ taskType: task.type }),
+        {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
+    }
+
     // Determine what type of task to run
     if (task.type === 'start') {
+      if (this.logger) {
+        this.logger.logWithContext(helloWorldLogs.runTaskRoutedStart, {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
+
       // "start" task initiates the hello world flow
       // Delegate to helloworld task
       const message = helloWorld();
@@ -134,7 +187,23 @@ export class HelloWorldIntegration extends BaseIntegration {
           sentence: message,
         }),
       );
+
+      if (this.logger) {
+        this.logger.logWithContext(helloWorldLogs.greetingGenerated, {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
     } else if (task.type === 'helloworld') {
+      if (this.logger) {
+        this.logger.logWithContext(helloWorldLogs.runTaskRoutedHelloWorld, {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
+
       const message = helloWorld();
       const content = this.toContent({ message, type: 'greeting' });
 
@@ -153,7 +222,23 @@ export class HelloWorldIntegration extends BaseIntegration {
           sentence: message,
         }),
       );
+
+      if (this.logger) {
+        this.logger.logWithContext(helloWorldLogs.greetingGenerated, {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
     } else if (task.type === 'goodbye') {
+      if (this.logger) {
+        this.logger.logWithContext(helloWorldLogs.runTaskRoutedGoodbye, {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
+
       const content = this.toContent({
         message: task.payload.sentence,
         type: 'farewell',
@@ -167,6 +252,38 @@ export class HelloWorldIntegration extends BaseIntegration {
           content,
           searchableText: this.toSearchableText(content),
         }),
+      );
+
+      if (this.logger) {
+        this.logger.logWithContext(helloWorldLogs.farewellGenerated, {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
+    } else if (this.logger) {
+      this.logger.warnWithContext(
+        helloWorldLogs.runTaskUnknownType.replace({ taskType: task.type }),
+        {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
+    }
+
+    if (this.logger) {
+      this.logger.logWithContext(
+        helloWorldLogs.outputCreated.replace({ taskType: task.type }),
+        {
+          module: 'HelloWorldIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        },
       );
     }
 

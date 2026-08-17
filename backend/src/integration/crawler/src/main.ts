@@ -6,6 +6,7 @@ import {
   BaseTaskResult,
   BaseContent,
 } from '../../_base/main';
+import { crawlerLogs } from './crawler.log';
 import {
   HEADLESS_CRAWLER_URL,
   HEADLESS_CRAWLER_TOKEN,
@@ -125,6 +126,16 @@ export class CrawlerIntegration extends BaseIntegration {
       manifest,
     );
 
+    if (this.logger) {
+      this.logger.logWithContext(crawlerLogs.constructorCalled, {
+        module: 'CrawlerIntegration',
+        method: 'constructor',
+        userIntegrationId,
+        hasLogger: !!logger,
+        hasProxyServer: !!HEADLESS_CRAWLER_PROXY_SERVER,
+      });
+    }
+
     const config = (credentials as any).__config || {};
     this.refreshMode = this.parseRefreshMode(
       String(credentials.refreshMode || config.refreshMode || 'new_only'),
@@ -136,23 +147,100 @@ export class CrawlerIntegration extends BaseIntegration {
   }
 
   public async initialize(): Promise<void> {
-    return;
+    if (this.logger) {
+      this.logger.logWithContext(crawlerLogs.initializeCalled, {
+        module: 'CrawlerIntegration',
+        method: 'initialize',
+        userIntegrationId: this.userIntegrationId,
+      });
+      this.logger.logWithContext(crawlerLogs.initializeComplete, {
+        module: 'CrawlerIntegration',
+        method: 'initialize',
+        userIntegrationId: this.userIntegrationId,
+      });
+    }
   }
 
   public async validateAuthentication(): Promise<boolean> {
+    if (this.logger) {
+      this.logger.logWithContext(crawlerLogs.validateAuthenticationCalled, {
+        module: 'CrawlerIntegration',
+        method: 'validateAuthentication',
+        userIntegrationId: this.userIntegrationId,
+      });
+    }
+
     try {
       const seedUrl = String(this.getCredential('seedUrl') || '');
       const parsed = new URL(seedUrl);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-    } catch {
+      const isValid =
+        parsed.protocol === 'http:' || parsed.protocol === 'https:';
+
+      if (this.logger) {
+        this.logger.logWithContext(
+          crawlerLogs.validateAuthenticationSucceeded,
+          {
+            module: 'CrawlerIntegration',
+            method: 'validateAuthentication',
+            userIntegrationId: this.userIntegrationId,
+            seedUrl,
+            isValid,
+          },
+        );
+      }
+
+      return isValid;
+    } catch (error) {
+      if (this.logger) {
+        this.logger.errorWithContext(
+          crawlerLogs.validateAuthenticationFailed.replace({
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          {
+            module: 'CrawlerIntegration',
+            method: 'validateAuthentication',
+            userIntegrationId: this.userIntegrationId,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          },
+        );
+      }
       return false;
     }
   }
 
   public async runTask(task: CrawlerTask): Promise<CrawlerTaskResult> {
+    if (this.logger) {
+      this.logger.logWithContext(
+        crawlerLogs.runTaskReceived.replace({ taskType: task.type }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
+    }
+
     if (task.type === 'start') {
+      if (this.logger) {
+        this.logger.logWithContext(crawlerLogs.runTaskRoutedStart, {
+          module: 'CrawlerIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
+
       const seedUrl = String(this.getCredential('seedUrl') || '');
       if (!seedUrl) {
+        if (this.logger) {
+          this.logger.warnWithContext(crawlerLogs.startMissingSeedUrl, {
+            module: 'CrawlerIntegration',
+            method: 'runTask',
+            userIntegrationId: this.userIntegrationId,
+          });
+        }
         return new CrawlerTaskResult({ output: [], tasks: [] });
       }
 
@@ -172,7 +260,26 @@ export class CrawlerIntegration extends BaseIntegration {
     }
 
     if (task.type === 'crawlPage') {
+      if (this.logger) {
+        this.logger.logWithContext(crawlerLogs.runTaskRoutedCrawlPage, {
+          module: 'CrawlerIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
       return this.handleCrawlPage(task);
+    }
+
+    if (this.logger) {
+      this.logger.warnWithContext(
+        crawlerLogs.runTaskUnknownType.replace({ taskType: task.type }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
     }
 
     return new CrawlerTaskResult({ output: [], tasks: [] });
@@ -222,6 +329,19 @@ export class CrawlerIntegration extends BaseIntegration {
       .trim();
   }
 
+  private sanitizeProxyServer(proxyServer: string): string {
+    if (!proxyServer) {
+      return '';
+    }
+
+    try {
+      const parsed = new URL(proxyServer);
+      return `${parsed.protocol}//${parsed.hostname}${parsed.port ? `:${parsed.port}` : ''}`;
+    } catch {
+      return '[configured]';
+    }
+  }
+
   /**
    * Fetches a page by asking headless-crawler to render it in a real
    * browser, rather than a raw fetch() - this is what lets Crawler handle
@@ -237,6 +357,13 @@ export class CrawlerIntegration extends BaseIntegration {
    * headless-crawler's own response.status.
    */
   protected async request(url: string): Promise<Response> {
+    return this.fetchFromHeadlessCrawler(url, true);
+  }
+
+  private async fetchFromHeadlessCrawler(
+    url: string,
+    shouldLog: boolean,
+  ): Promise<Response> {
     const renderUrl = new URL('/content', HEADLESS_CRAWLER_URL);
     if (HEADLESS_CRAWLER_TOKEN) {
       renderUrl.searchParams.set('token', HEADLESS_CRAWLER_TOKEN);
@@ -250,6 +377,31 @@ export class CrawlerIntegration extends BaseIntegration {
       );
     }
 
+    if (this.logger && shouldLog) {
+      this.logger.logWithContext(
+        crawlerLogs.renderRequestStarted.replace({ targetUrl: url }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'request',
+          userIntegrationId: this.userIntegrationId,
+          targetUrl: url,
+          proxyEnabled: !!HEADLESS_CRAWLER_PROXY_SERVER,
+          proxyServer: this.sanitizeProxyServer(HEADLESS_CRAWLER_PROXY_SERVER),
+        },
+      );
+
+      if (HEADLESS_CRAWLER_PROXY_SERVER) {
+        this.logger.logWithContext(crawlerLogs.proxyConfigurationObserved, {
+          module: 'CrawlerIntegration',
+          method: 'request',
+          userIntegrationId: this.userIntegrationId,
+          proxyEnabled: true,
+          proxyServer: this.sanitizeProxyServer(HEADLESS_CRAWLER_PROXY_SERVER),
+        });
+        await this.probeRenderEgressIp();
+      }
+    }
+
     const upstream = await fetch(renderUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -257,8 +409,26 @@ export class CrawlerIntegration extends BaseIntegration {
     });
 
     if (!upstream.ok) {
+      const errorMessage = await upstream.text();
+      if (this.logger && shouldLog) {
+        this.logger.errorWithContext(
+          crawlerLogs.renderRequestFailed.replace({
+            targetUrl: url,
+            error: errorMessage,
+          }),
+          errorMessage,
+          {
+            module: 'CrawlerIntegration',
+            method: 'request',
+            userIntegrationId: this.userIntegrationId,
+            targetUrl: url,
+            errorMessage,
+            statusCode: upstream.status,
+          },
+        );
+      }
       throw new Error(
-        `headless-crawler request failed (${upstream.status}): ${await upstream.text()}`,
+        `headless-crawler request failed (${upstream.status}): ${errorMessage}`,
       );
     }
 
@@ -267,6 +437,22 @@ export class CrawlerIntegration extends BaseIntegration {
     const targetUrl = upstream.headers.get('x-response-url') || url;
     const contentType = upstream.headers.get('content-type') || '';
     const html = await upstream.text();
+
+    if (this.logger && shouldLog) {
+      this.logger.logWithContext(
+        crawlerLogs.renderRequestComplete.replace({
+          targetUrl,
+          statusCode: targetStatus,
+        }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'request',
+          userIntegrationId: this.userIntegrationId,
+          targetUrl,
+          statusCode: targetStatus,
+        },
+      );
+    }
 
     return {
       status: targetStatus,
@@ -277,6 +463,53 @@ export class CrawlerIntegration extends BaseIntegration {
       },
       text: async () => html,
     } as unknown as Response;
+  }
+
+  private async probeRenderEgressIp(): Promise<string | null> {
+    try {
+      const response = await this.fetchFromHeadlessCrawler(
+        'https://api.ipify.org?format=json',
+        false,
+      );
+      const body = await response.text();
+      const parsed = JSON.parse(body);
+      const renderEgressIp = parsed?.ip || parsed?.IP || parsed?.origin || null;
+
+      if (this.logger && renderEgressIp) {
+        this.logger.logWithContext(
+          crawlerLogs.renderEgressIpObserved.replace({
+            renderEgressIp,
+            renderEgressIpSource: 'https://api.ipify.org?format=json',
+          }),
+          {
+            module: 'CrawlerIntegration',
+            method: 'probeRenderEgressIp',
+            userIntegrationId: this.userIntegrationId,
+            renderEgressIp,
+            renderEgressIpSource: 'https://api.ipify.org?format=json',
+          },
+        );
+      }
+
+      return typeof renderEgressIp === 'string' ? renderEgressIp : null;
+    } catch (error) {
+      if (this.logger) {
+        this.logger.errorWithContext(
+          crawlerLogs.renderEgressIpProbeFailed.replace({
+            error: error instanceof Error ? error.message : String(error),
+          }),
+          error instanceof Error ? error.stack || '' : String(error),
+          {
+            module: 'CrawlerIntegration',
+            method: 'probeRenderEgressIp',
+            userIntegrationId: this.userIntegrationId,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          },
+        );
+      }
+      return null;
+    }
   }
 
   private async handleCrawlPage(task: CrawlerTask): Promise<CrawlerTaskResult> {
@@ -290,18 +523,77 @@ export class CrawlerIntegration extends BaseIntegration {
     const depth = Number(task.payload.depth || 0);
 
     if (!seedUrl || !currentUrl) {
+      if (this.logger) {
+        this.logger.warnWithContext(crawlerLogs.crawlSkippedMissingUrl, {
+          module: 'CrawlerIntegration',
+          method: 'handleCrawlPage',
+          userIntegrationId: this.userIntegrationId,
+          seedUrl,
+          currentUrl,
+          depth,
+        });
+      }
       return new CrawlerTaskResult({ output, tasks });
+    }
+
+    if (this.logger) {
+      this.logger.logWithContext(
+        crawlerLogs.crawlPageStarted.replace({
+          currentUrl,
+          depth,
+          seedUrl,
+        }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'handleCrawlPage',
+          userIntegrationId: this.userIntegrationId,
+          seedUrl,
+          currentUrl,
+          depth,
+          maxDepth,
+        },
+      );
     }
 
     const seed = new URL(seedUrl);
     const currentParsed = new URL(currentUrl);
 
     if (!this.isAllowedProtocol(currentParsed.protocol)) {
+      if (this.logger) {
+        this.logger.warnWithContext(
+          crawlerLogs.crawlSkippedDisallowedProtocol.replace({
+            protocol: currentParsed.protocol,
+          }),
+          {
+            module: 'CrawlerIntegration',
+            method: 'handleCrawlPage',
+            userIntegrationId: this.userIntegrationId,
+            currentUrl,
+            protocol: currentParsed.protocol,
+          },
+        );
+      }
       return new CrawlerTaskResult({ output, tasks });
     }
 
     // Strict same-host policy even for directly queued tasks.
     if (currentParsed.hostname.toLowerCase() !== seed.hostname.toLowerCase()) {
+      if (this.logger) {
+        this.logger.warnWithContext(
+          crawlerLogs.crawlSkippedDisallowedHost.replace({
+            currentHost: currentParsed.hostname,
+            seedHost: seed.hostname,
+          }),
+          {
+            module: 'CrawlerIntegration',
+            method: 'handleCrawlPage',
+            userIntegrationId: this.userIntegrationId,
+            currentUrl,
+            currentHost: currentParsed.hostname,
+            seedHost: seed.hostname,
+          },
+        );
+      }
       return new CrawlerTaskResult({ output, tasks });
     }
 
@@ -310,6 +602,23 @@ export class CrawlerIntegration extends BaseIntegration {
     const existingCurrent = await this.getContentState([normalizedCurrentUrl]);
     const currentState = existingCurrent.get(normalizedCurrentUrl);
     if (!this.shouldFetch(currentState)) {
+      if (this.logger) {
+        const skipLog =
+          currentState && this.refreshMode === 'new_only'
+            ? crawlerLogs.crawlSkippedAlreadyFetched
+            : crawlerLogs.crawlSkippedByRefreshPolicy;
+        this.logger.logWithContext(
+          skipLog.replace({
+            normalizedUrl: normalizedCurrentUrl,
+          }),
+          {
+            module: 'CrawlerIntegration',
+            method: 'handleCrawlPage',
+            userIntegrationId: this.userIntegrationId,
+            normalizedUrl: normalizedCurrentUrl,
+          },
+        );
+      }
       return new CrawlerTaskResult({ output, tasks });
     }
 
@@ -353,15 +662,68 @@ export class CrawlerIntegration extends BaseIntegration {
       }),
     );
 
+    if (this.logger) {
+      this.logger.logWithContext(
+        crawlerLogs.crawlOutputCreated.replace({
+          canonicalUrl,
+          statusCode,
+        }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'handleCrawlPage',
+          userIntegrationId: this.userIntegrationId,
+          canonicalUrl,
+          statusCode,
+        },
+      );
+    }
+
     const isHtml = contentType.toLowerCase().includes('text/html');
     const canTraverse =
       statusCode >= 200 && statusCode < 300 && isHtml && depth < maxDepth;
 
     if (!canTraverse) {
+      if (this.logger) {
+        this.logger.logWithContext(
+          crawlerLogs.crawlNoTraversal.replace({
+            canonicalUrl,
+            statusCode,
+            contentType,
+            depth,
+            maxDepth,
+          }),
+          {
+            module: 'CrawlerIntegration',
+            method: 'handleCrawlPage',
+            userIntegrationId: this.userIntegrationId,
+            canonicalUrl,
+            statusCode,
+            contentType,
+            depth,
+            maxDepth,
+          },
+        );
+      }
       return new CrawlerTaskResult({ output, tasks });
     }
 
     const links = this.extractLinks(html);
+    if (this.logger) {
+      this.logger.logWithContext(
+        crawlerLogs.crawlCandidateLinksCollected.replace({
+          candidateCount: links.length,
+          currentUrl,
+        }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'handleCrawlPage',
+          userIntegrationId: this.userIntegrationId,
+          currentUrl,
+          candidateCount: links.length,
+        },
+      );
+    }
+
     const candidates = new Set<string>();
 
     for (const href of links) {
@@ -385,12 +747,14 @@ export class CrawlerIntegration extends BaseIntegration {
     const candidateIds = Array.from(candidates);
     const existingCandidates = await this.getContentState(candidateIds);
 
+    const unseenCandidates: string[] = [];
     for (const candidate of candidateIds) {
       const state = existingCandidates.get(candidate);
       if (!this.shouldFetch(state)) {
         continue;
       }
 
+      unseenCandidates.push(candidate);
       tasks.push(
         new CrawlerTask(
           'crawlPage',
@@ -400,6 +764,50 @@ export class CrawlerIntegration extends BaseIntegration {
             discoveredFrom: canonicalUrl,
           }),
         ),
+      );
+    }
+
+    if (this.logger) {
+      this.logger.logWithContext(
+        crawlerLogs.crawlCandidateLinksFiltered.replace({
+          candidateCount: candidateIds.length,
+          unseenCount: unseenCandidates.length,
+        }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'handleCrawlPage',
+          userIntegrationId: this.userIntegrationId,
+          candidateCount: candidateIds.length,
+          unseenCount: unseenCandidates.length,
+        },
+      );
+      this.logger.logWithContext(
+        crawlerLogs.crawlTasksCreated.replace({
+          taskCount: tasks.length,
+          currentUrl,
+        }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'handleCrawlPage',
+          userIntegrationId: this.userIntegrationId,
+          currentUrl,
+          taskCount: tasks.length,
+        },
+      );
+      this.logger.logWithContext(
+        crawlerLogs.crawlPageComplete.replace({
+          canonicalUrl,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        }),
+        {
+          module: 'CrawlerIntegration',
+          method: 'handleCrawlPage',
+          userIntegrationId: this.userIntegrationId,
+          canonicalUrl,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        },
       );
     }
 

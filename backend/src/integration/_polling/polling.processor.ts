@@ -175,7 +175,7 @@ export class PollingProcessor {
       module: 'PollingProcessor',
       method: 'handleTask',
       ...this.contextService.getLoggingContext(),
-      integrationId: userIntegrationId,
+      userIntegrationId: userIntegrationId,
       taskType: task.type,
       jobId: job.id,
     };
@@ -183,7 +183,7 @@ export class PollingProcessor {
     this.logger.logWithContext(
       pollingLogs.taskProcessingStarting.replace({
         taskType: task.type,
-        integrationId: userIntegrationId,
+        userIntegrationId: userIntegrationId,
       }),
       context,
     );
@@ -198,7 +198,7 @@ export class PollingProcessor {
       // Load and instantiate the integration plugin
       this.logger.logWithContext(
         pollingLogs.integrationInitializeStarting.replace({
-          integrationId: userIntegrationId,
+          userIntegrationId: userIntegrationId,
         }),
         context,
       );
@@ -363,7 +363,7 @@ export class PollingProcessor {
       this.logger.errorWithContext(
         pollingLogs.taskProcessingFailed.replace({
           taskType: task.type,
-          integrationId: userIntegrationId,
+          userIntegrationId: userIntegrationId,
           error: error instanceof Error ? error.message : String(error),
         }),
         error instanceof Error ? error.stack || '' : String(error),
@@ -385,7 +385,7 @@ export class PollingProcessor {
         } catch (shutdownError) {
           this.logger.errorWithContext(
             pollingLogs.integrationShutdownFailed.replace({
-              integrationId: userIntegrationId,
+              userIntegrationId: userIntegrationId,
               error:
                 shutdownError instanceof Error
                   ? shutdownError.message

@@ -11,6 +11,7 @@ import {
   BaseContent,
   ContentExistenceChecker,
 } from '../../_base/main';
+import { ftpLogs } from './ftp.log';
 
 // =============================================================================
 // Type Definitions
@@ -245,7 +246,7 @@ export class FtpIntegration extends BaseIntegration {
       });
 
       if (this.logger) {
-        this.logger.logWithContext('[FTP] Connected to FTP server', {
+        this.logger.logWithContext(ftpLogs.connectedToServer, {
           module: 'FtpIntegration',
           method: 'initialize',
           userIntegrationId: this.userIntegrationId,
@@ -256,7 +257,9 @@ export class FtpIntegration extends BaseIntegration {
     } catch (error) {
       if (this.logger) {
         this.logger.errorWithContext(
-          '[FTP] Failed to connect to FTP server',
+          ftpLogs.failedToConnectToServer.replace({
+            error: error instanceof Error ? error.message : String(error),
+          }),
           error instanceof Error ? error.stack || '' : String(error),
           {
             module: 'FtpIntegration',
@@ -282,7 +285,7 @@ export class FtpIntegration extends BaseIntegration {
       await this.ftpClient.list(this.baseLocation);
 
       if (this.logger) {
-        this.logger.logWithContext('[FTP] Authentication validated', {
+        this.logger.logWithContext(ftpLogs.authenticationValidated, {
           module: 'FtpIntegration',
           method: 'validateAuthentication',
           userIntegrationId: this.userIntegrationId,
@@ -293,7 +296,9 @@ export class FtpIntegration extends BaseIntegration {
     } catch (error) {
       if (this.logger) {
         this.logger.errorWithContext(
-          '[FTP] Authentication validation failed',
+          ftpLogs.authenticationValidationFailed.replace({
+            error: error instanceof Error ? error.message : String(error),
+          }),
           error instanceof Error ? error.stack || '' : String(error),
           {
             module: 'FtpIntegration',
@@ -312,7 +317,26 @@ export class FtpIntegration extends BaseIntegration {
    * Main task runner - routes to appropriate handler
    */
   public async runTask(task: FtpTask): Promise<FtpTaskResult> {
+    if (this.logger) {
+      this.logger.logWithContext(
+        ftpLogs.runTaskReceived.replace({ taskType: task.type }),
+        {
+          module: 'FtpIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
+    }
+
     if (task.type === 'start') {
+      if (this.logger) {
+        this.logger.logWithContext(ftpLogs.runTaskRoutedStart, {
+          module: 'FtpIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
       // "start" task initiates a fresh sync from the base location
       // Delegate to listDirectory with base location
       return await this.handleListDirectory(
@@ -326,9 +350,35 @@ export class FtpIntegration extends BaseIntegration {
         ),
       );
     } else if (task.type === 'listDirectory') {
+      if (this.logger) {
+        this.logger.logWithContext(ftpLogs.runTaskRoutedListDirectory, {
+          module: 'FtpIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
       return await this.handleListDirectory(task);
     } else if (task.type === 'downloadFile') {
+      if (this.logger) {
+        this.logger.logWithContext(ftpLogs.runTaskRoutedDownloadFile, {
+          module: 'FtpIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
       return await this.handleDownloadFile(task);
+    }
+
+    if (this.logger) {
+      this.logger.warnWithContext(
+        ftpLogs.runTaskUnknownType.replace({ taskType: task.type }),
+        {
+          module: 'FtpIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
     }
 
     return new FtpTaskResult({ output: [], tasks: [] });
@@ -342,7 +392,7 @@ export class FtpIntegration extends BaseIntegration {
       this.ftpClient.close();
 
       if (this.logger) {
-        this.logger.logWithContext('[FTP] Connection closed', {
+        this.logger.logWithContext(ftpLogs.connectionClosed, {
           module: 'FtpIntegration',
           method: 'shutdown',
           userIntegrationId: this.userIntegrationId,
@@ -351,7 +401,9 @@ export class FtpIntegration extends BaseIntegration {
     } catch (error) {
       if (this.logger) {
         this.logger.errorWithContext(
-          '[FTP] Error closing connection',
+          ftpLogs.errorClosingConnection.replace({
+            error: error instanceof Error ? error.message : String(error),
+          }),
           error instanceof Error ? error.stack || '' : String(error),
           {
             module: 'FtpIntegration',
@@ -415,6 +467,22 @@ export class FtpIntegration extends BaseIntegration {
       (task.payload.visited || []).map((p) => this.normalizeDirectoryPath(p)),
     );
 
+    if (this.logger) {
+      this.logger.logWithContext(
+        ftpLogs.handleListDirectoryStarted.replace({
+          path: path ? this.normalizeDirectoryPath(path) : path,
+          depth,
+        }),
+        {
+          module: 'FtpIntegration',
+          method: 'handleListDirectory',
+          userIntegrationId: this.userIntegrationId,
+          path: path ? this.normalizeDirectoryPath(path) : path,
+          depth,
+        },
+      );
+    }
+
     try {
       if (!path) {
         throw new Error('Path is required for listDirectory task');
@@ -424,6 +492,22 @@ export class FtpIntegration extends BaseIntegration {
       visitedSet.add(currentPath);
 
       if (depth > this.maxDepth) {
+        if (this.logger) {
+          this.logger.logWithContext(
+            ftpLogs.handleListDirectoryDepthExceeded.replace({
+              depth,
+              maxDepth: this.maxDepth,
+            }),
+            {
+              module: 'FtpIntegration',
+              method: 'handleListDirectory',
+              userIntegrationId: this.userIntegrationId,
+              path: currentPath,
+              depth,
+              maxDepth: this.maxDepth,
+            },
+          );
+        }
         return new FtpTaskResult({ output, tasks });
       }
 
@@ -432,7 +516,10 @@ export class FtpIntegration extends BaseIntegration {
 
       if (this.logger) {
         this.logger.logWithContext(
-          `[FTP] Listed ${items.length} items in ${currentPath}`,
+          ftpLogs.itemsListed.replace({
+            itemCount: items.length,
+            currentPath,
+          }),
           {
             module: 'FtpIntegration',
             method: 'handleListDirectory',
@@ -454,7 +541,10 @@ export class FtpIntegration extends BaseIntegration {
 
       if (this.logger) {
         this.logger.logWithContext(
-          `[FTP] Filtered to ${textFiles.length} text files from ${files.length} total files`,
+          ftpLogs.textFilesFiltered.replace({
+            textFileCount: textFiles.length,
+            totalFileCount: files.length,
+          }),
           {
             module: 'FtpIntegration',
             method: 'handleListDirectory',
@@ -481,7 +571,10 @@ export class FtpIntegration extends BaseIntegration {
           return existingStates.has(pathValue);
         }).length;
         this.logger.logWithContext(
-          `[FTP] ${existingCount} files already exist, ${textFiles.length - existingCount} are new`,
+          ftpLogs.existingFilesSummary.replace({
+            existingCount,
+            newCount: textFiles.length - existingCount,
+          }),
           {
             module: 'FtpIntegration',
             method: 'handleListDirectory',
@@ -494,14 +587,32 @@ export class FtpIntegration extends BaseIntegration {
       }
 
       // Create download tasks based on refresh policy and file metadata changes
+      let oversizedFilesSkipped = 0;
       const filesToDownload = textFiles.filter((file) => {
         const fullPath = this.normalizeFilePath(currentPath, file.name);
         if (typeof file.size === 'number' && file.size > this.maxFileBytes) {
+          oversizedFilesSkipped += 1;
           return false;
         }
         const existingState = existingStates.get(fullPath);
         return this.shouldDownloadFile(existingState, file);
       });
+
+      if (this.logger && oversizedFilesSkipped > 0) {
+        this.logger.logWithContext(
+          ftpLogs.oversizedFilesSkipped.replace({
+            skippedCount: oversizedFilesSkipped,
+            currentPath,
+          }),
+          {
+            module: 'FtpIntegration',
+            method: 'handleListDirectory',
+            userIntegrationId: this.userIntegrationId,
+            path: currentPath,
+            skippedCount: oversizedFilesSkipped,
+          },
+        );
+      }
 
       for (const file of filesToDownload) {
         tasks.push(
@@ -512,6 +623,22 @@ export class FtpIntegration extends BaseIntegration {
               filename: file.name,
             }),
           ),
+        );
+      }
+
+      if (this.logger) {
+        this.logger.logWithContext(
+          ftpLogs.downloadTasksEnqueued.replace({
+            taskCount: filesToDownload.length,
+            currentPath,
+          }),
+          {
+            module: 'FtpIntegration',
+            method: 'handleListDirectory',
+            userIntegrationId: this.userIntegrationId,
+            path: currentPath,
+            taskCount: filesToDownload.length,
+          },
         );
       }
 
@@ -545,7 +672,9 @@ export class FtpIntegration extends BaseIntegration {
 
         if (this.logger && directories.length > 0) {
           this.logger.logWithContext(
-            `[FTP] Created ${directories.length} subdirectory tasks (recursive mode)`,
+            ftpLogs.subdirectoryTasksCreated.replace({
+              subdirectoryCount: directories.length,
+            }),
             {
               module: 'FtpIntegration',
               method: 'handleListDirectory',
@@ -559,7 +688,9 @@ export class FtpIntegration extends BaseIntegration {
     } catch (error) {
       if (this.logger) {
         this.logger.errorWithContext(
-          '[FTP] Error listing directory',
+          ftpLogs.errorListingDirectory.replace({
+            error: error instanceof Error ? error.message : String(error),
+          }),
           error instanceof Error ? error.stack || '' : String(error),
           {
             module: 'FtpIntegration',
@@ -572,6 +703,25 @@ export class FtpIntegration extends BaseIntegration {
         );
       }
       // Return empty result (don't fail the entire sync)
+    }
+
+    if (this.logger) {
+      const resolvedPath = path ? this.normalizeDirectoryPath(path) : path;
+      this.logger.logWithContext(
+        ftpLogs.handleListDirectoryComplete.replace({
+          currentPath: resolvedPath,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        }),
+        {
+          module: 'FtpIntegration',
+          method: 'handleListDirectory',
+          userIntegrationId: this.userIntegrationId,
+          path: resolvedPath,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        },
+      );
     }
 
     return new FtpTaskResult({ output, tasks });
@@ -588,7 +738,7 @@ export class FtpIntegration extends BaseIntegration {
     if (!path || !filename) {
       if (this.logger) {
         this.logger.errorWithContext(
-          '[FTP] Path and filename required for downloadFile',
+          ftpLogs.pathAndFilenameRequiredForDownloadFile,
           '',
           {
             module: 'FtpIntegration',
@@ -603,6 +753,18 @@ export class FtpIntegration extends BaseIntegration {
     const normalizedDirectoryPath = this.normalizeDirectoryPath(path);
     const fullPath = this.normalizeFilePath(normalizedDirectoryPath, filename);
 
+    if (this.logger) {
+      this.logger.logWithContext(
+        ftpLogs.handleDownloadFileStarted.replace({ fullPath }),
+        {
+          module: 'FtpIntegration',
+          method: 'handleDownloadFile',
+          userIntegrationId: this.userIntegrationId,
+          fullPath,
+        },
+      );
+    }
+
     try {
       const currentState = await this.getContentState([fullPath]);
       const previousState = currentState.get(fullPath);
@@ -612,7 +774,11 @@ export class FtpIntegration extends BaseIntegration {
       const knownSize = Number(fileInfo?.size || 0);
       if (this.logger) {
         this.logger.logWithContext(
-          `[FTP][DEBUG] LIST-reported size for ${fullPath}: ${fileInfo?.size} (rawModifiedAt: ${fileInfo?.modifiedAt})`,
+          ftpLogs.listReportedSize.replace({
+            fullPath,
+            reportedSize: fileInfo?.size,
+            rawModifiedAt: fileInfo?.modifiedAt,
+          }),
           {
             module: 'FtpIntegration',
             method: 'handleDownloadFile',
@@ -646,13 +812,16 @@ export class FtpIntegration extends BaseIntegration {
       const buffer = Buffer.concat(chunks);
 
       if (this.logger) {
-        this.logger.logWithContext(`[FTP] Downloaded file ${fullPath}`, {
-          module: 'FtpIntegration',
-          method: 'handleDownloadFile',
-          userIntegrationId: this.userIntegrationId,
-          fullPath,
-          size: buffer.length,
-        });
+        this.logger.logWithContext(
+          ftpLogs.downloadedFile.replace({ fullPath }),
+          {
+            module: 'FtpIntegration',
+            method: 'handleDownloadFile',
+            userIntegrationId: this.userIntegrationId,
+            fullPath,
+            size: buffer.length,
+          },
+        );
       }
 
       // Detect encoding and convert to text
@@ -687,7 +856,9 @@ export class FtpIntegration extends BaseIntegration {
     } catch (error) {
       if (this.logger) {
         this.logger.errorWithContext(
-          '[FTP] Error downloading file',
+          ftpLogs.errorDownloadingFile.replace({
+            error: error instanceof Error ? error.message : String(error),
+          }),
           error instanceof Error ? error.stack || '' : String(error),
           {
             module: 'FtpIntegration',

@@ -1,38 +1,369 @@
 {
-  "id": 1,
-  "type": "logs",
-  "title": "All Yew Backend Logs",
-  "gridPos": {
-    "x": 0,
-    "y": 0,
-    "h": 15,
-    "w": 24
+  "uid": "loki-logs",
+  "title": "Yew Log Explorer",
+  "tags": [
+    "loki",
+    "logs",
+    "exploration"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
   },
-  "targets": [
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ],
+    "time_options": [
+      "1h",
+      "6h",
+      "12h",
+      "24h",
+      "7d"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "type": "textbox",
+        "label": "Service",
+        "hide": 0,
+        "query": ".+",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".+"
+        }
+      },
+      {
+        "name": "level",
+        "type": "textbox",
+        "label": "Level",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "logCode",
+        "type": "textbox",
+        "label": "Log Code",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "userId",
+        "type": "textbox",
+        "label": "User ID",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "requestId",
+        "type": "textbox",
+        "label": "Request ID",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "integrationId",
+        "type": "textbox",
+        "label": "Integration ID",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "module",
+        "type": "textbox",
+        "label": "Module",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "method",
+        "type": "textbox",
+        "label": "Method",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "search",
+        "type": "textbox",
+        "label": "Message search",
+        "hide": 0,
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        }
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "target": {
+          "limit": 100,
+          "matchAny": false,
+          "tags": [],
+          "type": "dashboard"
+        },
+        "type": "dashboard"
+      }
+    ]
+  },
+  "panels": [
     {
-      "refId": "A",
-      "editorMode": "builder",
-      "expr": "{service=\"yew-backend\"}",
-      "queryType": "range",
-      "direction": "backward",
+      "id": 1,
+      "type": "text",
+      "title": "How to use",
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Log Explorer\n\nDefaults show all logs. Use the filters above to narrow logs by service, log code, level, user ID, request ID, integration ID, module, method, or message.\n\nThe Service selector uses `.+` because Loki requires a non-empty stream matcher; the remaining filters use `.*` by default and do not restrict the results."
+      },
+      "transparent": true
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Matching logs",
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
       "datasource": {
         "type": "loki",
-        "uid": "cf1yf82lz1zb4b"
+        "uid": "brain-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=~\"${service:raw}\"} | json | logCode=~\"${logCode:raw}\" | userId=~\"${userId:raw}\" | requestId=~\"${requestId:raw}\" | integrationId=~\"${integrationId:raw}\" | module=~\"${module:raw}\" | method=~\"${method:raw}\" | level=~\"${level:raw}\" |~ \"${search:raw}\""
+        }
+      ],
+      "options": {
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Log volume over time",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "brain-loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service=~\"${service:raw}\"} | json | logCode=~\"${logCode:raw}\" | userId=~\"${userId:raw}\" | requestId=~\"${requestId:raw}\" | integrationId=~\"${integrationId:raw}\" | module=~\"${module:raw}\" | method=~\"${method:raw}\" | level=~\"${level:raw}\" |~ \"${search:raw}\" [5m]))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Error volume over time",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "brain-loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service=~\"${service:raw}\"} | json | level=~\"error\" | logCode=~\"${logCode:raw}\" | userId=~\"${userId:raw}\" | requestId=~\"${requestId:raw}\" | integrationId=~\"${integrationId:raw}\" | module=~\"${module:raw}\" | method=~\"${method:raw}\" |~ \"${search:raw}\" [5m]))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Top log codes",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "brain-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (logCode) (count_over_time({service=~\"${service:raw}\"} | json | label_format logCode=\"{{.logCode}}\" | logCode=~\"${logCode:raw}\" | userId=~\"${userId:raw}\" | requestId=~\"${requestId:raw}\" | integrationId=~\"${integrationId:raw}\" | module=~\"${module:raw}\" | method=~\"${method:raw}\" | level=~\"${level:raw}\" |~ \"${search:raw}\" [15m])))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Value",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Value",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Errors only",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "brain-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=~\"${service:raw}\"} | json | level=~\"error|warn\" | logCode=~\"${logCode:raw}\" | userId=~\"${userId:raw}\" | requestId=~\"${requestId:raw}\" | integrationId=~\"${integrationId:raw}\" | module=~\"${module:raw}\" | method=~\"${method:raw}\" |~ \"${search:raw}\""
+        }
+      ],
+      "options": {
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
       }
     }
   ],
-  "datasource": {
-    "uid": "cf1yf82lz1zb4b",
-    "type": "loki"
-  },
-  "options": {
-    "showLabels": true,
-    "showTime": true,
-    "wrapLogMessage": true,
-    "prettifyLogMessage": true,
-    "enableLogDetails": true,
-    "deduplicate": "none",
-    "colorLogLevel": true,
-    "filterable": true
-  }
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "liveNow": false,
+  "panelsCollapsed": false,
+  "pluginVersion": "11.0.0",
+  "weekStart": ""
 }

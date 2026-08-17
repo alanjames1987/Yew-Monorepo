@@ -10,6 +10,7 @@ import {
   BaseTaskResult,
   BaseContent,
 } from '../../_base/main';
+import { gmailLogs } from './gmail.log';
 
 import {
   GOOGLE_CLIENT_ID,
@@ -230,7 +231,7 @@ export class GmailIntegration extends BaseIntegration {
     );
 
     if (this.logger) {
-      this.logger.logWithContext('[Gmail] Constructor called', {
+      this.logger.logWithContext(gmailLogs.constructorCalled, {
         module: 'GmailIntegration',
         method: 'constructor',
         userIntegrationId,
@@ -266,7 +267,7 @@ export class GmailIntegration extends BaseIntegration {
     const clientSecret = this.getCredential('clientSecret') as string;
 
     if (this.logger) {
-      this.logger.logWithContext('[Gmail] Initialize called', {
+      this.logger.logWithContext(gmailLogs.initializeCalled, {
         module: 'GmailIntegration',
         method: 'initialize',
         userIntegrationId: this.userIntegrationId,
@@ -287,7 +288,7 @@ export class GmailIntegration extends BaseIntegration {
     if (!accessToken) {
       if (this.logger) {
         this.logger.warnWithContext(
-          '[Gmail] No access token found during initialization',
+          gmailLogs.noAccessTokenFoundDuringInitialization,
           {
             module: 'GmailIntegration',
             method: 'initialize',
@@ -304,14 +305,11 @@ export class GmailIntegration extends BaseIntegration {
     };
 
     if (this.logger) {
-      this.logger.logWithContext(
-        '[Gmail] Setting credentials on OAuth2 client',
-        {
-          module: 'GmailIntegration',
-          method: 'initialize',
-          userIntegrationId: this.userIntegrationId,
-        },
-      );
+      this.logger.logWithContext(gmailLogs.settingCredentialsOnOAuth2Client, {
+        module: 'GmailIntegration',
+        method: 'initialize',
+        userIntegrationId: this.userIntegrationId,
+      });
     }
     this.oAuth2Client.setCredentials(credentials);
   }
@@ -323,11 +321,23 @@ export class GmailIntegration extends BaseIntegration {
       await this.gmailClient.users.labels.list({
         userId: 'me',
       });
+      if (this.logger) {
+        this.logger.logWithContext(
+          gmailLogs.authenticationValidationSucceeded,
+          {
+            module: 'GmailIntegration',
+            method: 'validateAuthentication',
+            userIntegrationId: this.userIntegrationId,
+          },
+        );
+      }
       return true;
     } catch (err) {
       if (this.logger) {
         this.logger.errorWithContext(
-          '[Gmail] Authentication validation failed',
+          gmailLogs.authenticationValidationFailed.replace({
+            error: err instanceof Error ? err.message : String(err),
+          }),
           err instanceof Error ? err.stack || '' : String(err),
           {
             module: 'GmailIntegration',
@@ -353,7 +363,7 @@ export class GmailIntegration extends BaseIntegration {
     }
 
     if (this.logger) {
-      this.logger.logWithContext('[Gmail] Starting credential refresh', {
+      this.logger.logWithContext(gmailLogs.startingCredentialRefresh, {
         module: 'GmailIntegration',
         method: 'refreshCredentials',
         userIntegrationId: this.userIntegrationId,
@@ -366,7 +376,7 @@ export class GmailIntegration extends BaseIntegration {
         // This callback only executes if we acquired the lock
         // Log credential structure (redact sensitive values)
         if (this.logger) {
-          this.logger.logWithContext('[Gmail] Current credentials structure', {
+          this.logger.logWithContext(gmailLogs.currentCredentialsStructure, {
             module: 'GmailIntegration',
             method: 'refreshCredentials',
             userIntegrationId: this.userIntegrationId,
@@ -390,7 +400,7 @@ export class GmailIntegration extends BaseIntegration {
         );
 
         if (this.logger) {
-          this.logger.logWithContext('[Gmail] OAuth2 client created', {
+          this.logger.logWithContext(gmailLogs.oauth2ClientCreated, {
             module: 'GmailIntegration',
             method: 'refreshCredentials',
             userIntegrationId: this.userIntegrationId,
@@ -406,7 +416,7 @@ export class GmailIntegration extends BaseIntegration {
 
         if (this.logger) {
           this.logger.logWithContext(
-            '[Gmail] Attempting to refresh access token with Google API',
+            gmailLogs.attemptingToRefreshAccessTokenWithGoogleApi,
             {
               module: 'GmailIntegration',
               method: 'refreshCredentials',
@@ -420,7 +430,7 @@ export class GmailIntegration extends BaseIntegration {
 
           if (this.logger) {
             this.logger.logWithContext(
-              '[Gmail] Successfully refreshed access token',
+              gmailLogs.successfullyRefreshedAccessToken,
               {
                 module: 'GmailIntegration',
                 method: 'refreshCredentials',
@@ -445,7 +455,9 @@ export class GmailIntegration extends BaseIntegration {
         } catch (error: any) {
           if (this.logger) {
             this.logger.errorWithContext(
-              '[Gmail] Error during OAuth token refresh',
+              gmailLogs.errorDuringOAuthTokenRefresh.replace({
+                error: error.message,
+              }),
               error.stack || '',
               {
                 module: 'GmailIntegration',
@@ -472,7 +484,7 @@ export class GmailIntegration extends BaseIntegration {
     // Update our local credentials and OAuth client with fresh tokens
     if (this.logger) {
       this.logger.logWithContext(
-        '[Gmail] Updating local credentials with refreshed tokens',
+        gmailLogs.updatingLocalCredentialsWithRefreshedTokens,
         {
           module: 'GmailIntegration',
           method: 'refreshCredentials',
@@ -492,7 +504,7 @@ export class GmailIntegration extends BaseIntegration {
     });
 
     if (this.logger) {
-      this.logger.logWithContext('[Gmail] Credential refresh complete', {
+      this.logger.logWithContext(gmailLogs.credentialRefreshComplete, {
         module: 'GmailIntegration',
         method: 'refreshCredentials',
         userIntegrationId: this.userIntegrationId,
@@ -513,7 +525,26 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   public async runTask(task: GmailTask): Promise<GmailTaskResult> {
+    if (this.logger) {
+      this.logger.logWithContext(
+        gmailLogs.runTaskReceived.replace({ taskType: task.type }),
+        {
+          module: 'GmailIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
+    }
+
     if (task.type === 'start') {
+      if (this.logger) {
+        this.logger.logWithContext(gmailLogs.runTaskRoutedStart, {
+          module: 'GmailIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
       // "start" task initiates a fresh sync from the most recent emails
       // Delegate to getEmailList with no pageToken
       return await this.handleGetEmailList(
@@ -523,9 +554,35 @@ export class GmailIntegration extends BaseIntegration {
         ),
       );
     } else if (task.type === 'getEmailList') {
+      if (this.logger) {
+        this.logger.logWithContext(gmailLogs.runTaskRoutedGetEmailList, {
+          module: 'GmailIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
       return await this.handleGetEmailList(task);
     } else if (task.type === 'downloadEmail') {
+      if (this.logger) {
+        this.logger.logWithContext(gmailLogs.runTaskRoutedDownloadEmail, {
+          module: 'GmailIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
       return await this.handleDownloadEmail(task);
+    }
+
+    if (this.logger) {
+      this.logger.warnWithContext(
+        gmailLogs.runTaskUnknownType.replace({ taskType: task.type }),
+        {
+          module: 'GmailIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+          taskType: task.type,
+        },
+      );
     }
 
     return new GmailTaskResult({ output: [], tasks: [] });
@@ -539,13 +596,28 @@ export class GmailIntegration extends BaseIntegration {
     const tasks: GmailTask[] = [];
     const { pageToken, consecutiveEmptyPages = 0 } = task.payload;
 
+    if (this.logger) {
+      this.logger.logWithContext(gmailLogs.handleGetEmailListStarted, {
+        module: 'GmailIntegration',
+        method: 'handleGetEmailList',
+        userIntegrationId: this.userIntegrationId,
+        pageToken,
+        consecutiveEmptyPages,
+        retryCount,
+      });
+    }
+
     // Stop early if we've seen 3 consecutive pages with no new emails
     // This prevents paginating through thousands of old emails on subsequent syncs
     const MAX_EMPTY_PAGES = 3;
     if (consecutiveEmptyPages >= MAX_EMPTY_PAGES) {
       if (this.logger) {
         this.logger.logWithContext(
-          `[Gmail] Stopping pagination after ${MAX_EMPTY_PAGES} consecutive pages with no new emails`,
+          gmailLogs.stoppingPaginationAfterConsecutivePagesWithNoNewEmails.replace(
+            {
+              maxEmptyPages: MAX_EMPTY_PAGES,
+            },
+          ),
           {
             module: 'GmailIntegration',
             method: 'handleGetEmailList',
@@ -570,6 +642,21 @@ export class GmailIntegration extends BaseIntegration {
     try {
       const response = await this.gmailClient.users.messages.list(query);
       const messages = response.data.messages || [];
+
+      if (this.logger) {
+        this.logger.logWithContext(
+          gmailLogs.messagesListed.replace({
+            messageCount: messages.length,
+          }),
+          {
+            module: 'GmailIntegration',
+            method: 'handleGetEmailList',
+            userIntegrationId: this.userIntegrationId,
+            messageCount: messages.length,
+            pageToken,
+          },
+        );
+      }
 
       // Get all message IDs
       const messageIds = messages.map((m) => {
@@ -596,6 +683,20 @@ export class GmailIntegration extends BaseIntegration {
         );
       }
 
+      if (this.logger) {
+        this.logger.logWithContext(
+          gmailLogs.downloadTasksEnqueued.replace({
+            taskCount: newMessages.length,
+          }),
+          {
+            module: 'GmailIntegration',
+            method: 'handleGetEmailList',
+            userIntegrationId: this.userIntegrationId,
+            taskCount: newMessages.length,
+          },
+        );
+      }
+
       // Determine if this page had new emails
       const hasNewEmails = newMessages.length > 0;
       const nextEmptyPageCount = hasNewEmails ? 0 : consecutiveEmptyPages + 1;
@@ -612,13 +713,27 @@ export class GmailIntegration extends BaseIntegration {
             }),
           ),
         );
+
+        if (this.logger) {
+          this.logger.logWithContext(
+            gmailLogs.nextPageTaskEnqueued.replace({
+              pageToken: response.data.nextPageToken,
+            }),
+            {
+              module: 'GmailIntegration',
+              method: 'handleGetEmailList',
+              userIntegrationId: this.userIntegrationId,
+              pageToken: response.data.nextPageToken,
+            },
+          );
+        }
       }
     } catch (error: any) {
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
         if (this.logger) {
           this.logger.logWithContext(
-            '[Gmail] Auth error detected in handleGetEmailList, refreshing credentials and retrying',
+            gmailLogs.authErrorDetectedInHandleGetEmailListRetrying,
             {
               module: 'GmailIntegration',
               method: 'handleGetEmailList',
@@ -637,7 +752,9 @@ export class GmailIntegration extends BaseIntegration {
 
       if (this.logger) {
         this.logger.errorWithContext(
-          '[Gmail] Error fetching email list',
+          gmailLogs.errorFetchingEmailList.replace({
+            error: error.message,
+          }),
           error.stack || '',
           {
             module: 'GmailIntegration',
@@ -651,6 +768,22 @@ export class GmailIntegration extends BaseIntegration {
       }
     }
 
+    if (this.logger) {
+      this.logger.logWithContext(
+        gmailLogs.handleGetEmailListComplete.replace({
+          outputCount: output.length,
+          taskCount: tasks.length,
+        }),
+        {
+          module: 'GmailIntegration',
+          method: 'handleGetEmailList',
+          userIntegrationId: this.userIntegrationId,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        },
+      );
+    }
+
     return new GmailTaskResult({ output, tasks });
   }
 
@@ -661,6 +794,19 @@ export class GmailIntegration extends BaseIntegration {
     const output: GmailTaskOutput[] = [];
     const tasks: GmailTask[] = [];
     const { emailId } = task.payload;
+
+    if (this.logger) {
+      this.logger.logWithContext(
+        gmailLogs.handleDownloadEmailStarted.replace({ emailId }),
+        {
+          module: 'GmailIntegration',
+          method: 'handleDownloadEmail',
+          userIntegrationId: this.userIntegrationId,
+          emailId,
+          retryCount,
+        },
+      );
+    }
 
     try {
       const response = await this.gmailClient.users.messages.get({
@@ -705,12 +851,21 @@ export class GmailIntegration extends BaseIntegration {
           searchableText: this.toSearchableText(content),
         }),
       );
+
+      if (this.logger) {
+        this.logger.logWithContext(gmailLogs.downloadEmailSucceeded, {
+          module: 'GmailIntegration',
+          method: 'handleDownloadEmail',
+          userIntegrationId: this.userIntegrationId,
+          emailId,
+        });
+      }
     } catch (error: any) {
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
         if (this.logger) {
           this.logger.logWithContext(
-            '[Gmail] Auth error detected while downloading email, refreshing credentials and retrying',
+            gmailLogs.authErrorDetectedWhileDownloadingEmailRetrying,
             {
               module: 'GmailIntegration',
               method: 'handleDownloadEmail',
@@ -728,7 +883,9 @@ export class GmailIntegration extends BaseIntegration {
 
       if (this.logger) {
         this.logger.errorWithContext(
-          '[Gmail] Error downloading email',
+          gmailLogs.errorDownloadingEmail.replace({
+            error: error.message,
+          }),
           error.stack || '',
           {
             module: 'GmailIntegration',
@@ -764,6 +921,24 @@ export class GmailIntegration extends BaseIntegration {
           content: errorContent,
           searchableText: this.toSearchableText(errorContent),
         }),
+      );
+    }
+
+    if (this.logger) {
+      this.logger.logWithContext(
+        gmailLogs.handleDownloadEmailComplete.replace({
+          emailId,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        }),
+        {
+          module: 'GmailIntegration',
+          method: 'handleDownloadEmail',
+          userIntegrationId: this.userIntegrationId,
+          emailId,
+          outputCount: output.length,
+          taskCount: tasks.length,
+        },
       );
     }
 
@@ -824,7 +999,9 @@ export class GmailIntegration extends BaseIntegration {
       } catch (error: any) {
         if (this.logger) {
           this.logger.errorWithContext(
-            '[Gmail] Error decoding base64 body',
+            gmailLogs.errorDecodingBase64Body.replace({
+              error: error.message,
+            }),
             error.stack || '',
             {
               module: 'GmailIntegration',

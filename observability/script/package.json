@@ -5,7 +5,7 @@
   "author": "",
   "description": "",
   "scripts": {
-    "format": "prettier --write \"*.js\" \"data/**/*.json\""
+    "format": "prettier --write \"*.js\" \"data/**/*.json\" \"../grafana/data-source/**/*.json\" \"../grafana/dashboard/**/*.json\""
   },
   "dependencies": {
     "dotenv": "^17.4.2"
