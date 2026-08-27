@@ -1,41 +1,24 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// user_integration_content.user_id should reference user(id) - this
-// predates the migration-only convention (created via an earlier
-// synchronize(), like the index dropped in
-// 1770200000000-drop-user-integration-domain-uniqueness.ts), and ended up
-// pointing at the wrong table. The entity's userIntegration relation used
-// to double-claim the same user_id column with a composite
-// referencedColumnName: 'userId' join into user_integration - see
-// UserIntegrationContentEntity - which corrupted this constraint's target.
-// That relation has been removed; this migration drops whatever is
-// currently registered under this name and recreates it correctly,
-// regardless of its current (malformed) definition.
+// This migration is now a no-op against a fresh database. It originally
+// existed to fix a historically-malformed FK on user_integration_content
+// (created via an earlier synchronize(), which had drifted to point at
+// the wrong table). InitialSchema1700000000000 creates this exact
+// constraint correctly from the start (same name -
+// FK_f79c86ec99c5837221795c1c121 - same definition:
+// user_integration_content.user_id -> user.id), so this migration's
+// original DROP+ADD was pure churn on a fresh install, and its down()
+// unconditionally dropping the constraint (no IF EXISTS, since it can't
+// "restore" a malformed definition it never captured) broke
+// InitialSchema's own down() when reverting a full chain end-to-end -
+// confirmed by hitting exactly that failure while testing this migration
+// set. Kept as a file (rather than deleted) so its timestamp/name stays
+// in the applied-migrations history for anyone who already ran an
+// earlier version of it against a real, historically-drifted database.
 export class FixUserIntegrationContentUserFk1770300000000
   implements MigrationInterface
 {
-  public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`
-      ALTER TABLE "user_integration_content"
-      DROP CONSTRAINT IF EXISTS "FK_f79c86ec99c5837221795c1c121";
-    `);
+  public async up(_queryRunner: QueryRunner): Promise<void> {}
 
-    await queryRunner.query(`
-      ALTER TABLE "user_integration_content"
-      ADD CONSTRAINT "FK_f79c86ec99c5837221795c1c121"
-      FOREIGN KEY ("user_id")
-      REFERENCES "user" ("id")
-      ON DELETE NO ACTION
-      ON UPDATE NO ACTION;
-    `);
-  }
-
-  public async down(queryRunner: QueryRunner): Promise<void> {
-    // Can't reliably restore whatever malformed definition existed before -
-    // just drop the corrected constraint.
-    await queryRunner.query(`
-      ALTER TABLE "user_integration_content"
-      DROP CONSTRAINT IF EXISTS "FK_f79c86ec99c5837221795c1c121";
-    `);
-  }
+  public async down(_queryRunner: QueryRunner): Promise<void> {}
 }

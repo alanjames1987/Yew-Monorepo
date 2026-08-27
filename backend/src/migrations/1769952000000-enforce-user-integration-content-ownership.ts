@@ -16,7 +16,7 @@ export class EnforceUserIntegrationContentOwnership1769952000000
       UPDATE "user_integration_content" AS uic
       SET "user_id" = ui."user_id"
       FROM "user_integration" AS ui
-      WHERE uic."user_integration_id" = ui."id"
+      WHERE uic."userIntegrationId" = ui."id"
         AND uic."user_id" IS DISTINCT FROM ui."user_id";
     `);
 
@@ -30,7 +30,7 @@ export class EnforceUserIntegrationContentOwnership1769952000000
         ) THEN
           ALTER TABLE "user_integration_content"
           ADD CONSTRAINT "FK_user_integration_content_user_id_user_integration_id"
-          FOREIGN KEY ("user_id", "user_integration_id")
+          FOREIGN KEY ("user_id", "userIntegrationId")
           REFERENCES "user_integration" ("user_id", "id")
           ON DELETE NO ACTION
           ON UPDATE NO ACTION;

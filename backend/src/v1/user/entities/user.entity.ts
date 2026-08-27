@@ -20,7 +20,7 @@ import * as argon2 from 'argon2';
 @Entity('user')
 @Index(['email'], {
   unique: true,
-  where: '"deleted_at" IS NULL',
+  where: '"deletedAt" IS NULL',
 })
 export class UserEntity {
   @PrimaryGeneratedColumn('uuid')

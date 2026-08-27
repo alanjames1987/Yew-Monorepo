@@ -34,10 +34,11 @@ export class CreateEmbeddingConfig1770500000000 implements MigrationInterface {
       );
     `);
 
-    await queryRunner.query(`
-      CREATE INDEX IF NOT EXISTS "IDX_embedding_config_user_id"
-      ON "embedding_config" ("user_id");
-    `);
+    // No index statement for embedding_config.user_id here: that column
+    // doesn't exist (embedding_config has no "user" relation navigator,
+    // just a plain userId field - see UserEntity/EmbeddingConfigEntity),
+    // and InitialSchema1700000000000 already indexes the real "userId"
+    // column as IDX_cf7cd5d369a00b877fafbdc0db.
 
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "user_integration_embedding_config" (
@@ -70,12 +71,23 @@ export class CreateEmbeddingConfig1770500000000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    // Not DROP TABLE: both tables are owned by InitialSchema1700000000000
+    // now (this migration's own CREATE TABLE IF NOT EXISTS above is a
+    // no-op against a database created by that migration). Dropping them
+    // here would pull the table out from under InitialSchema's own down(),
+    // which still needs it to exist to drop its FK constraints - confirmed
+    // by hitting exactly that failure while testing this migration set
+    // end-to-end. Only undo the indexes this migration's up() actually adds.
     await queryRunner.query(`
-      DROP TABLE IF EXISTS "user_integration_embedding_config";
+      DROP INDEX IF EXISTS "IDX_uiec_user_integration_embedding_config";
     `);
 
     await queryRunner.query(`
-      DROP TABLE IF EXISTS "embedding_config";
+      DROP INDEX IF EXISTS "IDX_uiec_embedding_config_id";
+    `);
+
+    await queryRunner.query(`
+      DROP INDEX IF EXISTS "IDX_uiec_user_integration_id";
     `);
   }
 }

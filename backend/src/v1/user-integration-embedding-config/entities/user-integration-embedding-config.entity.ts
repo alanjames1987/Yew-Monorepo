@@ -35,7 +35,7 @@ import { EmbeddingConfigEntity } from '../../embedding-config/entities/embedding
 @Index(['embeddingConfigId'])
 @Index(['userIntegrationId', 'embeddingConfigId'], {
   unique: true,
-  where: '"deleted_at" IS NULL',
+  where: '"deletedAt" IS NULL',
 })
 export class UserIntegrationEmbeddingConfigEntity {
   @PrimaryGeneratedColumn('uuid')
