@@ -42,6 +42,18 @@ const ALL_SEARCH_ENGINES: SearchEngine[] = [
 // change, not just extend".
 const RRF_K = 60;
 
+// Empirically set from the search-tuning loop (lab/alan/search-tuning):
+// on the fixed eval set, vector-only search (hit@1 70.6%, hit@3 94.1%)
+// clearly outperformed the unweighted hybrid merge (hit@1 64.7%, hit@3
+// 88.2%) - the text engine's list was pulling correct top vector results
+// down in the merge on several queries. Weighting vector 2x lets it
+// dominate ties without fully discarding the text engine's contribution
+// (still useful for exact-term queries vector alone missed, e.g. the
+// license/FAQ query). Not asserted as final - revisit if the eval set
+// grows or a different embedding model/chunking changes vector quality.
+const TEXT_ENGINE_RRF_WEIGHT = 1;
+const VECTOR_RRF_WEIGHT = 2;
+
 // Inputs
 
 export interface SearchReadManyInput {
@@ -194,16 +206,16 @@ export class SearchService {
    * natural "total matches" concept, are one of the lists).
    */
   private mergeRankedLists(
-    rankedLists: string[][],
+    rankedLists: { ids: string[]; weight: number }[],
     contentById: Map<string, UserIntegrationContent>,
     values: SearchReadManyInput,
   ): EngineSearchResult {
     const rrfScores = new Map<string, number>();
 
-    for (const list of rankedLists) {
-      list.forEach((id, index) => {
+    for (const { ids, weight } of rankedLists) {
+      ids.forEach((id, index) => {
         const rank = index + 1;
-        rrfScores.set(id, (rrfScores.get(id) ?? 0) + 1 / (RRF_K + rank));
+        rrfScores.set(id, (rrfScores.get(id) ?? 0) + weight / (RRF_K + rank));
       });
     }
 
@@ -282,10 +294,13 @@ export class SearchService {
         results = engineResults[0].results;
       } else {
         const contentById = new Map<string, UserIntegrationContent>();
-        const rankedLists: string[][] = [];
+        const rankedLists: { ids: string[]; weight: number }[] = [];
 
         for (const engineResult of engineResults) {
-          rankedLists.push(engineResult.results.map((result) => result.id));
+          rankedLists.push({
+            ids: engineResult.results.map((result) => result.id),
+            weight: TEXT_ENGINE_RRF_WEIGHT,
+          });
           for (const result of engineResult.results) {
             contentById.set(result.id, result);
           }
@@ -293,7 +308,10 @@ export class SearchService {
 
         const missingIds = new Set<string>();
         for (const vectorResult of vectorResults) {
-          rankedLists.push(vectorResult.contentIds);
+          rankedLists.push({
+            ids: vectorResult.contentIds,
+            weight: VECTOR_RRF_WEIGHT,
+          });
           for (const contentId of vectorResult.contentIds) {
             if (!contentById.has(contentId)) {
               missingIds.add(contentId);
