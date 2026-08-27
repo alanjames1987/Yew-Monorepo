@@ -1,6 +1,8 @@
 # Stage 1: Build
 FROM node:20-alpine AS build
 
+ARG VERSION_TAG=unknown
+
 WORKDIR /app
 
 # Copy dependency manifests
@@ -11,6 +13,9 @@ RUN npm ci
 
 # Copy source
 COPY . .
+
+# Bake the deployed version into a static file Astro copies into dist/ verbatim
+RUN echo "{\"version\": \"${VERSION_TAG}\"}" > public/version.json
 
 # Build project
 RUN npm run build

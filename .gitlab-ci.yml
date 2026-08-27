@@ -72,7 +72,7 @@ manual-build-backend:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   script:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
@@ -98,7 +98,7 @@ manual-build-frontend:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/frontend"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   script:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
@@ -124,13 +124,13 @@ manual-build-website:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/website"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   script:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f website/Dockerfile website
+    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f website/Dockerfile website
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
     - docker push "$IMAGE_NAME:latest"
@@ -150,13 +150,13 @@ manual-build-docs:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/docs"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   script:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f docs/Dockerfile docs
+    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f docs/Dockerfile docs
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
     - docker push "$IMAGE_NAME:latest"
@@ -177,11 +177,11 @@ manual-deploy-backend:
     - manual-build-backend
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
-    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/managed/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "backend_image_tag"
     TF_MODULE_TARGET: "module.compute_api"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   before_script:
     - apk add --no-cache aws-cli bash
@@ -196,8 +196,8 @@ manual-deploy-backend:
         printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
-    - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
+    - terraform -chdir=infra/aws/managed init
+    - terraform -chdir=infra/aws/managed apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
 
 manual-deploy-frontend:
   stage: Deploy
@@ -209,11 +209,11 @@ manual-deploy-frontend:
     - manual-build-frontend
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
-    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/managed/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "frontend_image_tag"
     TF_MODULE_TARGET: "module.compute_app"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   before_script:
     - apk add --no-cache aws-cli bash
@@ -228,8 +228,8 @@ manual-deploy-frontend:
         printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
-    - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
+    - terraform -chdir=infra/aws/managed init
+    - terraform -chdir=infra/aws/managed apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
 
 manual-deploy-website:
   stage: Deploy
@@ -241,11 +241,11 @@ manual-deploy-website:
     - manual-build-website
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
-    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/managed/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "website_image_tag"
     TF_MODULE_TARGET: "module.compute_www"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   before_script:
     - apk add --no-cache aws-cli bash
@@ -260,8 +260,8 @@ manual-deploy-website:
         printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
-    - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
+    - terraform -chdir=infra/aws/managed init
+    - terraform -chdir=infra/aws/managed apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
 
 manual-deploy-docs:
   stage: Deploy
@@ -273,11 +273,11 @@ manual-deploy-docs:
     - manual-build-docs
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
-    TFVARS_LOCAL_PATH: "infra/aws/terraform.ci.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/managed/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "developers_image_tag"
     TF_MODULE_TARGET: "module.compute_developers"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
   before_script:
     - apk add --no-cache aws-cli bash
@@ -292,8 +292,8 @@ manual-deploy-docs:
         printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
-    - terraform -chdir=infra/aws init
-    - terraform -chdir=infra/aws apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
+    - terraform -chdir=infra/aws/managed init
+    - terraform -chdir=infra/aws/managed apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
 
 manual-run-production-migration:
   stage: Deploy

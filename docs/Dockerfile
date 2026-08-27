@@ -1,6 +1,8 @@
 # Multi-stage build for smaller final image
 FROM node:20-slim AS builder
 
+ARG VERSION_TAG=unknown
+
 WORKDIR /app
 
 # Copy dependency manifests
@@ -19,6 +21,9 @@ COPY docs ./docs
 COPY blog ./blog
 COPY src ./src
 COPY static ./static
+
+# Bake the deployed version into a static file Docusaurus copies into build/ verbatim
+RUN echo "{\"version\": \"${VERSION_TAG}\"}" > static/version.json
 
 # Build the Docusaurus site
 RUN npm run build
