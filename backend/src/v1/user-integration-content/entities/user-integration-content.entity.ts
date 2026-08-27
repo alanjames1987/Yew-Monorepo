@@ -26,7 +26,7 @@ import { UserEntity } from '../../user/entities/user.entity';
 @Index(
   'IDX_user_integration_content_user_integration_id_external_id',
   ['userIntegrationId', 'externalId'],
-  { unique: true, where: '"deletedAt" IS NULL AND "externalId" IS NOT NULL' },
+  { unique: true, where: '"deleted_at" IS NULL AND "external_id" IS NOT NULL' },
 )
 export class UserIntegrationContentEntity {
   // Unique identifier for this content record

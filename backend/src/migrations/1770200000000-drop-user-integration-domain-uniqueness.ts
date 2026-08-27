@@ -39,7 +39,7 @@ export class DropUserIntegrationDomainUniqueness1770200000000
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS "IDX_user_integration_user_id_integration_id"
-      ON "user_integration" ("user_id", "integrationId");
+      ON "user_integration" ("user_id", "integration_id");
     `);
   }
 }

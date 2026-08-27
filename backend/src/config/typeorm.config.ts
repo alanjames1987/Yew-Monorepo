@@ -5,6 +5,7 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 import { DataSource } from 'typeorm';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { join } from 'path';
 
 // Import all entities explicitly for migrations
@@ -66,6 +67,11 @@ export default new DataSource({
 
   // Table name for tracking migration history
   migrationsTableName: 'migrations',
+
+  // Must match app.module.ts's runtime TypeOrmModule config exactly, or
+  // migration:generate produces a schema the running app can't query
+  // (confirmed by a mismatch that broke user bootstrap in production).
+  namingStrategy: new SnakeNamingStrategy(),
 
   // CRITICAL: Never use synchronize with migrations
   // synchronize auto-alters schema and can cause data loss
