@@ -596,10 +596,17 @@ export class SearchService {
               {
                 multi_match: {
                   query: values.q,
+                  // Boosted by specificity: title is the cleanest,
+                  // page-unique signal (crawled pages share a large nav/
+                  // sidebar boilerplate block across their body/
+                  // searchableText, which otherwise makes a generic query
+                  // match on some *other* page's nav mention rather than
+                  // the actual target page - see search-tuning loop
+                  // iteration 1, lab/alan/search-tuning/eval-history.jsonl).
                   fields: [
+                    'content.title^5',
+                    'content.summary^2',
                     'searchableText',
-                    'content.title',
-                    'content.summary',
                     'content.body',
                   ],
                 },
