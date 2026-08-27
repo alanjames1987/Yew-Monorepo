@@ -15,9 +15,14 @@ class ElasticsearchService {
   constructor() {
     const host = ELASTICSEARCH_HOST || 'localhost';
     const port = ELASTICSEARCH_PORT || '9200';
+    // Port 443 conventionally means TLS - lets a remote, Traefik-fronted
+    // Elasticsearch (e.g. the homelab's, reached over the internet by the
+    // AWS-hosted backend) work via https without a separate config field.
+    // Internal same-network callers keep using plain http on 9200 as before.
+    const protocol = port === '443' ? 'https' : 'http';
 
     this.client = new Client({
-      node: `http://${host}:${port}`,
+      node: `${protocol}://${host}:${port}`,
       ...(ELASTICSEARCH_USERNAME && ELASTICSEARCH_PASSWORD
         ? {
             auth: {
