@@ -92,8 +92,11 @@ async function main() {
 
   const cookie = loadCookie();
   const queries = JSON.parse(fs.readFileSync(QUERIES_FILE, 'utf8'));
-  const config = fs.existsSync(CONFIG_FILE)
-    ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'))
+  const configFile = args.config
+    ? path.resolve(__dirname, args.config)
+    : CONFIG_FILE;
+  const config = fs.existsSync(configFile)
+    ? JSON.parse(fs.readFileSync(configFile, 'utf8'))
     : {};
 
   console.log(`Mode: ${mode}  Limit: ${limit}  Config: ${JSON.stringify(config)}`);
