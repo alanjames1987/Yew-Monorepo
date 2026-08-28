@@ -1,0 +1,104 @@
+// CLI entry point, invoked via `ts-node -r tsconfig-paths/register` (see
+// package.json's es-migration:* scripts) - same invocation mechanism the
+// existing `cli`/`cli:prod` scripts already use, kept deliberately
+// separate from that nest-commander-based CLI (src/cli/cli.ts) since
+// migrations need to run standalone, before the app's module graph
+// exists, the same reason typeorm.config.ts doesn't go through Nest DI.
+import * as dotenv from 'dotenv';
+
+dotenv.config();
+
+import { existsSync, writeFileSync } from 'fs';
+import { join } from 'path';
+
+import {
+  esMigrationClient,
+  ES_MIGRATIONS_DIR,
+} from '../config/es-migration.config';
+import {
+  runPendingEsMigrations,
+  revertLastEsMigration,
+  showEsMigrationStatus,
+} from './run-es-migrations';
+
+function migrationTemplate(name: string): string {
+  return `import { Client } from '@elastic/elasticsearch';
+
+import { EsMigrationInterface } from './es-migration.interface';
+
+export default {
+  name: '${name}',
+
+  async up(client: Client): Promise<void> {
+    // TODO
+  },
+
+  async down(client: Client): Promise<void> {
+    // TODO
+  },
+} satisfies EsMigrationInterface;
+`;
+}
+
+async function main(): Promise<void> {
+  const [command, arg] = process.argv.slice(2);
+
+  switch (command) {
+    case 'run': {
+      const applied = await runPendingEsMigrations(esMigrationClient);
+      console.log(
+        applied.length > 0
+          ? `Applied ${applied.length} migration(s): ${applied.join(', ')}`
+          : 'No pending migrations.',
+      );
+      break;
+    }
+
+    case 'revert': {
+      const reverted = await revertLastEsMigration(esMigrationClient);
+      console.log(
+        reverted ? `Reverted: ${reverted}` : 'No applied migrations to revert.',
+      );
+      break;
+    }
+
+    case 'show': {
+      const status = await showEsMigrationStatus(esMigrationClient);
+      status.forEach(({ name, applied }) =>
+        console.log(`[${applied ? 'X' : ' '}] ${name}`),
+      );
+      break;
+    }
+
+    case 'create': {
+      if (!arg) {
+        throw new Error('Usage: es-migration:create <name>');
+      }
+
+      const timestamp = Date.now();
+      const kebabName = arg.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase();
+      const migrationName = `${timestamp}-${kebabName}`;
+      const filePath = join(ES_MIGRATIONS_DIR, `${migrationName}.ts`);
+
+      if (existsSync(filePath)) {
+        throw new Error(`${filePath} already exists`);
+      }
+
+      writeFileSync(filePath, migrationTemplate(migrationName));
+      console.log(`Created ${filePath}`);
+      break;
+    }
+
+    default:
+      throw new Error(
+        `Unknown command "${command}". Usage: es-migration:{run|revert|show|create <name>}`,
+      );
+  }
+}
+
+main()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });

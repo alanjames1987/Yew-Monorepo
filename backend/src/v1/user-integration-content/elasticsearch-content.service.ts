@@ -8,13 +8,15 @@ import { ELASTICSEARCH_INDEX } from '../../common/config/secrets';
 import { UserIntegrationContent } from './user-integration-content.service';
 import { elasticsearchContentLogs } from './elasticsearch-content.log';
 
-// Shared with SearchService's searchElasticsearch strategy - one index for
-// V1, dynamic-mapped, no analyzers/boosting (see
-// plans/elasticsearch-part-1.md). Overridable via ELASTICSEARCH_INDEX so
-// deployments sharing one Elasticsearch cluster across environments don't
-// collide in the same index.
-export const USER_INTEGRATION_CONTENT_INDEX =
-  ELASTICSEARCH_INDEX || 'user_integration_content';
+// Shared with SearchService's searchElasticsearch strategy - one alias
+// for V1, pointing at an explicitly-mapped physical index (english
+// analyzer, keyword-only id fields, unindexed metadata - see
+// es-migrations/1787888914493-create-user-integration-content-v2-mapping.ts
+// and plans/elasticsearch-part-1.md). Overridable via ELASTICSEARCH_INDEX
+// so deployments sharing one Elasticsearch cluster across environments
+// don't collide in the same index; the "_alias" suffix must match the
+// alias name that migration derives from the same base value.
+export const USER_INTEGRATION_CONTENT_INDEX = `${ELASTICSEARCH_INDEX || 'user_integration_content'}_alias`;
 
 @Injectable()
 export class ElasticsearchContentService {

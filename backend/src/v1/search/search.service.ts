@@ -572,15 +572,13 @@ export class SearchService {
     );
 
     try {
-      // Dynamic mapping (deliberately not overridden - see
-      // plans/elasticsearch-part-1.md) gives every string field a `text`
-      // type plus a `.keyword` subfield. `term`/`terms` need the `.keyword`
-      // subfield for exact matches - querying the analyzed `text` field
-      // directly would tokenize a UUID on its hyphens and silently match
-      // nothing.
-      const filter: Record<string, any>[] = [
-        { term: { 'userId.keyword': userId } },
-      ];
+      // Explicit mapping (see
+      // es-migrations/1787888914493-create-user-integration-content-v2-mapping.ts)
+      // maps userId/userIntegrationId as plain `keyword`, not `text` with
+      // a `.keyword` subfield - they're never full-text searched, only
+      // filtered via exact term/terms, so no analyzed sibling exists to
+      // route around.
+      const filter: Record<string, any>[] = [{ term: { userId } }];
 
       if (values.createdAtFrom || values.createdAtTo) {
         const range: Record<string, any> = {};
@@ -595,14 +593,14 @@ export class SearchService {
 
       if (values.inUserIntegrationIds?.length) {
         filter.push({
-          terms: { 'userIntegrationId.keyword': values.inUserIntegrationIds },
+          terms: { userIntegrationId: values.inUserIntegrationIds },
         });
       }
 
       const mustNot: Record<string, any>[] = [];
       if (values.ninUserIntegrationIds?.length) {
         mustNot.push({
-          terms: { 'userIntegrationId.keyword': values.ninUserIntegrationIds },
+          terms: { userIntegrationId: values.ninUserIntegrationIds },
         });
       }
 

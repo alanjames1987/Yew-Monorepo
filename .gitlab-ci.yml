@@ -351,10 +351,18 @@ manual-run-production-migration:
     - |
       if [ "${MIGRATION_DIRECTION}" = "up" ]; then
         MIGRATION_STEP="migration:run:prod"
+        ES_MIGRATION_STEP="es-migration:run:prod"
       else
         MIGRATION_STEP="migration:revert:prod"
+        ES_MIGRATION_STEP="es-migration:revert:prod"
       fi
 
+      # Runs the Postgres migration first (source of truth), then the ES
+      # migration (derived index) in the same task - a mapping change and
+      # a Postgres migration usually ship together, so one manual run
+      # covers both rather than requiring two separate pipeline clicks.
+      # See backend/src/es-migrations/es-migration.interface.ts for why ES
+      # migrations can't mirror Postgres's up/down semantics exactly.
       MIGRATION_SHELL_CMD='set -e
       echo "__MIGRATION_PRECHECK_START__"
       test -f dist/config/typeorm.config.js || exit 41
@@ -368,7 +376,19 @@ manual-run-production-migration:
       RC=$?
       set -e
       echo "__MIGRATION_RUN_EXIT__=${RC}"
-      test "${RC}" = "0" || exit 45'
+      test "${RC}" = "0" || exit 45
+      echo "__ES_MIGRATION_PRECHECK_START__"
+      test -f dist/es-migrations/cli.js || exit 51
+      node -e "const s=JSON.parse(process.env.YEW_SECRETS||\"{}\"); if(!s.ELASTICSEARCH_HOST){process.exit(54)}" || exit $?
+      echo "__ES_MIGRATION_PRECHECK_OK__"
+      node -e "(async()=>{const s=JSON.parse(process.env.YEW_SECRETS||\"{}\"); const {Client}=require(\"@elastic/elasticsearch\"); const port=s.ELASTICSEARCH_PORT||\"9200\"; const protocol=port===\"443\"?\"https\":\"http\"; const node=protocol+\"://\"+s.ELASTICSEARCH_HOST+\":\"+port; const c=new Client({node, ...(s.ELASTICSEARCH_USERNAME&&s.ELASTICSEARCH_PASSWORD?{auth:{username:s.ELASTICSEARCH_USERNAME,password:s.ELASTICSEARCH_PASSWORD}}:{})}); try{await c.ping(); console.log(\"__ES_CONNECT_OK__\");}catch(e){console.error(\"__ES_CONNECT_FAIL__\", (e&&e.message)||e); process.exit(56);}})();" || exit $?
+      echo "__ES_MIGRATION_RUN_START__"
+      set +e
+      npm run '"${ES_MIGRATION_STEP}"'
+      RC2=$?
+      set -e
+      echo "__ES_MIGRATION_RUN_EXIT__=${RC2}"
+      test "${RC2}" = "0" || exit 57'
 
       MIGRATION_CMD=$(jq -cn --arg CMD "${MIGRATION_SHELL_CMD}" '["sh","-lc",$CMD]')
 
@@ -492,6 +512,10 @@ manual-run-production-migration:
       if [ "${EXIT_CODE}" = "44" ]; then echo "Diagnostic: required POSTGRES fields missing in YEW_SECRETS JSON."; fi
       if [ "${EXIT_CODE}" = "46" ]; then echo "Diagnostic: direct PostgreSQL connectivity test failed from container."; fi
       if [ "${EXIT_CODE}" = "45" ]; then echo "Diagnostic: migration command executed but failed (likely DB/connectivity/query error)."; fi
+      if [ "${EXIT_CODE}" = "51" ]; then echo "Diagnostic: dist/es-migrations/cli.js not found in image."; fi
+      if [ "${EXIT_CODE}" = "54" ]; then echo "Diagnostic: ELASTICSEARCH_HOST missing in YEW_SECRETS JSON."; fi
+      if [ "${EXIT_CODE}" = "56" ]; then echo "Diagnostic: direct Elasticsearch connectivity test failed from container."; fi
+      if [ "${EXIT_CODE}" = "57" ]; then echo "Diagnostic: es-migration command executed but failed (likely ES connectivity/reindex/mapping error)."; fi
       echo "Container states:"
       echo "${TASK_DESC}" | jq -r '.tasks[0].containers[] | "- \(.name): status=\(.lastStatus), exit=\(.exitCode // "null"), reason=\(.reason // ""), logStream=\(.logStreamName // "")"'
 

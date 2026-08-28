@@ -26,7 +26,14 @@
     "migration:show": "npm run typeorm -- migration:show -d src/config/typeorm.config.ts",
     "migration:run:prod": "npm run typeorm:prod -- migration:run -d dist/config/typeorm.config.js",
     "migration:revert:prod": "npm run typeorm:prod -- migration:revert -d dist/config/typeorm.config.js",
-    "migration:show:prod": "npm run typeorm:prod -- migration:show -d dist/config/typeorm.config.js"
+    "migration:show:prod": "npm run typeorm:prod -- migration:show -d dist/config/typeorm.config.js",
+    "es-migration:run": "ts-node -r tsconfig-paths/register src/es-migrations/cli.ts run",
+    "es-migration:revert": "ts-node -r tsconfig-paths/register src/es-migrations/cli.ts revert",
+    "es-migration:show": "ts-node -r tsconfig-paths/register src/es-migrations/cli.ts show",
+    "es-migration:create": "ts-node -r tsconfig-paths/register src/es-migrations/cli.ts create",
+    "es-migration:run:prod": "node dist/es-migrations/cli.js run",
+    "es-migration:revert:prod": "node dist/es-migrations/cli.js revert",
+    "es-migration:show:prod": "node dist/es-migrations/cli.js show"
   },
   "dependencies": {
     "@dubdubdublabs/gmailer": "^1.2.0",

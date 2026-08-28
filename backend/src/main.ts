@@ -100,6 +100,8 @@ import {
 // migrations
 
 import AppDataSource from './config/typeorm.config';
+import { esMigrationClient } from './config/es-migration.config';
+import { runPendingEsMigrations } from './es-migrations/run-es-migrations';
 
 // modules
 
@@ -138,9 +140,35 @@ async function runPendingMigrations() {
   }
 }
 
+/**
+ * ES counterpart to runPendingMigrations() above - same AUTO_MIGRATION
+ * gate, same "before the app accepts traffic" placement, same manual
+ * pipeline step for AWS/ECS (see .gitlab-ci.yml
+ * manual-run-production-migration). Runs after the Postgres migrations:
+ * no technical dependency between the two stores, but Postgres is the
+ * source of truth and Elasticsearch is derived from it, so establishing
+ * the source first is the more sensible default ordering. See
+ * src/es-migrations/es-migration.interface.ts for why ES migrations
+ * can't mirror Postgres's up/down semantics exactly.
+ */
+async function runPendingEsMigrationsIfEnabled() {
+  console.log('AUTO_MIGRATION enabled - checking for pending ES migrations...');
+
+  const applied = await runPendingEsMigrations(esMigrationClient);
+
+  if (applied.length > 0) {
+    console.log(
+      `Applied ${applied.length} ES migration(s): ${applied.join(', ')}`,
+    );
+  } else {
+    console.log('No pending ES migrations.');
+  }
+}
+
 async function bootstrap() {
   if (AUTO_MIGRATION) {
     await runPendingMigrations();
+    await runPendingEsMigrationsIfEnabled();
   }
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
