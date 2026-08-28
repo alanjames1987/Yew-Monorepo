@@ -1,0 +1,9 @@
+{
+  "embeddingConfigId": "f41670d6-0662-4802-b35f-41267816ad42",
+  "userIntegrationId": "b716c991-2a75-42ff-8143-cc4cbd4925e4",
+  "provider": "ollama",
+  "model": "bge-m3",
+  "chunkSize": 1000,
+  "chunkOverlap": 150,
+  "note": "Test config for embedding-model comparison - bge-m3 (1024-dim), same chunk settings as the current-best config."
+}
