@@ -83,5 +83,185 @@
     "query": "where should a new contributor start reading",
     "expectedSource": "https://developers.yewsearch.com/docs/getting-started/",
     "rationale": "Page body directly addresses new developers/contributors on where to start - but 'Getting Started' also appears in every page's nav, so this is a real stress test of ranking over boilerplate nav text."
+  },
+  {
+    "query": "influential modal jazz album from 1959",
+    "expectedSource": "https://en.wikipedia.org/wiki/Kind_of_Blue",
+    "rationale": "Kind of Blue (Miles Davis) is the canonical example of a modal jazz album from that year - paraphrase, no title terms shared."
+  },
+  {
+    "query": "hand-painted illuminated Christian manuscript from Ireland",
+    "expectedSource": "https://en.wikipedia.org/wiki/Book_of_Kells",
+    "rationale": "The Book of Kells is specifically an illuminated Gospel manuscript associated with early medieval Ireland."
+  },
+  {
+    "query": "movie about a wealthy newspaper tycoon's mysterious last word",
+    "expectedSource": "https://en.wikipedia.org/wiki/Citizen_Kane",
+    "rationale": "Citizen Kane's plot centers on the meaning of Kane's dying word 'Rosebud' - paraphrase of the premise, not the title."
+  },
+  {
+    "query": "architectural style that reacted against modernist minimalism",
+    "expectedSource": "https://en.wikipedia.org/wiki/Postmodern_architecture",
+    "rationale": "Postmodern architecture is defined by its reaction against modernism - could plausibly compete with 'Romanticism' or 'Conceptual art' in this eval set."
+  },
+  {
+    "query": "physicist who precisely measured the speed of light",
+    "expectedSource": "https://en.wikipedia.org/wiki/Albert_A._Michelson",
+    "rationale": "Michelson is best known for high-precision speed-of-light measurements (Michelson-Morley experiment)."
+  },
+  {
+    "query": "astronomer who popularized science on television",
+    "expectedSource": "https://en.wikipedia.org/wiki/Carl_Sagan",
+    "rationale": "Sagan is specifically known for Cosmos and public science communication, distinguishing him from other scientist biographies in this set."
+  },
+  {
+    "query": "British historian known for a controversial book on the origins of world war two",
+    "expectedSource": "https://en.wikipedia.org/wiki/A._J._P._Taylor",
+    "rationale": "A. J. P. Taylor's 'The Origins of the Second World War' is his most famous, controversial work."
+  },
+  {
+    "query": "Mexican painter famous for self portraits",
+    "expectedSource": "https://en.wikipedia.org/wiki/Frida_Kahlo",
+    "rationale": "Frida Kahlo is specifically known for self-portraiture, distinct from other artists (Kandinsky, Magritte, Duchamp) in this set."
+  },
+  {
+    "query": "scientist confined to a wheelchair who studied black holes",
+    "expectedSource": "https://en.wikipedia.org/wiki/Stephen_Hawking",
+    "rationale": "Also stress-tests against the separate 'Black hole' physical-sciences article in this same eval set - a person vs. a concept."
+  },
+  {
+    "query": "how performance enhancing drugs affect competitive athletes",
+    "expectedSource": "https://en.wikipedia.org/wiki/Doping_in_sport",
+    "rationale": "Direct paraphrase of 'Doping in sport' avoiding the word 'doping' itself."
+  },
+  {
+    "query": "traditional Japanese grappling martial art",
+    "expectedSource": "https://en.wikipedia.org/wiki/Jujutsu",
+    "rationale": "Jujutsu is specifically a grappling-focused martial art, distinguishing it from other combat/sport articles."
+  },
+  {
+    "query": "long distance running race just over 26 miles",
+    "expectedSource": "https://en.wikipedia.org/wiki/Marathon",
+    "rationale": "Standard marathon distance description, avoiding the word 'marathon' itself."
+  },
+  {
+    "query": "top tier English professional football league",
+    "expectedSource": "https://en.wikipedia.org/wiki/Premier_League",
+    "rationale": "'Football' here means soccer (English usage) - tests whether ranking picks the right 'football' among Premier League/American football/Rugby football in this set."
+  },
+  {
+    "query": "island nation in the north Atlantic known for green landscapes",
+    "expectedSource": "https://en.wikipedia.org/wiki/Ireland",
+    "rationale": "Common descriptive framing of Ireland, avoiding the country name itself."
+  },
+  {
+    "query": "capital city of Finland",
+    "expectedSource": "https://en.wikipedia.org/wiki/Helsinki",
+    "rationale": "Simple factual lookup - Helsinki is Finland's capital."
+  },
+  {
+    "query": "active volcano on the island of Sicily",
+    "expectedSource": "https://en.wikipedia.org/wiki/Mount_Etna",
+    "rationale": "Mount Etna is specifically located on Sicily, distinguishing it from other volcanic/geographic entries."
+  },
+  {
+    "query": "ancient river flowing through Iraq and Syria",
+    "expectedSource": "https://en.wikipedia.org/wiki/Euphrates",
+    "rationale": "Direct geographic description of the Euphrates, avoiding the river's name."
+  },
+  {
+    "query": "high altitude lake on the border of Peru and Bolivia",
+    "expectedSource": "https://en.wikipedia.org/wiki/Lake_Titicaca",
+    "rationale": "Lake Titicaca is specifically known as the highest large lake straddling that border."
+  },
+  {
+    "query": "massive nomadic empire founded by Genghis Khan",
+    "expectedSource": "https://en.wikipedia.org/wiki/Mongol_Empire",
+    "rationale": "Direct historical description avoiding the term 'Mongol' itself."
+  },
+  {
+    "query": "series of wars between ancient Rome and Carthage",
+    "expectedSource": "https://en.wikipedia.org/wiki/Punic_Wars",
+    "rationale": "Punic Wars specifically refers to the Rome-Carthage conflicts, distinct from Gallic Wars also in this set."
+  },
+  {
+    "query": "period of severe worldwide economic downturn in the 1930s",
+    "expectedSource": "https://en.wikipedia.org/wiki/Great_Depression",
+    "rationale": "Direct paraphrase of the Great Depression, avoiding the term itself."
+  },
+  {
+    "query": "Soviet system of forced labor camps",
+    "expectedSource": "https://en.wikipedia.org/wiki/Gulag",
+    "rationale": "Direct description of the Gulag system, avoiding the term itself."
+  },
+  {
+    "query": "Japanese warrior class under feudal rule",
+    "expectedSource": "https://en.wikipedia.org/wiki/Samurai",
+    "rationale": "Direct description of samurai, avoiding the term itself."
+  },
+  {
+    "query": "five daily religious obligations for practicing Muslims",
+    "expectedSource": "https://en.wikipedia.org/wiki/Five_Pillars_of_Islam",
+    "rationale": "Direct description of the Five Pillars, distinguishing from other Islam-related entries (Sunni Islam, Shia Islam) in this set."
+  },
+  {
+    "query": "philosophy movement emphasizing individual freedom and meaning",
+    "expectedSource": "https://en.wikipedia.org/wiki/Existentialism",
+    "rationale": "Direct paraphrase of existentialism's core themes."
+  },
+  {
+    "query": "ancient Chinese text on virtue attributed to Laozi",
+    "expectedSource": "https://en.wikipedia.org/wiki/Tao_Te_Ching",
+    "rationale": "Direct description avoiding the title itself; tests against other Chinese-history/philosophy entries in this set."
+  },
+  {
+    "query": "belief in existence continuing after death",
+    "expectedSource": "https://en.wikipedia.org/wiki/Afterlife",
+    "rationale": "Direct paraphrase avoiding the term itself, distinct from 'Personifications of death' also in this set."
+  },
+  {
+    "query": "1215 charter that limited the power of English kings",
+    "expectedSource": "https://en.wikipedia.org/wiki/Magna_Carta",
+    "rationale": "Direct historical description avoiding the term 'Magna Carta' itself."
+  },
+  {
+    "query": "study of human societies and cultures around the world",
+    "expectedSource": "https://en.wikipedia.org/wiki/Anthropology",
+    "rationale": "Direct paraphrase of anthropology as a field."
+  },
+  {
+    "query": "ancient wedge shaped writing system",
+    "expectedSource": "https://en.wikipedia.org/wiki/Cuneiform",
+    "rationale": "Direct description of cuneiform, distinguishing it from 'Writing system' (the general article) also in this set."
+  },
+  {
+    "query": "shared currency used by most European Union countries",
+    "expectedSource": "https://en.wikipedia.org/wiki/Euro",
+    "rationale": "Direct description avoiding the term 'Euro' itself, distinct from 'Pound sterling' also in this set."
+  },
+  {
+    "query": "region of spacetime where gravity is too strong for light to escape",
+    "expectedSource": "https://en.wikipedia.org/wiki/Black_hole",
+    "rationale": "Standard definition of a black hole, avoiding the term itself - also stress-tests against the 'Stephen Hawking' biography query above."
+  },
+  {
+    "query": "particle discovered at the LHC that explains why particles have mass",
+    "expectedSource": "https://en.wikipedia.org/wiki/Higgs_boson",
+    "rationale": "Direct description of the Higgs boson, distinct from 'Boson' and 'Standard Model' also in this set."
+  },
+  {
+    "query": "simplest hydrocarbon and a potent greenhouse gas",
+    "expectedSource": "https://en.wikipedia.org/wiki/Methane",
+    "rationale": "Direct chemical description of methane, avoiding the term itself."
+  },
+  {
+    "query": "geological period known for a rapid explosion of animal life",
+    "expectedSource": "https://en.wikipedia.org/wiki/Cambrian",
+    "rationale": "The 'Cambrian explosion' is the defining event of this period - paraphrase avoiding the term 'Cambrian' itself."
+  },
+  {
+    "query": "force on a moving charged particle in a magnetic field",
+    "expectedSource": "https://en.wikipedia.org/wiki/Lorentz_force",
+    "rationale": "Direct physics definition avoiding the term 'Lorentz force' itself, distinct from 'Electromagnetic induction' also in this set."
   }
 ]
