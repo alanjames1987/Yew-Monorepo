@@ -49,6 +49,7 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
     example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
+  @Transform(toArray)
   @IsArray()
   @IsUUID('4', { each: true })
   public inUserIntegrationIds?: string[];
@@ -59,6 +60,7 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
     example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
+  @Transform(toArray)
   @IsArray()
   @IsUUID('4', { each: true })
   public ninUserIntegrationIds?: string[];
