@@ -1,0 +1,9 @@
+{
+  "embeddingConfigId": "1e109b15-216d-4cb1-b5f5-62f40ccbcf0c",
+  "userIntegrationId": "b716c991-2a75-42ff-8143-cc4cbd4925e4",
+  "provider": "ollama",
+  "model": "mxbai-embed-large",
+  "chunkSize": 1000,
+  "chunkOverlap": 150,
+  "note": "Test config for embedding-model comparison - mxbai-embed-large (1024-dim), same chunk settings as the current-best config."
+}
