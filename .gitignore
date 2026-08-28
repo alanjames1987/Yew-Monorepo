@@ -65,3 +65,6 @@ docker-compose.yml
 
 plans
 homelab
+
+terraform.tfstate.*
+terraform.tfvars.*
