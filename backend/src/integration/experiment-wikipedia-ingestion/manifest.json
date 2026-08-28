@@ -1,0 +1,11 @@
+{
+  "manifest": "1.0.0",
+  "domain": "experiment-wikipedia-ingestion",
+  "name": "Experiment: Wikipedia Direct Ingestion",
+  "version": "1.0.0",
+  "description": "Lab-only integration for the search-tuning experiment (lab/alan/search-tuning). Ingests a fixed, committed set of Wikipedia articles (articles.json) directly via the MediaWiki API, bypassing the general-purpose crawler entirely, to give the search-ranking eval a larger and more diverse real-world content set. Not a real product integration - never intended to be shown to end users.",
+  "author": "Alan James",
+  "authType": "credentials",
+  "controlFlow": [],
+  "credentials": {}
+}
