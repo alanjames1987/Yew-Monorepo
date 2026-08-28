@@ -1,0 +1,87 @@
+[
+  {
+    "query": "how do I create a new user account",
+    "expectedSource": "https://developers.yewsearch.com/docs/getting-started/create-users",
+    "rationale": "Page body is literally about creating the first/subsequent users via CLI and web bootstrap."
+  },
+  {
+    "query": "deploying the app to a production server",
+    "expectedSource": "https://developers.yewsearch.com/docs/getting-started/server-deployment",
+    "rationale": "Page covers image versioning/CalVer and production Docker Compose deployment."
+  },
+  {
+    "query": "how does the whole system work at a high level",
+    "expectedSource": "https://developers.yewsearch.com/docs/getting-started/architecture",
+    "rationale": "Page opens with 'high-level overview of how the system works' - paraphrase, not a title match, to stress semantic ranking."
+  },
+  {
+    "query": "setting up my machine for local development",
+    "expectedSource": "https://developers.yewsearch.com/docs/getting-started/local-deployment",
+    "rationale": "Page title is literally 'Local Development Setup'; paraphrased here to avoid a trivial exact-title match."
+  },
+  {
+    "query": "backend coding standards for controllers and services",
+    "expectedSource": "https://developers.yewsearch.com/docs/backend/getting-started",
+    "rationale": "Sidebar/body lists Authorization/Module/Controller/DTO/Service/TypeORM Entity Standards."
+  },
+  {
+    "query": "what is this project and who is it for",
+    "expectedSource": "https://developers.yewsearch.com/",
+    "rationale": "Homepage tagline: 'privacy focused personal search engine', self-hosted pitch."
+  },
+  {
+    "query": "changing the database schema safely",
+    "expectedSource": "https://developers.yewsearch.com/docs/migration",
+    "rationale": "Page is explicitly 'Database Migrations' via TypeORM, version-controlled and reversible."
+  },
+  {
+    "query": "how should I handle errors in the code",
+    "expectedSource": "https://developers.yewsearch.com/docs/observability/error",
+    "rationale": "Page title is 'Error Handling Standards'."
+  },
+  {
+    "query": "building a new data source integration",
+    "expectedSource": "https://developers.yewsearch.com/docs/integration/writing-integrations",
+    "rationale": "Page title is 'Writing Integrations', covers OAuth standards and idempotency."
+  },
+  {
+    "query": "why was postgres chosen as the database",
+    "expectedSource": "https://developers.yewsearch.com/docs/what-we-picked/why-postgres",
+    "rationale": "Page opens 'I thought long and hard about which primary database' - direct rationale piece."
+  },
+  {
+    "query": "can I use this commercially without paying",
+    "expectedSource": "https://developers.yewsearch.com/docs/license/faq",
+    "rationale": "Page explains the Fair-Code License in plain terms for companies/everyday users."
+  },
+  {
+    "query": "companies that inspired this product's direction",
+    "expectedSource": "https://developers.yewsearch.com/docs/other-companies/company-inspiration",
+    "rationale": "Page title is literally 'Companies that Inspire Us'."
+  },
+  {
+    "query": "frontend component library and UI conventions",
+    "expectedSource": "https://developers.yewsearch.com/docs/frontend/getting-started",
+    "rationale": "Sidebar lists Component Library, Page Structure, Event Handling Standards."
+  },
+  {
+    "query": "future plans and long term product direction",
+    "expectedSource": "https://developers.yewsearch.com/docs/roadmap",
+    "rationale": "Page opens describing evolution from homelab tool to enterprise SaaS."
+  },
+  {
+    "query": "code style and formatting conventions",
+    "expectedSource": "https://developers.yewsearch.com/docs/style",
+    "rationale": "Page title is 'Style Guide', defines coding standards and architectural principles."
+  },
+  {
+    "query": "automated build and release pipeline",
+    "expectedSource": "https://developers.yewsearch.com/docs/ci_cd",
+    "rationale": "Page title is 'CI/CD Build and Release Process', covers GitHub Actions and GitLab CI."
+  },
+  {
+    "query": "where should a new contributor start reading",
+    "expectedSource": "https://developers.yewsearch.com/docs/getting-started/",
+    "rationale": "Page body directly addresses new developers/contributors on where to start - but 'Getting Started' also appears in every page's nav, so this is a real stress test of ranking over boilerplate nav text."
+  }
+]
