@@ -1,0 +1,9 @@
+{
+  "embeddingConfigId": "fdfe612d-51db-4fb3-9c8c-ba0e89ca239c",
+  "userIntegrationId": "b716c991-2a75-42ff-8143-cc4cbd4925e4",
+  "provider": "ollama",
+  "model": "qwen3-embedding:0.6b",
+  "chunkSize": 1000,
+  "chunkOverlap": 150,
+  "note": "Test config for embedding-model comparison - qwen3-embedding:0.6b (1024-dim), same chunk settings as the current-best config."
+}
