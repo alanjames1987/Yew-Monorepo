@@ -28,6 +28,7 @@ export interface EmbeddingConfig {
   id: string;
   userId: string;
   provider: string;
+  name: string | null;
   credentials?: Record<string, any>;
   config: Record<string, any>;
   dimension: number | null;
@@ -40,6 +41,13 @@ export interface EmbeddingConfigCreateOneInput {
   provider: string;
   credentials: Record<string, any>;
   config: Record<string, any>;
+  name?: string;
+}
+
+export interface EmbeddingConfigUpdateOneInput {
+  userId: string;
+  id: string;
+  name?: string;
 }
 
 export interface EmbeddingConfigReadManyInput extends BaseReadManyInput {
@@ -72,6 +80,7 @@ export class EmbeddingConfigService {
       id: entity.id,
       userId: entity.userId,
       provider: entity.provider,
+      name: entity.name,
       config: entity.config,
       dimension: entity.dimension,
       createdAt: entity.createdAt,
@@ -144,6 +153,7 @@ export class EmbeddingConfigService {
     const entity = this.embeddingConfigRepository.create({
       userId: values.userId,
       provider: values.provider,
+      name: values.name || null,
       credentials: values.credentials || {},
       config: values.config || {},
       dimension,
@@ -213,6 +223,25 @@ export class EmbeddingConfigService {
       total,
       results: entities.map((entity) => this.toEmbeddingConfig(entity)),
     };
+  }
+
+  async updateOne(
+    values: EmbeddingConfigUpdateOneInput,
+  ): Promise<EmbeddingConfig> {
+    const entity = await this.embeddingConfigRepository.findOne({
+      where: { id: values.id, userId: values.userId },
+    });
+
+    if (!entity) {
+      throw new EmbeddingConfigNotFoundError(values.id);
+    }
+
+    if (values.name !== undefined) {
+      entity.name = values.name;
+    }
+
+    const saved = await this.embeddingConfigRepository.save(entity);
+    return this.toEmbeddingConfig(saved);
   }
 
   async readOne(userId: string, id: string): Promise<EmbeddingConfig> {

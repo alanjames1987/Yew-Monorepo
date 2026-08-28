@@ -4,6 +4,7 @@
     Search,
     Puzzle,
     Settings,
+    Cpu,
     User,
     KeyRound,
     LogOut,
@@ -37,7 +38,14 @@
   const sidebar = useSidebar();
 
   // Navigation links grouped by category
-  const searchLinks = [{ href: '/#/search', label: 'Search', icon: Search }];
+  const searchLinks = [
+    { href: '/#/search', label: 'Search', icon: Search },
+    {
+      href: '/#/embedding-config',
+      label: 'Embedding Configs',
+      icon: Cpu,
+    },
+  ];
 
   const integrationLinks = [
     { href: '/#/integration', label: 'Browse Integrations', icon: Puzzle },

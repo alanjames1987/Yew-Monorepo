@@ -4,6 +4,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -31,12 +32,14 @@ import {
 import {
   EmbeddingConfigCreateOneBodyDTO,
   EmbeddingConfigReadManyQueryDTO,
+  EmbeddingConfigUpdateOneBodyDTO,
 } from './dto/request.dto';
 
 import {
   EmbeddingConfigCreateOneResponseDTO,
   EmbeddingConfigReadManyResponseDTO,
   EmbeddingConfigReadOneResponseDTO,
+  EmbeddingConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
 
 // Scoped to embedding_config itself - create/validate/provision, list,
@@ -67,6 +70,7 @@ export class EmbeddingConfigController {
         provider: body.provider,
         credentials: body.credentials,
         config: body.config,
+        name: body.name,
       });
 
       return new EmbeddingConfigCreateOneResponseDTO({ result });
@@ -105,6 +109,30 @@ export class EmbeddingConfigController {
     try {
       const result = await this.embeddingConfigService.readOne(req.user.id, id);
       return new EmbeddingConfigReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof EmbeddingConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @ApiBody({ type: EmbeddingConfigUpdateOneBodyDTO })
+  @ApiOkResponse({ type: EmbeddingConfigUpdateOneResponseDTO })
+  async updateOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+    @Body() body: EmbeddingConfigUpdateOneBodyDTO,
+  ): Promise<EmbeddingConfigUpdateOneResponseDTO> {
+    try {
+      const result = await this.embeddingConfigService.updateOne({
+        userId: req.user.id,
+        id,
+        name: body.name,
+      });
+
+      return new EmbeddingConfigUpdateOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof EmbeddingConfigNotFoundError) {
         throw new NotFoundException(error.message);

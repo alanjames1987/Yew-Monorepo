@@ -29,6 +29,14 @@ export class EmbeddingConfigEntity {
   @Column({ type: 'varchar', length: 100 })
   public provider: string;
 
+  // User-supplied label so multiple configs are distinguishable in a
+  // dropdown (e.g. picking between two ollama configs both named
+  // "ollama"/config.model isn't enough once there are several). Nullable
+  // - existing configs predate this field; callers fall back to
+  // config.model for display when unset.
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  public name: string | null;
+
   // Secret material the provider's adapter needs (API key, etc.). Plain
   // jsonb, no field-level encryption - mirrors UserIntegrationEntity's
   // credentials column exactly (see toJSON() below for the same redaction

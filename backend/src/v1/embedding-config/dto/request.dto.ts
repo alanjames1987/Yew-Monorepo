@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsObject } from 'class-validator';
+import { IsString, IsObject, IsOptional } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
@@ -40,6 +40,33 @@ export class EmbeddingConfigCreateOneBodyDTO {
   })
   @IsObject()
   public config: Record<string, any>;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description:
+      'User-supplied display label, so multiple configs are distinguishable in a dropdown. Falls back to config.model if unset.',
+    example: 'qwen3-embedding:8b (production)',
+  })
+  @IsOptional()
+  @IsString()
+  public name?: string;
+}
+
+export class EmbeddingConfigUpdateOneBodyDTO {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description: 'User-supplied display label',
+    example: 'qwen3-embedding:8b (production)',
+  })
+  @IsOptional()
+  @IsString()
+  public name?: string;
 }
 
 export class EmbeddingConfigReadManyQueryDTO extends BaseReadManyQueryDTO {

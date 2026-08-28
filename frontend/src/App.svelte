@@ -16,6 +16,7 @@
   import UserIntegrationById from './routes/user-integration-by-id.svelte';
   import UserSession from './routes/user-session.svelte';
   import Search from './routes/search.svelte';
+  import EmbeddingConfig from './routes/embedding-config.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
 
   // Auth guard function that checks authentication before allowing route access
@@ -52,6 +53,10 @@
       conditions: [authGuard],
     }),
     '/search': wrap({ component: Search as any, conditions: [authGuard] }),
+    '/embedding-config': wrap({
+      component: EmbeddingConfig as any,
+      conditions: [authGuard],
+    }),
   };
 
   // Check if current route should show sidebar

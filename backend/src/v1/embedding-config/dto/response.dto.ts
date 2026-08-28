@@ -4,6 +4,7 @@ import {
   BaseCreateOneResponseDTO,
   BaseReadManyResponseDTO,
   BaseReadOneResponseDTO,
+  BaseUpdateOneResponseDTO,
 } from '../../../common/dto/responses';
 
 // credentials deliberately excluded - same redaction principle as
@@ -17,6 +18,14 @@ export class EmbeddingConfigResult {
 
   @ApiProperty({ type: String, example: 'openai' })
   public provider: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'User-supplied display label, falls back to config.model when unset',
+  })
+  public name: string | null;
 
   @ApiProperty({ type: Object })
   public config: Record<string, any>;
@@ -48,4 +57,9 @@ export class EmbeddingConfigReadOneResponseDTO extends BaseReadOneResponseDTO {
 export class EmbeddingConfigReadManyResponseDTO extends BaseReadManyResponseDTO {
   @ApiProperty({ type: [EmbeddingConfigResult] })
   public results: EmbeddingConfigResult[];
+}
+
+export class EmbeddingConfigUpdateOneResponseDTO extends BaseUpdateOneResponseDTO {
+  @ApiProperty({ type: EmbeddingConfigResult })
+  public result: EmbeddingConfigResult;
 }

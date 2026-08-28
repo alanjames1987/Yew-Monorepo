@@ -60,33 +60,28 @@
     results: ApiSearchResult[];
   }
 
+  interface EmbeddingConfigOption {
+    id: string;
+    name: string | null;
+    config: Record<string, any>;
+  }
+
+  interface UserIntegrationOption {
+    id: string;
+    integrationDomain: string;
+  }
+
+  interface IntegrationManifest {
+    domain: string;
+    name: string;
+  }
+
   // Constants
   const RESULTS_PER_PAGE = 10;
-
-  // Search engine selector (in/nin API shape - see
-  // plans/elasticsearch-part-1.md; the dropdown itself only ever picks one,
-  // sent as a single-element inEngines array to the array-shaped API)
-  type SearchEngine = 'postgres' | 'elasticsearch';
-
-  const ENGINE_LABELS: Record<SearchEngine, string> = {
-    postgres: 'Postgres',
-    elasticsearch: 'Elasticsearch',
-  };
-
-  // Integration icon and name mapping
-  const INTEGRATION_INFO: Record<string, { icon: string; name: string }> = {
-    gmail: { icon: '📧', name: 'Gmail' },
-    slack: { icon: '💬', name: 'Slack' },
-    'google-drive': { icon: '📄', name: 'Google Drive' },
-    'hello-world': { icon: '👋', name: 'Hello World' },
-    crawler: { icon: '🌐', name: 'Crawler' },
-    ftp: { icon: '📁', name: 'FTP' },
-  };
 
   // State
   let searchQuery = $state('');
   let searchInput = $state('');
-  let searchEngine = $state<SearchEngine>('postgres');
   let searchResults = $state<SearchResult[]>([]);
   let isLoading = $state(false);
   let hasSearched = $state(false);
@@ -96,7 +91,28 @@
   let totalPages = $state(1);
   let totalResults = $state(0);
 
+  // Filters
+  let embeddingConfigs = $state<EmbeddingConfigOption[]>([]);
+  let selectedEmbeddingConfigId = $state<string>('');
+  let userIntegrations = $state<UserIntegrationOption[]>([]);
+  let selectedIntegrationIds = $state<string[]>([]);
+  // domain -> display name/icon, built once from the integration catalog -
+  // replaces a hardcoded per-domain map so every integration (current and
+  // future) renders correctly, not just a handful hardcoded up front.
+  let integrationCatalog = $state<Record<string, { icon: string; name: string }>>(
+    {},
+  );
+  let filtersLoaded = $state(false);
+
   // Helper functions
+
+  function embeddingConfigLabel(c: EmbeddingConfigOption): string {
+    return c.name || c.config?.model || 'Unnamed config';
+  }
+
+  function integrationLabel(ui: UserIntegrationOption): string {
+    return integrationCatalog[ui.integrationDomain]?.name || ui.integrationDomain;
+  }
 
   /**
    * Map API search result to display format
@@ -107,8 +123,8 @@
    * branching is needed here anymore.
    */
   function mapApiResultToDisplay(apiResult: ApiSearchResult): SearchResult {
-    const integration = INTEGRATION_INFO[apiResult.integrationDomain] || {
-      icon: '📄',
+    const integration = integrationCatalog[apiResult.integrationDomain] || {
+      icon: `${config.BACKEND_URL}/v1/integration/${apiResult.integrationDomain}/icon.png`,
       name: apiResult.integrationDomain,
     };
     const content = apiResult.content || {};
@@ -129,6 +145,60 @@
       icon: integration.icon,
       source: integration.name,
     };
+  }
+
+  // filter data loading
+
+  async function fetchFilterOptions() {
+    try {
+      const [embeddingConfigsRes, userIntegrationsRes] = await Promise.all([
+        authenticatedFetch(
+          `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        ),
+        authenticatedFetch(
+          `${config.BACKEND_URL}/v1/user-integration?limit=100`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        ),
+      ]);
+
+      if (embeddingConfigsRes.ok) {
+        const data = await embeddingConfigsRes.json();
+        embeddingConfigs = data.results;
+        if (!selectedEmbeddingConfigId && embeddingConfigs.length > 0) {
+          selectedEmbeddingConfigId = embeddingConfigs[0].id;
+        }
+      }
+
+      if (userIntegrationsRes.ok) {
+        const data = await userIntegrationsRes.json();
+        userIntegrations = data.results;
+      }
+
+      // Integration catalog (name/icon per domain) - fetched independent
+      // of which integrations the user has connected, so it always has an
+      // entry for anything a search result could reference.
+      const catalogRes = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/integration?limit=100`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (catalogRes.ok) {
+        const data = await catalogRes.json();
+        const manifests: IntegrationManifest[] = data.results;
+        const catalog: Record<string, { icon: string; name: string }> = {};
+        manifests.forEach((m) => {
+          catalog[m.domain] = {
+            name: m.name,
+            icon: `${config.BACKEND_URL}/v1/integration/${m.domain}/icon.png`,
+          };
+        });
+        integrationCatalog = catalog;
+      }
+    } catch (error) {
+      console.error('Failed to fetch search filter options:', error);
+    } finally {
+      filtersLoaded = true;
+    }
   }
 
   // handlers
@@ -169,11 +239,25 @@
   }
 
   /**
-   * handleEngineChange - Switches which search engine answers the query.
-   * Re-runs the current search immediately if one is already active.
+   * handleEmbeddingConfigChange - Switches which embedding config's vector
+   * index answers the query. Re-runs the current search immediately if one
+   * is already active.
    */
-  function handleEngineChange(engine: SearchEngine) {
-    searchEngine = engine;
+  function handleEmbeddingConfigChange(id: string) {
+    selectedEmbeddingConfigId = id;
+
+    if (hasSearched) {
+      currentPage = 1;
+      performSearch();
+    }
+  }
+
+  /**
+   * handleIntegrationFilterChange - Updates which integrations to search
+   * within. Empty selection means "all integrations".
+   */
+  function handleIntegrationFilterChange(ids: string[]) {
+    selectedIntegrationIds = ids;
 
     if (hasSearched) {
       currentPage = 1;
@@ -191,7 +275,6 @@
     // Update URL with current query and page
     const url = new URL(window.location.href);
     url.searchParams.set('q', searchQuery);
-    url.searchParams.set('inEngines', searchEngine);
 
     if (currentPage > 1) {
       url.searchParams.set('page', currentPage.toString());
@@ -208,12 +291,26 @@
       // Calculate skip for pagination
       const skip = (currentPage - 1) * RESULTS_PER_PAGE;
 
-      // Build API URL with query parameters
+      // Build API URL with query parameters - always hybrid (Elasticsearch
+      // text + vector), the Postgres/Elasticsearch engine choice is gone
+      // now that Elasticsearch has consistently won every comparison this
+      // session (see lab/alan/search-tuning/eval-history.jsonl).
       const apiUrl = new URL(`${config.BACKEND_URL}/v1/search`);
       apiUrl.searchParams.set('q', searchQuery);
       apiUrl.searchParams.set('skip', skip.toString());
       apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
-      apiUrl.searchParams.append('inEngines', searchEngine);
+      apiUrl.searchParams.append('inEngines', 'elasticsearch');
+
+      if (selectedEmbeddingConfigId) {
+        apiUrl.searchParams.append(
+          'embeddingConfigIds',
+          selectedEmbeddingConfigId,
+        );
+      }
+
+      for (const id of selectedIntegrationIds) {
+        apiUrl.searchParams.append('inUserIntegrationIds', id);
+      }
 
       // Call the API
       const response = await authenticatedFetch(apiUrl.toString(), {
@@ -253,15 +350,12 @@
 
   // lifecycle
 
-  onMount(() => {
+  onMount(async () => {
+    await fetchFilterOptions();
+
     const urlParams = new URLSearchParams(window.location.search);
     const query = urlParams.get('q') || '';
     const page = urlParams.get('page');
-    const engine = urlParams.get('inEngines');
-
-    if (engine === 'postgres' || engine === 'elasticsearch') {
-      searchEngine = engine;
-    }
 
     // Set query from URL
     if (query) {
@@ -309,21 +403,49 @@
           </Button>
         </div>
 
-        <!-- Search Engine Selector -->
-        <div class="mt-2 flex justify-center">
-          <Select
-            type="single"
-            value={searchEngine}
-            onValueChange={(v) => handleEngineChange(v as SearchEngine)}
-          >
-            <SelectTrigger class="w-48" aria-label="Search engine">
-              {ENGINE_LABELS[searchEngine]}
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="postgres" label="Postgres" />
-              <SelectItem value="elasticsearch" label="Elasticsearch" />
-            </SelectContent>
-          </Select>
+        <!-- Filters -->
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          {#if embeddingConfigs.length > 0}
+            <Select
+              type="single"
+              value={selectedEmbeddingConfigId}
+              onValueChange={(v) => handleEmbeddingConfigChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="Embedding config">
+                {embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)
+                  ? embeddingConfigLabel(
+                      embeddingConfigs.find(
+                        (c) => c.id === selectedEmbeddingConfigId,
+                      )!,
+                    )
+                  : 'Embedding config'}
+              </SelectTrigger>
+              <SelectContent>
+                {#each embeddingConfigs as c}
+                  <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          {/if}
+
+          {#if userIntegrations.length > 0}
+            <Select
+              type="multiple"
+              value={selectedIntegrationIds}
+              onValueChange={(v) => handleIntegrationFilterChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="Integration filter">
+                {selectedIntegrationIds.length > 0
+                  ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
+                  : 'All integrations'}
+              </SelectTrigger>
+              <SelectContent>
+                {#each userIntegrations as ui}
+                  <SelectItem value={ui.id} label={integrationLabel(ui)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          {/if}
         </div>
       </div>
     </div>
@@ -349,21 +471,49 @@
         </Button>
       </div>
 
-      <!-- Search Engine Selector -->
-      <div class="mb-8">
-        <Select
-          type="single"
-          value={searchEngine}
-          onValueChange={(v) => handleEngineChange(v as SearchEngine)}
-        >
-          <SelectTrigger class="w-48" aria-label="Search engine">
-            {ENGINE_LABELS[searchEngine]}
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="postgres" label="Postgres" />
-            <SelectItem value="elasticsearch" label="Elasticsearch" />
-          </SelectContent>
-        </Select>
+      <!-- Filters -->
+      <div class="mb-4 flex flex-wrap gap-2">
+        {#if embeddingConfigs.length > 0}
+          <Select
+            type="single"
+            value={selectedEmbeddingConfigId}
+            onValueChange={(v) => handleEmbeddingConfigChange(v)}
+          >
+            <SelectTrigger class="w-56" aria-label="Embedding config">
+              {embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)
+                ? embeddingConfigLabel(
+                    embeddingConfigs.find(
+                      (c) => c.id === selectedEmbeddingConfigId,
+                    )!,
+                  )
+                : 'Embedding config'}
+            </SelectTrigger>
+            <SelectContent>
+              {#each embeddingConfigs as c}
+                <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
+              {/each}
+            </SelectContent>
+          </Select>
+        {/if}
+
+        {#if userIntegrations.length > 0}
+          <Select
+            type="multiple"
+            value={selectedIntegrationIds}
+            onValueChange={(v) => handleIntegrationFilterChange(v)}
+          >
+            <SelectTrigger class="w-56" aria-label="Integration filter">
+              {selectedIntegrationIds.length > 0
+                ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
+                : 'All integrations'}
+            </SelectTrigger>
+            <SelectContent>
+              {#each userIntegrations as ui}
+                <SelectItem value={ui.id} label={integrationLabel(ui)} />
+              {/each}
+            </SelectContent>
+          </Select>
+        {/if}
       </div>
 
       <!-- Loading State: Skeleton Loaders -->
@@ -399,6 +549,11 @@
 
         <!-- Results -->
       {:else}
+        <p class="text-muted-foreground mb-4 text-sm">
+          {totalResults}
+          {totalResults === 1 ? 'result' : 'results'}
+        </p>
+
         <div class="space-y-6">
           {#each searchResults as result (result.id)}
             <div class="group">
@@ -424,7 +579,15 @@
               <!-- Source line with icon and name -->
               <div class="flex items-center gap-2">
                 <span class="text-muted-foreground text-sm">Source:</span>
-                <span class="text-muted-foreground text-sm">{result.icon}</span>
+                <img
+                  src={result.icon}
+                  alt=""
+                  class="h-4 w-4 rounded"
+                  onerror={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display =
+                      'none';
+                  }}
+                />
                 <span class="text-muted-foreground text-sm"
                   >{result.source}</span
                 >
