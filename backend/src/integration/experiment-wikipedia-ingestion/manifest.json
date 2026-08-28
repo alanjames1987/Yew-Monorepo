@@ -6,6 +6,21 @@
   "description": "Lab-only integration for the search-tuning experiment (lab/alan/search-tuning). Ingests a fixed, committed set of Wikipedia articles (articles.json) directly via the MediaWiki API, bypassing the general-purpose crawler entirely, to give the search-ranking eval a larger and more diverse real-world content set. Not a real product integration - never intended to be shown to end users.",
   "author": "Alan James",
   "authType": "credentials",
-  "controlFlow": [],
-  "credentials": {}
+  "controlFlow": [
+    {
+      "type": "text",
+      "name": "note",
+      "label": "Note",
+      "placeholder": "no credentials required",
+      "helpText": "Not read by the integration - the article list is a fixed, committed file (articles.json). Must be non-empty: PollingScheduler.checkForDuePolls() skips any user-integration whose stored credentials object is empty, to guard against broken OAuth reconnects, and can't distinguish that case from an integration that legitimately needs none.",
+      "required": true
+    }
+  ],
+  "credentials": {
+    "note": {
+      "type": "string",
+      "required": true,
+      "description": "Any placeholder value - not read by the integration. Must be present so PollingScheduler's empty-credentials guard doesn't skip this integration forever - see controlFlow helpText."
+    }
+  }
 }

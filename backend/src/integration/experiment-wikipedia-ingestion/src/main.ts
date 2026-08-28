@@ -82,7 +82,15 @@ export class ExperimentWikipediaIngestionTaskResult extends BaseTaskResult {
 }
 
 // No real credentials needed - the article set is a fixed, committed list
-// (articles.json), not user-supplied config. See manifest.json.
+// (articles.json), not user-supplied config. The manifest's single "note"
+// field exists only so the *stored* credentials object on the
+// user_integration row is non-empty - PollingScheduler.checkForDuePolls()
+// (see backend/src/integration/_polling/polling.scheduler.ts) skips any
+// integration whose credentials are empty, as a guard against broken
+// OAuth reconnects, and can't tell that apart from an integration that
+// legitimately needs none. Confirmed live: creating this integration
+// with credentials: {} silently stalled it forever (never past
+// "pending"/lastSyncAt: null) until patched with a placeholder value.
 export class ExperimentWikipediaIngestionAuthCredentials extends BaseAuthCredentials {
   constructor() {
     super();
