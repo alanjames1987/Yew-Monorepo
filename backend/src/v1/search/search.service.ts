@@ -42,23 +42,25 @@ const ALL_SEARCH_ENGINES: SearchEngine[] = [
 // change, not just extend".
 const RRF_K = 60;
 
-// Empirically set from the search-tuning loop (lab/alan/search-tuning):
-// on the fixed eval set, vector-only search (hit@1 70.6%, hit@3 94.1%)
-// clearly outperformed the unweighted hybrid merge (hit@1 64.7%, hit@3
-// 88.2%) - the text engine's list was pulling correct top vector results
-// down in the merge on several queries. weight=2 -> hit@1 76.5%/hit@3
-// 94.1%. weight=3 -> hit@1 82.4%/hit@3 94.1%, and now *beats*
-// vector-only's own hit@1 (70.6%) - the text engine's contribution on
-// exact-term queries (e.g. license/FAQ) is still additive, just no
-// longer able to out-vote a confident vector result. weight=4 tested
-// next to check whether the trend continues or plateaus/regresses (the
-// remaining 3 near-misses look structurally hard - near-duplicate
-// homepage/getting-started content, and close competition between
-// sibling pages in the same doc section - not obviously fixable by
-// weight alone). Not asserted as final - revisit if the eval set grows
-// or a different embedding model/chunking changes vector quality.
+// Empirically set from the search-tuning loop (lab/alan/search-tuning) -
+// see eval-history.jsonl for full per-query results at each step:
+//   weight=1 (unweighted hybrid): hit@1 64.7%, hit@3 88.2%
+//   weight=2:                     hit@1 76.5%, hit@3 94.1%
+//   weight=3:                     hit@1 82.4%, hit@3 94.1%  <- best
+//   weight=4:                     hit@1 76.5%, hit@3 94.1%  (regressed -
+//     the license/FAQ query, an exact-term match the text engine used to
+//     win outright, dropped from hit@1 to hit@2)
+// weight=3 brackets a genuine local maximum, not noise: it's the point
+// where vector dominates ties on semantic-mismatch queries (e.g. "backend
+// coding standards" vs. title "Backend Getting Started") while still
+// leaving room for the text engine's own exact-term wins. The 3 remaining
+// near-misses at weight=3 are structurally hard, not a tuning gap -
+// near-duplicate homepage/getting-started intro text, and close
+// competition between sibling pages in the same doc section. Revisit if
+// the eval set grows or a different embedding model/chunking changes
+// vector quality.
 const TEXT_ENGINE_RRF_WEIGHT = 1;
-const VECTOR_RRF_WEIGHT = 4;
+const VECTOR_RRF_WEIGHT = 3;
 
 // Inputs
 
