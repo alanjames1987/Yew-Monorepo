@@ -10,7 +10,18 @@ import {
 
 // Timestamp-prefixed filenames sort lexicographically = chronologically,
 // same ordering guarantee TypeORM relies on for its own migration files.
+// Excludes .d.ts explicitly - it also ends in ".ts", so without this a
+// compiled build's declaration file (not valid to require()/import() as
+// code) would match too, and being lexicographically before ".js" (per
+// "d" < "j"), would be loaded first and crash immediately. Only bites in
+// the compiled dist/ path, not ts-node - confirmed by reproducing it via
+// a real `npm run build` locally after this exact bug crashed the
+// production migration job (exit 57, "Unexpected token 'const'").
 const MIGRATION_FILE_PATTERN = /^\d+-.+\.(ts|js)$/;
+
+function isMigrationFile(file: string): boolean {
+  return MIGRATION_FILE_PATTERN.test(file) && !file.endsWith('.d.ts');
+}
 
 interface LoadedMigration {
   name: string;
@@ -29,9 +40,7 @@ async function loadMigrationModule(
 }
 
 async function loadMigrationFiles(): Promise<LoadedMigration[]> {
-  const files = readdirSync(ES_MIGRATIONS_DIR)
-    .filter((file) => MIGRATION_FILE_PATTERN.test(file))
-    .sort();
+  const files = readdirSync(ES_MIGRATIONS_DIR).filter(isMigrationFile).sort();
 
   const loaded: LoadedMigration[] = [];
   for (const file of files) {
