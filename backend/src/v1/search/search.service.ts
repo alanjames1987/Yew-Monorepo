@@ -62,6 +62,30 @@ const RRF_K = 60;
 const TEXT_ENGINE_RRF_WEIGHT = 1;
 const VECTOR_RRF_WEIGHT = 3;
 
+// Similarity floor for vector hits, below which a chunk is dropped before
+// it ever reaches RRF - calibrated against real cosine scores from the
+// 417-doc corpus (ES's kNN _score for a cosine-similarity dense_vector
+// field is (1 + cosine_similarity) / 2, so this is on a 0-1 scale, not raw
+// cosine). Motivation: at the 18-doc scale, vector search had no
+// off-topic competition, so every top hit was a confident, correct match.
+// At 417 docs (399 of them general-knowledge Wikipedia articles), that
+// stopped holding - e.g. querying "future plans and long term product
+// direction" returns "Automotive industry" at 0.7884, edging out the
+// correct "Roadmap" page (0.7701, rank 6) purely because
+// VECTOR_RRF_WEIGHT=3 treats every vector hit as equally trustworthy
+// regardless of how weak its own score is. Sampled queries with a genuine
+// hit@1 all scored >=0.85 (e.g. "shared currency used by most European
+// Union countries" -> euro, 0.9155); queries with no strong semantic
+// match in the corpus clustered every candidate - right answer included
+// - in the 0.74-0.79 band. 0.8 sits in the gap between those two
+// clusters: it never removes a confident correct match, and it removes an
+// entire weak-query candidate list (right and wrong together) rather than
+// letting a mediocre score win by RRF position alone. This doesn't fix
+// weak-query misses (there's no way to rank a doc RRF can't distinguish
+// from its neighbors), it only stops a low-confidence vector match from
+// masquerading as a confident one. See lab/alan/search-tuning/eval-history.jsonl.
+const VECTOR_SIMILARITY_FLOOR = 0.8;
+
 // Inputs
 
 export interface SearchReadManyInput {
@@ -764,6 +788,9 @@ export class SearchService {
       const seen = new Set<string>();
       const contentIds: string[] = [];
       for (const hit of hits) {
+        if (hit.score < VECTOR_SIMILARITY_FLOOR) {
+          continue;
+        }
         if (!seen.has(hit.contentId)) {
           seen.add(hit.contentId);
           contentIds.push(hit.contentId);
