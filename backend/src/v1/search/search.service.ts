@@ -46,13 +46,18 @@ const RRF_K = 60;
 // on the fixed eval set, vector-only search (hit@1 70.6%, hit@3 94.1%)
 // clearly outperformed the unweighted hybrid merge (hit@1 64.7%, hit@3
 // 88.2%) - the text engine's list was pulling correct top vector results
-// down in the merge on several queries. Weighting vector 2x lets it
-// dominate ties without fully discarding the text engine's contribution
-// (still useful for exact-term queries vector alone missed, e.g. the
-// license/FAQ query). Not asserted as final - revisit if the eval set
+// down in the merge on several queries. weight=2 brought the hybrid
+// result to hit@1 76.5%/hit@3 94.1%, still short of vector-only's own
+// hit@1 on a couple of queries (e.g. "backend coding standards", where
+// the target page's title doesn't share query terms at all - vector's
+// semantic match is the only thing that can resolve that, and weight=2
+// still let the text engine's wrong top pick win the tie). weight=3
+// tests whether pushing further keeps closing that gap without
+// regressing the queries where the text engine's exact-term matches were
+// still contributing. Not asserted as final - revisit if the eval set
 // grows or a different embedding model/chunking changes vector quality.
 const TEXT_ENGINE_RRF_WEIGHT = 1;
-const VECTOR_RRF_WEIGHT = 2;
+const VECTOR_RRF_WEIGHT = 3;
 
 // Inputs
 
