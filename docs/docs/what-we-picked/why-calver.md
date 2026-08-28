@@ -133,11 +133,16 @@ These are all **full applications or platforms**, not libraries.
 - Every new deployment day
 - Even if it's just one commit
 - Example: `2025.01.27.0` → next day → `2025.01.28.0`
+- **The patch number resets to `.0` whenever the date changes** - it is
+  never carried over from the previous day.
 
 ### Increment Patch (.patch)
-- Multiple releases on the same day
-- Usually for hotfixes or urgent deployments
-- Example: `2025.01.27.0` → hotfix → `2025.01.27.1`
+- Increments **once per build**, starting from `.0` for the first build of
+  the day - regardless of why that build happened
+- This includes hotfixes, urgent same-day deployments, and ordinary
+  iterative builds (test, fix, rebuild) made while developing - every
+  build that gets tagged and shipped consumes the next patch number
+- Example: `2025.01.27.0` → another build later that day → `2025.01.27.1`
 
 ### Special Tags
 - `:latest` - Always the newest release (any date)
@@ -178,6 +183,19 @@ A: Not recommended. Pick one versioning strategy and stick with it for consisten
 
 **Q: What about pre-releases or alpha/beta versions?**
 A: Use suffixes: `2025.01.27.0-alpha`, `2025.01.27.0-beta`, `2025.01.27.0-rc1`
+
+**Q: Does the patch number carry over to the next day?**
+A: No. It resets to `.0` at the start of every new day, regardless of what
+it reached the day before. `2025.01.27.5` is followed by `2025.01.28.0`,
+not `2025.01.28.6`.
+
+**Q: I redeployed the same feature five times today while fixing bugs in
+it - is that five patch bumps?**
+A: Yes. Every build that gets tagged and shipped takes the next patch
+number, whether it's a hotfix, a planned release, or a rebuild made while
+iterating on something earlier the same day. The number doesn't track
+"how many distinct features shipped" - it tracks "how many builds shipped
+today."
 
 **Q: Do we need CalVer for every commit?**
 A: No - version only when you officially release. Use `:latest` or commit SHAs for development builds.
