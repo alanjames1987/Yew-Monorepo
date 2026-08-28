@@ -228,7 +228,7 @@ The backend is a NestJS monolith that handles all API requests, authentication, 
 - See: [Writing Integrations](integration/writing-integrations.md)
 
 **Polling Module** (`src/integration/polling/`)
-- Background task queue (Bull/RabbitMQ)
+- Background task queue (Bull, Redis-backed)
 - Priority-based task scheduling
 - Integration task execution
 - Idempotency checking
@@ -236,15 +236,14 @@ The backend is a NestJS monolith that handles all API requests, authentication, 
 
 **Search Module** (`src/search/`)
 - Query parsing and validation
-- Full-text search using PostgreSQL
-- Result ranking and filtering
-- (Future: Elasticsearch integration)
+- Hybrid search: Elasticsearch full-text relevance merged with vector similarity via reciprocal rank fusion (Postgres full-text search still exists as a fallback engine, not the default)
+- Result ranking and filtering, empirically tuned against a real eval query set - see the [Roadmap](../roadmap/README.md)
 
 ### Frontend (Svelte)
 
 **Location:** `frontend/`
 
-Server-side rendered React application for the user interface.
+Client-side Svelte single-page application (not server-side rendered) for the user interface.
 
 **Key Pages:**
 
@@ -545,15 +544,16 @@ npm run test:cov
 
 ### Search Performance
 
-**V1 (PostgreSQL):**
-- Full-text search on JSONB content field
-- Good for < 100k documents
-- No additional infrastructure needed
+**Current (Elasticsearch, hybrid text + vector):**
+- Dedicated search engine, explicit index mapping (not dynamic-mapped)
+- This moved up from the originally-planned V2 timing into the current default - see the [Roadmap](../roadmap/README.md) for why
+- Requires an additional container (included in the [homelab deployment](server-deployment.md), not in the local dev "Fully Offline" flow)
+- Vector search is optional/configurable on top of text search, not a hard requirement
 
-**V2 (Elasticsearch):**
-- Dedicated search engine
-- Good for > 100k documents
-- Requires additional container
+**Fallback (PostgreSQL):**
+- Full-text search on JSONB content field
+- No additional infrastructure needed
+- Still available as an engine choice via the search API, not the default
 
 ### Background Tasks
 
@@ -581,8 +581,7 @@ Can scale to:
 - Horizontal scaling with Redis + multiple backend instances
 
 **Scaling Strategy:**
-- Add Elasticsearch for better search performance
-- Add RabbitMQ for distributed task queue
+- Elasticsearch is already in place for search (see above - this happened earlier than originally planned)
 - Add multiple backend instances behind load balancer
 - Keep PostgreSQL as single source of truth
 

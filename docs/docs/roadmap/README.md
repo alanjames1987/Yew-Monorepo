@@ -2,20 +2,32 @@
 
 Yew Search will evolve from a self-hosted homelab solution to an enterprise-grade SaaS platform, following the proven business model of GitLab, Mattermost, and N8N.
 
+For the full breakdown of the newer capabilities referenced below (MCP server, conversational assistant, permissions/API-key auth model, homelab deployment), see the [Detailed Roadmap](./detailed-roadmap.md). For supporting software (observability, analytics) rather than product features, see the [Operations Roadmap](./operations-roadmap.md).
+
+## Positioning
+
+Yew Search is a **knowledge engine**, not just a search engine: "one place for your knowledge" for individuals, and "one place for your company's knowledge" for teams and businesses. Search is the foundation, but the product is the combination of search, summarization, a read-only MCP server other AI tools can connect to, and a conversational assistant that can answer questions grounded in your own content.
+
+This is a reframing of what the product *does*, not a change to who it's for or the business model below - the existing self-hosted → business → enterprise progression still applies.
+
 ## Strategy Overview
 
 **V1:** Self-hosted homelab MVP - prove core value proposition
-**V2:** Multi-tenancy foundation - architecture for scale
-**V3:** Business SaaS launch - hosted offering for companies
+**V2:** Multi-tenancy foundation - organizations, teams, and permissions
+**V3:** Knowledge engine capabilities - MCP server, conversational assistant, business SaaS launch
 **V4:** Enterprise tier - dedicated infrastructure and compliance
+
+**A real dependency chain runs through V2 and V3**, not just a suggested order: the MCP server needs the V2 permissions system to exist first (an API key is a first-class principal, authorized the same way a user is - there is no separate, throwaway auth model to build for it), and the conversational assistant needs the MCP server to exist first (it's built *as an MCP client* consuming Yew's own knowledge tools, not a second bespoke retrieval implementation). See the [Detailed Roadmap](./detailed-roadmap.md) for why.
 
 ---
 
-## V1 - Self-Hosted MVP (2 weeks)
+## V1 - Self-Hosted MVP
 
 **Target:** Individual users, homelab enthusiasts, proof of concept
 
-**Goal:** Ship a working self-hosted personal search engine that users can deploy on Raspberry Pi or any Linux system with Docker.
+**Goal:** Ship a working self-hosted personal knowledge engine that users can deploy on their own hardware with Docker.
+
+> **Note on sequencing:** V1 was originally scoped around PostgreSQL full-text search only, with Elasticsearch deferred to V2. That got pulled forward - a knowledge engine that returns bad search results isn't useful to anyone, homelab audience included, so Elasticsearch (plus hybrid text+vector search) shipped as part of V1 instead of waiting for V2's multi-tenancy work. Out-of-order execution like this is expected and fine when the reason is this direct - it doesn't need to wait for a roadmap rewrite to happen again.
 
 ### Backend
 
@@ -46,11 +58,15 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
   - Pagination support
   - Early stop optimization
   - Store email content in user_integration_content table
-- Search system
-  - PostgreSQL full-text search on JSONB content
-  - Basic query parsing and sanitization
-  - Search endpoints (scoped to authenticated user)
-  - Result ranking (simple relevance)
+- FTP/sFTP integration
+  - Credentials-based auth (not OAuth)
+  - Directory traversal and file metadata indexing
+- Search system - **pulled forward from V2, see note above**
+  - Elasticsearch full-text search with a deliberate, explicit index mapping (not dynamic-mapped) - see [Detailed Roadmap](./detailed-roadmap.md) for the mapping/migration approach
+  - Hybrid search: Elasticsearch text relevance merged with vector similarity via reciprocal rank fusion
+  - Vector search is **optional and configurable**, not a hard requirement - a self-hoster on modest hardware (Raspberry Pi class) can run Elasticsearch text search alone without also needing to run an embedding model
+  - Self-hosted embedding provider support via Ollama, alongside hosted providers (OpenAI, etc.) for anyone who'd rather not run a local model at all
+  - Result ranking tuned empirically against a real eval corpus, not just theoretically
 - Database schema
   - user table
   - user_session table
@@ -62,7 +78,7 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
   - Basic error handling and logging
 - Docker setup
   - Backend Dockerfile
-  - docker-compose.yml (backend, PostgreSQL, Redis)
+  - Portable homelab `docker-compose.yaml` - a single, self-contained file with everything needed to run Yew Search on your own hardware (Postgres, Redis, Elasticsearch, backend, frontend), separate from any one person's personal homelab configuration. See the [Detailed Roadmap](./detailed-roadmap.md).
 
 ### Frontend
 
@@ -73,9 +89,10 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
   - Login page
   - Cookie-based auth
 - Search interface
-  - Search input and results display
-  - Basic result rendering (title, snippet, source)
+  - Search input and results display, filterable by embedding config and by integration
   - Loading and error states
+- Embedding config management
+  - Create, list, and rename embedding configs
 - Integration management
   - "Connect Gmail" button
   - OAuth authorization flow
@@ -94,7 +111,7 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 - OAuth integration guide
 - Authorization/session management guide
 - Coding style guide
-- Deployment instructions (Docker)
+- Deployment instructions (Docker) - homelab and AWS paths, kept current as the actual deployment process changes
 
 ### Website
 
@@ -106,11 +123,11 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 
 ---
 
-## V2 - Multi-Tenancy Foundation (4-6 weeks)
+## V2 - Multi-Tenancy Foundation
 
 **Target:** Teams, small companies (still self-hosted), prepare for SaaS
 
-**Goal:** Add organizational primitives and scale improvements. Architecture now supports multi-tenant SaaS but still deployed as self-hosted.
+**Goal:** Add organizational primitives and a real permission system. This is the unlock for V3's knowledge-engine capabilities, not just an organizational nice-to-have - see the dependency chain in the Strategy Overview above.
 
 ### Core Features
 
@@ -131,6 +148,10 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
   - Permission checks in services
   - Sharing integrations between users
   - Data source access control
+  - A unified auth-principal shape: whether a request authenticates via cookie session or API key, both resolve into the same normalized permission object before any authorization check runs - see the [Detailed Roadmap](./detailed-roadmap.md)
+- API keys
+  - First-class principals, not scoped delegations of the user who created them - a key is assigned groups/permissions directly, the same way a user is
+  - Foundation for the V3 MCP server's auth model
 - User invitations
   - Email-based invitations
   - Invitation acceptance flow
@@ -138,24 +159,15 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 
 ### Search Improvements
 
-- Elasticsearch integration
-  - Elasticsearch Docker container
-  - Sync PostgreSQL content to Elasticsearch
-  - Background sync worker
-  - Full-text search using Elasticsearch
-  - Improved relevance scoring
+*(Elasticsearch itself moved to V1 - see the note there. What's left here is what still depends on multi-tenancy.)*
+
 - Search filters
-  - Filter by integration (Gmail, FTP, etc.)
-  - Filter by date range
+  - Filter by date range (API support exists; UI deferred - it's a debugging tool for now, not a user-facing filter)
   - Filter by sender/source
+  - Organization/team-scoped search results, once organizations exist
 
 ### Additional Integrations
 
-- FTP/sFTP integration
-  - Credentials-based auth (not OAuth)
-  - Directory traversal
-  - File metadata indexing
-  - Recursive directory support
 - Slack integration (OAuth)
   - OAuth flow
   - Channel message syncing
@@ -163,11 +175,12 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 
 ### Infrastructure
 
-- Raspberry Pi optimization
+- Homelab deployment hardening
+  - Raspberry Pi / low-resource optimization
   - Memory-optimized PostgreSQL config
   - CPU throttling for background tasks
   - Minimal Docker image sizes
-  - Performance testing on Pi 4
+  - Performance testing on Pi 4, including with vector search disabled
 - Environment configuration
   - .env.example with all required vars
   - Configuration validation on startup
@@ -178,16 +191,33 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
 - Organization switcher
 - Team management UI
 - Permission management UI
+- API key management UI (create, assign groups/permissions, revoke)
 - Integration settings per user/team
-- Better search result display
 
 ---
 
-## V3 - Business SaaS Launch (3-6 months)
+## V3 - Knowledge Engine Capabilities & Business SaaS Launch
 
-**Target:** Companies that want hosted solution, no self-hosting burden
+**Target:** Companies that want a hosted solution, plus self-hosters who want the full knowledge-engine experience
 
-**Goal:** Launch Yew Search as a hosted SaaS product. Self-hosted version remains available with core features.
+**Goal:** Launch the capabilities that make Yew a knowledge engine rather than a search box, and launch Yew Search as a hosted SaaS product. Self-hosted version remains available with core features - see [Feature Differentiation](#feature-differentiation) below, though exactly which of the new capabilities are self-hosted-available vs. business-tier-only is still an open call, not yet decided.
+
+### Knowledge Engine Capabilities
+
+*(Requires V2's permission system - see the Strategy Overview dependency chain.)*
+
+- Search result summarization
+  - Reuses the same provider-routing pattern already built for embeddings (LangChain adapters - OpenAI, Ollama, Voyage, Google GenAI, Mistral AI today; a chat-model equivalent would be where a provider like Anthropic, which has no native embeddings API, would actually show up)
+  - Summarize top N results, extract key points
+- Universal read-only MCP server
+  - Scoped strictly to knowledge retrieval (search, fetching a document's full content, listing available sources) - explicitly not a control plane for managing Yew itself
+  - Authenticated via the V2 API key system, authorized through the same permission model as a logged-in user
+  - Two consumers: Yew's own conversational assistant, and external AI assistants from other products a company wants to connect to its knowledge
+  - Has standalone value even for someone who never uses Yew's own search UI or assistant
+- Conversational AI assistant
+  - Built as an MCP client consuming Yew's own MCP server, not a separate retrieval implementation
+  - Multi-turn conversation, not a single one-shot query - the agent can search, look at results, and search again as it reasons
+  - Answers grounded in retrieved content with citations back to source documents - an ungrounded or uncited answer undermines the entire "knowledge engine" premise
 
 ### SaaS Infrastructure
 
@@ -223,25 +253,10 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
   - Group multiple integrations into collections
   - Search within specific collections
   - Share collections with team members
-- Improved search algorithm
-  - BM25 or similar (better than TF-IDF)
-  - Boosting by recency, source, etc.
-  - Query expansion and synonyms
+- Query expansion and synonyms
 - Saved searches
   - Save frequently-used searches
   - Search history per user
-
-### LLM Integration
-
-- LLM configuration system
-  - Ollama integration (self-hosted LLM)
-  - LangChain/LangGraph architecture
-  - Support for OpenAI, Anthropic, etc.
-- Search result summarization
-  - Summarize top N results
-  - Extract key points
-  - Answer questions based on search results
-- Optional LLM features (gated by plan)
 
 ### More Integrations
 
@@ -256,10 +271,11 @@ Yew Search will evolve from a self-hosted homelab solution to an enterprise-grad
   - Professional design
   - Consistent component library (Shadcn/UI)
   - Mobile responsive
-- Dark mode
+- Dark mode - already shipped
 - Keyboard shortcuts
 - Advanced search syntax
 - Result preview/quick view
+- Conversational assistant chat interface
 
 ### Marketing Site
 
@@ -439,7 +455,11 @@ auto_explain.log_timing = true
 - Automated query optimization suggestions
 - Index recommendation system based on slow query patterns
 
-#### Test Optimizations
+### Elasticsearch Query Performance
+
+Similar principle applies to Elasticsearch as it does to Postgres above - the search-tuning work is empirical (a real eval query set checked into `lab/alan/search-tuning/`), not theoretical. See the [Detailed Roadmap](./detailed-roadmap.md) for how the current ranking approach was arrived at. The remaining misses are not static - they shift identity every time the embedding model or ranking weights change, so treat `eval-history.jsonl` as the current source of truth rather than any specific example cited here or elsewhere.
+
+### Test Optimizations
 
 Currently the e2e tests maintain the atomicity by clearing the database before each test
 Even for small datasets this can take time.
@@ -456,13 +476,12 @@ Determining how to run tests in parallel while allowing reads and writes to a re
 
 ### Self-Hosted (Always Free)
 
-- Core search functionality
+- Core search functionality - Elasticsearch hybrid search, vector search optional/configurable
 - Gmail integration
 - 1-2 additional basic integrations (FTP, Slack)
 - Single user or family use (< 10 users)
-- PostgreSQL full-text search
 - Community support only
-- Docker deployment
+- Docker deployment (portable homelab `docker-compose.yaml`)
 
 ### Business Tier (SaaS - Paid)
 
@@ -470,8 +489,8 @@ Determining how to run tests in parallel while allowing reads and writes to a re
 - Unlimited users per organization
 - Teams and permissions
 - All integrations
-- Elasticsearch search
-- LLM features (summarization)
+- LLM features (summarization, conversational assistant) - self-hosted availability of these is still TBD, not yet decided
+- MCP server for connecting external AI assistants
 - Search collections
 - SSO (Google, Microsoft)
 - Email support
@@ -496,6 +515,8 @@ Determining how to run tests in parallel while allowing reads and writes to a re
 ---
 
 ## Long-Term Vision
+
+**Product:** A knowledge engine - "one place for your knowledge" for individuals, "one place for your company's knowledge" for teams. Search is the foundation; summarization, a read-only MCP server, and a grounded conversational assistant are what make it a knowledge engine rather than a search box.
 
 **Business Model:** Fair-code / Open-core
 - Self-hosted version remains genuinely useful forever
@@ -527,3 +548,4 @@ Determining how to run tests in parallel while allowing reads and writes to a re
 - Breaking changes communicated 90 days in advance
 - Community input welcome on feature prioritization
 - Roadmap updated quarterly based on feedback
+- Out-of-order execution within a version is expected when there's a direct reason (see V1's note on Elasticsearch) - the version numbers describe a rough dependency order, not a rigid schedule
