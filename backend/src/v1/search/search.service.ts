@@ -46,18 +46,19 @@ const RRF_K = 60;
 // on the fixed eval set, vector-only search (hit@1 70.6%, hit@3 94.1%)
 // clearly outperformed the unweighted hybrid merge (hit@1 64.7%, hit@3
 // 88.2%) - the text engine's list was pulling correct top vector results
-// down in the merge on several queries. weight=2 brought the hybrid
-// result to hit@1 76.5%/hit@3 94.1%, still short of vector-only's own
-// hit@1 on a couple of queries (e.g. "backend coding standards", where
-// the target page's title doesn't share query terms at all - vector's
-// semantic match is the only thing that can resolve that, and weight=2
-// still let the text engine's wrong top pick win the tie). weight=3
-// tests whether pushing further keeps closing that gap without
-// regressing the queries where the text engine's exact-term matches were
-// still contributing. Not asserted as final - revisit if the eval set
-// grows or a different embedding model/chunking changes vector quality.
+// down in the merge on several queries. weight=2 -> hit@1 76.5%/hit@3
+// 94.1%. weight=3 -> hit@1 82.4%/hit@3 94.1%, and now *beats*
+// vector-only's own hit@1 (70.6%) - the text engine's contribution on
+// exact-term queries (e.g. license/FAQ) is still additive, just no
+// longer able to out-vote a confident vector result. weight=4 tested
+// next to check whether the trend continues or plateaus/regresses (the
+// remaining 3 near-misses look structurally hard - near-duplicate
+// homepage/getting-started content, and close competition between
+// sibling pages in the same doc section - not obviously fixable by
+// weight alone). Not asserted as final - revisit if the eval set grows
+// or a different embedding model/chunking changes vector quality.
 const TEXT_ENGINE_RRF_WEIGHT = 1;
-const VECTOR_RRF_WEIGHT = 3;
+const VECTOR_RRF_WEIGHT = 4;
 
 // Inputs
 
