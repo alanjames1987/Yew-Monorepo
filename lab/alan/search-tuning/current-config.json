@@ -1,10 +1,10 @@
 {
-  "embeddingConfigId": "aa4bd57d-7d31-4b1d-96c7-54a2a69d057d",
+  "embeddingConfigId": "f797ce7b-f80a-4b56-befe-eb5ae623b5f7",
   "userIntegrationId": "b716c991-2a75-42ff-8143-cc4cbd4925e4",
   "provider": "ollama",
-  "model": "nomic-embed-text",
+  "model": "qwen3-embedding:8b",
   "chunkSize": 1000,
   "chunkOverlap": 150,
-  "iteration": 4,
-  "note": "FINAL: title^5/summary^2 boost in ES multi_match + vector RRF weight 3x over text (see backend/src/v1/search/search.service.ts, TEXT_ENGINE_RRF_WEIGHT/VECTOR_RRF_WEIGHT). hit@1 82.4%, hit@3 94.1% on eval-queries.json, up from unweighted-hybrid baseline's 64.7%/82.4%. See eval-history.jsonl for the full per-iteration record."
+  "iteration": 5,
+  "note": "FINAL: promoted from nomic-embed-text after a 5-model comparison (nomic, qwen3-embedding:8b, qwen3-embedding:0.6b, mxbai-embed-large, bge-m3 - see eval-history.jsonl). qwen3-embedding:8b (4096-dim, self-hosted via Ollama on the homelab RTX 3060) was the only model to beat the nomic baseline on both hit@1 and hit@3: 86.8% hit@1 / 96.2% hit@3 vs. nomic's 83.0%/92.5%. qwen3-embedding:0.6b is worth revisiting if resource cost matters more than top-1 precision - it hit a perfect 100% hit@3 at ~1/7th the size. Attached to both the crawler and experiment-wikipedia-ingestion user-integrations, replacing nomic-embed-text (config aa4bd57d-7d31-4b1d-96c7-54a2a69d057d, still exists with its embeddings intact, not deleted)."
 }
