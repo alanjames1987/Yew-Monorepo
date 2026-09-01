@@ -324,6 +324,14 @@ export class UserService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
+      // No roles/admin concept yet - a logged-in user can only ever list
+      // their own account, same basic ownership rule as every other
+      // resource. values.user is always the authenticated caller here (the
+      // controller is the only caller of this method).
+      queryBuilder.andWhere('user.id = :scopedUserId', {
+        scopedUserId: values.user.id,
+      });
+
       const total = await queryBuilder.getCount();
 
       if (values.sortKey && values.sortValue) {
@@ -399,6 +407,20 @@ export class UserService {
         entity = await this.userRepository.findOne({
           where: { email: values.email },
         });
+      }
+
+      // Scope to the authenticated user when a real user context is
+      // present - an ordinary caller may only read their own account. The
+      // 'system' sentinel (AuthorizationGuard resolving req.user from the
+      // session, or an id/email lookup with no user at all from internal
+      // CLI/command callers) intentionally bypasses this.
+      const scopedUserId =
+        values.user && typeof values.user === 'object'
+          ? values.user.id
+          : undefined;
+
+      if (scopedUserId && entity && entity.id !== scopedUserId) {
+        entity = null;
       }
 
       if (!entity) {
@@ -520,7 +542,10 @@ export class UserService {
         where: { id: values.id },
       });
 
-      if (!entity) {
+      // Ordinary callers may only update their own account - no roles/admin
+      // concept yet. Treated as not-found rather than forbidden so this
+      // doesn't confirm whether another user's id exists.
+      if (!entity || entity.id !== values.user.id) {
         this.logger.errorWithContext(
           userLogs.updateOneNotFoundError.replace({ id: values.id }),
           '',
@@ -583,7 +608,10 @@ export class UserService {
         where: { id: values.id },
       });
 
-      if (!entity) {
+      // Ordinary callers may only delete their own account - no roles/admin
+      // concept yet. Treated as not-found rather than forbidden so this
+      // doesn't confirm whether another user's id exists.
+      if (!entity || entity.id !== values.user.id) {
         this.logger.errorWithContext(
           userLogs.deleteOneNotFoundError.replace({ id: values.id }),
           '',

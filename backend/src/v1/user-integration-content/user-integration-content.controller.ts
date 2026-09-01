@@ -40,10 +40,12 @@ export class UserIntegrationContentController {
   @ApiQuery({ type: UserIntegrationContentReadManyQueryDTO })
   @ApiOkResponse({ type: UserIntegrationContentReadManyResponseDTO })
   async readMany(
+    @Req() req: BaseRequest,
     @Query() query: UserIntegrationContentReadManyQueryDTO,
   ): Promise<UserIntegrationContentReadManyResponseDTO> {
     const { total, results } =
       await this.userIntegrationContentService.readMany({
+        user: req.user,
         inUserIds: query.inUserIds,
         ninUserIds: query.ninUserIds,
         inUserIntegrationIds: query.inUserIntegrationIds,

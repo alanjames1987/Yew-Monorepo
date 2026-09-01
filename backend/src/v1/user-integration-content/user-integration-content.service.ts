@@ -136,7 +136,18 @@ export class UserIntegrationContentService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      if (values.inUserIds?.length) {
+      // Scope to the authenticated user when a user context is present (the
+      // public controller route always passes one) - this intentionally
+      // overrides any client-supplied inUserIds/ninUserIds, since without an
+      // admin role concept yet, honoring those for an arbitrary user would
+      // let any authenticated caller read any other user's synced content.
+      // Internal/system callers (embedding indexer, polling content-lookup)
+      // don't pass `user` and keep filtering via inUserIntegrationIds only.
+      if (values.user?.id) {
+        queryBuilder.andWhere('content.userId = :scopedUserId', {
+          scopedUserId: values.user.id,
+        });
+      } else if (values.inUserIds?.length) {
         queryBuilder.andWhere('content.userId IN (:...inUserIds)', {
           inUserIds: values.inUserIds,
         });

@@ -103,5 +103,32 @@ describe('UserIntegrationController updateOne (e2e)', () => {
         .send({ pollIntervalMinutes: 30 })
         .expect(403);
     });
+
+    it("(error) should return 404 when trying to update another user's integration", async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user2.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/v1/user-integration/${otherIntegration.id}`)
+        .set('Cookie', cookie)
+        .send({ pollIntervalMinutes: 30 })
+        .expect(404);
+
+      const record = await options.REPOSITORIES.userIntegration.findOne({
+        where: { id: otherIntegration.id },
+      });
+      expect(record.pollIntervalMinutes).not.toBe(30);
+    });
   });
 });

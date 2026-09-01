@@ -83,7 +83,41 @@ describe('UserIntegrationContentController (e2e)', () => {
 
     // TODO: add test for filtering
 
-    // TODO: add test to make sure no user can access another user's content
+    it('(success) only returns content owned by the user', async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user2.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user2.id,
+          userIntegrationId: otherIntegration.id,
+          integrationDomain: 'hello-world',
+          content: {},
+          contentSize: 1,
+          externalId: 'other-user-content',
+          externalTimestamp: new Date(),
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/user-integration-content')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.pagination.total).toBe(0);
+      expect(response.body.results).toEqual([]);
+    });
 
     it('(error) should return 403 if not authenticated', async () => {
       await request(app.getHttpServer())

@@ -265,7 +265,18 @@ export class UserIntegrationService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      if (values.userId) {
+      // Scope to the authenticated user when a user context is present (the
+      // public controller route always passes one). This intentionally
+      // overrides any client-supplied userId - without an admin role concept
+      // yet, honoring an arbitrary userId here would let any authenticated
+      // user list any other user's integrations. Internal/system callers
+      // (none currently) can still filter by an explicit userId by omitting
+      // `user`.
+      if (values.user?.id) {
+        queryBuilder.andWhere('user_integration.userId = :scopedUserId', {
+          scopedUserId: values.user.id,
+        });
+      } else if (values.userId) {
         queryBuilder.andWhere('user_integration.userId = :userId', {
           userId: values.userId,
         });
@@ -681,8 +692,16 @@ export class UserIntegrationService {
     );
 
     try {
+      const whereClause: any = { id: values.id };
+
+      // Only filter by userId if user is provided - internal system callers
+      // (credential refresh, polling) update by id without a user context.
+      if (values.user?.id) {
+        whereClause.userId = values.user.id;
+      }
+
       const entity = await this.userIntegrationRepository.findOne({
-        where: { id: values.id },
+        where: whereClause,
       });
 
       if (!entity) {
@@ -805,8 +824,17 @@ export class UserIntegrationService {
     );
 
     try {
+      const whereClause: any = { id: values.id };
+
+      // Only filter by userId if user is provided - deleteOne has no
+      // internal system callers today, but keep the same optional-scoping
+      // pattern as readOne/updateOne in case one is added later.
+      if (values.user?.id) {
+        whereClause.userId = values.user.id;
+      }
+
       const entity = await this.userIntegrationRepository.findOne({
-        where: { id: values.id },
+        where: whereClause,
       });
 
       if (!entity) {

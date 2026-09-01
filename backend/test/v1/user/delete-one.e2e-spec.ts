@@ -70,5 +70,22 @@ describe('UserController (e2e)', () => {
         .delete(`/v1/user/${user.id}`)
         .expect(403);
     });
+
+    it("(error) should return 404 when trying to delete another user's account", async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      await request(app.getHttpServer())
+        .delete(`/v1/user/${user2.id}`)
+        .set('Cookie', cookie)
+        .expect(404);
+
+      const record = await options.REPOSITORIES.user.findOne({
+        where: { id: user2.id },
+      });
+      expect(record).not.toBeNull();
+      expect(record.deletedAt).toBeNull();
+    });
   });
 });

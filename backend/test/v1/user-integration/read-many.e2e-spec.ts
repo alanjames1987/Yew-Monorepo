@@ -84,7 +84,7 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.results[0].credentials).toBeUndefined();
     });
 
-    it.skip('(success) only user-integrations owned by the user', async () => {
+    it('(success) only user-integrations owned by the user', async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );

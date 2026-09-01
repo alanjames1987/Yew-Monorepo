@@ -36,9 +36,11 @@ describe('UserController (e2e)', () => {
       await App.clearDatabase();
     });
 
-    it('(success) no filters', async () => {
-      // create an additional user
-      await options.REPOSITORIES.user.save(
+    it("(success) no filters - only returns the caller's own account", async () => {
+      // create an additional user - should never appear in the results
+      // below. No roles/admin concept yet, so a logged-in user may only
+      // ever see their own account.
+      const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
 
@@ -59,27 +61,16 @@ describe('UserController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.pagination.total).toBe(2);
-
-      // record 0
+      expect(response.body.pagination.total).toBe(1);
 
       expect(response.body.results[0].id).toBeDefined();
+      expect(response.body.results[0].id).not.toBe(user2.id);
       expect(response.body.results[0].createdAt).toBeDefined();
       expect(response.body.results[0].updatedAt).toBeDefined();
 
-      expect(response.body.results[0].name).toBe(userMock.user2.name);
-      expect(response.body.results[0].email).toBe(userMock.user2.email);
+      expect(response.body.results[0].name).toBe(userMock.user.name);
+      expect(response.body.results[0].email).toBe(userMock.user.email);
       expect(response.body.results[0].password).toBeUndefined();
-
-      // record 1
-
-      expect(response.body.results[1].id).toBeDefined();
-      expect(response.body.results[1].createdAt).toBeDefined();
-      expect(response.body.results[1].updatedAt).toBeDefined();
-
-      expect(response.body.results[1].name).toBe(userMock.user.name);
-      expect(response.body.results[1].email).toBe(userMock.user.email);
-      expect(response.body.results[1].password).toBeUndefined();
     });
 
     it('(error) throws 403 when not authenticated', async () => {
