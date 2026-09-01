@@ -90,6 +90,8 @@ jobs:
           MONGO_MEMORY: 'TRUE'
           MONGOOSE_AUTO_INDEX: 'TRUE'
           SESSION_DOMAIN: 'localhost'
+          # Required for crawler integration tests - see backend/.env.test.example
+          HEADLESS_CRAWLER_URL: 'http://localhost:3030'
 
       # run e2e tests
       - name: Run e2e tests
@@ -128,3 +130,5 @@ jobs:
           MONGO_MEMORY: 'TRUE'
           MONGOOSE_AUTO_INDEX: 'TRUE'
           SESSION_DOMAIN: 'localhost'
+          # Required for crawler integration tests - see backend/.env.test.example
+          HEADLESS_CRAWLER_URL: 'http://localhost:3030'

@@ -288,7 +288,7 @@ describe('PollingProcessor', () => {
       expect(logger.logWithContext).toHaveBeenCalledWith(
         'Integration requires re-authentication, updating status',
         expect.objectContaining({
-          integrationId: 'integration-123',
+          userIntegrationId: 'integration-123',
         }),
       );
     });
