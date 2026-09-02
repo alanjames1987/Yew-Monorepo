@@ -16,6 +16,7 @@ This is a reframing of what the product *does*, not a change to who it's for or 
 **V2:** Multi-tenancy foundation - organizations, teams, and permissions
 **V3:** Knowledge engine capabilities - MCP server, conversational assistant, business SaaS launch
 **V4:** Enterprise tier - dedicated infrastructure and compliance
+**V5:** Turnkey enterprise identity - SSO, provisioning sync, and infrastructure-as-code, so a large customer administers Yew through their existing tooling rather than logging into it directly after initial setup
 
 **A real dependency chain runs through V2 and V3**, not just a suggested order: the MCP server needs the V2 permissions system to exist first (an API key is a first-class principal, authorized the same way a user is - there is no separate, throwaway auth model to build for it), and the conversational assistant needs the MCP server to exist first (it's built *as an MCP client* consuming Yew's own knowledge tools, not a second bespoke retrieval implementation). See the [Detailed Roadmap](./detailed-roadmap.md) for why.
 
@@ -305,16 +306,15 @@ This is a reframing of what the product *does*, not a change to who it's for or 
   - Build integrations per customer request
   - Private integrations (not available to other customers)
   - Integration development as a service
-- SSO/SAML
-  - SAML 2.0 authentication
-  - Azure AD integration
-  - Okta integration
-  - Google Workspace SSO
 - Advanced admin features
   - Audit logs (all actions logged)
   - Data retention policies
   - Export all data (GDPR compliance)
-  - Advanced user provisioning (SCIM)
+
+*(SSO/SAML and SCIM-based provisioning moved to V5 - see below. They're
+identity/provisioning concerns, not infrastructure/compliance ones, and
+V5 has the actual dependency reasoning for why they land together with
+Terraform-managed provisioning and possible ACL sync.)*
 
 ### Compliance & Security
 
@@ -359,6 +359,29 @@ This is a reframing of what the product *does*, not a change to who it's for or 
   - Refine Enterprise offering
 - Case study and testimonial
 - Enterprise sales process documentation
+
+---
+
+## V5 - Turnkey Enterprise Identity & Infrastructure-as-Code
+
+**Target:** Large enterprises with an existing identity provider (Okta, Azure AD, Google Workspace) and an infrastructure-as-code culture.
+
+**Goal:** Let a large customer administer their entire Yew presence - who exists, what teams they're in, what they can access - through tooling they already run, after a single initial setup. Depends on V2's permission model being stable through real V2/V3/V4 usage first - see the [Detailed Roadmap](./detailed-roadmap.md).
+
+### Identity
+
+- SSO (SAML 2.0, OIDC) - authentication only. Changes how a login handshake starts; the session that results is still Yew's own cookie-based session (see `docs/docs/backend/authorization.md`), not a different auth model.
+- SCIM-based provisioning - a distinct integration from SSO, even though customers usually adopt both together. Lets an IdP push user creation, deactivation, and group membership into Yew automatically, mapping IdP groups to Yew teams.
+- Okta, Azure AD, Google Workspace as example IdPs - the target is the SAML/OIDC/SCIM standards, not any one vendor.
+
+### Infrastructure-as-code
+
+- A Terraform provider for Yew's own resources (companies, teams, folders, integration assignments, permission grants) - the same pattern already proven by products like Grafana, not a novel idea. Requires the V2 permission API to have stabilized through real usage first; building a provider against a still-changing API means constant breakage.
+- Resources need stable, human-meaningful identifiers (not just UUIDs) for `terraform import`/idempotent re-apply to work cleanly - a design constraint for the V2 API worth keeping in mind now, even though the provider itself is a V5 deliverable.
+
+### Consider at this point: ACL sync
+
+Whether to let Yew mirror a connected source's own access-control list (the way Glean does - see `docs/docs/backend/permissions.md`) rather than only using Yew's own permission model, for integrations where the underlying source system already has its own real ACLs (e.g. a domain-wide Google Workspace connection). **Not a committed V5 deliverable** - explicitly a question worth reconsidering once the identity/provisioning maturity above exists, since that's the same customer profile who'd actually have a source-system ACL worth syncing from. See the open questions in `docs/docs/backend/permissions.md`.
 
 ---
 
@@ -511,6 +534,7 @@ Determining how to run tests in parallel while allowing reads and writes to a re
 - Custom SLAs
 - Data residency options
 - On-premise deployment option
+- SCIM-based user provisioning, Terraform-managed org/team provisioning, and ACL sync (still TBD) - V5, see above
 
 ---
 
@@ -532,13 +556,16 @@ Determining how to run tests in parallel while allowing reads and writes to a re
 **Target Markets:**
 - **Phase 1 (V1-V2):** Homelab enthusiasts, power users, families
 - **Phase 2 (V3):** Small-medium businesses (10-100 employees)
-- **Phase 3 (V4):** Large enterprises (100+ employees)
+- **Phase 3 (V4-V5):** Large enterprises (100+ employees) - V5 serves the
+  same market as V4, not a new one; it's a maturity milestone (turnkey
+  identity/infra-as-code) within the Enterprise tier, not a new tier
 
 **Success Metrics:**
 - V1: 100 active self-hosted deployments
 - V2: 1,000 active self-hosted deployments
 - V3: 50 paying Business customers
 - V4: 5 Enterprise customers
+- V5: 2 Enterprise customers administering Yew primarily via SSO/SCIM/Terraform rather than the admin UI directly
 
 ---
 

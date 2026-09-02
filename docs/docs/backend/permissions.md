@@ -36,24 +36,26 @@ resource's API has no code path capable of returning another resource's
 data, so there's nothing to review for later.
 
 **Concrete example**: `UserIntegrationContent` has a foreign key to
-`UserIntegration`, which (once teams exist) will belong to a team, which
-belongs to a company.
+`UserIntegration`, which (see section 2) can be shared into a team via a
+folder - `UserIntegration` → `Folder` → `Team`, not owned by a team
+directly.
 
 - `GET /v1/user-integration-content/:id` returns `userIntegrationId` as a
-  plain string. It does **not** return the integration's name, its team,
-  or anything else about it — even though that data is one join away and
-  would be convenient to include.
+  plain string. It does **not** return the integration's name, which
+  folders it's in, or anything else about it — even though that data is
+  one join away and would be convenient to include.
 - To find out anything about that integration, the caller makes a
   *separate* call: `GET /v1/user-integration/:id`. That call re-checks
   permissions independently — against the integration's own authorization
   logic, not "well, they could already see a piece of its content."
-- This holds at every hop. Reading a `Team` never returns its `Company`'s
-  fields inline; reading a `Company` never returns its `Team`s inline.
+- This holds at every hop. Reading a `Folder` never returns its `Team`s'
+  fields inline; reading a `Team` never returns its `Company`'s fields
+  inline.
 
-**Accepted cost**: a caller walking content → integration → team → company
-makes four separate, independently-authorized requests instead of one
-joined query. That's the price of the guarantee that access never travels
-across a foreign key implicitly.
+**Accepted cost**: a caller walking content → integration → folder → team
+→ company makes five separate, independently-authorized requests instead
+of one joined query. That's the price of the guarantee that access never
+travels across a foreign key implicitly.
 
 ## 2. Entities and APIs
 
@@ -69,7 +71,10 @@ for that computation to have anything to read.
 | `user_company` | Join table: a user's membership + scopes at the company level. | `userId`, `companyId`, `scopes: string[]`, `source` |
 | `team` | A team within a company. | `id`, `companyId`, `name`, `parentTeamId` (nullable, capped at one level - see section 3) |
 | `user_team` | Join table: a user's membership + scopes at the team level. | `userId`, `teamId`, `scopes: string[]`, `source` |
-| `permission_grant` | Backs `directGrants` in the permission object - an ad-hoc grant independent of team/company membership. | `userId`, `scope`, `resourceType` (nullable), `resourceId` (nullable), `source`, `grantedBy`, `grantedAt` |
+| `folder` *(name tentative - "Bucket" was the working name, rejected as too generic; "Collection" is the other real candidate, from Outline's near-identical concept)* | A non-mandatory way to group `UserIntegration`s together for sharing and search-scoping. Owned by a company, same as a team. | `id`, `companyId`, `name` |
+| `folder_user_integration` | Join table: which integrations are in a folder. Many-to-many - one integration can be in several folders at once. | `folderId`, `userIntegrationId` |
+| `team_folder` | Join table: which folders a team can see. Many-to-many - one folder can be shared with several teams, one team can have several folders. | `teamId`, `folderId` |
+| `permission_grant` | Backs `directGrants` in the permission object - an ad-hoc, one-off grant independent of team/company/folder membership entirely (e.g. sharing one integration with a contractor on no team at all). | `userId`, `scope`, `resourceType` (nullable), `resourceId` (nullable), `source`, `grantedBy`, `grantedAt` |
 
 `user_company` and `user_team` are exactly what they sound like - plain
 join tables - except each row also carries the `scopes` array itself, not
@@ -81,34 +86,77 @@ entity in this codebase - removing someone from a team is a delete on
 `user_team`, not a scopes-array mutation, so its own row's history isn't
 destroyed by editing in place.
 
-### Existing tables that need a new field - the real gap this section exists to name
+### Existing tables that need new fields - the real gap this section exists to name
 
 `UserIntegrationEntity` and `EmbeddingConfigEntity` **only have `userId`
 today** - confirmed by reading both entities directly, not assumed. There
 is currently no column on either one that a team-scoped permission check
-could resolve against. Without this, "a team's members can search this
-team's integrations" has no data to answer "which integrations are this
-team's" - the permission object's `teams[].scopes` would have nothing to
-filter by.
+could resolve against.
 
-Both need a new nullable `teamId` column:
+**`EmbeddingConfigEntity`**: ownership moves from the user to the
+company - `embedding_config.userId` becomes `embedding_config.companyId`.
+An embedding config usually represents a paid provider credential a
+company wants centrally managed and billed, not something owned by
+whichever individual employee happened to set it up first. This also
+means a self-hosted, single-user deployment isn't a special case: every
+signup gets an implicit personal company (see below), so "the org owns
+it" holds true whether the org has one member or one thousand.
 
-- `user_integration.teamId` (nullable) - `null` means personally-owned,
-  exactly like every integration today; setting it is what makes the
-  integration visible to that team's members via the traversal in
-  section 4, Example B.
-- `embedding_config.teamId` (nullable) - same reasoning. Without this,
-  there's no way to gate who can attach an embedding config to a team
-  integration beyond "whoever happens to own the config."
+**`UserIntegrationEntity`**: this one is more involved, because not
+every integration is created the same way.
+
+#### Two integration authorization models
+
+1. **Self-service**, individually authorized - personal Gmail, personal
+   Notion, personal Dropbox. The credential can only be created by the
+   account holder themselves; there's no admin action that grants it on
+   their behalf.
+2. **Admin-provisioned**, domain-wide - Google Workspace via domain-wide
+   delegation, Microsoft 365 via an admin-consented app registration, a
+   company Slack workspace, a company FTP/S3 credential. A single admin
+   action authorizes access to potentially many people's data at once,
+   with zero per-person consent. Concretely, this means one row per known
+   domain member (enumerated off the provider's directory), not one row
+   for the whole domain - see the table below for why.
+
+`user_integration` gets three nullable fields to cover both models,
+plus the case where they overlap:
+
+- `userId` - set when this row is known to belong to a specific Yew
+  account.
+- `companyId` - set when the company holds administrative/revocation
+  authority over the row's underlying credential (self-service: null;
+  admin-provisioned: set).
+- `externalUserId` - set when the *provider type* has an inherent
+  external-identity concept (Gmail: every message has a mailbox owner;
+  FTP: a login credential isn't a person). Independent of the other two -
+  a self-service Gmail integration populates this too, for the same
+  reason a domain-wide one would.
+
+| `userId` | `companyId` | `externalUserId` | Meaning |
+|---|---|---|---|
+| set | null | set | Self-service Gmail - individual owns it entirely |
+| set | null | null | Self-service FTP - individual owns it, no external identity concept |
+| null | set | set | Domain-wide Workspace row for an employee not yet matched to a Yew account |
+| set | set | set | Domain-wide Workspace row matched to a known Yew user |
+| null | set | null | Company-managed resource with no per-person identity at all (e.g. a shared company FTP server) |
+| null | null | - | Invalid - no owner, must be rejected |
+
+**Open, not resolved by this table**: when an unmatched domain-wide row
+(`userId: null`) is later matched - that employee signs up and their
+email is recognized - does `userId` get backfilled onto that *same* row
+(preserving its existing content's history), or does something else
+happen? Backfilling in place is the obvious answer to avoid orphaning
+content, but the actual matching/backfill mechanism isn't designed yet.
 
 `UserIntegrationEmbeddingConfigEntity` (the existing join table
 attaching an embedding config to an integration - this part is already
 built, not a gap) has no scope/permission data on it at all today; it's
-purely functional. Once `embedding_config.teamId` exists, attaching one
-to an integration should require the actor to hold `integration.update`
-on the integration *and* `embeddingConfig.read` (or similar) on the
-config - two independent checks, not a new field on this join table
-itself.
+purely functional. Once `embedding_config.companyId` exists, attaching
+one to an integration should require the actor to hold
+`integration.update` on the integration *and* `embeddingConfig.read` (or
+similar) on the config - two independent checks, not a new field on this
+join table itself.
 
 ### New/modified APIs
 
@@ -118,32 +166,89 @@ itself.
 | `UserCompanyController` (`/v1/user-company`) | CRUD on the join+scopes rows - this is where company membership and its scopes are actually managed. |
 | `TeamController` (`/v1/team`) | Standard CRUD; `parentTeamId` optional on create. |
 | `UserTeamController` (`/v1/user-team`) | CRUD on the join+scopes rows, same shape as `UserCompanyController`. |
-| `PermissionGrantController` (`/v1/user/:userId/grant`) | Create/read/delete on `permission_grant` rows - the management surface for direct, outside-of-team access. |
-| `UserIntegrationController` (existing) | Add `teamId` to create/update DTOs. Changing `teamId` needs its own check: `integration.update` on the integration *and* `team.manage` on the destination team - moving something into a team is a team-level action, not just an integration-level one. |
-| `EmbeddingConfigController` (existing) | Same `teamId` addition and the same two-sided check. |
+| `PermissionGrantController` (`/v1/user/:userId/grant`) | Create/read/delete on `permission_grant` rows - the management surface for direct, one-off access. |
+| `FolderController` (`/v1/folder`) | Standard CRUD, company-owned. |
+| `FolderUserIntegrationController` (`/v1/folder-user-integration`) | Add/remove an integration to/from a folder - the many-to-many join. |
+| `TeamFolderController` (`/v1/team-folder`) | Assign/unassign a folder to/from a team - the other many-to-many join, and the actual sharing mechanism. |
+| `UserIntegrationController` (existing) | Add `companyId`/`externalUserId` to create/update DTOs (`userId` already exists). Changing `companyId` - a user granting their integration to their company - needs its own explicit check; it's not the same action as a company admin later assigning that integration to a folder/team, which is a separate, company-side-only action requiring `integration.update` on the integration *and* `folder.manage` on the destination folder. |
+| `EmbeddingConfigController` (existing) | `userId` → `companyId` (ownership change, not an addition). |
 | A "my permissions" endpoint (e.g. `GET /v1/me/permissions`) | Not identified until writing this section - the frontend needs *some* way to read the current user's own effective scopes/team memberships to render UI conditionally, and nothing above provides that without it being its own endpoint. |
 
-### Gaps this raised that aren't fully resolved yet
+### Gaps this raised, and where they stand
 
-- **Company bootstrap.** Who creates the first company, and does
-  self-hosted (today's single-user, no-company-at-all mode) get an
-  implicit personal company, or does the company concept only exist once
-  someone deliberately creates one? Affects whether every existing
-  self-hosted user needs a migration-created company or not.
-- **Orphaned resources on team removal.** If a user is removed from a
-  team, what happens to `UserIntegration`/`EmbeddingConfig` rows they
-  personally created that have `teamId` set to that team? Options range
-  from "nothing, teamId is independent of who created it" to "blocked
-  until reassigned." Not decided.
-- **Deletion cascade.** Deleting a `company` - what happens to its
-  `team`s, `user_company`/`user_team` rows, and any `teamId`-tagged
-  integrations/configs? Needs an explicit policy given everything here is
-  soft-deleted, not actually removed.
+- **Company bootstrap - resolved.** Every signup creates a company,
+  always, no exception. A self-hosted/homelab user isn't a special case -
+  they're simply the sole member and admin of a one-person company. This
+  is why `embedding_config.companyId` (above) works uniformly for both a
+  homelab user and a thousand-person business without an `if` statement
+  anywhere.
+- **Orphaned resources on team/folder removal - still open.** If a folder
+  is unassigned from a team, or a company-granted integration's grant is
+  revoked, what happens to in-flight state (e.g. a search result someone
+  had open)? Likely "nothing retroactive, just stops being visible on the
+  next permission check" but not decided.
+- **Deletion cascade - still open.** Deleting a `company` - what happens
+  to its `team`s, `folder`s, `user_company`/`user_team` rows, and any
+  `companyId`-owned integrations/configs? Needs an explicit policy given
+  everything here is soft-deleted, not actually removed.
 - **The object-builder itself.** Not a table, but a new service (resolving
   `user_company`/`user_team`/`permission_grant` into the object in
   section 3) needs to exist and be the single place this computation
   happens - called out explicitly so it doesn't get reinvented ad hoc
   inside individual controllers later.
+- **The user→company grant mechanic - now concrete, not abstract.**
+  Earlier drafts of this document described "the user grants the org
+  access" as an abstract permission without a real mechanism. It now has
+  one: setting `user_integration.companyId` *is* the grant. What's still
+  open is what UI/API action triggers that, and whether it's reversible
+  (can the original user later un-grant it, or is it one-way once a
+  company has built folder/team assignments on top of it).
+
+### How every table relates to each other
+
+Every relationship below is 1:many. Anywhere two things are genuinely
+many-to-many, it's decomposed into two 1:many edges through a join table
+- consistent with every entity elsewhere in this codebase, not a special
+rule for permissions.
+
+**Company**
+- `Company` → `Team` - one company has many teams (`team.companyId`)
+- `Company` → `Folder` - one company has many folders (`folder.companyId`)
+- `Company` → `UserCompany` - one company has many membership rows (`user_company.companyId`)
+- `Company` → `UserIntegration` - one company can own many integrations directly (`user_integration.companyId`)
+- `Company` → `EmbeddingConfig` - one company owns many embedding configs (`embedding_config.companyId`)
+
+**User ↔ Company** (decomposing the many-to-many)
+- `User` → `UserCompany` - one user has many company-membership rows (`user_company.userId`)
+
+**Team**
+- `Team` → `Team` - one parent team has many child teams, capped at one level so a child's `parentTeamId` is never itself a child (`team.parentTeamId`)
+- `Team` → `UserTeam` - one team has many membership rows (`user_team.teamId`)
+
+**User ↔ Team** (decomposing the many-to-many)
+- `User` → `UserTeam` - one user has many team-membership rows (`user_team.userId`)
+
+**User → UserIntegration** (ownership/creator - a real 1:many, not a decomposed many-to-many)
+- `User` → `UserIntegration` (`user_integration.userId`)
+
+**Folder ↔ UserIntegration** (decomposing the many-to-many - an integration can be in several folders)
+- `Folder` → `FolderUserIntegration` (`folder_user_integration.folderId`)
+- `UserIntegration` → `FolderUserIntegration` (`folder_user_integration.userIntegrationId`)
+
+**Team ↔ Folder** (decomposing the many-to-many - a folder can be shared with several teams, a team can have several folders)
+- `Team` → `TeamFolder` (`team_folder.teamId`)
+- `Folder` → `TeamFolder` (`team_folder.folderId`)
+
+**UserIntegration ↔ EmbeddingConfig** (already exists, not new)
+- `UserIntegration` → `UserIntegrationEmbeddingConfig` (`user_integration_embedding_config.userIntegrationId`)
+- `EmbeddingConfig` → `UserIntegrationEmbeddingConfig` (`user_integration_embedding_config.embeddingConfigId`)
+
+**User → PermissionGrant** (two separate edges - a grant has both a recipient and a grantor)
+- `User` → `PermissionGrant` as the one granted access (`permission_grant.userId`)
+- `User` → `PermissionGrant` as the one who granted it (`permission_grant.grantedBy`)
+
+**UserIntegration → UserIntegrationContent** (already exists, not new - content has no ownership of its own; it inherits visibility from wherever its parent integration currently sits, per section 1's no-joins rule)
+- `UserIntegration` → `UserIntegrationContent` (`user_integration_content.userIntegrationId`)
 
 ## 3. The permission object
 
@@ -269,13 +374,19 @@ queries.
 ### Example A: reading a single resource by ID
 
 `GET /v1/user-integration/:id` — checking `integration.read` for a
-specific integration belonging to `team_sales`:
+specific integration that's been shared into `team_sales` via a folder
+(the owning user or company granted it, an admin put it in a folder, the
+folder is assigned to `team_sales` - see the relationship list above):
 
 1. Is `integration.read` in `effectiveScopes`? If yes, and the check
    doesn't need to be resource-specific for this route, allow.
-2. If the route does need it resource-specific: does any entry in
-   `teams` whose `id` matches this integration's owning team include
-   `integration.read`?
+2. If the route does need it resource-specific: resolve which folders
+   `team_sales` (and every other team in `teams`) can see via
+   `team_folder`, then which integrations those folders contain via
+   `folder_user_integration` (a separate, already-permission-checked
+   lookup - not a join inside this endpoint itself, per section 1). Does
+   this integration's ID appear in that resolved set, for a team whose
+   `teams` entry includes `integration.read`?
 3. If not, check `directGrants` for an entry with
    `resourceType: "userIntegration"`, `resourceId` matching this
    integration's ID, and `scope: "integration.read"`.
@@ -286,26 +397,31 @@ specific integration belonging to `team_sales`:
 ### Example B: filtering a list/search endpoint
 
 `SearchService.search()` — a query can span content from many
-integrations across many teams. The permission object is resolved to an
-**ID allow-list** *before* the search runs, not checked per result
-afterward and not joined into the search query itself (see section 1 -
-the search index itself must never need to join out to team/company data
-to answer "is this allowed"):
+integrations across many teams and folders. The permission object is
+resolved to an **ID allow-list** *before* the search runs, not checked
+per result afterward and not joined into the search query itself (see
+section 1 - the search index itself must never need to join out to
+team/folder/company data to answer "is this allowed"). A request can
+optionally narrow further with an explicit `inFolderIds` filter (the
+finance-team example from earlier discussion - searching only the
+"payroll expense" folder), intersected with the allow-list below, never
+replacing it:
 
 1. From `teams`, collect every team ID where `search.read` is present.
-2. From `directGrants`, collect every `resourceId` where
+2. Resolve those team IDs to the folders assigned to them via
+   `team_folder`, then those folders to their integration IDs via
+   `folder_user_integration` (each step a separate, already-permission-
+   checked lookup, not a join inside the search query).
+3. From `directGrants`, collect every `resourceId` where
    `resourceType: "userIntegration"` and `scope` is `search.read` or
    `integration.read`.
-3. Resolve step 1's team IDs to their integration IDs (a separate,
-   already-permission-checked lookup - not a join inside the search
-   query).
-4. Pass the union of (3) and (2) to Elasticsearch/Postgres as an
+4. Pass the union of (2) and (3) to Elasticsearch/Postgres as an
    `inUserIntegrationIds` filter, the same mechanism
    `search.service.ts` already uses for the request-level
    `inUserIntegrationIds` parameter today.
 5. If `effectiveScopes` includes a company-wide `search.read` with no
-   team/resource qualifier (e.g. an admin), skip the filter entirely
-   rather than building a redundant allow-list of everything.
+   team/resource qualifier (e.g. an admin), skip the allow-list build
+   entirely rather than resolving a redundant one.
 
 ### Example C: an action that changes the permission object itself
 
@@ -338,3 +454,23 @@ to answer "is this allowed"):
 - Whether nested teams (section 2) get built alongside the rest of this
   system or genuinely later, given it's designed to be a additive,
   non-breaking change to the object shape either way.
+- **Folder naming.** "Folder" is used throughout this document as the
+  working name; "Collection" (Outline's term for the same shape) is the
+  other real candidate. Not settled.
+- **The unmatched → matched backfill mechanism** for admin-provisioned
+  `UserIntegration` rows (section 2) - how/when `userId` actually gets
+  set once someone signs up, not just that it should happen in place.
+- **Whether the user→company grant is reversible**, and what UI/API
+  action actually triggers `user_integration.companyId` being set
+  (section 2's "gaps this raised" list).
+- **ACL sync** (mirroring a connected source's own ACLs rather than
+  owning permissions independently, the way Glean does) - deliberately
+  not designed here. Flagged as worth reconsidering at V5, once
+  SSO/SCIM-scale organization management exists - see
+  `docs/docs/roadmap/README.md`'s V5 section. Not a rejection, just not
+  now.
+- **A Terraform provider for these resources** (V5) would want a stable,
+  human-meaningful identifier per resource (a `slug`) for
+  `terraform import`/idempotent re-apply to work - worth keeping in mind
+  when these entities are actually built, even though the provider
+  itself is much later.

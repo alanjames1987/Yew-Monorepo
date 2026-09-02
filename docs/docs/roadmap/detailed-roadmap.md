@@ -79,6 +79,28 @@ Search result summarization reuses the exact provider-routing pattern already bu
 
 ---
 
+## V5 details - turnkey identity and infrastructure-as-code
+
+### Why this is V5, not folded into V4
+
+V4's SSO/SAML and SCIM items were originally scoped as V4 Enterprise features, but they're identity/provisioning concerns, not infrastructure/compliance ones - V4 is genuinely about dedicated infrastructure and compliance certification. Moved here because V5 has an actual dependency reasoning V4 didn't: a Terraform provider needs the V2 permission API to be stable through real usage first (V2 through V4), not still actively changing shape - building a provider on a churning API means constant breakage. SSO and SCIM don't strictly share that dependency, but they're the same customer profile and usually adopted together, so grouping them here tells a coherent "turnkey" story instead of three disconnected bullet points.
+
+### SSO and SCIM are two different things, usually bought together
+
+SSO (SAML 2.0/OIDC) only answers "how does someone log in" - it doesn't create accounts or manage group membership. SCIM is the separate protocol that lets an IdP push user creation, deactivation, and group membership into Yew automatically, mapping IdP groups to Yew teams. Enterprises adopt both together almost universally, but they're distinct integrations, not one feature - worth keeping them named separately so neither gets silently assumed to cover the other.
+
+SSO doesn't conflict with the existing "cookie sessions only, never JWT" decision (`docs/docs/backend/authorization.md`, chosen for instant remote logout) - it only changes how the initial login handshake happens. The session that results afterward is the same cookie-based session as any other login.
+
+### Terraform provider
+
+A thin plugin over Yew's own REST API (companies, teams, folders, integration assignments, permission grants), the same pattern already proven by products like Grafana - not a novel piece of infrastructure to invent. The one design implication worth carrying into V2 API work now, even though the provider itself is a V5 deliverable: resources need a stable, human-meaningful identifier (a `slug`, not just a UUID) for `terraform import` and idempotent re-apply to work the way Terraform users expect.
+
+### ACL sync - a real fork, not a default
+
+Whether Yew should mirror a connected source's own ACLs (the way Glean does - inherit, don't own) rather than only using Yew's own permission model, for integrations where the underlying source genuinely has its own access control (e.g. a domain-wide Google Workspace connection). This is explicitly *not* a committed V5 feature - it's the point at which it becomes worth reconsidering, because the customer sophisticated enough to want Terraform-managed provisioning and SCIM sync is the same customer who'd actually have a source-system ACL worth syncing from. See `docs/docs/backend/permissions.md` for the full tradeoff.
+
+---
+
 ## Open questions, not yet decided
 
 These are named explicitly so they don't get silently assumed one way or the other later:
@@ -86,4 +108,9 @@ These are named explicitly so they don't get silently assumed one way or the oth
 - Whether summarization, the MCP server, and the conversational assistant are self-hosted-available or business-tier-only. The simplified roadmap currently lists them under the Business tier with an explicit "TBD" - MCP in particular has an argument for being available to self-hosters too, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Yew's SaaS infrastructure at all.
 - Whether "V1 done" requires search + summarization only, with the MCP server and assistant as a clearly-separate fast-following phase, or whether all of the knowledge-engine capabilities need to land together before calling that phase complete.
 - The final MCP tool surface (sketched above, not committed).
-- The concrete shape of the permission object referenced in V2.
+- The concrete shape of the permission object referenced in V2 - now
+  drafted in `docs/docs/backend/permissions.md`, still marked proposed.
+- Whether ACL sync (V5) gets built at all, versus staying a permanently
+  rejected idea in favor of Yew always owning its own permission model.
+- The exact scope of the V5 Terraform provider - which resources it
+  covers on day one versus later.
