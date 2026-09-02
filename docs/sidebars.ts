@@ -22,10 +22,12 @@ const sidebars: SidebarsConfig = {
       items: [
         'backend/getting-started',
         'backend/authorization',
+        'backend/permissions',
         'backend/module',
         'backend/controller',
         'backend/dto',
         'backend/service',
+        'backend/search-architecture',
         'backend/data-storage/entity',
         {
           type: 'category',
