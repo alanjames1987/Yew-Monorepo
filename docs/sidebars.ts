@@ -126,6 +126,7 @@ const sidebars: SidebarsConfig = {
         'what-we-picked/why-cookies',
         'what-we-picked/why-hash-routing',
         'what-we-picked/why-calver',
+        'what-we-picked/why-generalized-permissions',
       ],
     },
 
