@@ -124,14 +124,17 @@ This is also what makes hierarchy propagation possible at all: `Company
 example, everything a company-wide grant should cover - not something it
 has to be told about resource-by-resource.
 
-**`DirectGrant`** is the one deliberate exception, kept polymorphic on
-purpose: `id`, `userId` → `user.id`, `resourceType`, `resourceId`. It
-exists for access that has no natural group or hierarchy underneath it
-at all - sharing one integration with a contractor on no team, the case
-that started this whole line of the design. Every other relationship in
-the system has an obvious structural home; this one deliberately doesn't,
-which is exactly why it's the one place a raw polymorphic reference is
-still the right call rather than a compromise.
+`DirectGrant` is the one deliberate exception, kept polymorphic on
+purpose:
+
+| Table | Represents | Key fields |
+|---|---|---|
+| `direct_grant` | A one-off relationship with no natural group or hierarchy underneath it - sharing one integration with a contractor on no team, the case that started this whole line of the design. | `id`, `userId` → `user.id`, `resourceType`, `resourceId` |
+
+Every other relationship in the system has an obvious structural home;
+this one deliberately doesn't, which is exactly why it's the one place a
+raw polymorphic reference is still the right call rather than a
+compromise.
 
 ### The `grant` table - a scope attached to a structural relationship
 
@@ -142,8 +145,7 @@ still the right call rather than a compromise.
 | `joinId` | uuid | The specific row's `id` in that table. |
 | `scope` | string | **One scope per row, not an array** - see "Why one scope per row" below. |
 | `provenance` | string | `"manual"` today; a future `"synced:google-workspace"` etc. |
-| `grantedBy` | uuid, nullable | Who created this grant, if a person did. |
-| `createdAt`/`updatedAt`/`deletedAt` | timestamps | Standard soft-delete. |
+| `createdAt`/`updatedAt`/`deletedAt` | timestamps | Standard soft-delete. `createdAt` already records when a scope was granted; a separate `grantedAt` would be redundant. |
 
 Unique constraint: one active row per `(joinType, joinId, scope)` where
 `deletedAt IS NULL`.
@@ -434,20 +436,21 @@ anymore, this matters far less than it did when the object was shared.
   "global": { "scopes": [] },
 
   // Every resource type follows the same shape: an array of
-  // { resourceId, scopes }. Company is an array, not a singular object -
-  // a user can belong to more than one company. Entries here are
+  // { resourceId, scopes }, and every key is plural - a user can belong
+  // to more than one company, more than one team, and so on, so there's
+  // no singular-object special case to remember. Entries here are
   // resolved by walking the structural tables and the grant rows
   // attached to them at build time, merged regardless of how access was
   // derived (a DirectGrant, a Team/Collection resolution, or a scope
   // propagated down from a Company-level grant) - checking code only
   // needs "do they have it," never "how did they get it."
-  "company": [
+  "companies": [
     { "resourceId": "cmp_acme", "scopes": ["search.read"] }
   ],
-  "team": [
+  "teams": [
     { "resourceId": "team_sales", "scopes": ["search.read", "integration.read"] }
   ],
-  "userIntegration": [
+  "userIntegrations": [
     { "resourceId": "ui_finance_drive", "scopes": ["integration.read"] }
   ],
 
@@ -458,8 +461,8 @@ anymore, this matters far less than it did when the object was shared.
 }
 ```
 
-Additional resource-type keys (`collection`, `embeddingConfig`) get added
-the same way, as needed, not all committed up front.
+Additional resource-type keys (`collections`, `embeddingConfigs`) get
+added the same way, as needed, not all committed up front.
 
 ### Design decisions worth stating explicitly
 
