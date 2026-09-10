@@ -141,7 +141,7 @@ compromise.
 | Field | Type | Notes |
 |---|---|---|
 | `id` | uuid | |
-| `joinType` | string | Which structural table `joinId` points into - `"companyUser"`, `"teamUser"`, `"collectionTeam"`, `"collectionUserIntegration"`, `"directGrant"`. |
+| `joinType` | string | Which structural table `joinId` points into - `"companyUser"`, `"teamUser"`, `"collectionTeam"`, `"collectionUserIntegration"`, `"userIntegrationEmbeddingConfig"`, `"directGrant"`. |
 | `joinId` | uuid | The specific row's `id` in that table. |
 | `scope` | string | **One scope per row, not an array** - see "Why one scope per row" below. |
 | `provenance` | string | `"manual"` today; a future `"synced:google-workspace"` etc. |
@@ -170,6 +170,46 @@ removed, independent of any other scope still active on the same
 relationship. This is also most of the way toward the "audit logs (all
 actions logged)" requirement already planned for V4 - a side effect of
 choosing this shape now, not separate work later.
+
+#### Scopes on the join tables themselves, not just what they imply
+
+Every table in the system gets its own scope namespace - not just the
+resource tables (`company`, `team`, `collection`, ...) but the structural
+join tables too (`companyUser`, `teamUser`, `collectionTeam`,
+`collectionUserIntegration`). A grant on a `teamUser`-typed row can carry
+`search.read` (what a team member can do because they're on the team) or
+`teamUser.create` (who's allowed to add a *new* member to that team) -
+two different kinds of scope, same `joinType`, genuinely different
+meaning.
+
+**This creates a real wrinkle worth stating precisely, not glossing
+over**: `joinId` means "the specific existing row" for scopes about an
+*established* relationship (`search.read` on an existing `teamUser` row).
+It can't mean that for a `.create` scope - there's no row yet, that's the
+point of asking whether one can be created. For `.create` (and by
+extension `.delete`) scopes, `joinId` instead refers to whichever side of
+the relationship is the natural *parent context* the new row would be
+created within:
+
+- `teamUser.create` → `joinId` is the **team**'s id (adding a member *to
+  a team*).
+- `companyUser.create` → `joinId` is the **company**'s id, same reasoning.
+- `collectionTeam.create`, `collectionUserIntegration.create` -
+  genuinely ambiguous, not resolved here. Sharing a collection with a
+  team could reasonably be scoped either by "who can add collections to
+  *this team*" or "who can share *this collection* with any team" -
+  different permission models, not just a naming choice. See open
+  questions.
+- `directGrant.create` - a different problem than the two above, not an
+  anchoring choice at all. `DirectGrant` was deliberately kept
+  polymorphic, with no natural group or hierarchy underneath it - which
+  means it also has no parent to anchor a `.create` scope's `joinId` to.
+  **Resolved**: `directGrant.create` lives in `global.scopes` (no
+  `joinId`), same as any other scope with no structural home. This is why
+  the permission object's join-table properties (section 3) aren't fully
+  uniform - `directGrants` is the one exception without a `{ resourceId,
+  scopes }` shape for its own `.create` scope, since there's no resource
+  for that scope to be anchored to.
 
 ### Referential integrity, restated
 
@@ -262,6 +302,10 @@ field) all remain ordinary foreign keys - they're structural ownership,
 the same category as `UserIntegration.companyId`, not the flexible access
 layer.
 
+**`ApiKeyEntity`** is new to this document (section 3, "Principals") -
+plain ownership, `api_key.userId`, not nullable, no company-provisioned
+variant like `UserIntegration` has. One user, many keys.
+
 `UserIntegrationEmbeddingConfigEntity` (the existing table attaching an
 embedding config to an integration - already built, not a gap) stays a
 conventional FK-constrained join table too, for the same reason: it's a
@@ -269,7 +313,7 @@ fixed *composition* relationship ("this config produces embeddings for
 this integration"), not an *access* relationship that needs to flex as
 the org grows.
 
-### Cascade deletes - real FKs handle half of this now, not all of it
+### Cascade deletes - one write path, so there's nothing to forget
 
 The structural tables having real foreign keys is a genuine improvement
 here, but it comes with a trap worth naming explicitly: Postgres-level
@@ -283,21 +327,58 @@ it's available. Structural deletion stays application-level, so grant
 cleanup can never be silently bypassed by a database-level cascade
 happening outside `GrantService`'s knowledge.
 
-Concretely: every resource-owning service's delete path explicitly
-deletes its own structural rows *and* calls `GrantService` to purge any
-`grant` rows pointing at them, in one transaction:
+**Resolved, previously three contradicting answers in this document:**
+who is actually allowed to write to a structural table. Earlier drafts of
+this section said resource-owning services delete their own structural
+rows directly; the API table below once described thin controllers
+writing them directly too - both conflicted with "Referential integrity,
+restated," above, which already said `GrantService` is the only writer.
+That last statement is the one that stands. Concretely, this means the
+"six known call sites, don't forget a seventh" risk this section used to
+describe is gone by construction, not by discipline - there's only one
+place a structural row is ever written, so there's nothing to forget:
 
-- `UserService.deleteOne()` → delete this user's `company_user`/`team_user` rows
-- `CompanyService.deleteOne()` → delete this company's `company_user`, `team`, `collection` rows
-- `TeamService.deleteOne()` → delete this team's `team_user`, `collection_team` rows
-- `CollectionService.deleteOne()` → delete this collection's `collection_team`, `collection_user_integration` rows
-- `UserIntegrationService.deleteOne()` → delete this integration's `collection_user_integration` rows, `DirectGrant` rows referencing it
-- `EmbeddingConfigService.deleteOne()` → delete `user_integration_embedding_config` rows referencing it
+- **Whole-resource deletes** (a `Team`, a `Company`, ...) call
+  `grantService.purgeForResource({ type, id })` - one method that finds
+  and removes every structural row referencing that resource across
+  every structural table, and every `grant` row attached to any of them,
+  in one transaction. `TeamService.deleteOne()` calls this once; it
+  doesn't enumerate `team_user`/`collection_team` itself anymore.
+- **Single-relationship removal** (removing one person from one team,
+  unsharing one collection from one team) calls
+  `grantService.deleteRelationship(joinType, joinId)` - deletes that one
+  structural row and any `grant` rows pointing at it. This is what closes
+  the gap the old checklist had: removing a single `team_user` row
+  without deleting the whole `Team` was never in the six-call-site list,
+  because that list only covered whole-resource deletes.
+- **Creating a relationship** goes through the matching
+  `grantService.createRelationship(joinType, data)`, for the same reason
+  in reverse - one path, so a creation can't happen without going through
+  whatever validation `GrantService` needs to do at write time (section
+  2, "Referential integrity, restated").
 
-Six known call sites, same as before - each one now also responsible for
-its own structural rows, not just grants. Bounded and auditable; the risk
-is still "did someone add a seventh resource type and forget the hook,"
-not an open-ended one.
+Resource-owning services and the thin structural controllers
+(`TeamUserController`, `CompanyUserController`, `CollectionTeamController`,
+`CollectionUserIntegrationController`) call these `GrantService` methods;
+none of them run their own `INSERT`/`DELETE` against a structural table
+directly anymore.
+
+### Grants on create - the owner gets full access, automatically
+
+**Resolved - previously a real gap.** Section 2 already draws a hard line
+between ownership (a fixed FK column) and access (a `grant` row). Taken
+literally, that meant a user who creates their own resource - a
+self-service integration, a collection - had no grant on it at all, and
+would fail their own `canPerform` check against the thing they just
+made. Decided: **whichever resource-owning service creates a row also
+calls `grantService.grant()` to give the creator every scope on it, in
+the same transaction as the insert.** Simple on purpose - "the creator
+gets everything, for now" - not a permission model to design further
+until a real product need (a narrower default) shows up. Because
+`GrantService` already owns every structural write (previous section),
+this happens naturally wherever `createRelationship()`/`createOne()`-style
+flows are implemented, not as a rule every service author has to
+remember separately.
 
 ### New/modified APIs
 
@@ -306,7 +387,7 @@ of API now, matching the two different kinds of table:
 
 | API | Notes |
 |---|---|
-| `CompanyUserController`, `TeamUserController`, `CollectionTeamController`, `CollectionUserIntegrationController` | Thin CRUD on the structural tables - add/remove a relationship. No scope logic at all; that's `GrantController`'s job, not theirs. This is what keeps these from becoming the "N near-identical implementations" problem the earlier draft was trying to avoid - each one only does trivial structural CRUD. |
+| `CompanyUserController`, `TeamUserController`, `CollectionTeamController`, `CollectionUserIntegrationController` | Thin request handlers - add/remove a relationship. They don't write the structural tables themselves; each one calls `grantService.createRelationship()`/`deleteRelationship()` (section 2, "Cascade deletes") after checking the actor's own `.create`/`.delete` scope. No scope-*grant* logic at all; that's `GrantController`'s job, not theirs. This is what keeps these from becoming the "N near-identical implementations" problem the earlier draft was trying to avoid - each one only does a permission check and a delegated call. |
 | `GrantController` (`/v1/grant`) | The one centralized API for scopes - create/read/delete, filterable by `joinType`/`joinId`. Every scope-validation rule lives here exactly once, regardless of which structural table the grant is attached to. |
 | `DirectGrantController` (`/v1/direct-grant`) | CRUD on `DirectGrant` rows - the one-off, no-hierarchy case. Scopes on these still go through `GrantController` (`joinType: "directGrant"`). |
 | `CompanyController` (`/v1/company`) | Standard CRUD on the resource's own fields (`name`). |
@@ -378,8 +459,13 @@ infrastructure decision.
 // Single-resource action checks - "can this principal do X to this
 // specific thing" (or company-wide, if resourceType/resourceId are
 // omitted). Returns a plain boolean, nothing else.
+//
+// principal is always { type: 'user'; id: string } - an API-key request
+// is resolved to its owning user's id by auth-normalization before this
+// is ever called (see "Principals," below). GrantService itself never
+// branches on how the principal was authenticated.
 canPerform(
-  principal: { type: 'user' | 'apiKey'; id: string },
+  principal: { type: 'user'; id: string },
   scope: string,
   resource?: { type: string; id: string },
 ): Promise<boolean>
@@ -389,7 +475,7 @@ canPerform(
 // fragment) that the calling service extends with its own additional
 // filters (date ranges, text search, pagination) - never replaces.
 getAccessQuery(
-  principal: { type: 'user' | 'apiKey'; id: string },
+  principal: { type: 'user'; id: string },
   resourceType: string,
   scope: string,
 ): Promise<{ unrestricted: true } | { unrestricted: false; resourceIds: string[] }>
@@ -428,14 +514,16 @@ anymore, this matters far less than it did when the object was shared.
 {
   "version": 1,
   "principalId": "usr_01h8z9k2",
-  "principalType": "user",           // "user" | "apiKey" — see Principals below
+  "principalType": "user",           // always "user" — an API key resolves to
+                                      // its owning user before this object is
+                                      // ever built; see Principals below
   "computedAt": "2026-09-02T02:41:00Z",
 
   // The one exception to the uniform shape below - global scopes have no
   // resourceId to key on.
   "global": { "scopes": [] },
 
-  // Every resource type follows the same shape: an array of
+  // Every *resource* table follows the same shape: an array of
   // { resourceId, scopes }, and every key is plural - a user can belong
   // to more than one company, more than one team, and so on, so there's
   // no singular-object special case to remember. Entries here are
@@ -450,19 +538,62 @@ anymore, this matters far less than it did when the object was shared.
   "teams": [
     { "resourceId": "team_sales", "scopes": ["search.read", "integration.read"] }
   ],
+  "collections": [
+    { "resourceId": "col_payroll_expense", "scopes": ["collection.manage"] }
+  ],
   "userIntegrations": [
     { "resourceId": "ui_finance_drive", "scopes": ["integration.read"] }
   ],
+  "embeddingConfigs": [
+    { "resourceId": "ec_openai_default", "scopes": ["embeddingConfig.read"] }
+  ],
+  // ApiKey is a resource like the others above (owned via api_key.userId),
+  // not a join table - listed further down, next to the join-table
+  // properties, because its scopes are about managing a key, never about
+  // what the key itself can do (section 3, "Principals").
+
+  // Every *join* table gets a property too, same shape, holding scopes
+  // that govern the relationship itself - not scopes on either side of
+  // it. "teams_sales has teamUser.create" answers "can this principal
+  // add a new member to team_sales," entirely separate from whatever
+  // scopes they have on the team resource itself (above).
+  "teamUsers": [
+    { "resourceId": "team_sales", "scopes": ["teamUser.create", "teamUser.delete"] }
+  ],
+  "companyUsers": [
+    { "resourceId": "cmp_acme", "scopes": ["companyUser.create"] }
+  ],
+  "collectionTeams": [
+    { "resourceId": "team_sales", "scopes": ["collectionTeam.create"] }
+  ],
+  "collectionUserIntegrations": [
+    { "resourceId": "col_payroll_expense", "scopes": ["collectionUserIntegration.create"] }
+  ],
+  "userIntegrationEmbeddingConfigs": [
+    { "resourceId": "ui_finance_drive", "scopes": ["userIntegrationEmbeddingConfig.create"] }
+  ],
+  // directGrants has no per-resource entries in the normal { resourceId,
+  // scopes } shape - DirectGrant has no parent to anchor a .create scope
+  // to (section 2), so directGrant.create lives in global.scopes instead.
+  // This array still exists for scopes on an *established* DirectGrant
+  // row (e.g. revoking one you didn't create), keyed by that row's id.
+  "directGrants": [],
+
+  // Not a join table - ApiKey rows belong to exactly one user and always
+  // inherit that user's live permissions (section 3, "Principals"), so
+  // there is nothing to grant an ApiKey directly. This array exists for
+  // scopes *about* a specific key - e.g. an admin's ability to revoke a
+  // key they didn't create - not for scopes an ApiKey holds itself.
+  "apiKeys": [
+    { "resourceId": "key_finance_bot", "scopes": ["apiKey.revoke"] }
+  ],
 
   // Flattened union of global.scopes + every entry's scopes across every
-  // resource-type array above. The fast "does this principal have X
-  // anywhere" check.
-  "effectiveScopes": ["search.read", "integration.read"]
+  // array above, resource and join alike. The fast "does this principal
+  // have X anywhere" check.
+  "effectiveScopes": ["search.read", "integration.read", "teamUser.create"]
 }
 ```
-
-Additional resource-type keys (`collections`, `embeddingConfigs`) get
-added the same way, as needed, not all committed up front.
 
 ### Design decisions worth stating explicitly
 
@@ -489,30 +620,43 @@ added the same way, as needed, not all committed up front.
   separate system, checked at a handful of feature-gate boundaries
   company-wide, not per-resource per-request like this object.
 
-### Principals: users and API keys are checked identically - but this pivot reopens how
+### Principals: an API key is a user's key, not a separate principal type
 
-A request is authorized either by a session cookie (a user) or an API
-key. Both resolve, via an auth-normalization step, to the same
-`{ type, id }` principal shape `canPerform`/`getAccessQuery` accept -
-only how that principal was resolved differs. An API key is meant to be
-a first-class principal, grantable access exactly like a user, not a
-scoped delegation of whichever user created it.
+**Resolved - closes what was previously an open question, rather than
+picking one of its three options.** An `ApiKey` binds 1:many to a
+`User` (`api_key.userId`, a plain FK) and **inherits that user's
+permissions live** - it is not an independently-grantable principal, and
+it is not a snapshot taken at creation time. An API-key-authenticated
+request resolves, via the same auth-normalization step as a cookie
+session, to `{ type: 'user', id: apiKey.userId }` - the exact same
+principal `canPerform`/`getAccessQuery` already accept. `GrantService`
+never sees an API key as such; by the time a request reaches it, there is
+no difference between "Alice, logged in" and "Alice, via one of her API
+keys."
 
-**This is a real open question this pivot reintroduces, not a solved
-detail.** In the previous, fully-generalized draft, `subjectType` being
-a free string meant "an API key is a principal" cost nothing extra. Now
-that `team_user.userId`/`company_user.userId` are real foreign keys to
-`user.id` specifically, an API key - a different entity entirely -
-cannot literally be a row in those tables as written. This needs one of:
-a parallel `api_key_team`/`api_key_company` table per structural table
-(doubles the structural table count), a nullable dual-FK on each
-structural table (`userId` nullable, `apiKeyId` nullable, exactly one
-set - the same pattern already used for `UserIntegration` ownership in
-this document), or a unified `principal` table that `User` and `ApiKey`
-both reference, with structural tables pointing at `principal.id`
-instead of `user.id` directly. Not decided - see open questions. Worth
-resolving before the MCP server (which authenticates via API key) is
-built, not discovered while building it.
+This is what makes the option list the previous draft of this section
+carried (parallel `api_key_team`/`api_key_company` tables, a nullable
+dual-FK on every structural table, a unified `principal` table) moot
+rather than answered - none of it is needed, because an API key never
+becomes a row in a structural table at all. The tradeoff, named
+honestly: this is **live-binding, not a fixed grant** - an API key's
+access rises and falls with whatever its owning user currently has,
+which most likely matches expectations ("this key acts as me") but is
+worth stating explicitly rather than assuming. A user who needs a key
+with narrower access than their own creates a second, dedicated user for
+that purpose - a real cost (service accounts show up in member lists,
+need *something* for fields like password/session that they'll never
+use), accepted deliberately rather than building a parallel identity
+model for a need nothing has demonstrated yet.
+
+Validated against precedent, not just decided in the abstract: this is
+exactly how Nextcloud's app passwords work - many per user, created by
+the user themselves, authenticating as that exact account with that
+account's exact permissions, no independent scoping. Worth borrowing a
+few of its concrete details when `ApiKey` is actually built: stored
+hashed (shown once, never retrievable after creation), individually
+named and revocable, tracked with last-used IP/timestamp for audit, and
+auto-expiring rather than living forever by default.
 
 ## 4. Using `GrantService`: checking a request
 
@@ -576,23 +720,32 @@ itself; `getAccessQuery` doesn't need to know about it.
 
 A company admin sharing a collection with `team_sales` - two steps, one
 structural (does the relationship exist), one scope-based (what does it
-grant), matching the two kinds of table from section 2:
+grant), matching the two kinds of table from section 2. Both steps are
+`GrantService` calls now - `CollectionTeamController` never writes
+`collection_team` itself (section 2, "Cascade deletes"):
 
 ```ts
-// 1. CollectionTeamController: does this structural relationship exist yet?
+// 1. Does the actor have collectionTeam.create for this team? (Anchoring
+// shown here as team-anchored - still one of the two open options, see
+// section 5.)
 const allowed = await grantService.canPerform(
   { type: 'user', id: actorId },
-  'team.manage',
+  'collectionTeam.create',
   { type: 'team', id: 'team_sales' },
 );
 if (!allowed) throw new ForbiddenError();
 
-const collectionTeam = await collectionTeamService.createOne({
+// 2. GrantService creates the structural row itself...
+const collectionTeam = await grantService.createRelationship('collectionTeam', {
   teamId: 'team_sales',
   collectionId,
 });
 
-// 2. GrantController: attach the actual scope to that structural row.
+// 3. ...and attaches the actual scope to it. Two different scope
+// namespaces at play here, deliberately: collectionTeam.create (checked
+// above) governs who may create the relationship at all; search.read
+// (granted here) governs what team_sales's members can now do because of
+// it - see section 2, "Scopes on the join tables themselves."
 await grantService.grant({
   joinType: 'collectionTeam',
   joinId: collectionTeam.id,
@@ -600,35 +753,101 @@ await grantService.grant({
 });
 ```
 
-`grant()` (and its counterpart `revoke()`) are the only way any `grant`
-row is ever written - internal to `GrantService`, same as everything else
-in section 3. On success, `GrantService` invalidates its own internal
-cache entries for every affected principal (every member
-of `team_sales`, not just the actor) - the delete-then-recompute pattern:
-a mutation clears the affected principals' cached data and lets it
-rebuild lazily on their next `canPerform`/`getAccessQuery` call, rather
-than leaving it stale.
+`grant()`/`revoke()` are the only way any `grant` row is ever written;
+`createRelationship()`/`deleteRelationship()`/`purgeForResource()` are the
+only way any structural row is ever written - all internal to
+`GrantService`, same as everything else in section 3. On success,
+`GrantService` invalidates its own internal cache entries for every
+affected principal (every member of `team_sales`, not just the actor) -
+the delete-then-recompute pattern: a mutation clears the affected
+principals' cached data and lets it rebuild lazily on their next
+`canPerform`/`getAccessQuery` call, rather than leaving it stale.
+
+### Where the check itself runs: guard vs. inline
+
+Not every `canPerform`/`getAccessQuery` call belongs in the same place in
+a request's lifecycle - the two methods say *what* gets checked, not
+*where*. Two cases:
+
+- **Coarse checks that need no request-specific data** - the
+  resource-omitted form of `canPerform(principal, scope)` (company-wide
+  or global), or any check whose `resourceId` is already sitting in the
+  route params with nothing else to compute first. These run as a NestJS
+  guard, before the handler body executes at all - reject fast, no
+  controller logic needs to run to find out the request is unauthorized.
+- **Specific checks whose `resourceId` isn't known yet** - it depends on
+  a DB read, a derived value, or combining several inputs (Example A's
+  integration lookup, Example C's `collectionTeam.id` that doesn't exist
+  until step 2 creates it). These can't be a pre-handler guard because
+  the data the check needs doesn't exist yet; they're an explicit inline
+  call in the controller or service body, at the point the data becomes
+  available.
+
+Rule of thumb: if the check's `resourceId` is fully determined by the
+route itself, it's a guard; if it's determined by something the handler
+has to do first, it's inline. Most single-resource `GET`/`DELETE` routes
+are guard-shaped; most multi-step write flows (Example C) have at least
+one inline check.
 
 ## 5. Open questions, not yet decided
 
-- **How a User vs. an API key becomes a structural-table row** (section 3,
-  "Principals") - parallel tables, a nullable dual-FK, or a unifying
-  `principal` table. Needs resolving before the MCP server is built.
-- **Which scopes propagate down the structural hierarchy and which don't**
-  (section 2, "Propagation") - needs to be an explicit, per-scope property
-  in the registry, not an assumption `GrantService` makes silently.
+**Not all of these block writing code.** Every route only ever calls
+`canPerform`/`getAccessQuery` (section 3) - as long as that stays true,
+`GrantService`'s internal answers to most of these can start naive and
+improve later without touching a single caller. Split into two groups on
+that basis, rather than treated as equally urgent.
+
+### Decide now - these affect correctness or the write-path shape, not just behavior that can improve later
+
+- **What `canPerform`/`getAccessQuery` do when a `grant` row's `joinId`
+  no longer resolves to a real row** - fail closed (no grant), fail open
+  (unrestricted), or throw. A dangling row shouldn't be possible now that
+  `GrantService` owns every structural write (section 2, "Cascade
+  deletes"), but "shouldn't happen" isn't the same as "has a defined
+  answer if it does." Recommend fail-closed and log/alert, so a real bug
+  degrades to over-restrictive rather than a silent access leak - but
+  this needs to be a stated rule, not whatever the first implementation
+  happens to do.
+- **Whether a bare membership row with no grants attached appears in the
+  permission object at all** (section 3) - i.e. does `teams[]` answer
+  "what teams is this principal on" or only "what teams does this
+  principal have some scope on"? Affects whether the frontend can use
+  this object for membership UI (team pickers, "leave team") or needs a
+  separate call for that.
+
+### Safe to default naively and revisit - `GrantService`'s two-method boundary protects every caller from these changing later
+
+- **Which scopes propagate down the structural hierarchy and which
+  don't** (section 2, "Propagation") - v0 default: nothing propagates,
+  every grant applies only to the exact structural row it's attached to.
+  Turning propagation on later is a `GrantService`-internal change.
+- **Which side of a two-parent join table anchors a `.create` scope's
+  `joinId`, and whether join-table scopes can be granted above a single
+  instance at all** (section 2, "Scopes on the join tables themselves") -
+  `collectionTeam.create` and `collectionUserIntegration.create` could
+  reasonably be scoped by either side, and even once a side is picked,
+  there's currently no way to express "this scope, for every team in the
+  company" the way a plain resource scope can via propagation - a
+  join-table scope only ever applies to one instance. v0 default:
+  single-instance only, no company/team-wide variant, for every
+  join-table scope including `teamUser.create`/`companyUser.create`
+  (which don't have the anchoring ambiguity, but do have this same
+  single-instance limit today).
 - **The exact shape/location of the scope-legality registry** (which
-  scopes are valid for each `joinType`, and which are inheritable) -
-  whether it's pure TypeScript config or needs its own introspectable
-  table for tooling/admin UI purposes later.
-- **Indexing/performance strategy for the `grant` table specifically.**
-  Every structural table already gets natural indexes on its own foreign
-  keys; `grant` still needs a composite index on `(joinType, joinId)` -
-  worth a real indexing plan before this is built, not discovered under
-  load.
-- Where `GrantService`'s internal cache actually lives (in-memory,
-  a table-as-cache pattern, or Redis) and exact invalidation triggers
-  beyond the `grant()`/`revoke()` example in section 4.
+  scopes are valid for each `joinType`, and which are inheritable) - v0
+  default: plain TypeScript config, no introspectable table.
+- **Indexing/performance strategy for the `grant` table**, and how much
+  the cache's per-principal entry count grows for a broad, inheritable
+  grant in a large company (moot until propagation, above, is turned on)
+  - a composite index on `(joinType, joinId)` covers today's naive,
+  non-propagating v0; revisit once real query patterns exist.
+- **Where `GrantService`'s internal cache lives** - Redis, decided - and
+  its exact invalidation triggers. `grant()`/`revoke()`/
+  `createRelationship()`/`deleteRelationship()`/`purgeForResource()`
+  invalidate the affected principals' entries (section 4); a registry
+  change to a scope's inheritability does not currently invalidate
+  anything, so v0 needs at least a TTL as a backstop until a real
+  invalidation path is designed.
 - How entitlements (feature/package permissions) actually get checked at
   request time, and whether that belongs in the same auth-normalization
   middleware step as this object or a fully separate one - deliberately
@@ -648,3 +867,7 @@ than leaving it stale.
   human-meaningful identifier per resource (a `slug`) for
   `terraform import`/idempotent re-apply to work - worth keeping in mind
   when these entities are actually built.
+
+See also `permissions-scenarios.md` - a scenario-matrix validation pass
+against this document; its "Gaps found" section is where several of the
+items above were first surfaced.
