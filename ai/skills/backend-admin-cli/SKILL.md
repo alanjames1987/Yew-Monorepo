@@ -101,9 +101,9 @@ Local dev relies on TypeORM `synchronize` instead of migrations. These only
 matter if you're working against a non-synchronize (prod-like) database:
 
 ```bash
-pnpm run migration:show    # list applied/pending migrations
-pnpm run migration:run     # apply pending migrations
-pnpm run migration:revert  # roll back the last migration
+pnpm run migration-pg:show    # list applied/pending migrations
+pnpm run migration-pg:run     # apply pending migrations
+pnpm run migration-pg:revert  # roll back the last migration
 ```
 
 ## Notes

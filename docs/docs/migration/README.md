@@ -20,7 +20,7 @@ Migrations allow you to:
 See which migrations have run and which are pending:
 
 ```bash
-npm run migration:show
+npm run migration-pg:show
 ```
 
 ### Run Pending Migrations
@@ -28,7 +28,7 @@ npm run migration:show
 Apply all pending migrations to your database:
 
 ```bash
-npm run migration:run
+npm run migration-pg:run
 ```
 
 ### Rollback Last Migration
@@ -36,7 +36,7 @@ npm run migration:run
 Revert the most recently applied migration:
 
 ```bash
-npm run migration:revert
+npm run migration-pg:revert
 ```
 
 ## Creating Migrations
@@ -50,12 +50,12 @@ TypeORM can automatically generate migrations by comparing your entities to the 
 1. Modify an entity file (e.g., add a column)
 2. Generate migration from changes:
    ```bash
-   npm run migration:generate -- src/migrations/AddEmailVerification
+   npm run migration-pg:generate -- src/migrations/pg/AddEmailVerification
    ```
 3. Review the generated migration file
 4. Test on development database:
    ```bash
-   npm run migration:run
+   npm run migration-pg:run
    ```
 5. Commit migration to Git
 
@@ -63,9 +63,9 @@ TypeORM can automatically generate migrations by comparing your entities to the 
 
 ```bash
 # After adding a new field to UserEntity
-npm run migration:generate -- src/migrations/add-user-preferences
+npm run migration-pg:generate -- src/migrations/pg/add-user-preferences
 
-# TypeORM generates: src/migrations/1234567890-add-user-preferences.ts
+# TypeORM generates: src/migrations/pg/1234567890-add-user-preferences.ts
 # Review, test, commit
 ```
 
@@ -74,7 +74,7 @@ npm run migration:generate -- src/migrations/add-user-preferences
 For complex changes or raw SQL, create an empty migration template:
 
 ```bash
-npm run migration:create -- src/migrations/add-custom-indexes
+npm run migration-pg:create -- src/migrations/pg/add-custom-indexes
 ```
 
 Then fill in the `up()` and `down()` methods manually.
@@ -124,7 +124,7 @@ export default new DataSource({
   type: 'postgres',
   // ... database connection settings
   entities: [/* all entities */],
-  migrations: ['src/migrations/*{.ts,.js}'],
+  migrations: ['src/migrations/pg/*{.ts,.js}'],
   synchronize: false, // NEVER true with migrations!
 });
 ```
@@ -151,11 +151,11 @@ All migration scripts are defined in `backend/package.json`:
 
 | Script | Description |
 |--------|-------------|
-| `npm run migration:show` | Show migration status (which have run) |
-| `npm run migration:run` | Run all pending migrations |
-| `npm run migration:revert` | Rollback the last executed migration |
-| `npm run migration:generate -- src/migrations/name` | Auto-generate migration from entity changes |
-| `npm run migration:create -- src/migrations/name` | Create empty migration template |
+| `npm run migration-pg:show` | Show migration status (which have run) |
+| `npm run migration-pg:run` | Run all pending migrations |
+| `npm run migration-pg:revert` | Rollback the last executed migration |
+| `npm run migration-pg:generate -- src/migrations/pg/name` | Auto-generate migration from entity changes |
+| `npm run migration-pg:create -- src/migrations/pg/name` | Create empty migration template |
 
 ## Best Practices
 
@@ -164,8 +164,8 @@ All migration scripts are defined in `backend/package.json`:
 TypeORM's auto-generation is helpful but not perfect. Always review generated SQL before running:
 
 ```bash
-npm run migration:generate -- src/migrations/update-user
-# Open src/migrations/*-update-user.ts and review the SQL
+npm run migration-pg:generate -- src/migrations/pg/update-user
+# Open src/migrations/pg/*-update-user.ts and review the SQL
 ```
 
 ### 2. Test Both Up and Down
@@ -173,9 +173,9 @@ npm run migration:generate -- src/migrations/update-user
 Always test that migrations can be rolled back:
 
 ```bash
-npm run migration:run      # Apply migration
-npm run migration:revert   # Test rollback
-npm run migration:run      # Re-apply
+npm run migration-pg:run      # Apply migration
+npm run migration-pg:revert   # Test rollback
+npm run migration-pg:run      # Re-apply
 ```
 
 ### 3. Use Descriptive Names
@@ -194,11 +194,11 @@ Keep migrations focused on a single logical change:
 
 ```bash
 # Good - Separate migrations
-npm run migration:create -- src/migrations/add-user-preferences
-npm run migration:create -- src/migrations/add-integration-retry
+npm run migration-pg:create -- src/migrations/pg/add-user-preferences
+npm run migration-pg:create -- src/migrations/pg/add-integration-retry
 
 # Bad - Combined (harder to revert selectively)
-npm run migration:create -- src/migrations/multiple-changes
+npm run migration-pg:create -- src/migrations/pg/multiple-changes
 ```
 
 ### 5. Never Edit Existing Migrations
@@ -214,7 +214,7 @@ Instead:
 Migrations are code. Always commit them:
 
 ```bash
-git add src/migrations/
+git add src/migrations/pg/
 git add src/**/entities/*.entity.ts  # If you changed entities
 git commit -m "Add migration for user preferences"
 ```
@@ -228,7 +228,7 @@ Always backup your production database before running migrations:
 pg_dump -U postgres -d yew > backup_$(date +%Y%m%d_%H%M%S).sql
 
 # Run migration
-npm run migration:run
+npm run migration-pg:run
 
 # If needed, restore
 psql -U postgres -d yew < backup_20260118_120000.sql
@@ -271,10 +271,10 @@ Make it a habit to check migration status:
 
 ```bash
 # Before starting work
-npm run migration:show
+npm run migration-pg:show
 
 # After pulling changes
-npm run migration:run
+npm run migration-pg:run
 ```
 
 ## Common Workflows
@@ -289,12 +289,12 @@ npm run migration:run
 
 2. Generate migration:
    ```bash
-   npm run migration:generate -- src/migrations/add-email-verified
+   npm run migration-pg:generate -- src/migrations/pg/add-email-verified
    ```
 
 3. Review and test:
    ```bash
-   npm run migration:run
+   npm run migration-pg:run
    ```
 
 ### Renaming a Column
@@ -302,7 +302,7 @@ npm run migration:run
 TypeORM can't auto-detect renames, so create manually:
 
 ```bash
-npm run migration:create -- src/migrations/rename-user-status
+npm run migration-pg:create -- src/migrations/pg/rename-user-status
 ```
 
 Then write the SQL:
@@ -326,7 +326,7 @@ public async down(queryRunner: QueryRunner): Promise<void> {
 ### Adding an Index
 
 ```bash
-npm run migration:create -- src/migrations/add-user-email-index
+npm run migration-pg:create -- src/migrations/pg/add-user-email-index
 ```
 
 ```typescript
@@ -352,7 +352,7 @@ public async down(queryRunner: QueryRunner): Promise<void> {
 git pull
 
 # Run any new migrations
-npm run migration:run
+npm run migration-pg:run
 
 # Start dev server
 npm run start:dev
@@ -371,7 +371,7 @@ git pull
 npm install
 
 # Run migrations
-npm run migration:run
+npm run migration-pg:run
 
 # Restart application
 pm2 restart yew-backend
@@ -385,10 +385,10 @@ If a migration fails halfway through:
 
 ```bash
 # 1. Check what went wrong
-npm run migration:show
+npm run migration-pg:show
 
 # 2. Try to revert (if possible)
-npm run migration:revert
+npm run migration-pg:revert
 
 # 3. Or manually fix database and update migrations table
 psql -U postgres -d yew
@@ -396,7 +396,7 @@ SELECT * FROM migrations ORDER BY timestamp DESC;
 DELETE FROM migrations WHERE timestamp = 1234567890;  -- Remove failed entry
 
 # 4. Fix the migration SQL and try again
-npm run migration:run
+npm run migration-pg:run
 ```
 
 ### Migration Already Applied
@@ -405,7 +405,7 @@ If you see "migration already applied" error:
 
 ```bash
 # Check status
-npm run migration:show
+npm run migration-pg:show
 
 # If it shows as applied but didn't actually run, manually remove from migrations table
 psql -U postgres -d yew
@@ -418,13 +418,13 @@ If your entities don't match the database:
 
 ```bash
 # Generate migration to fix differences
-npm run migration:generate -- src/migrations/sync-schema
+npm run migration-pg:generate -- src/migrations/pg/sync-schema
 
 # Review carefully before running!
-cat src/migrations/*-sync-schema.ts
+cat src/migrations/pg/*-sync-schema.ts
 
 # Apply if correct
-npm run migration:run
+npm run migration-pg:run
 ```
 
 ## Migration History
@@ -434,7 +434,7 @@ npm run migration:run
 **fix-all-timestamps-to-timestamptz**
 - Converted all timestamp columns to timestamptz across 5 tables
 - Fixed timezone inconsistency causing polling issues
-- See: `src/migrations/1737225600000-fix-all-timestamps-to-timestamptz.ts`
+- See: `src/migrations/pg/1737225600000-fix-all-timestamps-to-timestamptz.ts`
 
 ## Resources
 

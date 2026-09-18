@@ -2,7 +2,7 @@ import { Client } from '@elastic/elasticsearch';
 
 // Mirrors TypeORM's MigrationInterface (up(queryRunner)/down(queryRunner))
 // as closely as the two systems' capabilities allow - see
-// src/config/typeorm.config.ts and src/migrations/ for the Postgres side
+// src/config/typeorm.config.ts and src/migrations/pg/ for the Postgres side
 // this is deliberately shaped after.
 //
 // One real asymmetry, unlike SQL DDL: an Elasticsearch mapping change on

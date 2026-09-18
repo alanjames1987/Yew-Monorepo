@@ -589,7 +589,7 @@ export class SearchService {
 
     try {
       // Explicit mapping (see
-      // es-migrations/1787888914493-create-user-integration-content-v2-mapping.ts)
+      // migrations/es/1787888914493-create-user-integration-content-v2-mapping.ts)
       // maps userId/userIntegrationId as plain `keyword`, not `text` with
       // a `.keyword` subfield - they're never full-text searched, only
       // filtered via exact term/terms, so no analyzed sibling exists to
