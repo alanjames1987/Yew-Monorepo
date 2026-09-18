@@ -9,7 +9,23 @@ import { SearchService } from '../../v1/search/search.service';
 import { SearchQueryService } from '../../v1/search/search-query.service';
 
 import { SearchReadManyQueryDTO } from '../../v1/search/dto/request.dto';
-import { SearchReadManyResponseDTO } from '../../v1/search/dto/response.dto';
+
+const searchOutputSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      snippet: z.string(),
+      source: z.string(),
+      integrationDomain: z.string(),
+      userIntegrationId: z.string(),
+      externalTimestamp: z.string().nullable(),
+    }),
+  ),
+  skip: z.number(),
+  limit: z.number(),
+  total: z.number(),
+});
 
 @McpController()
 export class SearchTool {
@@ -32,6 +48,7 @@ export class SearchTool {
             "user's indexed documents across all connected integrations.",
         ),
     }),
+    outputSchema: searchOutputSchema,
   })
   async search(
     @Payload() { q }: { q: string },
@@ -46,38 +63,31 @@ export class SearchTool {
 
     const query = new SearchReadManyQueryDTO({ q });
 
-    const { total, results, debug } = await this.searchService.search(
-      userId,
-      query,
-    );
+    const { total, results } = await this.searchService.search(userId, query);
 
-    // ResponseInterceptor normally attaches these to every HTTP response
-    // (src/common/dto/responses.ts) by wrapping the controller's return
-    // value - it never runs here, since the MCP transport writes directly
-    // to the raw response instead of returning a value through Nest's
-    // interceptor pipeline. Computed by hand from the same raw-request
-    // fields the interceptor itself reads.
-    const requestId = req.requestId;
-    const duration = new Date().getTime() - req.start.getTime();
-    const timestamp = new Date();
-
-    const response = new SearchReadManyResponseDTO({
-      query,
-      pagination: { total },
-      results,
-      debug,
-      requestId,
-      duration,
-      timestamp,
-    });
+    const items = results.map((result) => ({
+      id: result.id,
+      title: result.content?.title ?? '',
+      snippet: result.snippet ?? '',
+      source: result.content?.source ?? '',
+      integrationDomain: result.integrationDomain,
+      userIntegrationId: result.userIntegrationId,
+      externalTimestamp: result.externalTimestamp?.toISOString() ?? null,
+    }));
 
     return {
       content: [
         {
           type: 'text' as const,
-          text: JSON.stringify(response),
+          text: `Returned ${items.length} of ${total} result(s).`,
         },
       ],
+      structuredContent: {
+        items,
+        skip: query.skip,
+        limit: query.limit,
+        total,
+      },
     };
   }
 }
