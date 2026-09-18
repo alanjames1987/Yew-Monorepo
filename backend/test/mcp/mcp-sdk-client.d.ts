@@ -14,6 +14,15 @@ declare module '@modelcontextprotocol/sdk/client' {
       name: string;
       arguments?: Record<string, unknown>;
     }): Promise<{ content: unknown }>;
+    listTools(): Promise<{
+      tools: Array<{
+        name: string;
+        description?: string;
+        inputSchema: {
+          properties?: Record<string, { description?: string }>;
+        };
+      }>;
+    }>;
   }
 }
 

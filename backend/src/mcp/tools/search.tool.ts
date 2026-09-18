@@ -23,7 +23,14 @@ export class SearchTool {
     description:
       "Search the user's own indexed content across all connected integrations.",
     parameters: z.object({
-      q: z.string().min(1).max(500),
+      q: z
+        .string()
+        .min(1)
+        .max(500)
+        .describe(
+          'The search query string to match against the content of the ' +
+            "user's indexed documents across all connected integrations.",
+        ),
     }),
   })
   async search(
