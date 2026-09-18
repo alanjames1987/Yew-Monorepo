@@ -475,7 +475,6 @@ export class ExperimentWikipediaIngestionIntegration extends BaseIntegration {
 
     return {
       title: raw.title,
-      summary: body.slice(0, 200),
       body,
       source: raw.fullUrl,
       metadata: {

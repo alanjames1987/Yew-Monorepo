@@ -28,6 +28,6 @@ import { SearchQueryService } from './search-query.service';
   ],
   controllers: [SearchController],
   providers: [SearchService, SearchQueryService],
-  exports: [SearchService],
+  exports: [SearchService, SearchQueryService],
 })
 export class SearchModule {}

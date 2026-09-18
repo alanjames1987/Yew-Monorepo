@@ -295,7 +295,6 @@ export class CrawlerIntegration extends BaseIntegration {
 
     return {
       title: raw.title || raw.url,
-      summary: strippedText.slice(0, 200),
       body: strippedText,
       source: raw.url,
       metadata: {
@@ -309,7 +308,7 @@ export class CrawlerIntegration extends BaseIntegration {
   }
 
   /**
-   * Searchable text = title/summary/body (base default) plus source (the page's
+   * Searchable text = title/body (base default) plus source (the page's
    * own URL), so pages stay searchable by URL/path segments as they were before.
    */
   public toSearchableText(content: BaseContent): string {

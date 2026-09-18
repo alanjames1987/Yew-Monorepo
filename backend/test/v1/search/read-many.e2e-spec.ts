@@ -49,14 +49,21 @@ describe('SearchController (e2e)', () => {
         }),
       );
 
-      // Create content with searchable text
+      // Create content with searchable text - long enough for ts_headline
+      // to extract a real fragment around the match, rather than just
+      // echoing back the whole (very short) text unchanged.
+      const searchableText =
+        'Project kickoff notes. Hello world was the phrase the team used ' +
+        'as a placeholder title before the real project name was chosen ' +
+        'during the planning meeting on Friday.';
+
       await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration.id,
           integrationDomain: 'hello-world',
           content: { message: 'Hello world' },
-          searchableText: 'Hello world',
+          searchableText,
           externalId: 'hello-1',
           externalTimestamp: new Date(),
         }),
@@ -84,7 +91,13 @@ describe('SearchController (e2e)', () => {
       expect(response.body.timestamp).toBeDefined();
       expect(response.body.operation).toBe('search.readMany');
       expect(response.body.pagination.total).toBe(1);
-      expect(response.body.results[0].searchableText).toBe('Hello world');
+      expect(response.body.results[0].searchableText).toBe(searchableText);
+      // ts_headline() wraps the matched term in <b>...</b> by default -
+      // asserting on that directly, rather than snippet length, since a
+      // highlighted short source text can end up *longer* than the raw
+      // text once markup is added.
+      expect(response.body.results[0].snippet).toContain('<b>Hello</b>');
+      expect(response.body.results[0].content.summary).toBeUndefined();
     });
 
     it('(success) search with date range filters', async () => {

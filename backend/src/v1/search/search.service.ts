@@ -151,6 +151,10 @@ export class SearchService {
       externalId: entity.externalId,
       externalTimestamp: entity.externalTimestamp,
       searchableText: entity.searchableText,
+      // Vector hits have no lexical match to highlight around - see
+      // SearchReadManyInput note on snippet in searchPostgres/
+      // searchElasticsearch for where it's actually computed.
+      snippet: '',
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -486,6 +490,15 @@ export class SearchService {
       );
       queryBuilder.addOrderBy('content.external_timestamp', 'DESC');
 
+      // Single best fragment around the match, exported as `snippet`
+      // below - mirrors Elasticsearch's `highlight` clause for the same
+      // purpose. MinWords/MaxWords keeps it sentence-ish rather than a
+      // handful of bare words either side of the match.
+      queryBuilder.addSelect(
+        "ts_headline('english', content.searchable_text, plainto_tsquery('english', :query), 'MaxFragments=1, MinWords=15, MaxWords=35')",
+        'snippet',
+      );
+
       // Pagination
       if (values.skip !== undefined) {
         queryBuilder.skip(values.skip);
@@ -510,21 +523,24 @@ export class SearchService {
           })()
         : undefined;
 
-      const entities = await queryBuilder.getMany();
-      const results: UserIntegrationContent[] = entities.map((entity) => ({
-        id: entity.id,
-        userId: entity.userId,
-        userIntegrationId: entity.userIntegrationId,
-        integrationDomain: entity.integrationDomain,
-        integrationVersion: entity.integrationVersion,
-        content: entity.content,
-        contentSize: entity.contentSize,
-        externalId: entity.externalId,
-        externalTimestamp: entity.externalTimestamp,
-        searchableText: entity.searchableText,
-        createdAt: entity.createdAt,
-        updatedAt: entity.updatedAt,
-      }));
+      const { entities, raw } = await queryBuilder.getRawAndEntities();
+      const results: UserIntegrationContent[] = entities.map(
+        (entity, index) => ({
+          id: entity.id,
+          userId: entity.userId,
+          userIntegrationId: entity.userIntegrationId,
+          integrationDomain: entity.integrationDomain,
+          integrationVersion: entity.integrationVersion,
+          content: entity.content,
+          contentSize: entity.contentSize,
+          externalId: entity.externalId,
+          externalTimestamp: entity.externalTimestamp,
+          searchableText: entity.searchableText,
+          snippet: raw[index]?.snippet ?? '',
+          createdAt: entity.createdAt,
+          updatedAt: entity.updatedAt,
+        }),
+      );
 
       this.logger.logWithContext(
         searchLogs.postgresSearchComplete.replace({ count: total }),
@@ -627,12 +643,7 @@ export class SearchService {
                   // match on some *other* page's nav mention rather than
                   // the actual target page - see search-tuning loop
                   // iteration 1, lab/alan/search-tuning/eval-history.jsonl).
-                  fields: [
-                    'content.title^5',
-                    'content.summary^2',
-                    'searchableText',
-                    'content.body',
-                  ],
+                  fields: ['content.title^5', 'searchableText', 'content.body'],
                 },
               },
             ],
@@ -644,6 +655,19 @@ export class SearchService {
           { _score: { order: 'desc' } },
           { externalTimestamp: { order: 'desc' } },
         ],
+        // Single best fragment around the match, from whichever field
+        // actually matched - exported as `snippet` below. no_match_size: 0
+        // means no fragment at all (not a fallback slice of the field)
+        // when this field didn't contribute to the match.
+        highlight: {
+          number_of_fragments: 1,
+          fragment_size: 200,
+          no_match_size: 0,
+          fields: {
+            searchableText: {},
+            'content.body': {},
+          },
+        },
       };
 
       const response = await this.elasticsearchClient.search(request);
@@ -656,6 +680,14 @@ export class SearchService {
       const results: UserIntegrationContent[] = response.hits.hits.map(
         (hit) => {
           const source = hit._source as Record<string, any>;
+          const highlight = hit.highlight as
+            | Record<string, string[]>
+            | undefined;
+          const snippet =
+            highlight?.searchableText?.[0] ??
+            highlight?.['content.body']?.[0] ??
+            '';
+
           return {
             id: hit._id as string,
             userId: source.userId,
@@ -669,6 +701,7 @@ export class SearchService {
               ? new Date(source.externalTimestamp)
               : null,
             searchableText: source.searchableText,
+            snippet,
             createdAt: new Date(source.createdAt),
             updatedAt: new Date(source.updatedAt),
           };

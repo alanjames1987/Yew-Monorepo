@@ -48,7 +48,6 @@ export class UserIntegrationContentResult {
     type: Object,
     example: {
       title: 'Test Email',
-      summary: 'Email content preview...',
       body: 'Full email content...',
       source: 'https://mail.google.com/mail/u/0/#inbox/18a4b5c6d7e8f9',
       metadata: {
@@ -59,7 +58,7 @@ export class UserIntegrationContentResult {
       },
     },
     description:
-      'Consistent content shape - title/summary/body/source are populated by ' +
+      'Consistent content shape - title/body/source are populated by ' +
       'every integration; metadata holds anything integration-specific ' +
       '(see plans/user-integration-content-polymorphic.md)',
   })
@@ -96,6 +95,17 @@ export class UserIntegrationContentResult {
     nullable: true,
   })
   public searchableText: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: '...meeting notes from today discussing the project roadmap...',
+    description:
+      'Search-relevance excerpt around the matched query terms. Only ' +
+      'populated on search results (empty string when not applicable, e.g. ' +
+      'a vector-only hit with no lexical match to highlight); absent on a plain content read.',
+    required: false,
+  })
+  public snippet?: string;
 
   @ApiProperty({
     type: Date,

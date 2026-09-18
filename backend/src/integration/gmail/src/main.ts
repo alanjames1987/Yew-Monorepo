@@ -899,7 +899,6 @@ export class GmailIntegration extends BaseIntegration {
       }
       const errorContent: BaseContent = {
         title: 'Error',
-        summary: 'Failed to download email',
         body: 'Failed to download email',
         source: `https://mail.google.com/mail/u/0/#inbox/${emailId}`,
         metadata: {
@@ -1099,7 +1098,6 @@ export class GmailIntegration extends BaseIntegration {
 
     return {
       title: raw.subject || '(No Subject)',
-      summary: plainBody.slice(0, 200),
       body: plainBody,
       source: `https://mail.google.com/mail/u/0/#inbox/${raw.id}`,
       metadata: {
@@ -1115,7 +1113,7 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   /**
-   * Searchable text = title/summary/body (base default) plus from/to/cc, so
+   * Searchable text = title/body (base default) plus from/to/cc, so
    * emails stay searchable by sender/recipient even though those live in
    * metadata, not body.
    */

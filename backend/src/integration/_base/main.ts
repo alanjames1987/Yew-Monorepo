@@ -1,6 +1,6 @@
 /**
  * The consistent shape every integration must produce for its `content`, regardless
- * of source (email, crawled page, file, etc.). `title`/`summary`/`body`/`source` are
+ * of source (email, crawled page, file, etc.). `title`/`body`/`source` are
  * all required - every integration must populate them (synthesizing a value where
  * there's no natural fit, e.g. a constructed deep link for `source`). Anything that
  * doesn't fit this shape - and isn't consistent across integrations - goes in
@@ -8,7 +8,6 @@
  */
 export interface BaseContent {
   title: string; // the one field every render path can trust
-  summary: string; // short plain-text preview (a few hundred chars)
   body: string; // main textual content, plain text where feasible
   source: string; // reference back to where this came from (URL, path, deep link, etc.)
   metadata: Record<string, any>; // everything integration-specific goes here instead
@@ -70,7 +69,6 @@ export class BaseTaskOutput {
     this.id = config?.id;
     this.content = config?.content || {
       title: '',
-      summary: '',
       body: '',
       source: '',
       metadata: {},
@@ -158,24 +156,21 @@ export abstract class BaseIntegration {
    * Transform whatever raw data the integration fetched (a parsed email, a crawled
    * page, a file listing entry, etc.) into the consistent BaseContent shape.
    * This is the one place per integration where domain-specific fields get mapped
-   * into title/summary/body/source, with everything else going into metadata.
+   * into title/body/source, with everything else going into metadata.
    * @param raw - Integration-specific raw input (shape varies per integration)
    */
   abstract toContent(raw: any): BaseContent;
 
   /**
    * Derive searchable text from a BaseContent object for full-text search.
-   * Default implementation concatenates title/summary/body - integrations only need
+   * Default implementation concatenates title/body - integrations only need
    * to override this if they want additional searchable terms not present in body
    * (e.g. a sender's email address that lives in `metadata`, not `body`).
    * @param content - The consistent content structure
    * @returns Searchable text string (trimmed)
    */
   toSearchableText(content: BaseContent): string {
-    return [content.title, content.summary, content.body]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
+    return [content.title, content.body].filter(Boolean).join(' ').trim();
   }
 
   /** Optional: clean-up logic or disconnect */
