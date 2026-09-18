@@ -74,3 +74,6 @@ homelab
 
 terraform.tfstate.*
 terraform.tfvars.*
+
+# MCP client config - project scope can hold auth headers/cookies
+.mcp.json

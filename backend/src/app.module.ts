@@ -41,6 +41,10 @@ import { TestingModule } from './v1/testing/testing.module';
 
 import { PollingModule } from './integration/_polling/polling.module';
 
+// experimental MCP server
+
+import { McpModule } from './mcp/mcp.module';
+
 import {
   POSTGRES_URL,
   POSTGRES_PORT,
@@ -48,6 +52,7 @@ import {
   POSTGRES_PASSWORD,
   POSTGRES_DB,
   NODE_ENV,
+  MCP_SERVER_ENABLED,
 } from './common/config/secrets';
 
 // app controllers
@@ -108,6 +113,8 @@ import {
     TestingModule,
 
     PollingModule,
+
+    ...(MCP_SERVER_ENABLED ? [McpModule] : []),
   ],
   controllers: [
     HealthCheckController,

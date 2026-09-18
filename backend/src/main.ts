@@ -95,6 +95,7 @@ import {
   HTTP_PORT,
   CORS_ORIGINS,
   AUTO_MIGRATION,
+  MCP_SERVER_ENABLED,
 } from './common/config/secrets';
 
 // migrations
@@ -106,6 +107,10 @@ import { runPendingEsMigrations } from './es-migrations/run-es-migrations';
 // modules
 
 import { AppModule } from './app.module';
+
+// experimental MCP server
+
+import { mcpStrategy } from './mcp/mcp.strategy';
 
 /**
  * Runs pending TypeORM migrations before the app starts accepting
@@ -174,6 +179,14 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // logger: false,
   });
+
+  // Express 5 (pulled in by @nestjs/platform-express v11) changed its
+  // default query parser from 'extended' (qs, supports bracket-array
+  // syntax like ?ids[]=1&ids[]=2) to 'simple' (node's querystring, which
+  // doesn't) - array-valued query filters (inUserIntegrationIds,
+  // inDomains, etc.) depend on qs's bracket parsing, so opt back into it
+  // explicitly rather than silently losing that behavior on the v11 bump.
+  app.set('query parser', 'extended');
 
   // default origins depending on environment
   const defaultOrigins =
@@ -299,6 +312,11 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
 
   SwaggerModule.setup('docs', app, document);
+
+  if (MCP_SERVER_ENABLED) {
+    mcpStrategy.setHttpAdapter(app.getHttpAdapter());
+    app.connectMicroservice({ strategy: mcpStrategy });
+  }
 
   await app.startAllMicroservices();
 
