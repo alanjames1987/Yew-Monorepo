@@ -1,7 +1,7 @@
 import { Client } from '@elastic/elasticsearch';
 
 import { EsMigrationInterface } from './es-migration.interface';
-import { ELASTICSEARCH_INDEX } from '../common/config/secrets';
+import { ELASTICSEARCH_INDEX } from '../../common/config/secrets';
 
 // The index this codebase has always written to has no explicit mapping
 // - it was dynamically created from whatever the first-ever document

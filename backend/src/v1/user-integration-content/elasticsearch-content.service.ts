@@ -11,7 +11,7 @@ import { elasticsearchContentLogs } from './elasticsearch-content.log';
 // Shared with SearchService's searchElasticsearch strategy - one alias
 // for V1, pointing at an explicitly-mapped physical index (english
 // analyzer, keyword-only id fields, unindexed metadata - see
-// es-migrations/1787888914493-create-user-integration-content-v2-mapping.ts
+// migrations/es/1787888914493-create-user-integration-content-v2-mapping.ts
 // and plans/elasticsearch-part-1.md). Overridable via ELASTICSEARCH_INDEX
 // so deployments sharing one Elasticsearch cluster across environments
 // don't collide in the same index; the "_alias" suffix must match the

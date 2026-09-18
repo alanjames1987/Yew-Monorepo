@@ -63,7 +63,7 @@ export default new DataSource({
   ],
 
   // Migration files location
-  migrations: [join(__dirname, '../migrations/*{.ts,.js}')],
+  migrations: [join(__dirname, '../migrations/pg/*{.ts,.js}')],
 
   // Table name for tracking migration history
   migrationsTableName: 'migrations',

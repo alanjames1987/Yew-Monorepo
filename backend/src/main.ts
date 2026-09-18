@@ -102,7 +102,7 @@ import {
 
 import AppDataSource from './config/typeorm.config';
 import { esMigrationClient } from './config/es-migration.config';
-import { runPendingEsMigrations } from './es-migrations/run-es-migrations';
+import { runPendingEsMigrations } from './migrations/es/run-es-migrations';
 
 // modules
 
@@ -114,7 +114,7 @@ import { mcpStrategy } from './mcp/mcp.strategy';
 
 /**
  * Runs pending TypeORM migrations before the app starts accepting
- * traffic, using the same DataSource config the `migration:run` CLI
+ * traffic, using the same DataSource config the `migration-pg:run` CLI
  * script already uses (backend/src/config/typeorm.config.ts) - not a
  * separate migration mechanism, just invoked in-process instead of via
  * the CLI. Gated by AUTO_MIGRATION (see secrets.ts) - defaults on for
@@ -153,7 +153,7 @@ async function runPendingMigrations() {
  * no technical dependency between the two stores, but Postgres is the
  * source of truth and Elasticsearch is derived from it, so establishing
  * the source first is the more sensible default ordering. See
- * src/es-migrations/es-migration.interface.ts for why ES migrations
+ * src/migrations/es/es-migration.interface.ts for why ES migrations
  * can't mirror Postgres's up/down semantics exactly.
  */
 async function runPendingEsMigrationsIfEnabled() {
