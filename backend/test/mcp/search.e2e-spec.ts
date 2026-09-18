@@ -81,6 +81,13 @@ describeMcp('MCP search tool (e2e)', () => {
     const { client, transport } = await connectClient({ Cookie: cookie });
 
     try {
+      const tools = await client.listTools();
+      const searchTool = tools.tools.find((tool) => tool.name === 'search');
+
+      expect(searchTool?.inputSchema.properties?.q?.description).toEqual(
+        expect.stringContaining('search query'),
+      );
+
       const result = await client.callTool({
         name: 'search',
         arguments: { q: 'Hello' },
