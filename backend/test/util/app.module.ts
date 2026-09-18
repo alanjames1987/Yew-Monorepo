@@ -25,6 +25,8 @@ import {
   LoggerService,
 } from '@nestjs/common';
 
+import { NestExpressApplication } from '@nestjs/platform-express';
+
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 
@@ -35,6 +37,8 @@ import { BaseRequest } from '../../src/common/dto/requests';
 import { ResponseInterceptor } from '../../src/common/dto/responses';
 
 import { AppModule } from '../../src/app.module';
+import { MCP_SERVER_ENABLED } from '../../src/common/config/secrets';
+import { mcpStrategy } from '../../src/mcp/mcp.strategy';
 
 // entities
 
@@ -76,7 +80,12 @@ export class App {
       })
       .compile();
 
-    const app = moduleFixture.createNestApplication();
+    const app = moduleFixture.createNestApplication<NestExpressApplication>();
+
+    // Mirrors main.ts - see the comment there. Needed here too since the
+    // test harness builds its own Express instance via
+    // createNestApplication(), separate from main.ts's bootstrap.
+    app.set('query parser', 'extended');
 
     // tests don't need to persist data between tests
     // so we can use the in memory store
@@ -132,7 +141,21 @@ export class App {
     //   }),
     // );
 
+    // Mirrors main.ts's bootstrap: the MCP transport's request handlers
+    // aren't wired up until the microservice strategy is connected and
+    // started, regardless of whether app.listen() is ever called. Gated
+    // the same way as production - a no-op for every existing test since
+    // MCP_SERVER_ENABLED defaults to false.
+    if (MCP_SERVER_ENABLED) {
+      mcpStrategy.setHttpAdapter(app.getHttpAdapter());
+      app.connectMicroservice({ strategy: mcpStrategy });
+    }
+
     await app.init();
+
+    if (MCP_SERVER_ENABLED) {
+      await app.startAllMicroservices();
+    }
 
     // Load TypeORM repositories for use in tests
     REPOSITORIES.user = app.get<Repository<UserEntity>>(
