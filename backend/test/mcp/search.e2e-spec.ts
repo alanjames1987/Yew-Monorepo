@@ -45,7 +45,7 @@ describeMcp('MCP search tool (e2e)', () => {
     return { client, transport };
   }
 
-  it('returns matching results in the same shape as the REST search response', async () => {
+  it('returns a minimal item shape via structuredContent', async () => {
     const { user, cookie } = await createUserAndSessionCookie({
       options,
       user: userMock.user,
@@ -71,10 +71,15 @@ describeMcp('MCP search tool (e2e)', () => {
         userId: user.id,
         userIntegrationId: userIntegration.id,
         integrationDomain: 'hello-world',
-        content: { message: 'Hello world' },
+        content: {
+          title: 'Hello World greeting',
+          body: searchableText,
+          source: 'hello-world://hello-1',
+          metadata: {},
+        },
         searchableText,
         externalId: 'hello-1',
-        externalTimestamp: new Date(),
+        externalTimestamp: new Date('2026-08-12T09:41:00.000Z'),
       }),
     );
 
@@ -93,19 +98,29 @@ describeMcp('MCP search tool (e2e)', () => {
         arguments: { q: 'Hello' },
       });
 
-      const payload = JSON.parse((result.content as any)[0].text);
+      expect((result.content as any)[0].text).toBe(
+        'Returned 1 of 1 result(s).',
+      );
 
-      expect(payload.operation).toBe('search.readMany');
-      expect(payload.requestId).toBeDefined();
-      expect(payload.timestamp).toBeDefined();
-      expect(typeof payload.duration).toBe('number');
-      expect(payload.query.q).toBe('Hello');
-      expect(payload.pagination.total).toBe(1);
-      expect(payload.results[0].searchableText).toBe(searchableText);
-      // See test/v1/search/read-many.e2e-spec.ts for why this checks the
-      // <b>...</b> markup rather than snippet length.
-      expect(payload.results[0].snippet).toContain('<b>Hello</b>');
-      expect(payload.results[0].content.summary).toBeUndefined();
+      const structured = result.structuredContent as any;
+
+      expect(structured.total).toBe(1);
+      expect(structured.skip).toBe(0);
+      expect(structured.limit).toBe(10);
+      expect(structured.items).toHaveLength(1);
+
+      const item = structured.items[0];
+      expect(item.title).toBe('Hello World greeting');
+      expect(item.source).toBe('hello-world://hello-1');
+      expect(item.integrationDomain).toBe('hello-world');
+      expect(item.userIntegrationId).toBe(userIntegration.id);
+      expect(item.externalTimestamp).toBe('2026-08-12T09:41:00.000Z');
+      // ts_headline() wraps the matched term in <b>...</b> by default -
+      // see test/v1/search/read-many.e2e-spec.ts for the same check
+      // against the REST path.
+      expect(item.snippet).toContain('<b>Hello</b>');
+      expect(item.content).toBeUndefined();
+      expect(item.searchableText).toBeUndefined();
     } finally {
       await transport.close();
     }
