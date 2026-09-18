@@ -31,6 +31,9 @@ export interface UserIntegrationContent {
   externalId: string | null;
   externalTimestamp: Date | null;
   searchableText: string | null;
+  // Search-relevance excerpt around the matched query terms - only set by
+  // SearchService, never by a plain content read. See search.service.ts.
+  snippet?: string;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -304,7 +304,6 @@ export class HelloWorldIntegration extends BaseIntegration {
 
     return {
       title,
-      summary: raw.message || '',
       body: raw.message || '',
       source: '',
       metadata: { type: raw.type },

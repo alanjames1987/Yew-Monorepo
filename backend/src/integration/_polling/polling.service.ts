@@ -88,13 +88,13 @@
  *        lastSyncAt: now, nextSyncAt, syncStatus: UserIntegrationSyncStatus.ACTIVE })
  *
  * 3. ensureValidContent(content: any, externalId: string): { content: Record<string, any>; issues: string[] } (private)
- *    Guarantees every BaseContent field (title/summary/body/source/metadata)
+ *    Guarantees every BaseContent field (title/body/source/metadata)
  *    is present and correctly typed before the row is saved, backfilling a
  *    synthesized value and recording the field name in `issues` for any that
  *    are missing/wrong-typed, rather than dropping the item or failing the
  *    batch (same "one bad item doesn't block others" principle as the rest
  *    of this file). Fallback chain: title <- externalId or 'Untitled'; body
- *    <- summary or title; summary <- body or title; source <- '' (empty
+ *    <- title; source <- '' (empty
  *    string is a valid deliberate value, e.g. hello-world - only backfilled
  *    if missing/wrong type entirely); metadata <- {}.
  *
@@ -332,7 +332,7 @@ export class PollingService {
 
   /**
    * Validate that an integration's output.content conforms to the BaseContent
-   * contract (title/summary/body/source all strings, metadata an object) before
+   * contract (title/body/source all strings, metadata an object) before
    * it's persisted. Rather than dropping the item or failing the whole batch
    * (matches the existing idempotency principle - "one failed item shouldn't
    * block others"), missing/invalid fields are backfilled with a synthesized
@@ -355,13 +355,8 @@ export class PollingService {
     }
 
     if (!isNonEmptyString(safe.body)) {
-      safe.body = isNonEmptyString(safe.summary) ? safe.summary : safe.title;
+      safe.body = safe.title;
       issues.push('body');
-    }
-
-    if (!isNonEmptyString(safe.summary)) {
-      safe.summary = isNonEmptyString(safe.body) ? safe.body : safe.title;
-      issues.push('summary');
     }
 
     if (typeof safe.source !== 'string') {

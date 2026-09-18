@@ -423,7 +423,6 @@ export class FtpIntegration extends BaseIntegration {
 
     return {
       title: raw.filename,
-      summary: body.slice(0, 200),
       body,
       source: raw.path,
       metadata: {
@@ -438,7 +437,7 @@ export class FtpIntegration extends BaseIntegration {
   }
 
   /**
-   * Searchable text = title/summary/body (base default) plus source (the file's
+   * Searchable text = title/body (base default) plus source (the file's
    * path), so files stay discoverable by location as they were before.
    *
    * CRITICAL: This method generates the searchableText field, which is REQUIRED by the polling contract.
