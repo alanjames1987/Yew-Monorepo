@@ -13,7 +13,11 @@ declare module '@modelcontextprotocol/sdk/client' {
     callTool(params: {
       name: string;
       arguments?: Record<string, unknown>;
-    }): Promise<{ content: unknown; structuredContent?: unknown }>;
+    }): Promise<{
+      content: unknown;
+      structuredContent?: unknown;
+      isError?: boolean;
+    }>;
     listTools(): Promise<{
       tools: Array<{
         name: string;
