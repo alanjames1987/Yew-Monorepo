@@ -126,6 +126,63 @@ describeMcp('MCP search tool (e2e)', () => {
     }
   });
 
+  it('pages through results with explicit skip/limit', async () => {
+    // A different mock user than the first test - there's no afterEach
+    // clearDatabase() between it() blocks in this file, and both tests
+    // create a user via email, which is unique.
+    const { user, cookie } = await createUserAndSessionCookie({
+      options,
+      user: userMock.user2,
+    });
+
+    const userIntegration = await options.REPOSITORIES.userIntegration.save(
+      options.REPOSITORIES.userIntegration.create({
+        userId: user.id,
+        integrationId: 'hello-world',
+        integrationDomain: 'hello-world',
+        lastSyncAt: new Date(),
+        nextSyncAt: new Date(),
+      }),
+    );
+
+    for (let i = 0; i < 3; i++) {
+      await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: {
+            title: `Pagination item ${i}`,
+            body: `Pagination test document number ${i}`,
+            source: `hello-world://pagination-${i}`,
+            metadata: {},
+          },
+          searchableText: `Pagination test document number ${i}`,
+          externalId: `pagination-${i}`,
+          externalTimestamp: new Date(),
+        }),
+      );
+    }
+
+    const { client, transport } = await connectClient({ Cookie: cookie });
+
+    try {
+      const result = await client.callTool({
+        name: 'search',
+        arguments: { q: 'Pagination', skip: 1, limit: 1 },
+      });
+
+      const structured = result.structuredContent as any;
+
+      expect(structured.total).toBe(3);
+      expect(structured.skip).toBe(1);
+      expect(structured.limit).toBe(1);
+      expect(structured.items).toHaveLength(1);
+    } finally {
+      await transport.close();
+    }
+  });
+
   it('rejects a search call with no session cookie', async () => {
     await expect(connectClient()).rejects.toBeDefined();
   });

@@ -47,21 +47,40 @@ export class SearchTool {
           'The search query string to match against the content of the ' +
             "user's indexed documents across all connected integrations.",
         ),
+      // Mirrors BaseReadManyQueryDTO's bounds (common/dto/requests.ts) -
+      // same pagination the REST API uses. .default() rather than
+      // .optional() so an omitted value comes out of parsing as a
+      // concrete number, not undefined - passing an explicit `skip:
+      // undefined` into SearchReadManyQueryDTO's constructor would
+      // overwrite its own class-field default via Object.assign.
+      skip: z
+        .number()
+        .int()
+        .min(0)
+        .default(0)
+        .describe('Number of results to skip, for paging through results.'),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(100)
+        .default(10)
+        .describe('Maximum number of results to return (1-100).'),
     }),
     outputSchema: searchOutputSchema,
   })
   async search(
-    @Payload() { q }: { q: string },
+    @Payload() { q, skip, limit }: { q: string; skip: number; limit: number },
     @McpRawRequest() req: BaseRequest,
   ) {
     const userId = req.user.id;
 
     await this.searchQueryService.createOne({
       userId,
-      query: { q, source: 'mcp' },
+      query: { q, skip, limit, source: 'mcp' },
     });
 
-    const query = new SearchReadManyQueryDTO({ q });
+    const query = new SearchReadManyQueryDTO({ q, skip, limit });
 
     const { total, results } = await this.searchService.search(userId, query);
 
