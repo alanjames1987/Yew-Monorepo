@@ -13,7 +13,11 @@ import { SearchReadManyQueryDTO } from '../../v1/search/dto/request.dto';
 const searchOutputSchema = z.object({
   items: z.array(
     z.object({
-      id: z.string(),
+      // Named for the resource it refers to, not just "id" - the agent
+      // has no type system telling it what an id belongs to, only field
+      // names and descriptions, so this signals the upcoming
+      // userIntegrationContent.readOne tool's key explicitly.
+      userIntegrationContentId: z.string(),
       title: z.string(),
       snippet: z.string(),
       source: z.string(),
@@ -85,7 +89,7 @@ export class SearchTool {
     const { total, results } = await this.searchService.search(userId, query);
 
     const items = results.map((result) => ({
-      id: result.id,
+      userIntegrationContentId: result.id,
       title: result.content?.title ?? '',
       snippet: result.snippet ?? '',
       source: result.content?.source ?? '',

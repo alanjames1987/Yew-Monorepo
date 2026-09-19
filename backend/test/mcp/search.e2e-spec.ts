@@ -66,7 +66,7 @@ describeMcp('MCP search tool (e2e)', () => {
       'as a placeholder title before the real project name was chosen ' +
       'during the planning meeting on Friday.';
 
-    await options.REPOSITORIES.userIntegrationContent.save(
+    const content = await options.REPOSITORIES.userIntegrationContent.save(
       options.REPOSITORIES.userIntegrationContent.create({
         userId: user.id,
         userIntegrationId: userIntegration.id,
@@ -110,6 +110,8 @@ describeMcp('MCP search tool (e2e)', () => {
       expect(structured.items).toHaveLength(1);
 
       const item = structured.items[0];
+      expect(item.userIntegrationContentId).toBe(content.id);
+      expect(item.id).toBeUndefined();
       expect(item.title).toBe('Hello World greeting');
       expect(item.source).toBe('hello-world://hello-1');
       expect(item.integrationDomain).toBe('hello-world');
