@@ -8,7 +8,6 @@ import { UserIntegrationContentModule } from '../v1/user-integration-content/use
 import { UserIntegrationModule } from '../v1/user-integration/user-integration.module';
 
 import { McpHttpController } from './mcp-http.controller';
-import { HealthTool } from './tools/health.tool';
 import { SearchTool } from './tools/search.tool';
 import { UserIntegrationContentReadOneTool } from './tools/user-integration-content-read-one.tool';
 import { UserIntegrationReadOneTool } from './tools/user-integration-read-one.tool';
@@ -24,7 +23,6 @@ import { mcpStrategy } from './mcp.strategy';
   ],
   controllers: [
     McpHttpController,
-    HealthTool,
     SearchTool,
     UserIntegrationContentReadOneTool,
     UserIntegrationReadOneTool,
