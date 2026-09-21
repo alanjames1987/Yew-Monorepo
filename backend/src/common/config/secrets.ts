@@ -96,14 +96,6 @@ let LOKI_URL: string = '';
 let TEMPO_URL: string = '';
 
 // ============================================================================
-// MCP Configuration
-// ============================================================================
-
-// Experimental, read-only MCP server (backend/src/mcp) - off by default
-// everywhere until it's past the throwaway-experiment stage.
-let MCP_SERVER_ENABLED: boolean = false;
-
-// ============================================================================
 // Legacy
 // ============================================================================
 
@@ -164,8 +156,6 @@ try {
   LOKI_URL = secrets.LOKI_URL;
 
   TEMPO_URL = secrets.TEMPO_URL;
-
-  MCP_SERVER_ENABLED = secrets.MCP_SERVER_ENABLED?.toLowerCase() === 'true';
 } catch (e) {
   NODE_ENV = process.env.NODE_ENV;
   SERVICE_NAME = process.env.SERVICE_NAME;
@@ -220,8 +210,6 @@ try {
   LOKI_URL = process.env.LOKI_URL;
 
   TEMPO_URL = process.env.TEMPO_URL;
-
-  MCP_SERVER_ENABLED = process.env.MCP_SERVER_ENABLED?.toLowerCase() === 'true';
 }
 
 // Construct Redis connection URL
@@ -270,5 +258,4 @@ export {
   METRICS_ENABLED,
   LOKI_URL,
   TEMPO_URL,
-  MCP_SERVER_ENABLED,
 };

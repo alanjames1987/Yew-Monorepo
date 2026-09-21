@@ -95,7 +95,6 @@ import {
   HTTP_PORT,
   CORS_ORIGINS,
   AUTO_MIGRATION,
-  MCP_SERVER_ENABLED,
 } from './common/config/secrets';
 
 // migrations
@@ -108,7 +107,7 @@ import { runPendingEsMigrations } from './migrations/es/run-es-migrations';
 
 import { AppModule } from './app.module';
 
-// experimental MCP server
+// MCP server
 
 import { mcpStrategy } from './mcp/mcp.strategy';
 
@@ -313,10 +312,8 @@ async function bootstrap() {
 
   SwaggerModule.setup('docs', app, document);
 
-  if (MCP_SERVER_ENABLED) {
-    mcpStrategy.setHttpAdapter(app.getHttpAdapter());
-    app.connectMicroservice({ strategy: mcpStrategy });
-  }
+  mcpStrategy.setHttpAdapter(app.getHttpAdapter());
+  app.connectMicroservice({ strategy: mcpStrategy });
 
   await app.startAllMicroservices();
 

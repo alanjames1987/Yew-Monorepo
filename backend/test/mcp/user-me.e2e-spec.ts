@@ -8,12 +8,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 
 import { App } from '../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../util/user.mock';
-import { MCP_SERVER_ENABLED } from '../../src/common/config/secrets';
 
-// See test/mcp/health.e2e-spec.ts for why this is gated the same way.
-const describeMcp = MCP_SERVER_ENABLED ? describe : describe.skip;
-
-describeMcp('MCP user.me tool (e2e)', () => {
+describe('MCP user.me tool (e2e)', () => {
   let options: any;
   let app: INestApplication;
   let baseUrl: string;

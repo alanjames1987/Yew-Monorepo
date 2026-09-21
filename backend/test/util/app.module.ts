@@ -37,7 +37,6 @@ import { BaseRequest } from '../../src/common/dto/requests';
 import { ResponseInterceptor } from '../../src/common/dto/responses';
 
 import { AppModule } from '../../src/app.module';
-import { MCP_SERVER_ENABLED } from '../../src/common/config/secrets';
 import { mcpStrategy } from '../../src/mcp/mcp.strategy';
 
 // entities
@@ -143,19 +142,13 @@ export class App {
 
     // Mirrors main.ts's bootstrap: the MCP transport's request handlers
     // aren't wired up until the microservice strategy is connected and
-    // started, regardless of whether app.listen() is ever called. Gated
-    // the same way as production - a no-op for every existing test since
-    // MCP_SERVER_ENABLED defaults to false.
-    if (MCP_SERVER_ENABLED) {
-      mcpStrategy.setHttpAdapter(app.getHttpAdapter());
-      app.connectMicroservice({ strategy: mcpStrategy });
-    }
+    // started, regardless of whether app.listen() is ever called.
+    mcpStrategy.setHttpAdapter(app.getHttpAdapter());
+    app.connectMicroservice({ strategy: mcpStrategy });
 
     await app.init();
 
-    if (MCP_SERVER_ENABLED) {
-      await app.startAllMicroservices();
-    }
+    await app.startAllMicroservices();
 
     // Load TypeORM repositories for use in tests
     REPOSITORIES.user = app.get<Repository<UserEntity>>(

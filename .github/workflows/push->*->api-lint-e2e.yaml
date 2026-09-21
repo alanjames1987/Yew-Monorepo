@@ -114,8 +114,6 @@ jobs:
           # across e2e specs, or splitting the run across workers, rather
           # than raising this further as the dependency graph grows.
           NODE_OPTIONS: '--max-old-space-size=4096'
-          # Experimental MCP server - only needed here, not the unit test job
-          MCP_SERVER_ENABLED: 'true'
           # PostgreSQL connection settings
           POSTGRES_URL: localhost
           POSTGRES_PORT: 5432
