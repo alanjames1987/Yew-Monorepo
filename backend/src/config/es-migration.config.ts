@@ -44,8 +44,8 @@ export const esMigrationClient = new Client({
 });
 
 // Directory holding one file per migration, timestamp-prefixed - mirrors
-// typeorm.config.ts's `migrations: [join(__dirname, '../migrations/*{.ts,.js}')]`.
-export const ES_MIGRATIONS_DIR = join(__dirname, '../es-migrations');
+// typeorm.config.ts's `migrations: [join(__dirname, '../migrations/pg/*{.ts,.js}')]`.
+export const ES_MIGRATIONS_DIR = join(__dirname, '../migrations/es');
 
 // The ledger index - ES's counterpart to TypeORM's `migrationsTableName`
 // ('migrations'). Applied-migration state lives inside the system being

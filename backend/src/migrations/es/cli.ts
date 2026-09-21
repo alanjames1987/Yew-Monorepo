@@ -1,5 +1,5 @@
 // CLI entry point, invoked via `ts-node -r tsconfig-paths/register` (see
-// package.json's es-migration:* scripts) - same invocation mechanism the
+// package.json's migration-es:* scripts) - same invocation mechanism the
 // existing `cli`/`cli:prod` scripts already use, kept deliberately
 // separate from that nest-commander-based CLI (src/cli/cli.ts) since
 // migrations need to run standalone, before the app's module graph
@@ -14,7 +14,7 @@ import { join } from 'path';
 import {
   esMigrationClient,
   ES_MIGRATIONS_DIR,
-} from '../config/es-migration.config';
+} from '../../config/es-migration.config';
 import {
   runPendingEsMigrations,
   revertLastEsMigration,
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
 
     case 'create': {
       if (!arg) {
-        throw new Error('Usage: es-migration:create <name>');
+        throw new Error('Usage: migration-es:create <name>');
       }
 
       const timestamp = Date.now();
@@ -91,7 +91,7 @@ async function main(): Promise<void> {
 
     default:
       throw new Error(
-        `Unknown command "${command}". Usage: es-migration:{run|revert|show|create <name>}`,
+        `Unknown command "${command}". Usage: migration-es:{run|revert|show|create <name>}`,
       );
   }
 }

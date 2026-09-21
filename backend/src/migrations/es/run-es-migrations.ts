@@ -6,7 +6,7 @@ import { EsMigrationInterface } from './es-migration.interface';
 import {
   ES_MIGRATIONS_DIR,
   ES_MIGRATIONS_INDEX,
-} from '../config/es-migration.config';
+} from '../../config/es-migration.config';
 
 // Timestamp-prefixed filenames sort lexicographically = chronologically,
 // same ordering guarantee TypeORM relies on for its own migration files.

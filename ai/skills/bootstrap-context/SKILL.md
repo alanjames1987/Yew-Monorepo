@@ -107,7 +107,7 @@ actually go get it:
     run them sequentially, never in parallel, even though they're
     logically independent services.
   - Postgres migrations and the hand-rolled Elasticsearch migration system
-    (`backend/src/es-migrations/`) must land *before* code depending on
+    (`backend/src/migrations/pg/` and `backend/src/migrations/es/`) must land *before* code depending on
     them deploys — verify migration-then-deploy ordering explicitly rather
     than assuming a deploy pipeline enforces it for you.
   - Verify each service's live version after deploying (e.g.
