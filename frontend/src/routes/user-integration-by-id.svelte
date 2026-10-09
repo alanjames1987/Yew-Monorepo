@@ -72,6 +72,7 @@
 
   const INTEGRATION_INFO: Record<string, { icon: string; name: string }> = {
     gmail: { icon: '📧', name: 'Gmail' },
+    'google-calendar': { icon: '📅', name: 'Google Calendar' },
     slack: { icon: '💬', name: 'Slack' },
     'google-drive': { icon: '📄', name: 'Google Drive' },
     'hello-world': { icon: '👋', name: 'Hello World' },

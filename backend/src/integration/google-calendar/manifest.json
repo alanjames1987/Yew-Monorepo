@@ -1,0 +1,47 @@
+{
+  "manifest": "1.0.0",
+  "domain": "google-calendar",
+  "name": "Google Calendar",
+  "version": "1.0.0",
+  "description": "Integration for Google Calendar API to index events from the primary calendar.",
+  "author": "Alan James",
+  "authType": "oauth",
+  "controlFlow": [
+    {
+      "type": "link",
+      "name": "oauth_link",
+      "label": "Authorize Google Calendar Access",
+      "url": "{{BACKEND_URL}}/v1/user-integration/oauth/google-calendar/authorize",
+      "buttonText": "Connect to Google Calendar",
+      "helpText": "Click the button above to authorize access to your Google Calendar",
+      "openInNewTab": true
+    }
+  ],
+  "credentials": {
+    "clientId": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client ID"
+    },
+    "clientSecret": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client Secret"
+    },
+    "refreshToken": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Refresh Token"
+    }
+  },
+  "config": {
+    "maxFutureDays": {
+      "type": "number",
+      "label": "Days ahead to index",
+      "required": false,
+      "default": 180,
+      "min": 1,
+      "description": "How many days into the future events are indexed, including occurrences of recurring events. Events starting further out are picked up as they come within range."
+    }
+  }
+}
