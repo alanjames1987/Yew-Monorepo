@@ -44,8 +44,9 @@
  *    integrationShutdownFailed) - emitted by polling.processor.ts's
  *    handleTask().
  *
- * 5. Service group (outputSavingStarting through syncCompleteMarked) -
- *    emitted by polling.service.ts's saveOutput()/updateLastSyncAt().
+ * 5. Service group (outputSavingStarting through syncStateUpdated) -
+ *    emitted by polling.service.ts's saveOutput()/updateLastSyncAt()/
+ *    updateSyncState().
  *
  * 6. Loader group (integrationNotFound) - emitted by polling.processor.ts
  *    when IntegrationLoaderService.getInstance() returns undefined.
@@ -115,6 +116,8 @@ export const pollingLogs = createLogs('pollingLogs', {
     'Marking sync complete for user-integration $INTEGRATION_ID',
   syncCompleteMarked:
     'Sync marked complete, next sync scheduled for $NEXT_SYNC_AT',
+  syncStateUpdated:
+    'Sync state updated for user-integration $INTEGRATION_ID with keys: $KEYS',
 
   // Loader
   integrationNotFound: 'Integration plugin not found for domain $DOMAIN',

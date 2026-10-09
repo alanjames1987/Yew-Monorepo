@@ -87,6 +87,18 @@
  *      - await userIntegrationService.updateOne({ id: userIntegrationId,
  *        lastSyncAt: now, nextSyncAt, syncStatus: UserIntegrationSyncStatus.ACTIVE })
  *
+ * 2a. updateSyncState(userIntegrationId: string, syncState: Record<string, any>): Promise<void>
+ *    Called by PollingProcessor when a task's result carries `syncState`
+ *    (e.g. Google Calendar's sync token), after that result's output has
+ *    been saved - so a crash between the two can only ever re-fetch data,
+ *    never skip it.
+ *      - current = (await userIntegrationService.readOne({ id })).syncState -
+ *        read fresh rather than trusting the job's snapshot, which was taken
+ *        when the chain's start task was enqueued.
+ *      - merged = { ...current, ...syncState } (shallow; a key set to null
+ *        stays null, which is how an integration clears it).
+ *      - await userIntegrationService.updateOne({ id, syncState: merged })
+ *
  * 3. ensureValidContent(content: any, externalId: string): { content: Record<string, any>; issues: string[] } (private)
  *    Guarantees every BaseContent field (title/body/source/metadata)
  *    is present and correctly typed before the row is saved, backfilling a
@@ -325,6 +337,40 @@ export class PollingService {
     this.logger.logWithContext(
       pollingLogs.syncCompleteMarked.replace({
         nextSyncAt: nextSyncAt.toISOString(),
+      }),
+      context,
+    );
+  }
+
+  /**
+   * Merge an integration's returned syncState keys into
+   * user_integration.sync_state. Reads the current value fresh - the job's
+   * own copy is a snapshot from when the chain's start task was enqueued.
+   */
+  async updateSyncState(
+    userIntegrationId: string,
+    syncState: Record<string, any>,
+  ): Promise<void> {
+    const context = {
+      module: 'PollingService',
+      method: 'updateSyncState',
+      ...this.contextService.getLoggingContext(),
+      userIntegrationId,
+    };
+
+    const userIntegration = await this.userIntegrationService.readOne({
+      id: userIntegrationId,
+    });
+
+    await this.userIntegrationService.updateOne({
+      id: userIntegrationId,
+      syncState: { ...(userIntegration.syncState || {}), ...syncState },
+    });
+
+    this.logger.logWithContext(
+      pollingLogs.syncStateUpdated.replace({
+        integrationId: userIntegrationId,
+        keys: Object.keys(syncState).join(', '),
       }),
       context,
     );
