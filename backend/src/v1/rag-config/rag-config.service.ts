@@ -1,0 +1,309 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import {
+  BaseReadManyInput,
+  applyBaseReadManyFilters,
+} from '../../common/service/input';
+
+import {
+  CustomLoggerService,
+  LogContext,
+} from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
+import { buildChatModel } from '../../common/llm/build-chat-model';
+
+import { RagConfigEntity } from './entities/rag-config.entity';
+
+import {
+  RagConfigNotFoundError,
+  RagConfigValidationFailedError,
+} from './rag-config.error';
+
+import { ragConfigLogs } from './rag-config.log';
+
+// Domain types
+
+export interface RagConfig {
+  id: string;
+  userId: string;
+  provider: string;
+  name: string | null;
+  credentials?: Record<string, any>;
+  config: Record<string, any>;
+  prompt: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface RagConfigCreateOneInput {
+  userId: string;
+  provider: string;
+  credentials?: Record<string, any>;
+  config: Record<string, any>;
+  name?: string;
+  prompt?: string;
+}
+
+export interface RagConfigUpdateOneInput {
+  userId: string;
+  id: string;
+  provider?: string;
+  credentials?: Record<string, any>;
+  config?: Record<string, any>;
+  name?: string | null;
+  prompt?: string | null;
+}
+
+export interface RagConfigReadManyInput extends BaseReadManyInput {
+  userId: string;
+}
+
+// Service
+//
+// Scoped to rag_config itself: create/validate, list, get, update,
+// delete. Picking which config answers a given request is decided later,
+// with the RAG backend.
+
+@Injectable()
+export class RagConfigService {
+  constructor(
+    @InjectRepository(RagConfigEntity)
+    private readonly ragConfigRepository: Repository<RagConfigEntity>,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
+  ) {}
+
+  private toRagConfig(
+    entity: RagConfigEntity,
+    options?: { includeCredentials?: boolean },
+  ): RagConfig {
+    const domainObject: RagConfig = {
+      id: entity.id,
+      userId: entity.userId,
+      provider: entity.provider,
+      name: entity.name,
+      config: entity.config,
+      prompt: entity.prompt,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
+    };
+
+    if (options?.includeCredentials) {
+      domainObject.credentials = entity.credentials;
+    }
+
+    return domainObject;
+  }
+
+  // Builds the LangChain adapter without calling it - catches an
+  // unsupported provider, a missing model or a missing API key on save,
+  // without spending tokens (see build-chat-model.ts).
+  private async validate(
+    provider: string,
+    credentials: Record<string, any>,
+    config: Record<string, any>,
+    context: LogContext,
+  ): Promise<void> {
+    try {
+      await buildChatModel(provider, credentials, config);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.errorWithContext(
+        ragConfigLogs.validationFailed.replace({ provider, error: reason }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw new RagConfigValidationFailedError(reason);
+    }
+  }
+
+  async createOne(values: RagConfigCreateOneInput): Promise<RagConfig> {
+    const context = {
+      module: 'RagConfigService',
+      method: 'createOne',
+      ...this.contextService.getLoggingContext(),
+      userId: values.userId,
+      provider: values.provider,
+    };
+
+    this.logger.logWithContext(
+      ragConfigLogs.createOneStarting.replace({
+        userId: values.userId,
+        provider: values.provider,
+      }),
+      context,
+    );
+
+    const credentials = values.credentials || {};
+    const config = values.config || {};
+
+    await this.validate(values.provider, credentials, config, context);
+
+    const entity = this.ragConfigRepository.create({
+      userId: values.userId,
+      provider: values.provider,
+      name: values.name || null,
+      credentials,
+      config,
+      prompt: values.prompt || null,
+    });
+
+    const saved = await this.ragConfigRepository.save(entity);
+
+    this.logger.logWithContext(
+      ragConfigLogs.createOneComplete.replace({
+        id: saved.id,
+        userId: values.userId,
+        provider: values.provider,
+      }),
+      context,
+    );
+
+    return this.toRagConfig(saved);
+  }
+
+  async readMany(
+    values: RagConfigReadManyInput,
+  ): Promise<{ total: number; results: RagConfig[] }> {
+    const context = {
+      module: 'RagConfigService',
+      method: 'readMany',
+      ...this.contextService.getLoggingContext(),
+      userId: values.userId,
+    };
+
+    this.logger.logWithContext(
+      ragConfigLogs.readManyStarting.replace({ userId: values.userId }),
+      context,
+    );
+
+    const qb = this.ragConfigRepository.createQueryBuilder('rag_config');
+    qb.where('rag_config.user_id = :userId', { userId: values.userId });
+    applyBaseReadManyFilters(qb, values);
+    qb.orderBy('rag_config.created_at', 'DESC');
+    qb.skip(values.skip ?? 0);
+    qb.take(values.limit ?? 10);
+
+    const [entities, total] = await qb.getManyAndCount();
+
+    this.logger.logWithContext(
+      ragConfigLogs.readManyComplete.replace({ total }),
+      context,
+    );
+
+    return {
+      total,
+      results: entities.map((entity) => this.toRagConfig(entity)),
+    };
+  }
+
+  async readOne(userId: string, id: string): Promise<RagConfig> {
+    const entity = await this.findOwned(userId, id);
+    return this.toRagConfig(entity);
+  }
+
+  async updateOne(values: RagConfigUpdateOneInput): Promise<RagConfig> {
+    const context = {
+      module: 'RagConfigService',
+      method: 'updateOne',
+      ...this.contextService.getLoggingContext(),
+      userId: values.userId,
+    };
+
+    const entity = await this.findOwned(values.userId, values.id);
+
+    // Only re-validate when something the adapter is built from changed
+    if (
+      values.provider !== undefined ||
+      values.credentials !== undefined ||
+      values.config !== undefined
+    ) {
+      const provider = values.provider ?? entity.provider;
+      const credentials = values.credentials ?? entity.credentials;
+      const config = values.config ?? entity.config;
+
+      await this.validate(provider, credentials, config, context);
+
+      entity.provider = provider;
+      entity.credentials = credentials;
+      entity.config = config;
+    }
+
+    if (values.name !== undefined) {
+      entity.name = values.name || null;
+    }
+
+    if (values.prompt !== undefined) {
+      entity.prompt = values.prompt || null;
+    }
+
+    const saved = await this.ragConfigRepository.save(entity);
+
+    this.logger.logWithContext(
+      ragConfigLogs.updateOneComplete.replace({
+        id: saved.id,
+        userId: values.userId,
+      }),
+      context,
+    );
+
+    return this.toRagConfig(saved);
+  }
+
+  async deleteOne(userId: string, id: string): Promise<void> {
+    const entity = await this.findOwned(userId, id);
+
+    await this.ragConfigRepository.remove(entity);
+
+    this.logger.logWithContext(
+      ragConfigLogs.deleteOneComplete.replace({ id, userId }),
+      {
+        module: 'RagConfigService',
+        method: 'deleteOne',
+        ...this.contextService.getLoggingContext(),
+        userId,
+      },
+    );
+  }
+
+  /**
+   * Internal-only: fetch a config with credentials included, ownership
+   * checked, for the RAG backend to build a LangChain adapter with. Never
+   * exposed over the API - see toRagConfig()'s redaction for the public
+   * path (readOne()).
+   */
+  async readOneWithCredentialsForUser(
+    userId: string,
+    id: string,
+  ): Promise<RagConfig> {
+    const entity = await this.findOwned(userId, id);
+    return this.toRagConfig(entity, { includeCredentials: true });
+  }
+
+  private async findOwned(
+    userId: string,
+    id: string,
+  ): Promise<RagConfigEntity> {
+    const entity = await this.ragConfigRepository.findOne({
+      where: { id, userId },
+    });
+
+    if (!entity) {
+      this.logger.errorWithContext(
+        ragConfigLogs.readOneNotFoundError.replace({ id }),
+        '',
+        {
+          module: 'RagConfigService',
+          method: 'findOwned',
+          ...this.contextService.getLoggingContext(),
+        },
+      );
+      throw new RagConfigNotFoundError(id);
+    }
+
+    return entity;
+  }
+}

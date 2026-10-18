@@ -16,6 +16,8 @@ import { UserIntegrationEntity } from '../v1/user-integration/entities/user-inte
 import { UserIntegrationContentEntity } from '../v1/user-integration-content/entities/user-integration-content.entity';
 import { EmbeddingConfigEntity } from '../v1/embedding-config/entities/embedding-config.entity';
 import { UserIntegrationEmbeddingConfigEntity } from '../v1/user-integration-embedding-config/entities/user-integration-embedding-config.entity';
+import { RagConfigEntity } from '../v1/rag-config/entities/rag-config.entity';
+import { AgentConfigEntity } from '../v1/agent-config/entities/agent-config.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file
@@ -60,6 +62,8 @@ export default new DataSource({
     UserIntegrationContentEntity,
     EmbeddingConfigEntity,
     UserIntegrationEmbeddingConfigEntity,
+    RagConfigEntity,
+    AgentConfigEntity,
   ],
 
   // Migration files location

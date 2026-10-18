@@ -39,6 +39,7 @@
     "@dubdubdublabs/gmailer": "^1.2.0",
     "@elastic/elasticsearch": "^8.15.0",
     "@inquirer/prompts": "^7.10.0",
+    "@langchain/anthropic": "1.5.2",
     "@langchain/core": "^1.2.3",
     "@langchain/google-genai": "^2.2.0",
     "@langchain/mistralai": "^1.2.0",

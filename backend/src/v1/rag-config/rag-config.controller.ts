@@ -1,0 +1,166 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UnprocessableEntityException,
+  UseGuards,
+} from '@nestjs/common';
+
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { RagConfigService } from './rag-config.service';
+
+import {
+  RagConfigNotFoundError,
+  RagConfigValidationFailedError,
+} from './rag-config.error';
+
+import {
+  RagConfigCreateOneBodyDTO,
+  RagConfigReadManyQueryDTO,
+  RagConfigUpdateOneBodyDTO,
+} from './dto/request.dto';
+
+import {
+  RagConfigCreateOneResponseDTO,
+  RagConfigReadManyResponseDTO,
+  RagConfigReadOneResponseDTO,
+  RagConfigUpdateOneResponseDTO,
+} from './dto/response.dto';
+
+@ApiTags('RAG Config')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'rag-config',
+})
+export class RagConfigController {
+  constructor(private readonly ragConfigService: RagConfigService) {}
+
+  @Post()
+  @ApiBody({ type: RagConfigCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: RagConfigCreateOneResponseDTO })
+  async createOne(
+    @Req() req: BaseRequest,
+    @Body() body: RagConfigCreateOneBodyDTO,
+  ): Promise<RagConfigCreateOneResponseDTO> {
+    try {
+      const result = await this.ragConfigService.createOne({
+        userId: req.user.id,
+        provider: body.provider,
+        credentials: body.credentials,
+        config: body.config,
+        name: body.name,
+        prompt: body.prompt,
+      });
+
+      return new RagConfigCreateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof RagConfigValidationFailedError) {
+        throw new UnprocessableEntityException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Get()
+  @ApiOkResponse({ type: RagConfigReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: RagConfigReadManyQueryDTO,
+  ): Promise<RagConfigReadManyResponseDTO> {
+    const { total, results } = await this.ragConfigService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new RagConfigReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: RagConfigReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<RagConfigReadOneResponseDTO> {
+    try {
+      const result = await this.ragConfigService.readOne(req.user.id, id);
+      return new RagConfigReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof RagConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @ApiBody({ type: RagConfigUpdateOneBodyDTO })
+  @ApiOkResponse({ type: RagConfigUpdateOneResponseDTO })
+  async updateOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+    @Body() body: RagConfigUpdateOneBodyDTO,
+  ): Promise<RagConfigUpdateOneResponseDTO> {
+    try {
+      const result = await this.ragConfigService.updateOne({
+        userId: req.user.id,
+        id,
+        provider: body.provider,
+        credentials: body.credentials,
+        config: body.config,
+        name: body.name,
+        prompt: body.prompt,
+      });
+
+      return new RagConfigUpdateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof RagConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof RagConfigValidationFailedError) {
+        throw new UnprocessableEntityException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.ragConfigService.deleteOne(req.user.id, id);
+    } catch (error) {
+      if (error instanceof RagConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}

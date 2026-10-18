@@ -1,0 +1,168 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UnprocessableEntityException,
+  UseGuards,
+} from '@nestjs/common';
+
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { AgentConfigService } from './agent-config.service';
+
+import {
+  AgentConfigNotFoundError,
+  AgentConfigValidationFailedError,
+} from './agent-config.error';
+
+import {
+  AgentConfigCreateOneBodyDTO,
+  AgentConfigReadManyQueryDTO,
+  AgentConfigUpdateOneBodyDTO,
+} from './dto/request.dto';
+
+import {
+  AgentConfigCreateOneResponseDTO,
+  AgentConfigReadManyResponseDTO,
+  AgentConfigReadOneResponseDTO,
+  AgentConfigUpdateOneResponseDTO,
+} from './dto/response.dto';
+
+@ApiTags('Agent Config')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'agent-config',
+})
+export class AgentConfigController {
+  constructor(private readonly agentConfigService: AgentConfigService) {}
+
+  @Post()
+  @ApiBody({ type: AgentConfigCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: AgentConfigCreateOneResponseDTO })
+  async createOne(
+    @Req() req: BaseRequest,
+    @Body() body: AgentConfigCreateOneBodyDTO,
+  ): Promise<AgentConfigCreateOneResponseDTO> {
+    try {
+      const result = await this.agentConfigService.createOne({
+        userId: req.user.id,
+        provider: body.provider,
+        credentials: body.credentials,
+        config: body.config,
+        name: body.name,
+        prompt: body.prompt,
+        maxSteps: body.maxSteps,
+      });
+
+      return new AgentConfigCreateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof AgentConfigValidationFailedError) {
+        throw new UnprocessableEntityException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Get()
+  @ApiOkResponse({ type: AgentConfigReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: AgentConfigReadManyQueryDTO,
+  ): Promise<AgentConfigReadManyResponseDTO> {
+    const { total, results } = await this.agentConfigService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new AgentConfigReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: AgentConfigReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<AgentConfigReadOneResponseDTO> {
+    try {
+      const result = await this.agentConfigService.readOne(req.user.id, id);
+      return new AgentConfigReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof AgentConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @ApiBody({ type: AgentConfigUpdateOneBodyDTO })
+  @ApiOkResponse({ type: AgentConfigUpdateOneResponseDTO })
+  async updateOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+    @Body() body: AgentConfigUpdateOneBodyDTO,
+  ): Promise<AgentConfigUpdateOneResponseDTO> {
+    try {
+      const result = await this.agentConfigService.updateOne({
+        userId: req.user.id,
+        id,
+        provider: body.provider,
+        credentials: body.credentials,
+        config: body.config,
+        name: body.name,
+        prompt: body.prompt,
+        maxSteps: body.maxSteps,
+      });
+
+      return new AgentConfigUpdateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof AgentConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof AgentConfigValidationFailedError) {
+        throw new UnprocessableEntityException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.agentConfigService.deleteOne(req.user.id, id);
+    } catch (error) {
+      if (error instanceof AgentConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}
