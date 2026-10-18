@@ -28,6 +28,7 @@ const sidebars: SidebarsConfig = {
         'backend/dto',
         'backend/service',
         'backend/search-architecture',
+        'backend/rag-and-agent-config-setup',
         'backend/data-storage/entity',
         {
           type: 'category',

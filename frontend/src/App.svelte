@@ -17,6 +17,8 @@
   import UserSession from './routes/user-session.svelte';
   import Search from './routes/search.svelte';
   import EmbeddingConfig from './routes/embedding-config.svelte';
+  import RagConfig from './routes/rag-config.svelte';
+  import AgentConfig from './routes/agent-config.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
 
   // Auth guard function that checks authentication before allowing route access
@@ -55,6 +57,14 @@
     '/search': wrap({ component: Search as any, conditions: [authGuard] }),
     '/embedding-config': wrap({
       component: EmbeddingConfig as any,
+      conditions: [authGuard],
+    }),
+    '/rag-config': wrap({
+      component: RagConfig as any,
+      conditions: [authGuard],
+    }),
+    '/agent-config': wrap({
+      component: AgentConfig as any,
       conditions: [authGuard],
     }),
   };

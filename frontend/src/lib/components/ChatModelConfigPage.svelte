@@ -1,0 +1,512 @@
+<script lang="ts">
+  // Shared list/create/edit/delete page for chat-model configs - used by
+  // routes/rag-config.svelte and routes/agent-config.svelte, whose
+  // backends (/v1/rag-config, /v1/agent-config) have the same shape.
+  // agent_config adds maxSteps, shown when `showMaxSteps` is set.
+
+  import { onMount } from 'svelte';
+  import { toast } from 'svelte-sonner';
+  import { Pencil, Plus, Trash2 } from 'lucide-svelte';
+
+  import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
+  import { Label } from '$lib/components/ui/label';
+  import { Skeleton } from '$lib/components/ui/skeleton';
+  import { Textarea } from '$lib/components/ui/textarea';
+  import { Toaster } from '$lib/components/ui/sonner';
+  import * as Card from '$lib/components/ui/card';
+  import * as Dialog from '$lib/components/ui/dialog';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+  } from '$lib/components/ui/select';
+  import { config } from '$lib/config';
+  import { authenticatedFetch } from '$lib/api';
+
+  // Props
+
+  interface Props {
+    // Backend resource path, e.g. 'rag-config'
+    resource: string;
+    // Page heading, plural (e.g. 'RAG Configs'), and the singular used in
+    // dialog titles and toasts (e.g. 'RAG Config')
+    title: string;
+    itemTitle: string;
+    description: string;
+    // Lower-case name used in messages, e.g. 'RAG config'
+    noun: string;
+    promptPlaceholder: string;
+    showMaxSteps?: boolean;
+  }
+
+  let {
+    resource,
+    title,
+    itemTitle,
+    description,
+    noun,
+    promptPlaceholder,
+    showMaxSteps = false,
+  }: Props = $props();
+
+  // Types
+
+  interface ChatModelConfigResult {
+    id: string;
+    userId: string;
+    provider: string;
+    name: string | null;
+    config: Record<string, any>;
+    prompt: string | null;
+    maxSteps?: number;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  // Provider routing keys build-chat-model.ts supports - see
+  // backend/src/common/llm/build-chat-model.ts.
+  const PROVIDERS = [
+    'openai',
+    'anthropic',
+    'ollama',
+    'google-genai',
+    'mistralai',
+  ];
+
+  const DEFAULT_MAX_STEPS = '10';
+
+  // State
+
+  let configs = $state<ChatModelConfigResult[]>([]);
+  let isLoading = $state(false);
+
+  // Form dialog state - shared by create and edit. editingId is null
+  // when creating.
+  let isFormOpen = $state(false);
+  let isSaving = $state(false);
+  let editingId = $state<string | null>(null);
+  let formName = $state('');
+  let formProvider = $state('anthropic');
+  let formModel = $state('');
+  let formBaseUrl = $state('');
+  let formApiKey = $state('');
+  let formPrompt = $state('');
+  let formMaxSteps = $state(DEFAULT_MAX_STEPS);
+
+  // Delete confirmation state
+  let configToDelete = $state<ChatModelConfigResult | null>(null);
+  let isDeleting = $state(false);
+
+  // Helpers
+
+  function displayName(c: ChatModelConfigResult): string {
+    return c.name || c.config?.model || c.provider;
+  }
+
+  function openCreate() {
+    editingId = null;
+    formName = '';
+    formProvider = 'anthropic';
+    formModel = '';
+    formBaseUrl = '';
+    formApiKey = '';
+    formPrompt = '';
+    formMaxSteps = DEFAULT_MAX_STEPS;
+    isFormOpen = true;
+  }
+
+  function openEdit(c: ChatModelConfigResult) {
+    editingId = c.id;
+    formName = c.name || '';
+    formProvider = c.provider;
+    formModel = c.config?.model || '';
+    formBaseUrl = c.config?.baseUrl || '';
+    // The stored key is never sent to the browser - blank keeps it
+    formApiKey = '';
+    formPrompt = c.prompt || '';
+    formMaxSteps = String(c.maxSteps ?? DEFAULT_MAX_STEPS);
+    isFormOpen = true;
+  }
+
+  // Data
+
+  async function fetchConfigs() {
+    isLoading = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/${resource}?limit=100`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch ${noun}s`);
+      }
+
+      const data = await response.json();
+      configs = data.results;
+    } catch (error) {
+      console.error(`Failed to fetch ${noun}s:`, error);
+      toast.error('Error', {
+        description: `Failed to load ${noun}s. Please try again.`,
+      });
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  // Form handlers
+
+  async function handleFormSubmit() {
+    if (!formModel.trim()) {
+      toast.error('Error', { description: 'Model is required.' });
+      return;
+    }
+
+    let maxSteps: number | undefined;
+    if (showMaxSteps) {
+      maxSteps = parseInt(formMaxSteps, 10);
+      if (isNaN(maxSteps) || maxSteps < 1 || maxSteps > 100) {
+        toast.error('Error', {
+          description: 'Max steps must be a whole number from 1 to 100.',
+        });
+        return;
+      }
+    }
+
+    const modelConfig: Record<string, any> = { model: formModel.trim() };
+    if (formBaseUrl.trim()) {
+      modelConfig.baseUrl = formBaseUrl.trim();
+    }
+
+    const body: Record<string, any> = {
+      provider: formProvider,
+      config: modelConfig,
+    };
+    if (formApiKey.trim()) {
+      body.credentials = { apiKey: formApiKey.trim() };
+    }
+    if (maxSteps !== undefined) {
+      body.maxSteps = maxSteps;
+    }
+
+    const isEdit = editingId !== null;
+    if (isEdit) {
+      // null clears name/prompt on update
+      body.name = formName.trim() || null;
+      body.prompt = formPrompt.trim() || null;
+    } else {
+      body.name = formName.trim() || undefined;
+      body.prompt = formPrompt.trim() || undefined;
+    }
+
+    isSaving = true;
+    try {
+      const response = await authenticatedFetch(
+        isEdit
+          ? `${config.BACKEND_URL}/v1/${resource}/${editingId}`
+          : `${config.BACKEND_URL}/v1/${resource}`,
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        const message = Array.isArray(data?.message)
+          ? data.message.join(', ')
+          : data?.message;
+        throw new Error(message || `Failed to save ${noun}`);
+      }
+
+      toast.success('Success', {
+        description: isEdit ? `${itemTitle} saved.` : `${itemTitle} created.`,
+      });
+
+      isFormOpen = false;
+      await fetchConfigs();
+    } catch (error) {
+      console.error(`Failed to save ${noun}:`, error);
+      toast.error('Error', {
+        description:
+          error instanceof Error
+            ? error.message
+            : `Failed to save ${noun}. Please try again.`,
+      });
+    } finally {
+      isSaving = false;
+    }
+  }
+
+  // Delete handlers
+
+  async function handleConfirmDelete() {
+    if (!configToDelete) return;
+
+    isDeleting = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/${resource}/${configToDelete.id}`,
+        { method: 'DELETE' },
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to delete ${noun}`);
+      }
+
+      configs = configs.filter((c) => c.id !== configToDelete?.id);
+      configToDelete = null;
+    } catch (error) {
+      console.error(`Failed to delete ${noun}:`, error);
+      toast.error('Error', {
+        description: `Failed to delete the ${noun}. Please try again.`,
+      });
+    } finally {
+      isDeleting = false;
+    }
+  }
+
+  // lifecycle
+
+  onMount(() => {
+    fetchConfigs();
+  });
+</script>
+
+<Toaster />
+
+<div class="bg-background min-h-screen">
+  <div class="text-foreground mx-auto max-w-4xl p-6">
+    <!-- Header -->
+    <header class="mb-8 flex items-start justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+          {title}
+        </h1>
+        <p class="text-muted-foreground mt-2">{description}</p>
+      </div>
+      <Button onclick={openCreate} class="shrink-0 gap-2">
+        <Plus class="h-4 w-4" />
+        New Config
+      </Button>
+    </header>
+
+    <!-- Loading -->
+    {#if isLoading}
+      <div class="space-y-4">
+        {#each Array(3) as _}
+          <Skeleton class="h-24 w-full rounded-lg" />
+        {/each}
+      </div>
+
+      <!-- Empty -->
+    {:else if configs.length === 0}
+      <div class="py-12 text-center">
+        <p class="text-muted-foreground text-lg">No {noun}s yet</p>
+        <p class="text-muted-foreground mt-2 text-sm">
+          Create one to choose which model is used.
+        </p>
+      </div>
+
+      <!-- List -->
+    {:else}
+      <div class="space-y-4">
+        {#each configs as c (c.id)}
+          <Card.Root>
+            <Card.Header>
+              <div class="flex items-center justify-between gap-2">
+                <Card.Title class="text-lg">{displayName(c)}</Card.Title>
+                <div class="flex items-center gap-1">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    class="h-8 w-8"
+                    onclick={() => openEdit(c)}
+                    aria-label="Edit"
+                  >
+                    <Pencil class="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    class="h-8 w-8"
+                    onclick={() => (configToDelete = c)}
+                    aria-label="Delete"
+                  >
+                    <Trash2 class="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+              <Card.Description>
+                {c.provider} · {c.config?.model || 'unknown model'}
+              </Card.Description>
+            </Card.Header>
+            <Card.Content class="space-y-3">
+              <div
+                class="text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3"
+              >
+                <div class="truncate">
+                  <span class="text-foreground font-medium">Base URL:</span>
+                  {c.config?.baseUrl || 'Provider default'}
+                </div>
+                {#if showMaxSteps}
+                  <div>
+                    <span class="text-foreground font-medium">Max steps:</span>
+                    {c.maxSteps ?? '—'}
+                  </div>
+                {/if}
+                <div>
+                  <span class="text-foreground font-medium">Created:</span>
+                  {new Date(c.createdAt).toLocaleDateString()}
+                </div>
+              </div>
+              {#if c.prompt}
+                <p class="text-muted-foreground line-clamp-2 text-sm">
+                  <span class="text-foreground font-medium">Prompt:</span>
+                  {c.prompt}
+                </p>
+              {/if}
+            </Card.Content>
+          </Card.Root>
+        {/each}
+      </div>
+    {/if}
+  </div>
+</div>
+
+<!-- Create / Edit Dialog -->
+<Dialog.Root bind:open={isFormOpen}>
+  <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+    <Dialog.Header>
+      <Dialog.Title>
+        {editingId ? `Edit ${itemTitle}` : `New ${itemTitle}`}
+      </Dialog.Title>
+      <Dialog.Description>
+        The provider isn't called on save - the details are only checked for a
+        supported provider, a model and, where the provider needs one, an API
+        key.
+      </Dialog.Description>
+    </Dialog.Header>
+
+    <div class="space-y-4">
+      <div class="space-y-1.5">
+        <Label for="cm-name">Name (optional)</Label>
+        <Input
+          id="cm-name"
+          bind:value={formName}
+          placeholder="e.g. Sonnet (production)"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <Label for="cm-provider">Provider</Label>
+        <Select
+          type="single"
+          value={formProvider}
+          onValueChange={(v) => (formProvider = v)}
+        >
+          <SelectTrigger id="cm-provider" class="w-full">
+            {formProvider}
+          </SelectTrigger>
+          <SelectContent>
+            {#each PROVIDERS as p}
+              <SelectItem value={p} label={p} />
+            {/each}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div class="space-y-1.5">
+        <Label for="cm-model">Model</Label>
+        <Input
+          id="cm-model"
+          bind:value={formModel}
+          placeholder="e.g. claude-sonnet-5-5"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <Label for="cm-base-url">Base URL (optional)</Label>
+        <Input
+          id="cm-base-url"
+          bind:value={formBaseUrl}
+          placeholder="Leave blank for the provider's default API"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <Label for="cm-api-key">API Key</Label>
+        <Input
+          id="cm-api-key"
+          type="password"
+          bind:value={formApiKey}
+          placeholder={editingId
+            ? 'Leave blank to keep the saved key'
+            : 'Not needed for self-hosted providers'}
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <Label for="cm-prompt">Prompt (optional)</Label>
+        <Textarea
+          id="cm-prompt"
+          bind:value={formPrompt}
+          rows={4}
+          placeholder={promptPlaceholder}
+        />
+      </div>
+
+      {#if showMaxSteps}
+        <div class="space-y-1.5">
+          <Label for="cm-max-steps">Max steps per run</Label>
+          <Input
+            id="cm-max-steps"
+            type="number"
+            min="1"
+            max="100"
+            bind:value={formMaxSteps}
+          />
+        </div>
+      {/if}
+    </div>
+
+    <Dialog.Footer>
+      <Button variant="outline" onclick={() => (isFormOpen = false)}>
+        Cancel
+      </Button>
+      <Button onclick={handleFormSubmit} disabled={isSaving}>
+        {#if isSaving}
+          Saving...
+        {:else}
+          {editingId ? 'Save' : 'Create'}
+        {/if}
+      </Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<!-- Delete Confirmation -->
+<AlertDialog.Root open={configToDelete !== null}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Delete {noun}?</AlertDialog.Title>
+      <AlertDialog.Description>
+        Are you sure you want to delete "{configToDelete
+          ? displayName(configToDelete)
+          : ''}"? Its saved API key is deleted with it. This can't be undone.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel onclick={() => (configToDelete = null)}
+        >Cancel</AlertDialog.Cancel
+      >
+      <AlertDialog.Action onclick={handleConfirmDelete} disabled={isDeleting}>
+        {isDeleting ? 'Deleting...' : 'Delete'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

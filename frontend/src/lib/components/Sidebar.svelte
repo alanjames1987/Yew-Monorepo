@@ -5,6 +5,8 @@
     Puzzle,
     Settings,
     Cpu,
+    MessageSquareText,
+    Bot,
     User,
     KeyRound,
     LogOut,
@@ -44,6 +46,16 @@
       href: '/#/embedding-config',
       label: 'Embedding Configs',
       icon: Cpu,
+    },
+    {
+      href: '/#/rag-config',
+      label: 'RAG Configs',
+      icon: MessageSquareText,
+    },
+    {
+      href: '/#/agent-config',
+      label: 'Agent Configs',
+      icon: Bot,
     },
   ];
 
