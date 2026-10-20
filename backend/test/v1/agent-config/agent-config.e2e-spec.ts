@@ -6,21 +6,23 @@ import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
-// No provider is ever called - saving a config only constructs the
-// LangChain adapter (see src/common/llm/build-chat-model.ts), so fake
-// API keys are enough.
+import {
+  FAKE_LLM_API_KEY,
+  FAKE_LLM_MODEL,
+  FakeLlmServer,
+  startFakeLlmServer,
+} from '../../util/fake-llm-server';
+
+// Saving a config sends the provider one test request (see
+// validateChatModel() in src/common/llm/build-chat-model.ts). Every
+// config here points its baseUrl at a local fake provider, so the real
+// LangChain adapters run without calling a real API.
 describe('AgentConfigController (e2e)', () => {
   let options: any;
   let app: INestApplication;
   let cookie: string;
-
-  const validBody = {
-    provider: 'anthropic',
-    credentials: { apiKey: 'sk-ant-fake' },
-    config: { model: 'claude-sonnet-5-5' },
-    name: 'Sonnet agent',
-    prompt: 'Work carefully and explain each step.',
-  };
+  let llm: FakeLlmServer;
+  let validBody: any;
 
   const NON_EXISTENT_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -42,6 +44,14 @@ describe('AgentConfigController (e2e)', () => {
   }
 
   beforeAll(async () => {
+    llm = await startFakeLlmServer();
+    validBody = {
+      provider: 'anthropic',
+      credentials: { apiKey: FAKE_LLM_API_KEY },
+      config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+      name: 'Sonnet agent',
+      prompt: 'Work carefully and explain each step.',
+    };
     options = await App.init();
     app = options.app;
     await App.clearDatabase();
@@ -50,6 +60,7 @@ describe('AgentConfigController (e2e)', () => {
   afterAll(async () => {
     await App.clearDatabase();
     await App.close();
+    await llm.close();
   });
 
   beforeEach(async () => {
@@ -72,7 +83,7 @@ describe('AgentConfigController (e2e)', () => {
       expect(response.body.result).toMatchObject({
         provider: 'anthropic',
         name: 'Sonnet agent',
-        config: { model: 'claude-sonnet-5-5' },
+        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
         prompt: 'Work carefully and explain each step.',
       });
       expect(response.body.result.id).toBeDefined();
@@ -94,6 +105,16 @@ describe('AgentConfigController (e2e)', () => {
       expect(response.body.result.maxSteps).toBe(25);
     });
 
+    it('(success) accepts the boundaries, 1 and 100', async () => {
+      const low = await createConfig({ ...validBody, maxSteps: 1 }).expect(201);
+      const high = await createConfig({ ...validBody, maxSteps: 100 }).expect(
+        201,
+      );
+
+      expect(low.body.result.maxSteps).toBe(1);
+      expect(high.body.result.maxSteps).toBe(100);
+    });
+
     it('(error) 400 when maxSteps is below 1', async () => {
       await createConfig({ ...validBody, maxSteps: 0 }).expect(400);
     });
@@ -106,23 +127,69 @@ describe('AgentConfigController (e2e)', () => {
       await createConfig({ ...validBody, maxSteps: 2.5 }).expect(400);
     });
 
+    it('(success) sends the provider a test request before saving', async () => {
+      const before = llm.requests.length;
+
+      await createConfig().expect(201);
+
+      expect(llm.requests.slice(before)).toEqual(['/v1/messages']);
+    });
+
+    it('(success) creates an OpenAI config', async () => {
+      const response = await createConfig({
+        provider: 'openai',
+        credentials: { apiKey: FAKE_LLM_API_KEY },
+        config: { model: FAKE_LLM_MODEL, baseUrl: `${llm.url}/v1` },
+      }).expect(201);
+
+      expect(response.body.result.provider).toBe('openai');
+    });
+
     it('(success) creates a self-hosted config with a baseUrl and no credentials', async () => {
       const response = await createConfig({
         provider: 'ollama',
-        config: { model: 'qwen3:8b', baseUrl: 'http://ollama.local:11434' },
+        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
       }).expect(201);
 
-      expect(response.body.result.config.baseUrl).toBe(
-        'http://ollama.local:11434',
-      );
+      expect(response.body.result.config.baseUrl).toBe(llm.url);
       expect(response.body.result.name).toBeNull();
       expect(response.body.result.prompt).toBeNull();
     });
 
-    it('(error) 422 for an unsupported provider', async () => {
+    it('(error) 400 for an unsupported provider, without calling anything', async () => {
+      const before = llm.requests.length;
+
       await createConfig({ ...validBody, provider: 'not-a-provider' }).expect(
-        422,
+        400,
       );
+
+      expect(llm.requests.length).toBe(before);
+    });
+
+    it('(error) 422 and nothing saved for a wrong API key', async () => {
+      await createConfig({
+        ...validBody,
+        credentials: { apiKey: 'sk-wrong' },
+      }).expect(422);
+
+      const rows = await options.dataSource.query(
+        'SELECT id FROM agent_config',
+      );
+      expect(rows).toHaveLength(0);
+    });
+
+    it('(error) 422 for a model the provider does not have', async () => {
+      await createConfig({
+        ...validBody,
+        config: { model: 'no-such-model', baseUrl: llm.url },
+      }).expect(422);
+    });
+
+    it('(error) 422 for an unreachable base URL', async () => {
+      await createConfig({
+        ...validBody,
+        config: { model: FAKE_LLM_MODEL, baseUrl: 'http://127.0.0.1:1' },
+      }).expect(422);
     });
 
     it('(error) 422 when config.model is missing', async () => {
@@ -211,8 +278,21 @@ describe('AgentConfigController (e2e)', () => {
         name: 'Renamed',
         prompt: 'Be friendly.',
         provider: 'anthropic',
-        config: { model: 'claude-sonnet-5-5' },
+        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
       });
+    });
+
+    it('(success) a name-only update makes no provider request', async () => {
+      const created = await createConfig().expect(201);
+      const before = llm.requests.length;
+
+      await request(app.getHttpServer())
+        .patch(`/v1/agent-config/${created.body.result.id}`)
+        .set('Cookie', cookie)
+        .send({ name: 'Just a rename' })
+        .expect(200);
+
+      expect(llm.requests.length).toBe(before);
     });
 
     it('(success) updates maxSteps and leaves other fields alone', async () => {
@@ -258,13 +338,16 @@ describe('AgentConfigController (e2e)', () => {
         .set('Cookie', cookie)
         .send({
           provider: 'openai',
-          credentials: { apiKey: 'sk-fake' },
-          config: { model: 'gpt-5' },
+          credentials: { apiKey: FAKE_LLM_API_KEY },
+          config: { model: FAKE_LLM_MODEL, baseUrl: `${llm.url}/v1` },
         })
         .expect(200);
 
       expect(response.body.result.provider).toBe('openai');
-      expect(response.body.result.config).toEqual({ model: 'gpt-5' });
+      expect(response.body.result.config).toEqual({
+        model: FAKE_LLM_MODEL,
+        baseUrl: `${llm.url}/v1`,
+      });
       expect(response.body.result.credentials).toBeUndefined();
     });
 
@@ -275,7 +358,7 @@ describe('AgentConfigController (e2e)', () => {
       await request(app.getHttpServer())
         .patch(`/v1/agent-config/${id}`)
         .set('Cookie', cookie)
-        .send({ provider: 'not-a-provider' })
+        .send({ credentials: { apiKey: 'sk-wrong' } })
         .expect(422);
 
       const response = await request(app.getHttpServer())
@@ -284,6 +367,16 @@ describe('AgentConfigController (e2e)', () => {
         .expect(200);
 
       expect(response.body.result.provider).toBe('anthropic');
+    });
+
+    it('(error) 400 when switching to an unsupported provider', async () => {
+      const created = await createConfig().expect(201);
+
+      await request(app.getHttpServer())
+        .patch(`/v1/agent-config/${created.body.result.id}`)
+        .set('Cookie', cookie)
+        .send({ provider: 'not-a-provider' })
+        .expect(400);
     });
 
     it("(error) 404 for another user's config", async () => {

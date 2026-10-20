@@ -5,10 +5,9 @@ export class AgentConfigNotFoundError extends Error {
   }
 }
 
-// Thrown when buildChatModel() can't construct an adapter from the
-// submitted provider/credentials/config (unsupported provider, missing
-// model or API key). Surfaces the raw LangChain error, same as
-// EmbeddingConfigValidationFailedError.
+// Thrown when validateChatModel()'s test request fails (wrong API key,
+// unknown model, unreachable base URL, missing model). Surfaces the raw
+// LangChain/provider error, same as EmbeddingConfigValidationFailedError.
 export class AgentConfigValidationFailedError extends Error {
   constructor(public reason: string) {
     super(`Agent config validation failed: ${reason}`);

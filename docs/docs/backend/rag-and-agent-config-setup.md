@@ -11,10 +11,10 @@ two jobs:
 Both follow the embedding config pattern (see
 [Embedding Config Setup](./embeddings-setup.md)): a `provider` routing key
 plus near-raw `credentials`/`config` JSON, passed to a LangChain chat
-model built by `backend/src/common/llm/build-chat-model.ts`. How a config
-is picked when a search is answered, and how the agent backend runs an
-agent config, are not built yet. This only stores and manages the
-configs.
+model built by `backend/src/common/llm/build-chat-model.ts`. A RAG config
+is used by `GET /v1/search/summary`, which takes its id as `ragConfigId`
+(see [Search summaries](./search-architecture.md#search-summaries)). How
+the agent backend runs an agent config is not built yet.
 
 ## Creating a config
 
@@ -58,18 +58,25 @@ rounds) one run may take before it's stopped, from 1 to 100, default 10.
 It's a separate field rather than part of the prompt so code enforces it,
 not the model.
 
-On save, the config is checked by building its LangChain adapter, without
-calling the provider - so saving never spends tokens. That catches an
-unsupported provider, a missing model or a missing required API key
-(returned as `422` with the raw LangChain error). A wrong key or model
-name only shows up when the config is first used.
+Saving is checked in two steps:
+
+1. An unknown `provider` is rejected with `400` before anything else runs.
+2. The config's LangChain adapter sends the provider one short test
+   request ("Reply with the single word OK.", capped at 16 output tokens,
+   60-second timeout) - the chat-model counterpart of the embedding
+   config's `embedQuery("ok")` check. A wrong API key, an unknown model,
+   an unreachable base URL or a missing model is returned as `422` with
+   the raw LangChain/provider error, and nothing is saved. On hosted
+   providers this costs a few tokens per save.
 
 ## Updating and deleting
 
 `PATCH /v1/rag-config/:id` and `PATCH /v1/agent-config/:id` accept any of
 the create fields. `credentials` and `config` replace the stored object as
 a whole, and any change to `provider`, `credentials` or `config` is checked
-again the same way. Leave `credentials` out to keep the stored key. Send
+again the same way (a test request is sent). Changing only `name`,
+`prompt` or `maxSteps` sends nothing to the provider. Leave `credentials`
+out to keep the stored key. Send
 `null` for `name` or `prompt` to clear it.
 
 `DELETE /v1/rag-config/:id` and `DELETE /v1/agent-config/:id` remove the

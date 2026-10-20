@@ -115,6 +115,25 @@ export class EmbeddingElasticsearchService {
   }
 
   /**
+   * Drops a config's chunk index - called when its embedding_config is
+   * deleted. A missing index is fine (nothing was ever indexed, or a
+   * previous delete already got this far).
+   */
+  async deleteIndex(embeddingConfigId: string): Promise<void> {
+    const index = embeddingIndexName(embeddingConfigId);
+
+    await this.client.indices.delete({ index, ignore_unavailable: true });
+
+    this.logger.logWithContext(`Elasticsearch index ${index} deleted`, {
+      module: 'EmbeddingElasticsearchService',
+      method: 'deleteIndex',
+      ...this.contextService.getLoggingContext(),
+      embeddingConfigId,
+      index,
+    });
+  }
+
+  /**
    * Writes one chunk document per chunk, in bulk. Deterministic ids mean
    * re-running this for the same (contentId, embeddingConfigId) pair
    * overwrites in place rather than duplicating - see

@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   NotFoundException,
   Param,
   Patch,
@@ -16,6 +19,7 @@ import {
   ApiBody,
   ApiOkResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiTags,
 } from '@nestjs/swagger';
 
@@ -43,7 +47,7 @@ import {
 } from './dto/response.dto';
 
 // Scoped to embedding_config itself - create/validate/provision, list,
-// get. Attaching a config to an integration is a separate resource, see
+// get, rename, delete. Attaching a config to an integration is a separate resource, see
 // UserIntegrationEmbeddingConfigController
 // (/v1/user-integration-embedding-config).
 @ApiTags('Embedding Config')
@@ -133,6 +137,25 @@ export class EmbeddingConfigController {
       });
 
       return new EmbeddingConfigUpdateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof EmbeddingConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  // Also removes the config's integration attachments and Elasticsearch
+  // index - see EmbeddingConfigService.deleteOne.
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.embeddingConfigService.deleteOne(req.user.id, id);
     } catch (error) {
       if (error instanceof EmbeddingConfigNotFoundError) {
         throw new NotFoundException(error.message);

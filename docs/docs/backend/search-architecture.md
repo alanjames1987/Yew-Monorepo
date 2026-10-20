@@ -128,6 +128,47 @@ reason to pay that cost on the normal search path. There is no plan to
 expose `debug` in the frontend; it's an API-level tool, used by calling the
 API directly.
 
+## Search summaries
+
+`GET /v1/search/summary` takes every `GET /v1/search` parameter plus a
+required `ragConfigId`, runs the same `SearchService.search()`, and has
+that RAG config's model summarize the results
+(`backend/src/v1/search/search-summary.service.ts`). It returns the
+standard one-result response (`operation: 'search.summary'`) with:
+
+- `result.summary` - the summary text, or `""`.
+- `result.status` - a readable outcome: `processed from N results`,
+  `failed from N results` or `skipped from 0 results`.
+- `result.ragConfig` - the RAG config that was used, credentials removed,
+  so the frontend can show which model wrote the summary.
+
+It deliberately does **not** return the search results. The frontend
+calls it alongside `GET /v1/search` (or after it, when the user asks for
+a summary) and shows those results instead. The two calls run the search
+separately, so in principle they can see different results if content
+changes between them; keeping them in sync is left for later. It also
+doesn't record the query in search analytics - `GET /v1/search` already
+does.
+
+A skipped or failed summary is still a successful request (HTTP 200);
+`status` is how the caller tells them apart:
+
+- **0 results** - the model isn't called at all.
+- **Provider failure** (wrong or revoked key, outage, unknown model, the
+  120 s timeout) - logged as an error with
+  `Failed to summarize search results with RAG config '<id>': <reason>`,
+  and returned with an empty `summary`.
+- **RAG config not found, or another user's** - 404, before any search
+  runs.
+
+The prompt lives in `search-summary.prompt.ts`: the RAG config's `prompt`
+(its personality) followed by fixed summarizing instructions, then the
+query and the results numbered in rank order, each with its source,
+date and `searchableText` (or the content JSON when there is none). Each
+result is capped at 6,000 characters and the whole set at 60,000
+(roughly 15k tokens), dropping the lowest-ranked results first. The
+summary itself is capped at 1,024 tokens.
+
 ## Where to re-tune this
 
 `lab/alan/search-tuning/` holds the eval harness (`run-eval.js`, with a

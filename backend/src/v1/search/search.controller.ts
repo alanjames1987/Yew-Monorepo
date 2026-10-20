@@ -1,4 +1,11 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
 import { ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 
@@ -7,9 +14,18 @@ import { BaseRequest } from '../../common/dto/requests';
 
 import { SearchService } from './search.service';
 import { SearchQueryService } from './search-query.service';
+import { SearchSummaryService } from './search-summary.service';
 
-import { SearchReadManyQueryDTO } from './dto/request.dto';
-import { SearchReadManyResponseDTO } from './dto/response.dto';
+import { RagConfigNotFoundError } from '../rag-config/rag-config.error';
+
+import {
+  SearchReadManyQueryDTO,
+  SearchSummaryQueryDTO,
+} from './dto/request.dto';
+import {
+  SearchReadManyResponseDTO,
+  SearchSummaryResponseDTO,
+} from './dto/response.dto';
 
 @ApiTags('Search')
 @Controller({
@@ -20,6 +36,7 @@ export class SearchController {
   constructor(
     private readonly searchService: SearchService,
     private readonly searchQueryService: SearchQueryService,
+    private readonly searchSummaryService: SearchSummaryService,
   ) {}
 
   @Get()
@@ -71,5 +88,41 @@ export class SearchController {
       results: results,
       debug,
     });
+  }
+
+  // Same search as GET /search, summarized by the rag_config's model.
+  // Not recorded in search analytics - the frontend calls this alongside
+  // GET /search (or after it), which already records the query. A
+  // skipped or failed summary is still a 200; see result.status.
+  @Get('summary')
+  @UseGuards(AuthorizationGuard)
+  @ApiQuery({ type: SearchSummaryQueryDTO })
+  @ApiOkResponse({ type: SearchSummaryResponseDTO })
+  async summary(
+    @Req() req: BaseRequest,
+    @Query() query: SearchSummaryQueryDTO,
+  ): Promise<SearchSummaryResponseDTO> {
+    try {
+      const result = await this.searchSummaryService.summarize(req.user.id, {
+        ragConfigId: query.ragConfigId,
+        q: query.q,
+        createdAtFrom: query.createdAtFrom,
+        createdAtTo: query.createdAtTo,
+        inUserIntegrationIds: query.inUserIntegrationIds,
+        ninUserIntegrationIds: query.ninUserIntegrationIds,
+        inEngines: query.inEngines,
+        ninEngines: query.ninEngines,
+        embeddingConfigIds: query.embeddingConfigIds,
+        skip: query.skip,
+        limit: query.limit,
+      });
+
+      return new SearchSummaryResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof RagConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
   }
 }

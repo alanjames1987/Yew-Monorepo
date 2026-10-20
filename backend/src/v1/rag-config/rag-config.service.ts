@@ -13,7 +13,7 @@ import {
 } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
-import { buildChatModel } from '../../common/llm/build-chat-model';
+import { validateChatModel } from '../../common/llm/build-chat-model';
 
 import { RagConfigEntity } from './entities/rag-config.entity';
 
@@ -98,9 +98,10 @@ export class RagConfigService {
     return domainObject;
   }
 
-  // Builds the LangChain adapter without calling it - catches an
-  // unsupported provider, a missing model or a missing API key on save,
-  // without spending tokens (see build-chat-model.ts).
+  // Sends the provider one tiny request through LangChain before saving
+  // (see validateChatModel()), so a wrong key, unknown model or
+  // unreachable base URL is rejected on save, same as the embedding
+  // config's embedQuery("ok") check.
   private async validate(
     provider: string,
     credentials: Record<string, any>,
@@ -108,7 +109,7 @@ export class RagConfigService {
     context: LogContext,
   ): Promise<void> {
     try {
-      await buildChatModel(provider, credentials, config);
+      await validateChatModel(provider, credentials, config);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.errorWithContext(

@@ -1,10 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-import { BaseReadManyResponseDTO } from '../../../common/dto/responses';
+import {
+  BaseReadManyResponseDTO,
+  BaseReadOneResponseDTO,
+} from '../../../common/dto/responses';
 
 import { SearchReadManyQueryDTO } from './request.dto';
 import { UserIntegrationContentResult } from '../../user-integration-content/dto/response.dto';
 import { SearchDebugInfo } from '../search.service';
+import { RagConfigResult } from '../../rag-config/dto/response.dto';
 
 export class SearchReadManyResponseDTO extends BaseReadManyResponseDTO {
   constructor(value: any) {
@@ -33,4 +37,37 @@ export class SearchReadManyResponseDTO extends BaseReadManyResponseDTO {
       'Present only when debug=true was passed. The raw, unfiltered query sent to each engine/vector index, plus a summary of what actually ran and how results were merged',
   })
   public debug?: SearchDebugInfo;
+}
+
+export class SearchSummaryResult {
+  @ApiProperty({
+    type: String,
+    description:
+      'The summary text - empty when the summary was skipped (0 results) or the provider call failed',
+  })
+  public summary: string;
+
+  @ApiProperty({
+    type: String,
+    description:
+      'Human-readable outcome: "processed from N results", "failed from N results" or "skipped from 0 results"',
+    example: 'processed from 12 results',
+  })
+  public status: string;
+
+  @ApiProperty({
+    type: RagConfigResult,
+    description: 'The RAG config that wrote the summary, credentials removed',
+  })
+  public ragConfig: RagConfigResult;
+}
+
+export class SearchSummaryResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'search.summary';
+  }
+
+  @ApiProperty({ type: SearchSummaryResult })
+  public result: SearchSummaryResult;
 }

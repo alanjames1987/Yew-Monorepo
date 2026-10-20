@@ -17,4 +17,13 @@ export const searchLogs = createLogs('searchLogs', {
   elasticsearchSearchComplete:
     'Elasticsearch search completed: returned $COUNT results',
   elasticsearchSearchFailed: 'Elasticsearch search failed: $ERROR',
+
+  // GET /search/summary - see search-summary.service.ts
+  summaryStarting:
+    'Search summary initiated with RAG config $RAG_CONFIG_ID for query: $QUERY',
+  summarySkippedNoResults:
+    'Search summary skipped for RAG config $RAG_CONFIG_ID: search returned 0 results',
+  summaryComplete:
+    'Search summary completed with RAG config $RAG_CONFIG_ID from $COUNT results',
+  summaryFailed: 'Search summary failed: $ERROR',
 });

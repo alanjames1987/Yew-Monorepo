@@ -81,6 +81,29 @@ Docs: https://ai.google.dev/gemini-api/docs/embeddings
 
 Docs: https://docs.mistral.ai/capabilities/embeddings/
 
+An unknown `provider` is rejected with `400` before the validation call.
+There's no `anthropic` embeddings provider - Anthropic has no embeddings
+API and recommends Voyage, which is `voyage` here.
+
+## Deleting a config
+
+```
+DELETE /v1/embedding-config/:id
+```
+
+Returns `204`. Deleting a config also removes everything that only
+exists because of it:
+
+- its attachments to integrations (`user_integration_embedding_config`
+  rows, including ones already detached), so those integrations stop
+  being embedded with it
+- its Elasticsearch index (`embedding_chunks_<id>`) and every vector in it
+
+A search request that still passes its id in `embeddingConfigIds` fails
+(the search page reloads the config list each time it opens, so it
+won't). If dropping the index fails, the config is still deleted and the
+failure is logged, leaving an orphaned index to remove by hand.
+
 ## Chunking
 
 Chunk size/overlap are measured in **characters**, not tokens -

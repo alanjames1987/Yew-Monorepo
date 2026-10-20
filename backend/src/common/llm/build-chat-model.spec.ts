@@ -2,7 +2,15 @@ import {
   buildChatModel,
   CHAT_MODEL_PROVIDERS,
   UnsupportedChatModelProviderError,
+  validateChatModel,
 } from './build-chat-model';
+
+import {
+  FAKE_LLM_API_KEY,
+  FAKE_LLM_MODEL,
+  FakeLlmServer,
+  startFakeLlmServer,
+} from '../../../test/util/fake-llm-server';
 
 // @langchain/mistralai pulls in an ESM-only SDK that Jest's CJS transform
 // can't parse (see build-embeddings.ts), so it's mocked. The other
@@ -137,5 +145,116 @@ describe('buildChatModel', () => {
     await expect(
       buildChatModel('anthropic', {}, { model: 'claude-sonnet-5-5' }),
     ).rejects.toThrow();
+  });
+
+  it("passes maxTokens and maxRetries under each provider's own option name", async () => {
+    const options = { maxTokens: 16, maxRetries: 1 };
+
+    const openai: any = await buildChatModel(
+      'openai',
+      { apiKey: 'sk-test' },
+      { model: 'gpt-5' },
+      options,
+    );
+    expect(openai.maxTokens).toBe(16);
+
+    const anthropic: any = await buildChatModel(
+      'anthropic',
+      { apiKey: 'sk-ant-test' },
+      { model: 'claude-sonnet-5-5' },
+      options,
+    );
+    expect(anthropic.maxTokens).toBe(16);
+
+    const ollama: any = await buildChatModel(
+      'ollama',
+      {},
+      { model: 'qwen3:8b' },
+      options,
+    );
+    expect(ollama.numPredict).toBe(16);
+  });
+});
+
+// Real LangChain adapters against a local fake of each provider's API
+// (test/util/fake-llm-server.ts), so these cover the actual request and
+// response handling for the three first-pass providers.
+describe('validateChatModel', () => {
+  let server: FakeLlmServer;
+
+  // baseUrl per provider: the OpenAI SDK expects the /v1 prefix in its
+  // baseURL, Anthropic's and Ollama's add their own paths
+  const baseUrlFor = (provider: string) =>
+    provider === 'openai' ? `${server.url}/v1` : server.url;
+
+  const credentialsFor = (provider: string, apiKey = FAKE_LLM_API_KEY) =>
+    provider === 'ollama' ? {} : { apiKey };
+
+  beforeAll(async () => {
+    server = await startFakeLlmServer();
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  describe.each(['openai', 'anthropic', 'ollama'])('%s', (provider) => {
+    it('resolves when the provider answers', async () => {
+      const before = server.requests.length;
+
+      await expect(
+        validateChatModel(provider, credentialsFor(provider), {
+          model: FAKE_LLM_MODEL,
+          baseUrl: baseUrlFor(provider),
+        }),
+      ).resolves.toBeUndefined();
+
+      // Exactly one request - validation must not retry on success
+      expect(server.requests.length - before).toBe(1);
+    });
+
+    it('rejects an unknown model', async () => {
+      await expect(
+        validateChatModel(provider, credentialsFor(provider), {
+          model: 'no-such-model',
+          baseUrl: baseUrlFor(provider),
+        }),
+      ).rejects.toThrow(/no-such-model|not found|404/i);
+    });
+
+    it('rejects an unreachable base URL', async () => {
+      await expect(
+        validateChatModel(provider, credentialsFor(provider), {
+          model: FAKE_LLM_MODEL,
+          // Port 1 is reserved and never listening
+          baseUrl:
+            provider === 'openai'
+              ? 'http://127.0.0.1:1/v1'
+              : 'http://127.0.0.1:1',
+        }),
+      ).rejects.toThrow();
+    });
+  });
+
+  it.each(['openai', 'anthropic'])(
+    '%s rejects a wrong API key',
+    async (provider) => {
+      await expect(
+        validateChatModel(provider, credentialsFor(provider, 'sk-wrong'), {
+          model: FAKE_LLM_MODEL,
+          baseUrl: baseUrlFor(provider),
+        }),
+      ).rejects.toThrow(/api key|x-api-key|401/i);
+    },
+  );
+
+  it('rejects an unsupported provider without any request', async () => {
+    const before = server.requests.length;
+
+    await expect(
+      validateChatModel('not-a-provider', {}, { model: FAKE_LLM_MODEL }),
+    ).rejects.toBeInstanceOf(UnsupportedChatModelProviderError);
+
+    expect(server.requests.length).toBe(before);
   });
 });

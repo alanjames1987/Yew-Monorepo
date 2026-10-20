@@ -122,3 +122,21 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsBoolean()
   public debug?: boolean;
 }
+
+// GET /search/summary - every GET /search parameter, plus the rag_config
+// whose model writes the summary.
+export class SearchSummaryQueryDTO extends SearchReadManyQueryDTO {
+  constructor(value: any) {
+    super(value);
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    description: 'RAG config whose model summarizes the search results',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID('4')
+  public ragConfigId: string;
+}

@@ -386,9 +386,9 @@
         {editingId ? `Edit ${itemTitle}` : `New ${itemTitle}`}
       </Dialog.Title>
       <Dialog.Description>
-        The provider isn't called on save - the details are only checked for a
-        supported provider, a model and, where the provider needs one, an API
-        key.
+        Saving sends the provider one short test request, so a wrong API key,
+        model or base URL is caught here. Hosted providers charge a few tokens
+        for it.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -480,7 +480,7 @@
       </Button>
       <Button onclick={handleFormSubmit} disabled={isSaving}>
         {#if isSaving}
-          Saving...
+          Checking and saving...
         {:else}
           {editingId ? 'Save' : 'Create'}
         {/if}

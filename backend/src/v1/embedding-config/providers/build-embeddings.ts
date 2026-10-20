@@ -2,6 +2,18 @@ import { Embeddings } from '@langchain/core/embeddings';
 
 import { UnsupportedEmbeddingProviderError } from '../embedding-config.error';
 
+// Provider routing keys buildEmbeddings() supports - exported so the
+// request DTO can reject an unknown provider before anything is built.
+// There's no 'anthropic' here: Anthropic has no embeddings API, and
+// 'voyage' is the provider it recommends (see below).
+export const EMBEDDING_PROVIDERS = [
+  'openai',
+  'ollama',
+  'voyage',
+  'google-genai',
+  'mistralai',
+] as const;
+
 // The entire "provider registry" for V1 - a routing function, not a
 // manifest/schema system (see plans/advanced-search-vector-embeddings.md
 // "Provider adapters"). Provider *types* are code-defined here, not rows

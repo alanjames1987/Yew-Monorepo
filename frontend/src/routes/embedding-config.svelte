@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Pencil, Check, X, Plus } from 'lucide-svelte';
+  import { Pencil, Check, X, Plus, Trash2 } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
@@ -10,6 +10,7 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Card from '$lib/components/ui/card';
   import * as Dialog from '$lib/components/ui/dialog';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import {
     Select,
     SelectContent,
@@ -56,6 +57,10 @@
   let createApiKey = $state('');
   let createChunkSize = $state('1000');
   let createChunkOverlap = $state('150');
+
+  // Delete confirmation state
+  let configToDelete = $state<EmbeddingConfigResult | null>(null);
+  let isDeleting = $state(false);
 
   // Helpers
 
@@ -214,6 +219,34 @@
     }
   }
 
+  // Delete handlers
+
+  async function handleConfirmDelete() {
+    if (!configToDelete) return;
+
+    isDeleting = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/embedding-config/${configToDelete.id}`,
+        { method: 'DELETE' },
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to delete embedding config');
+      }
+
+      configs = configs.filter((c) => c.id !== configToDelete?.id);
+      configToDelete = null;
+    } catch (error) {
+      console.error('Failed to delete embedding config:', error);
+      toast.error('Error', {
+        description: 'Failed to delete the embedding config. Please try again.',
+      });
+    } finally {
+      isDeleting = false;
+    }
+  }
+
   // lifecycle
 
   onMount(() => {
@@ -232,8 +265,8 @@
           Embedding Configs
         </h1>
         <p class="text-muted-foreground mt-2">
-          Vector embedding providers used for semantic search. Attaching one
-          to an integration and reindexing is still done via the API.
+          Vector embedding providers used for semantic search. Attaching one to
+          an integration and reindexing is still done via the API.
         </p>
       </div>
       <Button onclick={() => (isCreateOpen = true)} class="shrink-0 gap-2">
@@ -309,6 +342,15 @@
                       <Pencil class="h-3.5 w-3.5" />
                     </Button>
                   </Card.Title>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    class="h-8 w-8"
+                    onclick={() => (configToDelete = c)}
+                    aria-label="Delete"
+                  >
+                    <Trash2 class="h-4 w-4" />
+                  </Button>
                 {/if}
               </div>
               <Card.Description>
@@ -316,7 +358,9 @@
               </Card.Description>
             </Card.Header>
             <Card.Content>
-              <div class="text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+              <div
+                class="text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4"
+              >
                 <div>
                   <span class="text-foreground font-medium">Dimension:</span>
                   {c.dimension ?? '—'}
@@ -326,8 +370,7 @@
                   {c.config?.chunkSize ?? '—'}
                 </div>
                 <div>
-                  <span class="text-foreground font-medium"
-                    >Chunk overlap:</span
+                  <span class="text-foreground font-medium">Chunk overlap:</span
                   >
                   {c.config?.chunkOverlap ?? '—'}
                 </div>
@@ -350,9 +393,9 @@
     <Dialog.Header>
       <Dialog.Title>New Embedding Config</Dialog.Title>
       <Dialog.Description>
-        Creates the config and provisions its vector index. Attaching it to
-        an integration and reindexing existing content is a separate step,
-        still done via the API for now.
+        Creates the config and provisions its vector index. Attaching it to an
+        integration and reindexing existing content is a separate step, still
+        done via the API for now.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -415,7 +458,11 @@
       <div class="grid grid-cols-2 gap-4">
         <div class="space-y-1.5">
           <Label for="ec-chunk-size">Chunk size</Label>
-          <Input id="ec-chunk-size" type="number" bind:value={createChunkSize} />
+          <Input
+            id="ec-chunk-size"
+            type="number"
+            bind:value={createChunkSize}
+          />
         </div>
         <div class="space-y-1.5">
           <Label for="ec-chunk-overlap">Chunk overlap</Label>
@@ -438,3 +485,26 @@
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
+
+<!-- Delete Confirmation -->
+<AlertDialog.Root open={configToDelete !== null}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Delete embedding config?</AlertDialog.Title>
+      <AlertDialog.Description>
+        Are you sure you want to delete "{configToDelete
+          ? displayName(configToDelete)
+          : ''}"? It's detached from every integration and its indexed vectors
+        are deleted, so semantic search stops using it. This can't be undone.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel onclick={() => (configToDelete = null)}
+        >Cancel</AlertDialog.Cancel
+      >
+      <AlertDialog.Action onclick={handleConfirmDelete} disabled={isDeleting}>
+        {isDeleting ? 'Deleting...' : 'Delete'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

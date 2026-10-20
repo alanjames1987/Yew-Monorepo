@@ -11,6 +11,7 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { EmbeddingConfigEntity } from './entities/embedding-config.entity';
+import { UserIntegrationEmbeddingConfigEntity } from '../user-integration-embedding-config/entities/user-integration-embedding-config.entity';
 
 import { buildEmbeddings } from './providers/build-embeddings';
 import { EmbeddingElasticsearchService } from './embedding-elasticsearch.service';
@@ -60,7 +61,10 @@ export interface EmbeddingConfigReadManyInput extends BaseReadManyInput {
 // is a separate, full first-class resource - see
 // UserIntegrationEmbeddingConfigModule and
 // plans/advanced-search-vector-embeddings.md. This service is scoped to
-// embedding_config itself: create/validate/provision, list, get.
+// embedding_config itself: create/validate/provision, list, get, delete.
+// deleteOne() is the one place it touches attachment rows, using only the
+// entity (not UserIntegrationEmbeddingConfigModule), so the modules stay
+// one-directional.
 
 @Injectable()
 export class EmbeddingConfigService {
@@ -263,6 +267,71 @@ export class EmbeddingConfigService {
     }
 
     return this.toEmbeddingConfig(entity);
+  }
+
+  /**
+   * Deletes a config and everything that only exists because of it: its
+   * integration attachments (user_integration_embedding_config rows,
+   * including soft-deleted ones - the foreign key would otherwise block
+   * the delete) and its Elasticsearch chunk index. The rows go in one
+   * transaction; the index is dropped after it commits, so a failure
+   * there leaves an orphaned index (logged) rather than a config with no
+   * index.
+   */
+  async deleteOne(userId: string, id: string): Promise<void> {
+    const context = {
+      module: 'EmbeddingConfigService',
+      method: 'deleteOne',
+      ...this.contextService.getLoggingContext(),
+      userId,
+      id,
+    };
+
+    const entity = await this.embeddingConfigRepository.findOne({
+      where: { id, userId },
+    });
+
+    if (!entity) {
+      throw new EmbeddingConfigNotFoundError(id);
+    }
+
+    await this.embeddingConfigRepository.manager.transaction(
+      async (manager) => {
+        const removed = await manager.delete(
+          UserIntegrationEmbeddingConfigEntity,
+          { embeddingConfigId: id },
+        );
+
+        this.logger.logWithContext(
+          embeddingConfigLogs.deleteOneAttachmentsRemoved.replace({
+            count: removed.affected ?? 0,
+            id,
+          }),
+          context,
+        );
+
+        await manager.delete(EmbeddingConfigEntity, { id, userId });
+      },
+    );
+
+    try {
+      await this.embeddingElasticsearchService.deleteIndex(id);
+    } catch (error) {
+      this.logger.errorWithContext(
+        embeddingConfigLogs.deleteOneIndexDeleteFailed.replace({
+          id,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      return;
+    }
+
+    this.logger.logWithContext(
+      embeddingConfigLogs.deleteOneComplete.replace({ id, userId }),
+      context,
+    );
   }
 
   /**

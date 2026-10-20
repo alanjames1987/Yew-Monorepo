@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsObject, IsOptional } from 'class-validator';
+import { IsIn, IsString, IsObject, IsOptional } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
+import { EMBEDDING_PROVIDERS } from '../providers/build-embeddings';
 
 // V1 deliberately accepts near-raw JSON for credentials/config (no
 // manifest/schema per provider) - see
@@ -15,9 +16,11 @@ export class EmbeddingConfigCreateOneBodyDTO {
     type: String,
     description:
       'Provider routing key, e.g. openai, ollama, voyage, google-genai, mistralai',
+    enum: EMBEDDING_PROVIDERS,
     example: 'openai',
   })
   @IsString()
+  @IsIn(EMBEDDING_PROVIDERS)
   public provider: string;
 
   @ApiProperty({

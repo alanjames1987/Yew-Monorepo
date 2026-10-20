@@ -26,4 +26,12 @@ export const embeddingConfigLogs = createLogs('embeddingConfigLogs', {
   readManyComplete:
     'Embedding config list retrieval completed with total: $TOTAL',
   readOneNotFoundError: 'Embedding config not found for id: $ID',
+
+  // deleteOne
+  deleteOneAttachmentsRemoved:
+    'Removed $COUNT integration attachments of embedding config $ID before deleting it',
+  deleteOneComplete:
+    'Embedding config $ID and its Elasticsearch index deleted for userId: $USER_ID',
+  deleteOneIndexDeleteFailed:
+    'Embedding config $ID deleted but dropping its Elasticsearch index failed with error: $ERROR',
 });

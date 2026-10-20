@@ -1,7 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsObject, IsOptional, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
+import { CHAT_MODEL_PROVIDERS } from '../../../common/llm/build-chat-model';
 
 // Same near-raw JSON approach as EmbeddingConfigCreateOneBodyDTO:
 // credentials/config are passed through to buildChatModel() as-is.
@@ -13,10 +20,12 @@ export class RagConfigCreateOneBodyDTO {
   @ApiProperty({
     type: String,
     description:
-      'Provider routing key: openai, anthropic, ollama, google-genai, mistralai',
+      'Provider routing key. openai also covers OpenAI-compatible servers via config.baseUrl.',
+    enum: CHAT_MODEL_PROVIDERS,
     example: 'anthropic',
   })
   @IsString()
+  @IsIn(CHAT_MODEL_PROVIDERS)
   public provider: string;
 
   @ApiProperty({
@@ -72,9 +81,15 @@ export class RagConfigUpdateOneBodyDTO {
     Object.assign(this, value);
   }
 
-  @ApiProperty({ type: String, required: false, example: 'openai' })
+  @ApiProperty({
+    type: String,
+    required: false,
+    enum: CHAT_MODEL_PROVIDERS,
+    example: 'openai',
+  })
   @IsOptional()
   @IsString()
+  @IsIn(CHAT_MODEL_PROVIDERS)
   public provider?: string;
 
   @ApiProperty({ type: Object, required: false, example: { apiKey: 'sk-...' } })

@@ -1,0 +1,241 @@
+import { INestApplication } from '@nestjs/common';
+
+import { default as request } from 'supertest';
+
+import { App } from '../../util/app.module';
+
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
+import {
+  FAKE_LLM_API_KEY,
+  FAKE_LLM_EMBEDDING_DIMENSION,
+  FakeLlmServer,
+  startFakeLlmServer,
+} from '../../util/fake-llm-server';
+
+import { EmbeddingElasticsearchService } from '../../../src/v1/embedding-config/embedding-elasticsearch.service';
+
+// Creating an embedding config calls embedQuery("ok") and provisions an
+// Elasticsearch index. The provider is a local fake OpenAI API (see
+// test/util/fake-llm-server.ts). The e2e environment has no Elasticsearch
+// (.env.test doesn't set ELASTICSEARCH_HOST), so the two index calls are
+// stubbed and asserted on instead.
+describe('EmbeddingConfigController (e2e)', () => {
+  let options: any;
+  let app: INestApplication;
+  let cookie: string;
+  let llm: FakeLlmServer;
+  let provisionIndex: jest.SpyInstance;
+  let deleteIndex: jest.SpyInstance;
+  let validBody: any;
+
+  const NON_EXISTENT_ID = '00000000-0000-0000-0000-000000000000';
+
+  function createConfig(body: any = validBody, as = cookie) {
+    return request(app.getHttpServer())
+      .post('/v1/embedding-config')
+      .set('Cookie', as)
+      .send(body);
+  }
+
+  async function createConfigId(as = cookie): Promise<string> {
+    const response = await createConfig(validBody, as).expect(201);
+    return response.body.result.id;
+  }
+
+  beforeAll(async () => {
+    llm = await startFakeLlmServer();
+    validBody = {
+      provider: 'openai',
+      credentials: { apiKey: FAKE_LLM_API_KEY },
+      config: { model: 'fake-embedding', baseUrl: `${llm.url}/v1` },
+      name: 'Fake embeddings',
+    };
+    options = await App.init();
+    app = options.app;
+
+    const esService = app.get(EmbeddingElasticsearchService);
+    provisionIndex = jest
+      .spyOn(esService, 'provisionIndex')
+      .mockResolvedValue(undefined);
+    deleteIndex = jest
+      .spyOn(esService, 'deleteIndex')
+      .mockResolvedValue(undefined);
+
+    await App.clearDatabase();
+  });
+
+  afterAll(async () => {
+    jest.restoreAllMocks();
+    await App.clearDatabase();
+    await App.close();
+    await llm.close();
+  });
+
+  beforeEach(async () => {
+    const values = await createUserAndSessionCookie({
+      options,
+      user: userMock.user,
+    });
+    cookie = values.cookie;
+    provisionIndex.mockClear();
+    deleteIndex.mockClear();
+  });
+
+  afterEach(async () => {
+    await App.clearDatabase();
+  });
+
+  describe('POST /v1/embedding-config', () => {
+    it('(success) validates against the provider and provisions an index', async () => {
+      const before = llm.requests.length;
+
+      const response = await createConfig().expect(201);
+
+      expect(llm.requests.slice(before)).toEqual(['/v1/embeddings']);
+      expect(response.body.result.dimension).toBe(FAKE_LLM_EMBEDDING_DIMENSION);
+      expect(response.body.result.credentials).toBeUndefined();
+      expect(provisionIndex).toHaveBeenCalledWith(
+        response.body.result.id,
+        FAKE_LLM_EMBEDDING_DIMENSION,
+        'cosine',
+      );
+    });
+
+    it('(error) 400 for an unsupported provider, without calling anything', async () => {
+      const before = llm.requests.length;
+
+      await createConfig({ ...validBody, provider: 'anthropic' }).expect(400);
+
+      expect(llm.requests.length).toBe(before);
+      expect(provisionIndex).not.toHaveBeenCalled();
+    });
+
+    it('(error) 422 and nothing saved for a wrong API key', async () => {
+      await createConfig({
+        ...validBody,
+        credentials: { apiKey: 'sk-wrong' },
+      }).expect(422);
+
+      const rows = await options.dataSource.query(
+        'SELECT id FROM embedding_config',
+      );
+      expect(rows).toHaveLength(0);
+      expect(provisionIndex).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('DELETE /v1/embedding-config/:id', () => {
+    it('(success) deletes the config and drops its index', async () => {
+      const id = await createConfigId();
+
+      await request(app.getHttpServer())
+        .delete(`/v1/embedding-config/${id}`)
+        .set('Cookie', cookie)
+        .expect(204);
+
+      await request(app.getHttpServer())
+        .get(`/v1/embedding-config/${id}`)
+        .set('Cookie', cookie)
+        .expect(404);
+
+      expect(deleteIndex).toHaveBeenCalledWith(id);
+    });
+
+    it('(success) removes its integration attachments, including detached ones', async () => {
+      const id = await createConfigId();
+
+      // Two integrations: one stays attached, one is attached then
+      // detached (a soft-deleted row the foreign key still sees)
+      const attachmentIds: string[] = [];
+      for (const domain of ['gmail', 'hello-world']) {
+        const integration = await request(app.getHttpServer())
+          .post('/v1/user-integration')
+          .set('Cookie', cookie)
+          .send({
+            integrationId: domain,
+            integrationDomain: domain,
+            credentials: { token: 'fake-token' },
+          })
+          .expect(201);
+
+        const attachment = await request(app.getHttpServer())
+          .post('/v1/user-integration-embedding-config')
+          .set('Cookie', cookie)
+          .send({
+            userIntegrationId: integration.body.result.id,
+            embeddingConfigId: id,
+          })
+          .expect(201);
+        attachmentIds.push(attachment.body.result.id);
+      }
+
+      await request(app.getHttpServer())
+        .delete(`/v1/user-integration-embedding-config/${attachmentIds[1]}`)
+        .set('Cookie', cookie)
+        .expect(204);
+
+      await request(app.getHttpServer())
+        .delete(`/v1/embedding-config/${id}`)
+        .set('Cookie', cookie)
+        .expect(204);
+
+      const rows = await options.dataSource.query(
+        'SELECT id FROM user_integration_embedding_config WHERE embedding_config_id = $1',
+        [id],
+      );
+      expect(rows).toHaveLength(0);
+    });
+
+    it('(success) still deletes the config when dropping the index fails', async () => {
+      const id = await createConfigId();
+      deleteIndex.mockRejectedValueOnce(new Error('index delete failed'));
+
+      await request(app.getHttpServer())
+        .delete(`/v1/embedding-config/${id}`)
+        .set('Cookie', cookie)
+        .expect(204);
+
+      const rows = await options.dataSource.query(
+        'SELECT id FROM embedding_config WHERE id = $1',
+        [id],
+      );
+      expect(rows).toHaveLength(0);
+    });
+
+    it('(error) 404 for a non-existent config', async () => {
+      await request(app.getHttpServer())
+        .delete(`/v1/embedding-config/${NON_EXISTENT_ID}`)
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+
+    it("(error) 404 and nothing deleted for another user's config", async () => {
+      const other = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+      const otherId = await createConfigId(other.cookie);
+
+      await request(app.getHttpServer())
+        .delete(`/v1/embedding-config/${otherId}`)
+        .set('Cookie', cookie)
+        .expect(404);
+
+      const rows = await options.dataSource.query(
+        'SELECT id FROM embedding_config WHERE id = $1',
+        [otherId],
+      );
+      expect(rows).toHaveLength(1);
+      expect(deleteIndex).not.toHaveBeenCalled();
+    });
+
+    it('(error) 403 if not authenticated', async () => {
+      const id = await createConfigId();
+
+      await request(app.getHttpServer())
+        .delete(`/v1/embedding-config/${id}`)
+        .expect(403);
+    });
+  });
+});
