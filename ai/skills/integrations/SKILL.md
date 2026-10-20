@@ -52,6 +52,7 @@ Every integration task result must also match the polling persistence contract:
     searchableText: string; // Required for search indexing
   }>;
   tasks?: BaseTask[];
+  syncState?: Record<string, any>; // Merged into user_integration.sync_state after output is saved
 }
 ```
 
@@ -63,6 +64,7 @@ Important mapping used by polling:
 - Polling maps `output.content` -> `content`.
 - Polling maps `output.timestamp` -> `externalTimestamp`.
 - Polling maps `output.searchableText` -> `searchableText`.
+- Polling passes stored `sync_state` in as `credentials.__syncState` (and `config` as `credentials.__config`); a result's `syncState` is shallow-merged back only after its output is saved. See `docs/docs/integration/writing-integrations.md` "Handling Deletions and Updates" and `google-calendar/` for sync-token incremental sync.
 
 Polling precondition — non-obvious, confirmed by hitting it directly on
 2026-07-08: `PollingScheduler` unconditionally skips any user-integration

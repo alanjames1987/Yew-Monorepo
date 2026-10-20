@@ -697,22 +697,23 @@ export class GmailTaskResult extends BaseTaskResult {
 
 **4. Polling System Integration**
 
-The polling processor should detect `syncState` and update the database:
+`syncState` round-trips through the polling system (implemented - see the
+Google Calendar integration for a working example of sync-token
+incremental sync):
 
-```typescript
-// In polling.processor.ts (example - not implemented yet)
-if (result.syncState?.lastHistoryId) {
-  await this.userIntegrationService.updateOne({
-    id: userIntegrationId,
-    syncState: {
-      ...currentSyncState,
-      lastHistoryId: result.syncState.lastHistoryId
-    }
-  });
-}
-```
+- **In**: `PollingProcessor` passes the stored `user_integration.sync_state`
+  into the integration as `credentials.__syncState`, next to
+  `credentials.__config`. Read both in the constructor -
+  `refreshCredentials()` replaces `this.credentials`.
+- **Out**: if a task result has `syncState`, `PollingService.updateSyncState`
+  shallow-merges it into the stored value (read fresh, not from the job).
+  Set a key to `null` to clear it.
+- **Ordering**: the merge runs only after that result's `output` is saved,
+  so a token never moves past content that wasn't saved. Return the new
+  token from the **last** page of a paginated run, not the first.
 
-The polling service should handle deletion markers:
+The polling service should handle deletion markers (example - not
+implemented yet, see the content update/delete follow-up):
 
 ```typescript
 // In polling.service.ts - saveOutput() (example - not implemented yet)

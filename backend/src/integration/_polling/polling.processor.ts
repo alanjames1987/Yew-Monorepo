@@ -31,7 +31,7 @@
  *    job.data is the exact jobData object PollingProducer built (see that
  *    file's createInitialPollTask/enqueueFollowUpTasks/enqueueRetryTask).
  *    Destructures: { userIntegrationId, integrationDomain, credentials,
- *    config, task, pollIntervalMinutes } = job.data.
+ *    config, syncState, task, pollIntervalMinutes } = job.data.
  *
  * 2. Early return null if !INTEGRATIONS_ENABLED (secrets.ts) - lets the app
  *    run with polling fully disabled, e.g. local dev.
@@ -40,7 +40,10 @@
  *    - contentLookup = new UserIntegrationContentLookup(userIntegrationContentService, userIntegrationId)
  *      (see content-lookup.ts) - supplies the exists/readStates callbacks the
  *      plugin needs to know what it's already saved.
- *    - integrationInputCredentials = { ...credentials, __config: config }
+ *    - integrationInputCredentials = { ...credentials, __config: config,
+ *      __syncState: syncState } - syncState is the job's snapshot of
+ *      user_integration.sync_state, taken when the chain's start task was
+ *      enqueued.
  *    - integration = integrationLoaderService.getInstance(integrationDomain,
  *      integrationInputCredentials, contentLookup.exists, credentialService,
  *      userIntegrationId, logger, contentLookup.readStates) -> the
@@ -60,6 +63,10 @@
  *    - if result.output.length > 0: await pollingService.saveOutput(
  *      userIntegrationId, integrationVersion, result.output) - see
  *      polling.service.ts for the full shape saveOutput expects/does.
+ *    - if result.syncState: await pollingService.updateSyncState(
+ *      userIntegrationId, result.syncState) - deliberately after saveOutput,
+ *      so state like a sync token only moves forward once the content it
+ *      covers is saved.
  *    - if result.tasks?.length > 0: await pollingProducer.enqueueFollowUpTasks(
  *      job.data, result.tasks)
  *    - isTerminalTask = !result.tasks || result.tasks.length === 0. If
@@ -162,6 +169,7 @@ export class PollingProcessor {
       integrationDomain,
       credentials,
       config,
+      syncState,
       task,
       pollIntervalMinutes,
     } = job.data;
@@ -211,6 +219,7 @@ export class PollingProcessor {
       const integrationInputCredentials = {
         ...(credentials || {}),
         __config: config || {},
+        __syncState: syncState || {},
       };
 
       // IntegrationLoaderService.getInstance() deliberately returns undefined
@@ -273,6 +282,15 @@ export class PollingProcessor {
           userIntegrationId,
           integrationVersion,
           result.output,
+        );
+      }
+
+      // Save sync state (e.g. a sync token) only after the output it covers
+      // is saved - a crash in between re-fetches data rather than skipping it
+      if (result.syncState) {
+        await this.pollingService.updateSyncState(
+          userIntegrationId,
+          result.syncState,
         );
       }
 

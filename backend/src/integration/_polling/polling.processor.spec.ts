@@ -72,6 +72,15 @@
  *           (output produced even though more tasks remain) -> called.
  *      This is the exact truth table PollingProcessor.handleTask's
  *      isTerminalTask logic implements - see that file's step 4.
+ *
+ * 6. describe('handleTask - syncState')
+ *    - The job's syncState reaches the integration as
+ *      credentials.__syncState (and defaults to {} when absent), alongside
+ *      __config.
+ *    - A result carrying syncState is passed to
+ *      pollingService.updateSyncState, and only after saveOutput - the
+ *      ordering that keeps a sync token from moving past unsaved content.
+ *    - A result with no syncState never calls updateSyncState.
  */
 
 import { Test, TestingModule } from '@nestjs/testing';
@@ -142,6 +151,7 @@ describe('PollingProcessor', () => {
           useValue: {
             saveOutput: jest.fn(),
             updateLastSyncAt: jest.fn(),
+            updateSyncState: jest.fn(),
           },
         },
         {
@@ -397,6 +407,90 @@ describe('PollingProcessor', () => {
         'integration-123',
         5,
       );
+    });
+  });
+  describe('handleTask - syncState', () => {
+    const buildJob = (syncState?: Record<string, any>): Partial<Job> => ({
+      id: 'test-job-id',
+      data: {
+        userIntegrationId: 'integration-123',
+        userId: 'user-456',
+        integrationDomain: 'google-calendar',
+        credentials: { refreshToken: 'r' },
+        config: { maxFutureDays: 30 },
+        syncState,
+        task: { type: 'start', payload: {} },
+        pollIntervalMinutes: 5,
+      },
+    });
+
+    const mockRunTask = (result: Record<string, unknown>) => {
+      const integrationLoaderService = processor[
+        'integrationLoaderService'
+      ] as any;
+      integrationLoaderService.getInstance = jest
+        .fn()
+        .mockImplementation(() => ({
+          initialize: jest.fn().mockResolvedValue(undefined),
+          shutdown: jest.fn().mockResolvedValue(undefined),
+          runTask: jest.fn().mockResolvedValue(result),
+        }));
+      return integrationLoaderService;
+    };
+
+    it('passes the job syncState into the integration as __syncState', async () => {
+      const integrationLoaderService = mockRunTask({ output: [], tasks: [] });
+
+      await processor.handleTask(buildJob({ syncToken: 'tok-1' }) as Job);
+
+      expect(integrationLoaderService.getInstance.mock.calls[0][1]).toEqual({
+        refreshToken: 'r',
+        __config: { maxFutureDays: 30 },
+        __syncState: { syncToken: 'tok-1' },
+      });
+    });
+
+    it('defaults __syncState to an empty object', async () => {
+      const integrationLoaderService = mockRunTask({ output: [], tasks: [] });
+
+      await processor.handleTask(buildJob() as Job);
+
+      expect(
+        integrationLoaderService.getInstance.mock.calls[0][1].__syncState,
+      ).toEqual({});
+    });
+
+    it('saves returned syncState after the output it covers', async () => {
+      const order: string[] = [];
+      (pollingService.saveOutput as jest.Mock).mockImplementation(async () => {
+        order.push('saveOutput');
+      });
+      (pollingService.updateSyncState as jest.Mock).mockImplementation(
+        async () => {
+          order.push('updateSyncState');
+        },
+      );
+      mockRunTask({
+        output: [{ id: '1', content: {}, searchableText: '' }],
+        tasks: [],
+        syncState: { syncToken: 'tok-2' },
+      });
+
+      await processor.handleTask(buildJob() as Job);
+
+      expect(pollingService.updateSyncState).toHaveBeenCalledWith(
+        'integration-123',
+        { syncToken: 'tok-2' },
+      );
+      expect(order).toEqual(['saveOutput', 'updateSyncState']);
+    });
+
+    it('does not touch syncState when the result has none', async () => {
+      mockRunTask({ output: [], tasks: [] });
+
+      await processor.handleTask(buildJob() as Job);
+
+      expect(pollingService.updateSyncState).not.toHaveBeenCalled();
     });
   });
 });

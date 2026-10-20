@@ -3,7 +3,8 @@
  * OVERVIEW
  * ============================================================================
  *
- * This file tests `PollingService.saveOutput` and `PollingService.updateLastSyncAt`
+ * This file tests `PollingService.saveOutput`, `PollingService.updateLastSyncAt`
+ * and `PollingService.updateSyncState`
  * against a NestJS `TestingModule` where `UserIntegrationService`,
  * `UserIntegrationContentService`, `ElasticsearchContentService`, and
  * `EmbeddingIndexerService` are all replaced with `jest.fn()` mocks. It
@@ -53,6 +54,11 @@
  *    lastSyncAt: <frozen now>, nextSyncAt: <frozen now + 5 minutes> } -
  *    verifies the exact minute-to-millisecond math in
  *    PollingService.updateLastSyncAt.
+ *
+ * 5. 'merges returned syncState into the stored sync_state'
+ *    readOne resolves an existing syncState; updateSyncState must keep
+ *    untouched keys, overwrite returned ones, and keep explicit nulls (how
+ *    an integration clears a key).
  */
 
 import { Test, TestingModule } from '@nestjs/testing';
@@ -184,5 +190,21 @@ describe('PollingService', () => {
     );
 
     jest.useRealTimers();
+  });
+  it('merges returned syncState into the stored sync_state', async () => {
+    (userIntegrationService.readOne as jest.Mock).mockResolvedValueOnce({
+      id: 'ui-1',
+      syncState: { syncToken: 'old', windowEnd: '2026-01-01', other: 'kept' },
+    });
+
+    await service.updateSyncState('ui-1', {
+      syncToken: 'new',
+      windowEnd: null,
+    });
+
+    expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
+      id: 'ui-1',
+      syncState: { syncToken: 'new', windowEnd: null, other: 'kept' },
+    });
   });
 });

@@ -85,6 +85,12 @@ export abstract class BaseTaskResult {
   // optional: follow-up tasks like subdirectories or files
   tasks?: BaseTask[];
 
+  // optional: keys to merge into user_integration.sync_state (e.g. a sync
+  // token for incremental sync), saved by PollingProcessor only after this
+  // result's output has been saved. Set a key to null to clear it. The
+  // current state reaches the integration as `credentials.__syncState`.
+  syncState?: Record<string, any>;
+
   // TODO: possibly add other fields
   // like metadata, timing, file stats, etc.
 
