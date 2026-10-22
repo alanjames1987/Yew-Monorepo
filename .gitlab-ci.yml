@@ -167,6 +167,50 @@ manual-build-docs:
         docker push "$IMAGE_NAME:${VERSION_TAG}"
       fi
 
+manual-build-api-docs:
+  stage: Build
+  image: docker:24.0.7
+  services:
+    - docker:24.0.7-dind
+    - name: postgres:16
+      alias: localhost
+    - name: redis:8
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/api-docs"
+    POSTGRES_DB: yew_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    POSTGRES_HOST_AUTH_METHOD: trust
+    POSTGRES_URL: localhost
+    POSTGRES_PORT: "5432"
+    POSTGRES_USERNAME: postgres
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
+      when: manual
+  script:
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
+    - apk add --no-cache nodejs npm
+    - npm install -g pnpm@10
+    - cd backend
+    - pnpm install --frozen-lockfile
+    - pnpm run generate:openapi
+    - cd ..
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile.api-docs .
+    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
+    - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
+    - docker push "$IMAGE_NAME:latest"
+    - |
+      if [ -n "${VERSION_TAG}" ]; then
+        echo "Also tagging as ${VERSION_TAG}"
+        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
+        docker push "$IMAGE_NAME:${VERSION_TAG}"
+      fi
+
 manual-build-proxy:
   stage: Build
   image: docker:24.0.7
@@ -302,6 +346,38 @@ manual-deploy-docs:
     TFVARS_LOCAL_PATH: "infra/aws/managed/terraform.ci.tfvars"
     TF_IMAGE_VAR_NAME: "developers_image_tag"
     TF_MODULE_TARGET: "module.compute_developers"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
+      when: manual
+  before_script:
+    - apk add --no-cache aws-cli bash
+  script:
+    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
+    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
+    - aws s3 cp "${TFVARS_S3_URI}" "${TFVARS_LOCAL_PATH}"
+    - |
+      if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
+        sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
+      else
+        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+      fi
+    - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
+    - terraform -chdir=infra/aws/managed init
+    - terraform -chdir=infra/aws/managed apply -auto-approve -var-file=terraform.ci.tfvars -target=${TF_MODULE_TARGET}
+
+manual-deploy-api-docs:
+  stage: Deploy
+  image:
+    name: hashicorp/terraform:1.7.5
+    entrypoint: [""]
+  resource_group: terraform-apply-dev-api-docs
+  needs:
+    - manual-build-api-docs
+  variables:
+    TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
+    TFVARS_LOCAL_PATH: "infra/aws/managed/terraform.ci.tfvars"
+    TF_IMAGE_VAR_NAME: "api_docs_image_tag"
+    TF_MODULE_TARGET: "module.compute_api_docs"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
