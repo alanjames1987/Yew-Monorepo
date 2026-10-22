@@ -3,25 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <title>Yew Search API Docs</title>
-    <link rel="stylesheet" href="./swagger-ui.css" />
-    <link rel="icon" href="./favicon-32x32.png" sizes="32x32" />
-    <link rel="icon" href="./favicon-16x16.png" sizes="16x16" />
+    <style>body { margin: 0; }</style>
   </head>
   <body>
-    <div id="swagger-ui"></div>
-    <script src="./swagger-ui-bundle.js"></script>
-    <script src="./swagger-ui-standalone-preset.js"></script>
-    <script>
-      window.onload = () => {
-        window.ui = SwaggerUIBundle({
-          url: './openapi.json',
-          dom_id: '#swagger-ui',
-          presets: [
-            SwaggerUIBundle.presets.apis,
-            SwaggerUIStandalonePreset,
-          ],
-        });
-      };
-    </script>
+    <redoc spec-url="./openapi.json"></redoc>
+    <script src="./redoc.standalone.js"></script>
   </body>
 </html>
