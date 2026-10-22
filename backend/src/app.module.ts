@@ -37,8 +37,6 @@ import { RagConfigModule } from './v1/rag-config/rag-config.module';
 import { AgentConfigModule } from './v1/agent-config/agent-config.module';
 import { SearchModule } from './v1/search/search.module';
 
-import { TestingModule } from './v1/testing/testing.module';
-
 // integration polling
 
 import { PollingModule } from './integration/_polling/polling.module';
@@ -58,13 +56,7 @@ import {
 
 // app controllers
 
-import {
-  HealthCheckController,
-  SecretCheckController,
-  DatabaseCheckController,
-  IntegrationCheckController,
-  RootController,
-} from './app.controller';
+import { RootController } from './app.controller';
 
 @Module({
   imports: [
@@ -113,19 +105,11 @@ import {
     AgentConfigModule,
     SearchModule,
 
-    TestingModule,
-
     PollingModule,
 
     McpModule,
   ],
-  controllers: [
-    HealthCheckController,
-    SecretCheckController,
-    DatabaseCheckController,
-    IntegrationCheckController,
-    RootController,
-  ],
+  controllers: [RootController],
 })
 export class AppModule {
   constructor(private readonly integrations: IntegrationLoaderService) {}

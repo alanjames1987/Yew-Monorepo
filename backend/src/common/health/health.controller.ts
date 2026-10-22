@@ -1,6 +1,7 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOkResponse } from '@nestjs/swagger';
 import { HealthService } from './health.service';
+import { AuthorizationGuard } from '../auth/authorization.guard';
 
 @ApiTags('Health')
 @Controller('health')
@@ -8,72 +9,49 @@ export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
   /**
-   * Liveness probe - Is the application running?
-   * Returns 200 if the application is alive (can receive requests)
+   * Full status - combines liveness/readiness with live database
+   * (Postgres, Elasticsearch) checks, registered integrations, and
+   * argon2-hashed secrets (never the raw values).
    */
-  @Get('live')
+  @Get('status')
+  @UseGuards(AuthorizationGuard)
   @ApiOkResponse({
-    description: 'Application is alive',
+    description: 'Full application status',
     schema: {
       type: 'object',
       properties: {
-        status: { type: 'string', example: 'ok' },
+        status: { type: 'string', example: 'healthy' },
+        live: { type: 'boolean', example: true },
+        ready: { type: 'boolean', example: true },
         timestamp: { type: 'string', example: '2025-10-28T10:00:00.000Z' },
-      },
-    },
-  })
-  getLiveness() {
-    return {
-      status: 'ok',
-      timestamp: new Date().toISOString(),
-    };
-  }
-
-  /**
-   * Readiness probe - Is the application ready to serve traffic?
-   * Returns 200 if all dependencies (DB, cache, etc.) are healthy
-   */
-  @Get('ready')
-  @ApiOkResponse({
-    description: 'Application is ready',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'ok' },
-        timestamp: { type: 'string', example: '2025-10-28T10:00:00.000Z' },
-        checks: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              component: { type: 'string', example: 'database' },
-              healthy: { type: 'boolean', example: true },
-              latency: { type: 'number', example: 0.023 },
-              timestamp: {
-                type: 'string',
-                example: '2025-10-28T10:00:00.000Z',
-              },
+        uptime: { type: 'number', example: 123.68 },
+        version: { type: 'string', example: '2026.10.22.0' },
+        databases: {
+          type: 'object',
+          properties: {
+            count: { type: 'number', example: 2 },
+            databases: {
+              type: 'array',
+              items: { type: 'object' },
             },
           },
         },
+        integrations: {
+          type: 'object',
+          properties: {
+            registeredCount: { type: 'number', example: 7 },
+            integrations: {
+              type: 'array',
+              items: { type: 'object' },
+            },
+          },
+        },
+        secrets: { type: 'object' },
       },
     },
   })
-  async getReadiness() {
-    const checks = await this.healthService.performHealthChecks();
-    const allHealthy = checks.every((check) => check.healthy);
-
-    return {
-      status: allHealthy ? 'ok' : 'degraded',
-      timestamp: new Date().toISOString(),
-      checks: checks.map((check) => ({
-        component: check.component,
-        healthy: check.healthy,
-        latency: check.latency,
-        error: check.error,
-        timestamp: check.timestamp.toISOString(),
-      })),
-    };
+  async getStatus() {
+    return this.healthService.getFullStatus();
   }
 
   /**
