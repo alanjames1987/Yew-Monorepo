@@ -6,7 +6,7 @@
 
 export const config = {
   // Links
-  loginUrl: import.meta.env.PUBLIC_LOGIN_URL || 'https://app.yewsearch.com/#/login',
+  getStartedUrl: import.meta.env.PUBLIC_GET_STARTED_URL || 'https://developers.yewsearch.com/docs/getting-started/',
   docsUrl: import.meta.env.PUBLIC_DOCS_URL || 'https://developers.yewsearch.com',
 
   // Site metadata
