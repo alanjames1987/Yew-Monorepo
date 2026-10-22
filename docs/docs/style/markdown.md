@@ -5,7 +5,7 @@ How I like documentation and code comments to be written. Apply these to every p
 ## Prose
 
 ### No Em-Dashes
-Don't use the em-dash character ("—") in prose, comments, or commit messages. Use a comma where a parenthetical pause fits, or split into two sentences when the thought is heavier. Em-dashes read as AI-generated; commas don't.
+Don't use the em-dash character ("-") in prose, comments, or commit messages. Use a comma where a parenthetical pause fits, or split into two sentences when the thought is heavier. Em-dashes read as AI-generated; commas don't.
 
 ### Plain, Conversational Wording
 Write the way you'd explain something to a colleague, not the way an academic paper would phrase it. Prefer short, common verbs (use, help, run, set, check, show) over polysyllabic ones (utilize, facilitate, instantiate, leverage). Skip stilted constructions ("in the event that", "due to the fact that", "with respect to") in favor of plain words ("if", "because", "about"). Replace abstract or metaphorical phrasings with the literal version of what you mean: say what differs, what's missing, or what depends on what, rather than dressing it up. If a word wouldn't survive being read aloud in a meeting, swap it.

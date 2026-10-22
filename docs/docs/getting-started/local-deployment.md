@@ -40,20 +40,20 @@ Four things run locally. Two are managed by Docker Compose, two run natively via
 
 | Component | How it runs | Port | What it does |
 |---|---|---|---|
-| PostgreSQL | Docker Compose | 5432 | Primary database — stores users, integrations, and all synced content |
+| PostgreSQL | Docker Compose | 5432 | Primary database - stores users, integrations, and all synced content |
 | Redis | Docker Compose | 6379 | Session store and Bull task queue for the integration polling system |
 | NestJS backend | `pnpm run start:dev` | 8443 | REST API, polling scheduler, OAuth handling, search |
-| Svelte frontend | `pnpm run dev` | 5173 | Browser UI — login, search, integration management |
+| Svelte frontend | `pnpm run dev` | 5173 | Browser UI - login, search, integration management |
 
 **Docker Compose** (`infra/docker/docker-compose.yaml`) starts and manages PostgreSQL
 and Redis. Data is persisted in named Docker volumes so it survives container restarts.
 (There is also a repo-root `docker-compose.yaml` that containerizes the backend and
-frontend too, for running the entire application with one command — see
+frontend too, for running the entire application with one command - see
 [Fully Offline: One-Command Docker Compose](#fully-offline-one-command-docker-compose).)
 
 **The backend** runs natively (not in Docker) so you get fast TypeScript watch-mode
 reloading. It connects to PostgreSQL and Redis on localhost. On first boot it
-auto-creates all database tables — no migration commands needed.
+auto-creates all database tables - no migration commands needed.
 
 **The frontend** is a Svelte SPA served by Vite's dev server. It talks directly to
 the backend at `http://localhost:8443`. The backend URL is injected at startup via
@@ -69,13 +69,13 @@ and proves the full pipeline works: scheduler → Redis queue → worker → Pos
 
 Install these before you start. If you already have them, skip ahead.
 
-- **Node.js 20** — check with `node --version`
-- **pnpm** — install with `npm install -g pnpm`, then check with `pnpm --version`
-- **Docker** — used to run Postgres and Redis via Docker Compose. Check with `docker --version`
+- **Node.js 20** - check with `node --version`
+- **pnpm** - install with `npm install -g pnpm`, then check with `pnpm --version`
+- **Docker** - used to run Postgres and Redis via Docker Compose. Check with `docker --version`
 
 ---
 
-## Step 1 — Start PostgreSQL and Redis
+## Step 1 - Start PostgreSQL and Redis
 
 The backend requires both of these. `infra/docker/docker-compose.yaml` defines
 both services with credentials that match the default `.env.example` values.
@@ -96,7 +96,7 @@ You should see `yew-postgres` and `yew-redis` listed with status `running`.
 
 ---
 
-## Step 2 — Configure the Backend
+## Step 2 - Configure the Backend
 
 The `docker compose up -d` command in Step 1 already ran from `backend/`. Stay there.
 
@@ -109,13 +109,13 @@ cp .env.example .env
 Open `.env` in your editor. The default values already match the Docker containers
 you just started, so you only need to make two changes:
 
-**Change 1** — Enable integrations so the polling system runs:
+**Change 1** - Enable integrations so the polling system runs:
 
 ```
 INTEGRATIONS_ENABLED=true
 ```
 
-**Change 2** — Make sure CORS allows the Vite dev server port:
+**Change 2** - Make sure CORS allows the Vite dev server port:
 
 ```
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
@@ -126,7 +126,7 @@ to fill in `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` for this guide.
 
 ---
 
-## Step 3 — Install Backend Dependencies
+## Step 3 - Install Backend Dependencies
 
 Still inside `backend/`:
 
@@ -139,7 +139,7 @@ minute or two the first time.
 
 ---
 
-## Step 4 — Start the Backend
+## Step 4 - Start the Backend
 
 ```bash
 pnpm run start:dev
@@ -171,7 +171,7 @@ Then open `http://localhost:8443/docs` in your browser to confirm the Swagger UI
 
 ---
 
-## Step 5 — Create Your User Account
+## Step 5 - Create Your User Account
 
 The app has no registration page. Users are created through the CLI. Run this from
 inside the `backend/` directory:
@@ -180,7 +180,7 @@ inside the `backend/` directory:
 pnpm run cli user:create --email="you@example.com" --name="Your Name"
 ```
 
-The CLI will prompt you for a password. Type it (nothing will appear on screen —
+The CLI will prompt you for a password. Type it (nothing will appear on screen -
 that is normal) and press Enter.
 
 You should see:
@@ -196,7 +196,7 @@ For all available CLI commands see [List of CLI Commands](../backend/cli/list-of
 
 ---
 
-## Step 6 — Set up the Frontend
+## Step 6 - Set up the Frontend
 
 Open a new terminal and navigate to the frontend:
 
@@ -219,7 +219,7 @@ automatically during development.
 
 ---
 
-## Step 7 — Start the Frontend
+## Step 7 - Start the Frontend
 
 ```bash
 pnpm run dev
@@ -245,23 +245,23 @@ You should see the login page.
 
 ---
 
-## Step 8 — Log In
+## Step 8 - Log In
 
 On the login page at `http://localhost:5173`, enter the email and password you
 used in Step 5.
 
 After a successful login you will be redirected to the search page. The search
-bar will be empty because no content has been synced yet. That is expected —
+bar will be empty because no content has been synced yet. That is expected -
 you will fix that in the next step.
 
 ---
 
-## Step 9 — Connect an Integration (no OAuth required)
+## Step 9 - Connect an Integration (no OAuth required)
 
 The app ships with a `hello-world` integration. It requires no credentials,
 no OAuth, and no external services. It simply generates small text records
 every time the polling system runs. It is perfect for confirming that the full
-pipeline — scheduling, task queue, content storage, and search — all work
+pipeline - scheduling, task queue, content storage, and search - all work
 correctly.
 
 Link it to your user account using the CLI. From the `backend/` directory:
@@ -301,7 +301,7 @@ see results appear.
 
 - Are Postgres and Redis running? `cd infra/docker && docker compose ps`
 - Did you copy `.env.example` to `.env`? Check with `ls -la backend/.env`
-- Look at the error in the terminal — TypeORM connection errors usually say
+- Look at the error in the terminal - TypeORM connection errors usually say
   "Connection refused" and tell you exactly which host/port it tried
 
 ### Login fails with a network error
@@ -312,12 +312,12 @@ see results appear.
 
 ### Login fails with "invalid credentials"
 
-- Re-run the `user:create` CLI command — it will tell you if the user already exists
+- Re-run the `user:create` CLI command - it will tell you if the user already exists
 - Use `pnpm run cli user:update-password --email="you@example.com"` to reset your password
 
 ### No search results after connecting hello-world
 
-- Wait a full minute — the scheduler only runs every 60 seconds
+- Wait a full minute - the scheduler only runs every 60 seconds
 - Check the backend terminal for log lines mentioning `PollingScheduler` and `hello-world`
 - Verify `INTEGRATIONS_ENABLED=true` is set in `backend/.env`
 - Restart the backend after changing `.env`
@@ -325,7 +325,7 @@ see results appear.
 ### Stopping and restarting
 
 If you stop the backend and start it again later, the database tables will still
-be there — TypeORM's `synchronize` mode only creates what is missing, it does not
+be there - TypeORM's `synchronize` mode only creates what is missing, it does not
 wipe existing data. Your user account and any synced content will persist across
 container restarts because data is stored in named Docker volumes.
 
@@ -360,7 +360,7 @@ See also the `db-reset` recipe in `ai/skills/backend-admin-cli/SKILL.md`.
 ### OAuth integrations (Gmail, Slack, etc.)
 
 OAuth integrations only load at all when `OFFLINE_MODE` is not `true` (see
-[Fully Offline](#fully-offline-one-command-docker-compose) below) — with
+[Fully Offline](#fully-offline-one-command-docker-compose) below) - with
 `OFFLINE_MODE=true`, gmail and any future OAuth integration (manifest
 `authType: "oauth"`) is excluded from the integration catalog entirely, so
 there is nothing to click. With `OFFLINE_MODE=false` (the default for the
@@ -373,7 +373,7 @@ Google will refuse to redirect to a localhost address for security reasons.
 
 **To test OAuth locally you have two options:**
 
-**Option A — Use ngrok (quickest)**
+**Option A - Use ngrok (quickest)**
 
 1. Install ngrok: `brew install ngrok` or download from ngrok.com
 2. Expose your local backend: `ngrok http 8443`
@@ -392,7 +392,7 @@ Google will refuse to redirect to a localhost address for security reasons.
 
 Note: the ngrok URL changes every time you restart ngrok (unless you have a paid plan).
 
-**Option B — Skip OAuth entirely for local dev**
+**Option B - Skip OAuth entirely for local dev**
 
 Use the `hello-world` integration (Step 9) to verify the full pipeline works.
 Use the real OAuth integrations only in a deployed environment where you have a
@@ -420,11 +420,11 @@ Once everything is set up, here is how to start it each day:
 # Start infrastructure (if not already running)
 cd infra/docker && docker compose start
 
-# Terminal 1 — backend
+# Terminal 1 - backend
 cd backend
 pnpm run start:dev
 
-# Terminal 2 — frontend
+# Terminal 2 - frontend
 cd frontend
 pnpm run dev
 ```
@@ -435,7 +435,7 @@ Open `http://localhost:5173`.
 
 ## Verifying the environment with lab scripts
 
-Once the backend is running, use the scripts in `lab/alan/` to confirm each layer of the stack is reachable and working. These scripts are the approved way to verify connectivity — do not test by clicking through the UI.
+Once the backend is running, use the scripts in `lab/alan/` to confirm each layer of the stack is reachable and working. These scripts are the approved way to verify connectivity - do not test by clicking through the UI.
 
 ### Check service connectivity
 
@@ -477,8 +477,8 @@ If all three pass, your local environment is fully operational. See [Testing](..
 ## Fully Offline: One-Command Docker Compose
 
 Everything above runs the backend and frontend natively for fast reload
-during active development. If you instead want the entire application —
-Postgres, Redis, backend, and frontend — running as containers with a
+during active development. If you instead want the entire application -
+Postgres, Redis, backend, and frontend - running as containers with a
 single command and no external network access required, use the repo-root
 `docker-compose.yaml`:
 
@@ -497,11 +497,11 @@ This brings up all four services on the shared `yew` Docker network:
 | Frontend | `yew-frontend` | 3000 |
 
 Backend container config lives in `backend/.env.docker-compose`, and
-frontend config lives in `frontend/.env.docker-compose` — edit those
+frontend config lives in `frontend/.env.docker-compose` - edit those
 directly rather than the root `.env` (which only covers the Postgres/Redis
 credentials shared by the root compose invocation).
 
-**`OFFLINE_MODE=true` by default** in `backend/.env.docker-compose` — only
+**`OFFLINE_MODE=true` by default** in `backend/.env.docker-compose` - only
 credential-based integrations (`crawler`, `ftp`, `hello-world`) are loaded;
 OAuth-based integrations like `gmail` are excluded entirely, since there is
 no reachable external callback URL in this mode. Set it to `false` if this
@@ -510,7 +510,7 @@ available too.
 
 Because the backend rebuilds a Docker image on every code change, this flow
 is slower to iterate against than the native `pnpm run start:dev` flow
-above — use it to verify the whole app runs correctly as it would be
+above - use it to verify the whole app runs correctly as it would be
 deployed, not as your primary edit-save-reload loop.
 
 Bring individual layers up on their own too, matching the same pattern as

@@ -2,16 +2,16 @@
 
 > **Status: proposed design, not yet implemented.** This describes the
 > planned V2 permission system (see `docs/docs/roadmap/detailed-roadmap.md`
-> — permissions is the prerequisite unlock for the MCP server and
+> - permissions is the prerequisite unlock for the MCP server and
 > conversational assistant). Nothing in this document is live in the
 > codebase today. It's written here rather than in `plans/` because it's
 > intended to become the reference doc once built, not just a reasoning
-> trail — but until it's implemented, treat every code sample as a
+> trail - but until it's implemented, treat every code sample as a
 > proposal, not current behavior.
 >
 > **This document reflects three deliberate architecture pivots.** (1)
 > Earlier drafts proposed one dedicated, foreign-key-constrained join
-> table per relationship type — replaced with a single, generalized
+> table per relationship type - replaced with a single, generalized
 > `permission_grant` table, because the resource graph's future shape
 > wasn't known. (2) That generalized table turned out to hide the
 > resource *hierarchy* from the system entirely, so a grant on a Company
@@ -25,10 +25,10 @@
 > you're looking for any earlier design, it's in this file's git history,
 > not here.
 
-This document is about **authorization** — what a given principal is
+This document is about **authorization** - what a given principal is
 allowed to do. It's a different concern from
 [`authorization.md`](./authorization.md), which (despite the filename)
-is actually about **authentication** — cookie-based sessions, how a
+is actually about **authentication** - cookie-based sessions, how a
 request proves *who* it's from. This document assumes that question is
 already answered and covers what happens next: given a known principal,
 what can they see or do.
@@ -37,14 +37,14 @@ what can they see or do.
 
 **Rule**: no API in this system may join, populate, or resolve a foreign
 key into another resource's data, at any depth. An endpoint returns its
-own resource's fields plus foreign key IDs as plain strings — never the
+own resource's fields plus foreign key IDs as plain strings - never the
 referenced object, expanded or embedded.
 
 **Why this is a permission rule, not just a style rule**: every resource
 is responsible for its own authorization check, and only its own. If a
 child resource's API were allowed to join in its parent's data, the
 parent's fields would be returned to a caller whose permissions were only
-ever checked against the *child* — the parent's own authorization gate
+ever checked against the *child* - the parent's own authorization gate
 never ran. Once that's allowed once, "does this user have access to X" no
 longer has one answer; it depends on which path was used to reach X.
 Banning joins entirely removes that ambiguity structurally, not by
@@ -52,16 +52,16 @@ convention: a resource's API has no code path capable of returning
 another resource's data, so there's nothing to review for later.
 
 **Concrete example**: `UserIntegrationContent` has a foreign key to
-`UserIntegration`, which can be shared into a team via a Collection —
+`UserIntegration`, which can be shared into a team via a Collection -
 `UserIntegration` → `Collection` → `Team`, not owned by a team directly.
 
 - `GET /v1/user-integration-content/:id` returns `userIntegrationId` as a
   plain string. It does **not** return the integration's name, which
-  collections it's in, or anything else about it — even though that data
+  collections it's in, or anything else about it - even though that data
   is one lookup away and would be convenient to include.
 - To find out anything about that integration, the caller makes a
   *separate* call: `GET /v1/user-integration/:id`. That call re-checks
-  permissions independently — against the integration's own authorization
+  permissions independently - against the integration's own authorization
   logic, not "well, they could already see a piece of its content."
 - This holds at every hop. Reading a `Collection` never returns its
   `Team`s' fields inline; reading a `Team` never returns its `Company`'s
@@ -72,7 +72,7 @@ team → company makes five separate, independently-authorized requests
 instead of one joined query. That's the price of the guarantee that
 access never travels across a foreign key implicitly.
 
-This rule holds regardless of how relationships are stored (section 2) —
+This rule holds regardless of how relationships are stored (section 2) -
 it's about API surface, not schema.
 
 ## 2. Storage: real structural relationships, plus a generalized grant table attached to them
@@ -514,7 +514,7 @@ anymore, this matters far less than it did when the object was shared.
 {
   "version": 1,
   "principalId": "usr_01h8z9k2",
-  "principalType": "user",           // always "user" — an API key resolves to
+  "principalType": "user",           // always "user" - an API key resolves to
                                       // its owning user before this object is
                                       // ever built; see Principals below
   "computedAt": "2026-09-02T02:41:00Z",
@@ -666,7 +666,7 @@ of these two calls.
 
 ### Example A: reading a single resource by ID
 
-`GET /v1/user-integration/:id` — checking `integration.read` for a
+`GET /v1/user-integration/:id` - checking `integration.read` for a
 specific integration shared into `team_sales` via a Collection (the
 owning user or company granted it, an admin put it in a Collection, the
 Collection is assigned to `team_sales`):
@@ -692,7 +692,7 @@ that resolution, including the hierarchy walk, is entirely internal to
 
 ### Example B: filtering a list/search endpoint
 
-`SearchService.search()` — a query can span content from many
+`SearchService.search()` - a query can span content from many
 integrations. `getAccessQuery` resolves an **ID allow-list** *before* the
 search runs, never joined into the search query itself (see section 1):
 

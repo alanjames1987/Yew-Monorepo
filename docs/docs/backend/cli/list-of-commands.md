@@ -168,14 +168,14 @@ Success messages use the `✓` symbol:
 ### Command produces zero output and exits with code 1 in Docker
 
 Use `pnpm run cli:prod` (compiled, `node dist/cli/cli.js`), not `pnpm run
-cli` (`ts-node` against `src/cli/cli.ts`) — the backend Dockerfile deletes
+cli` (`ts-node` against `src/cli/cli.ts`) - the backend Dockerfile deletes
 `src/` after building, so the `ts-node`-based script has nothing to run
 against inside the container and fails silently. `pnpm run cli` is for
 native local development only (`cd backend && pnpm run start:dev` flow),
 where `src/` still exists.
 
 If output is still silent with `cli:prod`, it's likely a NestJS module
-bootstrap failure inside `CliModule` (e.g. a missing provider/import) —
+bootstrap failure inside `CliModule` (e.g. a missing provider/import) -
 `nest-commander`'s error logging can itself get suppressed depending on
 the logger level passed to `CommandFactory.run`, so a broken DI graph can
 fail with no visible error at all. `backend/src/cli/cli.ts` passes

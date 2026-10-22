@@ -18,8 +18,8 @@ If you are interested in contributing to Yew Search the best place to start is t
 
 If you are interested in installing and using Yew Search the best place to start depends on your goal:
 
-- **Running locally for development** — see the [Local Deployment Setup](local-deployment) guide. This gets you running in minutes without a homelab or cloud account.
-- **Deploying to a server or homelab** — see the [Installation](installation) guide for the production Docker Compose setup with Traefik.
+- **Running locally for development** - see the [Local Deployment Setup](local-deployment) guide. This gets you running in minutes without a homelab or cloud account.
+- **Deploying to a server or homelab** - see the [Installation](installation) guide for the production Docker Compose setup with Traefik.
 
 **Please Note: Yew Search is in pre-alpha and has limited deployment options.**
 

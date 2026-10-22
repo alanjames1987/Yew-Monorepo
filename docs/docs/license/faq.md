@@ -17,8 +17,8 @@ service.
 
 ## Why Fair-Code instead of open source?
 
-Because we want to avoid the common situation where a large company—especially a
-cloud provider—takes an open-source project, rebrands it, sells it, and keeps
+Because we want to avoid the common situation where a large company-especially a
+cloud provider-takes an open-source project, rebrands it, sells it, and keeps
 all the revenue without contributing anything back.
 
 We want to protect the community’s work from being turned into someone else’s
@@ -97,7 +97,7 @@ Only if they want to use it in a **customer-facing or commercial way**, such as:
 - Providing it as a service or integration to clients
 - Running a multi-tenant or public deployment
 
-Internal use—inside your own business—is always free.
+Internal use-inside your own business-is always free.
 
 ---
 
