@@ -3,7 +3,58 @@
   <head>
     <meta charset="UTF-8" />
     <title>Yew Search API Docs</title>
-    <style>body { margin: 0; }</style>
+    <style>
+      body { margin: 0; }
+
+      /* Matches frontend/src/app.css - the same light/dark palette the
+         website and docs site already port into their own theming.
+
+         !important on every declaration is required, not optional: Redoc
+         injects its own much larger `:root { ... }` default stylesheet at
+         runtime, after this tag, with the exact same `:root` specificity -
+         on a plain-specificity tie, the later rule wins regardless of what
+         this file says, so without !important these are silently ignored.
+         Confirmed directly by inspecting the live DOM's stylesheets. */
+      :root {
+        --color-primary-base: hsl(142.1 76.2% 36.3%) !important;
+        --color-primary-hover: hsl(142.1 76.2% 32%) !important;
+        --color-primary-active: hsl(142.1 76.2% 28%) !important;
+        --color-primary-bg: hsl(142.1 76.2% 36.3% / 0.08) !important;
+        --color-primary-bg-hover: hsl(142.1 76.2% 36.3% / 0.14) !important;
+        --color-primary-border: hsl(142.1 76.2% 36.3%) !important;
+        --color-primary-border-hover: hsl(142.1 76.2% 32%) !important;
+        --color-primary-text: hsl(142.1 76.2% 36.3%) !important;
+        --color-primary-text-active: hsl(142.1 76.2% 28%) !important;
+        --color-primary-text-hover: hsl(142.1 76.2% 32%) !important;
+        --color-primary-text-on-color: hsl(355.7 100% 97.3%) !important;
+
+        --bg-color: hsl(0 0% 100%) !important;
+        --text-color-primary: hsl(240 10% 3.9%) !important;
+        --text-color-secondary: hsl(240 3.8% 46.1%) !important;
+        --border-color-primary: hsl(240 5.9% 90%) !important;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --color-primary-base: hsl(142.1 70.6% 45.3%) !important;
+          --color-primary-hover: hsl(142.1 70.6% 49.3%) !important;
+          --color-primary-active: hsl(142.1 70.6% 53.3%) !important;
+          --color-primary-bg: hsl(142.1 70.6% 45.3% / 0.1) !important;
+          --color-primary-bg-hover: hsl(142.1 70.6% 45.3% / 0.16) !important;
+          --color-primary-border: hsl(142.1 70.6% 45.3%) !important;
+          --color-primary-border-hover: hsl(142.1 70.6% 49.3%) !important;
+          --color-primary-text: hsl(142.1 70.6% 45.3%) !important;
+          --color-primary-text-active: hsl(142.1 70.6% 53.3%) !important;
+          --color-primary-text-hover: hsl(142.1 70.6% 49.3%) !important;
+          --color-primary-text-on-color: hsl(144.9 80.4% 10%) !important;
+
+          --bg-color: hsl(20 14.3% 4.1%) !important;
+          --text-color-primary: hsl(0 0% 95%) !important;
+          --text-color-secondary: hsl(240 5% 64.9%) !important;
+          --border-color-primary: hsl(240 3.7% 15.9%) !important;
+        }
+      }
+    </style>
   </head>
   <body>
     <redoc spec-url="./openapi.json"></redoc>
