@@ -263,7 +263,7 @@ manual-deploy-backend:
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
         sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
       else
-        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+        printf '\n%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws/managed init
@@ -295,7 +295,7 @@ manual-deploy-frontend:
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
         sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
       else
-        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+        printf '\n%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws/managed init
@@ -327,7 +327,7 @@ manual-deploy-website:
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
         sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
       else
-        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+        printf '\n%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws/managed init
@@ -359,7 +359,7 @@ manual-deploy-docs:
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
         sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
       else
-        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+        printf '\n%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws/managed init
@@ -391,7 +391,7 @@ manual-deploy-api-docs:
       if grep -q "^${TF_IMAGE_VAR_NAME}[[:space:]]*=" "${TFVARS_LOCAL_PATH}"; then
         sed -i -E "s|^${TF_IMAGE_VAR_NAME}[[:space:]]*=.*|${TF_IMAGE_VAR_NAME} = \"${VERSION_TAG}\"|" "${TFVARS_LOCAL_PATH}"
       else
-        printf '%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
+        printf '\n%s = "%s"\n' "${TF_IMAGE_VAR_NAME}" "${VERSION_TAG}" >> "${TFVARS_LOCAL_PATH}"
       fi
     - aws s3 cp "${TFVARS_LOCAL_PATH}" "${TFVARS_S3_URI}"
     - terraform -chdir=infra/aws/managed init
