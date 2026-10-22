@@ -7,11 +7,26 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { default as RedisClient } from 'ioredis';
+import { Client as ElasticsearchClient } from '@elastic/elasticsearch';
 import { promises as fs, constants as fsConstants } from 'fs';
 import * as path from 'path';
+import * as argon2 from 'argon2';
 
 import { CustomMetricsService } from '../metrics/metrics.service';
 import { CustomLoggerService } from '../logger/logger.service';
+import { IntegrationLoaderService } from '../integration-loader/integration-loader.service';
+import {
+  POSTGRES_URL,
+  POSTGRES_PASSWORD,
+  ELASTICSEARCH_HOST,
+  ELASTICSEARCH_PORT,
+  ELASTICSEARCH_PASSWORD,
+  ELASTICSEARCH_INDEX,
+  GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET,
+  REDIS_PASSWORD,
+  SESSION_SECRET,
+} from '../config/secrets';
 
 export interface HealthCheckResult {
   healthy: boolean;
@@ -38,6 +53,9 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject('REDIS_CLIENT') private readonly redisClient: RedisClient,
+    @Inject('ELASTICSEARCH_CLIENT')
+    private readonly elasticsearchClient: ElasticsearchClient,
+    private readonly integrationLoaderService: IntegrationLoaderService,
     private readonly metricsService: CustomMetricsService,
     private readonly logger: CustomLoggerService,
   ) {}
@@ -241,6 +259,112 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
         timestamp: new Date(),
       };
     }
+  }
+
+  /**
+   * Argon2-hashes a secret value for /health/status - lets a caller
+   * confirm a secret is set and matches what's expected without ever
+   * exposing the raw value. Empty string for an unset/unhashable value,
+   * same fallback the old /secretcheck used.
+   */
+  private async hashSecret(value: string | undefined): Promise<string> {
+    if (!value) {
+      return '';
+    }
+
+    try {
+      return await argon2.hash(value);
+    } catch {
+      return '';
+    }
+  }
+
+  /**
+   * Check Elasticsearch health - mirrors checkDatabase()/checkCache() but
+   * for the ELASTICSEARCH_CLIENT, used by /health/status.
+   */
+  private async checkElasticsearch(): Promise<{
+    healthy: boolean;
+    latency: number;
+  }> {
+    const startTime = Date.now();
+
+    try {
+      await this.elasticsearchClient.ping();
+
+      return { healthy: true, latency: (Date.now() - startTime) / 1000 };
+    } catch {
+      return { healthy: false, latency: (Date.now() - startTime) / 1000 };
+    }
+  }
+
+  /**
+   * Full status for /health/status - combines live database/cache checks,
+   * the integration loader's actual registered integrations, and hashed
+   * secrets, all in one on-demand call. Not run on the 30s interval above -
+   * only computed when something requests /health/status.
+   */
+  async getFullStatus() {
+    const [postgresCheck, elasticsearchCheck] = await Promise.all([
+      this.checkDatabase(),
+      this.checkElasticsearch(),
+    ]);
+
+    const databases = [
+      {
+        name: 'postgres',
+        healthy: postgresCheck.healthy,
+        latency: postgresCheck.latency,
+        database: this.dataSource.options.database,
+        isInitialized: this.dataSource.isInitialized,
+        connectionHash: await this.hashSecret(POSTGRES_URL),
+        passwordHash: await this.hashSecret(POSTGRES_PASSWORD),
+      },
+      {
+        name: 'elasticsearch',
+        healthy: elasticsearchCheck.healthy,
+        latency: elasticsearchCheck.latency,
+        index: ELASTICSEARCH_INDEX,
+        connectionHash: await this.hashSecret(
+          `${ELASTICSEARCH_HOST}:${ELASTICSEARCH_PORT}`,
+        ),
+        passwordHash: await this.hashSecret(ELASTICSEARCH_PASSWORD),
+      },
+    ];
+
+    const ready = databases.every((database) => database.healthy);
+
+    const integrationMap = this.integrationLoaderService.getAll();
+    const integrations = Object.entries(integrationMap).map(
+      ([domain, integration]) => ({
+        domain,
+        version: integration.manifest.version,
+        authType: integration.manifest.authType || 'credentials',
+      }),
+    );
+
+    return {
+      status: ready ? 'healthy' : 'unhealthy',
+      live: true,
+      ready,
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      version: process.env.APP_VERSION || '1.0.0',
+      databases: {
+        count: databases.length,
+        databases,
+      },
+      integrations: {
+        registeredCount: integrations.length,
+        integrations,
+      },
+      secrets: {
+        googleClientIdHash: await this.hashSecret(GOOGLE_CLIENT_ID),
+        googleClientSecretHash: await this.hashSecret(GOOGLE_CLIENT_SECRET),
+        redisPasswordHash: await this.hashSecret(REDIS_PASSWORD),
+        sessionSecretHash: await this.hashSecret(SESSION_SECRET),
+      },
+    };
   }
 
   /**
