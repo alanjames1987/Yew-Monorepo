@@ -1,4 +1,4 @@
-# Static Swagger UI image for api-docs.yewsearch.com, built from a spec
+# Static Redoc image for api-docs.yewsearch.com, built from a spec
 # dumped by `pnpm run generate:openapi` (backend/src/generate-openapi.ts)
 # before this build runs - see .gitlab-ci.yml's manual-build-api-docs job.
 # Separate from backend/Dockerfile (the actual backend service) - this
@@ -8,22 +8,18 @@
 # backend/openapi.json and backend/api-docs/index.html are referenced by
 # their full backend/-relative path.
 #
-# Swagger UI's static assets are fetched in their own stage rather than
-# copied from backend/node_modules - deliberately not a backend dependency,
-# since swagger-ui-dist is only ever needed here, not by the backend itself.
+# Redoc's standalone bundle is fetched in its own stage rather than copied
+# from backend/node_modules - deliberately not a backend dependency, since
+# redoc is only ever needed here, not by the backend itself.
 
-FROM node:20-alpine AS swagger-ui
+FROM node:22-alpine AS redoc
 WORKDIR /app
-RUN npm install swagger-ui-dist@5
+RUN npm install redoc@3
 
 FROM nginx:alpine
 
 COPY backend/openapi.json /usr/share/nginx/html/openapi.json
 COPY backend/api-docs/index.html /usr/share/nginx/html/index.html
-COPY --from=swagger-ui /app/node_modules/swagger-ui-dist/swagger-ui.css /usr/share/nginx/html/swagger-ui.css
-COPY --from=swagger-ui /app/node_modules/swagger-ui-dist/swagger-ui-bundle.js /usr/share/nginx/html/swagger-ui-bundle.js
-COPY --from=swagger-ui /app/node_modules/swagger-ui-dist/swagger-ui-standalone-preset.js /usr/share/nginx/html/swagger-ui-standalone-preset.js
-COPY --from=swagger-ui /app/node_modules/swagger-ui-dist/favicon-32x32.png /usr/share/nginx/html/favicon-32x32.png
-COPY --from=swagger-ui /app/node_modules/swagger-ui-dist/favicon-16x16.png /usr/share/nginx/html/favicon-16x16.png
+COPY --from=redoc /app/node_modules/redoc/bundles/redoc.standalone.js /usr/share/nginx/html/redoc.standalone.js
 
 EXPOSE 80
