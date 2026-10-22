@@ -166,6 +166,42 @@ export class EmbeddingElasticsearchService {
   }
 
   /**
+   * Delete every chunk document for one content row in one embedding
+   * config's index. Two callers: EmbeddingIndexerService.deleteOne (the
+   * content row itself was soft-deleted) and embedContentForConfig, which
+   * calls this first on every re-embed - embeddingChunkDocId is only
+   * deterministic per chunk index, so if re-chunked content produces fewer
+   * chunks than before, the higher-index chunks from the previous version
+   * would otherwise never be removed and would stay stale in vector search
+   * results forever. ignore_unavailable: true - the config's index may not
+   * exist yet (nothing embedded for it so far).
+   */
+  async deleteChunksByContentId(
+    embeddingConfigId: string,
+    contentId: string,
+  ): Promise<void> {
+    const index = embeddingIndexName(embeddingConfigId);
+
+    await this.client.deleteByQuery({
+      index,
+      query: { term: { contentId } },
+      refresh: false,
+      ignore_unavailable: true,
+    });
+
+    this.logger.logWithContext(
+      `Deleted existing chunk documents for content ${contentId} in embedding config ${embeddingConfigId}`,
+      {
+        module: 'EmbeddingElasticsearchService',
+        method: 'deleteChunksByContentId',
+        ...this.contextService.getLoggingContext(),
+        embeddingConfigId,
+        contentId,
+      },
+    );
+  }
+
+  /**
    * kNN search scoped by userId/userIntegrationId, denormalized directly
    * onto each chunk document - mirrors the same security-filter pattern
    * SearchService.searchElasticsearch() already uses for full-text

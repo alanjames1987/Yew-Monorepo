@@ -7,12 +7,15 @@
  * NestJS. It doesn't do any polling itself - instead it registers the Bull
  * `task-runner` queue against Redis, sets the ground rules for how jobs on
  * that queue behave (how many run at once, what happens when one finishes),
- * and declares the four provider classes that do the actual work:
+ * and declares the five provider classes that do the actual work:
  * `PollingScheduler` (decides what's due), `PollingProducer` (queues jobs),
- * `PollingProcessor` (runs them), and `PollingService` (saves what they
- * find). Only `PollingService` is exported for other modules to inject -
- * the other three run purely because `PollingModule` registers them, not
- * because anything outside this directory calls them directly.
+ * `PollingProcessor` (runs them), `PollingService` (batch-level bookkeeping
+ * around saving what they find), and `ContentReconciliationService` (the
+ * actual create/update/delete decision per output, called by
+ * `PollingService` - see content-reconciliation.service.ts). Only
+ * `PollingService` is exported for other modules to inject - the other
+ * four run purely because `PollingModule` registers them, not because
+ * anything outside this directory calls them directly.
  *
  * ============================================================================
  * STEP BY STEP
@@ -70,6 +73,7 @@ import { PollingScheduler } from './polling.scheduler';
 import { PollingProducer } from './polling.producer';
 import { PollingProcessor } from './polling.processor';
 import { PollingService } from './polling.service';
+import { ContentReconciliationService } from './content-reconciliation.service';
 
 import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 
@@ -118,6 +122,7 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     PollingProducer,
     PollingProcessor,
     PollingService,
+    ContentReconciliationService,
   ],
   exports: [PollingService],
 })

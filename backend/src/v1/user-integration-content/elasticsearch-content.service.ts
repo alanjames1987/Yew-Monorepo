@@ -87,4 +87,47 @@ export class ElasticsearchContentService {
       throw error;
     }
   }
+
+  /**
+   * Remove a content row's mirror document from Elasticsearch - used when
+   * the row itself was soft-deleted (an integration reported the item as
+   * deleted). A missing document is fine (never indexed, or a previous
+   * delete already got this far) - same tolerance as
+   * EmbeddingElasticsearchService.deleteIndex.
+   */
+  async deleteOne(contentId: string): Promise<void> {
+    const context = {
+      module: 'ElasticsearchContentService',
+      method: 'deleteOne',
+      ...this.contextService.getLoggingContext(),
+      contentId,
+    };
+
+    this.logger.logWithContext(
+      elasticsearchContentLogs.deleteOneStarting.replace({ id: contentId }),
+      context,
+    );
+
+    try {
+      await this.client.delete(
+        { index: USER_INTEGRATION_CONTENT_INDEX, id: contentId },
+        { ignore: [404] },
+      );
+
+      this.logger.logWithContext(
+        elasticsearchContentLogs.deleteOneComplete.replace({ id: contentId }),
+        context,
+      );
+    } catch (error) {
+      this.logger.errorWithContext(
+        elasticsearchContentLogs.deleteOneFailed.replace({
+          id: contentId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
 }

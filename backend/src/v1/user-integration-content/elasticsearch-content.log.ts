@@ -11,4 +11,8 @@ export const elasticsearchContentLogs = createLogs('elasticsearchContentLogs', {
   indexOneComplete: 'Content $ID indexed successfully into Elasticsearch',
   indexOneFailed:
     'Failed to index content $ID into Elasticsearch for user-integration $INTEGRATION_ID: $ERROR',
+  deleteOneStarting: 'Deleting content $ID from Elasticsearch',
+  deleteOneComplete:
+    'Content $ID deleted from Elasticsearch (or was already absent)',
+  deleteOneFailed: 'Failed to delete content $ID from Elasticsearch: $ERROR',
 });

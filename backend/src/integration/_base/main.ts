@@ -53,15 +53,24 @@ export class BaseTaskOutput {
   // External ID from the source system (for idempotency)
   id?: string;
 
-  // The consistent content contract (REQUIRED) - see BaseContent above
+  // The consistent content contract (REQUIRED) - see BaseContent above.
+  // Ignored when `deleted` is true - a delete signal carries no content.
   content: BaseContent;
 
   // When the content was created in the external system
   timestamp?: Date | null;
 
   // Searchable text generated from content for full-text search (REQUIRED)
-  // Integrations must generate this when creating outputs
+  // Integrations must generate this when creating outputs. Ignored when
+  // `deleted` is true.
   searchableText: string;
+
+  // Set true when the integration's source reports this id as removed
+  // (a cancelled calendar event, a trashed/deleted email, etc.) rather than
+  // created or changed. `id` must still be set - it's the only thing used
+  // to find the row to remove. `content`/`timestamp`/`searchableText` are
+  // ignored for a delete output; omit them.
+  deleted?: boolean;
 
   constructor(config?: Partial<BaseTaskOutput>) {
     // Setting code to 0 by default to ensure explicit success/failure indication
@@ -75,6 +84,7 @@ export class BaseTaskOutput {
     };
     this.timestamp = config?.timestamp;
     this.searchableText = config?.searchableText || '';
+    this.deleted = config?.deleted;
   }
 }
 

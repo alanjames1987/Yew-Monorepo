@@ -39,6 +39,19 @@ export const userIntegrationContentLogs = createLogs(
     softDeleteByUserIntegrationIdUnexpectedError:
       'Unexpected error occurred while soft deleting content for user-integration $INTEGRATION_ID',
 
+    // updateOne
+    updateOneStarting: 'Updating content $ID in place',
+    updateOneComplete: 'Content updated successfully in place with id: $ID',
+    updateOneUnexpectedError:
+      'Unexpected error occurred during updateOne operation for id: $ID',
+
+    // softDeleteOne (a single externalId's row, e.g. a cancelled calendar
+    // event or trashed email - not the whole user-integration)
+    softDeleteOneStarting: 'Soft deleting content $ID',
+    softDeleteOneComplete: 'Soft deleted content $ID',
+    softDeleteOneUnexpectedError:
+      'Unexpected error occurred while soft deleting content $ID',
+
     // Size monitoring
     largeContentWarning:
       'Large content detected: $SIZE MB for user-integration: $INTEGRATION, type: $TYPE',

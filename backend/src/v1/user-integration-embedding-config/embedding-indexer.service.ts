@@ -68,6 +68,42 @@ export class EmbeddingIndexerService {
   }
 
   /**
+   * Delete a content row's embedding chunks across every embedding_config
+   * attached to its userIntegrationId - the embedding-side half of soft-
+   * deleting a content row (see ElasticsearchContentService.deleteOne for
+   * the plain-text half). One config failing must not block the others,
+   * same principle as indexOne.
+   */
+  async deleteOne(content: UserIntegrationContent): Promise<void> {
+    const attached =
+      await this.userIntegrationEmbeddingConfigService.readManyAttached(
+        content.userIntegrationId,
+      );
+
+    for (const attachment of attached) {
+      try {
+        await this.embeddingElasticsearchService.deleteChunksByContentId(
+          attachment.embeddingConfig.id,
+          content.id,
+        );
+      } catch (error) {
+        this.logger.warnWithContext(
+          `Failed to delete embedding chunks for content ${content.id} against embedding config ${attachment.embeddingConfig.id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          {
+            module: 'EmbeddingIndexerService',
+            method: 'deleteOne',
+            ...this.contextService.getLoggingContext(),
+            contentId: content.id,
+            embeddingConfigId: attachment.embeddingConfig.id,
+          },
+        );
+      }
+    }
+  }
+
+  /**
    * Re-indexing (Problem 5) and new-config backfill both reuse this:
    * recompute the full user_integration_content x
    * currently-attached-embedding_config cross product and regenerate
@@ -135,12 +171,24 @@ export class EmbeddingIndexerService {
     content: UserIntegrationContent,
     attachment: AttachedEmbeddingConfig,
   ): Promise<void> {
+    const { embeddingConfig } = attachment;
+
+    // Clear out whatever this (content, embeddingConfig) pair had indexed
+    // before re-embedding. embeddingChunkDocId is only deterministic per
+    // chunk index, so if this content re-chunks into fewer chunks than last
+    // time (or now has no body at all), the old higher-index chunks would
+    // otherwise never be removed and would keep surfacing in vector search
+    // results for text the content no longer has. A no-op on first-ever
+    // index (nothing to delete yet).
+    await this.embeddingElasticsearchService.deleteChunksByContentId(
+      embeddingConfig.id,
+      content.id,
+    );
+
     const body = content.content?.body || content.searchableText || '';
     if (!body) {
       return;
     }
-
-    const { embeddingConfig } = attachment;
 
     // Resolution order: this attachment's own override -> the
     // embedding_config's own config value -> hardcoded default. Lets one

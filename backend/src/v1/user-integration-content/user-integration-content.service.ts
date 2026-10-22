@@ -73,6 +73,13 @@ export interface UserIntegrationContentCreateOneInput {
   searchableText: string | null;
 }
 
+export interface UserIntegrationContentUpdateOneInput {
+  id: string;
+  content: Record<string, any>;
+  externalTimestamp: Date | null;
+  searchableText: string | null;
+}
+
 // Outputs
 
 export interface UserIntegrationContentReadManyOutput {
@@ -388,6 +395,108 @@ export class UserIntegrationContentService {
       this.logger.errorWithContext(
         userIntegrationContentLogs.createOneUnexpectedError.replace({
           integrationId: values.userIntegrationId,
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+
+  // Note: like createOne, this is used by the polling server (via
+  // ContentReconciliationService) to update existing rows in place when an
+  // integration reports a changed version of something already saved - not
+  // exposed via an API.
+  /**
+   * Update a content row in place (same id) - the externalId never changes,
+   * so this never interacts with the unique index on (userIntegrationId,
+   * externalId). Recomputes contentSize the same way createOne does.
+   */
+  async updateOne(
+    values: UserIntegrationContentUpdateOneInput,
+  ): Promise<UserIntegrationContent> {
+    const context = {
+      module: 'UserIntegrationContentService',
+      method: 'updateOne',
+      ...this.contextService.getLoggingContext(),
+      id: values.id,
+    };
+
+    this.logger.logWithContext(
+      userIntegrationContentLogs.updateOneStarting.replace({ id: values.id }),
+      context,
+    );
+
+    try {
+      const contentSize = Buffer.byteLength(
+        JSON.stringify(values.content),
+        'utf8',
+      );
+
+      await this.contentRepository.update(values.id, {
+        content: values.content,
+        contentSize,
+        externalTimestamp: values.externalTimestamp,
+        searchableText: values.searchableText,
+      });
+
+      const entity = await this.contentRepository.findOneBy({
+        id: values.id,
+      });
+      if (!entity) {
+        throw new UserIntegrationContentNotFoundError(values.id);
+      }
+
+      this.logger.logWithContext(
+        userIntegrationContentLogs.updateOneComplete.replace({
+          id: values.id,
+        }),
+        context,
+      );
+
+      return this.toContent(entity);
+    } catch (error) {
+      this.logger.errorWithContext(
+        userIntegrationContentLogs.updateOneUnexpectedError.replace({
+          id: values.id,
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Soft delete a single content row by id - used when an integration
+   * reports a specific item as deleted (e.g. a cancelled calendar event, a
+   * trashed email), as opposed to softDeleteByUserIntegrationId's bulk
+   * wipe of an entire integration's content.
+   */
+  async softDeleteOne(id: string): Promise<void> {
+    const context = {
+      module: 'UserIntegrationContentService',
+      method: 'softDeleteOne',
+      ...this.contextService.getLoggingContext(),
+      id,
+    };
+
+    this.logger.logWithContext(
+      userIntegrationContentLogs.softDeleteOneStarting.replace({ id }),
+      context,
+    );
+
+    try {
+      await this.contentRepository.softDelete({ id });
+
+      this.logger.logWithContext(
+        userIntegrationContentLogs.softDeleteOneComplete.replace({ id }),
+        context,
+      );
+    } catch (error) {
+      this.logger.errorWithContext(
+        userIntegrationContentLogs.softDeleteOneUnexpectedError.replace({
+          id,
         }),
         error instanceof Error ? error.stack || '' : String(error),
         context,

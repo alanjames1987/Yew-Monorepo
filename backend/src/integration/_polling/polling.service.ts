@@ -4,21 +4,19 @@
  * ============================================================================
  *
  * This file defines `PollingService`, which takes whatever an integration
- * plugin found while running a task and actually saves it.
- * `PollingProcessor` calls its `saveOutput(userIntegrationId,
- * integrationVersion, outputs)` method with the plugin's raw `output` array.
- * For each item in that array, `PollingService` first checks
- * `UserIntegrationContentService` for whether something's already been
- * saved for it and hasn't changed, skipping it if so. If it's new or
- * different, `PollingService` makes sure the content is in the right shape,
- * writes it via `UserIntegrationContentService.createOne(...)`, and then
- * tries to make it searchable through both `ElasticsearchContentService`
- * (full-text) and `EmbeddingIndexerService` (vector embeddings) - without
- * letting a failure in either of those last two calls undo the database
- * write that already succeeded. `PollingService.updateLastSyncAt(...)` is
- * also the only place in this directory that marks an integration as
- * caught up once a sync finishes, which is what makes it
- * stop showing up as "due" in `PollingScheduler`'s next `readManyPolling()` check.
+ * plugin found while running a task and gets it saved. `PollingProcessor`
+ * calls its `saveOutput(userIntegrationId, integrationVersion, outputs)`
+ * method with the plugin's raw `output` array. `PollingService` itself only
+ * does batch-level bookkeeping - looking up the parent `user_integration`
+ * row once per batch, filtering out outputs with no stable id, and wrapping
+ * any failure as `OutputSaveFailedError` - then hands the whole filtered
+ * batch to `ContentReconciliationService.reconcile()`, which owns the actual
+ * create-vs-update-vs-delete decision per output and the Elasticsearch/
+ * embedding cascade that follows each one. See content-reconciliation.service.ts
+ * for that part. `PollingService.updateLastSyncAt(...)` is also the only
+ * place in this directory that marks an integration as caught up once a sync
+ * finishes, which is what makes it stop showing up as "due" in
+ * `PollingScheduler`'s next `readManyPolling()` check.
  *
  * ============================================================================
  * STEP BY STEP
@@ -34,48 +32,19 @@
  *       Ids"): userIntegration = await userIntegrationService.readOne({ id:
  *       userIntegrationId }) -> UserIntegration. No `user` field passed -
  *       this is the internal/polling access path, unscoped by design (see
- *       UserIntegrationService.readOne). userId and integrationDomain for
- *       every row saved in this call come from userIntegration, not from a
- *       parameter.
+ *       UserIntegrationService.readOne).
  *
  *    b. outputsWithIds = outputs.filter(o => Boolean(o.id)) - only outputs
  *       with a stable external id get persisted (id is BaseTaskOutput's
- *       idempotency key). Empty after filtering -> log + return early.
+ *       idempotency key, and the only thing a delete output needs to find
+ *       the row to remove). Empty after filtering -> log + return early.
  *
- *    c. externalIds = outputsWithIds.map(o => o.id) -> string[]
- *       latestByExternalId = await contentService.readLatestByExternalIds({
- *       userIntegrationId, externalIds }) -> Map<string, UserIntegrationContent>
- *       - the current saved state (if any) for each id, fetched in one query.
+ *    c. { savedCount } = await contentReconciliationService.reconcile(
+ *       userIntegration, integrationVersion, outputsWithIds).
  *
- *    d. For each output in outputsWithIds:
- *       - latest = latestByExternalId.get(output.id)
- *       - hasChanged = hasContentChanged(latest, output) (#4) - skip entirely
- *         (no-op) if latest exists and hasChanged is false.
- *       - { content, issues } = ensureValidContent(output.content, output.id)
- *         (#3) - content is always a valid BaseContent-shaped object after
- *         this, issues lists which fields were backfilled (logged via
- *         pollingLogs.contentShapeFallbackApplied if non-empty).
- *       - saved = await contentService.createOne({ userIntegrationId, userId,
- *         integrationDomain, integrationVersion, content, externalId:
- *         output.id || null, externalTimestamp: output.timestamp || null,
- *         searchableText: output.searchableText || '' }) -> UserIntegrationContent.
- *         A UserIntegrationContentDuplicateError here (lost a concurrent
- *         insert race on the same externalId) is caught and skipped via
- *         `continue` - benign, someone else already saved it. Any other
- *         error rethrows and fails the whole saveOutput call.
- *       - await elasticsearchContentService.indexOne(saved) - wrapped in its
- *         own try/catch; failure is logged
- *         (pollingLogs.elasticsearchIndexingFailed) and swallowed, since the
- *         Postgres write already succeeded and must not be undone by a
- *         search-index problem.
- *       - await embeddingIndexerService.indexOne(saved) - same pattern:
- *         own try/catch, logged and swallowed on failure. Looks up every
- *         embedding_config attached to this userIntegrationId and generates
- *         chunk embeddings for `saved` against each (see
- *         user-integration-embedding-config/embedding-indexer.service.ts).
- *
- *    e. Whole method wrapped in an outer try/catch: any error not already
- *       handled above logs pollingLogs.outputSavingFailed and rethrows as
+ *    d. Whole method wrapped in an outer try/catch: any error not already
+ *       handled inside reconcile() (e.g. a non-duplicate-key Postgres
+ *       failure) logs pollingLogs.outputSavingFailed and rethrows as
  *       OutputSaveFailedError(userIntegrationId, error).
  *
  * 2. updateLastSyncAt(userIntegrationId: string, pollIntervalMinutes: number): Promise<void>
@@ -98,23 +67,6 @@
  *      - merged = { ...current, ...syncState } (shallow; a key set to null
  *        stays null, which is how an integration clears it).
  *      - await userIntegrationService.updateOne({ id, syncState: merged })
- *
- * 3. ensureValidContent(content: any, externalId: string): { content: Record<string, any>; issues: string[] } (private)
- *    Guarantees every BaseContent field (title/body/source/metadata)
- *    is present and correctly typed before the row is saved, backfilling a
- *    synthesized value and recording the field name in `issues` for any that
- *    are missing/wrong-typed, rather than dropping the item or failing the
- *    batch (same "one bad item doesn't block others" principle as the rest
- *    of this file). Fallback chain: title <- externalId or 'Untitled'; body
- *    <- title; source <- '' (empty
- *    string is a valid deliberate value, e.g. hello-world - only backfilled
- *    if missing/wrong type entirely); metadata <- {}.
- *
- * 4. hasContentChanged(previous: any, next: any): boolean (private)
- *    false only if ALL of: previous exists, externalTimestamp matches,
- *    searchableText matches (string equality), and JSON.stringify(content)
- *    matches. true (meaning "save it") if previous is falsy or any of those
- *    differ.
  */
 
 import { Injectable } from '@nestjs/common';
@@ -123,16 +75,10 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
-import {
-  UserIntegrationContentService,
-  UserIntegrationContent,
-} from '../../v1/user-integration-content/user-integration-content.service';
-import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
-import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
-import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 
 import { BaseTaskOutput } from '../_base/main';
+import { ContentReconciliationService } from './content-reconciliation.service';
 import { pollingLogs } from './polling.log';
 import { OutputSaveFailedError } from './polling.error';
 
@@ -142,9 +88,7 @@ export class PollingService {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly userIntegrationService: UserIntegrationService,
-    private readonly contentService: UserIntegrationContentService,
-    private readonly elasticsearchContentService: ElasticsearchContentService,
-    private readonly embeddingIndexerService: EmbeddingIndexerService,
+    private readonly contentReconciliationService: ContentReconciliationService,
   ) {}
 
   async saveOutput(
@@ -178,10 +122,10 @@ export class PollingService {
       const userIntegration = await this.userIntegrationService.readOne({
         id: userIntegrationId,
       });
-      const userId = userIntegration.userId;
-      const integrationDomain = userIntegration.integrationDomain;
 
-      // Persist any output with a stable ID (including non-200 outputs)
+      // Persist/reconcile any output with a stable ID (including non-200
+      // outputs, and including delete outputs - id is the only thing a
+      // delete needs to find the row to remove).
       const outputsWithIds = outputs.filter((output) => {
         return Boolean((output as any).id);
       });
@@ -191,104 +135,11 @@ export class PollingService {
         return;
       }
 
-      // Get all external IDs from outputs
-      const externalIds = outputsWithIds.map((output) => {
-        return (output as any).id;
-      });
-
-      const latestByExternalId =
-        await this.contentService.readLatestByExternalIds({
-          userIntegrationId,
-          externalIds,
-        });
-
-      // Save new records and changed versions (same externalId) only
-      let savedCount = 0;
-      for (const output of outputsWithIds) {
-        const externalId = (output as any).id;
-        const latest = latestByExternalId.get(externalId);
-        const hasChanged = this.hasContentChanged(latest, output as any);
-
-        if (!latest || hasChanged) {
-          const { content, issues } = this.ensureValidContent(
-            (output as any).content,
-            externalId,
-          );
-
-          if (issues.length > 0) {
-            this.logger.warnWithContext(
-              pollingLogs.contentShapeFallbackApplied.replace({
-                integrationId: userIntegrationId,
-                externalId,
-                fields: issues.join(', '),
-              }),
-              context,
-            );
-          }
-
-          let saved: UserIntegrationContent;
-          try {
-            saved = await this.contentService.createOne({
-              userIntegrationId,
-              userId,
-              integrationDomain,
-              integrationVersion,
-              content,
-              externalId: externalId || null,
-              externalTimestamp: (output as any).timestamp || null,
-              searchableText: (output as any).searchableText || '',
-            });
-            savedCount++;
-          } catch (createError) {
-            // Lost a concurrent insert race to another task - the DB-level
-            // unique index did its job. Benign: someone else already saved
-            // this exact content, so just move on to the next output
-            // instead of failing the whole batch.
-            if (createError instanceof UserIntegrationContentDuplicateError) {
-              continue;
-            }
-            throw createError;
-          }
-
-          // Mirror into Elasticsearch. An indexing failure must not fail
-          // the Postgres write that already succeeded, nor the rest of the
-          // batch - same "one bad item doesn't block others" principle as
-          // the duplicate-key handling above. Log and move on.
-          try {
-            await this.elasticsearchContentService.indexOne(saved);
-          } catch (indexError) {
-            this.logger.warnWithContext(
-              pollingLogs.elasticsearchIndexingFailed.replace({
-                integrationId: userIntegrationId,
-                contentId: saved.id,
-                error:
-                  indexError instanceof Error
-                    ? indexError.message
-                    : String(indexError),
-              }),
-              context,
-            );
-          }
-
-          // Generate embeddings for every embedding_config attached to
-          // this integration - see EmbeddingIndexerService.indexOne. Same
-          // "one bad item doesn't block others" principle: an embedding
-          // failure (or no configs attached at all, the common case)
-          // must not fail the Postgres write or the rest of the batch.
-          try {
-            await this.embeddingIndexerService.indexOne(saved);
-          } catch (embeddingError) {
-            this.logger.warnWithContext(
-              `Failed to generate embeddings for content ${saved.id} on user-integration ${userIntegrationId}: ${
-                embeddingError instanceof Error
-                  ? embeddingError.message
-                  : String(embeddingError)
-              }`,
-              context,
-            );
-          }
-        }
-      }
+      const { savedCount } = await this.contentReconciliationService.reconcile(
+        userIntegration,
+        integrationVersion,
+        outputsWithIds,
+      );
 
       this.logger.logWithContext(
         pollingLogs.outputSavingComplete.replace({
@@ -374,76 +225,5 @@ export class PollingService {
       }),
       context,
     );
-  }
-
-  /**
-   * Validate that an integration's output.content conforms to the BaseContent
-   * contract (title/body/source all strings, metadata an object) before
-   * it's persisted. Rather than dropping the item or failing the whole batch
-   * (matches the existing idempotency principle - "one failed item shouldn't
-   * block others"), missing/invalid fields are backfilled with a synthesized
-   * fallback and reported back so the caller can log it.
-   */
-  private ensureValidContent(
-    content: any,
-    externalId: string,
-  ): { content: Record<string, any>; issues: string[] } {
-    const issues: string[] = [];
-    const isNonEmptyString = (value: any): value is string =>
-      typeof value === 'string' && value.trim() !== '';
-
-    const safe: Record<string, any> =
-      content && typeof content === 'object' ? { ...content } : {};
-
-    if (!isNonEmptyString(safe.title)) {
-      safe.title = externalId || 'Untitled';
-      issues.push('title');
-    }
-
-    if (!isNonEmptyString(safe.body)) {
-      safe.body = safe.title;
-      issues.push('body');
-    }
-
-    if (typeof safe.source !== 'string') {
-      // Empty string is a valid, deliberate value (e.g. hello-world) - only
-      // fall back when it's missing/wrong-typed entirely.
-      safe.source = '';
-      issues.push('source');
-    }
-
-    if (!safe.metadata || typeof safe.metadata !== 'object') {
-      safe.metadata = {};
-      issues.push('metadata');
-    }
-
-    return { content: safe, issues };
-  }
-
-  private hasContentChanged(previous: any, next: any): boolean {
-    if (!previous) {
-      return true;
-    }
-
-    const previousTimestamp = previous.externalTimestamp
-      ? new Date(previous.externalTimestamp).getTime()
-      : null;
-    const nextTimestamp = next.timestamp
-      ? new Date(next.timestamp).getTime()
-      : null;
-
-    if (previousTimestamp !== nextTimestamp) {
-      return true;
-    }
-
-    const previousSearchable = previous.searchableText || '';
-    const nextSearchable = next.searchableText || '';
-    if (previousSearchable !== nextSearchable) {
-      return true;
-    }
-
-    const previousContent = JSON.stringify(previous.content || {});
-    const nextContent = JSON.stringify(next.content || {});
-    return previousContent !== nextContent;
   }
 }

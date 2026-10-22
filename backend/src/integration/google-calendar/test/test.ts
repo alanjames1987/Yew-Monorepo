@@ -434,7 +434,7 @@ describe('Google Calendar Integration', () => {
       });
     });
 
-    it('skips events with no id and cancelled events', async () => {
+    it('skips events with no id, and emits a delete output for cancelled events', async () => {
       mockEventsList.mockResolvedValue(
         listResponse([
           timedEvent({ id: undefined }),
@@ -445,7 +445,12 @@ describe('Google Calendar Integration', () => {
 
       const result = await makeCalendar().runTask(startTask());
 
-      expect(result.output.map((o) => o.id)).toEqual(['primary:kept']);
+      expect(result.output.map((o) => o.id)).toEqual([
+        'primary:gone',
+        'primary:kept',
+      ]);
+      expect(result.output[0].deleted).toBe(true);
+      expect(result.output[1].deleted).toBeUndefined();
     });
 
     it('emits private events with their visibility in metadata', async () => {
@@ -499,7 +504,7 @@ describe('Google Calendar Integration', () => {
       });
     });
 
-    it('emits changed events and drops ones starting after the cutoff', async () => {
+    it('emits changed events, drops ones starting after the cutoff, and emits a delete output for cancelled events', async () => {
       mockEventsList.mockResolvedValue(
         listResponse(
           [
@@ -516,7 +521,11 @@ describe('Google Calendar Integration', () => {
 
       const result = await makeCalendar({ syncState }).runTask(startTask());
 
-      expect(result.output.map((o) => o.id)).toEqual(['primary:changed']);
+      expect(result.output.map((o) => o.id)).toEqual([
+        'primary:changed',
+        'primary:deleted',
+      ]);
+      expect(result.output[1].deleted).toBe(true);
     });
 
     it('pages through changes with the same token and saves no state yet', async () => {

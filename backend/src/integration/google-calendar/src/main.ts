@@ -91,15 +91,23 @@ export class GoogleCalendarTaskOutput extends BaseTaskOutput {
   constructor(config: {
     code: number;
     id: string;
-    content: BaseContent;
-    timestamp: Date | null;
-    searchableText: string;
+    // Omitted for a deleted: true output - a cancelled event carries no
+    // content worth saving, just the id of the row to remove.
+    content?: BaseContent;
+    timestamp?: Date | null;
+    searchableText?: string;
+    deleted?: boolean;
   }) {
     super(config);
     this.id = config.id;
-    this.content = config.content;
-    this.timestamp = config.timestamp;
-    this.searchableText = config.searchableText;
+    this.content = config.content || {
+      title: '',
+      body: '',
+      source: '',
+      metadata: {},
+    };
+    this.timestamp = config.timestamp ?? null;
+    this.searchableText = config.searchableText || '';
   }
 }
 
@@ -961,10 +969,12 @@ export class GoogleCalendarIntegration extends BaseIntegration {
   }
 
   /**
-   * Map one page of events into outputs. Skips events with no id, cancelled
-   * events (until the indexer can handle deletes), and anything starting at
-   * or after the cutoff - Google's own timeMax is exclusive on start time,
-   * and incremental sync can't send it at all.
+   * Map one page of events into outputs. Skips events with no id and
+   * anything starting at or after the cutoff - Google's own timeMax is
+   * exclusive on start time, and incremental sync can't send it at all.
+   * A cancelled event emits a `deleted: true` output instead of being
+   * skipped, so the orchestrator soft-deletes whatever was previously
+   * saved for it.
    */
   private toOutputs(
     page: calendar_v3.Schema$Events,
@@ -990,9 +1000,17 @@ export class GoogleCalendarIntegration extends BaseIntegration {
         continue;
       }
 
-      // A cancelled event may only carry an id, and would be saved as a
-      // junk event
+      // A cancelled event may only carry an id (no summary/start/end) -
+      // there's nothing to save, but the id tells the orchestrator what to
+      // soft-delete.
       if (event.status === 'cancelled') {
+        output.push(
+          new GoogleCalendarTaskOutput({
+            code: 200,
+            id: `${CALENDAR_ID}:${event.id}`,
+            deleted: true,
+          }),
+        );
         continue;
       }
 

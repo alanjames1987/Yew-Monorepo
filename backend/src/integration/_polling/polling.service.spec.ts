@@ -4,14 +4,13 @@
  * ============================================================================
  *
  * This file tests `PollingService.saveOutput`, `PollingService.updateLastSyncAt`
- * and `PollingService.updateSyncState`
- * against a NestJS `TestingModule` where `UserIntegrationService`,
- * `UserIntegrationContentService`, `ElasticsearchContentService`, and
- * `EmbeddingIndexerService` are all replaced with `jest.fn()` mocks. It
- * checks that an output with a real `id` field gets passed to
- * `UserIntegrationContentService.createOne`, that an output without one is
- * skipped entirely, and that `updateLastSyncAt` computes the correct
- * `nextSyncAt` from the current time plus `pollIntervalMinutes`.
+ * and `PollingService.updateSyncState` against a NestJS `TestingModule` where
+ * `UserIntegrationService` and `ContentReconciliationService` are both
+ * replaced with `jest.fn()` mocks. `saveOutput` only does batch-level
+ * bookkeeping now (parent lookup, filtering outputs without a stable id,
+ * wrapping failures) - the actual create/update/delete decision per output
+ * lives in `ContentReconciliationService` and is tested in
+ * content-reconciliation.service.spec.ts instead.
  *
  * ============================================================================
  * STEP BY STEP
@@ -19,34 +18,31 @@
  *
  * 1. beforeEach - builds a fresh TestingModule with PollingService as the
  *    real class under test, and mock providers for CustomLoggerService,
- *    ContextService, UserIntegrationService, UserIntegrationContentService,
- *    ElasticsearchContentService, EmbeddingIndexerService.
+ *    ContextService, UserIntegrationService, ContentReconciliationService.
  *      - UserIntegrationService.readOne is mocked to resolve { id: 'ui-1',
- *        userId: 'u-1', integrationDomain: 'crawler' } - this is the parent
- *        lookup saveOutput now does at the top of every call (see
- *        polling.service.ts step 1a) to derive userId/integrationDomain, so
- *        every test implicitly gets those two values from here rather than
- *        passing them as arguments.
- *      - UserIntegrationContentService.createOne resolves { id: 'content-1',
- *        userIntegrationId: 'ui-1' }.
+ *        userId: 'u-1', integrationDomain: 'crawler' } - the parent lookup
+ *        saveOutput does at the top of every call.
+ *      - ContentReconciliationService.reconcile resolves { savedCount: 1 }.
  *
- * 2. 'persists non-200 outputs when they have a stable id'
+ * 2. 'passes outputs with a stable id through to reconcile, scoped to the
+ *    looked-up user-integration'
  *    Calls service.saveOutput('ui-1', '1.0.0', [outputs]) with one output
- *    that has code: 500 but a real id ('https://example.com/error') and a
- *    timestamp. Asserts contentService.createOne was called with an object
- *    containing userIntegrationId: 'ui-1', userId: 'u-1' (from the mocked
- *    readOne, not the call args), integrationDomain: 'crawler' (same),
- *    integrationVersion: '1.0.0', externalId matching the output's id, and
- *    searchableText passed through. Confirms saveOutput persists by id
- *    presence, not by HTTP status code.
+ *    that has code: 500 but a real id and a timestamp. Asserts
+ *    contentReconciliationService.reconcile was called with the
+ *    user-integration object from readOne, the integrationVersion, and the
+ *    outputs array unchanged. Confirms saveOutput forwards by id presence,
+ *    not by HTTP status code, and doesn't transform outputs itself anymore.
  *
- * 3. 'skips outputs without id'
+ * 3. 'skips outputs without id without calling reconcile'
  *    Same call shape, but the output has code: 200 and no id field. Asserts
- *    contentService.createOne was NOT called - this is the
- *    outputsWithIds.length === 0 early-return path (polling.service.ts step
- *    1b).
+ *    contentReconciliationService.reconcile was NOT called - this is the
+ *    outputsWithIds.length === 0 early-return path.
  *
- * 4. 'recomputes nextSyncAt from now + pollIntervalMinutes when marking sync
+ * 4. 'wraps a reconcile failure as OutputSaveFailedError'
+ *    reconcile rejects; asserts saveOutput rethrows OutputSaveFailedError
+ *    wrapping it.
+ *
+ * 5. 'recomputes nextSyncAt from now + pollIntervalMinutes when marking sync
  *    complete'
  *    Freezes time via jest.useFakeTimers().setSystemTime(...), calls
  *    service.updateLastSyncAt('ui-1', 5), and asserts
@@ -55,7 +51,7 @@
  *    verifies the exact minute-to-millisecond math in
  *    PollingService.updateLastSyncAt.
  *
- * 5. 'merges returned syncState into the stored sync_state'
+ * 6. 'merges returned syncState into the stored sync_state'
  *    readOne resolves an existing syncState; updateSyncState must keep
  *    untouched keys, overwrite returned ones, and keep explicit nulls (how
  *    an integration clears a key).
@@ -66,16 +62,21 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
-import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
-import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
-import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
 
 import { PollingService } from './polling.service';
+import { ContentReconciliationService } from './content-reconciliation.service';
+import { OutputSaveFailedError } from './polling.error';
 
 describe('PollingService', () => {
   let service: PollingService;
-  let contentService: UserIntegrationContentService;
   let userIntegrationService: UserIntegrationService;
+  let contentReconciliationService: ContentReconciliationService;
+
+  const userIntegration = {
+    id: 'ui-1',
+    userId: 'u-1',
+    integrationDomain: 'crawler',
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -99,50 +100,29 @@ describe('PollingService', () => {
           provide: UserIntegrationService,
           useValue: {
             updateOne: jest.fn(),
-            readOne: jest.fn().mockResolvedValue({
-              id: 'ui-1',
-              userId: 'u-1',
-              integrationDomain: 'crawler',
-            }),
+            readOne: jest.fn().mockResolvedValue(userIntegration),
           },
         },
         {
-          provide: UserIntegrationContentService,
+          provide: ContentReconciliationService,
           useValue: {
-            readMany: jest.fn().mockResolvedValue({ results: [] }),
-            readLatestByExternalIds: jest.fn().mockResolvedValue(new Map()),
-            createOne: jest.fn().mockResolvedValue({
-              id: 'content-1',
-              userIntegrationId: 'ui-1',
-            }),
-          },
-        },
-        {
-          provide: ElasticsearchContentService,
-          useValue: {
-            indexOne: jest.fn().mockResolvedValue(undefined),
-          },
-        },
-        {
-          provide: EmbeddingIndexerService,
-          useValue: {
-            indexOne: jest.fn().mockResolvedValue(undefined),
+            reconcile: jest.fn().mockResolvedValue({ savedCount: 1 }),
           },
         },
       ],
     }).compile();
 
     service = module.get<PollingService>(PollingService);
-    contentService = module.get<UserIntegrationContentService>(
-      UserIntegrationContentService,
-    );
     userIntegrationService = module.get<UserIntegrationService>(
       UserIntegrationService,
     );
+    contentReconciliationService = module.get<ContentReconciliationService>(
+      ContentReconciliationService,
+    );
   });
 
-  it('persists non-200 outputs when they have a stable id', async () => {
-    await service.saveOutput('ui-1', '1.0.0', [
+  it('passes outputs with a stable id through to reconcile, scoped to the looked-up user-integration', async () => {
+    const outputs = [
       {
         code: 500,
         id: 'https://example.com/error',
@@ -150,21 +130,18 @@ describe('PollingService', () => {
         timestamp: new Date('2026-01-01T00:00:00.000Z'),
         searchableText: 'error page',
       } as any,
-    ]);
+    ];
 
-    expect(contentService.createOne).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userIntegrationId: 'ui-1',
-        userId: 'u-1',
-        integrationDomain: 'crawler',
-        integrationVersion: '1.0.0',
-        externalId: 'https://example.com/error',
-        searchableText: 'error page',
-      }),
+    await service.saveOutput('ui-1', '1.0.0', outputs);
+
+    expect(contentReconciliationService.reconcile).toHaveBeenCalledWith(
+      userIntegration,
+      '1.0.0',
+      outputs,
     );
   });
 
-  it('skips outputs without id', async () => {
+  it('skips outputs without id without calling reconcile', async () => {
     await service.saveOutput('ui-1', '1.0.0', [
       {
         code: 200,
@@ -173,7 +150,19 @@ describe('PollingService', () => {
       } as any,
     ]);
 
-    expect(contentService.createOne).not.toHaveBeenCalled();
+    expect(contentReconciliationService.reconcile).not.toHaveBeenCalled();
+  });
+
+  it('wraps a reconcile failure as OutputSaveFailedError', async () => {
+    (contentReconciliationService.reconcile as jest.Mock).mockRejectedValue(
+      new Error('db exploded'),
+    );
+
+    await expect(
+      service.saveOutput('ui-1', '1.0.0', [
+        { code: 200, id: 'x', content: {}, searchableText: '' } as any,
+      ]),
+    ).rejects.toThrow(OutputSaveFailedError);
   });
 
   it('recomputes nextSyncAt from now + pollIntervalMinutes when marking sync complete', async () => {
@@ -191,6 +180,7 @@ describe('PollingService', () => {
 
     jest.useRealTimers();
   });
+
   it('merges returned syncState into the stored sync_state', async () => {
     (userIntegrationService.readOne as jest.Mock).mockResolvedValueOnce({
       id: 'ui-1',
