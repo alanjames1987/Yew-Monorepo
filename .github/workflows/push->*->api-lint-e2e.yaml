@@ -93,11 +93,23 @@ jobs:
           # Required for crawler integration tests - see backend/.env.test.example
           HEADLESS_CRAWLER_URL: 'http://localhost:3030'
 
-      # run pending migrations against the fresh Postgres service
-      # container - e2e boots the real AppModule (App.init()), which no
-      # longer has `synchronize` to auto-create schema (removed in the
-      # migration-system rewrite - see plans/migration-system-rewrite.md),
-      # so this step is required now where it wasn't before
+      # Some entity specs (e.g. user.entity.spec.ts) run their own
+      # isolated `synchronize: true, dropSchema: true` connection scoped
+      # to a single entity, as part of "pnpm test" above - harmless
+      # before this workflow had a migration step, since the e2e step's
+      # own (now-removed) `synchronize` silently reconciled whatever was
+      # left over. A real migration isn't schema-aware like that - it
+      # assumes a clean slate - so reset the schema explicitly first.
+      # Safe here: this Postgres service container is single-purpose for
+      # this one job, not a real persistent database.
+      - name: Reset test database schema
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d yew_test -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+
+      # run pending migrations against the now-clean schema - e2e boots
+      # the real AppModule (App.init()), which no longer has
+      # `synchronize` to auto-create schema (removed in the migration-
+      # system rewrite - see plans/migration-system-rewrite.md), so this
+      # step is required now where it wasn't before
       - name: Run database migrations
         working-directory: ./backend
         run: pnpm run migration-pg:run
