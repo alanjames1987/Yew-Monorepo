@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Pencil, Check, X, Plus, Trash2 } from 'lucide-svelte';
+  import { Pencil, Check, X, Plus, Trash2, Link2 } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
@@ -33,9 +33,33 @@
     updatedAt: string;
   }
 
+  interface UserIntegrationResult {
+    id: string;
+    integrationDomain: string;
+  }
+
   // Provider routing keys build-embeddings.ts actually supports - see
   // backend/src/v1/embedding-config/providers/build-embeddings.ts.
   const PROVIDERS = ['openai', 'ollama', 'voyage', 'google-genai', 'mistralai'];
+
+  // Same icon map user-integration-by-id.svelte uses, duplicated per that
+  // file's own existing convention (no shared lookup module yet) rather
+  // than introducing one just for this.
+  const INTEGRATION_INFO: Record<string, { icon: string; name: string }> = {
+    gmail: { icon: '📧', name: 'Gmail' },
+    'google-calendar': { icon: '📅', name: 'Google Calendar' },
+    slack: { icon: '💬', name: 'Slack' },
+    'google-drive': { icon: '📄', name: 'Google Drive' },
+    'hello-world': { icon: '👋', name: 'Hello World' },
+    crawler: { icon: '🌐', name: 'Crawler' },
+    ftp: { icon: '📁', name: 'FTP' },
+  };
+
+  // Shared warning shown before ANY attach action, from either direction
+  // (this page, or user-integration-by-id.svelte's mirror "Attach
+  // Embedding Config" flow) - same text either way.
+  const ATTACH_REINDEX_WARNING =
+    'Attaching an embeddingConfig will reindex this integration. That may take some time.';
 
   // State
 
@@ -61,6 +85,14 @@
   // Delete confirmation state
   let configToDelete = $state<EmbeddingConfigResult | null>(null);
   let isDeleting = $state(false);
+
+  // Attach-integrations picker + confirm-warning state
+  let configForAttach = $state<EmbeddingConfigResult | null>(null);
+  let isIntegrationPickerOpen = $state(false);
+  let isLoadingIntegrations = $state(false);
+  let availableIntegrations = $state<UserIntegrationResult[]>([]);
+  let integrationPendingAttach = $state<UserIntegrationResult | null>(null);
+  let isAttaching = $state(false);
 
   // Helpers
 
@@ -247,6 +279,74 @@
     }
   }
 
+  // Attach-integrations handlers (mirror of user-integration-by-id.svelte's
+  // "Attach Embedding Config" flow, starting from this side instead)
+
+  async function handleOpenIntegrationPicker(c: EmbeddingConfigResult) {
+    configForAttach = c;
+    isIntegrationPickerOpen = true;
+    isLoadingIntegrations = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration?limit=100`,
+        {},
+      );
+      if (!response.ok) {
+        throw new Error('Failed to load integrations');
+      }
+      const data = await response.json();
+      availableIntegrations = data.results;
+    } catch (error) {
+      toast.error('Failed to load integrations', {
+        description: error instanceof Error ? error.message : 'Unknown error',
+      });
+    } finally {
+      isLoadingIntegrations = false;
+    }
+  }
+
+  function handleSelectIntegrationToAttach(i: UserIntegrationResult) {
+    integrationPendingAttach = i;
+    isIntegrationPickerOpen = false;
+  }
+
+  async function handleConfirmAttachIntegration() {
+    if (!configForAttach || !integrationPendingAttach) return;
+
+    isAttaching = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userIntegrationId: integrationPendingAttach.id,
+            embeddingConfigId: configForAttach.id,
+          }),
+        },
+      );
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message || 'Failed to attach embedding config');
+      }
+
+      toast.success('Embedding config attached', {
+        description: 'Reindexing existing content now.',
+      });
+
+      integrationPendingAttach = null;
+      configForAttach = null;
+    } catch (error) {
+      toast.error('Failed to attach embedding config', {
+        description: error instanceof Error ? error.message : 'Unknown error',
+      });
+    } finally {
+      isAttaching = false;
+    }
+  }
+
   // lifecycle
 
   onMount(() => {
@@ -265,8 +365,8 @@
           Embedding Configs
         </h1>
         <p class="text-muted-foreground mt-2">
-          Vector embedding providers used for semantic search. Attaching one to
-          an integration and reindexing is still done via the API.
+          Vector embedding providers used for semantic search. Attach one to
+          an integration below, or from the integration's own page.
         </p>
       </div>
       <Button onclick={() => (isCreateOpen = true)} class="shrink-0 gap-2">
@@ -379,6 +479,15 @@
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
               </div>
+              <Button
+                variant="outline"
+                size="sm"
+                class="mt-4 gap-2"
+                onclick={() => handleOpenIntegrationPicker(c)}
+              >
+                <Link2 class="h-4 w-4" />
+                Attach Integrations
+              </Button>
             </Card.Content>
           </Card.Root>
         {/each}
@@ -504,6 +613,89 @@
       >
       <AlertDialog.Action onclick={handleConfirmDelete} disabled={isDeleting}>
         {isDeleting ? 'Deleting...' : 'Delete'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>
+
+<!-- Attach Integrations: picker -->
+<Dialog.Root bind:open={isIntegrationPickerOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Attach Integrations</Dialog.Title>
+      <Dialog.Description>
+        Choose an integration to attach "{configForAttach
+          ? displayName(configForAttach)
+          : ''}" to.
+      </Dialog.Description>
+    </Dialog.Header>
+
+    {#if isLoadingIntegrations}
+      <div class="space-y-2">
+        {#each Array(3) as _}
+          <Skeleton class="h-14 w-full" />
+        {/each}
+      </div>
+    {:else if availableIntegrations.length === 0}
+      <p class="text-muted-foreground py-6 text-center text-sm">
+        No integrations exist yet. Connect one first.
+      </p>
+    {:else}
+      <div class="max-h-80 space-y-2 overflow-y-auto">
+        {#each availableIntegrations as i (i.id)}
+          {@const info = INTEGRATION_INFO[i.integrationDomain] || {
+            icon: '📄',
+            name: i.integrationDomain,
+          }}
+          <button
+            type="button"
+            class="hover:bg-muted flex w-full items-center gap-3 rounded-md border p-3 text-left transition-colors"
+            onclick={() => handleSelectIntegrationToAttach(i)}
+          >
+            <span class="text-xl">{info.icon}</span>
+            <span class="font-medium">{info.name}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    <Dialog.Footer>
+      <Button
+        variant="outline"
+        onclick={() => {
+          isIntegrationPickerOpen = false;
+          configForAttach = null;
+        }}
+      >
+        Cancel
+      </Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<!-- Attach Integrations: reindex warning -->
+<AlertDialog.Root open={integrationPendingAttach !== null}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Attach embedding config?</AlertDialog.Title>
+      <AlertDialog.Description>
+        {ATTACH_REINDEX_WARNING}
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel
+        onclick={() => {
+          integrationPendingAttach = null;
+          configForAttach = null;
+        }}
+      >
+        Cancel
+      </AlertDialog.Cancel>
+      <AlertDialog.Action
+        onclick={handleConfirmAttachIntegration}
+        disabled={isAttaching}
+      >
+        {isAttaching ? 'Attaching...' : 'Attach'}
       </AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>

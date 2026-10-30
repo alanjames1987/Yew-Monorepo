@@ -15,6 +15,8 @@ export const userIntegrationEmbeddingConfigLogs = createLogs(
       'User integration embedding config $ID created for userIntegrationId: $USER_INTEGRATION_ID and embeddingConfigId: $EMBEDDING_CONFIG_ID',
     createOneAlreadyExistsError:
       'User integration embedding config creation failed - already exists for userIntegrationId: $USER_INTEGRATION_ID and embeddingConfigId: $EMBEDDING_CONFIG_ID',
+    createOneAutoReindexFailed:
+      'Automatic reindex after attaching embeddingConfigId: $EMBEDDING_CONFIG_ID to userIntegrationId: $USER_INTEGRATION_ID failed (attachment still saved) - error: $ERROR',
 
     // readMany method
     readManyStarting:

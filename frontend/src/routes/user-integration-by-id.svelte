@@ -1,19 +1,27 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-svelte';
+  import { ArrowLeft, AlertTriangle, RefreshCw, Link2 } from 'lucide-svelte';
 
   import { Card } from '$lib/components/ui/card';
   import { Button } from '$lib/components/ui/button';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Separator } from '$lib/components/ui/separator';
   import { Toaster } from '$lib/components/ui/sonner';
+  import * as Dialog from '$lib/components/ui/dialog';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import {
     PaginationContent,
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+
+  // Shared warning shown before ANY attach action, from either direction
+  // (this page, or the embedding-config page's mirror "Attach
+  // Integrations" flow) - same text either way, see embedding-config.svelte.
+  const ATTACH_REINDEX_WARNING =
+    'Attaching an embeddingConfig will reindex this integration. That may take some time.';
 
   // Props - route params from svelte-spa-router
   let { params = { id: '' } }: { params: { id: string } } = $props();
@@ -67,6 +75,22 @@
     timestamp: string;
   }
 
+  interface EmbeddingConfigResult {
+    id: string;
+    provider: string;
+    name: string | null;
+    config: Record<string, any>;
+    dimension: number | null;
+  }
+
+  interface UserIntegrationEmbeddingConfigResult {
+    id: string;
+    userIntegrationId: string;
+    embeddingConfigId: string;
+    chunkSize: number | null;
+    chunkOverlap: number | null;
+  }
+
   // Constants
   const ITEMS_PER_PAGE = 10;
 
@@ -107,6 +131,19 @@
   // Polling interval state
   let pollIntervalMinutes = $state<number>(15);
   let isSavingPollInterval = $state(false);
+
+  // Embedding config attachment state
+  let isLoadingAttachedConfig = $state(true);
+  let attachment = $state<UserIntegrationEmbeddingConfigResult | null>(null);
+  let attachedConfigDetails = $state<EmbeddingConfigResult | null>(null);
+  let isReindexing = $state(false);
+
+  // Attach-config picker + confirm-warning state
+  let isAttachDialogOpen = $state(false);
+  let isLoadingAvailableConfigs = $state(false);
+  let availableConfigs = $state<EmbeddingConfigResult[]>([]);
+  let configPendingAttach = $state<EmbeddingConfigResult | null>(null);
+  let isAttaching = $state(false);
 
   // Helper Functions
 
@@ -353,6 +390,141 @@
     }
   }
 
+  // Embedding config attachment functions
+
+  async function fetchAttachedConfig() {
+    if (!userIntegration) return;
+
+    isLoadingAttachedConfig = true;
+    try {
+      const url = new URL(
+        `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
+      );
+      url.searchParams.set(
+        'inUserIntegrationIds[]',
+        userIntegration.id,
+      );
+      const response = await authenticatedFetch(url.toString(), {});
+
+      if (!response.ok) {
+        throw new Error('Failed to load embedding config attachment');
+      }
+
+      const data = await response.json();
+      attachment = data.results[0] || null;
+
+      if (attachment) {
+        const configResponse = await authenticatedFetch(
+          `${config.BACKEND_URL}/v1/embedding-config/${attachment.embeddingConfigId}`,
+          {},
+        );
+        if (configResponse.ok) {
+          const configData = await configResponse.json();
+          attachedConfigDetails = configData.result;
+        }
+      } else {
+        attachedConfigDetails = null;
+      }
+    } catch (err) {
+      console.error('Failed to load embedding config attachment:', err);
+    } finally {
+      isLoadingAttachedConfig = false;
+    }
+  }
+
+  async function handleOpenAttachDialog() {
+    isAttachDialogOpen = true;
+    isLoadingAvailableConfigs = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
+        {},
+      );
+      if (!response.ok) {
+        throw new Error('Failed to load embedding configs');
+      }
+      const data = await response.json();
+      availableConfigs = data.results;
+    } catch (err) {
+      toast.error('Failed to load embedding configs', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    } finally {
+      isLoadingAvailableConfigs = false;
+    }
+  }
+
+  function handleSelectConfigToAttach(c: EmbeddingConfigResult) {
+    configPendingAttach = c;
+    isAttachDialogOpen = false;
+  }
+
+  async function handleConfirmAttach() {
+    if (!userIntegration || !configPendingAttach) return;
+
+    isAttaching = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userIntegrationId: userIntegration.id,
+            embeddingConfigId: configPendingAttach.id,
+          }),
+        },
+      );
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message || 'Failed to attach embedding config');
+      }
+
+      toast.success('Embedding config attached', {
+        description: 'Reindexing existing content now.',
+      });
+
+      configPendingAttach = null;
+      await fetchAttachedConfig();
+    } catch (err) {
+      toast.error('Failed to attach embedding config', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    } finally {
+      isAttaching = false;
+    }
+  }
+
+  async function handleReindex() {
+    if (!userIntegration || isReindexing) return;
+
+    isReindexing = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration-embedding-config/reindex/${userIntegration.id}`,
+        { method: 'POST' },
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to reindex integration');
+      }
+
+      const data = await response.json();
+      toast.success('Reindex complete', {
+        description: `Reprocessed ${data.contentCount} content item${
+          data.contentCount === 1 ? '' : 's'
+        }.`,
+      });
+    } catch (err) {
+      toast.error('Failed to reindex integration', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    } finally {
+      isReindexing = false;
+    }
+  }
+
   async function handleReauth() {
     if (!userIntegration || isFetchingReauth) return;
 
@@ -424,6 +596,7 @@
 
     await fetchUserIntegration(id);
     await fetchContent(1);
+    await fetchAttachedConfig();
   });
 
   // Computed values
@@ -696,6 +869,53 @@
           </div>
         </Card>
 
+        <!-- Search & Embeddings Card -->
+        <Card class="mb-6 p-6">
+          <h2 class="mb-4 text-xl font-semibold">Search &amp; Embeddings</h2>
+
+          {#if isLoadingAttachedConfig}
+            <Skeleton class="h-12 w-full" />
+          {:else if attachment}
+            <div
+              class="flex flex-wrap items-center justify-between gap-3"
+            >
+              <div>
+                <p class="text-muted-foreground text-sm">
+                  Embedding config attached
+                </p>
+                <p class="font-medium">
+                  {attachedConfigDetails?.name ||
+                    attachedConfigDetails?.config?.model ||
+                    attachedConfigDetails?.provider ||
+                    attachment.embeddingConfigId}
+                </p>
+              </div>
+              <Button
+                onclick={handleReindex}
+                disabled={isReindexing}
+                variant="outline"
+                class="gap-2"
+              >
+                <RefreshCw
+                  class="h-4 w-4 {isReindexing ? 'animate-spin' : ''}"
+                />
+                {isReindexing ? 'Reindexing...' : 'Reindex'}
+              </Button>
+            </div>
+          {:else}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-muted-foreground text-sm">
+                No embedding config attached - this integration's content
+                won't show up in semantic/vector search until one is.
+              </p>
+              <Button onclick={handleOpenAttachDialog} class="gap-2">
+                <Link2 class="h-4 w-4" />
+                Attach Embedding Config
+              </Button>
+            </div>
+          {/if}
+        </Card>
+
         <Separator class="my-8" />
 
         <!-- Content Section -->
@@ -808,3 +1028,71 @@
     {/if}
   </div>
 </div>
+
+<!-- Attach Embedding Config: picker -->
+<Dialog.Root bind:open={isAttachDialogOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Attach Embedding Config</Dialog.Title>
+      <Dialog.Description>
+        Choose a config to attach to this integration.
+      </Dialog.Description>
+    </Dialog.Header>
+
+    {#if isLoadingAvailableConfigs}
+      <div class="space-y-2">
+        {#each Array(3) as _}
+          <Skeleton class="h-14 w-full" />
+        {/each}
+      </div>
+    {:else if availableConfigs.length === 0}
+      <p class="text-muted-foreground py-6 text-center text-sm">
+        No embedding configs exist yet. Create one on the Embedding Configs
+        page first.
+      </p>
+    {:else}
+      <div class="max-h-80 space-y-2 overflow-y-auto">
+        {#each availableConfigs as c (c.id)}
+          <button
+            type="button"
+            class="hover:bg-muted w-full rounded-md border p-3 text-left transition-colors"
+            onclick={() => handleSelectConfigToAttach(c)}
+          >
+            <p class="font-medium">
+              {c.name || c.config?.model || c.provider}
+            </p>
+            <p class="text-muted-foreground text-sm">
+              {c.provider} · {c.config?.model || 'unknown model'}
+            </p>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    <Dialog.Footer>
+      <Button variant="outline" onclick={() => (isAttachDialogOpen = false)}>
+        Cancel
+      </Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<!-- Attach Embedding Config: reindex warning -->
+<AlertDialog.Root open={configPendingAttach !== null}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Attach embedding config?</AlertDialog.Title>
+      <AlertDialog.Description>
+        {ATTACH_REINDEX_WARNING}
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel onclick={() => (configPendingAttach = null)}>
+        Cancel
+      </AlertDialog.Cancel>
+      <AlertDialog.Action onclick={handleConfirmAttach} disabled={isAttaching}>
+        {isAttaching ? 'Attaching...' : 'Attach'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

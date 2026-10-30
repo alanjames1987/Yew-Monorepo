@@ -25,6 +25,7 @@ import {
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
+import { CustomLoggerService } from '../../common/logger/logger.service';
 
 import { UserIntegrationEmbeddingConfigService } from './user-integration-embedding-config.service';
 import { EmbeddingIndexerService } from './embedding-indexer.service';
@@ -33,6 +34,7 @@ import {
   UserIntegrationEmbeddingConfigNotFoundError,
   UserIntegrationEmbeddingConfigAlreadyExistsError,
 } from './user-integration-embedding-config.error';
+import { userIntegrationEmbeddingConfigLogs } from './user-integration-embedding-config.log';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { UserIntegrationNotFoundError } from '../user-integration/user-integration.error';
 import { EmbeddingConfigNotFoundError } from '../embedding-config/embedding-config.error';
@@ -67,6 +69,7 @@ export class UserIntegrationEmbeddingConfigController {
     private readonly service: UserIntegrationEmbeddingConfigService,
     private readonly embeddingIndexerService: EmbeddingIndexerService,
     private readonly userIntegrationService: UserIntegrationService,
+    private readonly logger: CustomLoggerService,
   ) {}
 
   @Post()
@@ -86,6 +89,41 @@ export class UserIntegrationEmbeddingConfigController {
         chunkSize: body.chunkSize,
         chunkOverlap: body.chunkOverlap,
       });
+
+      // Attaching a config is the moment the user actually wants search
+      // to work for this integration - backfill existing content against
+      // it immediately rather than only embedding content from here on.
+      // Composed here, not inside UserIntegrationEmbeddingConfigService
+      // itself, because EmbeddingIndexerService already depends on that
+      // service (for reading attached configs) - adding the reverse
+      // dependency there would be circular. A reindex failure doesn't
+      // fail the attach - the row is still valid/useful on its own, and
+      // the reindex/:userIntegrationId route below is the recovery path.
+      try {
+        await this.embeddingIndexerService.reindexIntegration(
+          result.userIntegrationId,
+        );
+      } catch (reindexError) {
+        this.logger.errorWithContext(
+          userIntegrationEmbeddingConfigLogs.createOneAutoReindexFailed.replace(
+            {
+              userIntegrationId: result.userIntegrationId,
+              embeddingConfigId: result.embeddingConfigId,
+              error:
+                reindexError instanceof Error
+                  ? reindexError.message
+                  : String(reindexError),
+            },
+          ),
+          reindexError instanceof Error ? reindexError.stack || '' : '',
+          {
+            module: 'UserIntegrationEmbeddingConfigController',
+            method: 'createOne',
+            userIntegrationId: result.userIntegrationId,
+            embeddingConfigId: result.embeddingConfigId,
+          },
+        );
+      }
 
       return new UserIntegrationEmbeddingConfigCreateOneResponseDTO({ result });
     } catch (error) {
