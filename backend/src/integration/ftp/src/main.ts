@@ -92,16 +92,25 @@ export class FtpTaskOutput extends BaseTaskOutput {
   constructor(config: {
     code: number;
     id: string;
-    content: BaseContent;
-    timestamp: Date | null;
-    searchableText: string;
+    // Omitted for a deleted: true output - a file that's gone from the
+    // server carries no content worth saving, just the id of the row to
+    // remove (see ContentReconciliationService).
+    content?: BaseContent;
+    timestamp?: Date | null;
+    searchableText?: string;
+    deleted?: boolean;
   }) {
     super(config);
     this.code = config.code;
     this.id = config.id;
-    this.content = config.content;
-    this.timestamp = config.timestamp;
-    this.searchableText = config.searchableText;
+    this.content = config.content || {
+      title: '',
+      body: '',
+      source: '',
+      metadata: {},
+    };
+    this.timestamp = config.timestamp ?? null;
+    this.searchableText = config.searchableText || '';
   }
 }
 
@@ -189,6 +198,7 @@ export class FtpIntegration extends BaseIntegration {
     logger?: any,
     contentStateReader?: any,
     manifest?: any,
+    knownExternalIdsReader?: any,
   ) {
     super(
       credentials,
@@ -198,6 +208,7 @@ export class FtpIntegration extends BaseIntegration {
       logger,
       contentStateReader,
       manifest,
+      knownExternalIdsReader,
     );
 
     this.ftpClient = new Client();
@@ -532,6 +543,53 @@ export class FtpIntegration extends BaseIntegration {
       // Separate files and directories
       const files = items.filter((item) => item.type === 1); // 1 = file
       const directories = items.filter((item) => item.type === 2); // 2 = directory
+
+      // Detect files that previously had a saved row directly under this
+      // directory but are no longer present in the current listing.
+      // Nothing on the write side infers a delete from an id simply not
+      // showing up again (see ContentReconciliationService) - it's only
+      // ever triggered by an explicit `deleted: true` output, so this is
+      // the one place that signal can come from for FTP. Deliberately
+      // checked against ALL current files, not just text files - a file
+      // whose extension changed (and so no longer passes isTextFile) still
+      // exists on the server and must not be treated as deleted.
+      const directoryPrefix = currentPath === '/' ? '/' : `${currentPath}/`;
+      const knownIds = await this.getKnownExternalIds(directoryPrefix);
+      const currentFilePaths = new Set(
+        files.map((file) => this.normalizeFilePath(currentPath, file.name)),
+      );
+      let deletedCount = 0;
+      for (const knownId of knownIds) {
+        const relative = knownId.slice(directoryPrefix.length);
+        // Only this directory's direct children - a nested path (one more
+        // '/' in what's left after the prefix) belongs to a subdirectory's
+        // own listDirectory task, not this one.
+        if (relative.includes('/')) {
+          continue;
+        }
+        if (!currentFilePaths.has(knownId)) {
+          output.push(
+            new FtpTaskOutput({ code: 200, id: knownId, deleted: true }),
+          );
+          deletedCount++;
+        }
+      }
+
+      if (this.logger && deletedCount > 0) {
+        this.logger.logWithContext(
+          ftpLogs.deletedFilesDetected.replace({
+            deletedCount,
+            currentPath,
+          }),
+          {
+            module: 'FtpIntegration',
+            method: 'handleListDirectory',
+            userIntegrationId: this.userIntegrationId,
+            path: currentPath,
+            deletedCount,
+          },
+        );
+      }
 
       // Filter for text files based on user configuration
       // isTextFile() checks against allowedExtensions (if user specified fileTypes)

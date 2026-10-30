@@ -45,12 +45,23 @@
  *        to decide "has this changed since I last saw it", see
  *        PollingService.hasContentChanged for the equivalent comparison done
  *        on the write side).
+ *
+ * 4. knownExternalIdsByPrefix: KnownExternalIdsReader = async (prefix: string): Promise<Set<string>>
+ *    For integrations that can list a whole namespace at once (FTP
+ *    directories, crawled URL trees): all currently-known externalIds
+ *    starting with `prefix`, so the plugin can diff "what we already have
+ *    under here" against "what's actually still there" and emit a delete
+ *    for anything missing - nothing on the write side infers a delete from
+ *    an id simply not showing up again (see ContentReconciliationService).
+ *      - delegates directly to userIntegrationContentService.readKnownExternalIdsByPrefix({
+ *        userIntegrationId, prefix }).
  */
 
 import {
   ContentExistenceChecker,
   ContentState,
   ContentStateReader,
+  KnownExternalIdsReader,
 } from '../_base/main';
 
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
@@ -105,5 +116,13 @@ export class UserIntegrationContentLookup {
     }
 
     return states;
+  };
+
+  /** All currently-known externalIds starting with `prefix`, for delete-by-listing detection. */
+  knownExternalIdsByPrefix: KnownExternalIdsReader = async (prefix) => {
+    return this.userIntegrationContentService.readKnownExternalIdsByPrefix({
+      userIntegrationId: this.userIntegrationId,
+      prefix,
+    });
   };
 }

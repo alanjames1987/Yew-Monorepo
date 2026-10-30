@@ -17,18 +17,33 @@ import {
   GOOGLE_CLIENT_SECRET,
 } from '../../../common/config/secrets';
 
-export type GmailTaskType = 'start' | 'getEmailList' | 'downloadEmail';
+export type GmailTaskType =
+  | 'start'
+  | 'getEmailList'
+  | 'downloadEmail'
+  | 'checkChanges';
 
 export class GmailTaskPayload {
   emailId?: string | null;
   pageToken?: string | null;
   consecutiveEmptyPages?: number; // Track how many consecutive pages had no new emails
+  // Stored history id being paged through (checkChanges only)
+  historyId?: string | null;
 
   constructor(config: GmailTaskPayload) {
     this.emailId = config.emailId;
     this.pageToken = config.pageToken;
     this.consecutiveEmptyPages = config.consecutiveEmptyPages || 0;
+    this.historyId = config.historyId;
   }
+}
+
+// Stored in user_integration.sync_state between syncs
+export interface GmailSyncState {
+  // The Gmail account's historyId as of the last completed sync - null
+  // means the next sync falls back to a full resync (first sync, or the
+  // stored id expired).
+  historyId?: string | null;
 }
 
 export class GmailTask extends BaseTask {
@@ -66,26 +81,39 @@ export class GmailTaskOutput extends BaseTaskOutput {
   constructor(config: {
     code: number;
     id: string;
-    content: BaseContent;
-    timestamp: Date | null;
-    searchableText: string;
+    // Omitted for a deleted: true output - a trashed/spammed/hard-deleted
+    // message carries no content worth saving, just the id of the row to
+    // remove.
+    content?: BaseContent;
+    timestamp?: Date | null;
+    searchableText?: string;
+    deleted?: boolean;
   }) {
     super(config);
     this.id = config.id;
-    this.content = config.content;
-    this.timestamp = config.timestamp;
-    this.searchableText = config.searchableText;
+    this.content = config.content || {
+      title: '',
+      body: '',
+      source: '',
+      metadata: {},
+    };
+    this.timestamp = config.timestamp ?? null;
+    this.searchableText = config.searchableText || '';
   }
 }
 
 export class GmailTaskResult extends BaseTaskResult {
   output: GmailTaskOutput[];
   tasks?: GmailTask[];
+  syncState?: GmailSyncState;
 
   constructor(config?: GmailTaskResult) {
     super();
     this.output = config?.output || [];
     this.tasks = config?.tasks || [];
+    if (config?.syncState) {
+      this.syncState = config.syncState;
+    }
   }
 }
 
@@ -108,6 +136,9 @@ export class GmailAuthCredentials extends BaseAuthCredentials {
 export class GmailIntegration extends BaseIntegration {
   private oAuth2Client: any;
   private gmailClient: gmail_v1.Gmail;
+  // Read once at construction - refreshCredentials() replaces
+  // this.credentials, which would drop __syncState
+  private syncState: GmailSyncState;
 
   // ==========================================================================
   // OAuth Static Methods (for unified OAuth flow)
@@ -258,6 +289,8 @@ export class GmailIntegration extends BaseIntegration {
       version: 'v1',
       auth: this.oAuth2Client,
     });
+
+    this.syncState = (credentials as any).__syncState || {};
   }
 
   public async initialize(): Promise<void> {
@@ -538,15 +571,36 @@ export class GmailIntegration extends BaseIntegration {
     }
 
     if (task.type === 'start') {
+      if (this.syncState?.historyId) {
+        if (this.logger) {
+          this.logger.logWithContext(gmailLogs.runTaskRoutedStartIncremental, {
+            module: 'GmailIntegration',
+            method: 'runTask',
+            userIntegrationId: this.userIntegrationId,
+          });
+        }
+        // Incremental sync: only what changed since the last stored
+        // historyId
+        return await this.handleCheckChanges(
+          new GmailTask(
+            'checkChanges',
+            new GmailTaskPayload({
+              historyId: this.syncState.historyId,
+              pageToken: null,
+            }),
+          ),
+        );
+      }
+
       if (this.logger) {
-        this.logger.logWithContext(gmailLogs.runTaskRoutedStart, {
+        this.logger.logWithContext(gmailLogs.runTaskRoutedStartFull, {
           module: 'GmailIntegration',
           method: 'runTask',
           userIntegrationId: this.userIntegrationId,
         });
       }
-      // "start" task initiates a fresh sync from the most recent emails
-      // Delegate to getEmailList with no pageToken
+      // No historyId yet (first sync, or the last one expired): walk the
+      // whole mailbox once, same as before
       return await this.handleGetEmailList(
         new GmailTask(
           'getEmailList',
@@ -562,6 +616,15 @@ export class GmailIntegration extends BaseIntegration {
         });
       }
       return await this.handleGetEmailList(task);
+    } else if (task.type === 'checkChanges') {
+      if (this.logger) {
+        this.logger.logWithContext(gmailLogs.runTaskRoutedCheckChanges, {
+          module: 'GmailIntegration',
+          method: 'runTask',
+          userIntegrationId: this.userIntegrationId,
+        });
+      }
+      return await this.handleCheckChanges(task);
     } else if (task.type === 'downloadEmail') {
       if (this.logger) {
         this.logger.logWithContext(gmailLogs.runTaskRoutedDownloadEmail, {
@@ -627,7 +690,15 @@ export class GmailIntegration extends BaseIntegration {
           },
         );
       }
-      return new GmailTaskResult({ output, tasks });
+      // Pagination is stopping early, so this full sync is considered
+      // done - capture the current historyId so the next poll goes
+      // incremental instead of walking the mailbox again.
+      const earlyStopSyncState = await this.captureHistoryId();
+      return new GmailTaskResult({
+        output,
+        tasks,
+        ...(earlyStopSyncState ? { syncState: earlyStopSyncState } : {}),
+      });
     }
 
     const query: any = {
@@ -638,6 +709,9 @@ export class GmailIntegration extends BaseIntegration {
     if (pageToken) {
       query.pageToken = pageToken;
     }
+
+    let isLastPage = true;
+    let succeeded = false;
 
     try {
       const response = await this.gmailClient.users.messages.list(query);
@@ -703,6 +777,7 @@ export class GmailIntegration extends BaseIntegration {
 
       // Continue to next page if available
       if (response.data.nextPageToken) {
+        isLastPage = false;
         tasks.push(
           new GmailTask(
             'getEmailList',
@@ -728,6 +803,8 @@ export class GmailIntegration extends BaseIntegration {
           );
         }
       }
+
+      succeeded = true;
     } catch (error: any) {
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
@@ -784,7 +861,303 @@ export class GmailIntegration extends BaseIntegration {
       );
     }
 
+    // Only capture historyId once this sync run has genuinely reached its
+    // last page - never on a failed call, and never while another
+    // getEmailList page is still queued up, or we'd start incremental
+    // sync from a point before some pages were ever listed.
+    if (succeeded && isLastPage) {
+      const finalSyncState = await this.captureHistoryId();
+      if (finalSyncState) {
+        return new GmailTaskResult({
+          output,
+          tasks,
+          syncState: finalSyncState,
+        });
+      }
+    }
+
     return new GmailTaskResult({ output, tasks });
+  }
+
+  /**
+   * Captures the Gmail account's current historyId (via users.getProfile -
+   * messages.list itself never returns one), to be stored as this
+   * integration's syncState once a full sync completes, so the next poll
+   * can go incremental via handleCheckChanges instead of walking the whole
+   * mailbox again. Failure here is logged and swallowed, not fatal - the
+   * sync that just completed is still good, it just means the next poll
+   * does another full sync instead of an incremental one.
+   */
+  private async captureHistoryId(): Promise<GmailSyncState | undefined> {
+    try {
+      const profile = await this.gmailClient.users.getProfile({
+        userId: 'me',
+      });
+      const historyId = profile.data.historyId;
+      if (!historyId) {
+        return undefined;
+      }
+
+      if (this.logger) {
+        this.logger.logWithContext(
+          gmailLogs.historyIdCaptured.replace({ historyId }),
+          {
+            module: 'GmailIntegration',
+            method: 'captureHistoryId',
+            userIntegrationId: this.userIntegrationId,
+            historyId,
+          },
+        );
+      }
+
+      return { historyId };
+    } catch (error: any) {
+      if (this.logger) {
+        this.logger.warnWithContext(
+          gmailLogs.errorCapturingHistoryId.replace({
+            error: error.message,
+          }),
+          {
+            module: 'GmailIntegration',
+            method: 'captureHistoryId',
+            userIntegrationId: this.userIntegrationId,
+            errorMessage: error.message,
+          },
+        );
+      }
+      return undefined;
+    }
+  }
+
+  /**
+   * Checks whether users.history.list failed because startHistoryId is too
+   * old (Gmail expires history ids after ~1 week) - Gmail's analogue of
+   * Calendar's sync-token-expired 410. Comes back as a 404 ("Requested
+   * entity was not found").
+   */
+  private isHistoryExpiredError(error: any): boolean {
+    return error.code === 404 || error.response?.status === 404;
+  }
+
+  /**
+   * Incremental sync: lists everything that changed since the stored
+   * historyId via Gmail's History API, rather than relisting every
+   * message. A hard delete or a trash/spam label addition is a direct
+   * delete signal (no download needed); anything else that touches a
+   * message's labels, or a brand-new message, just gets redownloaded in
+   * full and handed to the existing reconciliation diff - mirroring how
+   * Calendar and crawler both just refetch-and-let-reconciliation-diff
+   * rather than hand-building a partial update. Gmail message bodies are
+   * immutable once sent, so in practice "update" here really means
+   * "labels/metadata changed", not content changing.
+   */
+  private async handleCheckChanges(
+    task: GmailTask,
+    retryCount: number = 0,
+  ): Promise<GmailTaskResult> {
+    const output: GmailTaskOutput[] = [];
+    const tasks: GmailTask[] = [];
+    const { historyId, pageToken } = task.payload;
+
+    if (this.logger) {
+      this.logger.logWithContext(gmailLogs.handleCheckChangesStarted, {
+        module: 'GmailIntegration',
+        method: 'handleCheckChanges',
+        userIntegrationId: this.userIntegrationId,
+        historyId,
+        pageToken,
+        retryCount,
+      });
+    }
+
+    const query: any = {
+      userId: 'me',
+      startHistoryId: historyId!,
+      historyTypes: [
+        'messageAdded',
+        'messageDeleted',
+        'labelAdded',
+        'labelRemoved',
+      ],
+      maxResults: 100,
+    };
+    if (pageToken) {
+      query.pageToken = pageToken;
+    }
+
+    try {
+      const response = await this.gmailClient.users.history.list(query);
+      const historyRecords = response.data.history || [];
+
+      if (this.logger) {
+        this.logger.logWithContext(
+          gmailLogs.historyRecordsListed.replace({
+            recordCount: historyRecords.length,
+          }),
+          {
+            module: 'GmailIntegration',
+            method: 'handleCheckChanges',
+            userIntegrationId: this.userIntegrationId,
+            recordCount: historyRecords.length,
+          },
+        );
+      }
+
+      const messageIdsToResync = new Set<string>();
+
+      for (const record of historyRecords) {
+        for (const deleted of record.messagesDeleted || []) {
+          const id = deleted.message?.id;
+          if (id) {
+            output.push(new GmailTaskOutput({ code: 200, id, deleted: true }));
+          }
+        }
+
+        for (const added of record.labelsAdded || []) {
+          const id = added.message?.id;
+          if (!id) {
+            continue;
+          }
+          const labelIds = added.labelIds || [];
+          if (labelIds.includes('TRASH') || labelIds.includes('SPAM')) {
+            output.push(new GmailTaskOutput({ code: 200, id, deleted: true }));
+          } else {
+            messageIdsToResync.add(id);
+          }
+        }
+
+        for (const removed of record.labelsRemoved || []) {
+          const id = removed.message?.id;
+          if (id) {
+            messageIdsToResync.add(id);
+          }
+        }
+
+        for (const added of record.messagesAdded || []) {
+          const id = added.message?.id;
+          if (id) {
+            messageIdsToResync.add(id);
+          }
+        }
+      }
+
+      // A message can show up both as a delete (e.g. labelsAdded TRASH)
+      // and a resync candidate (e.g. labelsRemoved some other label) in
+      // the same history page - the delete wins, don't resurrect
+      // something that was just deleted.
+      const deletedIds = new Set(
+        output.filter((o) => o.deleted).map((o) => o.id),
+      );
+      for (const id of messageIdsToResync) {
+        if (deletedIds.has(id)) {
+          continue;
+        }
+        tasks.push(
+          new GmailTask(
+            'downloadEmail',
+            new GmailTaskPayload({ emailId: id, pageToken: null }),
+          ),
+        );
+      }
+
+      if (response.data.nextPageToken) {
+        tasks.push(
+          new GmailTask(
+            'checkChanges',
+            new GmailTaskPayload({
+              historyId,
+              pageToken: response.data.nextPageToken,
+            }),
+          ),
+        );
+        return new GmailTaskResult({ output, tasks });
+      }
+
+      if (this.logger) {
+        this.logger.logWithContext(
+          gmailLogs.handleCheckChangesComplete.replace({
+            outputCount: output.length,
+            taskCount: tasks.length,
+          }),
+          {
+            module: 'GmailIntegration',
+            method: 'handleCheckChanges',
+            userIntegrationId: this.userIntegrationId,
+            outputCount: output.length,
+            taskCount: tasks.length,
+          },
+        );
+      }
+
+      return new GmailTaskResult({
+        output,
+        tasks,
+        // Keep the old historyId if Google somehow omits a new one
+        syncState: { historyId: response.data.historyId || historyId },
+      });
+    } catch (error: any) {
+      // If it's a 401 error and we haven't retried yet, refresh credentials and retry
+      if (this.isAuthError(error) && retryCount === 0) {
+        if (this.logger) {
+          this.logger.logWithContext(
+            gmailLogs.authErrorDetectedInHandleCheckChangesRetrying,
+            {
+              module: 'GmailIntegration',
+              method: 'handleCheckChanges',
+              userIntegrationId: this.userIntegrationId,
+              errorMessage: error.message,
+              errorCode: error.code,
+              retryCount,
+            },
+          );
+        }
+        await this.refreshCredentials();
+        return await this.handleCheckChanges(task, retryCount + 1);
+      }
+
+      if (this.isHistoryExpiredError(error)) {
+        if (this.logger) {
+          this.logger.warnWithContext(gmailLogs.historyIdExpired, {
+            module: 'GmailIntegration',
+            method: 'handleCheckChanges',
+            userIntegrationId: this.userIntegrationId,
+          });
+        }
+
+        // Clear the stored state first, so if the full sync below fails
+        // partway the next run starts a full sync again rather than
+        // reusing the dead historyId
+        return new GmailTaskResult({
+          output: [],
+          tasks: [
+            new GmailTask(
+              'getEmailList',
+              new GmailTaskPayload({ pageToken: null }),
+            ),
+          ],
+          syncState: { historyId: null },
+        });
+      }
+
+      if (this.logger) {
+        this.logger.errorWithContext(
+          gmailLogs.errorFetchingHistory.replace({
+            error: error.message,
+          }),
+          error.stack || '',
+          {
+            module: 'GmailIntegration',
+            method: 'handleCheckChanges',
+            userIntegrationId: this.userIntegrationId,
+            errorMessage: error.message,
+            errorCode: error.code,
+            retryCount,
+          },
+        );
+      }
+
+      return new GmailTaskResult({ output, tasks });
+    }
   }
 
   private async handleDownloadEmail(

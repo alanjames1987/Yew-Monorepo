@@ -46,7 +46,8 @@
  *      enqueued.
  *    - integration = integrationLoaderService.getInstance(integrationDomain,
  *      integrationInputCredentials, contentLookup.exists, credentialService,
- *      userIntegrationId, logger, contentLookup.readStates) -> the
+ *      userIntegrationId, logger, contentLookup.readStates,
+ *      contentLookup.knownExternalIdsByPrefix) -> the
  *      instantiated plugin, or undefined. undefined here is turned into a
  *      thrown IntegrationNotFoundError (getInstance() itself only warns +
  *      returns undefined, it doesn't throw - that contract exists for its
@@ -236,6 +237,7 @@ export class PollingProcessor {
         userIntegrationId,
         this.logger,
         contentLookup.readStates,
+        contentLookup.knownExternalIdsByPrefix,
       );
 
       if (!integration) {

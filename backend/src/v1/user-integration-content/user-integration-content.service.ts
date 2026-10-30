@@ -62,6 +62,11 @@ export interface UserIntegrationContentReadLatestByExternalIdsInput {
   externalIds: string[];
 }
 
+export interface UserIntegrationContentReadKnownExternalIdsByPrefixInput {
+  userIntegrationId: string;
+  prefix: string;
+}
+
 export interface UserIntegrationContentCreateOneInput {
   userId: string;
   userIntegrationId: string;
@@ -583,5 +588,45 @@ export class UserIntegrationContentService {
     }
 
     return map;
+  }
+
+  /**
+   * All currently-known (non-deleted) externalIds for this userIntegration
+   * that start with `prefix` - lets an integration that can list a whole
+   * namespace (an FTP directory, a crawled URL tree) diff "what we already
+   * have under here" against "what's actually still there" to detect a
+   * removal, since nothing diffs that automatically on the write side (see
+   * ContentReconciliationService - delete is only ever explicit).
+   */
+  async readKnownExternalIdsByPrefix(
+    values: UserIntegrationContentReadKnownExternalIdsByPrefixInput,
+  ): Promise<Set<string>> {
+    if (!values.prefix) {
+      return new Set<string>();
+    }
+
+    // Escape LIKE's own wildcard characters in case a real path ever
+    // contains a literal '%' or '_' - without this, such a path would
+    // match far more than intended instead of failing closed.
+    const escapedPrefix = values.prefix.replace(/[\\%_]/g, '\\$&');
+
+    const entities = await this.contentRepository
+      .createQueryBuilder('content')
+      .select(['content.externalId'])
+      .where('content.userIntegrationId = :userIntegrationId', {
+        userIntegrationId: values.userIntegrationId,
+      })
+      .andWhere("content.externalId LIKE :prefix || '%' ESCAPE '\\'", {
+        prefix: escapedPrefix,
+      })
+      .getMany();
+
+    const ids = new Set<string>();
+    for (const entity of entities) {
+      if (entity.externalId) {
+        ids.add(entity.externalId);
+      }
+    }
+    return ids;
   }
 }

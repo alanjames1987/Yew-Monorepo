@@ -1,0 +1,128 @@
+// Unit tests for FTP's delete-detection logic (handleListDirectory diffing
+// known externalIds against the current listing). basic-ftp's Client is
+// replaced with jest.mock so list() returns canned directory entries - no
+// real FTP server involved. Runs in the backend suite via
+// delete-detection.spec.ts (the backend's jest only picks up *.spec.ts
+// files) - same split used by google-calendar/test/test.ts +
+// test.spec.ts.
+
+const mockList = jest.fn();
+
+jest.mock('basic-ftp', () => ({
+  Client: jest.fn().mockImplementation(() => ({
+    access: jest.fn(),
+    list: mockList,
+    close: jest.fn(),
+  })),
+}));
+
+import {
+  FtpIntegration,
+  FtpAuthCredentials,
+  FtpTask,
+  FtpTaskPayload,
+} from '../src/main';
+
+const credentials = () =>
+  new FtpAuthCredentials({
+    host: 'ftp.example.com',
+    port: 21,
+    username: 'user',
+    password: 'pass',
+    baseLocation: '/',
+    recursive: 'false',
+  });
+
+const fileEntry = (name: string, overrides: Record<string, any> = {}) => ({
+  name,
+  type: 1, // basic-ftp FileType.File
+  size: 10,
+  modifiedAt: new Date('2026-01-01T00:00:00.000Z'),
+  ...overrides,
+});
+
+const directoryEntry = (name: string) => ({ name, type: 2 }); // FileType.Directory
+
+// Same shape PollingProcessor builds: a knownExternalIdsReader scoped to
+// whatever the test says is already saved, mirroring
+// UserIntegrationContentLookup.knownExternalIdsByPrefix's real LIKE-prefix
+// behavior (anchored at the start, not a substring match).
+const makeFtp = (knownIds: Set<string>) =>
+  new FtpIntegration(
+    credentials(),
+    undefined, // contentExists
+    undefined, // credentialService
+    'user-integration-1',
+    undefined, // logger
+    async () => new Map(), // contentStateReader
+    undefined, // manifest
+    async (prefix: string) =>
+      new Set(Array.from(knownIds).filter((id) => id.startsWith(prefix))),
+  );
+
+const listTask = (path = '/') =>
+  new FtpTask(
+    'listDirectory',
+    new FtpTaskPayload({ path, depth: 0, visited: [path] }),
+  );
+
+describe('FtpIntegration delete detection', () => {
+  beforeEach(() => {
+    mockList.mockReset();
+  });
+
+  it('emits a delete output for a previously-known file no longer in the listing', async () => {
+    mockList.mockResolvedValue([fileEntry('kept.txt')]);
+
+    const integration = makeFtp(new Set(['/kept.txt', '/gone.txt']));
+    const result = await integration.runTask(listTask());
+
+    const deleteOutputs = result.output.filter((o) => o.deleted);
+    expect(deleteOutputs.map((o) => o.id)).toEqual(['/gone.txt']);
+    expect(deleteOutputs[0].content).toEqual({
+      title: '',
+      body: '',
+      source: '',
+      metadata: {},
+    });
+  });
+
+  it('does not emit a delete for a file that is still present', async () => {
+    mockList.mockResolvedValue([fileEntry('kept.txt')]);
+
+    const integration = makeFtp(new Set(['/kept.txt']));
+    const result = await integration.runTask(listTask());
+
+    expect(result.output.filter((o) => o.deleted)).toEqual([]);
+  });
+
+  it('does not treat a file in a subdirectory as missing from the parent listing', async () => {
+    mockList.mockResolvedValue([fileEntry('kept.txt'), directoryEntry('sub')]);
+
+    const integration = makeFtp(new Set(['/kept.txt', '/sub/nested.txt']));
+    const result = await integration.runTask(listTask());
+
+    expect(result.output.filter((o) => o.deleted)).toEqual([]);
+  });
+
+  it('does not treat a file whose extension changed as deleted', async () => {
+    // isTextFile() filtering only affects whether a file gets downloaded,
+    // not whether it still exists on the server for delete-detection
+    // purposes - a renamed/retyped file is still present in the listing.
+    mockList.mockResolvedValue([fileEntry('report.bin')]);
+
+    const integration = makeFtp(new Set(['/report.bin']));
+    const result = await integration.runTask(listTask());
+
+    expect(result.output.filter((o) => o.deleted)).toEqual([]);
+  });
+
+  it('emits no delete outputs when nothing was previously known', async () => {
+    mockList.mockResolvedValue([fileEntry('new.txt')]);
+
+    const integration = makeFtp(new Set());
+    const result = await integration.runTask(listTask());
+
+    expect(result.output.filter((o) => o.deleted)).toEqual([]);
+  });
+});

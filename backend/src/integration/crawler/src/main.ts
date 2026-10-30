@@ -59,15 +59,24 @@ export class CrawlerTaskOutput extends BaseTaskOutput {
   constructor(config: {
     code: number;
     id: string;
-    content: BaseContent;
-    timestamp: Date | null;
-    searchableText: string;
+    // Omitted for a deleted: true output - a page that's gone carries no
+    // content worth saving, just the id of the row to remove (see
+    // ContentReconciliationService).
+    content?: BaseContent;
+    timestamp?: Date | null;
+    searchableText?: string;
+    deleted?: boolean;
   }) {
     super(config);
     this.id = config.id;
-    this.content = config.content;
-    this.timestamp = config.timestamp;
-    this.searchableText = config.searchableText;
+    this.content = config.content || {
+      title: '',
+      body: '',
+      source: '',
+      metadata: {},
+    };
+    this.timestamp = config.timestamp ?? null;
+    this.searchableText = config.searchableText || '';
   }
 }
 
@@ -634,6 +643,40 @@ export class CrawlerIntegration extends BaseIntegration {
     }
 
     const statusCode = response.status;
+
+    // A previously-known page now reporting not-found is a direct,
+    // first-hand delete signal - no content to build, no traversal to run
+    // (there are no links worth following off a page that's gone). A URL
+    // that 404s on its very first fetch (no `currentState`) is just
+    // "nothing to crawl," not a delete - there was never a row to remove.
+    if (statusCode === 404 && currentState) {
+      if (this.logger) {
+        this.logger.logWithContext(
+          crawlerLogs.crawlDeleteDetected.replace({
+            normalizedUrl: normalizedCurrentUrl,
+            statusCode,
+          }),
+          {
+            module: 'CrawlerIntegration',
+            method: 'handleCrawlPage',
+            userIntegrationId: this.userIntegrationId,
+            normalizedUrl: normalizedCurrentUrl,
+            statusCode,
+          },
+        );
+      }
+      return new CrawlerTaskResult({
+        output: [
+          new CrawlerTaskOutput({
+            code: statusCode,
+            id: normalizedCurrentUrl,
+            deleted: true,
+          }),
+        ],
+        tasks: [],
+      });
+    }
+
     const contentType = response.headers.get('content-type') || '';
     const html = await response.text();
     const canonicalUrl = this.normalizeUrl(response.url || currentUrl);

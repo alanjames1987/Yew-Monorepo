@@ -33,6 +33,16 @@ export type ContentStateReader = (
   externalIds: string[],
 ) => Promise<Map<string, ContentState>>;
 
+/**
+ * @param prefix An externalId prefix (e.g. a normalized directory path with
+ * a trailing slash) to match against.
+ * @returns The set of all currently-known (non-deleted) externalIds for this
+ * userIntegration that start with `prefix` - used by integrations that can
+ * list a whole namespace (FTP directories, crawled URL trees) to detect
+ * that a previously-seen id is now missing and should be emitted as deleted.
+ */
+export type KnownExternalIdsReader = (prefix: string) => Promise<Set<string>>;
+
 export abstract class BaseTask {
   type: string;
   payload: any;
@@ -119,6 +129,7 @@ export abstract class BaseIntegration {
   protected manifest: Record<string, any>;
   protected contentExists: ContentExistenceChecker;
   protected contentStateReader: ContentStateReader;
+  protected knownExternalIdsReader: KnownExternalIdsReader;
   protected credentialService?: any; // CredentialService from common/credential
   protected userIntegrationId?: string;
   protected logger?: any; // CustomLoggerService from common/logger
@@ -131,6 +142,11 @@ export abstract class BaseIntegration {
     logger?: any,
     contentStateReader?: ContentStateReader,
     manifest?: Record<string, any>,
+    // Appended after manifest (rather than inserted earlier) so every
+    // existing integration's positional super(...) call - which stops at
+    // manifest - keeps working unchanged; only integrations that actually
+    // want delete-by-prefix detection need to pass this.
+    knownExternalIdsReader?: KnownExternalIdsReader,
   ) {
     this.credentials = credentials;
     this.manifest = manifest || {};
@@ -149,6 +165,8 @@ export abstract class BaseIntegration {
         }
         return map;
       });
+    this.knownExternalIdsReader =
+      knownExternalIdsReader || (async () => new Set<string>());
     this.credentialService = credentialService;
     this.userIntegrationId = userIntegrationId;
     this.logger = logger;
@@ -219,5 +237,13 @@ export abstract class BaseIntegration {
       return new Map<string, ContentState>();
     }
     return this.contentStateReader(externalIds);
+  }
+
+  /** All currently-known (non-deleted) externalIds starting with `prefix`. */
+  async getKnownExternalIds(prefix: string): Promise<Set<string>> {
+    if (!prefix) {
+      return new Set<string>();
+    }
+    return this.knownExternalIdsReader(prefix);
   }
 }

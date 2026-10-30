@@ -48,4 +48,6 @@ export const crawlerLogs = createLogs('crawlerLogs', {
     'Crawl page did not traverse child links for $CANONICAL_URL (status $STATUS_CODE, contentType $CONTENT_TYPE, depth $DEPTH, maxDepth $MAX_DEPTH)',
   crawlPageComplete:
     'Crawl page complete for $CANONICAL_URL with $OUTPUT_COUNT outputs and $TASK_COUNT tasks',
+  crawlDeleteDetected:
+    'Detected previously-known page now returning not-found: $NORMALIZED_URL (status $STATUS_CODE)',
 });

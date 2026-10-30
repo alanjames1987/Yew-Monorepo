@@ -29,6 +29,8 @@ export const ftpLogs = createLogs('ftpLogs', {
     'List directory complete for $CURRENT_PATH with $OUTPUT_COUNT outputs and $TASK_COUNT tasks',
   existingFilesSummary:
     '$EXISTING_COUNT files already exist, $NEW_COUNT are new',
+  deletedFilesDetected:
+    'Detected $DELETED_COUNT previously-known files no longer present in $CURRENT_PATH',
   subdirectoryTasksCreated:
     'Created $SUBDIRECTORY_COUNT subdirectory tasks (recursive mode)',
   errorListingDirectory: 'Error listing directory with error: $ERROR',

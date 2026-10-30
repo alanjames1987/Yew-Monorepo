@@ -7,8 +7,11 @@ export const gmailLogs = createLogs('gmailLogs', {
     'No access token found during initialization',
   settingCredentialsOnOAuth2Client: 'Setting credentials on OAuth2 client',
   runTaskReceived: 'Run task received: $TASK_TYPE',
-  runTaskRoutedStart: 'Run task routed to start',
+  runTaskRoutedStartFull: 'Run task routed to start (full sync)',
+  runTaskRoutedStartIncremental:
+    'Run task routed to start (incremental, via checkChanges)',
   runTaskRoutedGetEmailList: 'Run task routed to getEmailList',
+  runTaskRoutedCheckChanges: 'Run task routed to checkChanges',
   runTaskRoutedDownloadEmail: 'Run task routed to downloadEmail',
   runTaskUnknownType: 'Run task received unknown type: $TASK_TYPE',
   authenticationValidationSucceeded: 'Authentication validation succeeded',
@@ -45,4 +48,14 @@ export const gmailLogs = createLogs('gmailLogs', {
     'Auth error detected while downloading email, refreshing credentials and retrying',
   errorDownloadingEmail: 'Error downloading email with error: $ERROR',
   errorDecodingBase64Body: 'Error decoding base64 body with error: $ERROR',
+  historyIdCaptured: 'Captured Gmail historyId $HISTORY_ID after full sync',
+  errorCapturingHistoryId: 'Error capturing Gmail historyId with error: $ERROR',
+  handleCheckChangesStarted: 'Handle checkChanges started',
+  historyRecordsListed: 'Listed $RECORD_COUNT Gmail history records',
+  handleCheckChangesComplete:
+    'Handle checkChanges complete with $OUTPUT_COUNT outputs and $TASK_COUNT tasks',
+  authErrorDetectedInHandleCheckChangesRetrying:
+    'Auth error detected in handleCheckChanges, refreshing credentials and retrying',
+  historyIdExpired: 'Gmail historyId expired, falling back to a full resync',
+  errorFetchingHistory: 'Error fetching Gmail history with error: $ERROR',
 });
