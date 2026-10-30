@@ -93,6 +93,21 @@ jobs:
           # Required for crawler integration tests - see backend/.env.test.example
           HEADLESS_CRAWLER_URL: 'http://localhost:3030'
 
+      # run pending migrations against the fresh Postgres service
+      # container - e2e boots the real AppModule (App.init()), which no
+      # longer has `synchronize` to auto-create schema (removed in the
+      # migration-system rewrite - see plans/migration-system-rewrite.md),
+      # so this step is required now where it wasn't before
+      - name: Run database migrations
+        working-directory: ./backend
+        run: pnpm run migration-pg:run
+        env:
+          POSTGRES_URL: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_USERNAME: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: yew_test
+
       # run e2e tests
       - name: Run e2e tests
         working-directory: ./backend
