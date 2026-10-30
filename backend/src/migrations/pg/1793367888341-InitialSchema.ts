@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class InitialSchema1700000000000 implements MigrationInterface {
-  name = 'InitialSchema1700000000000';
+export class InitialSchema1793367888341 implements MigrationInterface {
+  name = 'InitialSchema1793367888341';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
@@ -74,7 +74,7 @@ export class InitialSchema1700000000000 implements MigrationInterface {
       `CREATE INDEX "IDX_f79c86ec99c5837221795c1c12" ON "user_integration_content" ("user_id") `,
     );
     await queryRunner.query(
-      `CREATE TABLE "embedding_config" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "user_id" uuid NOT NULL, "provider" character varying(100) NOT NULL, "credentials" jsonb NOT NULL DEFAULT '{}', "config" jsonb NOT NULL DEFAULT '{}', "dimension" integer, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_82d893a47fb35fe0868eba22fcf" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "embedding_config" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "user_id" uuid NOT NULL, "provider" character varying(100) NOT NULL, "name" character varying(255), "credentials" jsonb NOT NULL DEFAULT '{}', "config" jsonb NOT NULL DEFAULT '{}', "dimension" integer, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_82d893a47fb35fe0868eba22fcf" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_9776dae0d3b711bf63ed247fce" ON "embedding_config" ("user_id") `,
@@ -93,6 +93,18 @@ export class InitialSchema1700000000000 implements MigrationInterface {
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_98def3f6d1876b8eb2eaee8245" ON "user_integration_embedding_config" ("user_id") `,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "rag_config" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "user_id" uuid NOT NULL, "provider" character varying(100) NOT NULL, "name" character varying(255), "credentials" jsonb NOT NULL DEFAULT '{}', "config" jsonb NOT NULL DEFAULT '{}', "prompt" text, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_d14bdb94e93727c29c714f712c4" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_2c78ca63d47a36113d7717a300" ON "rag_config" ("user_id") `,
+    );
+    await queryRunner.query(
+      `CREATE TABLE "agent_config" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "user_id" uuid NOT NULL, "provider" character varying(100) NOT NULL, "name" character varying(255), "credentials" jsonb NOT NULL DEFAULT '{}', "config" jsonb NOT NULL DEFAULT '{}', "prompt" text, "max_steps" integer NOT NULL DEFAULT '10', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_83e6c09e8553deaa7a84d2806c1" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_0feda6bff9ed0a31edf8475394" ON "agent_config" ("user_id") `,
     );
     await queryRunner.query(
       `ALTER TABLE "search_query" ADD CONSTRAINT "FK_2086acb9d5e0610f0a3931f252f" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`,
@@ -133,6 +145,14 @@ export class InitialSchema1700000000000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "search_query" DROP CONSTRAINT "FK_2086acb9d5e0610f0a3931f252f"`,
     );
+    await queryRunner.query(
+      `DROP INDEX "public"."IDX_0feda6bff9ed0a31edf8475394"`,
+    );
+    await queryRunner.query(`DROP TABLE "agent_config"`);
+    await queryRunner.query(
+      `DROP INDEX "public"."IDX_2c78ca63d47a36113d7717a300"`,
+    );
+    await queryRunner.query(`DROP TABLE "rag_config"`);
     await queryRunner.query(
       `DROP INDEX "public"."IDX_98def3f6d1876b8eb2eaee8245"`,
     );

@@ -78,7 +78,10 @@ import { RootController } from './app.controller';
             }
           : false,
       autoLoadEntities: true,
-      synchronize: NODE_ENV !== 'production', // Auto-sync in dev only
+      // Migrations are the only schema-management mechanism now, for
+      // every environment - see the Dockerfile CMD and
+      // plans/migration-system-rewrite.md.
+      synchronize: false,
       logging: false,
       namingStrategy: new SnakeNamingStrategy(),
     }),

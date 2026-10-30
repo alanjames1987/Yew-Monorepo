@@ -94,14 +94,7 @@ import {
   SESSION_DOMAIN,
   HTTP_PORT,
   CORS_ORIGINS,
-  AUTO_MIGRATION,
 } from './common/config/secrets';
-
-// migrations
-
-import AppDataSource from './config/typeorm.config';
-import { esMigrationClient } from './config/es-migration.config';
-import { runPendingEsMigrations } from './migrations/es/run-es-migrations';
 
 // modules
 
@@ -111,70 +104,12 @@ import { AppModule } from './app.module';
 
 import { mcpStrategy } from './mcp/mcp.strategy';
 
-/**
- * Runs pending TypeORM migrations before the app starts accepting
- * traffic, using the same DataSource config the `migration-pg:run` CLI
- * script already uses (backend/src/config/typeorm.config.ts) - not a
- * separate migration mechanism, just invoked in-process instead of via
- * the CLI. Gated by AUTO_MIGRATION (see secrets.ts) - defaults on for
- * the homelab/plain-env path, off for AWS/ECS, which runs migrations as
- * its own explicit pipeline step instead (see .gitlab-ci.yml
- * manual-run-production-migration). Runs on a separate, short-lived
- * connection that's closed before the app opens its own via
- * TypeOrmModule.forRoot(), so this never races the app's own DB access
- * against a still-behind schema.
- */
-async function runPendingMigrations() {
-  console.log('AUTO_MIGRATION enabled - checking for pending migrations...');
-
-  const dataSource = await AppDataSource.initialize();
-
-  try {
-    const applied = await dataSource.runMigrations();
-
-    if (applied.length > 0) {
-      console.log(
-        `Applied ${applied.length} migration(s): ${applied.map((migration) => migration.name).join(', ')}`,
-      );
-    } else {
-      console.log('No pending migrations.');
-    }
-  } finally {
-    await dataSource.destroy();
-  }
-}
-
-/**
- * ES counterpart to runPendingMigrations() above - same AUTO_MIGRATION
- * gate, same "before the app accepts traffic" placement, same manual
- * pipeline step for AWS/ECS (see .gitlab-ci.yml
- * manual-run-production-migration). Runs after the Postgres migrations:
- * no technical dependency between the two stores, but Postgres is the
- * source of truth and Elasticsearch is derived from it, so establishing
- * the source first is the more sensible default ordering. See
- * src/migrations/es/es-migration.interface.ts for why ES migrations
- * can't mirror Postgres's up/down semantics exactly.
- */
-async function runPendingEsMigrationsIfEnabled() {
-  console.log('AUTO_MIGRATION enabled - checking for pending ES migrations...');
-
-  const applied = await runPendingEsMigrations(esMigrationClient);
-
-  if (applied.length > 0) {
-    console.log(
-      `Applied ${applied.length} ES migration(s): ${applied.join(', ')}`,
-    );
-  } else {
-    console.log('No pending ES migrations.');
-  }
-}
-
 async function bootstrap() {
-  if (AUTO_MIGRATION) {
-    await runPendingMigrations();
-    await runPendingEsMigrationsIfEnabled();
-  }
-
+  // Migrations (Postgres and Elasticsearch) run as their own step before
+  // this process ever starts - see the Dockerfile CMD - not in-process
+  // here. Matches how n8n/Nextcloud run migrations unconditionally at
+  // boot for self-hosted deployments: a shell-level step, not an
+  // app-level flag that could silently decide not to run.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // logger: false,
   });
