@@ -104,67 +104,63 @@ export class EmbeddingIndexerService {
   }
 
   /**
-   * Re-indexing (Problem 5) and new-config backfill both reuse this:
-   * recompute the full user_integration_content x
-   * currently-attached-embedding_config cross product and regenerate
-   * embeddings for all of it. Doesn't re-pull from the external source -
-   * only reprocesses content already stored locally.
+   * One page of a reindex - re-indexing (Problem 5) and new-config backfill
+   * both reuse this: recompute the user_integration_content x
+   * currently-attached-embedding_config cross product for content in
+   * [skip, skip+pageSize) and regenerate embeddings for it. Doesn't re-pull
+   * from the external source - only reprocesses content already stored
+   * locally. Reads `attached` fresh on every call (not passed in/cached by
+   * the caller) so a config attached while a multi-page reindex is still
+   * in flight gets picked up by the pages that haven't run yet, instead of
+   * needing a second full pass - see EmbeddingReindexProcessor, which calls
+   * this once per page and enqueues the next one until `done`.
    */
-  async reindexIntegration(
+  async reindexPage(
     userIntegrationId: string,
-  ): Promise<{ contentCount: number }> {
+    skip: number,
+    pageSize = 50,
+  ): Promise<{ processedInPage: number; total: number; done: boolean }> {
     const attached =
       await this.userIntegrationEmbeddingConfigService.readManyAttached(
         userIntegrationId,
       );
 
     if (attached.length === 0) {
-      return { contentCount: 0 };
+      return { processedInPage: 0, total: 0, done: true };
     }
 
-    const pageSize = 50;
-    let skip = 0;
-    let contentCount = 0;
+    const { results, total } =
+      await this.userIntegrationContentService.readMany({
+        inUserIntegrationIds: [userIntegrationId],
+        skip,
+        limit: pageSize,
+      });
 
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const { results, total } =
-        await this.userIntegrationContentService.readMany({
-          inUserIntegrationIds: [userIntegrationId],
-          skip,
-          limit: pageSize,
-        });
-
-      for (const content of results) {
-        for (const attachment of attached) {
-          try {
-            await this.embedContentForConfig(content, attachment);
-          } catch (error) {
-            this.logger.warnWithContext(
-              `Failed to re-embed content ${content.id} against embedding config ${attachment.embeddingConfig.id}: ${
-                error instanceof Error ? error.message : String(error)
-              }`,
-              {
-                module: 'EmbeddingIndexerService',
-                method: 'reindexIntegration',
-                ...this.contextService.getLoggingContext(),
-                userIntegrationId,
-                contentId: content.id,
-                embeddingConfigId: attachment.embeddingConfig.id,
-              },
-            );
-          }
+    for (const content of results) {
+      for (const attachment of attached) {
+        try {
+          await this.embedContentForConfig(content, attachment);
+        } catch (error) {
+          this.logger.warnWithContext(
+            `Failed to re-embed content ${content.id} against embedding config ${attachment.embeddingConfig.id}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+            {
+              module: 'EmbeddingIndexerService',
+              method: 'reindexPage',
+              ...this.contextService.getLoggingContext(),
+              userIntegrationId,
+              contentId: content.id,
+              embeddingConfigId: attachment.embeddingConfig.id,
+            },
+          );
         }
-        contentCount++;
-      }
-
-      skip += pageSize;
-      if (skip >= total || results.length === 0) {
-        break;
       }
     }
 
-    return { contentCount };
+    const done = results.length === 0 || skip + pageSize >= total;
+
+    return { processedInPage: results.length, total, done };
   }
 
   private async embedContentForConfig(

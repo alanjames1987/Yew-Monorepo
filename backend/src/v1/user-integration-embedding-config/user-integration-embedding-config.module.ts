@@ -1,5 +1,6 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BullModule } from '@nestjs/bull';
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { UserIntegrationModule } from '../user-integration/user-integration.module';
@@ -12,6 +13,8 @@ import { UserIntegrationEmbeddingConfigController } from './user-integration-emb
 
 import { UserIntegrationEmbeddingConfigService } from './user-integration-embedding-config.service';
 import { EmbeddingIndexerService } from './embedding-indexer.service';
+import { EmbeddingReindexProducer } from './embedding-reindex.producer';
+import { EmbeddingReindexProcessor } from './embedding-reindex.processor';
 
 // Depends on EmbeddingConfigModule (ownership checks + credentials for
 // building a LangChain adapter; ES index access for the indexer) -
@@ -25,9 +28,24 @@ import { EmbeddingIndexerService } from './embedding-indexer.service';
     UserIntegrationModule,
     UserIntegrationContentModule,
     EmbeddingConfigModule,
+    // Same queue connection PollingModule registers (BullModule.forRoot is
+    // called once there) - same pattern UserIntegrationModule already uses
+    // for 'task-runner'. A dedicated queue, not a job type tacked onto
+    // 'task-runner', so a big reindex doesn't compete with that queue's
+    // global 10 jobs/sec throttle for real integration syncs.
+    BullModule.registerQueue({ name: 'embedding-reindex' }),
   ],
   controllers: [UserIntegrationEmbeddingConfigController],
-  providers: [UserIntegrationEmbeddingConfigService, EmbeddingIndexerService],
-  exports: [UserIntegrationEmbeddingConfigService, EmbeddingIndexerService],
+  providers: [
+    UserIntegrationEmbeddingConfigService,
+    EmbeddingIndexerService,
+    EmbeddingReindexProducer,
+    EmbeddingReindexProcessor,
+  ],
+  exports: [
+    UserIntegrationEmbeddingConfigService,
+    EmbeddingIndexerService,
+    EmbeddingReindexProducer,
+  ],
 })
 export class UserIntegrationEmbeddingConfigModule {}

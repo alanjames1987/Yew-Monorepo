@@ -13,12 +13,39 @@ import {
 } from '../../util/fake-llm-server';
 
 import { EmbeddingElasticsearchService } from '../../../src/v1/embedding-config/embedding-elasticsearch.service';
-import { EmbeddingIndexerService } from '../../../src/v1/user-integration-embedding-config/embedding-indexer.service';
+import { UserIntegrationContentService } from '../../../src/v1/user-integration-content/user-integration-content.service';
+import { EmbeddingReindexProducer } from '../../../src/v1/user-integration-embedding-config/embedding-reindex.producer';
 
 // Creating an embedding config calls embedQuery("ok") and provisions an
 // index (fake OpenAI provider, see test/util/fake-llm-server.ts) - same
 // setup as embedding-config.e2e-spec.ts. No real Elasticsearch in this
 // environment, so index calls are stubbed and asserted on instead.
+//
+// Reindexing is now queued (EmbeddingReindexProducer/EmbeddingReindexProcessor
+// via the real 'embedding-reindex' Bull queue, processed in-process since
+// there's no separate worker process) rather than run synchronously inline
+// in the request - see plans/ for the reasoning. Most tests here assert
+// the enqueue happened (fast, synchronous from the request's point of
+// view); the last test seeds real content and waits for the queued job to
+// actually process it, proving the paginated path genuinely runs end to
+// end, not just that the enqueue call was made.
+async function waitFor(
+  check: () => boolean,
+  timeoutMs = 5000,
+  intervalMs = 50,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (check()) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  if (!check()) {
+    throw new Error(`waitFor() timed out after ${timeoutMs}ms`);
+  }
+}
+
 describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
   let options: any;
   let app: INestApplication;
@@ -26,7 +53,8 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
   let llm: FakeLlmServer;
   let embeddingConfigId: string;
   let userIntegrationId: string;
-  let reindexIntegration: jest.SpyInstance;
+  let enqueueReindex: jest.SpyInstance;
+  let indexChunks: jest.SpyInstance;
 
   beforeAll(async () => {
     llm = await startFakeLlmServer();
@@ -36,9 +64,15 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
     const esService = app.get(EmbeddingElasticsearchService);
     jest.spyOn(esService, 'provisionIndex').mockResolvedValue(undefined);
     jest.spyOn(esService, 'deleteIndex').mockResolvedValue(undefined);
+    jest
+      .spyOn(esService, 'deleteChunksByContentId')
+      .mockResolvedValue(undefined);
+    indexChunks = jest
+      .spyOn(esService, 'indexChunks')
+      .mockResolvedValue(undefined);
 
-    const indexerService = app.get(EmbeddingIndexerService);
-    reindexIntegration = jest.spyOn(indexerService, 'reindexIntegration');
+    const producer = app.get(EmbeddingReindexProducer);
+    enqueueReindex = jest.spyOn(producer, 'enqueueReindex');
 
     await App.clearDatabase();
   });
@@ -56,7 +90,8 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
       user: userMock.user,
     });
     cookie = values.cookie;
-    reindexIntegration.mockClear();
+    enqueueReindex.mockClear();
+    indexChunks.mockClear();
 
     const configResponse = await request(app.getHttpServer())
       .post('/v1/embedding-config')
@@ -87,7 +122,7 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
   });
 
   describe('POST /v1/user-integration-embedding-config', () => {
-    it('(success) attaches the config and triggers a reindex of the integration', async () => {
+    it('(success) attaches the config and queues a reindex of the integration', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user-integration-embedding-config')
         .set('Cookie', cookie)
@@ -95,11 +130,11 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
         .expect(201);
 
       expect(response.body.result.userIntegrationId).toBe(userIntegrationId);
-      expect(reindexIntegration).toHaveBeenCalledWith(userIntegrationId);
+      expect(enqueueReindex).toHaveBeenCalledWith(userIntegrationId);
     });
 
-    it('(success) still returns the attachment when the reindex fails', async () => {
-      reindexIntegration.mockRejectedValueOnce(new Error('reindex blew up'));
+    it('(success) still returns the attachment when queuing the reindex fails', async () => {
+      enqueueReindex.mockRejectedValueOnce(new Error('enqueue blew up'));
 
       const response = await request(app.getHttpServer())
         .post('/v1/user-integration-embedding-config')
@@ -115,5 +150,79 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
       );
       expect(rows).toHaveLength(1);
     });
+  });
+
+  describe('POST /v1/user-integration-embedding-config/reindex/:userIntegrationId', () => {
+    it('(success) queues a reindex and returns immediately, without waiting for it to run', async () => {
+      const response = await request(app.getHttpServer())
+        .post(
+          `/v1/user-integration-embedding-config/reindex/${userIntegrationId}`,
+        )
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.queued).toBe(true);
+      expect(enqueueReindex).toHaveBeenCalledWith(userIntegrationId);
+    });
+
+    it("(error) 404s for an integration that is not the caller's", async () => {
+      await request(app.getHttpServer())
+        .post(
+          '/v1/user-integration-embedding-config/reindex/00000000-0000-0000-0000-000000000000',
+        )
+        .set('Cookie', cookie)
+        .expect(404);
+    });
+  });
+
+  // Real end-to-end proof the queued job actually processes content, not
+  // just that the enqueue call happened - seeds a real content row
+  // directly (bypassing a real poll cycle, which is out of scope here),
+  // attaches the config for real (not against a mocked producer this
+  // time), and waits for the real in-process Bull worker to pick up the
+  // job and call indexChunks - proving the page-based path genuinely runs,
+  // not only that EmbeddingReindexProducer.enqueueReindex was called.
+  it('actually reindexes existing content once the queued job runs', async () => {
+    const contentService = app.get(UserIntegrationContentService);
+    const userIntegration = await request(app.getHttpServer())
+      .get(`/v1/user-integration/${userIntegrationId}`)
+      .set('Cookie', cookie)
+      .expect(200);
+    const userId = userIntegration.body.result.userId;
+
+    await contentService.createOne({
+      userId,
+      userIntegrationId,
+      integrationDomain: 'hello-world',
+      integrationVersion: '1.0.0',
+      content: {
+        title: 'Test content',
+        summary: 'Test content',
+        body: 'Some real body text to embed.',
+        source: '',
+        metadata: {},
+      },
+      externalId: 'content-1',
+      externalTimestamp: null,
+      searchableText: 'Some real body text to embed.',
+    });
+
+    await request(app.getHttpServer())
+      .post('/v1/user-integration-embedding-config')
+      .set('Cookie', cookie)
+      .send({ userIntegrationId, embeddingConfigId })
+      .expect(201);
+
+    await waitFor(() => indexChunks.mock.calls.length > 0);
+
+    expect(indexChunks).toHaveBeenCalledWith(
+      embeddingConfigId,
+      expect.arrayContaining([
+        expect.objectContaining({
+          userIntegrationId,
+          chunkText: expect.any(String),
+        }),
+      ]),
+    );
   });
 });

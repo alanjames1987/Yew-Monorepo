@@ -482,7 +482,7 @@
       }
 
       toast.success('Embedding config attached', {
-        description: 'Reindexing existing content now.',
+        description: 'Reindexing started - this runs in the background.',
       });
 
       configPendingAttach = null;
@@ -510,11 +510,8 @@
         throw new Error('Failed to reindex integration');
       }
 
-      const data = await response.json();
-      toast.success('Reindex complete', {
-        description: `Reprocessed ${data.contentCount} content item${
-          data.contentCount === 1 ? '' : 's'
-        }.`,
+      toast.success('Reindex started', {
+        description: 'This runs in the background and may take a while.',
       });
     } catch (err) {
       toast.error('Failed to reindex integration', {

@@ -28,7 +28,7 @@ import { BaseRequest } from '../../common/dto/requests';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 
 import { UserIntegrationEmbeddingConfigService } from './user-integration-embedding-config.service';
-import { EmbeddingIndexerService } from './embedding-indexer.service';
+import { EmbeddingReindexProducer } from './embedding-reindex.producer';
 
 import {
   UserIntegrationEmbeddingConfigNotFoundError,
@@ -67,7 +67,7 @@ import {
 export class UserIntegrationEmbeddingConfigController {
   constructor(
     private readonly service: UserIntegrationEmbeddingConfigService,
-    private readonly embeddingIndexerService: EmbeddingIndexerService,
+    private readonly embeddingReindexProducer: EmbeddingReindexProducer,
     private readonly userIntegrationService: UserIntegrationService,
     private readonly logger: CustomLoggerService,
   ) {}
@@ -94,13 +94,17 @@ export class UserIntegrationEmbeddingConfigController {
       // to work for this integration - backfill existing content against
       // it immediately rather than only embedding content from here on.
       // Composed here, not inside UserIntegrationEmbeddingConfigService
-      // itself, because EmbeddingIndexerService already depends on that
-      // service (for reading attached configs) - adding the reverse
-      // dependency there would be circular. A reindex failure doesn't
-      // fail the attach - the row is still valid/useful on its own, and
-      // the reindex/:userIntegrationId route below is the recovery path.
+      // itself, because EmbeddingIndexerService (which the queue's
+      // processor calls) already depends on that service (for reading
+      // attached configs) - adding the reverse dependency there would be
+      // circular. This only enqueues page 0 and returns - see
+      // EmbeddingReindexProducer/EmbeddingReindexProcessor for why that's
+      // enough to process the whole integration, not just one page. An
+      // enqueue failure doesn't fail the attach - the row is still
+      // valid/useful on its own, and the reindex/:userIntegrationId route
+      // below is the recovery path.
       try {
-        await this.embeddingIndexerService.reindexIntegration(
+        await this.embeddingReindexProducer.enqueueReindex(
           result.userIntegrationId,
         );
       } catch (reindexError) {
@@ -140,19 +144,21 @@ export class UserIntegrationEmbeddingConfigController {
     }
   }
 
-  // Reprocesses every content row for this integration against all of
-  // its currently-attached configs - doesn't re-pull from the external
-  // source, only reprocesses content already stored locally. Synchronous
-  // for V1, matching the "fewest steps to prove the pipeline" scope - a
-  // large integration's full re-embed will block this request for its
-  // whole duration. Registered ahead of the readMany/:id routes below so
-  // "reindex" as a path segment is never ambiguous with them.
+  // Queues a reindex of every content row for this integration against
+  // all of its currently-attached configs - doesn't re-pull from the
+  // external source, only reprocesses content already stored locally.
+  // Async: this only enqueues page 0 of the job and returns immediately -
+  // see EmbeddingReindexProducer/EmbeddingReindexProcessor for how it
+  // pages through the rest without blocking this request or holding
+  // everything in memory at once. Registered ahead of the readMany/:id
+  // routes below so "reindex" as a path segment is never ambiguous with
+  // them.
   @Post('reindex/:userIntegrationId')
   @HttpCode(HttpStatus.OK)
   async reindex(
     @Req() req: BaseRequest,
     @Param('userIntegrationId') userIntegrationId: string,
-  ): Promise<{ contentCount: number }> {
+  ): Promise<{ queued: boolean }> {
     try {
       // Ownership check - throws UserIntegrationNotFoundError if this
       // integration isn't the caller's.
@@ -161,9 +167,9 @@ export class UserIntegrationEmbeddingConfigController {
         id: userIntegrationId,
       });
 
-      return await this.embeddingIndexerService.reindexIntegration(
-        userIntegrationId,
-      );
+      await this.embeddingReindexProducer.enqueueReindex(userIntegrationId);
+
+      return { queued: true };
     } catch (error) {
       if (error instanceof UserIntegrationNotFoundError) {
         throw new NotFoundException(error.message);

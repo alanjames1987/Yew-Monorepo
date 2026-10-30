@@ -333,7 +333,7 @@
       }
 
       toast.success('Embedding config attached', {
-        description: 'Reindexing existing content now.',
+        description: 'Reindexing started - this runs in the background.',
       });
 
       integrationPendingAttach = null;
