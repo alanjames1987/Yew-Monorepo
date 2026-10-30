@@ -1,0 +1,122 @@
+const { Client } = require("pg");
+const { Client: ElasticsearchClient } = require("@elastic/elasticsearch");
+const redis = require("redis");
+
+require("dotenv").config();
+
+async function resetPostgres(debug) {
+  const client = new Client({ connectionString: process.env.POSTGRES_URL });
+
+  try {
+    await client.connect();
+
+    const { rows } = await client.query(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
+    );
+    const targets = rows.map((row) => row.tablename);
+
+    if (debug) {
+      console.log(`  Found ${targets.length} tables, dropping all of them`);
+    }
+
+    // Sequential, not parallel - DROP ... CASCADE on one table can also
+    // drop a dependent table that's still waiting its turn in this list.
+    // A later attempt to drop that already-cascaded table would otherwise
+    // fail with "does not exist" (42P01), which is expected here, not an
+    // error - swallow that one specific case and keep going.
+    let droppedCount = 0;
+    for (const table of targets) {
+      try {
+        await client.query(`DROP TABLE IF EXISTS "${table}" CASCADE;`);
+        droppedCount++;
+        if (debug) {
+          console.log(`  Dropped "${table}"`);
+        }
+      } catch (error) {
+        if (error.code !== "42P01") {
+          throw error;
+        }
+      }
+    }
+
+    console.log(`✅ PostgreSQL reset to empty (${droppedCount} tables dropped)`);
+  } finally {
+    await client.end();
+  }
+}
+
+async function resetElasticsearch(debug) {
+  const client = new ElasticsearchClient({ node: process.env.ELASTICSEARCH_URL });
+
+  // cat.indices with no pattern already excludes Elasticsearch's own
+  // hidden/system indices (.kibana, .security, etc.) by default - those
+  // are cluster infrastructure, not application data, on any tenant of
+  // this shared instance, so there's nothing to filter by hand here.
+  // Everything else returned is a real index and gets dropped entirely -
+  // no name-based scoping to "Yew's" indices specifically, since whatever
+  // ELASTICSEARCH_URL points at is trusted to be the right target, same
+  // as POSTGRES_URL already is.
+  const catResult = await client.cat.indices({ format: "json" });
+  const targets = catResult.map((entry) => entry.index);
+
+  if (debug) {
+    console.log(`  Found ${targets.length} indices, deleting all of them`);
+  }
+
+  await Promise.all(
+    targets.map((index) => client.indices.delete({ index })),
+  );
+
+  console.log(`✅ Elasticsearch reset to empty (${targets.length} indices deleted)`);
+}
+
+async function resetRedis(debug) {
+  // REDIS_URL carries the target DB index in its path (e.g.
+  // redis://host:6379/0) - dev and prod share one Redis container,
+  // separated only by DB index, so FLUSHDB (this DB only) is used
+  // deliberately instead of FLUSHALL (every DB on the container).
+  const client = redis.createClient({ url: process.env.REDIS_URL });
+
+  try {
+    await client.connect();
+
+    if (debug) {
+      const dbIndex = new URL(process.env.REDIS_URL).pathname.replace("/", "") || "0";
+      console.log(`  Flushing Redis DB ${dbIndex} only`);
+    }
+
+    await client.flushDb();
+
+    console.log("✅ Redis data deleted");
+  } finally {
+    await client.quit();
+  }
+}
+
+async function main() {
+  const debug = process.argv.includes("--debug");
+  let failed = false;
+
+  for (const [name, reset] of [
+    ["PostgreSQL", resetPostgres],
+    ["Elasticsearch", resetElasticsearch],
+    ["Redis", resetRedis],
+  ]) {
+    try {
+      await reset(debug);
+    } catch (error) {
+      console.error(`❌ ${name} reset failed:`, error.message);
+      failed = true;
+    }
+  }
+
+  if (failed) {
+    process.exit(1);
+  }
+}
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { main, resetPostgres, resetElasticsearch, resetRedis };
