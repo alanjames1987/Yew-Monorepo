@@ -13,7 +13,13 @@ to wipe before running it.
 - **Postgres**: every table found in the `public` schema (via
   `pg_tables`, discovered dynamically rather than hardcoded) is
   `DROP TABLE ... CASCADE`'d, including the `migrations` table itself -
-  TypeORM's migration ledger. There's no table this skips. Dropped
+  TypeORM's migration ledger. There's no table this skips. Also drops
+  every custom type (enum/composite/domain) in `public` - tables aren't
+  the whole schema, and a custom type lives independently of any table,
+  so `DROP TABLE` never touches it even with `CASCADE`. Found this the
+  hard way: a leftover enum from a previous schema collided with a
+  fresh migration's `CREATE TYPE`, exactly like a leftover table would
+  have. Dropped
   sequentially, not in parallel: `CASCADE` on one table can also remove a
   dependent table still waiting in the list, so a later drop attempt on
   that already-gone table is expected and swallowed, not an error.

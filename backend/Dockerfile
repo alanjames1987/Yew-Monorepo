@@ -37,4 +37,4 @@ EXPOSE 8443
 # decide not to run. SKIP_MIGRATIONS=true is a narrow recovery escape
 # hatch (mirrors n8n's N8N_SKIP_MIGRATIONS) for a boot where the schema
 # is already known-correct, e.g. right after a raw DB restore.
-CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-es:run:prod); pnpm run start:prod"]
+CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-es:run:prod) && pnpm run start:prod"]

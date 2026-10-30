@@ -39,7 +39,38 @@ async function resetPostgres(debug) {
       }
     }
 
-    console.log(`✅ PostgreSQL reset to empty (${droppedCount} tables dropped)`);
+    // Tables aren't the whole schema - custom types (enums, in this
+    // codebase) live independently of any table and DROP TABLE never
+    // touches them, even CASCADE. Left behind, a later CREATE TYPE with
+    // the same name collides exactly like a leftover table would - found
+    // by hitting this for real against yew-dev/yew-prod (2026-10-30).
+    const { rows: typeRows } = await client.query(
+      `SELECT t.typname FROM pg_type t
+       JOIN pg_namespace n ON n.oid = t.typnamespace
+       WHERE n.nspname = 'public' AND t.typtype IN ('e', 'c', 'd')`,
+    );
+    const typeTargets = typeRows.map((row) => row.typname);
+
+    if (debug) {
+      console.log(`  Found ${typeTargets.length} custom types, dropping all of them`);
+    }
+
+    for (const typeName of typeTargets) {
+      try {
+        await client.query(`DROP TYPE IF EXISTS "${typeName}" CASCADE;`);
+        if (debug) {
+          console.log(`  Dropped type "${typeName}"`);
+        }
+      } catch (error) {
+        if (error.code !== "42704") {
+          throw error;
+        }
+      }
+    }
+
+    console.log(
+      `✅ PostgreSQL reset to empty (${droppedCount} tables, ${typeTargets.length} types dropped)`,
+    );
   } finally {
     await client.end();
   }
