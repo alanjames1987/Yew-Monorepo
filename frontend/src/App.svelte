@@ -12,6 +12,7 @@
   import Integration from './routes/integration.svelte';
   import Login from './routes/login.svelte';
   import User from './routes/user.svelte';
+  import Users from './routes/users.svelte';
   import UserIntegration from './routes/user-integration.svelte';
   import UserIntegrationById from './routes/user-integration-by-id.svelte';
   import UserSession from './routes/user-session.svelte';
@@ -42,6 +43,7 @@
     '/login': Login as any,
     '/bootstrap': Bootstrap as any,
     '/user': wrap({ component: User as any, conditions: [authGuard] }),
+    '/users': wrap({ component: Users as any, conditions: [authGuard] }),
     '/user-integration': wrap({
       component: UserIntegration as any,
       conditions: [authGuard],

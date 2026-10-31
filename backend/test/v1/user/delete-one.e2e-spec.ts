@@ -71,7 +71,7 @@ describe('UserController (e2e)', () => {
         .expect(403);
     });
 
-    it("(error) should return 404 when trying to delete another user's account", async () => {
+    it('(success) can delete another user - no roles/admin concept yet', async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -79,13 +79,15 @@ describe('UserController (e2e)', () => {
       await request(app.getHttpServer())
         .delete(`/v1/user/${user2.id}`)
         .set('Cookie', cookie)
-        .expect(404);
+        .expect(204);
 
       const record = await options.REPOSITORIES.user.findOne({
         where: { id: user2.id },
+        withDeleted: true,
       });
       expect(record).not.toBeNull();
-      expect(record.deletedAt).toBeNull();
+      expect(record.deletedAt).toBeDefined();
+      expect(record.deletedAt).not.toBeNull();
     });
   });
 });

@@ -8,6 +8,7 @@
     MessageSquareText,
     Bot,
     User,
+    Users,
     KeyRound,
     LogOut,
     Sun,
@@ -68,6 +69,10 @@
     { href: '/#/user', label: 'Profile', icon: User },
     { href: '/#/user-session', label: 'Sessions', icon: KeyRound },
   ];
+
+  // No roles/admin concept yet (see docs/docs/backend/permissions.md) -
+  // this is just a plain nav section, not gated behind anything.
+  const adminLinks = [{ href: '/#/users', label: 'Users', icon: Users }];
 
   // Theme icons
   const themeIcons = {
@@ -164,6 +169,28 @@
       <SidebarGroupLabel>Integrations</SidebarGroupLabel>
       <SidebarMenu>
         {#each integrationLinks as link}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={isActive(link.href)}
+              tooltipContent={link.label}
+            >
+              {#snippet child({ props })}
+                <a href={link.href} on:click={handleNavClick} {...props}>
+                  <link.icon class="h-5 w-5" />
+                  <span>{link.label}</span>
+                </a>
+              {/snippet}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        {/each}
+      </SidebarMenu>
+    </SidebarGroup>
+
+    <!-- Admin Section -->
+    <SidebarGroup>
+      <SidebarGroupLabel>Admin</SidebarGroupLabel>
+      <SidebarMenu>
+        {#each adminLinks as link}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={isActive(link.href)}

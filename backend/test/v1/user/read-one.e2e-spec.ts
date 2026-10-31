@@ -60,15 +60,19 @@ describe('UserController (e2e)', () => {
       expect(response.body.result.password).toBeUndefined();
     });
 
-    it("(error) should return 404 when trying to view another user's profile", async () => {
+    it("(success) can view another user's profile - no roles/admin concept yet", async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
 
-      await request(app.getHttpServer())
+      const response = await request(app.getHttpServer())
         .get(`/v1/user/${user2.id}`)
         .set('Cookie', cookie)
-        .expect(404);
+        .expect(200);
+
+      expect(response.body.result.id).toBe(user2.id);
+      expect(response.body.result.name).toBe(userMock.user2.name);
+      expect(response.body.result.email).toBe(userMock.user2.email);
     });
 
     it('(error) should return 404 for a non-existent user', async () => {

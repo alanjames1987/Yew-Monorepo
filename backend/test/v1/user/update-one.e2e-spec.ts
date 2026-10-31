@@ -86,7 +86,7 @@ describe('UserController (e2e)', () => {
         .expect(403);
     });
 
-    it("(error) should return 404 when trying to update another user's account", async () => {
+    it('(success) can update another user - no roles/admin concept yet', async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -94,13 +94,13 @@ describe('UserController (e2e)', () => {
       await request(app.getHttpServer())
         .patch(`/v1/user/${user2.id}`)
         .set('Cookie', cookie)
-        .send({ name: 'hijacked' })
-        .expect(404);
+        .send({ name: 'updated by another user' })
+        .expect(200);
 
       const record = await options.REPOSITORIES.user.findOne({
         where: { id: user2.id },
       });
-      expect(record.name).toBe(userMock.user2.name);
+      expect(record.name).toBe('updated by another user');
     });
   });
 });

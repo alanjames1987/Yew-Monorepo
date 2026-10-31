@@ -36,10 +36,9 @@ describe('UserController (e2e)', () => {
       await App.clearDatabase();
     });
 
-    it("(success) no filters - only returns the caller's own account", async () => {
-      // create an additional user - should never appear in the results
-      // below. No roles/admin concept yet, so a logged-in user may only
-      // ever see their own account.
+    it('(success) no filters - returns every user, not just the caller', async () => {
+      // No roles/admin concept yet - any authenticated caller can list
+      // every user (see UserService.readMany).
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -61,16 +60,23 @@ describe('UserController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.pagination.total).toBe(2);
 
-      expect(response.body.results[0].id).toBeDefined();
-      expect(response.body.results[0].id).not.toBe(user2.id);
-      expect(response.body.results[0].createdAt).toBeDefined();
-      expect(response.body.results[0].updatedAt).toBeDefined();
+      const resultIds = response.body.results.map((result: any) => result.id);
+      expect(resultIds).toContain(user2.id);
 
-      expect(response.body.results[0].name).toBe(userMock.user.name);
-      expect(response.body.results[0].email).toBe(userMock.user.email);
-      expect(response.body.results[0].password).toBeUndefined();
+      for (const result of response.body.results) {
+        expect(result.id).toBeDefined();
+        expect(result.createdAt).toBeDefined();
+        expect(result.updatedAt).toBeDefined();
+        expect(result.password).toBeUndefined();
+      }
+
+      const otherResult = response.body.results.find(
+        (result: any) => result.id === user2.id,
+      );
+      expect(otherResult.name).toBe(userMock.user2.name);
+      expect(otherResult.email).toBe(userMock.user2.email);
     });
 
     it('(error) throws 403 when not authenticated', async () => {
