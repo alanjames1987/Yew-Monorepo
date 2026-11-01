@@ -80,13 +80,27 @@ async function getAppliedNames(client: Client): Promise<Set<string>> {
 }
 
 /**
- * Applies every migration not yet recorded in the ledger, in filename
- * order. Records a ledger document after each individual migration's
- * up() succeeds, not after the whole batch - unlike a Postgres migration
- * (wrapped in one DB transaction by TypeORM), Elasticsearch has no
- * multi-document transaction to roll back on a later failure, so the
- * ledger must stay accurate up to the last actual success or a retry
- * would redo already-applied migrations.
+ * Runs every migration's up() on every boot, in filename order - not
+ * just the ones missing from the ledger. The ledger only gates whether a
+ * *new* entry gets written (first-applied history, used by
+ * revertLastEsMigration), not whether up() itself runs - every
+ * migration's up() is required to be idempotent (check real cluster
+ * state before creating/mutating anything, same as TypeORM migrations
+ * being safe to re-run via this same contract) specifically so this is
+ * safe.
+ *
+ * This is deliberate, not an oversight: the 2026-10-30 incident
+ * (plans/elasticsearch-relevance-tuning.md) happened because this
+ * cluster is shared across environments (dev/prod both point at the
+ * same Elasticsearch) but the ledger is one global index with no
+ * per-environment awareness - whichever environment's backend booted
+ * first recorded the migration as applied, and every other environment
+ * sharing that cluster silently skipped ever creating its own
+ * index/alias. Gating on "is this migration's real target state already
+ * correct" instead of "is this name already in the ledger" means a
+ * second environment sharing the cluster still gets its own
+ * index/mapping/alias verified and created on its own first boot,
+ * instead of inheriting a different environment's ledger entry.
  */
 export async function runPendingEsMigrations(
   client: Client,
@@ -95,17 +109,18 @@ export async function runPendingEsMigrations(
 
   const applied = await getAppliedNames(client);
   const all = await loadMigrationFiles();
-  const pending = all.filter(({ name }) => !applied.has(name));
 
   const appliedNow: string[] = [];
-  for (const { name, migration } of pending) {
+  for (const { name, migration } of all) {
     await migration.up(client);
-    await client.index({
-      index: ES_MIGRATIONS_INDEX,
-      document: { name, appliedAt: new Date().toISOString() },
-      refresh: true,
-    });
-    appliedNow.push(name);
+    if (!applied.has(name)) {
+      await client.index({
+        index: ES_MIGRATIONS_INDEX,
+        document: { name, appliedAt: new Date().toISOString() },
+        refresh: true,
+      });
+      appliedNow.push(name);
+    }
   }
 
   return appliedNow;
