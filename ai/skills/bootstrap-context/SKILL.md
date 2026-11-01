@@ -63,6 +63,13 @@ as due for a refresh, not as more authoritative than reality.
      not an error. Say so explicitly in your output (see below), and work
      through the **Reconstruction roadmap** section instead of silently
      moving on.
+5. **Repo-local scratch context.** Read every `*.md` file in
+   `self-context/` at the repo root (gitignored except its own
+   `README.md`/`.gitignore` - see that README for what belongs there).
+   This is informal, short-lived continuation notes - a repo-local
+   complement to `MEMORY.md`, not a duplicate of it. A directory with
+   nothing but the README is normal, not an error - most sessions won't
+   leave anything here.
 
 ## Reconstruction roadmap (use when step 4 finds no memory)
 
