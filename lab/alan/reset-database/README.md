@@ -36,9 +36,12 @@ to wipe before running it.
   Redis container, split only by DB index, and `FLUSHALL` would take out
   both regardless of which one `REDIS_URL` names.
 
-After this runs, the backend's next boot (with `AUTO_MIGRATION` on) starts
-from a genuinely empty database, so migration history and real schema
-state agree with each other - nothing left over to collide with.
+After this runs, the backend's next boot runs migrations automatically
+(its Docker `CMD` runs `migration-pg:run:prod` and
+`migration-opensearch:run:prod` before starting the server, skipped only
+if `SKIP_MIGRATIONS=true` is set) and starts from a genuinely empty
+database, so migration history and real schema state agree with each
+other - nothing left over to collide with.
 
 ## Setup
 
