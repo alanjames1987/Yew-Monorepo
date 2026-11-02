@@ -14,8 +14,8 @@ import {
 
 import { FakeFtpServer, startFakeFtpServer } from '../../util/fake-ftp-server';
 
-import { EmbeddingElasticsearchService } from '../../../src/v1/embedding-config/embedding-elasticsearch.service';
-import { ElasticsearchContentService } from '../../../src/v1/user-integration-content/elasticsearch-content.service';
+import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
+import { OpenSearchContentService } from '../../../src/v1/user-integration-content/opensearch-content.service';
 import { UserIntegrationService } from '../../../src/v1/user-integration/user-integration.service';
 import { UserIntegrationContentService } from '../../../src/v1/user-integration-content/user-integration-content.service';
 import { IntegrationLoaderService } from '../../../src/common/integration-loader/integration-loader.service';
@@ -34,8 +34,8 @@ import {
  * connection all run for real - a real Postgres write path through
  * PollingService -> ContentReconciliationService, and real embedding
  * generation via a local fake OpenAI-compatible server
- * (fake-llm-server.ts). Elasticsearch is not available in this e2e
- * environment (.env.test doesn't set ELASTICSEARCH_HOST, same gap
+ * (fake-llm-server.ts). OpenSearch is not available in this e2e
+ * environment (.env.test doesn't set OPENSEARCH_HOST, same gap
  * embedding-config.e2e-spec.ts works around) - its writes are stubbed and
  * asserted on instead of hitting a real index.
  *
@@ -73,24 +73,26 @@ describe('FTP update/delete reconciliation (e2e)', () => {
     options = await App.init();
     app = options.app;
 
-    const embeddingEsService = app.get(EmbeddingElasticsearchService);
+    const embeddingOpenSearchService = app.get(EmbeddingOpenSearchService);
     jest
-      .spyOn(embeddingEsService, 'provisionIndex')
+      .spyOn(embeddingOpenSearchService, 'provisionIndex')
       .mockResolvedValue(undefined);
-    jest.spyOn(embeddingEsService, 'deleteIndex').mockResolvedValue(undefined);
+    jest
+      .spyOn(embeddingOpenSearchService, 'deleteIndex')
+      .mockResolvedValue(undefined);
     indexChunksSpy = jest
-      .spyOn(embeddingEsService, 'indexChunks')
+      .spyOn(embeddingOpenSearchService, 'indexChunks')
       .mockResolvedValue(undefined);
     deleteChunksSpy = jest
-      .spyOn(embeddingEsService, 'deleteChunksByContentId')
+      .spyOn(embeddingOpenSearchService, 'deleteChunksByContentId')
       .mockResolvedValue(undefined);
 
-    const contentEsService = app.get(ElasticsearchContentService);
+    const openSearchContentService = app.get(OpenSearchContentService);
     indexOneSpy = jest
-      .spyOn(contentEsService, 'indexOne')
+      .spyOn(openSearchContentService, 'indexOne')
       .mockResolvedValue(undefined);
     deleteOneSpy = jest
-      .spyOn(contentEsService, 'deleteOne')
+      .spyOn(openSearchContentService, 'deleteOne')
       .mockResolvedValue(undefined);
 
     pollingService = app.get(PollingService);

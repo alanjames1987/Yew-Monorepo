@@ -14,7 +14,7 @@ import { EmbeddingConfigEntity } from './entities/embedding-config.entity';
 import { UserIntegrationEmbeddingConfigEntity } from '../user-integration-embedding-config/entities/user-integration-embedding-config.entity';
 
 import { buildEmbeddings } from './providers/build-embeddings';
-import { EmbeddingElasticsearchService } from './embedding-elasticsearch.service';
+import { EmbeddingOpenSearchService } from './embedding-opensearch.service';
 
 import {
   EmbeddingConfigNotFoundError,
@@ -71,7 +71,7 @@ export class EmbeddingConfigService {
   constructor(
     @InjectRepository(EmbeddingConfigEntity)
     private readonly embeddingConfigRepository: Repository<EmbeddingConfigEntity>,
-    private readonly embeddingElasticsearchService: EmbeddingElasticsearchService,
+    private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -102,7 +102,7 @@ export class EmbeddingConfigService {
    * Validation on save doubles as dimension discovery - the only
    * validation for V1. Calls embedQuery("ok") using the just-constructed
    * adapter; success gives back the vector, whose length becomes
-   * `dimension`, which immediately provisions the Elasticsearch index for
+   * `dimension`, which immediately provisions the OpenSearch index for
    * this config. One atomic flow, not three separate steps - see
    * plans/advanced-search-vector-embeddings.md.
    */
@@ -165,7 +165,7 @@ export class EmbeddingConfigService {
 
     const saved = await this.embeddingConfigRepository.save(entity);
 
-    await this.embeddingElasticsearchService.provisionIndex(
+    await this.embeddingOpenSearchService.provisionIndex(
       saved.id,
       dimension,
       values.config?.similarity || 'cosine',
@@ -273,7 +273,7 @@ export class EmbeddingConfigService {
    * Deletes a config and everything that only exists because of it: its
    * integration attachments (user_integration_embedding_config rows,
    * including soft-deleted ones - the foreign key would otherwise block
-   * the delete) and its Elasticsearch chunk index. The rows go in one
+   * the delete) and its OpenSearch chunk index. The rows go in one
    * transaction; the index is dropped after it commits, so a failure
    * there leaves an orphaned index (logged) rather than a config with no
    * index.
@@ -315,7 +315,7 @@ export class EmbeddingConfigService {
     );
 
     try {
-      await this.embeddingElasticsearchService.deleteIndex(id);
+      await this.embeddingOpenSearchService.deleteIndex(id);
     } catch (error) {
       this.logger.errorWithContext(
         embeddingConfigLogs.deleteOneIndexDeleteFailed.replace({

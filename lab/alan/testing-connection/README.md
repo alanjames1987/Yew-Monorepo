@@ -3,7 +3,7 @@
 This project contains scripts for testing the connection to remotely running services.
 
 The scripts include:
-Connecting to Elasticsearch, MongoDB, Postgres, RabbitMQ, and Redis.
+Connecting to OpenSearch, MongoDB, Postgres, RabbitMQ, and Redis.
 
 ## Setup
 
@@ -15,7 +15,7 @@ cp .env.example .env
 
 2. Update the `.env` file with your connection URLs:
 
-- `ELASTICSEARCH_URL`: The URL of the Elasticsearch instance to connect to.
+- `OPENSEARCH_URL`: The URL of the OpenSearch instance to connect to.
 - `MONGODB_URL`: The URL of the MongoDB instance to connect to.
 - `POSTGRES_URL`: The URL of the Postgres instance to connect to.
 - `RABBITMQ_URL`: The URL of the RabbitMQ instance to connect to.

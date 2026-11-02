@@ -56,11 +56,17 @@ export class UserIntegrationContentResult {
         threadId: '<msg123@gmail.com>',
         hasAttachments: false,
       },
+      identities: [
+        { value: 'sender@example.com', role: 'sender' },
+        { value: 'user@example.com', role: 'recipient' },
+      ],
     },
     description:
       'Consistent content shape - title/body/source are populated by ' +
       'every integration; metadata holds anything integration-specific ' +
-      '(see plans/user-integration-content-polymorphic.md)',
+      '(see plans/user-integration-content-polymorphic.md); identities ' +
+      'holds exact-match sender/recipient/organizer/participant values, ' +
+      'empty for integrations with no such concept',
   })
   public content: Record<string, any>;
 

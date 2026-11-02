@@ -10,7 +10,7 @@ export class HealthController {
 
   /**
    * Full status - combines liveness/readiness with live database
-   * (Postgres, Elasticsearch) checks, registered integrations, and
+   * (Postgres, OpenSearch) checks, registered integrations, and
    * argon2-hashed secrets (never the raw values).
    */
   @Get('status')

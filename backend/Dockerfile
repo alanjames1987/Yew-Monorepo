@@ -31,10 +31,10 @@ RUN rm -rf src
 
 EXPOSE 8443
 
-# Migrations (Postgres, then Elasticsearch) run unconditionally before
+# Migrations (Postgres, then OpenSearch) run unconditionally before
 # the app starts, matching how n8n/Nextcloud run migrations at boot for
 # self-hosted deployments - not an app-level flag that could silently
 # decide not to run. SKIP_MIGRATIONS=true is a narrow recovery escape
 # hatch (mirrors n8n's N8N_SKIP_MIGRATIONS) for a boot where the schema
 # is already known-correct, e.g. right after a raw DB restore.
-CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-es:run:prod) && pnpm run start:prod"]
+CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-opensearch:run:prod) && pnpm run start:prod"]

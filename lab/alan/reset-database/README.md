@@ -1,6 +1,6 @@
 # Reset Database
 
-Resets Postgres, Elasticsearch, and Redis to an empty, freshly-created
+Resets Postgres, OpenSearch, and Redis to an empty, freshly-created
 state, as if none of them had ever run Yew Search before.
 
 **This is destructive and total.** Whatever each `*_URL` points at is
@@ -23,9 +23,9 @@ to wipe before running it.
   sequentially, not in parallel: `CASCADE` on one table can also remove a
   dependent table still waiting in the list, so a later drop attempt on
   that already-gone table is expected and swallowed, not an error.
-- **Elasticsearch**: every index `cat.indices` returns is deleted outright
+- **OpenSearch**: every index `cat.indices` returns is deleted outright
   (not just cleared) via `indices.delete`, including `es_migrations`.
-  `cat.indices` with no pattern already excludes Elasticsearch's own
+  `cat.indices` with no pattern already excludes OpenSearch's own
   hidden/system indices (`.kibana`, `.security`, etc.) by default - those
   are cluster infrastructure, not application data, so there's nothing to
   filter by hand here. No other scoping - every real index found gets
@@ -36,9 +36,12 @@ to wipe before running it.
   Redis container, split only by DB index, and `FLUSHALL` would take out
   both regardless of which one `REDIS_URL` names.
 
-After this runs, the backend's next boot (with `AUTO_MIGRATION` on) starts
-from a genuinely empty database, so migration history and real schema
-state agree with each other - nothing left over to collide with.
+After this runs, the backend's next boot runs migrations automatically
+(its Docker `CMD` runs `migration-pg:run:prod` and
+`migration-opensearch:run:prod` before starting the server, skipped only
+if `SKIP_MIGRATIONS=true` is set) and starts from a genuinely empty
+database, so migration history and real schema state agree with each
+other - nothing left over to collide with.
 
 ## Setup
 
@@ -51,7 +54,7 @@ cp .env.example .env
 2. Point it at the environment you mean to wipe:
 
 - `POSTGRES_URL`: full connection string, including the target database name.
-- `ELASTICSEARCH_URL`: base URL of the Elasticsearch instance.
+- `OPENSEARCH_URL`: base URL of the OpenSearch instance.
 - `REDIS_URL`: include the DB index in the path, e.g. `redis://host:6379/0`.
 
 3. Install dependencies:

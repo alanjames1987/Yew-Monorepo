@@ -82,7 +82,7 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
     description: 'Search engines to exclude',
     enum: SearchEngine,
     isArray: true,
-    example: [SearchEngine.ELASTICSEARCH],
+    example: [SearchEngine.OPENSEARCH],
   })
   @IsOptional()
   @Transform(toArray)

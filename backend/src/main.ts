@@ -105,7 +105,7 @@ import { AppModule } from './app.module';
 import { mcpStrategy } from './mcp/mcp.strategy';
 
 async function bootstrap() {
-  // Migrations (Postgres and Elasticsearch) run as their own step before
+  // Migrations (Postgres and OpenSearch) run as their own step before
   // this process ever starts - see the Dockerfile CMD - not in-process
   // here. Matches how n8n/Nextcloud run migrations unconditionally at
   // boot for self-hosted deployments: a shell-level step, not an

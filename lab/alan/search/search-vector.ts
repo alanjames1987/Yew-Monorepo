@@ -1,8 +1,8 @@
 // Standalone copy of SearchService.searchVectorConfig and
-// EmbeddingElasticsearchService.searchVector (both in
+// EmbeddingOpenSearchService.searchVector (both in
 // backend/src/v1/search/search.service.ts and
-// backend/src/v1/embedding-config/embedding-elasticsearch.service.ts),
-// minus every layer around them - no NestJS, no auth, no
+// backend/src/v1/embedding-config/embedding-opensearch.service.ts), minus
+// every layer around them - no NestJS, no auth, no
 // EmbeddingConfigService/Postgres lookup (the config's provider/model/
 // baseUrl are just read from .env instead). Embeds the query with the
 // real OllamaEmbeddings class (same package the backend uses) and runs
@@ -21,13 +21,13 @@
 // or:
 //   npm run vector -- "<query>" [limit]
 
-import { Client } from '@elastic/elasticsearch';
+import { Client } from '@opensearch-project/opensearch';
 import { OllamaEmbeddings } from '@langchain/ollama';
 
-const ELASTICSEARCH_HOST = process.env.ELASTICSEARCH_HOST;
-const ELASTICSEARCH_PORT = process.env.ELASTICSEARCH_PORT || '9200';
-const ELASTICSEARCH_USERNAME = process.env.ELASTICSEARCH_USERNAME;
-const ELASTICSEARCH_PASSWORD = process.env.ELASTICSEARCH_PASSWORD;
+const OPENSEARCH_HOST = process.env.OPENSEARCH_HOST;
+const OPENSEARCH_PORT = process.env.OPENSEARCH_PORT || '9200';
+const OPENSEARCH_USERNAME = process.env.OPENSEARCH_USERNAME;
+const OPENSEARCH_PASSWORD = process.env.OPENSEARCH_PASSWORD;
 const TEST_USER_ID = process.env.TEST_USER_ID;
 
 const EMBEDDING_CONFIG_ID = process.env.EMBEDDING_CONFIG_ID;
@@ -36,15 +36,15 @@ const EMBEDDING_MODEL = process.env.EMBEDDING_MODEL;
 const EMBEDDING_BASE_URL = process.env.EMBEDDING_BASE_URL;
 
 // Same naming function as embeddingIndexName() in
-// embedding-elasticsearch.service.ts - one physical index per embedding
+// embedding-opensearch.service.ts - one physical index per embedding
 // config, not shared.
 const INDEX = `embedding_chunks_${EMBEDDING_CONFIG_ID}`;
 
 function assertConfigured(): void {
   const missing: string[] = [];
-  if (!ELASTICSEARCH_HOST) missing.push('ELASTICSEARCH_HOST');
-  if (!ELASTICSEARCH_USERNAME) missing.push('ELASTICSEARCH_USERNAME');
-  if (!ELASTICSEARCH_PASSWORD) missing.push('ELASTICSEARCH_PASSWORD');
+  if (!OPENSEARCH_HOST) missing.push('OPENSEARCH_HOST');
+  if (!OPENSEARCH_USERNAME) missing.push('OPENSEARCH_USERNAME');
+  if (!OPENSEARCH_PASSWORD) missing.push('OPENSEARCH_PASSWORD');
   if (!TEST_USER_ID) missing.push('TEST_USER_ID');
   if (!EMBEDDING_CONFIG_ID) missing.push('EMBEDDING_CONFIG_ID');
   if (!EMBEDDING_MODEL) missing.push('EMBEDDING_MODEL');
@@ -66,18 +66,18 @@ function assertConfigured(): void {
   }
 }
 
-// Copied verbatim from ElasticsearchService's constructor
-// (elasticsearch.module.ts).
+// Copied verbatim from OpenSearchService's constructor
+// (opensearch.module.ts).
 function buildClient(): Client {
-  const protocol = ELASTICSEARCH_PORT === '443' ? 'https' : 'http';
+  const protocol = OPENSEARCH_PORT === '443' ? 'https' : 'http';
 
   return new Client({
-    node: `${protocol}://${ELASTICSEARCH_HOST}:${ELASTICSEARCH_PORT}`,
-    ...(ELASTICSEARCH_USERNAME && ELASTICSEARCH_PASSWORD
+    node: `${protocol}://${OPENSEARCH_HOST}:${OPENSEARCH_PORT}`,
+    ...(OPENSEARCH_USERNAME && OPENSEARCH_PASSWORD
       ? {
           auth: {
-            username: ELASTICSEARCH_USERNAME,
-            password: ELASTICSEARCH_PASSWORD,
+            username: OPENSEARCH_USERNAME,
+            password: OPENSEARCH_PASSWORD,
           },
         }
       : {}),
@@ -93,20 +93,28 @@ function buildEmbeddings(): OllamaEmbeddings {
   });
 }
 
-// Copied verbatim from EmbeddingElasticsearchService.searchVector's
-// `request` object (embedding-elasticsearch.service.ts) - same index,
-// same knn shape, same userId filter, same num_candidates heuristic.
+// Copied verbatim from EmbeddingOpenSearchService.searchVector's `request`
+// object (embedding-opensearch.service.ts) - same index, same knn query
+// shape (field name nested inside `query.knn`, filter inside that same
+// per-field object for efficient lucene-engine filtering), same userId
+// filter. No `num_candidates` - that's an Elasticsearch-only concept;
+// OpenSearch controls recall via the index's method.parameters (ef_search)
+// set at provision time instead, not a per-query knob.
 function buildRequest(queryVector: number[], k: number): Record<string, any> {
   return {
     index: INDEX,
-    knn: {
-      field: 'vector',
-      query_vector: queryVector,
-      k,
-      num_candidates: Math.max(k * 10, 50),
-      filter: [{ term: { userId: TEST_USER_ID } }],
+    body: {
+      size: k,
+      query: {
+        knn: {
+          vector: {
+            vector: queryVector,
+            k,
+            filter: { bool: { filter: [{ term: { userId: TEST_USER_ID } }] } },
+          },
+        },
+      },
     },
-    size: k,
   };
 }
 
@@ -161,10 +169,13 @@ async function main(): Promise<void> {
   const request = buildRequest(queryVector, limit);
 
   try {
-    const response = await client.search(request);
+    // The OpenSearch client wraps every response in {body, statusCode,
+    // headers} - unlike the Elasticsearch 8.x client this replaced, which
+    // returned the body directly.
+    const { body: response } = await client.search(request);
     printResults(query, response);
   } catch (error: any) {
-    console.error('Elasticsearch error:');
+    console.error('OpenSearch error:');
     console.error(error?.meta?.body ?? error);
     process.exit(1);
   }

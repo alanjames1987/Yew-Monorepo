@@ -74,6 +74,7 @@ export class CrawlerTaskOutput extends BaseTaskOutput {
       body: '',
       source: '',
       metadata: {},
+      identities: [],
     };
     this.timestamp = config.timestamp ?? null;
     this.searchableText = config.searchableText || '';
@@ -313,6 +314,7 @@ export class CrawlerIntegration extends BaseIntegration {
         discoveredAt: raw.discoveredAt,
         html: raw.html,
       },
+      identities: [], // no sender/recipient/participant concept for a crawled page
     };
   }
 

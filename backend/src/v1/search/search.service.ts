@@ -1,17 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Brackets, In } from 'typeorm';
-import { Client } from '@elastic/elasticsearch';
+import { Client } from '@opensearch-project/opensearch';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { UserIntegrationContentEntity } from '../user-integration-content/entities/user-integration-content.entity';
 import { UserIntegrationContent } from '../user-integration-content/user-integration-content.service';
-import { USER_INTEGRATION_CONTENT_INDEX } from '../user-integration-content/elasticsearch-content.service';
+import { USER_INTEGRATION_CONTENT_INDEX } from '../user-integration-content/opensearch-content.service';
 
 import { EmbeddingConfigService } from '../embedding-config/embedding-config.service';
-import { EmbeddingElasticsearchService } from '../embedding-config/embedding-elasticsearch.service';
+import { EmbeddingOpenSearchService } from '../embedding-config/embedding-opensearch.service';
 import { buildEmbeddings } from '../embedding-config/providers/build-embeddings';
 
 import { searchLogs } from './search.log';
@@ -20,10 +20,10 @@ import { searchLogs } from './search.log';
 
 export enum SearchEngine {
   POSTGRES = 'postgres',
-  ELASTICSEARCH = 'elasticsearch',
+  OPENSEARCH = 'opensearch',
   // No VECTOR value here, deliberately - embedding_config rows are
   // dynamic, user-created, with no fixed enumeration, so vector search
-  // doesn't fit as a SearchEngine value the way Postgres/Elasticsearch do
+  // doesn't fit as a SearchEngine value the way Postgres/OpenSearch do
   // (a small, fixed, code-defined set). It's a separate, orthogonal
   // `embeddingConfigIds` field on the request instead - see
   // plans/advanced-search-vector-embeddings.md "Search flow".
@@ -31,7 +31,7 @@ export enum SearchEngine {
 
 const ALL_SEARCH_ENGINES: SearchEngine[] = [
   SearchEngine.POSTGRES,
-  SearchEngine.ELASTICSEARCH,
+  SearchEngine.OPENSEARCH,
 ];
 
 // Reciprocal rank fusion constant - standard default. Chosen as a
@@ -61,6 +61,86 @@ const RRF_K = 60;
 // vector quality.
 const TEXT_ENGINE_RRF_WEIGHT = 1;
 const VECTOR_RRF_WEIGHT = 3;
+
+// Identity-field boost tiers for searchOpenSearch()'s exact-match
+// `should` clause against content.identities (see BaseContent.identities -
+// sender/recipient/organizer/participant). Sits below the title boost
+// (the cleanest, page-unique signal) but above the bare body/searchableText
+// default - an identity match is a real but narrower signal than the
+// document's own title matching. Not asserted as final - placeholder
+// starting points for the tuning loop to adjust once it's running, same
+// as TEXT_ENGINE_RRF_WEIGHT/VECTOR_RRF_WEIGHT above were before their
+// values were empirically set.
+const IDENTITY_BOOST_DEFAULT = 3;
+const IDENTITY_BOOST_EMAIL_SHAPED = 6;
+
+// A deliberately loose "does this look like an email address" check -
+// used only to pick which of the two boost tiers above applies, never to
+// gate whether the identities `should` clause runs at all (see
+// searchOpenSearch() - a strict/gating check would false-negative on a
+// bare local-part query like "jsmith", losing a real match rather than
+// just under-boosting it).
+function isEmailShaped(query: string): boolean {
+  return /\S+@\S+\.\S+/.test(query);
+}
+
+// How many vector hits sharing the same near-duplicate chunk-text
+// template are allowed into the final ranked list before the rest get
+// skipped in favor of something different. Found via the 300-query
+// Round 2 tuning run (lab/alan/search-tuning/subjective-eval-2026-11-01.md):
+// a one-off target document repeatedly lost to 4-5 near-identical copies
+// of a *different* recurring template (5x "Check In For Your Upcoming
+// Visit" burying a one-off appointment email; 5x "New Appointment
+// with a provider" burying an unrelated appointment email) - the
+// template wasn't noise (each instance is a real, content-bearing
+// appointment/payment confirmation), there were just too many of them
+// occupying every slot. Capping per-template count, not excluding
+// templates outright, keeps a couple of real instances visible while
+// leaving room for whatever else the query should have surfaced.
+const MAX_HITS_PER_TEMPLATE = 2;
+
+// Turns a chunk's text into a signature for "is this the same recurring
+// template as another chunk" - strips digits (the usual varying part:
+// dates, order numbers, times) and whitespace differences, then keeps
+// only the first 80 chars, since that's enough to distinguish genuinely
+// different templates without being thrown off by a trailing detail
+// that happens to differ.
+function templateSignature(chunkText: string): string {
+  return chunkText
+    .toLowerCase()
+    .replace(/\d+/g, '#')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+// Recency-intent phrases ("most recent", "latest", "newest") get stripped
+// before the query text ever reaches multi_match/tsquery/embedQuery -
+// found via the first real tuning-loop run (lab/alan/search-tuning), not
+// theoretical: "most recent DigitalOcean invoice" scored a completely
+// unrelated "Here's your most recent Aetna claim" email at 63.05 vs the
+// correct DigitalOcean invoice's 40.50, purely because "most"/"recent"
+// are real English words BM25 matches literally - the Aetna email just
+// happens to contain them verbatim in its title, while every DigitalOcean
+// invoice (identical template every month) doesn't contain those words at
+// all. Stripping the phrase restores the clean tie among the actual
+// invoice emails, which the existing `externalTimestamp desc` sort
+// tiebreak then correctly resolves to the newest one - confirmed by
+// querying "DigitalOcean invoice" alone, which already works. This is a
+// text-matching fix only: vector search has no temporal grounding either
+// way (embedding "latest" doesn't make a model prefer newer documents),
+// so recency-intent queries still rely on the sort tiebreak once the
+// vector/text results are merged - a separate, harder problem than this
+// fix addresses.
+const RECENCY_INTENT_PATTERN = /\b(most recent|latest|newest)\b/gi;
+
+function stripRecencyIntent(query: string): string {
+  const stripped = query
+    .replace(RECENCY_INTENT_PATTERN, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped || query;
+}
 
 // Inputs
 
@@ -100,7 +180,7 @@ export interface SearchDebugInfo {
   rankedListCount: number;
   queries: {
     postgres?: { sql: string; parameters: any[] };
-    elasticsearch?: Record<string, any>;
+    opensearch?: Record<string, any>;
     vector?: Array<{ embeddingConfigId: string; request: Record<string, any> }>;
   };
 }
@@ -124,10 +204,10 @@ export class SearchService {
   constructor(
     @InjectRepository(UserIntegrationContentEntity)
     private readonly contentRepository: Repository<UserIntegrationContentEntity>,
-    @Inject('ELASTICSEARCH_CLIENT')
-    private readonly elasticsearchClient: Client,
+    @Inject('OPENSEARCH_CLIENT')
+    private readonly openSearchClient: Client,
     private readonly embeddingConfigService: EmbeddingConfigService,
-    private readonly embeddingElasticsearchService: EmbeddingElasticsearchService,
+    private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -153,7 +233,7 @@ export class SearchService {
       searchableText: entity.searchableText,
       // Vector hits have no lexical match to highlight around - see
       // SearchReadManyInput note on snippet in searchPostgres/
-      // searchElasticsearch for where it's actually computed.
+      // searchOpenSearch for where it's actually computed.
       snippet: '',
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
@@ -190,8 +270,8 @@ export class SearchService {
     switch (engine) {
       case SearchEngine.POSTGRES:
         return this.searchPostgres(userId, values);
-      case SearchEngine.ELASTICSEARCH:
-        return this.searchElasticsearch(userId, values);
+      case SearchEngine.OPENSEARCH:
+        return this.searchOpenSearch(userId, values);
       default:
         throw new Error(`Unsupported search engine: ${engine}`);
     }
@@ -199,7 +279,7 @@ export class SearchService {
 
   /**
    * Merge results from any number of ranked lists - text engines
-   * (Postgres/Elasticsearch, already full UserIntegrationContent[], in
+   * (Postgres/OpenSearch, already full UserIntegrationContent[], in
    * relevance order) and vector searches (deduped-by-contentId id lists,
    * also in relevance order) - via reciprocal rank fusion rather than
    * comparing raw scores directly. Necessary, not optional, once vector
@@ -284,13 +364,24 @@ export class SearchService {
       const engines = this.resolveEngines(values.inEngines, values.ninEngines);
       const embeddingConfigIds = values.embeddingConfigIds ?? [];
 
+      // See stripRecencyIntent() - only the text actually sent to each
+      // engine's matching logic changes; `values` itself (and everything
+      // else derived from it below: debug info, logging context) keeps
+      // the original query the user typed.
+      const matchValues: SearchReadManyInput = {
+        ...values,
+        q: stripRecencyIntent(values.q),
+      };
+
       const [engineResults, vectorResults] = await Promise.all([
         Promise.all(
-          engines.map((engine) => this.dispatchEngine(engine, userId, values)),
+          engines.map((engine) =>
+            this.dispatchEngine(engine, userId, matchValues),
+          ),
         ),
         Promise.all(
           embeddingConfigIds.map((embeddingConfigId) =>
-            this.searchVectorConfig(userId, embeddingConfigId, values),
+            this.searchVectorConfig(userId, embeddingConfigId, matchValues),
           ),
         ),
       ]);
@@ -364,8 +455,8 @@ export class SearchService {
           if (engine === SearchEngine.POSTGRES) {
             queries.postgres = debugQuery as { sql: string; parameters: any[] };
           }
-          if (engine === SearchEngine.ELASTICSEARCH) {
-            queries.elasticsearch = debugQuery;
+          if (engine === SearchEngine.OPENSEARCH) {
+            queries.opensearch = debugQuery;
           }
         });
 
@@ -412,7 +503,7 @@ export class SearchService {
 
   /**
    * Postgres full-text search strategy - unchanged behavior, moved out of
-   * search() verbatim so it sits alongside searchElasticsearch() as an
+   * search() verbatim so it sits alongside searchOpenSearch() as an
    * isolated, independently-logged strategy.
    */
   private async searchPostgres(
@@ -491,7 +582,7 @@ export class SearchService {
       queryBuilder.addOrderBy('content.external_timestamp', 'DESC');
 
       // Single best fragment around the match, exported as `snippet`
-      // below - mirrors Elasticsearch's `highlight` clause for the same
+      // below - mirrors OpenSearch's `highlight` clause for the same
       // purpose. MinWords/MaxWords keeps it sentence-ish rather than a
       // handful of bare words either side of the match.
       queryBuilder.addSelect(
@@ -565,31 +656,30 @@ export class SearchService {
   }
 
   /**
-   * Elasticsearch search strategy - plain multi_match against the same
+   * OpenSearch search strategy - plain multi_match against the same
    * fields Postgres's searchableText draws from, filtered by userId and
-   * the same integration in/nin filters. No boosting/relevance tuning in
-   * Part 1 (see plans/elasticsearch-part-1.md).
+   * the same integration in/nin filters.
    */
-  private async searchElasticsearch(
+  private async searchOpenSearch(
     userId: string,
     values: SearchReadManyInput,
   ): Promise<EngineSearchResult> {
     const context = {
       module: 'SearchService',
-      method: 'searchElasticsearch',
+      method: 'searchOpenSearch',
       ...this.contextService.getLoggingContext(),
       userId,
       query: values.q,
     };
 
     this.logger.logWithContext(
-      searchLogs.elasticsearchSearchStarting.replace({ query: values.q }),
+      searchLogs.opensearchSearchStarting.replace({ query: values.q }),
       context,
     );
 
     try {
       // Explicit mapping (see
-      // migrations/es/1787888914493-create-user-integration-content-v2-mapping.ts)
+      // migrations/opensearch/1793367900000-create-user-integration-content-mapping.ts)
       // maps userId/userIntegrationId as plain `keyword`, not `text` with
       // a `.keyword` subfield - they're never full-text searched, only
       // filtered via exact term/terms, so no analyzed sibling exists to
@@ -628,49 +718,83 @@ export class SearchService {
       // exact request object sent below, not a reconstruction.
       const request = {
         index: USER_INTEGRATION_CONTENT_INDEX,
-        from: skip,
-        size: limit,
-        query: {
-          bool: {
-            must: [
-              {
-                multi_match: {
-                  query: values.q,
-                  // Boosted by specificity: title is the cleanest,
-                  // page-unique signal (crawled pages share a large nav/
-                  // sidebar boilerplate block across their body/
-                  // searchableText, which otherwise makes a generic query
-                  // match on some *other* page's nav mention rather than
-                  // the actual target page - see search-tuning loop
-                  // iteration 1, lab/alan/search-tuning/eval-history.jsonl).
-                  fields: ['content.title^5', 'searchableText', 'content.body'],
+        body: {
+          from: skip,
+          size: limit,
+          query: {
+            bool: {
+              must: [
+                {
+                  multi_match: {
+                    query: values.q,
+                    // Boosted by specificity: title is the cleanest,
+                    // page-unique signal (crawled pages share a large nav/
+                    // sidebar boilerplate block across their body/
+                    // searchableText, which otherwise makes a generic query
+                    // match on some *other* page's nav mention rather than
+                    // the actual target page - see search-tuning loop
+                    // iteration 1, lab/alan/search-tuning/eval-history.jsonl).
+                    fields: [
+                      'content.title^5',
+                      'searchableText',
+                      'content.body',
+                    ],
+                  },
                 },
-              },
-            ],
-            filter,
-            must_not: mustNot,
+              ],
+              // Additive, not gating - a query that happens to also be a
+              // substring of someone's email address still needs the
+              // `must` multi_match above to match for the doc to appear at
+              // all. `term`, never `match` - identities.value is `keyword`
+              // with no analyzer, exact-or-nothing by design (see
+              // BaseContent.identities / the mapping migration) - an
+              // analyzed match would reintroduce the exact "boss@example.com"
+              // -> "boss"/"example"/"com" tokenization problem this field
+              // exists to avoid. Lowercased to match how identities.value
+              // is written (see Gmail's/Calendar's toContent()).
+              should: [
+                {
+                  nested: {
+                    path: 'content.identities',
+                    query: {
+                      term: {
+                        'content.identities.value': values.q.toLowerCase(),
+                      },
+                    },
+                    boost: isEmailShaped(values.q)
+                      ? IDENTITY_BOOST_EMAIL_SHAPED
+                      : IDENTITY_BOOST_DEFAULT,
+                  },
+                },
+              ],
+              filter,
+              must_not: mustNot,
+            },
           },
-        },
-        sort: [
-          { _score: { order: 'desc' } },
-          { externalTimestamp: { order: 'desc' } },
-        ],
-        // Single best fragment around the match, from whichever field
-        // actually matched - exported as `snippet` below. no_match_size: 0
-        // means no fragment at all (not a fallback slice of the field)
-        // when this field didn't contribute to the match.
-        highlight: {
-          number_of_fragments: 1,
-          fragment_size: 200,
-          no_match_size: 0,
-          fields: {
-            searchableText: {},
-            'content.body': {},
+          sort: [
+            { _score: { order: 'desc' } },
+            { externalTimestamp: { order: 'desc' } },
+          ],
+          // Single best fragment around the match, from whichever field
+          // actually matched - exported as `snippet` below. no_match_size: 0
+          // means no fragment at all (not a fallback slice of the field)
+          // when this field didn't contribute to the match.
+          highlight: {
+            number_of_fragments: 1,
+            fragment_size: 200,
+            no_match_size: 0,
+            fields: {
+              searchableText: {},
+              'content.body': {},
+            },
           },
         },
       };
 
-      const response = await this.elasticsearchClient.search(request);
+      // The OpenSearch client wraps every response in {body, statusCode,
+      // headers} - unlike the Elasticsearch 8.x client this replaced,
+      // which returned the body directly.
+      const { body: response } = await this.openSearchClient.search(request);
 
       const total =
         typeof response.hits.total === 'number'
@@ -678,7 +802,7 @@ export class SearchService {
           : (response.hits.total?.value ?? 0);
 
       const results: UserIntegrationContent[] = response.hits.hits.map(
-        (hit) => {
+        (hit: any) => {
           const source = hit._source as Record<string, any>;
           const highlight = hit.highlight as
             | Record<string, string[]>
@@ -709,7 +833,7 @@ export class SearchService {
       );
 
       this.logger.logWithContext(
-        searchLogs.elasticsearchSearchComplete.replace({ count: total }),
+        searchLogs.opensearchSearchComplete.replace({ count: total }),
         context,
       );
 
@@ -720,7 +844,7 @@ export class SearchService {
       };
     } catch (error) {
       this.logger.errorWithContext(
-        searchLogs.elasticsearchSearchFailed.replace({
+        searchLogs.opensearchSearchFailed.replace({
           error: error instanceof Error ? error.message : String(error),
         }),
         error instanceof Error ? error.stack || '' : String(error),
@@ -732,8 +856,8 @@ export class SearchService {
 
   /**
    * Vector search strategy - one call per requested embeddingConfigId,
-   * each against its own embedding_chunks_{id} Elasticsearch index (one
-   * index per config, forced by dense_vector's fixed-dims-per-field
+   * each against its own embedding_chunks_{id} OpenSearch index (one
+   * index per config, forced by knn_vector's fixed-dims-per-field
    * constraint - see plans/advanced-search-vector-embeddings.md). Loads
    * the config (ownership-checked - see
    * EmbeddingConfigService.readOneWithCredentialsForUser) to embed the
@@ -744,7 +868,12 @@ export class SearchService {
    * Returns a ranked, deduped-by-contentId list of ids rather than full
    * content - a single document can match on more than one chunk, and
    * the hit itself only carries chunk-level fields, not the full
-   * UserIntegrationContent record (hydrated later in search()).
+   * UserIntegrationContent record (hydrated later in search()). Also
+   * caps how many hits sharing the same recurring-template signature can
+   * appear (see MAX_HITS_PER_TEMPLATE/templateSignature) - without this,
+   * a handful of near-identical recurring documents (an appointment
+   * series, a payment-received template) can occupy the entire ranked
+   * list and crowd out a genuinely different result.
    */
   private async searchVectorConfig(
     userId: string,
@@ -781,23 +910,38 @@ export class SearchService {
       const skip = values.skip ?? 0;
       const limit = values.limit ?? 10;
 
+      // Over-fetch past skip+limit so there's actually a deeper pool to
+      // draw from once near-duplicate-template hits get capped below -
+      // capping without over-fetching would just return fewer results,
+      // not more diverse ones.
       const { hits, request } =
-        await this.embeddingElasticsearchService.searchVector(
+        await this.embeddingOpenSearchService.searchVector(
           embeddingConfigId,
           queryVector,
           userId,
           {
-            k: skip + limit,
+            k: (skip + limit) * 4,
             inUserIntegrationIds: values.inUserIntegrationIds,
           },
         );
 
-      const seen = new Set<string>();
+      const seenContentIds = new Set<string>();
+      const templateCounts = new Map<string, number>();
       const contentIds: string[] = [];
       for (const hit of hits) {
-        if (!seen.has(hit.contentId)) {
-          seen.add(hit.contentId);
-          contentIds.push(hit.contentId);
+        if (seenContentIds.has(hit.contentId)) {
+          continue;
+        }
+        const signature = templateSignature(hit.chunkText);
+        const templateCount = templateCounts.get(signature) ?? 0;
+        if (templateCount >= MAX_HITS_PER_TEMPLATE) {
+          continue;
+        }
+        seenContentIds.add(hit.contentId);
+        templateCounts.set(signature, templateCount + 1);
+        contentIds.push(hit.contentId);
+        if (contentIds.length >= skip + limit) {
+          break;
         }
       }
 

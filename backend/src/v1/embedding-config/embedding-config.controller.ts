@@ -145,7 +145,7 @@ export class EmbeddingConfigController {
     }
   }
 
-  // Also removes the config's integration attachments and Elasticsearch
+  // Also removes the config's integration attachments and OpenSearch
   // index - see EmbeddingConfigService.deleteOne.
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)

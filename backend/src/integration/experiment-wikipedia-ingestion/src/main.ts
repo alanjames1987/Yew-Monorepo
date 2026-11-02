@@ -482,6 +482,7 @@ export class ExperimentWikipediaIngestionIntegration extends BaseIntegration {
         pageId: raw.pageId,
         fullUrl: raw.fullUrl,
       },
+      identities: [],
     };
   }
 }

@@ -12,11 +12,10 @@ export const searchLogs = createLogs('searchLogs', {
   postgresSearchComplete: 'Postgres search completed: returned $COUNT results',
   postgresSearchFailed: 'Postgres search failed: $ERROR',
 
-  elasticsearchSearchStarting:
-    'Elasticsearch search starting with query: $QUERY',
-  elasticsearchSearchComplete:
-    'Elasticsearch search completed: returned $COUNT results',
-  elasticsearchSearchFailed: 'Elasticsearch search failed: $ERROR',
+  opensearchSearchStarting: 'OpenSearch search starting with query: $QUERY',
+  opensearchSearchComplete:
+    'OpenSearch search completed: returned $COUNT results',
+  opensearchSearchFailed: 'OpenSearch search failed: $ERROR',
 
   // GET /search/summary - see search-summary.service.ts
   summaryStarting:

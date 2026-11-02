@@ -5,15 +5,15 @@
   "main": "index.js",
   "scripts": {
     "format": "prettier --write \"*.js\"",
-    "test:elasticsearch": "node elasticsearch.js",
+    "test:opensearch": "node opensearch.js",
     "test:mongo": "node mongo.js",
     "test:postgres": "node postgres.js",
     "test:rabbitmq": "node rabbitmq.js",
     "test:redis": "node redis.js",
-    "test:all": "npm run test:elasticsearch && npm run test:mongo && npm run test:postgres && npm run test:rabbitmq && npm run test:redis"
+    "test:all": "npm run test:opensearch && npm run test:mongo && npm run test:postgres && npm run test:rabbitmq && npm run test:redis"
   },
   "dependencies": {
-    "@elastic/elasticsearch": "^8.15.0",
+    "@opensearch-project/opensearch": "^2.13.0",
     "mongodb": "^6.10.0",
     "pg": "^8.13.1",
     "amqplib": "^0.10.5",

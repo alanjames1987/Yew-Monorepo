@@ -1,5 +1,5 @@
 const { Client } = require("pg");
-const { Client: ElasticsearchClient } = require("@elastic/elasticsearch");
+const { Client: OpenSearchClient } = require("@opensearch-project/opensearch");
 const redis = require("redis");
 
 require("dotenv").config();
@@ -76,18 +76,20 @@ async function resetPostgres(debug) {
   }
 }
 
-async function resetElasticsearch(debug) {
-  const client = new ElasticsearchClient({ node: process.env.ELASTICSEARCH_URL });
+async function resetOpenSearch(debug) {
+  const client = new OpenSearchClient({ node: process.env.OPENSEARCH_URL });
 
-  // cat.indices with no pattern already excludes Elasticsearch's own
+  // cat.indices with no pattern already excludes OpenSearch's own
   // hidden/system indices (.kibana, .security, etc.) by default - those
   // are cluster infrastructure, not application data, on any tenant of
   // this shared instance, so there's nothing to filter by hand here.
   // Everything else returned is a real index and gets dropped entirely -
   // no name-based scoping to "Yew's" indices specifically, since whatever
-  // ELASTICSEARCH_URL points at is trusted to be the right target, same
-  // as POSTGRES_URL already is.
-  const catResult = await client.cat.indices({ format: "json" });
+  // OPENSEARCH_URL points at is trusted to be the right target, same
+  // as POSTGRES_URL already is. The OpenSearch client wraps every
+  // response in {body, statusCode, headers} - unlike the Elasticsearch
+  // 8.x client this replaced, which returned the body directly.
+  const { body: catResult } = await client.cat.indices({ format: "json" });
   const targets = catResult.map((entry) => entry.index);
 
   if (debug) {
@@ -98,7 +100,7 @@ async function resetElasticsearch(debug) {
     targets.map((index) => client.indices.delete({ index })),
   );
 
-  console.log(`✅ Elasticsearch reset to empty (${targets.length} indices deleted)`);
+  console.log(`✅ OpenSearch reset to empty (${targets.length} indices deleted)`);
 }
 
 async function resetRedis(debug) {
@@ -130,7 +132,7 @@ async function main() {
 
   for (const [name, reset] of [
     ["PostgreSQL", resetPostgres],
-    ["Elasticsearch", resetElasticsearch],
+    ["OpenSearch", resetOpenSearch],
     ["Redis", resetRedis],
   ]) {
     try {
@@ -150,4 +152,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { main, resetPostgres, resetElasticsearch, resetRedis };
+module.exports = { main, resetPostgres, resetOpenSearch, resetRedis };

@@ -43,7 +43,7 @@
  *      - CredentialModule -> CredentialService (OAuth token refresh, used by PollingProcessor)
  *      - IntegrationLoaderModule -> IntegrationLoaderService (loads/instantiates integration plugins)
  *      - UserIntegrationModule -> UserIntegrationService (reads/updates user_integration rows)
- *      - UserIntegrationContentModule -> UserIntegrationContentService, ElasticsearchContentService
+ *      - UserIntegrationContentModule -> UserIntegrationContentService, OpenSearchContentService
  *      - UserIntegrationEmbeddingConfigModule -> EmbeddingIndexerService (generates
  *        embeddings for saved content; see that module for why it, not
  *        EmbeddingConfigModule, is imported here)

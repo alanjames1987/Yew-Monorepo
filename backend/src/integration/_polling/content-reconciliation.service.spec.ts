@@ -5,7 +5,7 @@
  *
  * Tests `ContentReconciliationService.reconcile` against a NestJS
  * `TestingModule` where `UserIntegrationContentService`,
- * `ElasticsearchContentService`, and `EmbeddingIndexerService` are all
+ * `OpenSearchContentService`, and `EmbeddingIndexerService` are all
  * replaced with `jest.fn()` mocks. Covers the five cases that matter:
  * a brand-new externalId (create), a changed existing externalId (update
  * in place, same row id), an unchanged externalId (no-op, no write at all),
@@ -19,7 +19,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
-import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
+import { OpenSearchContentService } from '../../v1/user-integration-content/opensearch-content.service';
 import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 
@@ -28,7 +28,7 @@ import { ContentReconciliationService } from './content-reconciliation.service';
 describe('ContentReconciliationService', () => {
   let service: ContentReconciliationService;
   let contentService: UserIntegrationContentService;
-  let elasticsearchContentService: ElasticsearchContentService;
+  let openSearchContentService: OpenSearchContentService;
   let embeddingIndexerService: EmbeddingIndexerService;
 
   const userIntegration = {
@@ -69,7 +69,7 @@ describe('ContentReconciliationService', () => {
           },
         },
         {
-          provide: ElasticsearchContentService,
+          provide: OpenSearchContentService,
           useValue: {
             indexOne: jest.fn().mockResolvedValue(undefined),
             deleteOne: jest.fn().mockResolvedValue(undefined),
@@ -91,8 +91,8 @@ describe('ContentReconciliationService', () => {
     contentService = module.get<UserIntegrationContentService>(
       UserIntegrationContentService,
     );
-    elasticsearchContentService = module.get<ElasticsearchContentService>(
-      ElasticsearchContentService,
+    openSearchContentService = module.get<OpenSearchContentService>(
+      OpenSearchContentService,
     );
     embeddingIndexerService = module.get<EmbeddingIndexerService>(
       EmbeddingIndexerService,
@@ -117,7 +117,7 @@ describe('ContentReconciliationService', () => {
       }),
     );
     expect(contentService.updateOne).not.toHaveBeenCalled();
-    expect(elasticsearchContentService.indexOne).toHaveBeenCalledWith({
+    expect(openSearchContentService.indexOne).toHaveBeenCalledWith({
       id: 'content-new',
       userIntegrationId: 'ui-1',
     });
@@ -188,7 +188,7 @@ describe('ContentReconciliationService', () => {
 
     expect(contentService.createOne).not.toHaveBeenCalled();
     expect(contentService.updateOne).not.toHaveBeenCalled();
-    expect(elasticsearchContentService.indexOne).not.toHaveBeenCalled();
+    expect(openSearchContentService.indexOne).not.toHaveBeenCalled();
     expect(savedCount).toBe(0);
   });
 
@@ -206,7 +206,7 @@ describe('ContentReconciliationService', () => {
     expect(contentService.softDeleteOne).toHaveBeenCalledWith(
       'content-existing',
     );
-    expect(elasticsearchContentService.deleteOne).toHaveBeenCalledWith(
+    expect(openSearchContentService.deleteOne).toHaveBeenCalledWith(
       'content-existing',
     );
     expect(embeddingIndexerService.deleteOne).toHaveBeenCalledWith({
@@ -225,7 +225,7 @@ describe('ContentReconciliationService', () => {
     ).resolves.toEqual({ savedCount: 0 });
 
     expect(contentService.softDeleteOne).not.toHaveBeenCalled();
-    expect(elasticsearchContentService.deleteOne).not.toHaveBeenCalled();
+    expect(openSearchContentService.deleteOne).not.toHaveBeenCalled();
     expect(embeddingIndexerService.deleteOne).not.toHaveBeenCalled();
   });
 

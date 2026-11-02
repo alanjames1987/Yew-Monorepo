@@ -7,7 +7,7 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { default as RedisClient } from 'ioredis';
-import { Client as ElasticsearchClient } from '@elastic/elasticsearch';
+import { Client as OpenSearchClient } from '@opensearch-project/opensearch';
 import { promises as fs, constants as fsConstants } from 'fs';
 import * as path from 'path';
 import * as argon2 from 'argon2';
@@ -18,10 +18,10 @@ import { IntegrationLoaderService } from '../integration-loader/integration-load
 import {
   POSTGRES_URL,
   POSTGRES_PASSWORD,
-  ELASTICSEARCH_HOST,
-  ELASTICSEARCH_PORT,
-  ELASTICSEARCH_PASSWORD,
-  ELASTICSEARCH_INDEX,
+  OPENSEARCH_HOST,
+  OPENSEARCH_PORT,
+  OPENSEARCH_PASSWORD,
+  OPENSEARCH_INDEX,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   REDIS_PASSWORD,
@@ -53,8 +53,8 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @Inject('REDIS_CLIENT') private readonly redisClient: RedisClient,
-    @Inject('ELASTICSEARCH_CLIENT')
-    private readonly elasticsearchClient: ElasticsearchClient,
+    @Inject('OPENSEARCH_CLIENT')
+    private readonly openSearchClient: OpenSearchClient,
     private readonly integrationLoaderService: IntegrationLoaderService,
     private readonly metricsService: CustomMetricsService,
     private readonly logger: CustomLoggerService,
@@ -280,17 +280,17 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Check Elasticsearch health - mirrors checkDatabase()/checkCache() but
-   * for the ELASTICSEARCH_CLIENT, used by /health/status.
+   * Check OpenSearch health - mirrors checkDatabase()/checkCache() but
+   * for the OPENSEARCH_CLIENT, used by /health/status.
    */
-  private async checkElasticsearch(): Promise<{
+  private async checkOpenSearch(): Promise<{
     healthy: boolean;
     latency: number;
   }> {
     const startTime = Date.now();
 
     try {
-      await this.elasticsearchClient.ping();
+      await this.openSearchClient.ping();
 
       return { healthy: true, latency: (Date.now() - startTime) / 1000 };
     } catch {
@@ -305,9 +305,9 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
    * only computed when something requests /health/status.
    */
   async getFullStatus() {
-    const [postgresCheck, elasticsearchCheck] = await Promise.all([
+    const [postgresCheck, opensearchCheck] = await Promise.all([
       this.checkDatabase(),
-      this.checkElasticsearch(),
+      this.checkOpenSearch(),
     ]);
 
     const databases = [
@@ -321,14 +321,14 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
         passwordHash: await this.hashSecret(POSTGRES_PASSWORD),
       },
       {
-        name: 'elasticsearch',
-        healthy: elasticsearchCheck.healthy,
-        latency: elasticsearchCheck.latency,
-        index: ELASTICSEARCH_INDEX,
+        name: 'opensearch',
+        healthy: opensearchCheck.healthy,
+        latency: opensearchCheck.latency,
+        index: OPENSEARCH_INDEX,
         connectionHash: await this.hashSecret(
-          `${ELASTICSEARCH_HOST}:${ELASTICSEARCH_PORT}`,
+          `${OPENSEARCH_HOST}:${OPENSEARCH_PORT}`,
         ),
-        passwordHash: await this.hashSecret(ELASTICSEARCH_PASSWORD),
+        passwordHash: await this.hashSecret(OPENSEARCH_PASSWORD),
       },
     ];
 
