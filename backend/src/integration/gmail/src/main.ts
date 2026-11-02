@@ -9,6 +9,7 @@ import {
   BaseTaskOutput,
   BaseTaskResult,
   BaseContent,
+  Identity,
 } from '../../_base/main';
 import { gmailLogs } from './gmail.log';
 
@@ -96,6 +97,7 @@ export class GmailTaskOutput extends BaseTaskOutput {
       body: '',
       source: '',
       metadata: {},
+      identities: [],
     };
     this.timestamp = config.timestamp ?? null;
     this.searchableText = config.searchableText || '';
@@ -1283,6 +1285,7 @@ export class GmailIntegration extends BaseIntegration {
           hasAttachments: false,
           attachmentCount: 0,
         },
+        identities: [],
       };
 
       output.push(
@@ -1425,9 +1428,16 @@ export class GmailIntegration extends BaseIntegration {
       });
     }
 
-    // Prefer HTML body over plain text (HTML usually has richer content)
-    // Return plain text as fallback
-    return htmlBody || plainTextBody || '';
+    // Prefer the real text/plain MIME part over HTML - found via the
+    // tuning loop (lab/alan/search-tuning/subjective-eval-2026-11-01.md):
+    // the HTML part is where nav/footer/unsubscribe/tracking-pixel-alt
+    // boilerplate actually lives (it exists for visual layout, not
+    // content), and stripHtml() only removes tags - it can't remove text
+    // that's genuinely present in the HTML's own markup, just cruft that
+    // a real text/plain alternative never included in the first place.
+    // HTML is still the fallback for messages with no plain-text part at
+    // all (stripHtml() cleans it as before).
+    return plainTextBody || htmlBody || '';
   }
 
   private extractAttachments(messageData: any): any[] {
@@ -1462,12 +1472,72 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   /**
+   * Splits an RFC 5322 address-list header value ("From"/"To"/"Cc") into
+   * individual lowercased email addresses. Commas inside a quoted display
+   * name (`"Smith, John" <john@example.com>, other@example.com`) must NOT
+   * split the list - handled by tracking quote state while scanning,
+   * rather than a naive `.split(',')`. Each part then reduces to the
+   * bracketed address if present (`<addr>`), or the bare trimmed string
+   * otherwise. Deliberately hand-rolled rather than a new dependency -
+   * good enough for identity-field exact matching, not a full RFC 5322
+   * parser (e.g. doesn't handle nested comments or folded whitespace).
+   */
+  private parseAddressList(headerValue: string): string[] {
+    if (!headerValue) {
+      return [];
+    }
+
+    const parts: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (const char of headerValue) {
+      if (char === '"') {
+        inQuotes = !inQuotes;
+        current += char;
+      } else if (char === ',' && !inQuotes) {
+        parts.push(current);
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+    if (current.trim()) {
+      parts.push(current);
+    }
+
+    return parts
+      .map((part) => {
+        const angleMatch = part.match(/<([^>]+)>/);
+        const address = (angleMatch ? angleMatch[1] : part).trim();
+        return address.toLowerCase();
+      })
+      .filter(Boolean);
+  }
+
+  /**
    * Map a raw Gmail message into the consistent BaseContent shape.
    * `body` is stripped to plain text - Gmail's extractBody() prefers HTML, but
-   * the content contract calls for plain text where feasible.
+   * the content contract calls for plain text where feasible. `to`/`cc`
+   * both collapse to the `recipient` role - no current query need
+   * distinguishes them, see BaseContent.identities.
    */
   public toContent(raw: GmailRawEmail): BaseContent {
     const plainBody = this.stripHtml(raw.body).substring(0, 50000);
+
+    const identities: Identity[] = [
+      ...this.parseAddressList(raw.from).map((value) => ({
+        value,
+        role: 'sender' as const,
+      })),
+      ...this.parseAddressList(raw.to).map((value) => ({
+        value,
+        role: 'recipient' as const,
+      })),
+      ...this.parseAddressList(raw.cc).map((value) => ({
+        value,
+        role: 'recipient' as const,
+      })),
+    ];
 
     return {
       title: raw.subject || '(No Subject)',
@@ -1482,6 +1552,7 @@ export class GmailIntegration extends BaseIntegration {
         hasAttachments: raw.hasAttachments,
         attachmentCount: raw.attachmentCount,
       },
+      identities,
     };
   }
 
@@ -1500,12 +1571,26 @@ export class GmailIntegration extends BaseIntegration {
   }
 
   private stripHtml(value: string): string {
-    return (value || '')
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    return (
+      (value || '')
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        // Entity decoding, not just tag stripping - without this, HTML
+        // whitespace/layout entities survive as literal noise tokens (e.g.
+        // "Facebook &nbsp; &nbsp;&nbsp;&nbsp; Hi ala..." - found via the
+        // tuning loop, lab/alan/search-tuning/subjective-eval-2026-11-01.md).
+        // Only the handful of entities actually common in real HTML email
+        // templates - not a general HTML-entity decoder.
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/\s+/g, ' ')
+        .trim()
+    );
   }
 }
 

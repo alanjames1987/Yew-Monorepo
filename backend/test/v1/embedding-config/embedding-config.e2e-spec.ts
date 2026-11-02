@@ -13,12 +13,12 @@ import {
   startFakeLlmServer,
 } from '../../util/fake-llm-server';
 
-import { EmbeddingElasticsearchService } from '../../../src/v1/embedding-config/embedding-elasticsearch.service';
+import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
 
 // Creating an embedding config calls embedQuery("ok") and provisions an
-// Elasticsearch index. The provider is a local fake OpenAI API (see
-// test/util/fake-llm-server.ts). The e2e environment has no Elasticsearch
-// (.env.test doesn't set ELASTICSEARCH_HOST), so the two index calls are
+// OpenSearch index. The provider is a local fake OpenAI API (see
+// test/util/fake-llm-server.ts). The e2e environment has no OpenSearch
+// (.env.test doesn't set OPENSEARCH_HOST), so the two index calls are
 // stubbed and asserted on instead.
 describe('EmbeddingConfigController (e2e)', () => {
   let options: any;
@@ -54,12 +54,12 @@ describe('EmbeddingConfigController (e2e)', () => {
     options = await App.init();
     app = options.app;
 
-    const esService = app.get(EmbeddingElasticsearchService);
+    const openSearchService = app.get(EmbeddingOpenSearchService);
     provisionIndex = jest
-      .spyOn(esService, 'provisionIndex')
+      .spyOn(openSearchService, 'provisionIndex')
       .mockResolvedValue(undefined);
     deleteIndex = jest
-      .spyOn(esService, 'deleteIndex')
+      .spyOn(openSearchService, 'deleteIndex')
       .mockResolvedValue(undefined);
 
     await App.clearDatabase();

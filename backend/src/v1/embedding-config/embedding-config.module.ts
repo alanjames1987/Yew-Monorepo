@@ -8,12 +8,12 @@ import { EmbeddingConfigEntity } from './entities/embedding-config.entity';
 import { EmbeddingConfigController } from './embedding-config.controller';
 
 import { EmbeddingConfigService } from './embedding-config.service';
-import { EmbeddingElasticsearchService } from './embedding-elasticsearch.service';
+import { EmbeddingOpenSearchService } from './embedding-opensearch.service';
 
 // Scoped to embedding_config itself - create/validate/provision, list,
 // get. Attaching a config to an integration lives in
 // UserIntegrationEmbeddingConfigModule, which depends on this module
-// (not the reverse) for ownership checks and Elasticsearch access - see
+// (not the reverse) for ownership checks and OpenSearch access - see
 // that module's comment for why that one-directional shape avoids a
 // circular dependency.
 @Module({
@@ -22,7 +22,7 @@ import { EmbeddingElasticsearchService } from './embedding-elasticsearch.service
     forwardRef(() => AuthorizationModule),
   ],
   controllers: [EmbeddingConfigController],
-  providers: [EmbeddingConfigService, EmbeddingElasticsearchService],
-  exports: [EmbeddingConfigService, EmbeddingElasticsearchService],
+  providers: [EmbeddingConfigService, EmbeddingOpenSearchService],
+  exports: [EmbeddingConfigService, EmbeddingOpenSearchService],
 })
 export class EmbeddingConfigModule {}

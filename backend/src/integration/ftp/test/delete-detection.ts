@@ -84,6 +84,7 @@ describe('FtpIntegration delete detection', () => {
       body: '',
       source: '',
       metadata: {},
+      identities: [],
     });
   });
 

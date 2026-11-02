@@ -2,7 +2,7 @@
 
 Standalone, auth-free copies of the real search backend's query logic -
 one script per engine, each talking directly to the live
-Postgres/Elasticsearch cluster (same one the backend uses) instead of
+Postgres/OpenSearch cluster (same one the backend uses) instead of
 going through the HTTP API, session auth, or NestJS at all. Built for fast
 local iteration while diagnosing/tuning search relevance - edit the query
 body in the script, run it, see real results immediately.
@@ -13,18 +13,20 @@ meant to be hacked on freely without touching real backend code.
 
 ## Files
 
-- `search-bm25.ts` - copy of `searchElasticsearch`'s `multi_match` query
-  (text-only, no vector, no RRF).
-- `search-vector.ts` - not yet written (vector/kNN-only, mirroring
-  `searchVectorConfig`).
-- `search-rrf.ts` - not yet written (full hybrid merge, mirroring
-  `search()`'s reciprocal-rank-fusion path).
+- `search-bm25.ts` - copy of `searchOpenSearch`'s `multi_match` query plus
+  the `content.identities` exact-match `should` clause (text-only, no
+  vector, no RRF).
+- `search-vector.ts` - copy of `searchVectorConfig` +
+  `EmbeddingOpenSearchService.searchVector` (embeds the query with the
+  real `OllamaEmbeddings` class, only the `ollama` provider branch
+  implemented so far).
+- `search-rrf.ts` - not yet written (planned: full hybrid merge).
 
 ## Setup
 
 ```
 cp .env.example .env
-# fill in ELASTICSEARCH_HOST/PORT/USERNAME/PASSWORD/INDEX and a real
+# fill in OPENSEARCH_HOST/PORT/USERNAME/PASSWORD/INDEX and a real
 # TEST_USER_ID
 ```
 
@@ -53,12 +55,15 @@ files run directly by Node (v22.6+), not pre-compiled or run through
 ts-node - Node 23.1 still needs the flag explicitly. `limit` defaults to
 10.
 
-## Why the real @elastic/elasticsearch client
+## Why the real @opensearch-project/opensearch client
 
-Uses the actual `@elastic/elasticsearch` package (same version the
-backend depends on), with the `Client` constructed the same way
-`elasticsearch.module.ts` does - deliberately not a raw HTTP call, so
-this is as close to a one-to-one reproduction of what the backend sends
-as possible rather than just an approximation of it. One departure from
+Uses the actual `@opensearch-project/opensearch` package (same version
+the backend depends on), with the `Client` constructed the same way
+`opensearch.module.ts` does - deliberately not a raw HTTP call, so this
+is as close to a one-to-one reproduction of what the backend sends as
+possible rather than just an approximation of it. One departure from
 `lab/alan/search-tuning/run-eval.js`'s zero-dependency convention, worth
-it here for that fidelity.
+it here for that fidelity. Note this client wraps every response in
+`{body, statusCode, headers}` - unlike the Elasticsearch 8.x client this
+replaced, which returned the body directly - so every response read in
+these scripts destructures `.body` first.

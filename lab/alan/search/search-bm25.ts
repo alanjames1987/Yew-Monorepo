@@ -1,11 +1,11 @@
-// Standalone copy of SearchService.searchElasticsearch's query-building
-// and execution (backend/src/v1/search/search.service.ts), minus every
-// layer around it - no NestJS, no AuthorizationGuard/session, no DTOs, no
+// Standalone copy of SearchService.searchOpenSearch's query-building and
+// execution (backend/src/v1/search/search.service.ts), minus every layer
+// around it - no NestJS, no AuthorizationGuard/session, no DTOs, no
 // ContextService/CustomLoggerService plumbing. The query body and client
 // construction below are copied verbatim from that method and from
-// elasticsearch.module.ts, not imported from them, so this can be edited
+// opensearch.module.ts, not imported from them, so this can be edited
 // freely while diagnosing/tuning without touching real backend code. Uses
-// the real @elastic/elasticsearch client (same package/version the
+// the real @opensearch-project/opensearch client (same package/version the
 // backend uses), not a raw HTTP call, so this is as close to a one-to-one
 // reproduction of what the backend actually sends as possible.
 //
@@ -14,27 +14,34 @@
 // or:
 //   npm run bm25 -- "<query>" [limit]
 
-import { Client } from '@elastic/elasticsearch';
+import { Client } from '@opensearch-project/opensearch';
 
-const ELASTICSEARCH_HOST = process.env.ELASTICSEARCH_HOST;
-const ELASTICSEARCH_PORT = process.env.ELASTICSEARCH_PORT || '9200';
-const ELASTICSEARCH_USERNAME = process.env.ELASTICSEARCH_USERNAME;
-const ELASTICSEARCH_PASSWORD = process.env.ELASTICSEARCH_PASSWORD;
-const ELASTICSEARCH_INDEX = process.env.ELASTICSEARCH_INDEX;
+const OPENSEARCH_HOST = process.env.OPENSEARCH_HOST;
+const OPENSEARCH_PORT = process.env.OPENSEARCH_PORT || '9200';
+const OPENSEARCH_USERNAME = process.env.OPENSEARCH_USERNAME;
+const OPENSEARCH_PASSWORD = process.env.OPENSEARCH_PASSWORD;
+const OPENSEARCH_INDEX = process.env.OPENSEARCH_INDEX;
 const TEST_USER_ID = process.env.TEST_USER_ID;
 
 // Same suffix the backend's USER_INTEGRATION_CONTENT_INDEX constant uses
-// (elasticsearch-content.service.ts) - on prod this resolves to the real,
-// currently-broken bare index, not an actual alias (see
-// plans/elasticsearch-relevance-tuning.md).
-const INDEX = `${ELASTICSEARCH_INDEX}_alias`;
+// (opensearch-content.service.ts).
+const INDEX = `${OPENSEARCH_INDEX}_alias`;
+
+// Same boost tiers as search.service.ts's IDENTITY_BOOST_DEFAULT/
+// IDENTITY_BOOST_EMAIL_SHAPED - placeholder starting points, not final.
+const IDENTITY_BOOST_DEFAULT = 3;
+const IDENTITY_BOOST_EMAIL_SHAPED = 6;
+
+function isEmailShaped(query: string): boolean {
+  return /\S+@\S+\.\S+/.test(query);
+}
 
 function assertConfigured(): void {
   const missing: string[] = [];
-  if (!ELASTICSEARCH_HOST) missing.push('ELASTICSEARCH_HOST');
-  if (!ELASTICSEARCH_USERNAME) missing.push('ELASTICSEARCH_USERNAME');
-  if (!ELASTICSEARCH_PASSWORD) missing.push('ELASTICSEARCH_PASSWORD');
-  if (!ELASTICSEARCH_INDEX) missing.push('ELASTICSEARCH_INDEX');
+  if (!OPENSEARCH_HOST) missing.push('OPENSEARCH_HOST');
+  if (!OPENSEARCH_USERNAME) missing.push('OPENSEARCH_USERNAME');
+  if (!OPENSEARCH_PASSWORD) missing.push('OPENSEARCH_PASSWORD');
+  if (!OPENSEARCH_INDEX) missing.push('OPENSEARCH_INDEX');
   if (!TEST_USER_ID) missing.push('TEST_USER_ID');
 
   if (missing.length > 0) {
@@ -44,57 +51,73 @@ function assertConfigured(): void {
   }
 }
 
-// Copied verbatim from ElasticsearchService's constructor
-// (elasticsearch.module.ts) - same protocol inference, same auth shape.
+// Copied verbatim from OpenSearchService's constructor
+// (opensearch.module.ts) - same protocol inference, same auth shape.
 function buildClient(): Client {
-  const protocol = ELASTICSEARCH_PORT === '443' ? 'https' : 'http';
+  const protocol = OPENSEARCH_PORT === '443' ? 'https' : 'http';
 
   return new Client({
-    node: `${protocol}://${ELASTICSEARCH_HOST}:${ELASTICSEARCH_PORT}`,
-    ...(ELASTICSEARCH_USERNAME && ELASTICSEARCH_PASSWORD
+    node: `${protocol}://${OPENSEARCH_HOST}:${OPENSEARCH_PORT}`,
+    ...(OPENSEARCH_USERNAME && OPENSEARCH_PASSWORD
       ? {
           auth: {
-            username: ELASTICSEARCH_USERNAME,
-            password: ELASTICSEARCH_PASSWORD,
+            username: OPENSEARCH_USERNAME,
+            password: OPENSEARCH_PASSWORD,
           },
         }
       : {}),
   });
 }
 
-// Copied verbatim from SearchService.searchElasticsearch's `request`
-// object (search.service.ts) - same index, same fields, same boost, same
-// filter shape, same sort, same highlight config.
+// Copied verbatim from SearchService.searchOpenSearch's `request` object
+// (search.service.ts) - same index, same fields, same boost, same filter
+// shape, same sort, same highlight config, same identities `should`
+// clause.
 function buildRequest(query: string, limit: number): Record<string, any> {
   return {
     index: INDEX,
-    from: 0,
-    size: limit,
-    query: {
-      bool: {
-        must: [
-          {
-            multi_match: {
-              query,
-              fields: ['content.title^5', 'searchableText', 'content.body'],
+    body: {
+      from: 0,
+      size: limit,
+      query: {
+        bool: {
+          must: [
+            {
+              multi_match: {
+                query,
+                fields: ['content.title^5', 'searchableText', 'content.body'],
+              },
             },
-          },
-        ],
-        filter: [{ term: { userId: TEST_USER_ID } }],
-        must_not: [],
+          ],
+          should: [
+            {
+              nested: {
+                path: 'content.identities',
+                query: {
+                  term: { 'content.identities.value': query.toLowerCase() },
+                },
+                boost: isEmailShaped(query)
+                  ? IDENTITY_BOOST_EMAIL_SHAPED
+                  : IDENTITY_BOOST_DEFAULT,
+              },
+            },
+          ],
+          filter: [{ term: { userId: TEST_USER_ID } }],
+          must_not: [],
+        },
       },
-    },
-    sort: [
-      { _score: { order: 'desc' } },
-      { externalTimestamp: { order: 'desc' } },
-    ],
-    highlight: {
-      number_of_fragments: 1,
-      fragment_size: 200,
-      no_match_size: 0,
-      fields: {
-        searchableText: {},
-        'content.body': {},
+      sort: [
+        { _score: { order: 'desc' } },
+        { externalTimestamp: { order: 'desc' } },
+      ],
+      highlight: {
+        number_of_fragments: 1,
+        fragment_size: 200,
+        no_match_size: 0,
+        fields: {
+          searchableText: {},
+          'content.body': {},
+        },
       },
     },
   };
@@ -148,10 +171,13 @@ async function main(): Promise<void> {
   const request = buildRequest(query, limit);
 
   try {
-    const response = await client.search(request);
+    // The OpenSearch client wraps every response in {body, statusCode,
+    // headers} - unlike the Elasticsearch 8.x client this replaced, which
+    // returned the body directly.
+    const { body: response } = await client.search(request);
     printResults(query, response);
   } catch (error: any) {
-    console.error('Elasticsearch error:');
+    console.error('OpenSearch error:');
     console.error(error?.meta?.body ?? error);
     process.exit(1);
   }

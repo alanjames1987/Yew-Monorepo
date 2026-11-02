@@ -12,19 +12,19 @@ import { existsSync, writeFileSync } from 'fs';
 import { join } from 'path';
 
 import {
-  esMigrationClient,
-  ES_MIGRATIONS_DIR,
-} from '../../config/es-migration.config';
+  opensearchMigrationClient,
+  OPENSEARCH_MIGRATIONS_DIR,
+} from '../../config/opensearch-migration.config';
 import {
-  runPendingEsMigrations,
-  revertLastEsMigration,
-  showEsMigrationStatus,
-} from './run-es-migrations';
+  runPendingOpenSearchMigrations,
+  revertLastOpenSearchMigration,
+  showOpenSearchMigrationStatus,
+} from './run-opensearch-migrations';
 
 function migrationTemplate(name: string): string {
-  return `import { Client } from '@elastic/elasticsearch';
+  return `import { Client } from '@opensearch-project/opensearch';
 
-import { EsMigrationInterface } from './es-migration.interface';
+import { OpenSearchMigrationInterface } from './opensearch-migration.interface';
 
 export default {
   name: '${name}',
@@ -36,7 +36,7 @@ export default {
   async down(client: Client): Promise<void> {
     // TODO
   },
-} satisfies EsMigrationInterface;
+} satisfies OpenSearchMigrationInterface;
 `;
 }
 
@@ -45,7 +45,9 @@ async function main(): Promise<void> {
 
   switch (command) {
     case 'run': {
-      const applied = await runPendingEsMigrations(esMigrationClient);
+      const applied = await runPendingOpenSearchMigrations(
+        opensearchMigrationClient,
+      );
       console.log(
         applied.length > 0
           ? `Applied ${applied.length} migration(s): ${applied.join(', ')}`
@@ -55,7 +57,9 @@ async function main(): Promise<void> {
     }
 
     case 'revert': {
-      const reverted = await revertLastEsMigration(esMigrationClient);
+      const reverted = await revertLastOpenSearchMigration(
+        opensearchMigrationClient,
+      );
       console.log(
         reverted ? `Reverted: ${reverted}` : 'No applied migrations to revert.',
       );
@@ -63,7 +67,9 @@ async function main(): Promise<void> {
     }
 
     case 'show': {
-      const status = await showEsMigrationStatus(esMigrationClient);
+      const status = await showOpenSearchMigrationStatus(
+        opensearchMigrationClient,
+      );
       status.forEach(({ name, applied }) =>
         console.log(`[${applied ? 'X' : ' '}] ${name}`),
       );
@@ -72,13 +78,13 @@ async function main(): Promise<void> {
 
     case 'create': {
       if (!arg) {
-        throw new Error('Usage: migration-es:create <name>');
+        throw new Error('Usage: migration-opensearch:create <name>');
       }
 
       const timestamp = Date.now();
       const kebabName = arg.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase();
       const migrationName = `${timestamp}-${kebabName}`;
-      const filePath = join(ES_MIGRATIONS_DIR, `${migrationName}.ts`);
+      const filePath = join(OPENSEARCH_MIGRATIONS_DIR, `${migrationName}.ts`);
 
       if (existsSync(filePath)) {
         throw new Error(`${filePath} already exists`);
@@ -91,7 +97,7 @@ async function main(): Promise<void> {
 
     default:
       throw new Error(
-        `Unknown command "${command}". Usage: migration-es:{run|revert|show|create <name>}`,
+        `Unknown command "${command}". Usage: migration-opensearch:{run|revert|show|create <name>}`,
       );
   }
 }

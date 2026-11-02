@@ -5,7 +5,7 @@
  *
  * Tests `EmbeddingIndexerService.indexOne`/`deleteOne` against a plain
  * (non-NestJS-TestingModule) instantiation with mocked collaborators,
- * matching the style already used in embedding-elasticsearch.service.spec.ts.
+ * matching the style already used in embedding-opensearch.service.spec.ts.
  * `buildEmbeddings` and `chunkText` are jest.mock'd at the module level so
  * no real provider/chunking logic runs.
  *
@@ -13,7 +13,7 @@
  * content row's existing chunks *before* writing new ones on every call,
  * not just on an explicit delete - otherwise re-chunking into fewer chunks
  * than before leaves the old higher-index chunks stale in the vector index
- * forever (see embedding-elasticsearch.service.ts's deleteChunksByContentId
+ * forever (see embedding-opensearch.service.ts's deleteChunksByContentId
  * doc comment).
  */
 
@@ -55,10 +55,10 @@ describe('EmbeddingIndexerService', () => {
       readManyAttached: jest.fn().mockResolvedValue([attachment]),
       ...overrides.userIntegrationEmbeddingConfigService,
     };
-    const embeddingElasticsearchService = {
+    const embeddingOpenSearchService = {
       deleteChunksByContentId: jest.fn().mockResolvedValue(undefined),
       indexChunks: jest.fn().mockResolvedValue(undefined),
-      ...overrides.embeddingElasticsearchService,
+      ...overrides.embeddingOpenSearchService,
     };
     const userIntegrationContentService = {
       readMany: jest.fn(),
@@ -68,7 +68,7 @@ describe('EmbeddingIndexerService', () => {
 
     const service = new EmbeddingIndexerService(
       userIntegrationEmbeddingConfigService as any,
-      embeddingElasticsearchService as any,
+      embeddingOpenSearchService as any,
       userIntegrationContentService as any,
       logger as any,
       contextService as any,
@@ -76,7 +76,7 @@ describe('EmbeddingIndexerService', () => {
 
     return {
       service,
-      embeddingElasticsearchService,
+      embeddingOpenSearchService,
       userIntegrationEmbeddingConfigService,
     };
   }
@@ -92,25 +92,25 @@ describe('EmbeddingIndexerService', () => {
   });
 
   it('deletes existing chunks for this content/config pair before writing new ones', async () => {
-    const { service, embeddingElasticsearchService } = makeService();
+    const { service, embeddingOpenSearchService } = makeService();
 
     await service.indexOne(content);
 
     const deleteCall =
-      embeddingElasticsearchService.deleteChunksByContentId.mock
+      embeddingOpenSearchService.deleteChunksByContentId.mock
         .invocationCallOrder[0];
     const indexCall =
-      embeddingElasticsearchService.indexChunks.mock.invocationCallOrder[0];
+      embeddingOpenSearchService.indexChunks.mock.invocationCallOrder[0];
 
     expect(
-      embeddingElasticsearchService.deleteChunksByContentId,
+      embeddingOpenSearchService.deleteChunksByContentId,
     ).toHaveBeenCalledWith('ec-1', 'content-1');
-    expect(embeddingElasticsearchService.indexChunks).toHaveBeenCalled();
+    expect(embeddingOpenSearchService.indexChunks).toHaveBeenCalled();
     expect(deleteCall).toBeLessThan(indexCall);
   });
 
   it('still deletes old chunks even when the new content has no body (so stale chunks are not left behind)', async () => {
-    const { service, embeddingElasticsearchService } = makeService();
+    const { service, embeddingOpenSearchService } = makeService();
     const emptyContent = {
       ...content,
       content: { body: '' },
@@ -120,9 +120,9 @@ describe('EmbeddingIndexerService', () => {
     await service.indexOne(emptyContent);
 
     expect(
-      embeddingElasticsearchService.deleteChunksByContentId,
+      embeddingOpenSearchService.deleteChunksByContentId,
     ).toHaveBeenCalledWith('ec-1', 'content-1');
-    expect(embeddingElasticsearchService.indexChunks).not.toHaveBeenCalled();
+    expect(embeddingOpenSearchService.indexChunks).not.toHaveBeenCalled();
   });
 
   it('one config failing to embed does not block the others', async () => {
@@ -133,21 +133,21 @@ describe('EmbeddingIndexerService', () => {
     };
     const {
       service,
-      embeddingElasticsearchService,
+      embeddingOpenSearchService,
       userIntegrationEmbeddingConfigService,
     } = makeService();
     userIntegrationEmbeddingConfigService.readManyAttached.mockResolvedValue([
       attachment,
       secondAttachment,
     ]);
-    embeddingElasticsearchService.deleteChunksByContentId
+    embeddingOpenSearchService.deleteChunksByContentId
       .mockRejectedValueOnce(new Error('es down'))
       .mockResolvedValueOnce(undefined);
 
     await service.indexOne(content);
 
     expect(
-      embeddingElasticsearchService.deleteChunksByContentId,
+      embeddingOpenSearchService.deleteChunksByContentId,
     ).toHaveBeenCalledTimes(2);
   });
 
@@ -159,7 +159,7 @@ describe('EmbeddingIndexerService', () => {
     };
     const {
       service,
-      embeddingElasticsearchService,
+      embeddingOpenSearchService,
       userIntegrationEmbeddingConfigService,
     } = makeService();
     userIntegrationEmbeddingConfigService.readManyAttached.mockResolvedValue([
@@ -170,10 +170,10 @@ describe('EmbeddingIndexerService', () => {
     await service.deleteOne(content);
 
     expect(
-      embeddingElasticsearchService.deleteChunksByContentId,
+      embeddingOpenSearchService.deleteChunksByContentId,
     ).toHaveBeenCalledWith('ec-1', 'content-1');
     expect(
-      embeddingElasticsearchService.deleteChunksByContentId,
+      embeddingOpenSearchService.deleteChunksByContentId,
     ).toHaveBeenCalledWith('ec-2', 'content-1');
   });
 });

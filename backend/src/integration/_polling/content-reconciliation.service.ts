@@ -5,7 +5,7 @@
  *
  * This file defines `ContentReconciliationService`, which owns the actual
  * create-vs-update-vs-delete decision for an integration's returned outputs,
- * and the cascade to Elasticsearch/embeddings that follows each one.
+ * and the cascade to OpenSearch/embeddings that follows each one.
  * `PollingService.saveOutput` does the batch-level bookkeeping (parent
  * lookup, filtering outputs without a stable id, wrapping failures as
  * `OutputSaveFailedError`) and then hands the whole batch to this class's
@@ -35,10 +35,10 @@
  *       - Otherwise -> handleUpsert() (#3).
  *
  * 2. handleDelete(latest): soft-deletes an existing row and cascades the
- *    delete to Elasticsearch and embedding chunks. Unconditional - a delete
+ *    delete to OpenSearch and embedding chunks. Unconditional - a delete
  *    signal is never diffed against previous content, unlike an upsert.
  *      - await contentService.softDeleteOne(latest.id)
- *      - await elasticsearchContentService.deleteOne(latest.id) - own
+ *      - await openSearchContentService.deleteOne(latest.id) - own
  *        try/catch, logged and swallowed on failure (the Postgres soft-
  *        delete already succeeded and must not be undone by a search-index
  *        problem - same principle as the indexing failure handling below).
@@ -52,7 +52,7 @@
  *        (#4).
  *      - latest exists -> contentService.updateOne({ id: latest.id,
  *        content, externalTimestamp, searchableText }) - same row id, so
- *        the Elasticsearch doc and embedding chunks below get overwritten
+ *        the OpenSearch doc and embedding chunks below get overwritten
  *        in place rather than leaving an orphaned previous version behind.
  *      - latest doesn't exist -> contentService.createOne({...}). A
  *        UserIntegrationContentDuplicateError here (lost a concurrent
@@ -61,7 +61,7 @@
  *        deliberately does NOT retry as an update on a lost race - the
  *        loser's data isn't applied until the next poll cycle, same as
  *        before this change existed.
- *      - elasticsearchContentService.indexOne(saved) / embeddingIndexerService
+ *      - openSearchContentService.indexOne(saved) / embeddingIndexerService
  *        .indexOne(saved) - own try/catch each, logged and swallowed on
  *        failure, same as before.
  *
@@ -99,7 +99,7 @@ import {
   UserIntegrationContentService,
   UserIntegrationContent,
 } from '../../v1/user-integration-content/user-integration-content.service';
-import { ElasticsearchContentService } from '../../v1/user-integration-content/elasticsearch-content.service';
+import { OpenSearchContentService } from '../../v1/user-integration-content/opensearch-content.service';
 import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 
@@ -112,7 +112,7 @@ export class ContentReconciliationService {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly contentService: UserIntegrationContentService,
-    private readonly elasticsearchContentService: ElasticsearchContentService,
+    private readonly openSearchContentService: OpenSearchContentService,
     private readonly embeddingIndexerService: EmbeddingIndexerService,
   ) {}
 
@@ -172,10 +172,10 @@ export class ContentReconciliationService {
     await this.contentService.softDeleteOne(latest.id);
 
     try {
-      await this.elasticsearchContentService.deleteOne(latest.id);
+      await this.openSearchContentService.deleteOne(latest.id);
     } catch (deleteError) {
       this.logger.warnWithContext(
-        `Failed to delete content ${latest.id} from Elasticsearch for user-integration ${latest.userIntegrationId} (Postgres soft-delete already succeeded): ${
+        `Failed to delete content ${latest.id} from OpenSearch for user-integration ${latest.userIntegrationId} (Postgres soft-delete already succeeded): ${
           deleteError instanceof Error
             ? deleteError.message
             : String(deleteError)
@@ -261,15 +261,15 @@ export class ContentReconciliationService {
       }
     }
 
-    // Mirror into Elasticsearch. A failure must not undo the Postgres
+    // Mirror into OpenSearch. A failure must not undo the Postgres
     // write that already succeeded, nor fail the rest of the batch - same
     // "one bad item doesn't block others" principle as the duplicate-key
     // handling above.
     try {
-      await this.elasticsearchContentService.indexOne(saved);
+      await this.openSearchContentService.indexOne(saved);
     } catch (indexError) {
       this.logger.warnWithContext(
-        pollingLogs.elasticsearchIndexingFailed.replace({
+        pollingLogs.opensearchIndexingFailed.replace({
           integrationId: userIntegration.id,
           contentId: saved.id,
           error:

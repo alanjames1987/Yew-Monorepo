@@ -7,7 +7,7 @@
     "vector": "node --experimental-strip-types --env-file=.env search-vector.ts"
   },
   "dependencies": {
-    "@elastic/elasticsearch": "^8.15.0",
+    "@opensearch-project/opensearch": "^2.13.0",
     "@langchain/ollama": "^1.3.0"
   }
 }

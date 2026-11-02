@@ -1,18 +1,20 @@
 import {
-  EmbeddingElasticsearchService,
+  EmbeddingOpenSearchService,
   embeddingIndexName,
-} from './embedding-elasticsearch.service';
+} from './embedding-opensearch.service';
 
-describe('EmbeddingElasticsearchService.deleteIndex', () => {
+describe('EmbeddingOpenSearchService.deleteIndex', () => {
   function makeService(deleteImpl: jest.Mock) {
     const client: any = { indices: { delete: deleteImpl } };
     const logger: any = { logWithContext: jest.fn() };
     const contextService: any = { getLoggingContext: () => ({}) };
-    return new EmbeddingElasticsearchService(client, logger, contextService);
+    return new EmbeddingOpenSearchService(client, logger, contextService);
   }
 
   it("drops the config's index, tolerating one that doesn't exist", async () => {
-    const deleteImpl = jest.fn().mockResolvedValue({ acknowledged: true });
+    const deleteImpl = jest
+      .fn()
+      .mockResolvedValue({ body: { acknowledged: true } });
 
     await makeService(deleteImpl).deleteIndex('abc');
 
@@ -31,16 +33,18 @@ describe('EmbeddingElasticsearchService.deleteIndex', () => {
   });
 });
 
-describe('EmbeddingElasticsearchService.deleteChunksByContentId', () => {
+describe('EmbeddingOpenSearchService.deleteChunksByContentId', () => {
   function makeService(deleteByQueryImpl: jest.Mock) {
     const client: any = { deleteByQuery: deleteByQueryImpl };
     const logger: any = { logWithContext: jest.fn() };
     const contextService: any = { getLoggingContext: () => ({}) };
-    return new EmbeddingElasticsearchService(client, logger, contextService);
+    return new EmbeddingOpenSearchService(client, logger, contextService);
   }
 
   it("deletes every chunk doc for the content id in that config's index, tolerating a missing index", async () => {
-    const deleteByQueryImpl = jest.fn().mockResolvedValue({ deleted: 3 });
+    const deleteByQueryImpl = jest
+      .fn()
+      .mockResolvedValue({ body: { deleted: 3 } });
 
     await makeService(deleteByQueryImpl).deleteChunksByContentId(
       'ec-1',
@@ -49,7 +53,7 @@ describe('EmbeddingElasticsearchService.deleteChunksByContentId', () => {
 
     expect(deleteByQueryImpl).toHaveBeenCalledWith({
       index: embeddingIndexName('ec-1'),
-      query: { term: { contentId: 'content-1' } },
+      body: { query: { term: { contentId: 'content-1' } } },
       refresh: false,
       ignore_unavailable: true,
     });

@@ -14,7 +14,7 @@ export const embeddingConfigLogs = createLogs('embeddingConfigLogs', {
   createOneValidationFailed:
     'Embedding config validation failed for provider: $PROVIDER with error: $ERROR',
   createOneIndexProvisioned:
-    'Elasticsearch index $INDEX provisioned with dimension $DIMENSION for embedding config $ID',
+    'OpenSearch index $INDEX provisioned with dimension $DIMENSION for embedding config $ID',
   createOneComplete:
     'Embedding config $ID created for userId: $USER_ID and provider: $PROVIDER with dimension: $DIMENSION',
   createOneUnexpectedError:
@@ -31,7 +31,7 @@ export const embeddingConfigLogs = createLogs('embeddingConfigLogs', {
   deleteOneAttachmentsRemoved:
     'Removed $COUNT integration attachments of embedding config $ID before deleting it',
   deleteOneComplete:
-    'Embedding config $ID and its Elasticsearch index deleted for userId: $USER_ID',
+    'Embedding config $ID and its OpenSearch index deleted for userId: $USER_ID',
   deleteOneIndexDeleteFailed:
-    'Embedding config $ID deleted but dropping its Elasticsearch index failed with error: $ERROR',
+    'Embedding config $ID deleted but dropping its OpenSearch index failed with error: $ERROR',
 });

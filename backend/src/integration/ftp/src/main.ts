@@ -108,6 +108,7 @@ export class FtpTaskOutput extends BaseTaskOutput {
       body: '',
       source: '',
       metadata: {},
+      identities: [],
     };
     this.timestamp = config.timestamp ?? null;
     this.searchableText = config.searchableText || '';
@@ -444,6 +445,7 @@ export class FtpIntegration extends BaseIntegration {
         encoding: raw.encoding,
         diff: raw.diff,
       },
+      identities: [], // no sender/recipient/participant concept for a file
     };
   }
 

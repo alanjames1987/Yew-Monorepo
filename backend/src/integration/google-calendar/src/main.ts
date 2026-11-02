@@ -7,6 +7,7 @@ import {
   BaseTaskOutput,
   BaseTaskResult,
   BaseContent,
+  Identity,
 } from '../../_base/main';
 import { googleCalendarLogs } from './google-calendar.log';
 
@@ -105,6 +106,7 @@ export class GoogleCalendarTaskOutput extends BaseTaskOutput {
       body: '',
       source: '',
       metadata: {},
+      identities: [],
     };
     this.timestamp = config.timestamp ?? null;
     this.searchableText = config.searchableText || '';
@@ -1116,10 +1118,32 @@ export class GoogleCalendarIntegration extends BaseIntegration {
       conferenceEntryPoints.find((e) => e.entryPointType === 'video') ||
       conferenceEntryPoints[0];
 
+    // Attendees who are also the organizer aren't double-counted as both
+    // roles - organizer wins, since that's the more specific role. Emails
+    // are lowercased for the same case-insensitive matching reason as
+    // Gmail's identities (see BaseContent.identities).
+    const identities: Identity[] = [
+      ...(event.organizer?.email
+        ? [
+            {
+              value: event.organizer.email.toLowerCase(),
+              role: 'organizer' as const,
+            },
+          ]
+        : []),
+      ...(event.attendees || [])
+        .filter((attendee) => attendee.email && !attendee.organizer)
+        .map((attendee) => ({
+          value: attendee.email!.toLowerCase(),
+          role: 'participant' as const,
+        })),
+    ];
+
     return {
       title: event.summary || '(No title)',
       body,
       source: event.htmlLink || '',
+      identities,
       metadata: {
         calendarId: CALENDAR_ID,
         eventId: event.id || null,

@@ -1,17 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Client } from '@elastic/elasticsearch';
-import type { MappingDenseVectorSimilarity } from '@elastic/elasticsearch/lib/api/types';
+import { Client } from '@opensearch-project/opensearch';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
-import { TextChunk } from './chunk';
-
-// One Elasticsearch index per embedding_config, not a shared index -
-// dense_vector fields require a fixed dimension per field in the
-// mapping, and different providers/models produce different-dimension
-// vectors. See plans/advanced-search-vector-embeddings.md "Elasticsearch
-// chunk documents" for the full reasoning.
+// One OpenSearch index per embedding_config, not a shared index -
+// knn_vector fields require a fixed dimension per field in the mapping,
+// and different providers/models produce different-dimension vectors.
+// See plans/advanced-search-vector-embeddings.md "Elasticsearch chunk
+// documents" (written before the OpenSearch move - the dimension
+// constraint is identical on both engines) for the full reasoning.
 export function embeddingIndexName(embeddingConfigId: string): string {
   return `embedding_chunks_${embeddingConfigId}`;
 }
@@ -48,10 +46,35 @@ export interface EmbeddingVectorSearchHit {
   score: number;
 }
 
+// embedding_config.config.similarity is a loose user-set string (see
+// EmbeddingConfigService.createOne), not a fixed enum - this is the
+// known-supported set this service actually maps to an OpenSearch
+// space_type. Anything else fails loudly in provisionIndex() rather than
+// silently picking a default that doesn't match what the caller asked for.
+export type VectorSimilarity = 'cosine' | 'dot_product' | 'l2_norm';
+
+// Maps the Elasticsearch-era similarity vocabulary (kept as-is in
+// embedding_config.config.similarity for continuity) to OpenSearch's
+// space_type naming for the `lucene` engine, which supports exactly
+// l2/cosinesimil/innerproduct - see
+// https://docs.opensearch.org/latest/mappings/supported-field-types/knn-methods-engines/.
+function toSpaceType(similarity: VectorSimilarity): string {
+  switch (similarity) {
+    case 'cosine':
+      return 'cosinesimil';
+    case 'dot_product':
+      return 'innerproduct';
+    case 'l2_norm':
+      return 'l2';
+    default:
+      throw new Error(`Unsupported vector similarity: "${similarity}"`);
+  }
+}
+
 @Injectable()
-export class EmbeddingElasticsearchService {
+export class EmbeddingOpenSearchService {
   constructor(
-    @Inject('ELASTICSEARCH_CLIENT') private readonly client: Client,
+    @Inject('OPENSEARCH_CLIENT') private readonly client: Client,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -61,25 +84,34 @@ export class EmbeddingElasticsearchService {
    * after the validation call returns `dimension` - see
    * EmbeddingConfigService.createOne. Similarity metric defaults to
    * cosine (near-universal for text embeddings).
+   *
+   * `engine: 'lucene'` deliberately, not the default `faiss` - every
+   * vector search here is always filtered by userId (see searchVector()
+   * below), and lucene's efficient k-NN filtering (filter evaluated
+   * during graph traversal, not as a post-filter) handles that
+   * consistently; faiss's filtering story is engine-version-dependent.
+   * `settings.index.knn: true` is required at the index level - unlike
+   * Elasticsearch's dense_vector, a knn_vector field alone doesn't
+   * enable k-NN search without this.
    */
   async provisionIndex(
     embeddingConfigId: string,
     dimension: number,
-    similarity: MappingDenseVectorSimilarity = 'cosine',
+    similarity: VectorSimilarity = 'cosine',
   ): Promise<void> {
     const index = embeddingIndexName(embeddingConfigId);
     const context = {
-      module: 'EmbeddingElasticsearchService',
+      module: 'EmbeddingOpenSearchService',
       method: 'provisionIndex',
       ...this.contextService.getLoggingContext(),
       embeddingConfigId,
       index,
     };
 
-    const exists = await this.client.indices.exists({ index });
+    const { body: exists } = await this.client.indices.exists({ index });
     if (exists) {
       this.logger.logWithContext(
-        `Elasticsearch index ${index} already exists, skipping provisioning`,
+        `OpenSearch index ${index} already exists, skipping provisioning`,
         context,
       );
       return;
@@ -87,29 +119,42 @@ export class EmbeddingElasticsearchService {
 
     await this.client.indices.create({
       index,
-      mappings: {
-        properties: {
-          contentId: { type: 'keyword' },
-          embeddingConfigId: { type: 'keyword' },
-          userId: { type: 'keyword' },
-          userIntegrationId: { type: 'keyword' },
-          chunkIndex: { type: 'integer' },
-          chunkStart: { type: 'integer' },
-          chunkEnd: { type: 'integer' },
-          chunkText: { type: 'text' },
-          tokenCount: { type: 'integer' },
-          vector: {
-            type: 'dense_vector',
-            dims: dimension,
-            index: true,
-            similarity,
+      body: {
+        settings: {
+          index: { knn: true },
+        },
+        mappings: {
+          properties: {
+            contentId: { type: 'keyword' },
+            embeddingConfigId: { type: 'keyword' },
+            userId: { type: 'keyword' },
+            userIntegrationId: { type: 'keyword' },
+            chunkIndex: { type: 'integer' },
+            chunkStart: { type: 'integer' },
+            chunkEnd: { type: 'integer' },
+            chunkText: { type: 'text' },
+            tokenCount: { type: 'integer' },
+            vector: {
+              type: 'knn_vector',
+              dimension,
+              space_type: toSpaceType(similarity),
+              engine: 'lucene',
+              method: {
+                name: 'hnsw',
+                // ef_search (query-time recall/candidate-pool tuning,
+                // the closest analog to Elasticsearch's num_candidates)
+                // left at OpenSearch's own default rather than set here
+                // - a real tuning-loop candidate, not asserted as final.
+                parameters: {},
+              },
+            },
           },
         },
       },
     });
 
     this.logger.logWithContext(
-      `Elasticsearch index ${index} provisioned with dimension ${dimension}`,
+      `OpenSearch index ${index} provisioned with dimension ${dimension}`,
       context,
     );
   }
@@ -124,8 +169,8 @@ export class EmbeddingElasticsearchService {
 
     await this.client.indices.delete({ index, ignore_unavailable: true });
 
-    this.logger.logWithContext(`Elasticsearch index ${index} deleted`, {
-      module: 'EmbeddingElasticsearchService',
+    this.logger.logWithContext(`OpenSearch index ${index} deleted`, {
+      module: 'EmbeddingOpenSearchService',
       method: 'deleteIndex',
       ...this.contextService.getLoggingContext(),
       embeddingConfigId,
@@ -137,7 +182,10 @@ export class EmbeddingElasticsearchService {
    * Writes one chunk document per chunk, in bulk. Deterministic ids mean
    * re-running this for the same (contentId, embeddingConfigId) pair
    * overwrites in place rather than duplicating - see
-   * embeddingChunkDocId().
+   * embeddingChunkDocId(). The OpenSearch client's bulk() takes a flat
+   * `body` array of alternating action/document objects - there's no
+   * `operations` convenience key the way the Elasticsearch 8.x client
+   * this replaced had.
    */
   async indexChunks(
     embeddingConfigId: string,
@@ -148,7 +196,7 @@ export class EmbeddingElasticsearchService {
     }
 
     const index = embeddingIndexName(embeddingConfigId);
-    const operations = documents.flatMap((doc) => [
+    const body = documents.flatMap((doc) => [
       {
         index: {
           _index: index,
@@ -162,7 +210,7 @@ export class EmbeddingElasticsearchService {
       doc,
     ]);
 
-    await this.client.bulk({ operations, refresh: false });
+    await this.client.bulk({ body, refresh: false });
   }
 
   /**
@@ -184,7 +232,7 @@ export class EmbeddingElasticsearchService {
 
     await this.client.deleteByQuery({
       index,
-      query: { term: { contentId } },
+      body: { query: { term: { contentId } } },
       refresh: false,
       ignore_unavailable: true,
     });
@@ -192,7 +240,7 @@ export class EmbeddingElasticsearchService {
     this.logger.logWithContext(
       `Deleted existing chunk documents for content ${contentId} in embedding config ${embeddingConfigId}`,
       {
-        module: 'EmbeddingElasticsearchService',
+        module: 'EmbeddingOpenSearchService',
         method: 'deleteChunksByContentId',
         ...this.contextService.getLoggingContext(),
         embeddingConfigId,
@@ -204,9 +252,17 @@ export class EmbeddingElasticsearchService {
   /**
    * kNN search scoped by userId/userIntegrationId, denormalized directly
    * onto each chunk document - mirrors the same security-filter pattern
-   * SearchService.searchElasticsearch() already uses for full-text
-   * search, so this never needs to join back to Postgres to enforce
-   * ownership.
+   * SearchService.searchOpenSearch() already uses for full-text search,
+   * so this never needs to join back to Postgres to enforce ownership.
+   *
+   * Query shape is OpenSearch-specific, not a port of Elasticsearch's
+   * top-level `knn` search clause: the field name being searched
+   * ("vector") nests *inside* `query.knn`, and `filter` lives inside
+   * that same per-field object (efficient filtering - evaluated during
+   * HNSW graph traversal, not a post-filter) rather than as a sibling of
+   * `knn`. There's no `num_candidates` equivalent at query time; recall
+   * is controlled by the index's `method.parameters` (ef_search) set at
+   * provisionIndex() time instead - see the comment there.
    */
   async searchVector(
     embeddingConfigId: string,
@@ -232,7 +288,7 @@ export class EmbeddingElasticsearchService {
     }
 
     const context = {
-      module: 'EmbeddingElasticsearchService',
+      module: 'EmbeddingOpenSearchService',
       method: 'searchVector',
       ...this.contextService.getLoggingContext(),
       embeddingConfigId,
@@ -244,20 +300,24 @@ export class EmbeddingElasticsearchService {
     // docs/docs/backend/embeddings-setup.md and search.service.ts.
     const request = {
       index,
-      knn: {
-        field: 'vector',
-        query_vector: queryVector,
-        k,
-        num_candidates: Math.max(k * 10, 50),
-        filter,
+      body: {
+        size: k,
+        query: {
+          knn: {
+            vector: {
+              vector: queryVector,
+              k,
+              filter: { bool: { filter } },
+            },
+          },
+        },
       },
-      size: k,
     };
 
     try {
-      const response = await this.client.search(request);
+      const { body: response } = await this.client.search(request);
 
-      const hits = response.hits.hits.map((hit) => {
+      const hits = response.hits.hits.map((hit: any) => {
         const source = hit._source as Record<string, any>;
         return {
           contentId: source.contentId,

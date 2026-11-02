@@ -11,7 +11,7 @@
  * row once per batch, filtering out outputs with no stable id, and wrapping
  * any failure as `OutputSaveFailedError` - then hands the whole filtered
  * batch to `ContentReconciliationService.reconcile()`, which owns the actual
- * create-vs-update-vs-delete decision per output and the Elasticsearch/
+ * create-vs-update-vs-delete decision per output and the OpenSearch/
  * embedding cascade that follows each one. See content-reconciliation.service.ts
  * for that part. `PollingService.updateLastSyncAt(...)` is also the only
  * place in this directory that marks an integration as caught up once a sync

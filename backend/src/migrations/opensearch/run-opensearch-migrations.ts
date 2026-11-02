@@ -1,12 +1,12 @@
 import { readdirSync } from 'fs';
 import { join } from 'path';
-import { Client } from '@elastic/elasticsearch';
+import { Client } from '@opensearch-project/opensearch';
 
-import { EsMigrationInterface } from './es-migration.interface';
+import { OpenSearchMigrationInterface } from './opensearch-migration.interface';
 import {
-  ES_MIGRATIONS_DIR,
-  ES_MIGRATIONS_INDEX,
-} from '../../config/es-migration.config';
+  OPENSEARCH_MIGRATIONS_DIR,
+  OPENSEARCH_MIGRATIONS_INDEX,
+} from '../../config/opensearch-migration.config';
 
 // Timestamp-prefixed filenames sort lexicographically = chronologically,
 // same ordering guarantee TypeORM relies on for its own migration files.
@@ -25,7 +25,7 @@ function isMigrationFile(file: string): boolean {
 
 interface LoadedMigration {
   name: string;
-  migration: EsMigrationInterface;
+  migration: OpenSearchMigrationInterface;
 }
 
 // Dynamic import by resolved path, not require() - matches the same
@@ -34,48 +34,63 @@ interface LoadedMigration {
 // resolution, await import() to actually load).
 async function loadMigrationModule(
   filePath: string,
-): Promise<EsMigrationInterface> {
+): Promise<OpenSearchMigrationInterface> {
   const module = await import(require.resolve(filePath));
   return module.default;
 }
 
 async function loadMigrationFiles(): Promise<LoadedMigration[]> {
-  const files = readdirSync(ES_MIGRATIONS_DIR).filter(isMigrationFile).sort();
+  const files = readdirSync(OPENSEARCH_MIGRATIONS_DIR)
+    .filter(isMigrationFile)
+    .sort();
 
   const loaded: LoadedMigration[] = [];
   for (const file of files) {
-    const migration = await loadMigrationModule(join(ES_MIGRATIONS_DIR, file));
+    const migration = await loadMigrationModule(
+      join(OPENSEARCH_MIGRATIONS_DIR, file),
+    );
     loaded.push({ name: migration.name, migration });
   }
   return loaded;
 }
 
+// The OpenSearch client wraps every response in {body, statusCode,
+// headers} - unlike the ES 8.x client this replaced, which returned the
+// body directly. indices.exists()/existsAlias() resolve to that envelope
+// with a boolean body, not a bare boolean - every call site here and in
+// the mapping migration itself needs `.body` to read the actual value.
 async function ensureLedgerIndex(client: Client): Promise<void> {
-  const exists = await client.indices.exists({ index: ES_MIGRATIONS_INDEX });
+  const { body: exists } = await client.indices.exists({
+    index: OPENSEARCH_MIGRATIONS_INDEX,
+  });
   if (exists) {
     return;
   }
 
   await client.indices.create({
-    index: ES_MIGRATIONS_INDEX,
-    mappings: {
-      properties: {
-        name: { type: 'keyword' },
-        appliedAt: { type: 'date' },
+    index: OPENSEARCH_MIGRATIONS_INDEX,
+    body: {
+      mappings: {
+        properties: {
+          name: { type: 'keyword' },
+          appliedAt: { type: 'date' },
+        },
       },
     },
   });
 }
 
 async function getAppliedNames(client: Client): Promise<Set<string>> {
-  const response = await client.search({
-    index: ES_MIGRATIONS_INDEX,
+  const { body: response } = await client.search({
+    index: OPENSEARCH_MIGRATIONS_INDEX,
     size: 1000,
-    query: { match_all: {} },
+    body: { query: { match_all: {} } },
   });
 
   return new Set(
-    response.hits.hits.map((hit) => (hit._source as { name: string }).name),
+    response.hits.hits.map(
+      (hit: any) => (hit._source as { name: string }).name,
+    ),
   );
 }
 
@@ -83,16 +98,16 @@ async function getAppliedNames(client: Client): Promise<Set<string>> {
  * Runs every migration's up() on every boot, in filename order - not
  * just the ones missing from the ledger. The ledger only gates whether a
  * *new* entry gets written (first-applied history, used by
- * revertLastEsMigration), not whether up() itself runs - every
+ * revertLastOpenSearchMigration), not whether up() itself runs - every
  * migration's up() is required to be idempotent (check real cluster
  * state before creating/mutating anything, same as TypeORM migrations
  * being safe to re-run via this same contract) specifically so this is
  * safe.
  *
- * This is deliberate, not an oversight: the 2026-10-30 incident
- * (plans/elasticsearch-relevance-tuning.md) happened because this
- * cluster is shared across environments (dev/prod both point at the
- * same Elasticsearch) but the ledger is one global index with no
+ * This is deliberate, not an oversight: the 2026-10-30 incident (see
+ * project memory on the ES migration-ledger incident) happened because
+ * this cluster is shared across environments (dev/prod both point at the
+ * same cluster) but the ledger is one global index with no
  * per-environment awareness - whichever environment's backend booted
  * first recorded the migration as applied, and every other environment
  * sharing that cluster silently skipped ever creating its own
@@ -102,7 +117,7 @@ async function getAppliedNames(client: Client): Promise<Set<string>> {
  * index/mapping/alias verified and created on its own first boot,
  * instead of inheriting a different environment's ledger entry.
  */
-export async function runPendingEsMigrations(
+export async function runPendingOpenSearchMigrations(
   client: Client,
 ): Promise<string[]> {
   await ensureLedgerIndex(client);
@@ -115,8 +130,8 @@ export async function runPendingEsMigrations(
     await migration.up(client);
     if (!applied.has(name)) {
       await client.index({
-        index: ES_MIGRATIONS_INDEX,
-        document: { name, appliedAt: new Date().toISOString() },
+        index: OPENSEARCH_MIGRATIONS_INDEX,
+        body: { name, appliedAt: new Date().toISOString() },
         refresh: true,
       });
       appliedNow.push(name);
@@ -131,18 +146,20 @@ export async function runPendingEsMigrations(
  * `migration:revert`'s one-step-at-a-time behavior. For a migration that
  * reindexed into a new index behind an alias, down() is expected to
  * re-point the alias back to the previous index (kept, not deleted) -
- * see EsMigrationInterface.
+ * see OpenSearchMigrationInterface.
  */
-export async function revertLastEsMigration(
+export async function revertLastOpenSearchMigration(
   client: Client,
 ): Promise<string | null> {
   await ensureLedgerIndex(client);
 
-  const response = await client.search({
-    index: ES_MIGRATIONS_INDEX,
+  const { body: response } = await client.search({
+    index: OPENSEARCH_MIGRATIONS_INDEX,
     size: 1,
-    sort: [{ appliedAt: 'desc' }],
-    query: { match_all: {} },
+    body: {
+      sort: [{ appliedAt: 'desc' }],
+      query: { match_all: {} },
+    },
   });
 
   const lastHit = response.hits.hits[0];
@@ -155,13 +172,13 @@ export async function revertLastEsMigration(
   const found = allMigrations.find((m) => m.name === name);
   if (!found) {
     throw new Error(
-      `Cannot revert migration "${name}": its file no longer exists in ${ES_MIGRATIONS_DIR}`,
+      `Cannot revert migration "${name}": its file no longer exists in ${OPENSEARCH_MIGRATIONS_DIR}`,
     );
   }
 
   await found.migration.down(client);
   await client.delete({
-    index: ES_MIGRATIONS_INDEX,
+    index: OPENSEARCH_MIGRATIONS_INDEX,
     id: lastHit._id as string,
     refresh: true,
   });
@@ -169,7 +186,7 @@ export async function revertLastEsMigration(
   return name;
 }
 
-export async function showEsMigrationStatus(
+export async function showOpenSearchMigrationStatus(
   client: Client,
 ): Promise<{ name: string; applied: boolean }[]> {
   await ensureLedgerIndex(client);

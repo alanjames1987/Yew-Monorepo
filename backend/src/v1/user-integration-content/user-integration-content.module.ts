@@ -16,7 +16,7 @@ import { UserIntegrationContentController } from './user-integration-content.con
 // services
 
 import { UserIntegrationContentService } from './user-integration-content.service';
-import { ElasticsearchContentService } from './elasticsearch-content.service';
+import { OpenSearchContentService } from './opensearch-content.service';
 
 @Module({
   imports: [
@@ -24,7 +24,7 @@ import { ElasticsearchContentService } from './elasticsearch-content.service';
     forwardRef(() => AuthorizationModule),
   ],
   controllers: [UserIntegrationContentController],
-  providers: [UserIntegrationContentService, ElasticsearchContentService],
-  exports: [UserIntegrationContentService, ElasticsearchContentService],
+  providers: [UserIntegrationContentService, OpenSearchContentService],
+  exports: [UserIntegrationContentService, OpenSearchContentService],
 })
 export class UserIntegrationContentModule {}

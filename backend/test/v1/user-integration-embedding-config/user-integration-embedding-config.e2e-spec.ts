@@ -12,13 +12,13 @@ import {
   startFakeLlmServer,
 } from '../../util/fake-llm-server';
 
-import { EmbeddingElasticsearchService } from '../../../src/v1/embedding-config/embedding-elasticsearch.service';
+import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
 import { UserIntegrationContentService } from '../../../src/v1/user-integration-content/user-integration-content.service';
 import { EmbeddingReindexProducer } from '../../../src/v1/user-integration-embedding-config/embedding-reindex.producer';
 
 // Creating an embedding config calls embedQuery("ok") and provisions an
 // index (fake OpenAI provider, see test/util/fake-llm-server.ts) - same
-// setup as embedding-config.e2e-spec.ts. No real Elasticsearch in this
+// setup as embedding-config.e2e-spec.ts. No real OpenSearch in this
 // environment, so index calls are stubbed and asserted on instead.
 //
 // Reindexing is now queued (EmbeddingReindexProducer/EmbeddingReindexProcessor
@@ -61,14 +61,16 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
     options = await App.init();
     app = options.app;
 
-    const esService = app.get(EmbeddingElasticsearchService);
-    jest.spyOn(esService, 'provisionIndex').mockResolvedValue(undefined);
-    jest.spyOn(esService, 'deleteIndex').mockResolvedValue(undefined);
+    const openSearchService = app.get(EmbeddingOpenSearchService);
     jest
-      .spyOn(esService, 'deleteChunksByContentId')
+      .spyOn(openSearchService, 'provisionIndex')
+      .mockResolvedValue(undefined);
+    jest.spyOn(openSearchService, 'deleteIndex').mockResolvedValue(undefined);
+    jest
+      .spyOn(openSearchService, 'deleteChunksByContentId')
       .mockResolvedValue(undefined);
     indexChunks = jest
-      .spyOn(esService, 'indexChunks')
+      .spyOn(openSearchService, 'indexChunks')
       .mockResolvedValue(undefined);
 
     const producer = app.get(EmbeddingReindexProducer);
