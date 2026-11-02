@@ -138,35 +138,54 @@ export default {
   name: '1793367900000-create-user-integration-content-mapping',
 
   async up(client: Client): Promise<void> {
-    // A real index already occupying the alias's literal name (rather
-    // than a real alias, or nothing) is the other half of the same
-    // incident - putAlias() below would otherwise fail on that name
-    // collision with an opaque OpenSearch error instead of a clear one.
-    //
     // The OpenSearch client wraps every response in {body, statusCode,
     // headers} - unlike the Elasticsearch 8.x client this replaced,
     // which returned the body directly. Every indices.exists()/
     // getMapping()/existsAlias() call below needs `.body` to read the
     // actual value, not the envelope.
-    const { body: aliasNameTakenByRealIndex } = await client.indices.exists({
-      index: ALIAS,
+    //
+    // existsAlias() must run (and be checked) before indices.exists()
+    // on the same name: indices.exists({index: ALIAS}) returns true for
+    // a *legitimate* alias too, not just a real index squatting that
+    // name - and getMapping({index: ALIAS}) on a real alias keys its
+    // response by the alias's underlying real index name, not by ALIAS
+    // itself, so reading existingMapping[ALIAS] after this migration's
+    // own first successful run always reads undefined and falsely
+    // reports every field as missing. Checking existsAlias() first and
+    // skipping the collision check entirely once it's true avoids that
+    // false positive on every boot after the first.
+    const { body: aliasExists } = await client.indices.existsAlias({
+      name: ALIAS,
     });
-    if (aliasNameTakenByRealIndex) {
-      const { body: existingMapping } = await client.indices.getMapping({
+
+    if (!aliasExists) {
+      // A real index already occupying the alias's literal name (rather
+      // than a real alias, or nothing) is the other half of the same
+      // incident - putAlias() below would otherwise fail on that name
+      // collision with an opaque OpenSearch error instead of a clear one.
+      const { body: aliasNameTakenByRealIndex } = await client.indices.exists({
         index: ALIAS,
       });
-      // Throws with the specific mismatch if the mapping is actually
-      // wrong (the real-world case, every time so far).
-      assertMappingMatches(existingMapping[ALIAS]?.mappings?.properties, ALIAS);
-      // Mapping happened to match anyway - still a name collision that
-      // would make putAlias() below fail with an opaque error, so still
-      // worth failing clearly here instead.
-      throw new Error(
-        `"${ALIAS}" is a real OpenSearch index, not an alias - ` +
-          `putAlias() would fail on this name collision. Needs a manual ` +
-          `create-new-index-and-reindex-and-swap-alias (see ` +
-          `opensearch-migration.interface.ts), not a boot-time auto-fix.`,
-      );
+      if (aliasNameTakenByRealIndex) {
+        const { body: existingMapping } = await client.indices.getMapping({
+          index: ALIAS,
+        });
+        // Throws with the specific mismatch if the mapping is actually
+        // wrong (the real-world case, every time so far).
+        assertMappingMatches(
+          existingMapping[ALIAS]?.mappings?.properties,
+          ALIAS,
+        );
+        // Mapping happened to match anyway - still a name collision that
+        // would make putAlias() below fail with an opaque error, so still
+        // worth failing clearly here instead.
+        throw new Error(
+          `"${ALIAS}" is a real OpenSearch index, not an alias - ` +
+            `putAlias() would fail on this name collision. Needs a manual ` +
+            `create-new-index-and-reindex-and-swap-alias (see ` +
+            `opensearch-migration.interface.ts), not a boot-time auto-fix.`,
+        );
+      }
     }
 
     const { body: indexExists } = await client.indices.exists({
@@ -184,9 +203,6 @@ export default {
       assertMappingMatches(existingMapping[INDEX]?.mappings?.properties, INDEX);
     }
 
-    const { body: aliasExists } = await client.indices.existsAlias({
-      name: ALIAS,
-    });
     if (!aliasExists) {
       await client.indices.putAlias({ index: INDEX, name: ALIAS });
     }
