@@ -291,15 +291,15 @@
       // Calculate skip for pagination
       const skip = (currentPage - 1) * RESULTS_PER_PAGE;
 
-      // Build API URL with query parameters - always hybrid (Elasticsearch
-      // text + vector), the Postgres/Elasticsearch engine choice is gone
-      // now that Elasticsearch has consistently won every comparison this
+      // Build API URL with query parameters - always hybrid (OpenSearch
+      // text + vector), the Postgres/OpenSearch engine choice is gone
+      // now that OpenSearch has consistently won every comparison this
       // session (see lab/alan/search-tuning/eval-history.jsonl).
       const apiUrl = new URL(`${config.BACKEND_URL}/v1/search`);
       apiUrl.searchParams.set('q', searchQuery);
       apiUrl.searchParams.set('skip', skip.toString());
       apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
-      apiUrl.searchParams.append('inEngines', 'elasticsearch');
+      apiUrl.searchParams.append('inEngines', 'opensearch');
 
       if (selectedEmbeddingConfigId) {
         apiUrl.searchParams.append(
