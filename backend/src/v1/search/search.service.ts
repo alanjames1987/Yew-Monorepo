@@ -34,33 +34,21 @@ const ALL_SEARCH_ENGINES: SearchEngine[] = [
   SearchEngine.OPENSEARCH,
 ];
 
-// Reciprocal rank fusion constant - standard default. Chosen as a
-// pragmatic starting point for combining ranked lists whose raw scores
-// aren't comparable (ts_rank, BM25, cosine similarity from different
-// embedding spaces), not asserted as the ultimate right answer - see
-// plans/advanced-search-vector-embeddings.md "Merge strategy must
-// change, not just extend".
-const RRF_K = 60;
-
-// Empirically set from the search-tuning loop (lab/alan/search-tuning) -
-// see eval-history.jsonl for full per-query results at each step:
+// Per-engine fusion weights for mergeRankedLists' normalized-score-sum
+// fusion (see that function for the mechanism). Values carried over
+// as a starting point from the old reciprocal-rank-fusion regime, where
+// they were empirically tuned via the search-tuning loop
+// (lab/alan/search-tuning, see eval-history.jsonl):
 //   weight=1 (unweighted hybrid): hit@1 64.7%, hit@3 88.2%
 //   weight=2:                     hit@1 76.5%, hit@3 94.1%
 //   weight=3:                     hit@1 82.4%, hit@3 94.1%  <- best
-//   weight=4:                     hit@1 76.5%, hit@3 94.1%  (regressed -
-//     the license/FAQ query, an exact-term match the text engine used to
-//     win outright, dropped from hit@1 to hit@2)
-// weight=3 brackets a genuine local maximum, not noise: it's the point
-// where vector dominates ties on semantic-mismatch queries (e.g. "backend
-// coding standards" vs. title "Backend Getting Started") while still
-// leaving room for the text engine's own exact-term wins. The 3 remaining
-// near-misses at weight=3 are structurally hard, not a tuning gap -
-// near-duplicate homepage/getting-started intro text, and close
-// competition between sibling pages in the same doc section. Revisit if
-// the eval set grows or a different embedding model/chunking changes
-// vector quality.
-const TEXT_ENGINE_RRF_WEIGHT = 1;
-const VECTOR_RRF_WEIGHT = 3;
+//   weight=4:                     hit@1 76.5%, hit@3 94.1%  (regressed)
+// Those numbers measured RRF's weight/(RRF_K+rank) formula, not this
+// fusion's weight*normalizedScore - the fusion mechanism changed, so
+// these are an untested starting point here, not an assumed-still-optimal
+// value. Re-run the eval loop against this fusion before trusting them.
+const TEXT_ENGINE_WEIGHT = 1;
+const VECTOR_WEIGHT = 3;
 
 // Identity-field boost tiers for searchOpenSearch()'s exact-match
 // `should` clause against content.identities (see BaseContent.identities -
@@ -69,8 +57,8 @@ const VECTOR_RRF_WEIGHT = 3;
 // default - an identity match is a real but narrower signal than the
 // document's own title matching. Not asserted as final - placeholder
 // starting points for the tuning loop to adjust once it's running, same
-// as TEXT_ENGINE_RRF_WEIGHT/VECTOR_RRF_WEIGHT above were before their
-// values were empirically set.
+// as TEXT_ENGINE_WEIGHT/VECTOR_WEIGHT above were before their values
+// were empirically set.
 const IDENTITY_BOOST_DEFAULT = 3;
 const IDENTITY_BOOST_EMAIL_SHAPED = 6;
 
@@ -176,7 +164,7 @@ export interface SearchReadManyInput {
 export interface SearchDebugInfo {
   engines: SearchEngine[];
   embeddingConfigIds: string[];
-  mergeStrategy: 'single-source' | 'reciprocal-rank-fusion';
+  mergeStrategy: 'single-source' | 'normalized-score-fusion';
   rankedListCount: number;
   queries: {
     postgres?: { sql: string; parameters: any[] };
@@ -194,6 +182,10 @@ export interface SearchReadManyOutput {
 interface EngineSearchResult {
   total: number;
   results: UserIntegrationContent[];
+  // This engine's own raw relevance score per result id (ts_rank, BM25
+  // `_score`) - needed by mergeRankedLists' score-normalized fusion, not
+  // just rank position. See mergeRankedLists for why.
+  scores: Record<string, number>;
   debugQuery?: Record<string, any>;
 }
 
@@ -281,16 +273,31 @@ export class SearchService {
    * Merge results from any number of ranked lists - text engines
    * (Postgres/OpenSearch, already full UserIntegrationContent[], in
    * relevance order) and vector searches (deduped-by-contentId id lists,
-   * also in relevance order) - via reciprocal rank fusion rather than
-   * comparing raw scores directly. Necessary, not optional, once vector
-   * search is in the mix: ts_rank, BM25, and cosine similarity from
-   * different embedding spaces aren't on a comparable scale, so sorting
-   * by anything score-like across sources would be meaningless. RRF
-   * combines purely by *position* within each list, which works
-   * uniformly whether there are 2 lists or 100 - see
-   * plans/advanced-search-vector-embeddings.md "Merge strategy must
-   * change, not just extend". Adopted as a pragmatic starting point, not
-   * asserted as the ultimate right answer.
+   * also in relevance order).
+   *
+   * Normalized-score-sum fusion, not reciprocal rank fusion (RRF, the
+   * previous approach here): RRF combines purely by *rank position*
+   * within each list (weight/(k+rank)), which discards how confident a
+   * match actually was. That's a real defect, not a theoretical one - it
+   * surfaced as old, low-relevance content occasionally outranking newer,
+   * clearly-more-relevant content after fusion, because a handful of
+   * near-tied, low-confidence vector hits (common for a broad query
+   * against a batch of similar templated/newsletter-style content) could
+   * occupy top rank positions and outvote one high-confidence text-engine
+   * match, even though the text match's actual score said it was far
+   * more relevant. Score magnitude is what should have decided that, and
+   * RRF never looks at it.
+   *
+   * Since ts_rank, BM25 `_score`, and cosine similarity aren't on a
+   * comparable absolute scale, each list's own scores are min-max
+   * normalized to [0, 1] *within that list* before weighting - this is
+   * the standard fix for combining differently-scaled rankers (zero-one
+   * normalization / CombMNZ-style fusion from classical IR), and unlike
+   * a recency tiebreak, it needs nothing from content itself (no date,
+   * no metadata) - every engine always produces a query-time relevance
+   * score for whatever it returns, regardless of content type, so this
+   * works identically whether or not a given piece of content has a
+   * meaningful externalTimestamp.
    *
    * `total` is the size of the deduped union of ids across all lists -
    * an improvement over the old "sum of each list's own total" (which
@@ -298,20 +305,34 @@ export class SearchService {
    * natural "total matches" concept, are one of the lists).
    */
   private mergeRankedLists(
-    rankedLists: { ids: string[]; weight: number }[],
+    rankedLists: {
+      ids: string[];
+      scores: Record<string, number>;
+      weight: number;
+    }[],
     contentById: Map<string, UserIntegrationContent>,
     values: SearchReadManyInput,
   ): EngineSearchResult {
-    const rrfScores = new Map<string, number>();
+    const fusedScores = new Map<string, number>();
 
-    for (const { ids, weight } of rankedLists) {
+    for (const { ids, scores, weight } of rankedLists) {
+      const rawScores = ids.map((id) => scores[id] ?? 0);
+      const max = Math.max(...rawScores);
+      const min = Math.min(...rawScores);
+      const range = max - min;
+
       ids.forEach((id, index) => {
-        const rank = index + 1;
-        rrfScores.set(id, (rrfScores.get(id) ?? 0) + weight / (RRF_K + rank));
+        // range === 0 means every item in this particular list scored
+        // identically (common for a single-hit list) - there's no
+        // spread to normalize, so treat all of them as fully
+        // contributing rather than dividing by zero or arbitrarily
+        // picking a tiebreak.
+        const normalized = range === 0 ? 1 : (rawScores[index] - min) / range;
+        fusedScores.set(id, (fusedScores.get(id) ?? 0) + weight * normalized);
       });
     }
 
-    const sortedIds = Array.from(rrfScores.entries())
+    const sortedIds = Array.from(fusedScores.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([id]) => id);
 
@@ -326,6 +347,7 @@ export class SearchService {
     return {
       total: sortedIds.length,
       results,
+      scores: Object.fromEntries(fusedScores),
     };
   }
 
@@ -397,12 +419,17 @@ export class SearchService {
         results = engineResults[0].results;
       } else {
         const contentById = new Map<string, UserIntegrationContent>();
-        const rankedLists: { ids: string[]; weight: number }[] = [];
+        const rankedLists: {
+          ids: string[];
+          scores: Record<string, number>;
+          weight: number;
+        }[] = [];
 
         for (const engineResult of engineResults) {
           rankedLists.push({
             ids: engineResult.results.map((result) => result.id),
-            weight: TEXT_ENGINE_RRF_WEIGHT,
+            scores: engineResult.scores,
+            weight: TEXT_ENGINE_WEIGHT,
           });
           for (const result of engineResult.results) {
             contentById.set(result.id, result);
@@ -413,7 +440,8 @@ export class SearchService {
         for (const vectorResult of vectorResults) {
           rankedLists.push({
             ids: vectorResult.contentIds,
-            weight: VECTOR_RRF_WEIGHT,
+            scores: vectorResult.scores,
+            weight: VECTOR_WEIGHT,
           });
           for (const contentId of vectorResult.contentIds) {
             if (!contentById.has(contentId)) {
@@ -473,7 +501,7 @@ export class SearchService {
           mergeStrategy:
             engineResults.length === 1 && vectorResults.length === 0
               ? 'single-source'
-              : 'reciprocal-rank-fusion',
+              : 'normalized-score-fusion',
           rankedListCount: engineResults.length + vectorResults.length,
           queries,
         };
@@ -590,6 +618,15 @@ export class SearchService {
         'snippet',
       );
 
+      // This engine's own raw relevance score per row, exported as
+      // `rank` - the same expression already used to ORDER BY above,
+      // just also selected so mergeRankedLists' fusion can read it (see
+      // that function for why rank position alone isn't enough).
+      queryBuilder.addSelect(
+        "ts_rank(to_tsvector('english', content.searchable_text), plainto_tsquery('english', :query))",
+        'rank',
+      );
+
       // Pagination
       if (values.skip !== undefined) {
         queryBuilder.skip(values.skip);
@@ -633,6 +670,11 @@ export class SearchService {
         }),
       );
 
+      const scores: Record<string, number> = {};
+      entities.forEach((entity, index) => {
+        scores[entity.id] = Number(raw[index]?.rank ?? 0);
+      });
+
       this.logger.logWithContext(
         searchLogs.postgresSearchComplete.replace({ count: total }),
         context,
@@ -641,6 +683,7 @@ export class SearchService {
       return {
         total,
         results,
+        scores,
         debugQuery,
       };
     } catch (error) {
@@ -801,6 +844,8 @@ export class SearchService {
           ? response.hits.total
           : (response.hits.total?.value ?? 0);
 
+      const scores: Record<string, number> = {};
+
       const results: UserIntegrationContent[] = response.hits.hits.map(
         (hit: any) => {
           const source = hit._source as Record<string, any>;
@@ -811,6 +856,8 @@ export class SearchService {
             highlight?.searchableText?.[0] ??
             highlight?.['content.body']?.[0] ??
             '';
+
+          scores[hit._id as string] = hit._score ?? 0;
 
           return {
             id: hit._id as string,
@@ -840,6 +887,7 @@ export class SearchService {
       return {
         total,
         results,
+        scores,
         debugQuery: values.debug ? request : undefined,
       };
     } catch (error) {
@@ -882,6 +930,7 @@ export class SearchService {
   ): Promise<{
     embeddingConfigId: string;
     contentIds: string[];
+    scores: Record<string, number>;
     debugQuery?: Record<string, any>;
   }> {
     const context = {
@@ -928,6 +977,7 @@ export class SearchService {
       const seenContentIds = new Set<string>();
       const templateCounts = new Map<string, number>();
       const contentIds: string[] = [];
+      const scores: Record<string, number> = {};
       for (const hit of hits) {
         if (seenContentIds.has(hit.contentId)) {
           continue;
@@ -940,6 +990,7 @@ export class SearchService {
         seenContentIds.add(hit.contentId);
         templateCounts.set(signature, templateCount + 1);
         contentIds.push(hit.contentId);
+        scores[hit.contentId] = hit.score;
         if (contentIds.length >= skip + limit) {
           break;
         }
@@ -948,6 +999,7 @@ export class SearchService {
       return {
         embeddingConfigId,
         contentIds,
+        scores,
         debugQuery: values.debug ? request : undefined,
       };
     } catch (error) {
