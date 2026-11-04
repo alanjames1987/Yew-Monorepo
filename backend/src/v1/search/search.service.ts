@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Brackets, In } from 'typeorm';
 import { Client } from '@opensearch-project/opensearch';
@@ -33,6 +33,58 @@ const ALL_SEARCH_ENGINES: SearchEngine[] = [
   SearchEngine.POSTGRES,
   SearchEngine.OPENSEARCH,
 ];
+
+// The search service is backed by both Postgres and OpenSearch, so sort keys
+// must be explicitly mapped for each engine rather than interpolated into a
+// query. Keep this to fields that exist in both representations.
+const SEARCH_SORT_FIELDS = {
+  userIntegrationId: {
+    postgres: 'content.userIntegrationId',
+    openSearch: 'userIntegrationId',
+    content: 'userIntegrationId',
+  },
+  integrationDomain: {
+    postgres: 'content.integrationDomain',
+    openSearch: 'integrationDomain',
+    content: 'integrationDomain',
+  },
+  integrationVersion: {
+    postgres: 'content.integrationVersion',
+    openSearch: 'integrationVersion',
+    content: 'integrationVersion',
+  },
+  contentSize: {
+    postgres: 'content.contentSize',
+    openSearch: 'contentSize',
+    content: 'contentSize',
+  },
+  externalId: {
+    postgres: 'content.externalId',
+    openSearch: 'externalId',
+    content: 'externalId',
+  },
+  externalTimestamp: {
+    postgres: 'content.externalTimestamp',
+    openSearch: 'externalTimestamp',
+    content: 'externalTimestamp',
+  },
+  createdAt: {
+    postgres: 'content.createdAt',
+    openSearch: 'createdAt',
+    content: 'createdAt',
+  },
+  updatedAt: {
+    postgres: 'content.updatedAt',
+    openSearch: 'updatedAt',
+    content: 'updatedAt',
+  },
+} as const;
+
+export const SEARCH_SORT_KEYS = Object.keys(SEARCH_SORT_FIELDS) as Array<
+  keyof typeof SEARCH_SORT_FIELDS
+>;
+
+type SearchSortKey = keyof typeof SEARCH_SORT_FIELDS;
 
 // Per-engine fusion weights for mergeRankedLists' normalized-score-sum
 // fusion (see that function for the mechanism). Values carried over
@@ -134,8 +186,14 @@ function stripRecencyIntent(query: string): string {
 
 export interface SearchReadManyInput {
   q: string;
+  inIds?: string[];
+  ninIds?: string[];
+  sortKey?: string;
+  sortValue?: string | number;
   createdAtFrom?: Date;
   createdAtTo?: Date;
+  updatedAtFrom?: Date;
+  updatedAtTo?: Date;
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
   inEngines?: SearchEngine[];
@@ -230,6 +288,63 @@ export class SearchService {
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
+  }
+
+  private getSort(values: SearchReadManyInput): {
+    key: SearchSortKey;
+    direction: 'ASC' | 'DESC';
+  } | null {
+    if (!values.sortKey && !values.sortValue) {
+      return null;
+    }
+
+    if (!values.sortKey || !values.sortValue) {
+      throw new BadRequestException(
+        'sortKey and sortValue must be provided together',
+      );
+    }
+
+    if (!SEARCH_SORT_KEYS.includes(values.sortKey as SearchSortKey)) {
+      throw new BadRequestException(`Unsupported sort key: ${values.sortKey}`);
+    }
+
+    return {
+      key: values.sortKey as SearchSortKey,
+      direction:
+        values.sortValue === 'asc' || values.sortValue === 1 ? 'ASC' : 'DESC',
+    };
+  }
+
+  private compareContentValues(
+    a: UserIntegrationContent,
+    b: UserIntegrationContent,
+    key: SearchSortKey,
+    direction: 'ASC' | 'DESC',
+  ): number {
+    const field = SEARCH_SORT_FIELDS[key].content;
+    const aValue = a[field] ?? null;
+    const bValue = b[field] ?? null;
+
+    if (aValue === bValue) {
+      return 0;
+    }
+
+    if (aValue === null) {
+      return 1;
+    }
+
+    if (bValue === null) {
+      return -1;
+    }
+
+    const comparison =
+      aValue instanceof Date && bValue instanceof Date
+        ? aValue.getTime() - bValue.getTime()
+        : aValue < bValue
+          ? -1
+          : 1;
+
+    return direction === 'ASC' ? comparison : -comparison;
   }
 
   /**
@@ -336,6 +451,25 @@ export class SearchService {
       .sort((a, b) => b[1] - a[1])
       .map(([id]) => id);
 
+    const sort = this.getSort(values);
+    if (sort) {
+      sortedIds.sort((a, b) => {
+        const aContent = contentById.get(a);
+        const bContent = contentById.get(b);
+
+        if (!aContent || !bContent) {
+          return 0;
+        }
+
+        return this.compareContentValues(
+          aContent,
+          bContent,
+          sort.key,
+          sort.direction,
+        );
+      });
+    }
+
     const skip = values.skip ?? 0;
     const limit = values.limit ?? 10;
 
@@ -438,11 +572,6 @@ export class SearchService {
 
         const missingIds = new Set<string>();
         for (const vectorResult of vectorResults) {
-          rankedLists.push({
-            ids: vectorResult.contentIds,
-            scores: vectorResult.scores,
-            weight: VECTOR_WEIGHT,
-          });
           for (const contentId of vectorResult.contentIds) {
             if (!contentById.has(contentId)) {
               missingIds.add(contentId);
@@ -460,6 +589,46 @@ export class SearchService {
           for (const entity of missingEntities) {
             contentById.set(entity.id, this.toContent(entity));
           }
+        }
+
+        // updatedAtFrom/updatedAtTo can't be applied inside
+        // searchVectorConfig's own OpenSearch query - the chunk index
+        // has no date field at all (see that function's comment).
+        // Applied here instead, now that every vector hit's content
+        // record is hydrated, before it ever reaches the merge - a
+        // vector hit outside the requested range must not survive
+        // fusion just because the filter couldn't run at its source.
+        const hasUpdatedAtFilter = Boolean(
+          values.updatedAtFrom || values.updatedAtTo,
+        );
+        for (const vectorResult of vectorResults) {
+          const ids = hasUpdatedAtFilter
+            ? vectorResult.contentIds.filter((contentId) => {
+                const content = contentById.get(contentId);
+                if (!content) {
+                  return false;
+                }
+                if (
+                  values.updatedAtFrom &&
+                  content.updatedAt < values.updatedAtFrom
+                ) {
+                  return false;
+                }
+                if (
+                  values.updatedAtTo &&
+                  content.updatedAt > values.updatedAtTo
+                ) {
+                  return false;
+                }
+                return true;
+              })
+            : vectorResult.contentIds;
+
+          rankedLists.push({
+            ids,
+            scores: vectorResult.scores,
+            weight: VECTOR_WEIGHT,
+          });
         }
 
         const merged = this.mergeRankedLists(rankedLists, contentById, values);
@@ -580,6 +749,30 @@ export class SearchService {
         });
       }
 
+      if (values.updatedAtFrom) {
+        queryBuilder.andWhere('content.updatedAt >= :updatedAtFrom', {
+          updatedAtFrom: values.updatedAtFrom,
+        });
+      }
+
+      if (values.updatedAtTo) {
+        queryBuilder.andWhere('content.updatedAt <= :updatedAtTo', {
+          updatedAtTo: values.updatedAtTo,
+        });
+      }
+
+      if (values.inIds?.length) {
+        queryBuilder.andWhere('content.id IN (:...inIds)', {
+          inIds: values.inIds,
+        });
+      }
+
+      if (values.ninIds?.length) {
+        queryBuilder.andWhere('content.id NOT IN (:...ninIds)', {
+          ninIds: values.ninIds,
+        });
+      }
+
       // Integration filtering
       if (values.inUserIntegrationIds?.length) {
         queryBuilder.andWhere(
@@ -602,12 +795,20 @@ export class SearchService {
       // Get total count
       const total = await queryBuilder.getCount();
 
-      // Order by relevance + date
-      queryBuilder.orderBy(
-        "ts_rank(to_tsvector('english', content.searchable_text), plainto_tsquery('english', :query))",
-        'DESC',
-      );
-      queryBuilder.addOrderBy('content.external_timestamp', 'DESC');
+      const sort = this.getSort(values);
+      if (sort) {
+        queryBuilder.orderBy(
+          SEARCH_SORT_FIELDS[sort.key].postgres,
+          sort.direction,
+        );
+      } else {
+        // Order by relevance + date
+        queryBuilder.orderBy(
+          "ts_rank(to_tsvector('english', content.searchable_text), plainto_tsquery('english', :query))",
+          'DESC',
+        );
+        queryBuilder.addOrderBy('content.external_timestamp', 'DESC');
+      }
 
       // Single best fragment around the match, exported as `snippet`
       // below - mirrors OpenSearch's `highlight` clause for the same
@@ -740,6 +941,21 @@ export class SearchService {
         filter.push({ range: { externalTimestamp: range } });
       }
 
+      if (values.updatedAtFrom || values.updatedAtTo) {
+        const range: Record<string, any> = {};
+        if (values.updatedAtFrom) {
+          range.gte = values.updatedAtFrom;
+        }
+        if (values.updatedAtTo) {
+          range.lte = values.updatedAtTo;
+        }
+        filter.push({ range: { updatedAt: range } });
+      }
+
+      if (values.inIds?.length) {
+        filter.push({ ids: { values: values.inIds } });
+      }
+
       if (values.inUserIntegrationIds?.length) {
         filter.push({
           terms: { userIntegrationId: values.inUserIntegrationIds },
@@ -751,6 +967,9 @@ export class SearchService {
         mustNot.push({
           terms: { userIntegrationId: values.ninUserIntegrationIds },
         });
+      }
+      if (values.ninIds?.length) {
+        mustNot.push({ ids: { values: values.ninIds } });
       }
 
       const skip = values.skip ?? 0;
@@ -814,10 +1033,21 @@ export class SearchService {
               must_not: mustNot,
             },
           },
-          sort: [
-            { _score: { order: 'desc' } },
-            { externalTimestamp: { order: 'desc' } },
-          ],
+          sort: (() => {
+            const sort = this.getSort(values);
+            return sort
+              ? [
+                  {
+                    [SEARCH_SORT_FIELDS[sort.key].openSearch]: {
+                      order: sort.direction.toLowerCase(),
+                    },
+                  },
+                ]
+              : [
+                  { _score: { order: 'desc' } },
+                  { externalTimestamp: { order: 'desc' } },
+                ];
+          })(),
           // Single best fragment around the match, from whichever field
           // actually matched - exported as `snippet` below. no_match_size: 0
           // means no fragment at all (not a fallback slice of the field)
@@ -963,6 +1193,11 @@ export class SearchService {
       // draw from once near-duplicate-template hits get capped below -
       // capping without over-fetching would just return fewer results,
       // not more diverse ones.
+      // updatedAtFrom/updatedAtTo aren't passed here - the chunk index
+      // (embedding-opensearch.service.ts's provisionIndex) has no date
+      // field at all, only contentId/userId/userIntegrationId/chunk
+      // fields/vector. That range filter gets applied once content is
+      // hydrated, back in search() - see the comment there.
       const { hits, request } =
         await this.embeddingOpenSearchService.searchVector(
           embeddingConfigId,
@@ -971,6 +1206,9 @@ export class SearchService {
           {
             k: (skip + limit) * 4,
             inUserIntegrationIds: values.inUserIntegrationIds,
+            ninUserIntegrationIds: values.ninUserIntegrationIds,
+            inIds: values.inIds,
+            ninIds: values.ninIds,
           },
         );
 

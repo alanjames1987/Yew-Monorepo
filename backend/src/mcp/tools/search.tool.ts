@@ -5,7 +5,10 @@ import { Payload } from '@nestjs/microservices';
 
 import { BaseRequest } from '../../common/dto/requests';
 
-import { SearchService } from '../../v1/search/search.service';
+import {
+  SEARCH_SORT_KEYS,
+  SearchService,
+} from '../../v1/search/search.service';
 import { SearchQueryService } from '../../v1/search/search-query.service';
 
 import { SearchReadManyQueryDTO } from '../../v1/search/dto/request.dto';
@@ -70,21 +73,94 @@ export class SearchTool {
         .max(100)
         .default(10)
         .describe('Maximum number of results to return (1-100).'),
+      sortKey: z
+        .enum(SEARCH_SORT_KEYS as [string, ...string[]])
+        .optional()
+        .describe('Field to sort results by. Requires sortValue.'),
+      sortValue: z
+        .enum(['asc', 'desc'])
+        .optional()
+        .describe('Sort direction. Requires sortKey.'),
+      inIds: z
+        .array(z.string().uuid())
+        .optional()
+        .describe(
+          'userIntegrationContentId values to restrict results to - ' +
+            'from a prior search result or userIntegrationContent.readOne call.',
+        ),
+      ninIds: z
+        .array(z.string().uuid())
+        .optional()
+        .describe('userIntegrationContentId values to exclude from results.'),
+      updatedAtFrom: z.coerce
+        .date()
+        .optional()
+        .describe(
+          'Only include content last updated in our index on or after this date.',
+        ),
+      updatedAtTo: z.coerce
+        .date()
+        .optional()
+        .describe(
+          'Only include content last updated in our index on or before this date.',
+        ),
     }),
     outputSchema: searchOutputSchema,
   })
   async search(
-    @Payload() { q, skip, limit }: { q: string; skip: number; limit: number },
+    @Payload()
+    {
+      q,
+      skip,
+      limit,
+      sortKey,
+      sortValue,
+      inIds,
+      ninIds,
+      updatedAtFrom,
+      updatedAtTo,
+    }: {
+      q: string;
+      skip: number;
+      limit: number;
+      sortKey?: string;
+      sortValue?: string;
+      inIds?: string[];
+      ninIds?: string[];
+      updatedAtFrom?: Date;
+      updatedAtTo?: Date;
+    },
     @McpRawRequest() req: BaseRequest,
   ) {
     const userId = req.user.id;
 
     await this.searchQueryService.createOne({
       userId,
-      query: { q, skip, limit, source: 'mcp' },
+      query: {
+        q,
+        skip,
+        limit,
+        sortKey,
+        sortValue,
+        inIds,
+        ninIds,
+        updatedAtFrom,
+        updatedAtTo,
+        source: 'mcp',
+      },
     });
 
-    const query = new SearchReadManyQueryDTO({ q, skip, limit });
+    const query = new SearchReadManyQueryDTO({
+      q,
+      skip,
+      limit,
+      sortKey,
+      sortValue,
+      inIds,
+      ninIds,
+      updatedAtFrom,
+      updatedAtTo,
+    });
 
     const { total, results } = await this.searchService.search(userId, query);
 

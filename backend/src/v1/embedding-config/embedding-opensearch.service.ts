@@ -272,6 +272,12 @@ export class EmbeddingOpenSearchService {
       k?: number;
       inUserIntegrationIds?: string[];
       ninUserIntegrationIds?: string[];
+      // contentId, not this index's own chunk-document _id - a document
+      // can have several chunks, and inIds/ninIds filter by the parent
+      // UserIntegrationContent id, same as search.service.ts's text
+      // engines do against content.id.
+      inIds?: string[];
+      ninIds?: string[];
     } = {},
   ): Promise<{
     hits: EmbeddingVectorSearchHit[];
@@ -285,6 +291,22 @@ export class EmbeddingOpenSearchService {
       filter.push({
         terms: { userIntegrationId: options.inUserIntegrationIds },
       });
+    }
+    if (options.inIds?.length) {
+      filter.push({ terms: { contentId: options.inIds } });
+    }
+
+    // Was declared but never actually applied - ninUserIntegrationIds
+    // silently did nothing against this index even though the same
+    // option works on both text engines (see search.service.ts).
+    const mustNot: Record<string, any>[] = [];
+    if (options.ninUserIntegrationIds?.length) {
+      mustNot.push({
+        terms: { userIntegrationId: options.ninUserIntegrationIds },
+      });
+    }
+    if (options.ninIds?.length) {
+      mustNot.push({ terms: { contentId: options.ninIds } });
     }
 
     const context = {
@@ -307,7 +329,7 @@ export class EmbeddingOpenSearchService {
             vector: {
               vector: queryVector,
               k,
-              filter: { bool: { filter } },
+              filter: { bool: { filter, must_not: mustNot } },
             },
           },
         },
