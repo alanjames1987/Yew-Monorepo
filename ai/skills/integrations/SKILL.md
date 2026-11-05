@@ -28,7 +28,7 @@ Manifest guardrails:
 
 - Build `controlFlow` as an array of supported field definitions from `LANGUAGE.md`.
 - Do not introduce unsupported wrapper types (for example, `type: "form"`) unless frontend support exists.
-- Set `authType` accurately: `"oauth"` for integrations requiring an external auth redirect, `"credentials"` (default) for integrations authenticated purely by user-supplied fields. `OFFLINE_MODE=true` excludes `"oauth"` integrations from loading entirely — see `docs/docs/integration/writing-integrations.md`.
+- Set `authType` accurately: `"oauth"` for integrations requiring an external auth redirect, `"credentials"` (default) for integrations authenticated purely by user-supplied fields. `OFFLINE_MODE=true` excludes `"oauth"` integrations from loading entirely - see `docs/docs/integration/writing-integrations.md`.
 
 ## Required output shape
 
@@ -66,7 +66,7 @@ Important mapping used by polling:
 - Polling maps `output.searchableText` -> `searchableText`.
 - Polling passes stored `sync_state` in as `credentials.__syncState` (and `config` as `credentials.__config`); a result's `syncState` is shallow-merged back only after its output is saved. See `docs/docs/integration/writing-integrations.md` "Handling Deletions and Updates" and `google-calendar/` for sync-token incremental sync.
 
-Polling precondition — non-obvious, confirmed by hitting it directly on
+Polling precondition - non-obvious, confirmed by hitting it directly on
 2026-07-08: `PollingScheduler` unconditionally skips any user-integration
 whose `credentials` object has zero keys (`taskCreationSkippedNoCreds`),
 **even if the integration's own code never reads any credential value**.
@@ -75,7 +75,7 @@ whose `credentials` object has zero keys (`taskCreationSkippedNoCreds`),
 found nothing to ask for, created the integration with `{}` credentials,
 and polling silently skipped it forever. Every integration's manifest
 needs a non-empty `credentials` block with at least one field, even if
-that field is a placeholder never read by `runTask()` — see
+that field is a placeholder never read by `runTask()` - see
 `hello-world/manifest.json` for the pattern (each `controlFlow` field
 mirrored in `credentials`, described as "not read by the integration").
 

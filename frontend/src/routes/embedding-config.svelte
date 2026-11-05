@@ -463,16 +463,16 @@
               >
                 <div>
                   <span class="text-foreground font-medium">Dimension:</span>
-                  {c.dimension ?? '—'}
+                  {c.dimension ?? '-'}
                 </div>
                 <div>
                   <span class="text-foreground font-medium">Chunk size:</span>
-                  {c.config?.chunkSize ?? '—'}
+                  {c.config?.chunkSize ?? '-'}
                 </div>
                 <div>
                   <span class="text-foreground font-medium">Chunk overlap:</span
                   >
-                  {c.config?.chunkOverlap ?? '—'}
+                  {c.config?.chunkOverlap ?? '-'}
                 </div>
                 <div>
                   <span class="text-foreground font-medium">Created:</span>

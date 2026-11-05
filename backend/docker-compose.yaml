@@ -1,11 +1,11 @@
 # Backend API container only. Requires Postgres/Redis to already be reachable
-# on the `yew` network (see infra/docker/docker-compose.yaml) — either bring
+# on the `yew` network (see infra/docker/docker-compose.yaml) - either bring
 # that file up first, or use the repo-root docker-compose.yaml which includes
 # both. See plans/root-deployment.yaml for the full layered compose design.
 #
 # The `yew` network is declared here (not `external: true`) because Compose's
 # `include:` directive does not reconcile an `external: true` network in one
-# included file against the same network owned (non-external) by another —
+# included file against the same network owned (non-external) by another -
 # it fails plan-time validation ("declared as external, but could not be
 # found") even though the owning file is included in the same run. Declaring
 # it identically (driver: bridge) in every file that uses it lets Compose

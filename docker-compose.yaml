@@ -6,7 +6,7 @@
 # stack, with no external network access required (see
 # backend/.env.docker-compose OFFLINE_MODE, which defaults to true here).
 #
-# This file adds no services of its own — it composes the layered compose
+# This file adds no services of its own - it composes the layered compose
 # files below via the `include:` directive (Compose v2.20+ / Docker Desktop
 # 4.22+ required). See plans/root-deployment.yaml for the full design and
 # plans/agentic.md Part 3 for why this exists.

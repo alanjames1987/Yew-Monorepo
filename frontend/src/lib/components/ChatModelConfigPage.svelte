@@ -356,7 +356,7 @@
                 {#if showMaxSteps}
                   <div>
                     <span class="text-foreground font-medium">Max steps:</span>
-                    {c.maxSteps ?? '—'}
+                    {c.maxSteps ?? '-'}
                   </div>
                 {/if}
                 <div>
