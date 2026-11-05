@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOkResponse } from '@nestjs/swagger';
 import { HealthService } from './health.service';
 import { AuthorizationGuard } from '../auth/authorization.guard';
+import { FullStatusResponseDTO, HealthResponseDTO } from './dto/response.dto';
 
 @ApiTags('Health')
 @Controller('health')
@@ -17,40 +18,9 @@ export class HealthController {
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({
     description: 'Full application status',
-    schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', example: 'healthy' },
-        live: { type: 'boolean', example: true },
-        ready: { type: 'boolean', example: true },
-        timestamp: { type: 'string', example: '2025-10-28T10:00:00.000Z' },
-        uptime: { type: 'number', example: 123.68 },
-        version: { type: 'string', example: '2026.10.22.0' },
-        databases: {
-          type: 'object',
-          properties: {
-            count: { type: 'number', example: 2 },
-            databases: {
-              type: 'array',
-              items: { type: 'object' },
-            },
-          },
-        },
-        integrations: {
-          type: 'object',
-          properties: {
-            registeredCount: { type: 'number', example: 7 },
-            integrations: {
-              type: 'array',
-              items: { type: 'object' },
-            },
-          },
-        },
-        secrets: { type: 'object' },
-      },
-    },
+    type: FullStatusResponseDTO,
   })
-  async getStatus() {
+  async getStatus(): Promise<FullStatusResponseDTO> {
     return this.healthService.getFullStatus();
   }
 
@@ -61,8 +31,9 @@ export class HealthController {
   @Get()
   @ApiOkResponse({
     description: 'Detailed health information',
+    type: HealthResponseDTO,
   })
-  async getHealth() {
+  async getHealth(): Promise<HealthResponseDTO> {
     const checks = await this.healthService.performHealthChecks();
     const allHealthy = checks.every((check) => check.healthy);
 
