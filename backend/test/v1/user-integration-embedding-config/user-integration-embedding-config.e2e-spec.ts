@@ -200,13 +200,14 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
       content: {
         title: 'Test content',
         summary: 'Test content',
-        body: 'Some real body text to embed.',
+        body: 'Some real body text to embed, padded out well past the minimum embeddable length so the real chunk-and-index path actually executes in this test.',
         source: '',
         metadata: {},
       },
       externalId: 'content-1',
       externalTimestamp: null,
-      searchableText: 'Some real body text to embed.',
+      searchableText:
+        'Some real body text to embed, padded out well past the minimum embeddable length so the real chunk-and-index path actually executes in this test.',
     });
 
     await request(app.getHttpServer())

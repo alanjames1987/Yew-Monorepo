@@ -169,7 +169,15 @@ describe('Gmail update/delete reconciliation (e2e)', () => {
           { name: 'Subject', value: overrides.subject ?? 'Test subject' },
           { name: 'From', value: 'sender@example.com' },
         ],
-        body: { data: encodeBody(overrides.body ?? 'Hello world') },
+        // Default body is long enough to clear MIN_EMBEDDABLE_BODY_LENGTH
+        // (120 chars, see embedding-indexer.service.ts) so tests
+        // asserting indexChunks was called actually exercise that path.
+        body: {
+          data: encodeBody(
+            overrides.body ??
+              'Hello world, this is a test email body padded out well past the minimum embeddable length so the real chunk-and-index path actually executes.',
+          ),
+        },
       },
     };
   }

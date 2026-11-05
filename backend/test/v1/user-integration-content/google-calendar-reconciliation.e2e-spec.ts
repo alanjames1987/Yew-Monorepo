@@ -170,6 +170,12 @@ describe('Google Calendar update/delete reconciliation (e2e)', () => {
       htmlLink: 'https://www.google.com/calendar/event?eid=evt1',
       updated: new Date().toISOString(),
       summary: 'Dentist appointment',
+      // Default description is long enough (with the formatted date line)
+      // to clear MIN_EMBEDDABLE_BODY_LENGTH (120 chars, see
+      // embedding-indexer.service.ts) so tests asserting indexChunks was
+      // called actually exercise that path.
+      description:
+        'Reminder: please bring your insurance card and arrive fifteen minutes early to fill out the new patient paperwork before the appointment begins.',
       start: { dateTime: start.toISOString(), timeZone: 'UTC' },
       end: { dateTime: end.toISOString(), timeZone: 'UTC' },
       ...overrides,
