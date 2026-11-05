@@ -158,13 +158,30 @@ export class UserSessionService {
         throw new InvalidCredentialsError();
       }
 
-      const session = this.sessionRepository.create({
-        sessionId: values.sessionId,
-        userId: user.id,
-        ipAddress: values.ipAddress,
-        userAgent: values.userAgent,
-        expiresAt: values.expiresAt,
+      // sessionId is unique (same browser session reusing req.session.id,
+      // e.g. an already-logged-in user hitting login again) - load the
+      // existing row and update it rather than inserting a duplicate.
+      // Saving a loaded entity (vs. a freshly create()'d one) makes this a
+      // real UPDATE, so TypeORM's @CreateDateColumn leaves createdAt alone
+      // while @UpdateDateColumn still refreshes updatedAt.
+      let session = await this.sessionRepository.findOne({
+        where: { sessionId: values.sessionId },
       });
+
+      if (session) {
+        session.userId = user.id;
+        session.ipAddress = values.ipAddress;
+        session.userAgent = values.userAgent;
+        session.expiresAt = values.expiresAt;
+      } else {
+        session = this.sessionRepository.create({
+          sessionId: values.sessionId,
+          userId: user.id,
+          ipAddress: values.ipAddress,
+          userAgent: values.userAgent,
+          expiresAt: values.expiresAt,
+        });
+      }
 
       const saved = await this.sessionRepository.save(session);
 
