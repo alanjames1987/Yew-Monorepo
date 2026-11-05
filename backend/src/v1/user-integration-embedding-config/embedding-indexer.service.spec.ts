@@ -30,12 +30,19 @@ import { buildEmbeddings } from '../embedding-config/providers/build-embeddings'
 import { chunkText } from '../embedding-config/chunk';
 
 describe('EmbeddingIndexerService', () => {
+  // Must clear MIN_EMBEDDABLE_BODY_LENGTH (120 chars, see
+  // embedding-indexer.service.ts) so embedContentForConfig actually
+  // reaches indexChunks - the empty-body test below covers the
+  // below-floor path separately.
+  const BODY =
+    'This is a short body now, but padded out well past the minimum embeddable length so the real chunk-and-index path actually executes in this test.';
+
   const content = {
     id: 'content-1',
     userId: 'u-1',
     userIntegrationId: 'ui-1',
-    content: { body: 'short body now' },
-    searchableText: 'short body now',
+    content: { body: BODY },
+    searchableText: BODY,
   } as any;
 
   const attachment = {
