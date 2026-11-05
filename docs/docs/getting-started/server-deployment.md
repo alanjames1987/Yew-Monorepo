@@ -1,6 +1,6 @@
 # Server Deployment
 
-> **Just want to run it on your laptop?** See the [Local Deployment Setup](local-deployment.md) guide instead. This page covers running Yew Search on a real server, either your own hardware or AWS.
+> **Just want to run it on your laptop?** See the [Local Deployment Setup](/dev/getting-started/local-deployment) guide instead. This page covers running Yew Search on a real server, either your own hardware or AWS.
 
 Yew Search is currently deployed two ways: a self-hosted **homelab** deployment (one Docker Compose file, everything included), and a managed **AWS** deployment (Terraform + ECS Fargate, used for the hosted `yewsearch.com` environment). Both are real, currently-used deployment paths, not just plans.
 
@@ -10,7 +10,7 @@ Yew Search is currently deployed two ways: a self-hosted **homelab** deployment 
 
 ## Homelab Deployment
 
-The portable, self-contained way to run the full stack - Postgres, Redis, Elasticsearch, backend, and frontend - on your own hardware.
+The portable, self-contained way to run the full stack - Postgres, Redis, OpenSearch, backend, and frontend - on your own hardware.
 
 ```bash
 cp infra/homelab/.env.example infra/homelab/.env
@@ -19,20 +19,20 @@ cp infra/homelab/.env.example infra/homelab/.env
 docker compose -f infra/homelab/docker-compose.yaml up -d
 ```
 
-This is deliberately not the same thing as the [Local Deployment](local-deployment.md) guide's "Fully Offline" one-command flow (which has no Elasticsearch at all, and is meant for local development, not for actually running a homelab instance), and it is not a copy of any one person's real, personal homelab configuration either. It's meant to be the file someone with no prior Yew-specific infrastructure can bring up as-is.
+This is deliberately not the same thing as the [Local Deployment](/dev/getting-started/local-deployment) guide's "Fully Offline" one-command flow (which has no OpenSearch at all, and is meant for local development, not for actually running a homelab instance), and it is not a copy of any one person's real, personal homelab configuration either. It's meant to be the file someone with no prior Yew-specific infrastructure can bring up as-is.
 
 See the file itself (`infra/homelab/docker-compose.yaml`) for the full set of comments on what each piece does and why - it's the source of truth, not this page.
 
 ### Vector search is optional
 
-Running an embedding model is real resource cost, and this stack works with plain Elasticsearch text search alone on modest hardware (Raspberry Pi class). Vector search (Ollama) is declared behind a Compose profile and does not start by default:
+Running an embedding model is real resource cost, and this stack works with plain OpenSearch text search alone on modest hardware (Raspberry Pi class). Vector search (Ollama) is declared behind a Compose profile and does not start by default:
 
 ```bash
 docker compose -f infra/homelab/docker-compose.yaml --profile vector-search up -d
 docker compose -f infra/homelab/docker-compose.yaml exec ollama ollama pull qwen3-embedding:0.6b
 ```
 
-Then create an embedding config pointing at `http://ollama:11434` and attach it to a user-integration to enable hybrid search. See the [Roadmap](../roadmap/README.md) for how the current default embedding model was chosen and why vector search is optional at all.
+Then create an embedding config pointing at `http://ollama:11434` and attach it to a user-integration to enable hybrid search. See the [Roadmap](/dev/roadmap/) for how the current default embedding model was chosen and why vector search is optional at all.
 
 ### Putting it behind a reverse proxy
 
@@ -46,15 +46,15 @@ The hosted `yewsearch.com` environment runs on AWS: ECS Fargate for the backend/
 
 Full setup, teardown, cost estimates, and troubleshooting live in `infra/aws/managed/README.md` (that Terraform module's own README) - this page won't duplicate it, since Terraform module details drift independently of this doc.
 
-### Elasticsearch and Ollama run outside AWS
+### OpenSearch and Ollama run outside AWS
 
-This is the one piece of the AWS deployment that's easy to miss: **Elasticsearch and Ollama are not part of the AWS infrastructure at all.** The ECS-hosted backend reaches both over the internet, on the homelab, the same way any other client on the internet would - `ELASTICSEARCH_HOST`/`ELASTICSEARCH_PORT` and each embedding config's `baseUrl` point at homelab hostnames (e.g. `elasticsearch.home.example.com:443`, `ollama.home.example.com`) via AWS Secrets Manager, not at anything running in AWS.
+This is the one piece of the AWS deployment that's easy to miss: **OpenSearch and Ollama are not part of the AWS infrastructure at all.** The ECS-hosted backend reaches both over the internet, on the homelab, the same way any other client on the internet would - `OPENSEARCH_HOST`/`OPENSEARCH_PORT` and each embedding config's `baseUrl` point at homelab hostnames (e.g. `opensearch.yewsearch.com:443`, `ollama.home.example.com`) via AWS Secrets Manager, not at anything running in AWS.
 
 This is a real architectural dependency, not a temporary gap: search and embeddings for the AWS-hosted deployment stop working if the homelab (or its internet connection) goes down, independent of whether ECS/RDS/ElastiCache are all healthy. Worth knowing before spending time debugging an AWS-side search failure that's actually a homelab connectivity issue.
 
 ### Deploying a new version
 
-Backend, frontend, website, and docs each build and deploy through their own manual GitLab CI jobs, triggered with a CalVer `VERSION_TAG` (see [Why CalVer](../what-we-picked/why-calver.md)). Database migrations run as their own separate, explicit CI job (`manual-run-production-migration`), not automatically on deploy - see `infra/aws/managed/README.md` for the exact job names and required inputs.
+Backend, frontend, website, and docs each build and deploy through their own manual GitLab CI jobs, triggered with a CalVer `VERSION_TAG` (see [Why CalVer](/dev/what-we-picked/why-calver)). Database migrations run as their own separate, explicit CI job (`manual-run-production-migration`), not automatically on deploy - see `infra/aws/managed/README.md` for the exact job names and required inputs.
 
 ---
 
@@ -86,4 +86,4 @@ Use for debugging a specific build or rolling back to a known-good commit. Find 
 3. Document which version is running in production
 4. Keep a rollback plan with the previous stable version number
 
-For more information about why Yew Search uses CalVer, see [Why CalVer](../what-we-picked/why-calver.md).
+For more information about why Yew Search uses CalVer, see [Why CalVer](/dev/what-we-picked/why-calver).

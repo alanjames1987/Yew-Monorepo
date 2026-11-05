@@ -1,5 +1,9 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
+// Operator/homelab-user-facing docs - "how do I run and use Yew Search".
+// Developer/contributor docs (backend/frontend internals, integration
+// authoring, observability, style, testing, ADRs) live in their own
+// instance - see sidebars-developers.ts.
 const sidebars: SidebarsConfig = {
   tutorialSidebar: [
     {
@@ -7,144 +11,28 @@ const sidebars: SidebarsConfig = {
       label: 'Getting Started',
       items: [
         'getting-started/getting-started',
-        'getting-started/local-deployment',
-        'getting-started/local-deployment-checklist',
         'getting-started/server-deployment',
-        'getting-started/create-users',
-        'getting-started/architecture',
       ],
     },
 
-    // backend
     {
       type: 'category',
-      label: 'Backend',
+      label: 'Configuration',
       items: [
-        'backend/getting-started',
-        'backend/authorization',
-        'backend/permissions',
-        'backend/module',
-        'backend/controller',
-        'backend/dto',
-        'backend/service',
-        'backend/search-architecture',
+        'backend/embeddings-setup',
         'backend/rag-and-agent-config-setup',
-        'backend/data-storage/entity',
-        {
-          type: 'category',
-          label: 'CLI',
-          items: [
-            'backend/cli/writing-commands',
-            'backend/cli/list-of-commands',
-          ],
-        },
+        'backend/cli/list-of-commands',
       ],
     },
 
-    // frontend
-
+    // Business/about content - candidate for moving to the main website
+    // instead of the docs site (not yet decided).
     {
       type: 'category',
-      label: 'Frontend',
+      label: 'About',
       items: [
-        'frontend/getting-started',
-        'frontend/component-library',
-        'frontend/page-structure',
-        'frontend/event-handling',
-        'frontend/api-integration',
+        'license/faq',
       ],
-    },
-
-    // integration
-
-    {
-      type: 'category',
-      label: 'Integration',
-      items: [
-        'integration/writing-integrations',
-        'integration/oauth',
-        'integration/idempotency',
-        // 'integration/plan/plan-short',
-        // 'integration/plan/plan',
-      ],
-    },
-
-    // migration
-
-    {
-      type: 'category',
-      label: 'Migration',
-      items: [
-        'migration/README',
-      ],
-    },
-
-    // CI/CD Deployment
-
-    {
-      type: 'category',
-      label: 'CI/CD',
-      items: [
-        'ci_cd/README',
-      ],
-    },
-
-    // observability
-
-    {
-      type: 'category',
-      label: 'Observability',
-      items: [
-        'observability/error',
-        'observability/log',
-        'observability/metric',
-        'observability/trace',
-        'observability/plan/plan',
-      ],
-    },
-
-    // style
-
-    {
-      type: 'doc',
-      id: 'style/README',
-      label: 'Style',
-    },
-
-    // roadmap
-
-    {
-      type: 'doc',
-      id: 'roadmap/README',
-      label: 'Roadmap',
-    },
-
-    {
-      type: 'category',
-      label: 'Why We Picked What We Picked',
-      items: [
-        'what-we-picked/why-postgres',
-        'what-we-picked/why-cookies',
-        'what-we-picked/why-hash-routing',
-        'what-we-picked/why-calver',
-        'what-we-picked/why-generalized-permissions',
-      ],
-    },
-
-    // companies
-
-    {
-      type: 'doc',
-      id: 'other-companies/company-inspiration',
-      label: 'Companies that Inspire Us',
-    },
-
-    // license
-
-    {
-      type: 'doc',
-      id: 'license/faq',
-      label: 'License FAQ',
     },
   ],
 };
