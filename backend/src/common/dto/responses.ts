@@ -173,6 +173,14 @@ export class ResponseInterceptor implements NestInterceptor {
     // next.handle().pipe() makes the interceptor run before the response is sent
     return next.handle().pipe(
       map((data) => {
+        // A handler that returns a raw string (e.g. /metrics' Prometheus
+        // exposition text) must pass through unchanged - spreading a
+        // string explodes it into a char-indexed object ({"0":"#",...}),
+        // silently corrupting it for any caller expecting plain text.
+        if (typeof data === 'string') {
+          return data;
+        }
+
         const duration = new Date().getTime() - start.getTime();
 
         return {
