@@ -15,6 +15,7 @@ import * as argon2 from 'argon2';
 import { CustomMetricsService } from '../metrics/metrics.service';
 import { CustomLoggerService } from '../logger/logger.service';
 import { IntegrationLoaderService } from '../integration-loader/integration-loader.service';
+import { FullStatusResponseDTO } from './dto/response.dto';
 import {
   POSTGRES_URL,
   POSTGRES_PASSWORD,
@@ -304,7 +305,7 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
    * secrets, all in one on-demand call. Not run on the 30s interval above -
    * only computed when something requests /health/status.
    */
-  async getFullStatus() {
+  async getFullStatus(): Promise<FullStatusResponseDTO> {
     const [postgresCheck, opensearchCheck] = await Promise.all([
       this.checkDatabase(),
       this.checkOpenSearch(),
@@ -315,7 +316,7 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
         name: 'postgres',
         healthy: postgresCheck.healthy,
         latency: postgresCheck.latency,
-        database: this.dataSource.options.database,
+        database: String(this.dataSource.options.database),
         isInitialized: this.dataSource.isInitialized,
         connectionHash: await this.hashSecret(POSTGRES_URL),
         passwordHash: await this.hashSecret(POSTGRES_PASSWORD),
