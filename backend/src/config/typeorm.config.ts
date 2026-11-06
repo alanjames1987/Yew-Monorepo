@@ -22,6 +22,7 @@ import { OauthClientEntity } from '../v1/oauth-client/entities/oauth-client.enti
 import { OauthConsentEntity } from '../v1/oauth-consent/entities/oauth-consent.entity';
 import { OauthAccessTokenEntity } from '../v1/oauth-access-token/entities/oauth-access-token.entity';
 import { OauthRefreshTokenEntity } from '../v1/oauth-refresh-token/entities/oauth-refresh-token.entity';
+import { TutorialStatusEntity } from '../v1/tutorial-status/entities/tutorial-status.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file
@@ -72,6 +73,7 @@ export default new DataSource({
     OauthConsentEntity,
     OauthAccessTokenEntity,
     OauthRefreshTokenEntity,
+    TutorialStatusEntity,
   ],
 
   // Migration files location
