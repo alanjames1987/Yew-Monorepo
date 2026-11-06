@@ -3,65 +3,191 @@ import Layout from "@layouts/Layout.astro";
 import Container from "@components/container.astro";
 import Sectionhead from "@components/sectionhead.astro";
 ---
-<!--
-  DRAFT - this page is a template to be rewritten by hand, not finished
-  copy. Each section below is a first pass pulled from existing docs
-  (the license FAQ, about.astro's "Why We Built This") so there's
-  something real to edit rather than a blank page, not a final statement
-  of values. Replace freely.
--->
 
 <Layout
   title="Principles"
-  description="What Yew Search values, and why."
+  description="The principles Yew Search is built on: privacy and self-hosting first, open software with a narrow and accountable exception, repairable hardware, fair-code with no bait and switch, staying small on purpose, and how we treat people."
 >
   <Container>
     <Sectionhead>
-      <Fragment slot="title">What we believe</Fragment>
-      <Fragment slot="desc">A draft. To be rewritten.</Fragment>
+      <Fragment slot="title">Yew Search Principles</Fragment>
+      <Fragment slot="desc">November 2026 &middot; Alan James</Fragment>
     </Sectionhead>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
-        Privacy by default
-      </h2>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Your personal data should be private by default, not private if you
-        configure it correctly. Every cloud service that touches your
-        emails, documents, and messages is another potential leak and
-        another company with an incentive to monetize what you didn't ask
-        it to collect.
+        We own our tools and our data, and we build software that lets our
+        users do the same. These principles apply to everyone who works on
+        Yew Search: staff, contractors, and community contributors.
       </p>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
-        You own it, you control it
+        1. Privacy and self-hosting come first
       </h2>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        If it's your data, it should run on your infrastructure, under your
-        decisions about what connects to it and what doesn't - not ours.
+        Privacy and self-hosting are the first test for every decision, in
+        the product and in the company. Yew Search promises users that
+        their data never leaves their control, so we hold ourselves to the
+        same standard.
+      </p>
+      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li>We run our own services wherever it is practical, using Docker and Docker Compose on hardware we control or rent, such as Hetzner.</li>
+        <li>We avoid tools that track users, sell data, or need a cloud account to work.</li>
+        <li>We collect as little data as possible, about our users and about ourselves.</li>
+        <li>When a choice is close, we pick the option that keeps data in our hands.</li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        2. Open software, with a narrow exception
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        We only use software that is open source or source-available, and
+        that respects our right to repair: we can read it, fix it, fork it,
+        or move away from it. Our own stack follows this rule, from
+        Forgejo, Postgres, and Valkey to the Grafana stack.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        A proprietary tool is a last resort, used only when no open
+        alternative is good enough for real work. Every exception must meet
+        three conditions:
+      </p>
+      <ol class="list-decimal list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li><strong>The reason is written down.</strong> We record which open alternatives we tried and why they fell short.</li>
+        <li><strong>We can leave.</strong> The tool must let us export all of our data in a usable format.</li>
+        <li><strong>It is reviewed every year.</strong> We check whether an open alternative has caught up, and switch when one has.</li>
+      </ol>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Exceptions are a reluctant trade-off, never a loophole. We keep them
+        in a register like this:
+      </p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b-2 border-slate-300 dark:border-slate-700">
+              <th class="py-2 pr-4 font-semibold">Tool</th>
+              <th class="py-2 pr-4 font-semibold">Why it is an exception</th>
+              <th class="py-2 pr-4 font-semibold">Exit route</th>
+              <th class="py-2 font-semibold">Next review</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="border-b border-slate-200 dark:border-slate-800">
+              <td class="py-2 pr-4 text-slate-600 dark:text-slate-400">Trello</td>
+              <td class="py-2 pr-4 text-slate-600 dark:text-slate-400">Self-hosted kanban boards were not sophisticated enough for our work. Plane to be evaluated before confirming.</td>
+              <td class="py-2 pr-4 text-slate-600 dark:text-slate-400">JSON export</td>
+              <td class="py-2 text-slate-600 dark:text-slate-400">Yearly</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Areas likely to need exceptions include payments, accounting, and
+        payroll, where legal and banking requirements leave few open
+        options.
       </p>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
-        Transparency over trust-us
+        3. Hardware we can open, fix, and keep
       </h2>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        The source is public so you can verify what the software actually
-        does instead of taking our word for it.
+        We truly own the machines we work on: we can open them, repair
+        them, upgrade them, and run whatever software we choose.
       </p>
+      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li><strong>Laptops:</strong> repairable machines such as the Framework, where batteries, memory, storage, and ports can be swapped by hand.</li>
+        <li><strong>Operating systems:</strong> Linux by default.</li>
+        <li><strong>Servers:</strong> commodity hardware, rented servers such as Hetzner, and Raspberry Pis, which Yew Search itself runs on.</li>
+        <li><strong>Networking:</strong> open firmware such as OPNsense or OpenWrt rather than locked-down consumer routers, and coreboot where it is supported.</li>
+        <li><strong>Office devices:</strong> nothing that needs a cloud account to work or constantly phones home.</li>
+      </ul>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        The same exception applies here. Some work, such as building iOS
+        apps, needs a Mac, and some hardware has no open option. In those
+        cases we choose devices with good repairability, buy refurbished
+        where we can, and keep them running for as long as possible.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        4. Fair-code, with no bait and switch
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search is fair-code from day one, and we tell everyone up front
+        exactly how it will make money. Nobody who contributes to Yew
+        Search or builds on it should ever feel misled.
+      </p>
+      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li><strong>Free for people, paid for businesses.</strong> Personal and homelab use is free. Businesses buy a commercial licence.</li>
+        <li><strong>A public roadmap from the start.</strong> It shows which features will be part of the commercial tier, so people can decide with their eyes open.</li>
+        <li><strong>What is free stays free.</strong> We add new features to the commercial tier. We never move existing free features behind it.</li>
+        <li><strong>No surprise licence changes.</strong> We will not tighten the licence on code already released. HashiCorp's 2023 Terraform change is the example we refuse to repeat.</li>
+        <li><strong>A clear contributor agreement.</strong> Contributors sign a short, plain-English agreement that explains their code may also be used in the commercial version, and why.</li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        5. Small on purpose
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        We stay a small, tightly integrated team building one focused
+        product. We would rather do excellent work at a sustainable pace
+        than grow quickly and sloppily to chase a billion-dollar valuation.
+        If great success comes, that is welcome, but it is not the goal.
+      </p>
+      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li>We fund the company through grants, commercial licence revenue, and investors who share these values, and we stay profitable so we keep control.</li>
+        <li>We avoid funding that would push us towards growth for its own sake.</li>
+        <li>We hire carefully, for people who believe in this ethos.</li>
+        <li>Our self-hosted, open way of working is only practical because we are small, and that is part of the appeal.</li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        6. How we treat people
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        In a small team built on shared values, how we treat people matters
+        as much as the tools we choose. We admire businesses that stay
+        small and profitable, but we borrow their business model, not
+        their culture.
+      </p>
+      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li>We are respectful and generous with teammates, users, and contributors.</li>
+        <li>We work in the open: decisions, roadmaps, and the reasons behind them are shared.</li>
+        <li>We credit and thank the people who help, inside and outside the company.</li>
+        <li>We answer the community directly and honestly, including when the answer is no.</li>
+      </ul>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
       <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
-        Sustainable, not extractive
+        7. Using these principles day to day
       </h2>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Fair-Code exists so the people building this can keep building it,
-        without a large company taking the work, rebranding it, and selling
-        it back to the community that built it for free.
+        These principles are meant to be used, not framed. When you are
+        unsure about a decision, ask these questions in order:
+      </p>
+      <ol class="list-decimal list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li>Does it keep our data, and our users' data, under our control?</li>
+        <li>Is there an open source or source-available option that is good enough?</li>
+        <li>If not, have we written down why, confirmed we can export our data, and set a review date?</li>
+        <li>Does it keep our promises to the community?</li>
+        <li>Does it help us stay small, focused, and sustainable?</li>
+      </ol>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400 mt-4">
+        Anyone may question a decision using this document, and any
+        exception to a principle must have its reason written down. These
+        principles may be refined over time, but changes are made in the
+        open and never break promises already made to our community.
       </p>
     </div>
   </Container>
