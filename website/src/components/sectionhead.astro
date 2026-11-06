@@ -1,12 +1,17 @@
 ---
+import AcornMark from "@components/ui/acorn-mark.astro";
+
 const { align = "center" } = Astro.props;
 ---
 
 <div class:list={["mt-16", align === "center" && "text-center"]}>
+  <div class:list={["text-forest-700 dark:text-forest-300", align === "center" && "flex justify-center"]}>
+    <AcornMark class="w-8 h-8 mb-3 opacity-80" />
+  </div>
   <h1 class="text-4xl lg:text-5xl font-bold lg:tracking-tight">
     <slot name="title">Title</slot>
   </h1>
-  <p class="text-lg mt-4 text-slate-600">
+  <p class="text-lg mt-4 text-bark-600 dark:text-bark-200">
     <slot name="desc">Some description goes here</slot>
   </p>
 </div>

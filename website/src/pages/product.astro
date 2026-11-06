@@ -8,66 +8,95 @@ import { config } from "../config";
 
 <Layout
   title="Product"
-  description="How Yew Search works: hybrid search, summarization, and MCP access - the pieces that make it a knowledge engine instead of a search box."
+  description="How Yew Search works, root to branch: integrations pull your data in, hybrid search is the trunk everything passes through, and summarization/MCP are what blooms when you search."
 >
   <Container>
     <Sectionhead>
       <Fragment slot="title">A knowledge engine, not just a search box</Fragment>
       <Fragment slot="desc">
-        Search is the foundation. Summarization and MCP access are what turn
-        a unified index into something you can actually use.
+        Roots, trunk, branches - the same shape as the tree it's named for.
       </Fragment>
     </Sectionhead>
 
-    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
-        Hybrid search
-      </h2>
-      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Every query can combine full-text relevance (OpenSearch BM25, tuned
-        against a real evaluation set rather than left on defaults) with
-        optional vector similarity search. The two are merged by score, not
-        just rank position, so a strong exact-term match and a strong
-        semantic match both get weighed on how confident they actually are.
-      </p>
-      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Vector search is <strong>optional</strong>, not a requirement. Running
-        an embedding model is real resource cost, so the text-only path works
-        on its own - including on hardware as modest as a Raspberry Pi. Turn
-        on vector search when you want it, using a local model (Ollama) or a
-        hosted provider you configure yourself.
-      </p>
+    <div class="mx-auto max-w-4xl mt-16 flex">
+      <!-- The connecting line running root to branch -->
+      <div class="flex flex-col items-center mr-6 sm:mr-10 shrink-0">
+        <div class="w-3 h-3 rounded-full bg-bark-500 mt-2"></div>
+        <div class="w-px flex-1 bg-bark-300 dark:bg-bark-700 my-1"></div>
+        <div class="w-3 h-3 rounded-full bg-forest-600"></div>
+        <div class="w-px flex-1 bg-forest-300 dark:bg-forest-800 my-1"></div>
+        <div class="w-3 h-3 rounded-full bg-gold-500 mb-2"></div>
+      </div>
+
+      <div class="flex-1 flex flex-col gap-20">
+        <!-- Roots -->
+        <div class="flex flex-col gap-4">
+          <p class="text-xs font-semibold uppercase tracking-widest text-bark-500">Roots</p>
+          <h2 class="font-bold text-3xl text-bark-800 dark:text-bark-100">
+            Where your knowledge comes from
+          </h2>
+          <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+            Gmail, your own websites, FTP and SFTP servers today - reaching
+            into the places your data already lives and pulling it back,
+            the same way roots draw nutrients from soil the tree never
+            touches directly. See
+            <a href="/integrations" class="text-forest-700 hover:underline">what's connected today versus what's planned</a>.
+          </p>
+        </div>
+
+        <!-- Trunk -->
+        <div class="flex flex-col gap-4">
+          <p class="text-xs font-semibold uppercase tracking-widest text-forest-600">Trunk</p>
+          <h2 class="font-bold text-3xl text-forest-700">
+            Hybrid search
+          </h2>
+          <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+            The single structural channel everything passes through. Every
+            query can combine full-text relevance (OpenSearch BM25, tuned
+            against a real evaluation set rather than left on defaults) with
+            optional vector similarity search, merged by score - not just
+            rank position - so a strong exact-term match and a strong
+            semantic match both get weighed on how confident they actually
+            are.
+          </p>
+          <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+            Vector search is <strong>optional</strong>, not a requirement.
+            Running an embedding model is real resource cost, so the
+            text-only path works on its own - including on hardware as
+            modest as a Raspberry Pi. Turn on vector search when you want
+            it, using a local model (Ollama) or a hosted provider you
+            configure yourself.
+          </p>
+        </div>
+
+        <!-- Branches -->
+        <div class="flex flex-col gap-4">
+          <p class="text-xs font-semibold uppercase tracking-widest text-gold-600">Branches</p>
+          <h2 class="font-bold text-3xl text-gold-700">
+            What blooms when you search
+          </h2>
+          <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+            <strong>Summarization</strong> - point a search at a configured
+            model and get a written summary of the top results instead of a
+            list to read through yourself. You choose the model and the
+            provider; nothing is summarized unless you've configured it to
+            be.
+          </p>
+          <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+            <strong>MCP access</strong> - an MCP server so AI tools can
+            search and read your indexed content directly, instead of you
+            copy-pasting context into a chat window. It's early and still
+            evolving - see the
+            <a href="/mcp" class="text-forest-700 hover:underline">dedicated MCP page</a>
+            for exactly what works today versus what's still coming.
+          </p>
+        </div>
+      </div>
     </div>
 
-    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
-        Search result summarization
-      </h2>
-      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Point a search at a configured model and get a written summary of
-        the top results instead of a list to read through yourself - useful
-        when you want the answer, not another page of links. You choose the
-        model and the provider; nothing is summarized unless you've
-        configured it to be.
-      </p>
-    </div>
-
-    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
-        MCP access
-      </h2>
-      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
-        Yew includes an MCP server so AI tools can search and read your
-        indexed content directly, instead of you copy-pasting context into a
-        chat window. It's early and still evolving - see the
-        <a href="/mcp" class="text-[hsl(142.1,76.2%,36.3%)] hover:underline">dedicated MCP page</a>
-        for exactly what works today versus what's still coming.
-      </p>
-    </div>
-
-    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
-      <h2 class="font-bold text-3xl text-slate-500">
-        Coming later: a conversational assistant
+    <div class="flex flex-col gap-4 mx-auto max-w-4xl mt-20 mb-24 pl-9 sm:pl-16">
+      <h2 class="font-bold text-2xl text-slate-500">
+        New growth: a conversational assistant
       </h2>
       <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
         A planned assistant that can search, read, and reason over multiple

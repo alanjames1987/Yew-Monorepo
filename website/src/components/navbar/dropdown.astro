@@ -6,7 +6,7 @@ const { title, lastItem, children } = Astro.props;
 <li class="relative">
   <DropdownContainer class="group">
     <button
-      class="flex items-center gap-1 w-full lg:w-auto lg:px-3 py-2 text-green-600 hover:text-green-900">
+      class="flex items-center gap-1 w-full lg:w-auto lg:px-3 py-2 text-forest-700 dark:text-forest-300 hover:text-forest-800 dark:hover:text-forest-100">
       <span>{title}</span>
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -30,12 +30,12 @@ const { title, lastItem, children } = Astro.props;
             : "lg:left-0 origin-top-left",
         ]}>
         <div
-          class="px-3 lg:py-2 lg:bg-white lg:rounded-md lg:shadow lg:border flex flex-col">
+          class="px-3 lg:py-2 lg:bg-parchment lg:dark:bg-night-surface lg:rounded-md lg:shadow lg:border lg:border-bark-200 lg:dark:border-night-surface2 flex flex-col">
           {
             children.map((item) => (
               <a
                 href={item.path}
-                class="py-1 text-green-600 hover:text-green-900">
+                class="py-1 text-forest-700 dark:text-forest-300 hover:text-forest-800 dark:hover:text-forest-100">
                 {item.title}
               </a>
             ))
