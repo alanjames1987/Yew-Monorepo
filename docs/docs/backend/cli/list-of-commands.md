@@ -89,6 +89,32 @@ docker exec -it yew-backend pnpm run cli:prod user-integration:create
 
 ---
 
+## OpenSearch Commands
+
+### `opensearch:ping`
+
+Check connectivity to the OpenSearch cluster.
+
+**Description:** Pings the configured OpenSearch cluster and reports its name, health status, and node count. Useful for verifying `OPENSEARCH_HOST`/`OPENSEARCH_PORT` configuration without starting the full application.
+
+**Usage:**
+```bash
+docker exec -it yew-backend pnpm run cli:prod opensearch:ping
+```
+
+**Options:** None
+
+**Example Output:**
+```
+✓ OpenSearch is reachable
+  Ping: true
+  Cluster: yew-opensearch
+  Status: green
+  Nodes: 1
+```
+
+---
+
 ## General Commands
 
 ### View all available commands
@@ -186,4 +212,4 @@ nothing, bypass `nest-commander` and call
 
 ## Development
 
-For information on creating new CLI commands, see [Writing CLI Commands](writing-commands.md).
+For information on creating new CLI commands, see [Writing CLI Commands](/dev/backend/cli/writing-commands).

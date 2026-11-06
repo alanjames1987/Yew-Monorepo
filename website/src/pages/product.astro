@@ -1,0 +1,85 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+import Link from "@components/ui/link.astro";
+import { config } from "../config";
+---
+
+<Layout
+  title="Product"
+  description="How Yew Search works: hybrid search, summarization, and MCP access - the pieces that make it a knowledge engine instead of a search box."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">A knowledge engine, not just a search box</Fragment>
+      <Fragment slot="desc">
+        Search is the foundation. Summarization and MCP access are what turn
+        a unified index into something you can actually use.
+      </Fragment>
+    </Sectionhead>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Hybrid search
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Every query can combine full-text relevance (OpenSearch BM25, tuned
+        against a real evaluation set rather than left on defaults) with
+        optional vector similarity search. The two are merged by score, not
+        just rank position, so a strong exact-term match and a strong
+        semantic match both get weighed on how confident they actually are.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Vector search is <strong>optional</strong>, not a requirement. Running
+        an embedding model is real resource cost, so the text-only path works
+        on its own - including on hardware as modest as a Raspberry Pi. Turn
+        on vector search when you want it, using a local model (Ollama) or a
+        hosted provider you configure yourself.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Search result summarization
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Point a search at a configured model and get a written summary of
+        the top results instead of a list to read through yourself - useful
+        when you want the answer, not another page of links. You choose the
+        model and the provider; nothing is summarized unless you've
+        configured it to be.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        MCP access
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew includes an MCP server so AI tools can search and read your
+        indexed content directly, instead of you copy-pasting context into a
+        chat window. It's early and still evolving - see the
+        <a href="/mcp" class="text-[hsl(142.1,76.2%,36.3%)] hover:underline">dedicated MCP page</a>
+        for exactly what works today versus what's still coming.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
+      <h2 class="font-bold text-3xl text-slate-500">
+        Coming later: a conversational assistant
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        A planned assistant that can search, read, and reason over multiple
+        turns - grounded in your own content with citations back to the
+        source, not a generic chatbot. This doesn't exist yet; it's on the
+        roadmap and will be built as a consumer of the same MCP server
+        described above, not a second, separate retrieval system.
+      </p>
+    </div>
+
+    <div class="text-center mb-24">
+      <Link href={config.docsUrl} size="lg">Read the technical docs</Link>
+    </div>
+  </Container>
+</Layout>

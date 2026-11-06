@@ -125,7 +125,7 @@ function QuickLinks(): ReactNode {
               </div>
               <div className="card__body">
                 <p>Set up your first user account using the CLI.</p>
-                <Link to="/docs/getting-started/create-users">Create a user →</Link>
+                <Link to="/docs/backend/cli/list-of-commands">Create a user →</Link>
               </div>
             </div>
           </div>
@@ -136,7 +136,7 @@ function QuickLinks(): ReactNode {
               </div>
               <div className="card__body">
                 <p>Understand the technical architecture and design decisions.</p>
-                <Link to="/docs/getting-started/architecture">View architecture →</Link>
+                <Link to="/dev/getting-started/architecture">View architecture →</Link>
               </div>
             </div>
           </div>

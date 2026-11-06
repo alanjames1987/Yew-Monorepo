@@ -13,7 +13,7 @@ Both follow the embedding config pattern (see
 plus near-raw `credentials`/`config` JSON, passed to a LangChain chat
 model built by `backend/src/common/llm/build-chat-model.ts`. A RAG config
 is used by `GET /v1/search/summary`, which takes its id as `ragConfigId`
-(see [Search summaries](./search-architecture.md#search-summaries)). How
+(see [Search summaries](/dev/backend/search-architecture#search-summaries)). How
 the agent backend runs an agent config is not built yet.
 
 ## Creating a config

@@ -227,9 +227,13 @@ describe('Crawler update/delete reconciliation (e2e)', () => {
   }
 
   it('creates content and embeddings for a new page on the first sync', async () => {
+    // Body text must clear MIN_EMBEDDABLE_BODY_LENGTH (120 chars, see
+    // embedding-indexer.service.ts) so this test's indexChunks assertion
+    // actually exercises that path - unlike the other tests below, which
+    // don't assert on indexChunks and can stay short.
     crawler.setPage(SEED_URL, {
       status: 200,
-      html: '<html><head><title>Page one</title></head><body>version one</body></html>',
+      html: '<html><head><title>Page one</title></head><body>version one, padded out well past the minimum embeddable length so the real chunk-and-index path actually executes in this test.</body></html>',
     });
 
     const userIntegrationId = await createCrawlerIntegration();

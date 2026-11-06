@@ -6,8 +6,8 @@
 
 export const config = {
   // Links
-  getStartedUrl: import.meta.env.PUBLIC_GET_STARTED_URL || 'https://developers.yewsearch.com/docs/getting-started/',
-  docsUrl: import.meta.env.PUBLIC_DOCS_URL || 'https://developers.yewsearch.com',
+  getStartedUrl: import.meta.env.PUBLIC_GET_STARTED_URL || 'https://docs.yewsearch.com/docs/getting-started/',
+  docsUrl: import.meta.env.PUBLIC_DOCS_URL || 'https://docs.yewsearch.com',
 
   // Site metadata
   siteName: 'Yew Search',

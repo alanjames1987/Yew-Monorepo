@@ -26,7 +26,7 @@ On save, the config is validated by actually calling the provider
 (`embedQuery("ok")`). If that fails, the raw provider/SDK error is
 returned - there's no separate schema validation layer for V1. If it
 succeeds, `dimension` is auto-discovered from the returned vector (never
-supply it yourself), and an Elasticsearch index is provisioned for this
+supply it yourself), and an OpenSearch index is provisioned for this
 config automatically.
 
 ## Provider shapes
@@ -97,7 +97,7 @@ exists because of it:
 - its attachments to integrations (`user_integration_embedding_config`
   rows, including ones already detached), so those integrations stop
   being embedded with it
-- its Elasticsearch index (`embedding_chunks_<id>`) and every vector in it
+- its OpenSearch index (`embedding_chunks_<id>`) and every vector in it
 
 A search request that still passes its id in `embeddingConfigIds` fails
 (the search page reloads the config list each time it opens, so it
@@ -176,4 +176,4 @@ large integration's full re-embed.
 existing `inEngines`/`ninEngines`. Any combination is valid: omit it for
 unchanged full-text/Postgres behavior, pass it with engines excluded for
 pure vector search, or combine both to merge BM25 and one or more vector
-searches together, ranked via reciprocal rank fusion.
+searches together, ranked via magnitude-aware score fusion.

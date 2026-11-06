@@ -28,7 +28,7 @@ const config: Config = {
     v4: true,
   },
 
-  url: 'https://developers.yewsearch.com',
+  url: 'https://docs.yewsearch.com',
   baseUrl: '/',
 
   // GitHub pages deployment config.
@@ -61,6 +61,19 @@ const config: Config = {
     ],
   ],
 
+  plugins: [
+    [
+      '@docusaurus/plugin-content-docs',
+      {
+        id: 'developers',
+        path: 'developer-docs',
+        routeBasePath: 'dev',
+        sidebarPath: './sidebars-developers.ts',
+        editUrl: 'https://github.com/alanjames1987/yew-monorepo',
+      },
+    ],
+  ],
+
   themeConfig: {
     // Replace with your project's social card
     image: 'img/docusaurus-social-card.jpg',
@@ -80,6 +93,13 @@ const config: Config = {
           sidebarId: 'tutorialSidebar',
           position: 'left',
           label: 'Docs',
+        },
+        {
+          type: 'docSidebar',
+          docsPluginId: 'developers',
+          sidebarId: 'developerSidebar',
+          position: 'left',
+          label: 'Developers',
         },
       ],
     },

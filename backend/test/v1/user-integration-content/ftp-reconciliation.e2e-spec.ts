@@ -228,8 +228,18 @@ describe('FTP update/delete reconciliation (e2e)', () => {
   }
 
   it('creates content and embeddings for new files on the first sync', async () => {
-    await ftp.writeFile('alpha.txt', 'alpha content');
-    await ftp.writeFile('beta.txt', 'beta content');
+    // File content must clear MIN_EMBEDDABLE_BODY_LENGTH (120 chars, see
+    // embedding-indexer.service.ts) so this test's indexChunks assertion
+    // actually exercises that path - unlike the other tests below, which
+    // don't assert on indexChunks and can stay short.
+    await ftp.writeFile(
+      'alpha.txt',
+      'alpha content, padded out well past the minimum embeddable length so the real chunk-and-index path actually executes in this test.',
+    );
+    await ftp.writeFile(
+      'beta.txt',
+      'beta content, padded out well past the minimum embeddable length so the real chunk-and-index path actually executes in this test.',
+    );
 
     const userIntegrationId = await createFtpIntegration();
     const embeddingConfigId = await createEmbeddingConfig();

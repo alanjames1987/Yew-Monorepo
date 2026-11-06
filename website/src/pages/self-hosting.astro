@@ -1,0 +1,61 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+import Link from "@components/ui/link.astro";
+import { config } from "../config";
+---
+
+<Layout
+  title="Self-Hosting"
+  description="Yew Search runs on your own hardware - a homelab server or a Raspberry Pi - with one Docker Compose file. No cloud account required."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">Run it yourself</Fragment>
+      <Fragment slot="desc">
+        One Docker Compose file. Your hardware. Nobody else's server.
+      </Fragment>
+    </Sectionhead>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Why self-host
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        The homelab community has already proven this works for photo
+        storage, password managers, and home automation. Search across your
+        own email, sites, and files is no different - it's your data, so it
+        runs on your infrastructure, not someone else's.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        What it takes
+      </h2>
+      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li>A single Docker Compose file - Postgres, OpenSearch, backend, and frontend, all included</li>
+        <li>Runs on modest hardware, including a Raspberry Pi 4</li>
+        <li>Vector search is optional - text search alone works without running an embedding model at all</li>
+        <li>Put your own reverse proxy (Traefik, Caddy, nginx) in front for TLS - that part is yours to configure, since it depends on how you're exposing it</li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Free, for real
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Self-hosting for personal use costs nothing and stays that way -
+        that's not an introductory offer. See the
+        <a href="/licensing" class="text-[hsl(142.1,76.2%,36.3%)] hover:underline">licensing page</a>
+        for exactly what that does and doesn't cover.
+      </p>
+    </div>
+
+    <div class="text-center mt-16 mb-24">
+      <Link href={config.getStartedUrl} size="lg">Get started in the docs</Link>
+    </div>
+  </Container>
+</Layout>

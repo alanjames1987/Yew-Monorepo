@@ -2,10 +2,26 @@
 import { Astronav, MenuItems, MenuIcon } from "astro-navbar";
 
 import Container from "@components/container.astro";
+import Dropdown from "@components/navbar/dropdown.astro";
 import Link from "@components/ui/link.astro";
 import { config } from "../../config";
 
+const productItems = [
+  { title: "Product", path: "/product" },
+  { title: "MCP", path: "/mcp" },
+  { title: "Integrations", path: "/integrations" },
+  { title: "Self-Hosting", path: "/self-hosting" },
+];
+
 const menuItems = [
+  {
+    title: "Privacy",
+    path: "/privacy",
+  },
+  {
+    title: "Licensing",
+    path: "/licensing",
+  },
   {
     title: "About",
     path: "/about",
@@ -32,6 +48,7 @@ const menuItems = [
       </div>
       <MenuItems class="hidden w-full lg:w-auto mt-2 lg:flex lg:mt-0">
         <ul class="flex flex-col lg:flex-row lg:gap-3">
+          <Dropdown title="Product" children={productItems} />
           {
             menuItems.map((item, index) => (
               <>

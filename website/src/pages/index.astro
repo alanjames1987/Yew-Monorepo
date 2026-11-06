@@ -32,10 +32,10 @@ import { config } from "../config";
       <div>
         <h1
           class="text-5xl lg:text-6xl xl:text-7xl font-bold lg:tracking-tight xl:tracking-tighter">
-          Your privacy focused personal search engine.
+          One place for your knowledge. Self-hosted. Private.
         </h1>
         <p class="text-lg mt-6 text-slate-600 dark:text-slate-400 max-w-xl">
-          Search across Gmail, your own websites, and FTP servers - all in one place. Self-hosted. Private. Under your control.
+          Search, summarize, and connect your own AI tools to everything across Gmail, your own websites, and FTP servers - unified, searchable, and running on your hardware, not someone else's.
         </p>
         <div class="mt-8 flex flex-col sm:flex-row gap-4">
           <a
@@ -104,6 +104,37 @@ import { config } from "../config";
           href={config.docsUrl}
           class="inline-flex items-center text-[hsl(142.1,76.2%,36.3%)] hover:text-[hsl(142.1,76.2%,32%)] font-medium">
           Read the installation guide →
+        </a>
+      </div>
+    </div>
+  </Container>
+
+  <!-- Learn More Links -->
+  <Container>
+    <div class="mb-24">
+      <div class="text-center mb-12">
+        <h2 class="text-3xl lg:text-4xl font-bold lg:tracking-tight">
+          Learn more
+        </h2>
+      </div>
+      <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-6 max-w-4xl mx-auto text-center">
+        <a href="/product" class="p-4 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <span class="font-semibold text-[hsl(142.1,76.2%,36.3%)]">Product</span>
+        </a>
+        <a href="/mcp" class="p-4 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <span class="font-semibold text-[hsl(142.1,76.2%,36.3%)]">MCP</span>
+        </a>
+        <a href="/integrations" class="p-4 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <span class="font-semibold text-[hsl(142.1,76.2%,36.3%)]">Integrations</span>
+        </a>
+        <a href="/self-hosting" class="p-4 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <span class="font-semibold text-[hsl(142.1,76.2%,36.3%)]">Self-Hosting</span>
+        </a>
+        <a href="/privacy" class="p-4 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <span class="font-semibold text-[hsl(142.1,76.2%,36.3%)]">Privacy</span>
+        </a>
+        <a href="/licensing" class="p-4 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <span class="font-semibold text-[hsl(142.1,76.2%,36.3%)]">Licensing</span>
         </a>
       </div>
     </div>

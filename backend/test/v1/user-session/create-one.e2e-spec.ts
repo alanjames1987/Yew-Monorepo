@@ -4,7 +4,11 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
-import { userMock, createUser } from '../../util/user.mock';
+import {
+  userMock,
+  createUser,
+  createUserAndSessionCookie,
+} from '../../util/user.mock';
 
 describe('UserSessionController (POST)', () => {
   let options: any;
@@ -62,6 +66,29 @@ describe('UserSessionController (POST)', () => {
 
       expect(response.body.result.sessionId).toBeDefined();
       expect(response.body.result.userId).toBe(user.id.toString());
+    });
+
+    it('(logging in a second time with an already-logged-in session does not 500)', async () => {
+      // creates the user and logs in once, establishing a session cookie
+      const { cookie } = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user,
+      });
+
+      // second login, same session cookie (same req.session.id) - the
+      // user_session table has a unique constraint on sessionId, and
+      // createOne() always inserts rather than upserting, so reusing the
+      // same session id here previously hit that unique constraint and
+      // surfaced as an unhandled 500 instead of a handled response.
+      const response = await request(app.getHttpServer())
+        .post('/v1/user-session')
+        .set('Cookie', cookie)
+        .send({
+          email: userMock.user.email,
+          password: userMock.user.password,
+        });
+
+      expect(response.status).not.toBe(500);
     });
   });
 });

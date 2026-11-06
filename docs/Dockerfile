@@ -15,9 +15,11 @@ RUN npm ci --ignore-scripts
 COPY tsconfig.json ./
 COPY docusaurus.config.ts ./
 COPY sidebars.ts ./
+COPY sidebars-developers.ts ./
 
 # Copy source and assets
 COPY docs ./docs
+COPY developer-docs ./developer-docs
 COPY blog ./blog
 COPY src ./src
 COPY static ./static
@@ -40,6 +42,7 @@ COPY --from=builder /app/package*.json ./
 # Copy config files needed by docusaurus serve
 COPY --from=builder /app/docusaurus.config.ts ./
 COPY --from=builder /app/sidebars.ts ./
+COPY --from=builder /app/sidebars-developers.ts ./
 COPY --from=builder /app/tsconfig.json ./
 
 # Install only production dependencies for serving
