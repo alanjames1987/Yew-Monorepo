@@ -21,16 +21,16 @@ const sizes = {
 };
 
 const styles = {
-  outline: "border-2 border-black hover:bg-black text-black hover:text-white",
+  outline: "border-2 border-forest-700 hover:bg-forest-700 text-forest-800 hover:text-parchment",
   primary:
-    "bg-black text-white hover:bg-slate-900  border-2 border-transparent",
+    "bg-forest-700 text-parchment hover:bg-forest-800 border-2 border-transparent",
 };
 ---
 
 <button
   {...rest}
   class:list={[
-    "rounded text-center transition focus-visible:ring-2 ring-offset-2 ring-green-200",
+    "rounded text-center transition focus-visible:ring-2 ring-offset-2 ring-forest-200",
     block && "w-full",
     sizes[size],
     styles[style],

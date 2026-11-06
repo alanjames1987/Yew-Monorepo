@@ -38,12 +38,12 @@ const menuItems = [
     <Astronav>
       <div class="flex w-full lg:w-auto items-center justify-between">
         <a href="/" class="text-lg">
-          <span class="font-bold text-[hsl(142.1,76.2%,36.3%)]">
+          <span class="font-bold text-forest-700 dark:text-forest-300">
             Yew Search
           </span>
         </a>
         <div class="block lg:hidden">
-          <MenuIcon class="w-4 h-4 text-[hsl(142.1,76.2%,36.3%)]" />
+          <MenuIcon class="w-4 h-4 text-forest-700 dark:text-forest-300" />
         </div>
       </div>
       <MenuItems class="hidden w-full lg:w-auto mt-2 lg:flex lg:mt-0">
@@ -55,7 +55,7 @@ const menuItems = [
                 <li>
                   <a
                     href={item.path}
-                    class="flex lg:px-3 py-2 items-center text-[hsl(142.1,76.2%,36.3%)] hover:text-[hsl(142.1,76.2%,32%)]">
+                    class="flex lg:px-3 py-2 items-center text-forest-700 dark:text-forest-300 hover:text-forest-800 dark:hover:text-forest-100">
                     <span> {item.title}</span>
                   </a>
                 </li>
@@ -64,7 +64,7 @@ const menuItems = [
           }
         </ul>
         <div class="lg:hidden flex items-center mt-3 gap-4">
-          <!-- <button id="theme-toggle-mobile" class="text-slate-600 dark:text-slate-400 hover:text-[hsl(142.1,76.2%,36.3%)]" aria-label="Toggle theme">
+          <!-- <button id="theme-toggle-mobile" class="text-slate-600 dark:text-slate-400 hover:text-forest-800" aria-label="Toggle theme">
             <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
             </svg>
@@ -78,7 +78,7 @@ const menuItems = [
     </Astronav>
     <div>
       <div class="hidden lg:flex items-center gap-4">
-        <!-- <button id="theme-toggle" class="text-slate-600 dark:text-slate-400 hover:text-[hsl(142.1,76.2%,36.3%)]" aria-label="Toggle theme">
+        <!-- <button id="theme-toggle" class="text-slate-600 dark:text-slate-400 hover:text-forest-800" aria-label="Toggle theme">
           <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
           </svg>

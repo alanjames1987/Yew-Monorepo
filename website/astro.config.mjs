@@ -10,6 +10,9 @@ import icon from "astro-icon";
 export default defineConfig({
   site: "https://www.yewsearch.com",
   integrations: [tailwind(), mdx(), sitemap(), icon()],
+  devToolbar: {
+    enabled: false,
+  },
   server: {
     host: '0.0.0.0',
     port: 8443,

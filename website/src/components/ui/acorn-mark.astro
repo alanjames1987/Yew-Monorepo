@@ -1,0 +1,24 @@
+---
+// Recolorable, resizable reuse of the existing acorn-elf mascot
+// (src/assets/yew-icon-black.svg) as a small recurring motif - color
+// follows currentColor, so wrap with a text-* color class.
+import fs from "node:fs";
+import path from "node:path";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className = "w-6 h-6" } = Astro.props;
+
+const svgPath = path.resolve("./src/assets/yew-icon-black.svg");
+const raw = fs.readFileSync(svgPath, "utf-8");
+const recolored = raw
+  .slice(raw.indexOf("<svg")) // drop the <?xml?> declaration and Inkscape comment
+  .replace(/style="fill:#000000"/g, 'fill="currentColor"')
+  .replace(/\swidth="[^"]*"/, "")
+  .replace(/\sheight="[^"]*"/, "")
+  .replace(/<svg/, `<svg class="${className}"`);
+---
+
+<Fragment set:html={recolored} />

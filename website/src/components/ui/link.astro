@@ -23,10 +23,10 @@ const sizes = {
 };
 
 const styles = {
-  outline: "bg-white border-2 border-black hover:bg-green-100 text-black ",
-  primary: "bg-black text-white hover:bg-green-800 border-2 border-transparent",
-  inverted: "bg-white text-black border-2 border-transparent",
-  muted: "bg-green-100 hover:bg-green-200 border-2 border-transparent",
+  outline: "bg-parchment border-2 border-forest-700 hover:bg-forest-50 text-forest-800",
+  primary: "bg-forest-700 text-parchment hover:bg-forest-800 border-2 border-transparent",
+  inverted: "bg-parchment text-forest-800 border-2 border-transparent",
+  muted: "bg-gold-100 hover:bg-gold-200 text-bark-800 border-2 border-transparent",
 };
 ---
 
@@ -34,7 +34,7 @@ const styles = {
   href={href}
   {...rest}
   class:list={[
-    "rounded text-center transition focus-visible:ring-2 ring-offset-2 ring-green-200",
+    "rounded text-center transition focus-visible:ring-2 ring-offset-2 ring-forest-200",
     block && "w-full",
     sizes[size],
     styles[style],
