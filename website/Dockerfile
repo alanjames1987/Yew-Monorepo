@@ -9,7 +9,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 
 # Install dependencies
-RUN npm ci
+# --no-audit --no-fund: skip the audit/fund network calls - npm's own
+# advisory/funding lookups have been flaky enough in some build
+# environments to leave npm ci in a broken half-installed state
+# (reports a clean exit, but node_modules ends up incomplete, see
+# runtime stage below) even though the actual package install is done.
+RUN npm ci --no-audit --no-fund
 
 # Copy source
 COPY . .
@@ -27,7 +32,7 @@ WORKDIR /app
 
 # Copy built files and production deps
 COPY --from=build /app/package.json /app/package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY --from=build /app/dist ./dist
 
