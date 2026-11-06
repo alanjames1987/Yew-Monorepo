@@ -6,7 +6,7 @@ Yew Search is self-hosted first, plugin-driven, and built for strong privacy con
 
 ## Documentation
 
-Primary docs site: **https://developers.yewsearch.com**
+Primary docs site: **https://docs.yewsearch.com**
 
 If you are getting started, contributing, or deploying Yew Search, begin there.
 
@@ -79,10 +79,10 @@ Yew Search uses a Fair-Code licensing model. See:
 
 ## Quick Links
 
-- Docs: https://developers.yewsearch.com
-- Architecture: https://developers.yewsearch.com/getting-started/architecture
-- Installation: https://developers.yewsearch.com/getting-started/installation
-- Roadmap: https://developers.yewsearch.com/roadmap
+- Docs: https://docs.yewsearch.com
+- Architecture: https://docs.yewsearch.com/getting-started/architecture
+- Installation: https://docs.yewsearch.com/getting-started/installation
+- Roadmap: https://docs.yewsearch.com/roadmap
 
 <!--
 

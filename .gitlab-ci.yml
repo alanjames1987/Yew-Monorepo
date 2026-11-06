@@ -338,14 +338,14 @@ manual-deploy-docs:
   image:
     name: hashicorp/terraform:1.7.5
     entrypoint: [""]
-  resource_group: terraform-apply-dev-developers
+  resource_group: terraform-apply-dev-docs
   needs:
     - manual-build-docs
   variables:
     TFVARS_S3_URI: "s3://yew-search-terraform-state/aws/dev/terraform.tfvars"
     TFVARS_LOCAL_PATH: "infra/aws/managed/terraform.ci.tfvars"
-    TF_IMAGE_VAR_NAME: "developers_image_tag"
-    TF_MODULE_TARGET: "module.compute_developers"
+    TF_IMAGE_VAR_NAME: "docs_image_tag"
+    TF_MODULE_TARGET: "module.compute_docs"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual

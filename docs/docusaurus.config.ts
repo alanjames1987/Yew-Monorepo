@@ -28,7 +28,7 @@ const config: Config = {
     v4: true,
   },
 
-  url: 'https://developers.yewsearch.com',
+  url: 'https://docs.yewsearch.com',
   baseUrl: '/',
 
   // GitHub pages deployment config.
