@@ -1,0 +1,68 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+---
+<!--
+  DRAFT - this page is a template to be rewritten by hand, not finished
+  copy. Each section below is a first pass pulled from existing docs
+  (the license FAQ, about.astro's "Why We Built This") so there's
+  something real to edit rather than a blank page, not a final statement
+  of values. Replace freely.
+-->
+
+<Layout
+  title="Principles"
+  description="What Yew Search values, and why."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">What we believe</Fragment>
+      <Fragment slot="desc">A draft. To be rewritten.</Fragment>
+    </Sectionhead>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Privacy by default
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Your personal data should be private by default, not private if you
+        configure it correctly. Every cloud service that touches your
+        emails, documents, and messages is another potential leak and
+        another company with an incentive to monetize what you didn't ask
+        it to collect.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        You own it, you control it
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        If it's your data, it should run on your infrastructure, under your
+        decisions about what connects to it and what doesn't - not ours.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Transparency over trust-us
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        The source is public so you can verify what the software actually
+        does instead of taking our word for it.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Sustainable, not extractive
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Fair-Code exists so the people building this can keep building it,
+        without a large company taking the work, rebranding it, and selling
+        it back to the community that built it for free.
+      </p>
+    </div>
+  </Container>
+</Layout>

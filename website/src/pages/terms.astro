@@ -1,0 +1,76 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+---
+
+<Layout
+  title="Terms of Service"
+  description="Terms of Service for yewsearch.com and the Yew Search software."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">Terms of Service</Fragment>
+      <Fragment slot="desc">Last updated November 2026</Fragment>
+    </Sectionhead>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
+      <h2 class="font-bold text-2xl text-[hsl(142.1,76.2%,36.3%)] mt-6">
+        1. This website
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        This website (yewsearch.com and its subdomains) is informational: it
+        describes the Yew Search software and links to its documentation.
+        Use it like any other website - don't attempt to disrupt it, scrape
+        it abusively, or use it to attack other systems.
+      </p>
+
+      <h2 class="font-bold text-2xl text-[hsl(142.1,76.2%,36.3%)] mt-6">
+        2. The software
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search is licensed under a Fair-Code license, not a standard
+        open-source license - see our
+        <a href="/licensing" class="text-[hsl(142.1,76.2%,36.3%)] hover:underline">Licensing page</a>
+        and the full
+        <a href="https://docs.yewsearch.com/docs/license/faq" class="text-[hsl(142.1,76.2%,36.3%)] hover:underline">license FAQ</a>
+        for what that permits and restricts. The license terms there govern
+        your use of the software itself; these Terms of Service govern use
+        of this website.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Because you run Yew Search on your own infrastructure, you are
+        responsible for how you operate it: securing your deployment,
+        complying with laws that apply to the data you choose to index, and
+        any third-party services (like a hosted embedding or LLM provider)
+        you choose to connect.
+      </p>
+
+      <h2 class="font-bold text-2xl text-[hsl(142.1,76.2%,36.3%)] mt-6">
+        3. No warranty
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search is provided "as is," without warranty of any kind. The
+        project is under active development and is currently in alpha -
+        expect rough edges, and don't run it somewhere a failure would be
+        catastrophic without testing it yourself first.
+      </p>
+
+      <h2 class="font-bold text-2xl text-[hsl(142.1,76.2%,36.3%)] mt-6">
+        4. Changes to these terms
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        If these terms change in a way that matters, we'll update this page
+        and the "last updated" date above.
+      </p>
+
+      <h2 class="font-bold text-2xl text-[hsl(142.1,76.2%,36.3%)] mt-6">
+        5. Contact
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Questions about these terms can be raised through our
+        <a href={`https://github.com/alanjames1987/Yew-Monorepo`} class="text-[hsl(142.1,76.2%,36.3%)] hover:underline">GitHub</a>.
+      </p>
+    </div>
+  </Container>
+</Layout>

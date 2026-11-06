@@ -1,0 +1,73 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+---
+
+<Layout
+  title="Privacy"
+  description="What 'privacy-focused' actually means for Yew Search: what stays on your own server, what's opt-in, and what we do on this website."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">Privacy, specifically</Fragment>
+      <Fragment slot="desc">
+        Not just a word in the tagline. Here's what it actually means.
+      </Fragment>
+    </Sectionhead>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Your Yew instance runs on your infrastructure
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Yew Search is self-hosted: Postgres, the search index, and the
+        application itself run on hardware you control - a homelab server,
+        a Raspberry Pi, whatever you choose. We don't operate a copy of your
+        instance, we don't have access to it, and your content doesn't pass
+        through anything we run, by default.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        What's opt-in, and what that means
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Vector search and summarization need a model to run - that's
+        unavoidable. You choose what that model is. Point it at a local
+        model (Ollama) and nothing leaves your server. Point it at a hosted
+        provider (OpenAI, Voyage, Google, Mistral, or similar) instead, and
+        the relevant content gets sent to that provider the same way it
+        would for any other product built on their API - because you
+        configured it that way, not as a default, and not silently.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        No tracking inside your Yew instance
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        The software you self-host doesn't phone home, doesn't report usage
+        analytics about you, and doesn't include any tracking of what you
+        search or what it returns.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        What this website does
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        This marketing site (the one you're reading right now, not your
+        self-hosted instance) uses a self-hosted analytics tool (Matomo) that
+        we run ourselves, to understand site traffic. It isn't a third-party
+        ad or tracking network, and it has nothing to do with your Yew
+        instance or your data. See our
+        <a href="/privacy-policy" class="text-[hsl(142.1,76.2%,36.3%)] hover:underline">Privacy Policy</a>
+        for the full, formal version of this page.
+      </p>
+    </div>
+  </Container>
+</Layout>

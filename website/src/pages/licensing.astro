@@ -1,0 +1,69 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+import Link from "@components/ui/link.astro";
+import { config } from "../config";
+---
+
+<Layout
+  title="Licensing"
+  description="Yew Search is Fair-Code, not OSI open source: free and unrestricted for individuals, free for internal business use, and licensed for anyone reselling or hosting it as a service."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">Fair-Code, not open source</Fragment>
+      <Fragment slot="desc">
+        A real distinction, not a technicality. Here's what it means for you.
+      </Fragment>
+    </Sectionhead>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        The short version
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        The source is public. You can run it, read it, and modify it. What
+        you can't do is take Yew Search, host it for other people, and sell
+        it as your own service. That's the entire restriction.
+      </p>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6 mx-auto max-w-4xl mt-16">
+      <div class="bg-slate-100 dark:bg-slate-800 p-6 rounded-lg">
+        <h3 class="font-semibold text-xl mb-3 text-[hsl(142.1,76.2%,36.3%)]">If you're an individual</h3>
+        <p class="text-slate-600 dark:text-slate-400">
+          Yew Search behaves exactly like open source for you. Run it,
+          modify it, fork it, share it - for free, forever.
+        </p>
+      </div>
+      <div class="bg-slate-100 dark:bg-slate-800 p-6 rounded-lg">
+        <h3 class="font-semibold text-xl mb-3 text-[hsl(142.1,76.2%,36.3%)]">If you're a company</h3>
+        <p class="text-slate-600 dark:text-slate-400">
+          Internal use - running it for your own team or business - is also
+          free. A commercial license only comes into play if you're hosting
+          it for customers or selling it as part of a product.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Why
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Open source projects have repeatedly been taken by large cloud
+        providers, rebranded, and sold as a hosted service - with nothing
+        going back to the people who built it. Fair-Code is a deliberate
+        choice to avoid that outcome, following the same model as companies
+        like GitLab, n8n, and Elastic. It keeps the project sustainable
+        without taking anything away from how an individual actually uses
+        the software.
+      </p>
+    </div>
+
+    <div class="text-center mt-16 mb-24">
+      <Link href={`${config.docsUrl}/docs/license/faq`} size="lg">Read the full licensing FAQ</Link>
+    </div>
+  </Container>
+</Layout>

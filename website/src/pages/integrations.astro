@@ -1,0 +1,83 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+import { Icon } from "astro-icon/components";
+import Link from "@components/ui/link.astro";
+import { config } from "../config";
+
+const available = [
+  {
+    title: "Gmail",
+    description:
+      "Connect via OAuth. Yew indexes your email so it's searchable alongside everything else - no separate inbox search, no switching tabs.",
+    icon: "bx:bxl-gmail",
+  },
+  {
+    title: "Website Crawler",
+    description:
+      "Point it at a URL and Yew crawls same-host pages, following links to build a searchable index of a site you own or run.",
+    icon: "bx:globe",
+  },
+  {
+    title: "FTP / SFTP",
+    description:
+      "Recursively scans a server's directories to discover and index text content - documents, notes, archives - no OAuth needed, just credentials.",
+    icon: "bx:bxs-folder-open",
+  },
+];
+
+const planned = [
+  "Slack",
+  "Google Drive",
+  "Microsoft 365",
+];
+---
+
+<Layout
+  title="Integrations"
+  description="What Yew Search can index today - Gmail, your own websites, and FTP/SFTP servers - and what's planned next."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">Integrations</Fragment>
+      <Fragment slot="desc">
+        What Yew can actually index today, stated plainly - not a wishlist.
+      </Fragment>
+    </Sectionhead>
+
+    <div class="grid sm:grid-cols-2 md:grid-cols-3 mt-16 gap-10 max-w-5xl mx-auto">
+      {
+        available.map((item) => (
+          <div class="flex gap-4 items-start">
+            <div class="mt-1 bg-[hsl(142.1,76.2%,36.3%)] rounded-full p-2 w-8 h-8 shrink-0">
+              <Icon class="text-white" name={item.icon} />
+            </div>
+            <div>
+              <h3 class="font-semibold text-lg">{item.title}</h3>
+              <p class="text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">{item.description}</p>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="flex flex-col gap-4 mx-auto max-w-4xl mt-20 mb-24">
+      <h2 class="font-bold text-2xl text-slate-500">
+        Planned, not yet available
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        {planned.join(", ")} - all on the roadmap, none of them live yet.
+        We'd rather list three real integrations than ten aspirational ones.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400 mt-4">
+        Integrations are built on a plugin architecture, so adding a new
+        source doesn't require rearchitecting search, sync, or storage - see
+        the technical docs for how one is actually built.
+      </p>
+      <div class="mt-6">
+        <Link href={config.docsUrl} size="lg">Read the integration docs</Link>
+      </div>
+    </div>
+  </Container>
+</Layout>

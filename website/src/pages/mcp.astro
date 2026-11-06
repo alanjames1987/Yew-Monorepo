@@ -1,0 +1,78 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+import Link from "@components/ui/link.astro";
+import { config } from "../config";
+---
+
+<Layout
+  title="MCP"
+  description="Yew Search includes an MCP server so AI tools can search and read your indexed content directly. Here's what it does today, and what's still coming."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">MCP: let your own AI tools use your knowledge</Fragment>
+      <Fragment slot="desc">
+        The Model Context Protocol is how AI assistants connect to real data
+        sources instead of guessing. Yew ships a server for it.
+      </Fragment>
+    </Sectionhead>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        What MCP is
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        MCP (Model Context Protocol) is an open standard for connecting AI
+        assistants to tools and data, instead of every product inventing its
+        own bespoke integration. An MCP server exposes a defined set of
+        tools; any MCP-compatible client - Claude, your own agent, whatever
+        you're running - can call them.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        What Yew's MCP server does today
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        It's scoped deliberately narrow: read-only knowledge retrieval, never
+        a control plane for managing your Yew instance itself. The tools that
+        exist today:
+      </p>
+      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
+        <li>Search your indexed content</li>
+        <li>Read the full content of a specific result</li>
+        <li>List which integrations/sources you've connected</li>
+        <li>Look up your own account info</li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
+      <h2 class="font-bold text-3xl text-[hsl(142.1,76.2%,36.3%)]">
+        Honest status: this is still early
+      </h2>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Right now, the MCP server authenticates the same way the rest of
+        Yew does - your logged-in session. That works well for connecting
+        your own MCP-compatible client to your own instance. What it
+        <em>doesn't</em> support yet is an external AI tool connecting on
+        someone else's behalf without an interactive login - that needs a
+        real API-key permission model, which is still being built. We'd
+        rather tell you that plainly than let the word "MCP" imply more than
+        what's actually running.
+      </p>
+      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        Once that lands, the plan is two consumers of the same server:
+        Yew's own conversational assistant (also not built yet), and
+        external AI tools you already use, plugged directly into your
+        knowledge without needing Yew's own interface at all.
+      </p>
+    </div>
+
+    <div class="text-center mt-16 mb-24">
+      <Link href={config.docsUrl} size="lg">See the full architecture in the docs</Link>
+    </div>
+  </Container>
+</Layout>
