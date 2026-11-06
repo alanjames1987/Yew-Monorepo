@@ -203,7 +203,7 @@
   <div class="text-foreground mx-auto p-6">
     <!-- Header -->
     <header class="mb-8">
-      <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+      <h1 class="text-3xl font-bold tracking-tight md:text-4xl" data-tutorial-anchor="integration-title">
         Integrations
       </h1>
       <p class="text-muted-foreground mt-2">
@@ -239,7 +239,7 @@
 
       <!-- Integration List -->
     {:else}
-      <ul class="space-y-0" data-tutorial-anchor="integration-list">
+      <ul class="space-y-0">
         {#each integrations as integration (integration.domain)}
           <li
             class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"

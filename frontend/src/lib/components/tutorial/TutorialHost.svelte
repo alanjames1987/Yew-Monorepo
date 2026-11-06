@@ -39,15 +39,21 @@
       />
     </div>
   {:else}
-    <div class="fixed inset-0 z-50 flex items-center justify-center">
-      <Renderer
-        step={current.step}
-        index={current.index}
-        {total}
-        onNext={() => adapter.next()}
-        onBack={() => adapter.back()}
-        onClose={() => adapter.close()}
-      />
+    <!-- This wrapper only centers the card - it must not itself intercept
+         clicks across the whole viewport, or a non-blocking tutorial
+         couldn't be clicked through outside the card. The backdrop above
+         already handles blocking when adapter.blocking is true. -->
+    <div class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+      <div class="pointer-events-auto">
+        <Renderer
+          step={current.step}
+          index={current.index}
+          {total}
+          onNext={() => adapter.next()}
+          onBack={() => adapter.back()}
+          onClose={() => adapter.close()}
+        />
+      </div>
     </div>
   {/if}
 {/if}

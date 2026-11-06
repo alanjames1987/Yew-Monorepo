@@ -21,7 +21,7 @@ export const firstTimeSetup: Tutorial = {
       title: 'Connect your first source',
       description:
         'Pick any of these and click "Add Integration" - Gmail, one of your own websites, or an FTP server all work.',
-      element: 'integration-list',
+      element: 'integration-title',
       route: '/integration',
     },
     {
