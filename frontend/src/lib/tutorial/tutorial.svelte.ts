@@ -177,6 +177,12 @@ class TutorialAdapter {
       return;
     }
 
+    // The anchor may be scrolled out of view (e.g. a long integration
+    // list) - position: fixed means the tooltip won't move with a page
+    // scroll the user does afterward, so it has to be in view *before*
+    // computePosition runs or it renders off-screen and unreachable.
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+
     await delay(ANCHOR_SETTLE_DELAY_MS);
     if (token.cancelled) return;
 
