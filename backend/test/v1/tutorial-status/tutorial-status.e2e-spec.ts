@@ -140,7 +140,11 @@ describe('TutorialStatusController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .get('/v1/tutorial-status')
-        .query({ inStatus: ['completed'] })
+        // Bracket notation, not .query({ inStatus: [...] }) - supertest
+        // serializes the latter as a bare "inStatus=completed" with no
+        // brackets, which the extended qs parser (see main.ts) treats as
+        // a single string, failing the DTO's @IsArray().
+        .query('inStatus[]=completed')
         .set('Cookie', cookie)
         .expect(200);
 
@@ -157,7 +161,7 @@ describe('TutorialStatusController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .get('/v1/tutorial-status')
-        .query({ ninStatus: ['completed'] })
+        .query('ninStatus[]=completed')
         .set('Cookie', cookie)
         .expect(200);
 
@@ -171,7 +175,7 @@ describe('TutorialStatusController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .get('/v1/tutorial-status')
-        .query({ inTutorialName: ['secondTutorial'] })
+        .query('inTutorialName[]=secondTutorial')
         .set('Cookie', cookie)
         .expect(200);
 
