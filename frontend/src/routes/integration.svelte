@@ -239,7 +239,7 @@
 
       <!-- Integration List -->
     {:else}
-      <ul class="space-y-0">
+      <ul class="space-y-0" data-tutorial-anchor="integration-list">
         {#each integrations as integration (integration.domain)}
           <li
             class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"

@@ -7,6 +7,9 @@
   import { authStore } from '$lib/stores/auth';
   import { SidebarProvider, SidebarTrigger } from '$lib/components/ui/sidebar';
   import Sidebar from '$lib/components/Sidebar.svelte';
+  import TutorialHost from '$lib/components/tutorial/TutorialHost.svelte';
+  import { createTutorialAdapter } from '$lib/tutorial/tutorial.svelte';
+  import { tutorialRegistry } from '$lib/tutorial/tutorials';
 
   import Home from './routes/home.svelte';
   import Integration from './routes/integration.svelte';
@@ -74,6 +77,19 @@
   // Check if current route should show sidebar
   $: isAuthFreePage = $location === '/login' || $location === '/bootstrap';
 
+  const tutorialAdapter = createTutorialAdapter(tutorialRegistry);
+
+  // No filtering yet (v1 scope - see 3r96rcWO): starts once, every time
+  // an authenticated session begins. Real "has this user already done
+  // this" filtering comes later from a field on the user object.
+  let tutorialStarted = false;
+  authStore.subscribe((state) => {
+    if (state.isAuthenticated && !tutorialStarted) {
+      tutorialStarted = true;
+      tutorialAdapter.start('firstTimeSetup');
+    }
+  });
+
   onMount(() => {
     themeStore.initialize();
   });
@@ -109,4 +125,6 @@
       </main>
     </div>
   </SidebarProvider>
+
+  <TutorialHost />
 {/if}

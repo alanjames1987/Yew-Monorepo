@@ -369,7 +369,11 @@
           an integration below, or from the integration's own page.
         </p>
       </div>
-      <Button onclick={() => (isCreateOpen = true)} class="shrink-0 gap-2">
+      <Button
+        onclick={() => (isCreateOpen = true)}
+        class="shrink-0 gap-2"
+        data-tutorial-anchor="create-embedding-config-button"
+      >
         <Plus class="h-4 w-4" />
         New Config
       </Button>
