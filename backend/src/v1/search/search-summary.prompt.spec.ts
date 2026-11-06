@@ -43,7 +43,7 @@ describe('buildSearchSummaryUserPrompt', () => {
     ]);
 
     expect(includedCount).toBe(2);
-    expect(prompt).toContain('Search query: plans');
+    expect(prompt).toContain('Question: plans');
     expect(prompt).toContain(
       '[1] source: gmail date: 2026-01-02T03:04:05.000Z\nQuarterly planning notes',
     );

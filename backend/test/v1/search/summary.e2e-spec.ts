@@ -128,7 +128,7 @@ describe('SearchController summary (e2e)', () => {
     expect(llm.requests.slice(before)).toEqual(['/v1/messages']);
     const body = llm.bodies[llm.bodies.length - 1];
     expect(JSON.stringify(body.system)).toContain('Speak like a pirate.');
-    expect(JSON.stringify(body.messages)).toContain('Search query: kickoff');
+    expect(JSON.stringify(body.messages)).toContain('Question: kickoff');
     expect(JSON.stringify(body.messages)).toContain(searchableText);
   });
 
