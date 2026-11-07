@@ -129,4 +129,60 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       await transport.close();
     }
   });
+
+  it("userIntegration.readMany lists only the caller's own integrations", async () => {
+    // Distinct inline users, not userMock.user/user2 - no afterEach
+    // clearDatabase() between it() blocks in this file, and both of
+    // those emails are already taken by the test above.
+    const { user, cookie } = await createUserAndSessionCookie({
+      options,
+      user: { name: 'rm1', email: 'rm1@test.com', password: 'password' },
+    });
+
+    const mine = await options.REPOSITORIES.userIntegration.save(
+      options.REPOSITORIES.userIntegration.create({
+        userId: user.id,
+        integrationId: 'hello-world',
+        integrationDomain: 'hello-world',
+        status: 'active',
+        lastSyncAt: new Date('2026-08-12T09:00:00.000Z'),
+        nextSyncAt: new Date(),
+      }),
+    );
+
+    const other = await createUserAndSessionCookie({
+      options,
+      user: { name: 'rm2', email: 'rm2@test.com', password: 'password' },
+    });
+    await options.REPOSITORIES.userIntegration.save(
+      options.REPOSITORIES.userIntegration.create({
+        userId: other.user.id,
+        integrationId: 'hello-world',
+        integrationDomain: 'hello-world',
+        status: 'active',
+        lastSyncAt: new Date(),
+        nextSyncAt: new Date(),
+      }),
+    );
+
+    const { client, transport } = await connectClient({ Cookie: cookie });
+
+    try {
+      const result = await client.callTool({
+        name: 'userIntegration.readMany',
+        arguments: {},
+      });
+
+      const structured = result.structuredContent as any;
+      expect(structured.total).toBe(1);
+      expect(structured.items).toHaveLength(1);
+      expect(structured.items[0].userIntegrationId).toBe(mine.id);
+      expect(structured.items[0].integrationDomain).toBe('hello-world');
+      expect(structured.items[0].status).toBe('active');
+      expect(structured.items[0].lastSyncAt).toBe('2026-08-12T09:00:00.000Z');
+      expect(structured.items[0].credentials).toBeUndefined();
+    } finally {
+      await transport.close();
+    }
+  });
 });

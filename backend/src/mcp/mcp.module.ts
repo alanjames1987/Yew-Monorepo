@@ -10,6 +10,7 @@ import { UserIntegrationModule } from '../v1/user-integration/user-integration.m
 import { McpHttpController } from './mcp-http.controller';
 import { SearchTool } from './tools/search.tool';
 import { UserIntegrationContentReadOneTool } from './tools/user-integration-content-read-one.tool';
+import { UserIntegrationReadManyTool } from './tools/user-integration-read-many.tool';
 import { UserIntegrationReadOneTool } from './tools/user-integration-read-one.tool';
 import { UserMeTool } from './tools/user-me.tool';
 import { mcpStrategy } from './mcp.strategy';
@@ -25,6 +26,7 @@ import { mcpStrategy } from './mcp.strategy';
     McpHttpController,
     SearchTool,
     UserIntegrationContentReadOneTool,
+    UserIntegrationReadManyTool,
     UserIntegrationReadOneTool,
     UserMeTool,
   ],
