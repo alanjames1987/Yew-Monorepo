@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Input } from '$lib/components/ui/input';
+  import { PasswordInput } from '$lib/components/ui/password-input';
 
   interface Props {
     field: {
@@ -24,9 +24,8 @@
     {/if}
   </label>
 
-  <Input
+  <PasswordInput
     id={field.name}
-    type="password"
     bind:value
     placeholder={field.placeholder}
     class={error ? 'border-destructive' : ''}

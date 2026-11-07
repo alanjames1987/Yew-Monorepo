@@ -4,6 +4,7 @@
   import { push } from 'svelte-spa-router';
 
   import { Input } from '$lib/components/ui/input';
+  import { PasswordInput } from '$lib/components/ui/password-input';
   import { Button } from '$lib/components/ui/button';
   import { Toaster } from '$lib/components/ui/sonner';
 
@@ -182,9 +183,8 @@
 
         <!-- Password Input -->
         <div class="space-y-2">
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             bind:value={password}
             onblur={handleValidatePassword}
             placeholder="Password"

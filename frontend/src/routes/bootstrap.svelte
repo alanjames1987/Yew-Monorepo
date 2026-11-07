@@ -4,6 +4,7 @@
   import { toast } from 'svelte-sonner';
 
   import { Input } from '$lib/components/ui/input';
+  import { PasswordInput } from '$lib/components/ui/password-input';
   import { Button } from '$lib/components/ui/button';
   import { Toaster } from '$lib/components/ui/sonner';
 
@@ -246,9 +247,8 @@
         </div>
 
         <div class="space-y-2">
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             bind:value={password}
             onblur={handleValidatePassword}
             placeholder="Password"
@@ -261,9 +261,8 @@
         </div>
 
         <div class="space-y-2">
-          <Input
+          <PasswordInput
             id="confirm-password"
-            type="password"
             bind:value={confirmPassword}
             onblur={handleValidateConfirmPassword}
             placeholder="Confirm Password"

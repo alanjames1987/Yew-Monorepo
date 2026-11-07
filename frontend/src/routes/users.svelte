@@ -5,6 +5,7 @@
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -104,15 +105,18 @@
 
     isCreating = true;
     try {
-      const response = await authenticatedFetch(`${config.BACKEND_URL}/v1/user`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: createName.trim() || undefined,
-          email: createEmail.trim(),
-          password: createPassword,
-        }),
-      });
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: createName.trim() || undefined,
+            email: createEmail.trim(),
+            password: createPassword,
+          }),
+        },
+      );
 
       if (!response.ok) {
         const body = await response.json().catch(() => null);
@@ -311,8 +315,8 @@
     <Dialog.Header>
       <Dialog.Title>New User</Dialog.Title>
       <Dialog.Description>
-        Creates a new account. No invite email is sent - share the password
-        with them directly.
+        Creates a new account. No invite email is sent - share the password with
+        them directly.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -334,9 +338,8 @@
 
       <div class="space-y-1.5">
         <Label for="user-password">Password</Label>
-        <Input
+        <PasswordInput
           id="user-password"
-          type="password"
           bind:value={createPassword}
           placeholder="At least 8 characters"
         />

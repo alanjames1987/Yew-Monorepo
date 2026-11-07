@@ -5,6 +5,7 @@
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -365,8 +366,8 @@
           Embedding Configs
         </h1>
         <p class="text-muted-foreground mt-2">
-          Vector embedding providers used for semantic search. Attach one to
-          an integration below, or from the integration's own page.
+          Vector embedding providers used for semantic search. Attach one to an
+          integration below, or from the integration's own page.
         </p>
       </div>
       <Button
@@ -560,9 +561,8 @@
 
       <div class="space-y-1.5">
         <Label for="ec-api-key">API Key (hosted providers)</Label>
-        <Input
+        <PasswordInput
           id="ec-api-key"
-          type="password"
           bind:value={createApiKey}
           placeholder="sk-..."
         />

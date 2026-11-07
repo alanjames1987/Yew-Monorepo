@@ -10,6 +10,7 @@
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Textarea } from '$lib/components/ui/textarea';
@@ -440,9 +441,8 @@
 
       <div class="space-y-1.5">
         <Label for="cm-api-key">API Key</Label>
-        <Input
+        <PasswordInput
           id="cm-api-key"
-          type="password"
           bind:value={formApiKey}
           placeholder={editingId
             ? 'Leave blank to keep the saved key'
