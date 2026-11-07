@@ -4,6 +4,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 // modules
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
+// Only for EmbeddingOpenSearchService, used by
+// softDeleteByUserIntegrationId's bulk delete cascade to clean up
+// embedding chunks - EmbeddingConfigModule has no dependency back on this
+// module (or on UserIntegrationModule), so this stays one-directional,
+// same shape as every other embedding-related module pairing in this
+// codebase.
+import { EmbeddingConfigModule } from '../embedding-config/embedding-config.module';
 
 // entities
 
@@ -22,6 +29,7 @@ import { OpenSearchContentService } from './opensearch-content.service';
   imports: [
     TypeOrmModule.forFeature([UserIntegrationContentEntity]),
     forwardRef(() => AuthorizationModule),
+    EmbeddingConfigModule,
   ],
   controllers: [UserIntegrationContentController],
   providers: [UserIntegrationContentService, OpenSearchContentService],

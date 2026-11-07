@@ -17,6 +17,8 @@ import {
   UserIntegrationContentDuplicateError,
 } from './user-integration-content.error';
 import { userIntegrationContentLogs } from './user-integration-content.log';
+import { OpenSearchContentService } from './opensearch-content.service';
+import { EmbeddingOpenSearchService } from '../embedding-config/embedding-opensearch.service';
 
 // Domain Types
 
@@ -120,6 +122,8 @@ export class UserIntegrationContentService {
     private readonly contentRepository: Repository<UserIntegrationContentEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly openSearchContentService: OpenSearchContentService,
+    private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
   ) {}
 
   /**
@@ -564,7 +568,17 @@ export class UserIntegrationContentService {
    * Soft delete every content row belonging to a user integration - called
    * when that user integration itself is soft deleted, so a deleted
    * integration doesn't leave its content behind still readable/searchable.
-   * A single bulk UPDATE, not one delete per row.
+   * The Postgres side is a single bulk UPDATE, not one delete per row, but
+   * the OpenSearch/embedding cascade that follows it has to happen one
+   * content id at a time (or, for embeddings, one batched call) the same
+   * way the single-row delete path already does via
+   * ContentReconciliationService.handleDelete - there's no bulk
+   * equivalent of that cascade to reuse, only the single-row primitives
+   * (OpenSearchContentService.deleteOne, EmbeddingOpenSearchService's
+   * delete methods). A failure in either is logged and swallowed, not
+   * thrown - the Postgres soft-delete already succeeded and must not be
+   * undone by a search-index problem, same principle used everywhere else
+   * this cascade happens.
    */
   async softDeleteByUserIntegrationId(
     userIntegrationId: string,
@@ -584,9 +598,50 @@ export class UserIntegrationContentService {
     );
 
     try {
+      // Fetched before the soft-delete below - once deleted_at is set,
+      // this repository's default queries exclude the rows, so this is
+      // the last point they're visible without passing withDeleted: true.
+      const affected = await this.contentRepository.find({
+        where: { userIntegrationId },
+        select: ['id'],
+      });
+      const contentIds = affected.map((row) => row.id);
+
       const result = await this.contentRepository.softDelete({
         userIntegrationId,
       });
+
+      for (const contentId of contentIds) {
+        try {
+          await this.openSearchContentService.deleteOne(contentId);
+        } catch (openSearchError) {
+          this.logger.warnWithContext(
+            `Failed to delete content ${contentId} from OpenSearch during bulk soft-delete of user-integration ${userIntegrationId} (Postgres soft-delete already succeeded): ${
+              openSearchError instanceof Error
+                ? openSearchError.message
+                : String(openSearchError)
+            }`,
+            context,
+          );
+        }
+      }
+
+      if (contentIds.length > 0) {
+        try {
+          await this.embeddingOpenSearchService.deleteChunksByContentIds(
+            contentIds,
+          );
+        } catch (embeddingError) {
+          this.logger.warnWithContext(
+            `Failed to delete embedding chunks for ${contentIds.length} content id(s) during bulk soft-delete of user-integration ${userIntegrationId}: ${
+              embeddingError instanceof Error
+                ? embeddingError.message
+                : String(embeddingError)
+            }`,
+            context,
+          );
+        }
+      }
 
       this.logger.logWithContext(
         userIntegrationContentLogs.softDeleteByUserIntegrationIdComplete.replace(

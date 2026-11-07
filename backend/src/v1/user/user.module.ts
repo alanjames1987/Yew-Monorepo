@@ -4,6 +4,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 // modules
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
+// Only for UserIntegrationService, used by deleteOne() to cascade a
+// user's soft-delete down to their user_integration rows (which in turn
+// cascades to content) - see UserService.deleteOne(). UserIntegrationModule
+// has no dependency back on this module, so this stays one-directional.
+import { UserIntegrationModule } from '../user-integration/user-integration.module';
 
 // entities
 
@@ -21,6 +26,7 @@ import { UserService } from './user.service';
   imports: [
     TypeOrmModule.forFeature([UserEntity]),
     forwardRef(() => AuthorizationModule),
+    UserIntegrationModule,
   ],
   controllers: [UserController],
   providers: [UserService],

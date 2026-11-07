@@ -65,6 +65,8 @@ export const userLogs = createLogs('userLogs', {
   deleteOneNotFoundError: 'User not found for id: $ID',
   deleteOneUnexpectedError:
     'Unexpected error during user deletion for id: $ID with error: $ERROR',
+  deleteOneCascadingToUserIntegrations:
+    'Cascading user deletion for id: $ID to $COUNT user-integration(s)',
 
   // updatePassword method
   updatePasswordStarting:

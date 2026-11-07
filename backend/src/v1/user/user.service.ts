@@ -19,6 +19,8 @@ import {
 } from './user.error';
 import { userLogs } from './user.log';
 
+import { UserIntegrationService } from '../user-integration/user-integration.service';
+
 // Domain Types
 
 export interface User {
@@ -99,6 +101,7 @@ export class UserService {
     private readonly userRepository: Repository<UserEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly userIntegrationService: UserIntegrationService,
   ) {}
 
   /**
@@ -603,6 +606,30 @@ export class UserService {
       }
 
       await this.userRepository.softRemove(entity);
+
+      // Cascade: a deleted user shouldn't leave active integrations (and
+      // therefore their content) behind - same orchestrated-call shape
+      // UserIntegrationService.deleteOne() already uses one level down
+      // for its own cascade to content. No skip/limit passed - omitting
+      // both returns every matching row unpaginated (see
+      // UserIntegrationService.readMany), which is what a full cascade
+      // needs here, not a page of results.
+      const { results: userIntegrations } =
+        await this.userIntegrationService.readMany({ userId: values.id });
+
+      this.logger.logWithContext(
+        userLogs.deleteOneCascadingToUserIntegrations.replace({
+          id: values.id,
+          count: userIntegrations.length,
+        }),
+        context,
+      );
+
+      for (const userIntegration of userIntegrations) {
+        await this.userIntegrationService.deleteOne({
+          id: userIntegration.id,
+        });
+      }
 
       this.logger.logWithContext(
         userLogs.deleteOneComplete.replace({ id: values.id }),

@@ -6,6 +6,9 @@ import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
+import { OpenSearchContentService } from '../../../src/v1/user-integration-content/opensearch-content.service';
+import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
+
 describe('UserController (e2e)', () => {
   let options: any;
   let app: INestApplication;
@@ -15,10 +18,24 @@ describe('UserController (e2e)', () => {
   beforeAll(async () => {
     options = await App.init();
     app = options.app;
+
+    // OpenSearch isn't available in this e2e environment - see
+    // ftp-reconciliation.e2e-spec.ts's comment. The cascade exercised
+    // below (user -> user-integration -> content) ends up calling these,
+    // so they're stubbed the same way rather than left to hit a real
+    // cluster.
+    jest
+      .spyOn(app.get(OpenSearchContentService), 'deleteOne')
+      .mockResolvedValue(undefined);
+    jest
+      .spyOn(app.get(EmbeddingOpenSearchService), 'deleteChunksByContentIds')
+      .mockResolvedValue(undefined);
+
     await App.clearDatabase();
   });
 
   afterAll(async () => {
+    jest.restoreAllMocks();
     await App.clearDatabase();
     await App.close();
   });
@@ -69,6 +86,51 @@ describe('UserController (e2e)', () => {
       await request(app.getHttpServer())
         .delete(`/v1/user/${user.id}`)
         .expect(403);
+    });
+
+    it("(success) cascades to soft-delete the user's active user-integrations (and their content)", async () => {
+      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          status: 'active',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const content = await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: { title: 't', body: 'b', source: '', metadata: {} },
+          searchableText: 't',
+          externalId: 'ext-1',
+        }),
+      );
+
+      await request(app.getHttpServer())
+        .delete(`/v1/user/${user.id}`)
+        .set('Cookie', cookie)
+        .expect(204);
+
+      const integrationAfterDelete =
+        await options.REPOSITORIES.userIntegration.findOne({
+          where: { id: userIntegration.id },
+          withDeleted: true,
+        });
+      expect(integrationAfterDelete).not.toBeNull();
+      expect(integrationAfterDelete.deletedAt).toBeInstanceOf(Date);
+
+      const contentAfterDelete =
+        await options.REPOSITORIES.userIntegrationContent.findOne({
+          where: { id: content.id },
+          withDeleted: true,
+        });
+      expect(contentAfterDelete).not.toBeNull();
+      expect(contentAfterDelete.deletedAt).toBeInstanceOf(Date);
     });
 
     it('(success) can delete another user - no roles/admin concept yet', async () => {

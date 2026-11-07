@@ -14,6 +14,13 @@ export function embeddingIndexName(embeddingConfigId: string): string {
   return `embedding_chunks_${embeddingConfigId}`;
 }
 
+// Matches every embedding_config's index at once - see
+// deleteChunksByContentIds, the one caller that needs "all of them"
+// rather than one specific config's index. Kept next to
+// embeddingIndexName so the two stay in sync if the naming scheme ever
+// changes.
+const EMBEDDING_CHUNK_INDEX_WILDCARD = 'embedding_chunks_*';
+
 // Deterministic per (contentId, embeddingConfigId, chunkIndex) so
 // re-indexing/re-embedding overwrites the existing chunk document
 // instead of creating a duplicate.
@@ -245,6 +252,44 @@ export class EmbeddingOpenSearchService {
         ...this.contextService.getLoggingContext(),
         embeddingConfigId,
         contentId,
+      },
+    );
+  }
+
+  /**
+   * Delete every chunk document for a batch of content ids, across every
+   * embedding_config's index - used when a whole user-integration (and
+   * therefore all of its content) is soft deleted in bulk
+   * (UserIntegrationContentService.softDeleteByUserIntegrationId). Unlike
+   * deleteChunksByContentId, the caller there has no reason to know which
+   * embedding_config(s) were ever attached to that integration, so this
+   * targets the `embedding_chunks_*` wildcard instead of one config's
+   * index - every chunk document already carries its own contentId
+   * regardless of which index it lives in, so a single deleteByQuery
+   * against the wildcard finds all of them in one round trip.
+   * ignore_unavailable/allow_no_indices: true - fine if no embedding_config
+   * has ever indexed anything yet.
+   */
+  async deleteChunksByContentIds(contentIds: string[]): Promise<void> {
+    if (contentIds.length === 0) {
+      return;
+    }
+
+    await this.client.deleteByQuery({
+      index: EMBEDDING_CHUNK_INDEX_WILDCARD,
+      body: { query: { terms: { contentId: contentIds } } },
+      refresh: false,
+      ignore_unavailable: true,
+      allow_no_indices: true,
+    } as any);
+
+    this.logger.logWithContext(
+      `Deleted existing chunk documents for ${contentIds.length} content id(s) across all embedding configs`,
+      {
+        module: 'EmbeddingOpenSearchService',
+        method: 'deleteChunksByContentIds',
+        ...this.contextService.getLoggingContext(),
+        contentIdCount: contentIds.length,
       },
     );
   }
