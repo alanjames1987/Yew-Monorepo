@@ -1,0 +1,95 @@
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+
+import { ApiOkResponse, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { OauthConsentService } from './oauth-consent.service';
+
+import { OauthConsentNotFoundError } from './oauth-consent.error';
+
+import { OauthConsentReadManyQueryDTO } from './dto/request.dto';
+
+import {
+  OauthConsentReadManyResponseDTO,
+  OauthConsentReadOneResponseDTO,
+} from './dto/response.dto';
+
+// Management/revocation CRUD for persistent consent grants - not where
+// consent is created (that's the authorize flow's consent page - see
+// oauth-flow.controller.ts). No PATCH.
+@ApiTags('OAuth Consent')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'oauth-consent',
+})
+export class OauthConsentController {
+  constructor(private readonly oauthConsentService: OauthConsentService) {}
+
+  @Get()
+  @ApiOkResponse({ type: OauthConsentReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: OauthConsentReadManyQueryDTO,
+  ): Promise<OauthConsentReadManyResponseDTO> {
+    const { total, results } = await this.oauthConsentService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new OauthConsentReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: OauthConsentReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<OauthConsentReadOneResponseDTO> {
+    try {
+      const result = await this.oauthConsentService.readOne(req.user.id, id);
+      return new OauthConsentReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof OauthConsentNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  // Revoking consent cascades to every access/refresh token issued under
+  // it - see OauthConsentService.deleteOne.
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.oauthConsentService.deleteOne(req.user.id, id);
+    } catch (error) {
+      if (error instanceof OauthConsentNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}

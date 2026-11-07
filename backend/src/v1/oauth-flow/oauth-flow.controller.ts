@@ -1,0 +1,542 @@
+import { createHash } from 'crypto';
+
+import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common';
+import { Response } from 'express';
+
+import { BaseRequest } from '../../common/dto/requests';
+
+import { UserSessionService } from '../user-session/user-session.service';
+import { InvalidCredentialsError } from '../user-session/user-session.error';
+
+import {
+  OauthClientService,
+  type OauthClient,
+} from '../oauth-client/oauth-client.service';
+import { OauthConsentService } from '../oauth-consent/oauth-consent.service';
+import { OauthAccessTokenService } from '../oauth-access-token/oauth-access-token.service';
+import { OauthRefreshTokenService } from '../oauth-refresh-token/oauth-refresh-token.service';
+import { OauthRefreshTokenInvalidError } from '../oauth-refresh-token/oauth-refresh-token.error';
+
+import { OauthCodeService } from './oauth-code.service';
+import { OauthFlowInvalidRequestError } from './oauth-flow.error';
+import { escapeHtml } from './html';
+import {
+  MCP_CANONICAL_RESOURCE_URI,
+  OAUTH_ISSUER,
+  PROTECTED_RESOURCE_METADATA_URL,
+} from './oauth-flow.constants';
+
+// All of the actual OAuth protocol surface - see
+// plans/mcp-oauth-authorization.md. Unversioned (no /v1/ prefix - OAuth
+// well-known URIs are fixed by spec) and deliberately NOT wrapped by the
+// global ResponseInterceptor: handlers build their own exact response body
+// and return it via JSON.stringify(), reusing the same raw-string
+// passthrough the interceptor already has for /metrics, rather than
+// letting it splice requestId/duration/timestamp into a spec-defined
+// shape.
+@Controller()
+export class OauthFlowController {
+  constructor(
+    private readonly oauthClientService: OauthClientService,
+    private readonly oauthConsentService: OauthConsentService,
+    private readonly oauthAccessTokenService: OauthAccessTokenService,
+    private readonly oauthRefreshTokenService: OauthRefreshTokenService,
+    private readonly oauthCodeService: OauthCodeService,
+    private readonly userSessionService: UserSessionService,
+  ) {}
+
+  @Get('.well-known/oauth-protected-resource')
+  protectedResourceMetadata(): string {
+    return JSON.stringify({
+      resource: MCP_CANONICAL_RESOURCE_URI,
+      authorization_servers: [OAUTH_ISSUER],
+    });
+  }
+
+  @Get('.well-known/oauth-authorization-server')
+  authorizationServerMetadata(): string {
+    return JSON.stringify({
+      issuer: OAUTH_ISSUER,
+      authorization_endpoint: `${OAUTH_ISSUER}/oauth/authorize`,
+      token_endpoint: `${OAUTH_ISSUER}/oauth/token`,
+      registration_endpoint: `${OAUTH_ISSUER}/register`,
+      response_types_supported: ['code'],
+      grant_types_supported: ['authorization_code', 'refresh_token'],
+      code_challenge_methods_supported: ['S256'],
+      token_endpoint_auth_methods_supported: ['none'],
+    });
+  }
+
+  // Dynamic Client Registration (RFC 7591). Unauthenticated by design - a
+  // brand-new harness has no prior relationship with us yet, so it can't
+  // authenticate to register. See plan doc's "no rate limiting yet"
+  // decision.
+  @Post('register')
+  async register(
+    @Body()
+    body: {
+      redirect_uris?: string[];
+      client_name?: string;
+    },
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    if (!body.redirect_uris || body.redirect_uris.length === 0) {
+      // RFC 7591 3.2.2 - registration errors are 400, not Nest's default
+      // 201 for POST.
+      res.status(400);
+      return JSON.stringify({
+        error: 'invalid_client_metadata',
+        error_description: 'redirect_uris is required',
+      });
+    }
+
+    const client = await this.oauthClientService.registerOne({
+      clientName: body.client_name,
+      redirectUris: body.redirect_uris,
+    });
+
+    // RFC 7591 3.2.1 - 201 Created on success. Matches Nest's own default
+    // for POST, but set explicitly since the error branch above now sets
+    // its own status on the same response.
+    res.status(201);
+    return JSON.stringify({
+      client_id: client.clientId,
+      client_name: client.clientName,
+      redirect_uris: client.redirectUris,
+      grant_types: client.grantTypes,
+      response_types: client.responseTypes,
+      token_endpoint_auth_method: client.tokenEndpointAuthMethod,
+    });
+  }
+
+  @Get('oauth/authorize')
+  async authorize(
+    @Req() req: BaseRequest,
+    @Query()
+    query: {
+      client_id?: string;
+      redirect_uri?: string;
+      response_type?: string;
+      state?: string;
+      code_challenge?: string;
+      code_challenge_method?: string;
+      resource?: string;
+    },
+    @Res() res: Response,
+  ): Promise<void> {
+    let client: OauthClient;
+    try {
+      client = await this.validateAuthorizeRequest(query);
+    } catch (error) {
+      if (error instanceof OauthFlowInvalidRequestError) {
+        res
+          .status(400)
+          .send(`<!doctype html><p>${escapeHtml(error.message)}</p>`);
+        return;
+      }
+      throw error;
+    }
+
+    if (!req.session?.userId) {
+      res.status(200).send(this.renderLoginPage(req.url, null));
+      return;
+    }
+
+    const consent = await this.oauthConsentService.readOneForUserAndClient(
+      req.session.userId,
+      client.id,
+    );
+
+    if (!consent) {
+      res
+        .status(200)
+        .send(
+          this.renderConsentPage(
+            client.clientName || client.clientId,
+            query as Required<typeof query>,
+          ),
+        );
+      return;
+    }
+
+    const code = await this.oauthCodeService.issueOne({
+      oauthClientId: client.id,
+      userId: req.session.userId,
+      oauthConsentId: consent.id,
+      redirectUri: query.redirect_uri!,
+      codeChallenge: query.code_challenge!,
+      codeChallengeMethod: query.code_challenge_method!,
+      resource: query.resource!,
+    });
+
+    this.redirectWithCode(res, query.redirect_uri!, code, query.state);
+  }
+
+  // Backend-only login form, not the Svelte frontend - see plan doc. Reuses
+  // UserSessionService (the same verification UserSessionController's own
+  // POST /v1/user-session uses) rather than reimplementing it.
+  @Post('oauth/login')
+  async login(
+    @Req() req: BaseRequest,
+    @Body() body: { email?: string; password?: string; return_to?: string },
+    @Res() res: Response,
+  ): Promise<void> {
+    const returnTo = body.return_to || '';
+
+    try {
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      const session = await this.userSessionService.createOne({
+        email: body.email || '',
+        password: body.password || '',
+        sessionId: req.session.id,
+        ipAddress: req.ip || req.connection?.remoteAddress,
+        userAgent: req.get('user-agent'),
+        expiresAt,
+      });
+
+      req.session.userId = session.userId;
+
+      res.redirect(302, `/oauth/authorize?${returnTo}`);
+    } catch (error) {
+      if (error instanceof InvalidCredentialsError) {
+        res
+          .status(401)
+          .send(
+            this.renderLoginPage(
+              `/oauth/authorize?${returnTo}`,
+              returnTo,
+              true,
+            ),
+          );
+        return;
+      }
+      throw error;
+    }
+  }
+
+  @Post('oauth/consent')
+  async consent(
+    @Req() req: BaseRequest,
+    @Body()
+    body: {
+      approve?: string;
+      client_id?: string;
+      redirect_uri?: string;
+      state?: string;
+      code_challenge?: string;
+      code_challenge_method?: string;
+      resource?: string;
+    },
+    @Res() res: Response,
+  ): Promise<void> {
+    if (!req.session?.userId) {
+      res.status(401).send('<!doctype html><p>Not authenticated.</p>');
+      return;
+    }
+
+    let client: OauthClient;
+    try {
+      client = await this.validateAuthorizeRequest(body);
+    } catch (error) {
+      if (error instanceof OauthFlowInvalidRequestError) {
+        res
+          .status(400)
+          .send(`<!doctype html><p>${escapeHtml(error.message)}</p>`);
+        return;
+      }
+      throw error;
+    }
+
+    if (body.approve !== 'true') {
+      this.redirectWithError(
+        res,
+        body.redirect_uri!,
+        'access_denied',
+        body.state,
+      );
+      return;
+    }
+
+    const consent = await this.oauthConsentService.createOne({
+      userId: req.session.userId,
+      oauthClientId: client.id,
+    });
+
+    const code = await this.oauthCodeService.issueOne({
+      oauthClientId: client.id,
+      userId: req.session.userId,
+      oauthConsentId: consent.id,
+      redirectUri: body.redirect_uri!,
+      codeChallenge: body.code_challenge!,
+      codeChallengeMethod: body.code_challenge_method!,
+      resource: body.resource!,
+    });
+
+    this.redirectWithCode(res, body.redirect_uri!, code, body.state);
+  }
+
+  @Post('oauth/token')
+  async token(
+    @Body()
+    body: {
+      grant_type?: string;
+      code?: string;
+      redirect_uri?: string;
+      client_id?: string;
+      code_verifier?: string;
+      resource?: string;
+      refresh_token?: string;
+    },
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    // RFC 6749 5.1 - 200 on success, not Nest's default 201 for POST. The
+    // error branches below (and inside the two private handlers) override
+    // this to 400 per 5.2.
+    res.status(200);
+
+    if (body.grant_type === 'authorization_code') {
+      return this.tokenFromAuthorizationCode(body, res);
+    }
+
+    if (body.grant_type === 'refresh_token') {
+      return this.tokenFromRefreshToken(body, res);
+    }
+
+    res.status(400);
+    return JSON.stringify({ error: 'unsupported_grant_type' });
+  }
+
+  private async tokenFromAuthorizationCode(
+    body: {
+      code?: string;
+      redirect_uri?: string;
+      client_id?: string;
+      code_verifier?: string;
+      resource?: string;
+    },
+    res: Response,
+  ): Promise<string> {
+    if (!body.code || !body.code_verifier || !body.client_id) {
+      res.status(400);
+      return JSON.stringify({ error: 'invalid_request' });
+    }
+
+    const payload = await this.oauthCodeService.redeemOne(body.code);
+    if (!payload) {
+      res.status(400);
+      return JSON.stringify({ error: 'invalid_grant' });
+    }
+
+    const client = await this.oauthClientService.readOneByClientId(
+      body.client_id,
+    );
+
+    if (
+      !client ||
+      client.id !== payload.oauthClientId ||
+      body.redirect_uri !== payload.redirectUri ||
+      body.resource !== payload.resource
+    ) {
+      res.status(400);
+      return JSON.stringify({ error: 'invalid_grant' });
+    }
+
+    const expectedChallenge = createHash('sha256')
+      .update(body.code_verifier)
+      .digest('base64url');
+
+    if (expectedChallenge !== payload.codeChallenge) {
+      res.status(400);
+      return JSON.stringify({ error: 'invalid_grant' });
+    }
+
+    const { token: accessToken, accessToken: accessTokenRecord } =
+      await this.oauthAccessTokenService.issueOne({
+        oauthClientId: payload.oauthClientId,
+        userId: payload.userId,
+        oauthConsentId: payload.oauthConsentId,
+      });
+
+    const { token: refreshToken } =
+      await this.oauthRefreshTokenService.issueOne({
+        oauthClientId: payload.oauthClientId,
+        userId: payload.userId,
+        oauthConsentId: payload.oauthConsentId,
+        accessTokenId: accessTokenRecord.id,
+      });
+
+    return JSON.stringify({
+      access_token: accessToken,
+      token_type: 'Bearer',
+      expires_in: Math.floor(
+        (accessTokenRecord.expiresAt.getTime() - Date.now()) / 1000,
+      ),
+      refresh_token: refreshToken,
+    });
+  }
+
+  private async tokenFromRefreshToken(
+    body: { refresh_token?: string; resource?: string },
+    res: Response,
+  ): Promise<string> {
+    if (!body.refresh_token) {
+      res.status(400);
+      return JSON.stringify({ error: 'invalid_request' });
+    }
+
+    if (body.resource !== MCP_CANONICAL_RESOURCE_URI) {
+      res.status(400);
+      return JSON.stringify({ error: 'invalid_target' });
+    }
+
+    try {
+      const rotated = await this.oauthRefreshTokenService.rotateOne(
+        body.refresh_token,
+      );
+
+      return JSON.stringify({
+        access_token: rotated.accessToken,
+        token_type: 'Bearer',
+        expires_in: Math.floor(
+          (rotated.accessTokenRecord.expiresAt.getTime() - Date.now()) / 1000,
+        ),
+        refresh_token: rotated.refreshToken,
+      });
+    } catch (error) {
+      if (error instanceof OauthRefreshTokenInvalidError) {
+        res.status(400);
+        return JSON.stringify({ error: 'invalid_grant' });
+      }
+      throw error;
+    }
+  }
+
+  private async validateAuthorizeRequest(query: {
+    client_id?: string;
+    redirect_uri?: string;
+    response_type?: string;
+    code_challenge?: string;
+    code_challenge_method?: string;
+    resource?: string;
+  }): Promise<OauthClient> {
+    if (!query.client_id) {
+      throw new OauthFlowInvalidRequestError('client_id is required');
+    }
+
+    const client = await this.oauthClientService.readOneByClientId(
+      query.client_id,
+    );
+    if (!client) {
+      throw new OauthFlowInvalidRequestError('Unknown client_id');
+    }
+
+    if (
+      !query.redirect_uri ||
+      !client.redirectUris.includes(query.redirect_uri)
+    ) {
+      throw new OauthFlowInvalidRequestError(
+        'redirect_uri is not registered for this client',
+      );
+    }
+
+    if (query.response_type && query.response_type !== 'code') {
+      throw new OauthFlowInvalidRequestError(
+        'Only response_type=code is supported',
+      );
+    }
+
+    if (!query.code_challenge || query.code_challenge_method !== 'S256') {
+      throw new OauthFlowInvalidRequestError('PKCE (S256) is required');
+    }
+
+    if (query.resource !== MCP_CANONICAL_RESOURCE_URI) {
+      throw new OauthFlowInvalidRequestError(
+        `resource must be ${MCP_CANONICAL_RESOURCE_URI}`,
+      );
+    }
+
+    return client;
+  }
+
+  private redirectWithCode(
+    res: Response,
+    redirectUri: string,
+    code: string,
+    state?: string,
+  ): void {
+    const url = new URL(redirectUri);
+    url.searchParams.set('code', code);
+    if (state) url.searchParams.set('state', state);
+    res.redirect(302, url.toString());
+  }
+
+  private redirectWithError(
+    res: Response,
+    redirectUri: string,
+    error: string,
+    state?: string,
+  ): void {
+    const url = new URL(redirectUri);
+    url.searchParams.set('error', error);
+    if (state) url.searchParams.set('state', state);
+    res.redirect(302, url.toString());
+  }
+
+  // Plain, unstyled, backend-rendered - not the Svelte frontend, not meant
+  // to be polished. See plan doc.
+  private renderLoginPage(
+    returnToUrl: string,
+    returnToQuery: string | null,
+    failed = false,
+  ): string {
+    const query = returnToQuery ?? returnToUrl.split('?')[1] ?? '';
+    return `<!doctype html>
+<html><body>
+<h1>Log in to Yew Search</h1>
+${failed ? '<p>Invalid email or password.</p>' : ''}
+<form method="post" action="/oauth/login">
+  <input type="hidden" name="return_to" value="${escapeHtml(query)}" />
+  <label>Email <input type="email" name="email" required /></label><br/>
+  <label>Password <input type="password" name="password" required /></label><br/>
+  <button type="submit">Log in</button>
+</form>
+</body></html>`;
+  }
+
+  private renderConsentPage(
+    clientLabel: string,
+    query: {
+      client_id: string;
+      redirect_uri: string;
+      state?: string;
+      code_challenge: string;
+      code_challenge_method: string;
+      resource: string;
+    },
+  ): string {
+    const hidden = (name: string, value?: string) =>
+      value === undefined
+        ? ''
+        : `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`;
+
+    return `<!doctype html>
+<html><body>
+<h1>Allow access?</h1>
+<p><strong>${escapeHtml(clientLabel)}</strong> wants to access your Yew Search data via MCP.</p>
+<form method="post" action="/oauth/consent">
+  ${hidden('client_id', query.client_id)}
+  ${hidden('redirect_uri', query.redirect_uri)}
+  ${hidden('state', query.state)}
+  ${hidden('code_challenge', query.code_challenge)}
+  ${hidden('code_challenge_method', query.code_challenge_method)}
+  ${hidden('resource', query.resource)}
+  <button type="submit" name="approve" value="true">Allow</button>
+  <button type="submit" name="approve" value="false">Deny</button>
+</form>
+</body></html>`;
+  }
+}

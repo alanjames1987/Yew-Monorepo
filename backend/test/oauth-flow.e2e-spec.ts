@@ -1,0 +1,378 @@
+import { createHash, randomBytes } from 'crypto';
+
+import { INestApplication } from '@nestjs/common';
+import { AddressInfo } from 'net';
+
+import { default as request } from 'supertest';
+
+import { Client } from '@modelcontextprotocol/sdk/client';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+
+import { App } from './util/app.module';
+import { userMock, createUser } from './util/user.mock';
+
+import { MCP_CANONICAL_RESOURCE_URI } from '../src/v1/oauth-flow/oauth-flow.constants';
+
+// Full MCP OAuth protocol flow (RFC 8414 / RFC 7591 / OAuth 2.1 + PKCE) -
+// see plans/mcp-oauth-authorization.md. Exercises DCR, the
+// authorize/login/consent redirect chain, authorization_code and
+// refresh_token token exchange, the issued Bearer token actually working
+// against the MCP endpoint, refresh rotation + replay rejection, and
+// consent-revocation cascading to kill live tokens.
+describe('MCP OAuth flow (e2e)', () => {
+  let options: any;
+  let app: INestApplication;
+  let baseUrl: string;
+
+  const redirectUri = 'http://127.0.0.1:9999/callback';
+
+  beforeAll(async () => {
+    options = await App.init();
+    app = options.app;
+    await App.clearDatabase();
+
+    await app.listen(0);
+    const address = app.getHttpServer().address() as AddressInfo;
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterAll(async () => {
+    await App.clearDatabase();
+    await App.close();
+  });
+
+  function pkce() {
+    const verifier = randomBytes(32).toString('base64url');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    return { verifier, challenge };
+  }
+
+  function authorizeQuery(params: {
+    clientId: string;
+    challenge: string;
+    state?: string;
+  }) {
+    const query = new URLSearchParams({
+      client_id: params.clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      code_challenge: params.challenge,
+      code_challenge_method: 'S256',
+      resource: MCP_CANONICAL_RESOURCE_URI,
+    });
+    if (params.state) query.set('state', params.state);
+    return query.toString();
+  }
+
+  async function registerClient(clientName: string) {
+    const response = await request(app.getHttpServer())
+      .post('/register')
+      .send({ redirect_uris: [redirectUri], client_name: clientName })
+      .expect(201);
+
+    const body = JSON.parse(response.text);
+    expect(body.client_id).toBeDefined();
+    expect(body.token_endpoint_auth_method).toBe('none');
+    return body.client_id as string;
+  }
+
+  function extractCodeFromLocation(location: string) {
+    const url = new URL(location);
+    expect(url.origin + url.pathname).toBe(redirectUri);
+    return url.searchParams.get('code');
+  }
+
+  it('rejects registration with no redirect_uris', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/register')
+      .send({})
+      .expect(201);
+
+    const body = JSON.parse(response.text);
+    expect(body.error).toBe('invalid_client_metadata');
+  });
+
+  it('exposes RFC 8414 / RFC 9728 metadata documents', async () => {
+    const protectedResource = await request(app.getHttpServer())
+      .get('/.well-known/oauth-protected-resource')
+      .expect(200);
+    expect(JSON.parse(protectedResource.text).resource).toBe(
+      MCP_CANONICAL_RESOURCE_URI,
+    );
+
+    const authServer = await request(app.getHttpServer())
+      .get('/.well-known/oauth-authorization-server')
+      .expect(200);
+    const authServerBody = JSON.parse(authServer.text);
+    expect(authServerBody.authorization_endpoint).toContain('/oauth/authorize');
+    expect(authServerBody.code_challenge_methods_supported).toEqual(['S256']);
+  });
+
+  it('rejects /oauth/authorize for an unregistered redirect_uri', async () => {
+    const clientId = await registerClient('bad-redirect-harness');
+    const { challenge } = pkce();
+
+    const query = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: 'http://127.0.0.1:9999/not-registered',
+      response_type: 'code',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      resource: MCP_CANONICAL_RESOURCE_URI,
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/oauth/authorize?${query.toString()}`)
+      .expect(400);
+
+    expect(response.text).toContain('redirect_uri');
+  });
+
+  it(
+    'runs the full flow: DCR -> login -> consent -> token -> MCP call -> ' +
+      'refresh rotation -> consent revocation cascade',
+    async () => {
+      const clientId = await registerClient('omp-harness');
+      const user = await createUser({ options, user: userMock.user });
+
+      const agent = request.agent(app.getHttpServer());
+      const { verifier, challenge } = pkce();
+      const query = authorizeQuery({ clientId, challenge, state: 'xyz' });
+
+      // Not logged in yet - backend-rendered login page, not the Svelte
+      // frontend.
+      const loginPage = await agent
+        .get(`/oauth/authorize?${query}`)
+        .expect(200);
+      expect(loginPage.text).toContain(
+        '<form method="post" action="/oauth/login"',
+      );
+      expect(loginPage.text).toContain(
+        `value="${query.replace(/&/g, '&amp;')}"`,
+      );
+
+      const loginRedirect = await agent
+        .post('/oauth/login')
+        .type('form')
+        .send({
+          email: userMock.user.email,
+          password: userMock.user.password,
+          return_to: query,
+        })
+        .expect(302);
+      expect(loginRedirect.headers.location).toBe(`/oauth/authorize?${query}`);
+
+      // First time for this (user, client) pair - no consent on file yet,
+      // so the consent page is rendered rather than a code being issued.
+      const consentPage = await agent
+        .get(`/oauth/authorize?${query}`)
+        .expect(200);
+      expect(consentPage.text).toContain('Allow access?');
+      expect(consentPage.text).toContain('omp-harness');
+
+      const consentRedirect = await agent
+        .post('/oauth/consent')
+        .type('form')
+        .send({
+          approve: 'true',
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          state: 'xyz',
+          code_challenge: challenge,
+          code_challenge_method: 'S256',
+          resource: MCP_CANONICAL_RESOURCE_URI,
+        })
+        .expect(302);
+
+      const location = consentRedirect.headers.location as string;
+      expect(new URL(location).searchParams.get('state')).toBe('xyz');
+      const code = extractCodeFromLocation(location);
+      expect(code).toBeTruthy();
+
+      // Wrong PKCE verifier must be rejected.
+      const wrongVerifierResponse = await request(app.getHttpServer())
+        .post('/oauth/token')
+        .send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          client_id: clientId,
+          code_verifier: 'not-the-real-verifier',
+          resource: MCP_CANONICAL_RESOURCE_URI,
+        })
+        .expect(400);
+      expect(JSON.parse(wrongVerifierResponse.text).error).toBe(
+        'invalid_grant',
+      );
+
+      // The code is single-use even on a failed exchange (redeemOne
+      // deletes before verifying PKCE) - get a fresh one. Consent already
+      // exists now, so this GET issues a code directly without a consent
+      // page.
+      const skipConsentRedirect = await agent
+        .get(`/oauth/authorize?${query}`)
+        .expect(302);
+      const secondCode = extractCodeFromLocation(
+        skipConsentRedirect.headers.location as string,
+      );
+
+      const tokenResponse = await request(app.getHttpServer())
+        .post('/oauth/token')
+        .send({
+          grant_type: 'authorization_code',
+          code: secondCode,
+          redirect_uri: redirectUri,
+          client_id: clientId,
+          code_verifier: verifier,
+          resource: MCP_CANONICAL_RESOURCE_URI,
+        })
+        .expect(200);
+      expect(tokenResponse.headers['content-type']).toContain(
+        'application/json',
+      );
+      expect(tokenResponse.headers['cache-control']).toBe('no-store');
+
+      const tokenBody = JSON.parse(tokenResponse.text);
+      expect(tokenBody.token_type).toBe('Bearer');
+      expect(tokenBody.access_token).toBeTruthy();
+      expect(tokenBody.refresh_token).toBeTruthy();
+
+      // Replaying the authorization code must fail - single-use.
+      const replayResponse = await request(app.getHttpServer())
+        .post('/oauth/token')
+        .send({
+          grant_type: 'authorization_code',
+          code: secondCode,
+          redirect_uri: redirectUri,
+          client_id: clientId,
+          code_verifier: verifier,
+          resource: MCP_CANONICAL_RESOURCE_URI,
+        })
+        .expect(400);
+      expect(JSON.parse(replayResponse.text).error).toBe('invalid_grant');
+
+      // The issued access token actually authenticates an MCP tool call.
+      const mcpClient = new Client({
+        name: 'oauth-flow-e2e',
+        version: '0.0.1',
+      });
+      const mcpTransport = new StreamableHTTPClientTransport(
+        new URL(`${baseUrl}/mcp`),
+        {
+          requestInit: {
+            headers: { Authorization: `Bearer ${tokenBody.access_token}` },
+          },
+        },
+      );
+      await mcpClient.connect(mcpTransport);
+
+      try {
+        const meResult = await mcpClient.callTool({
+          name: 'user.me',
+          arguments: {},
+        });
+        const me = meResult.structuredContent as any;
+        expect(me.userId).toBe(user.id.toString());
+        expect(me.email).toBe(userMock.user.email);
+      } finally {
+        await mcpTransport.close();
+      }
+
+      // Refresh rotation: issues a brand new access/refresh pair and
+      // revokes the old access token.
+      const rotateResponse = await request(app.getHttpServer())
+        .post('/oauth/token')
+        .send({
+          grant_type: 'refresh_token',
+          refresh_token: tokenBody.refresh_token,
+          resource: MCP_CANONICAL_RESOURCE_URI,
+        })
+        .expect(200);
+      const rotatedBody = JSON.parse(rotateResponse.text);
+      expect(rotatedBody.access_token).not.toBe(tokenBody.access_token);
+      expect(rotatedBody.refresh_token).not.toBe(tokenBody.refresh_token);
+
+      // Replaying the now-rotated-away refresh token must fail.
+      const replayedRefresh = await request(app.getHttpServer())
+        .post('/oauth/token')
+        .send({
+          grant_type: 'refresh_token',
+          refresh_token: tokenBody.refresh_token,
+          resource: MCP_CANONICAL_RESOURCE_URI,
+        })
+        .expect(400);
+      expect(JSON.parse(replayedRefresh.text).error).toBe('invalid_grant');
+
+      // The pre-rotation access token no longer works.
+      const staleTransport = new StreamableHTTPClientTransport(
+        new URL(`${baseUrl}/mcp`),
+        {
+          requestInit: {
+            headers: { Authorization: `Bearer ${tokenBody.access_token}` },
+          },
+        },
+      );
+      const staleClient = new Client({
+        name: 'oauth-flow-e2e-stale',
+        version: '0.0.1',
+      });
+      await expect(staleClient.connect(staleTransport)).rejects.toBeDefined();
+
+      // The post-rotation access token works.
+      const freshTransport = new StreamableHTTPClientTransport(
+        new URL(`${baseUrl}/mcp`),
+        {
+          requestInit: {
+            headers: {
+              Authorization: `Bearer ${rotatedBody.access_token}`,
+            },
+          },
+        },
+      );
+      const freshClient = new Client({
+        name: 'oauth-flow-e2e-fresh',
+        version: '0.0.1',
+      });
+      await freshClient.connect(freshTransport);
+
+      let consentId: string;
+      try {
+        const freshMeResult = await freshClient.callTool({
+          name: 'user.me',
+          arguments: {},
+        });
+        expect((freshMeResult.structuredContent as any).userId).toBe(
+          user.id.toString(),
+        );
+
+        const consents = await agent.get('/v1/oauth-consent').expect(200);
+        expect(consents.body.pagination.total).toBe(1);
+        consentId = consents.body.results[0].id;
+      } finally {
+        await freshTransport.close();
+      }
+
+      // Revoking the consent cascades to kill the still-live
+      // post-rotation access token.
+      await agent.delete(`/v1/oauth-consent/${consentId}`).expect(204);
+
+      const revokedTransport = new StreamableHTTPClientTransport(
+        new URL(`${baseUrl}/mcp`),
+        {
+          requestInit: {
+            headers: {
+              Authorization: `Bearer ${rotatedBody.access_token}`,
+            },
+          },
+        },
+      );
+      const revokedClient = new Client({
+        name: 'oauth-flow-e2e-revoked',
+        version: '0.0.1',
+      });
+      await expect(
+        revokedClient.connect(revokedTransport),
+      ).rejects.toBeDefined();
+    },
+  );
+});

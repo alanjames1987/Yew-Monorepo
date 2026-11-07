@@ -18,6 +18,10 @@ import { EmbeddingConfigEntity } from '../v1/embedding-config/entities/embedding
 import { UserIntegrationEmbeddingConfigEntity } from '../v1/user-integration-embedding-config/entities/user-integration-embedding-config.entity';
 import { RagConfigEntity } from '../v1/rag-config/entities/rag-config.entity';
 import { AgentConfigEntity } from '../v1/agent-config/entities/agent-config.entity';
+import { OauthClientEntity } from '../v1/oauth-client/entities/oauth-client.entity';
+import { OauthConsentEntity } from '../v1/oauth-consent/entities/oauth-consent.entity';
+import { OauthAccessTokenEntity } from '../v1/oauth-access-token/entities/oauth-access-token.entity';
+import { OauthRefreshTokenEntity } from '../v1/oauth-refresh-token/entities/oauth-refresh-token.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file
@@ -64,6 +68,10 @@ export default new DataSource({
     UserIntegrationEmbeddingConfigEntity,
     RagConfigEntity,
     AgentConfigEntity,
+    OauthClientEntity,
+    OauthConsentEntity,
+    OauthAccessTokenEntity,
+    OauthRefreshTokenEntity,
   ],
 
   // Migration files location

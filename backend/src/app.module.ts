@@ -36,6 +36,11 @@ import { UserIntegrationEmbeddingConfigModule } from './v1/user-integration-embe
 import { RagConfigModule } from './v1/rag-config/rag-config.module';
 import { AgentConfigModule } from './v1/agent-config/agent-config.module';
 import { SearchModule } from './v1/search/search.module';
+import { OauthClientModule } from './v1/oauth-client/oauth-client.module';
+import { OauthConsentModule } from './v1/oauth-consent/oauth-consent.module';
+import { OauthAccessTokenModule } from './v1/oauth-access-token/oauth-access-token.module';
+import { OauthRefreshTokenModule } from './v1/oauth-refresh-token/oauth-refresh-token.module';
+import { OauthFlowModule } from './v1/oauth-flow/oauth-flow.module';
 
 // integration polling
 
@@ -107,6 +112,11 @@ import { RootController } from './app.controller';
     RagConfigModule,
     AgentConfigModule,
     SearchModule,
+    OauthClientModule,
+    OauthConsentModule,
+    OauthAccessTokenModule,
+    OauthRefreshTokenModule,
+    OauthFlowModule,
 
     PollingModule,
 

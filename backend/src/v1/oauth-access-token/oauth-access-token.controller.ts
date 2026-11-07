@@ -1,0 +1,98 @@
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+
+import { ApiOkResponse, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { OauthAccessTokenService } from './oauth-access-token.service';
+
+import { OauthAccessTokenNotFoundError } from './oauth-access-token.error';
+
+import { OauthAccessTokenReadManyQueryDTO } from './dto/request.dto';
+
+import {
+  OauthAccessTokenReadManyResponseDTO,
+  OauthAccessTokenReadOneResponseDTO,
+} from './dto/response.dto';
+
+// Management/revocation CRUD - not where tokens are issued (that's
+// POST /oauth/token - see oauth-flow.controller.ts). No PATCH, no POST -
+// the token value itself is never accepted or returned here, only metadata.
+@ApiTags('OAuth Access Token')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'oauth-access-token',
+})
+export class OauthAccessTokenController {
+  constructor(
+    private readonly oauthAccessTokenService: OauthAccessTokenService,
+  ) {}
+
+  @Get()
+  @ApiOkResponse({ type: OauthAccessTokenReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: OauthAccessTokenReadManyQueryDTO,
+  ): Promise<OauthAccessTokenReadManyResponseDTO> {
+    const { total, results } = await this.oauthAccessTokenService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new OauthAccessTokenReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: OauthAccessTokenReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<OauthAccessTokenReadOneResponseDTO> {
+    try {
+      const result = await this.oauthAccessTokenService.readOne(
+        req.user.id,
+        id,
+      );
+      return new OauthAccessTokenReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof OauthAccessTokenNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.oauthAccessTokenService.revokeOne(req.user.id, id);
+    } catch (error) {
+      if (error instanceof OauthAccessTokenNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}
