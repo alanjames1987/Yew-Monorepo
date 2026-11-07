@@ -86,7 +86,7 @@ describe('MCP OAuth flow (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/register')
       .send({})
-      .expect(201);
+      .expect(400);
 
     const body = JSON.parse(response.text);
     expect(body.error).toBe('invalid_client_metadata');
@@ -126,6 +126,70 @@ describe('MCP OAuth flow (e2e)', () => {
       .expect(400);
 
     expect(response.text).toContain('redirect_uri');
+  });
+
+  it('rejects /oauth/authorize for an unknown client_id', async () => {
+    const { challenge } = pkce();
+    const query = new URLSearchParams({
+      client_id: 'does-not-exist',
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      resource: MCP_CANONICAL_RESOURCE_URI,
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/oauth/authorize?${query.toString()}`)
+      .expect(400);
+
+    expect(response.text).toContain('Unknown client_id');
+  });
+
+  it('rejects /oauth/authorize missing PKCE', async () => {
+    const clientId = await registerClient('no-pkce-harness');
+    const query = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      resource: MCP_CANONICAL_RESOURCE_URI,
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/oauth/authorize?${query.toString()}`)
+      .expect(400);
+
+    expect(response.text).toContain('PKCE');
+  });
+
+  it('rejects /oauth/authorize for a non-canonical resource', async () => {
+    const clientId = await registerClient('wrong-resource-harness');
+    const { challenge } = pkce();
+    const query = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      resource: 'https://not-mcp.example',
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/oauth/authorize?${query.toString()}`)
+      .expect(400);
+
+    expect(response.text).toContain(MCP_CANONICAL_RESOURCE_URI);
+  });
+
+  it('rejects management endpoints without a session', async () => {
+    await request(app.getHttpServer()).get('/v1/oauth-client').expect(403);
+    await request(app.getHttpServer()).get('/v1/oauth-consent').expect(403);
+    await request(app.getHttpServer())
+      .get('/v1/oauth-access-token')
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/v1/oauth-refresh-token')
+      .expect(403);
   });
 
   it(
