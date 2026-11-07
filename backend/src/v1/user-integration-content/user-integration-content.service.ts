@@ -261,7 +261,12 @@ export class UserIntegrationContentService {
             `Unsupported sort key: ${values.sortKey}`,
           );
         }
-        const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
+        // ToSort() (see common/dto/transforms.ts) transforms the DTO's
+        // sortValue to 1/-1 before this ever arrives here - checking for
+        // the literal string too matches search.service.ts's getSort(),
+        // in case this is ever called with an untransformed raw value.
+        const order =
+          values.sortValue === 'asc' || values.sortValue === 1 ? 'ASC' : 'DESC';
         queryBuilder.orderBy(
           SORT_FIELDS[values.sortKey as UserIntegrationContentSortKey],
           order,

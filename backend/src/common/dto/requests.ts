@@ -12,7 +12,6 @@ import {
   Min,
   Max,
   IsUUID,
-  IsIn,
 } from 'class-validator';
 
 import { SORT_VALUE_OPTIONS } from './enums';
@@ -109,8 +108,14 @@ export class BaseReadManyQueryDTO {
     enum: SORT_VALUE_OPTIONS,
   })
   @IsOptional()
+  // ToSort() already validates against SORT_VALUE_OPTIONS and throws its
+  // own BadRequestException for anything else (see transforms.ts) - it
+  // also transforms the value to a number (1/-1) first. An @IsIn(
+  // SORT_VALUE_OPTIONS) here ran after that transform and compared the
+  // transformed number against the string whitelist, so it rejected
+  // every legitimate value (1 !== '1') - confirmed live, every endpoint
+  // using this base DTO 400'd on any real sortKey/sortValue pair.
   @ToSort()
-  @IsIn(SORT_VALUE_OPTIONS)
   public sortValue?: string;
 
   @ApiPropertyOptional({

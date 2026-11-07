@@ -6,7 +6,10 @@ export interface BaseReadManyInput {
   skip?: number;
   limit?: number;
   sortKey?: string;
-  sortValue?: string;
+  // ToSort() (see common/dto/transforms.ts) transforms this to 1/-1
+  // before it ever reaches a service - string is kept in the union for
+  // callers invoked directly, bypassing the DTO transform.
+  sortValue?: string | number;
   createdAtFrom?: Date;
   createdAtTo?: Date;
   updatedAtFrom?: Date;
