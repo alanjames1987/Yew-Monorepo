@@ -88,6 +88,18 @@ describe('MCP search tool (e2e)', () => {
       expect(searchTool?.inputSchema.properties?.q?.description).toEqual(
         expect.stringContaining('search query'),
       );
+      // Regression check for the Date-typed-schema bug: listTools() itself
+      // used to throw "Date cannot be represented in JSON Schema" before
+      // even reaching this point, because updatedAtFrom/updatedAtTo were
+      // z.coerce.date() - a type with no JSON Schema representation under
+      // @rekog/mcp-nest's zod conversion. Getting this far at all proves
+      // the fix; this also pins the resulting schema shape.
+      expect(
+        (searchTool?.inputSchema.properties?.updatedAtFrom as any)?.type,
+      ).toBe('string');
+      expect(
+        (searchTool?.inputSchema.properties?.updatedAtFrom as any)?.format,
+      ).toBe('date-time');
 
       const result = await client.callTool({
         name: 'search',
@@ -251,6 +263,75 @@ describe('MCP search tool (e2e)', () => {
       expect(
         structured.items.map((i: any) => i.userIntegrationContentId),
       ).toEqual([older.id, newer.id]);
+    } finally {
+      await transport.close();
+    }
+  });
+
+  it('filters by updatedAtFrom/updatedAtTo passed as ISO strings', async () => {
+    const { user, cookie } = await createUserAndSessionCookie({
+      options,
+      user: { name: 'test4', email: 'test4@test.com', password: 'password' },
+    });
+
+    const userIntegration = await options.REPOSITORIES.userIntegration.save(
+      options.REPOSITORIES.userIntegration.create({
+        userId: user.id,
+        integrationId: 'hello-world',
+        integrationDomain: 'hello-world',
+        lastSyncAt: new Date(),
+        nextSyncAt: new Date(),
+      }),
+    );
+
+    const inRange = await options.REPOSITORIES.userIntegrationContent.save(
+      options.REPOSITORIES.userIntegrationContent.create({
+        userId: user.id,
+        userIntegrationId: userIntegration.id,
+        integrationDomain: 'hello-world',
+        content: {},
+        searchableText: 'datefilter content in range',
+        externalId: 'datefilter-in-range',
+        externalTimestamp: new Date(),
+      }),
+    );
+    await options.dataSource.query(
+      'UPDATE user_integration_content SET updated_at = $1 WHERE id = $2',
+      [new Date('2026-06-15'), inRange.id],
+    );
+
+    const outOfRange = await options.REPOSITORIES.userIntegrationContent.save(
+      options.REPOSITORIES.userIntegrationContent.create({
+        userId: user.id,
+        userIntegrationId: userIntegration.id,
+        integrationDomain: 'hello-world',
+        content: {},
+        searchableText: 'datefilter content out of range',
+        externalId: 'datefilter-out-of-range',
+        externalTimestamp: new Date(),
+      }),
+    );
+    await options.dataSource.query(
+      'UPDATE user_integration_content SET updated_at = $1 WHERE id = $2',
+      [new Date('2026-01-01'), outOfRange.id],
+    );
+
+    const { client, transport } = await connectClient({ Cookie: cookie });
+
+    try {
+      const result = await client.callTool({
+        name: 'search',
+        arguments: {
+          q: 'datefilter',
+          updatedAtFrom: '2026-06-01T00:00:00Z',
+          updatedAtTo: '2026-06-30T00:00:00Z',
+        },
+      });
+
+      const structured = result.structuredContent as any;
+      expect(
+        structured.items.map((i: any) => i.userIntegrationContentId),
+      ).toEqual([inRange.id]);
     } finally {
       await transport.close();
     }

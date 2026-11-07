@@ -92,17 +92,25 @@ export class SearchTool {
         .array(z.string().uuid())
         .optional()
         .describe('userIntegrationContentId values to exclude from results.'),
-      updatedAtFrom: z.coerce
-        .date()
+      // A Date-typed schema (z.date()/z.coerce.date()) can't be
+      // represented in JSON Schema - @rekog/mcp-nest calls Zod 4's
+      // z.toJSONSchema() with no unrepresentable override, so it always
+      // throws "Date cannot be represented in JSON Schema" the moment a
+      // client calls listTools(), which builds every registered tool's
+      // schema at once. ISO string in, parsed to a Date in the handler.
+      updatedAtFrom: z.iso
+        .datetime()
         .optional()
         .describe(
-          'Only include content last updated in our index on or after this date.',
+          'Only include content last updated in our index on or after ' +
+            'this date (ISO 8601, e.g. 2026-01-15T00:00:00Z).',
         ),
-      updatedAtTo: z.coerce
-        .date()
+      updatedAtTo: z.iso
+        .datetime()
         .optional()
         .describe(
-          'Only include content last updated in our index on or before this date.',
+          'Only include content last updated in our index on or before ' +
+            'this date (ISO 8601, e.g. 2026-01-15T00:00:00Z).',
         ),
     }),
     outputSchema: searchOutputSchema,
@@ -127,12 +135,20 @@ export class SearchTool {
       sortValue?: string;
       inIds?: string[];
       ninIds?: string[];
-      updatedAtFrom?: Date;
-      updatedAtTo?: Date;
+      updatedAtFrom?: string;
+      updatedAtTo?: string;
     },
     @McpRawRequest() req: BaseRequest,
   ) {
     const userId = req.user.id;
+
+    // z.iso.datetime() validated these as ISO strings - the rest of the
+    // pipeline (SearchQueryService, SearchReadManyQueryDTO) still wants
+    // real Date objects, same as every other caller of search().
+    const updatedAtFromDate = updatedAtFrom
+      ? new Date(updatedAtFrom)
+      : undefined;
+    const updatedAtToDate = updatedAtTo ? new Date(updatedAtTo) : undefined;
 
     await this.searchQueryService.createOne({
       userId,
@@ -144,8 +160,8 @@ export class SearchTool {
         sortValue,
         inIds,
         ninIds,
-        updatedAtFrom,
-        updatedAtTo,
+        updatedAtFrom: updatedAtFromDate,
+        updatedAtTo: updatedAtToDate,
         source: 'mcp',
       },
     });
@@ -158,8 +174,8 @@ export class SearchTool {
       sortValue,
       inIds,
       ninIds,
-      updatedAtFrom,
-      updatedAtTo,
+      updatedAtFrom: updatedAtFromDate,
+      updatedAtTo: updatedAtToDate,
     });
 
     const { total, results } = await this.searchService.search(userId, query);
