@@ -10,6 +10,12 @@ import { OauthAccessTokenService } from '../v1/oauth-access-token/oauth-access-t
 
 import { PROTECTED_RESOURCE_METADATA_URL } from '../v1/oauth-flow/oauth-flow.constants';
 
+import { CustomLoggerService } from '../common/logger/logger.service';
+
+import { mcpLogs } from './mcp.log';
+
+const MCP_REQUEST_ID_PREFIX = 'mcp-';
+
 // MCP-only, scoped specifically to McpHttpController - does NOT replace or
 // modify the shared AuthorizationGuard used everywhere else (see
 // plans/mcp-oauth-authorization.md's isolation requirement - this file
@@ -21,16 +27,30 @@ import { PROTECTED_RESOURCE_METADATA_URL } from '../v1/oauth-flow/oauth-flow.con
 // both the pre-existing session-based MCP access and the new OAuth flow
 // keep working side by side - this isn't a replacement, it's an
 // additional accepted credential.
+//
+// Also owns MCP usage auditing (see Trello ticket P0TD4kkc): this guard
+// runs before ContextInterceptor (Middleware -> Guards -> Interceptors),
+// so re-tagging request.requestId here is what ContextInterceptor then
+// captures into AsyncLocalStorage for the rest of the request - every
+// downstream service log already includes requestId via ContextService,
+// so tagging it once here is enough to mark the whole request as
+// MCP-sourced in every log line it produces, without touching any
+// service. The "which tool, with what args" half of the audit trail is
+// logged directly here too, since that's MCP-specific information no
+// domain service has any reason to know about.
 @Injectable()
 export class McpAuthorizationGuard implements CanActivate {
   constructor(
     private readonly oauthAccessTokenService: OauthAccessTokenService,
     private readonly userService: UserService,
+    private readonly logger: CustomLoggerService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const response = context.switchToHttp().getResponse();
+
+    request.requestId = `${MCP_REQUEST_ID_PREFIX}${request.requestId}`;
 
     const authHeader: string | undefined = request.headers?.authorization;
     const bearerToken = authHeader?.startsWith('Bearer ')
@@ -42,7 +62,7 @@ export class McpAuthorizationGuard implements CanActivate {
         await this.oauthAccessTokenService.validateOne(bearerToken);
 
       if (!validation) {
-        this.unauthorized(response, 'invalid_token');
+        this.unauthorized(request, response, 'invalid_token');
       }
 
       const user = await this.userService.readOne({
@@ -51,13 +71,14 @@ export class McpAuthorizationGuard implements CanActivate {
       });
 
       request.user = user;
+      this.logMcpRequest(request, user.id);
       return true;
     }
 
     // No bearer token presented - fall back to the existing session-cookie
     // auth (same check as AuthorizationGuard.canActivate, unmodified).
     if (!request.session?.userId) {
-      this.unauthorized(response);
+      this.unauthorized(request, response);
     }
 
     const user = await this.userService.readOne({
@@ -66,19 +87,65 @@ export class McpAuthorizationGuard implements CanActivate {
     });
 
     request.user = user;
+    this.logMcpRequest(request, user.id);
     return true;
+  }
+
+  // Logs one audit line per authenticated MCP request: which user, which
+  // JSON-RPC method, and - for an actual tool invocation - which tool with
+  // what arguments. GET/DELETE (stream-open/session-terminate) and
+  // non-tool-call POSTs (initialize, tools/list, ping) have no tool name,
+  // so that field is just omitted rather than forced.
+  private logMcpRequest(request: any, userId: string): void {
+    const body = request.method === 'POST' ? request.body : undefined;
+    const rpcMethod: string | undefined = body?.method;
+    const isToolCall = rpcMethod === 'tools/call';
+    const toolName: string | undefined = isToolCall
+      ? body?.params?.name
+      : undefined;
+    const toolArguments: unknown = isToolCall
+      ? body?.params?.arguments
+      : undefined;
+
+    this.logger.logWithContext(
+      mcpLogs.requestAuthenticated.replace({
+        httpMethod: request.method,
+        rpcMethod: rpcMethod ?? '(none)',
+        toolName: toolName ?? '(none)',
+      }),
+      {
+        module: 'McpAuthorizationGuard',
+        method: 'canActivate',
+        requestId: request.requestId,
+        userId,
+        toolName,
+        toolArguments,
+      },
+    );
   }
 
   // 401 + WWW-Authenticate, per the MCP authorization spec - this is how a
   // client discovers where to go authenticate at all. Always throws (never
   // returns), but typed to return `never` isn't worth the import just for
   // this guard.
-  private unauthorized(response: any, error?: string): void {
+  private unauthorized(request: any, response: any, error?: string): void {
     const challenge = error
       ? `Bearer error="${error}", resource_metadata="${PROTECTED_RESOURCE_METADATA_URL}"`
       : `Bearer resource_metadata="${PROTECTED_RESOURCE_METADATA_URL}"`;
 
     response.setHeader('WWW-Authenticate', challenge);
+
+    this.logger.warnWithContext(
+      mcpLogs.requestRejected.replace({
+        reason: error ?? 'missing_credentials',
+      }),
+      {
+        module: 'McpAuthorizationGuard',
+        method: 'canActivate',
+        requestId: request.requestId,
+      },
+    );
+
     throw new UnauthorizedException();
   }
 }
