@@ -118,6 +118,8 @@ export class SearchController {
       const result = await this.searchSummaryService.summarize(req.user.id, {
         ragConfigId: query.ragConfigId,
         q: query.q,
+        sortKey: query.sortKey,
+        sortValue: query.sortValue,
         createdAtFrom: query.createdAtFrom,
         createdAtTo: query.createdAtTo,
         inUserIntegrationIds: query.inUserIntegrationIds,

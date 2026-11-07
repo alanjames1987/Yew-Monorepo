@@ -46,7 +46,11 @@ describe('SearchController summary (e2e)', () => {
     return response.body.result.id;
   }
 
-  async function createContent(text = searchableText) {
+  async function createContent(
+    text = searchableText,
+    externalId = 'hello-1',
+    externalTimestamp = new Date('2026-01-02T03:04:05.000Z'),
+  ) {
     const userIntegration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
@@ -63,8 +67,8 @@ describe('SearchController summary (e2e)', () => {
         integrationDomain: 'hello-world',
         content: { message: 'Hello world' },
         searchableText: text,
-        externalId: 'hello-1',
-        externalTimestamp: new Date('2026-01-02T03:04:05.000Z'),
+        externalId,
+        externalTimestamp,
       }),
     );
   }
@@ -130,6 +134,37 @@ describe('SearchController summary (e2e)', () => {
     expect(JSON.stringify(body.system)).toContain('Speak like a pirate.');
     expect(JSON.stringify(body.messages)).toContain('Question: kickoff');
     expect(JSON.stringify(body.messages)).toContain(searchableText);
+  });
+
+  it('(success) forwards sortKey/sortValue to the underlying search', async () => {
+    await createContent(
+      'Kickoff notes from the early planning session.',
+      'kickoff-early',
+      new Date('2026-01-01T00:00:00.000Z'),
+    );
+    await createContent(
+      'Kickoff notes from the later follow-up session.',
+      'kickoff-late',
+      new Date('2026-06-01T00:00:00.000Z'),
+    );
+    const ragConfigId = await createRagConfigId();
+    const before = llm.requests.length;
+
+    await summarize({
+      q: 'kickoff',
+      ragConfigId,
+      sortKey: 'externalTimestamp',
+      sortValue: 'asc',
+    }).expect(200);
+
+    const body = llm.bodies[llm.bodies.length - 1];
+    const prompt = JSON.stringify(body.messages);
+    // Ascending externalTimestamp - the earlier result must be numbered
+    // first ([1]) rather than the default (most-recent-first) order.
+    expect(prompt.indexOf('early planning')).toBeLessThan(
+      prompt.indexOf('later follow-up'),
+    );
+    expect(llm.requests.slice(before)).toEqual(['/v1/messages']);
   });
 
   it('(success) does not record the query in search analytics', async () => {

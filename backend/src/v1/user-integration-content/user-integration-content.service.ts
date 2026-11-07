@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -91,6 +91,25 @@ export interface UserIntegrationContentReadManyOutput {
   total: number;
   results: UserIntegrationContent[];
 }
+
+// sortKey is whitelisted against real column references, same reasoning
+// as SEARCH_SORT_FIELDS in search.service.ts - sortKey previously went
+// straight into the ORDER BY clause unvalidated.
+const SORT_FIELDS = {
+  integrationDomain: 'content.integrationDomain',
+  integrationVersion: 'content.integrationVersion',
+  contentSize: 'content.contentSize',
+  externalId: 'content.externalId',
+  externalTimestamp: 'content.externalTimestamp',
+  createdAt: 'content.createdAt',
+  updatedAt: 'content.updatedAt',
+} as const;
+
+export const USER_INTEGRATION_CONTENT_SORT_KEYS = Object.keys(
+  SORT_FIELDS,
+) as Array<keyof typeof SORT_FIELDS>;
+
+type UserIntegrationContentSortKey = keyof typeof SORT_FIELDS;
 
 // Service
 
@@ -227,11 +246,37 @@ export class UserIntegrationContentService {
 
       const total = await queryBuilder.getCount();
 
-      if (values.sortKey && values.sortValue) {
+      if (values.sortKey || values.sortValue) {
+        if (!values.sortKey || !values.sortValue) {
+          throw new BadRequestException(
+            'sortKey and sortValue must be provided together',
+          );
+        }
+        if (
+          !USER_INTEGRATION_CONTENT_SORT_KEYS.includes(
+            values.sortKey as UserIntegrationContentSortKey,
+          )
+        ) {
+          throw new BadRequestException(
+            `Unsupported sort key: ${values.sortKey}`,
+          );
+        }
         const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
-        queryBuilder.orderBy(`content.${values.sortKey}`, order);
+        queryBuilder.orderBy(
+          SORT_FIELDS[values.sortKey as UserIntegrationContentSortKey],
+          order,
+        );
       } else {
-        queryBuilder.orderBy('content.createdAt', 'DESC');
+        // externalTimestamp (the content's own date), not createdAt (our
+        // insertion time) - a backfill/historical sync processing newest
+        // content first would otherwise surface its oldest content first
+        // here, same failure class as the search default fixed for
+        // ticket pvncMOiN. NULLS LAST keeps integrations/rows with no
+        // externalTimestamp from bubbling to the top under Postgres'
+        // default NULLS FIRST-on-DESC behavior.
+        queryBuilder
+          .orderBy('content.externalTimestamp', 'DESC', 'NULLS LAST')
+          .addOrderBy('content.createdAt', 'DESC');
       }
 
       if (values.skip) {

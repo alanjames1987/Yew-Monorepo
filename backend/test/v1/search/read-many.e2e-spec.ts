@@ -317,5 +317,56 @@ describe('SearchController (e2e)', () => {
     it('(error) throws 403 when not authenticated', async () => {
       await request(app.getHttpServer()).get('/v1/search?q=test').expect(403);
     });
+
+    it('(success) sorts by externalTimestamp ascending', async () => {
+      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationId: 'hello-world',
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const older = await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: {},
+          searchableText: 'sortable content older',
+          externalId: 'sortable-older',
+          externalTimestamp: new Date('2026-01-01'),
+        }),
+      );
+
+      const newer = await options.REPOSITORIES.userIntegrationContent.save(
+        options.REPOSITORIES.userIntegrationContent.create({
+          userId: user.id,
+          userIntegrationId: userIntegration.id,
+          integrationDomain: 'hello-world',
+          content: {},
+          searchableText: 'sortable content newer',
+          externalId: 'sortable-newer',
+          externalTimestamp: new Date('2026-06-01'),
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/search')
+        .query({
+          q: 'sortable',
+          sortKey: 'externalTimestamp',
+          sortValue: 'asc',
+        })
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.results.map((r: any) => r.id)).toEqual([
+        older.id,
+        newer.id,
+      ]);
+    });
   });
 });

@@ -184,4 +184,75 @@ describe('MCP search tool (e2e)', () => {
   it('rejects a search call with no session cookie', async () => {
     await expect(connectClient()).rejects.toBeDefined();
   });
+
+  it('sorts by externalTimestamp ascending via sortKey/sortValue', async () => {
+    const { user, cookie } = await createUserAndSessionCookie({
+      options,
+      user: { name: 'test3', email: 'test3@test.com', password: 'password' },
+    });
+
+    const userIntegration = await options.REPOSITORIES.userIntegration.save(
+      options.REPOSITORIES.userIntegration.create({
+        userId: user.id,
+        integrationId: 'hello-world',
+        integrationDomain: 'hello-world',
+        lastSyncAt: new Date(),
+        nextSyncAt: new Date(),
+      }),
+    );
+
+    const older = await options.REPOSITORIES.userIntegrationContent.save(
+      options.REPOSITORIES.userIntegrationContent.create({
+        userId: user.id,
+        userIntegrationId: userIntegration.id,
+        integrationDomain: 'hello-world',
+        content: {
+          title: 'Sortable older',
+          body: 'sortable content older',
+          source: 'hello-world://sortable-older',
+          metadata: {},
+        },
+        searchableText: 'sortable content older',
+        externalId: 'sortable-older',
+        externalTimestamp: new Date('2026-01-01'),
+      }),
+    );
+
+    const newer = await options.REPOSITORIES.userIntegrationContent.save(
+      options.REPOSITORIES.userIntegrationContent.create({
+        userId: user.id,
+        userIntegrationId: userIntegration.id,
+        integrationDomain: 'hello-world',
+        content: {
+          title: 'Sortable newer',
+          body: 'sortable content newer',
+          source: 'hello-world://sortable-newer',
+          metadata: {},
+        },
+        searchableText: 'sortable content newer',
+        externalId: 'sortable-newer',
+        externalTimestamp: new Date('2026-06-01'),
+      }),
+    );
+
+    const { client, transport } = await connectClient({ Cookie: cookie });
+
+    try {
+      const result = await client.callTool({
+        name: 'search',
+        arguments: {
+          q: 'sortable',
+          sortKey: 'externalTimestamp',
+          sortValue: 'asc',
+        },
+      });
+
+      const structured = result.structuredContent as any;
+      expect(
+        structured.items.map((i: any) => i.userIntegrationContentId),
+      ).toEqual([older.id, newer.id]);
+    } finally {
+      await transport.close();
+    }
+  });
 });

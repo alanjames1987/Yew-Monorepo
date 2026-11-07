@@ -124,5 +124,119 @@ describe('UserIntegrationContentController (e2e)', () => {
         .get('/v1/user-integration-content')
         .expect(403);
     });
+
+    describe('sorting', () => {
+      async function createContent(
+        externalId: string,
+        externalTimestamp: Date | null,
+        createdAtOverride?: Date,
+      ) {
+        const userIntegration = await options.REPOSITORIES.userIntegration.save(
+          options.REPOSITORIES.userIntegration.create({
+            userId: user.id,
+            integrationId: 'hello-world',
+            integrationDomain: 'hello-world',
+            lastSyncAt: new Date(),
+            nextSyncAt: new Date(),
+          }),
+        );
+
+        const saved = await options.REPOSITORIES.userIntegrationContent.save(
+          options.REPOSITORIES.userIntegrationContent.create({
+            userId: user.id,
+            userIntegrationId: userIntegration.id,
+            integrationDomain: 'hello-world',
+            content: {},
+            contentSize: 1,
+            externalId,
+            externalTimestamp,
+          }),
+        );
+
+        // Simulate a backfill processing content out of real-world order -
+        // our own insertion time (createdAt) deliberately diverges from
+        // the content's real-world date (externalTimestamp) here.
+        if (createdAtOverride) {
+          await options.dataSource.query(
+            'UPDATE user_integration_content SET created_at = $1 WHERE id = $2',
+            [createdAtOverride, saved.id],
+          );
+        }
+
+        return saved;
+      }
+
+      it('(success) defaults to externalTimestamp DESC, not insertion order', async () => {
+        // Inserted oldest-content-last (as a real backfill might), so a
+        // createdAt-based default would get this backwards.
+        const newest = await createContent(
+          'newest',
+          new Date('2026-06-01'),
+          new Date('2026-01-01'),
+        );
+        const oldest = await createContent(
+          'oldest',
+          new Date('2026-01-01'),
+          new Date('2026-06-01'),
+        );
+
+        const response = await request(app.getHttpServer())
+          .get('/v1/user-integration-content')
+          .set('Cookie', cookie)
+          .expect(200);
+
+        expect(response.body.results.map((r: any) => r.id)).toEqual([
+          newest.id,
+          oldest.id,
+        ]);
+      });
+
+      it('(success) puts rows with no externalTimestamp last', async () => {
+        const dated = await createContent('dated', new Date('2026-01-01'));
+        const undated = await createContent('undated', null);
+
+        const response = await request(app.getHttpServer())
+          .get('/v1/user-integration-content')
+          .set('Cookie', cookie)
+          .expect(200);
+
+        expect(response.body.results.map((r: any) => r.id)).toEqual([
+          dated.id,
+          undated.id,
+        ]);
+      });
+
+      it('(success) sorts by an explicit sortKey', async () => {
+        const a = await createContent('a', new Date('2026-01-01'));
+        const b = await createContent('b', new Date('2026-06-01'));
+
+        const response = await request(app.getHttpServer())
+          .get('/v1/user-integration-content')
+          .query({ sortKey: 'externalTimestamp', sortValue: 'asc' })
+          .set('Cookie', cookie)
+          .expect(200);
+
+        expect(response.body.results.map((r: any) => r.id)).toEqual([
+          a.id,
+          b.id,
+        ]);
+      });
+
+      it('(error) 400 for an unsupported sort key', async () => {
+        await request(app.getHttpServer())
+          .get('/v1/user-integration-content')
+          .query({ sortKey: 'content', sortValue: 'desc' })
+          .set('Cookie', cookie)
+          .expect(400);
+      });
+
+      it('(error) 400 when sortKey is given without sortValue', async () => {
+        await request(app.getHttpServer())
+          .get('/v1/user-integration-content')
+          .query({ sortKey: 'externalTimestamp' })
+          .set('Cookie', cookie)
+          .expect(400);
+      });
+    });
   });
 });
