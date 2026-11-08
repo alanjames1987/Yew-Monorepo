@@ -53,8 +53,9 @@ describe('SearchController agent (e2e)', () => {
     originalFetch = global.fetch;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     global.fetch = originalFetch;
+    await App.clearDatabase();
   });
 
   afterAll(async () => {
