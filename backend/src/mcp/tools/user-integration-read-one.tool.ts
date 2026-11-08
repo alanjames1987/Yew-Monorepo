@@ -7,6 +7,8 @@ import { BaseRequest } from '../../common/dto/requests';
 
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 
+import { mcpToolResult } from '../mcp-tool-result';
+
 const outputSchema = z.object({
   userIntegrationId: z.string(),
   integrationDomain: z.string(),
@@ -55,14 +57,9 @@ export class UserIntegrationReadOneTool {
       lastSyncAt: integration.lastSyncAt?.toISOString() ?? null,
     };
 
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: `Fetched the ${item.integrationDomain} integration.`,
-        },
-      ],
-      structuredContent: item,
-    };
+    return mcpToolResult(
+      item,
+      `Fetched the ${item.integrationDomain} integration.`,
+    );
   }
 }

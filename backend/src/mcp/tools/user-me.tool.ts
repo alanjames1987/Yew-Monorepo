@@ -4,6 +4,8 @@ import { McpController, McpRawRequest, Tool } from '@rekog/mcp-nest';
 
 import { BaseRequest } from '../../common/dto/requests';
 
+import { mcpToolResult } from '../mcp-tool-result';
+
 const outputSchema = z.object({
   userId: z.string(),
   name: z.string(),
@@ -29,14 +31,6 @@ export class UserMeTool {
       email: req.user.email,
     };
 
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: `You are talking to ${item.name}.`,
-        },
-      ],
-      structuredContent: item,
-    };
+    return mcpToolResult(item, `You are talking to ${item.name}.`);
   }
 }

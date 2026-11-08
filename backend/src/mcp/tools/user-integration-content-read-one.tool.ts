@@ -7,6 +7,8 @@ import { BaseRequest } from '../../common/dto/requests';
 
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 
+import { mcpToolResult } from '../mcp-tool-result';
+
 const outputSchema = z.object({
   userIntegrationContentId: z.string(),
   title: z.string(),
@@ -64,14 +66,6 @@ export class UserIntegrationContentReadOneTool {
       externalTimestamp: content.externalTimestamp?.toISOString() ?? null,
     };
 
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: `Fetched "${item.title}".`,
-        },
-      ],
-      structuredContent: item,
-    };
+    return mcpToolResult(item, `Fetched "${item.title}".`);
   }
 }

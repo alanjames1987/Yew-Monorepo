@@ -13,6 +13,8 @@ import { SearchQueryService } from '../../v1/search/search-query.service';
 
 import { SearchReadManyQueryDTO } from '../../v1/search/dto/request.dto';
 
+import { mcpToolResult } from '../mcp-tool-result';
+
 const searchOutputSchema = z.object({
   items: z.array(
     z.object({
@@ -190,19 +192,9 @@ export class SearchTool {
       externalTimestamp: result.externalTimestamp?.toISOString() ?? null,
     }));
 
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: `Returned ${items.length} of ${total} result(s).`,
-        },
-      ],
-      structuredContent: {
-        items,
-        skip: query.skip,
-        limit: query.limit,
-        total,
-      },
-    };
+    return mcpToolResult(
+      { items, skip: query.skip, limit: query.limit, total },
+      `Returned ${items.length} of ${total} result(s).`,
+    );
   }
 }

@@ -50,9 +50,9 @@ describe('MCP user.me tool (e2e)', () => {
       expect(item.userId).toBe(user.id.toString());
       expect(item.name).toBe(userMock.user.name);
       expect(item.email).toBe(userMock.user.email);
-      expect((result.content as any)[0].text).toBe(
-        `You are talking to ${userMock.user.name}.`,
-      );
+      const text = (result.content as any)[0].text;
+      expect(text).toContain(`You are talking to ${userMock.user.name}.`);
+      expect(JSON.parse(text.split('\n\n')[1])).toEqual(item);
     } finally {
       await transport.close();
     }

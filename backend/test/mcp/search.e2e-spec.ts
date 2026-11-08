@@ -106,16 +106,19 @@ describe('MCP search tool (e2e)', () => {
         arguments: { q: 'Hello' },
       });
 
-      expect((result.content as any)[0].text).toBe(
-        'Returned 1 of 1 result(s).',
-      );
-
       const structured = result.structuredContent as any;
 
       expect(structured.total).toBe(1);
       expect(structured.skip).toBe(0);
       expect(structured.limit).toBe(10);
       expect(structured.items).toHaveLength(1);
+
+      // content[] must carry the same data as structuredContent - it's
+      // the only channel every MCP client is guaranteed to feed back to
+      // the model, and some clients never surface structuredContent at all.
+      const text = (result.content as any)[0].text;
+      expect(text).toContain('Returned 1 of 1 result(s).');
+      expect(JSON.parse(text.split('\n\n')[1])).toEqual(structured);
 
       const item = structured.items[0];
       expect(item.userIntegrationContentId).toBe(content.id);
