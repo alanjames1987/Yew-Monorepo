@@ -761,8 +761,10 @@
                 {result.url}
               </div>
 
-              <!-- Body/Snippet -->
-              <p class="text-foreground mb-2 text-sm leading-relaxed">
+              <!-- Body/Snippet - break-all since raw email/content bodies
+                   routinely embed unbroken tracking/unsubscribe URLs
+                   inline, same risk as the source URL above. -->
+              <p class="text-foreground mb-2 text-sm leading-relaxed break-all">
                 {result.body}
               </p>
 
