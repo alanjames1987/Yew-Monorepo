@@ -16,6 +16,8 @@ import { TutorialEngine, type TutorialEngineCurrent } from './core';
 import type { TutorialRegistry, TutorialStepRendererProps } from './core';
 import type { Component } from 'svelte';
 import DefaultTutorialStep from '../components/tutorial/DefaultTutorialStep.svelte';
+import { authenticatedFetch } from '../api';
+import { config } from '../config';
 
 // Anchor resolution tuning. Not configurable per-tutorial - a bug here is
 // an app-wide concern (misconfigured tutorial, or the frontend rendering
@@ -94,9 +96,45 @@ class TutorialAdapter {
     this.engine = new TutorialEngine(registry);
   }
 
+  /**
+   * Checks persisted status for this tutorial (GET /v1/tutorial-status/me)
+   * before starting - won't re-show a tutorial the user already completed
+   * or explicitly skipped. Fails open (starts anyway) on any fetch error,
+   * since this is purely an ambient onboarding aid, never something worth
+   * blocking or erroring over - worst case a finished tutorial shows once
+   * more.
+   */
+  async startIfNotDone(tutorialId: string): Promise<void> {
+    const status = await this.fetchStatus(tutorialId);
+    if (status === 'completed' || status === 'skipped') {
+      return;
+    }
+    this.start(tutorialId);
+  }
+
+  private async fetchStatus(tutorialId: string): Promise<string | null> {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/tutorial-status/me`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) return null;
+
+      const data = await response.json();
+      const match = (
+        data.results as Array<{ tutorialName: string; status: string }>
+      )?.find((r) => r.tutorialName === tutorialId);
+      return match?.status ?? null;
+    } catch (error) {
+      console.error('Failed to fetch tutorial status:', error);
+      return null;
+    }
+  }
+
   get renderer(): Component<TutorialStepRendererProps> {
     const current = this.current;
-    if (!current) return DefaultTutorialStep as Component<TutorialStepRendererProps>;
+    if (!current)
+      return DefaultTutorialStep as Component<TutorialStepRendererProps>;
     return (current.step.component ??
       current.tutorial.component ??
       DefaultTutorialStep) as Component<TutorialStepRendererProps>;
@@ -109,21 +147,43 @@ class TutorialAdapter {
   start(tutorialId: string): void {
     this.engine.start(tutorialId); // throws TutorialNotFoundError if unknown - uncaught is intentional
     this.sync();
+    this.syncCreate(tutorialId);
   }
 
   next(): void {
+    const tutorialId = this.current?.tutorialId;
     this.engine.next();
     this.sync();
+
+    if (!tutorialId) return;
+    if (!this.current) {
+      // Reached the end naturally - the engine clears state once the
+      // last step's Next is clicked.
+      this.syncPatch(tutorialId, { status: 'completed' });
+    } else {
+      this.syncPatch(tutorialId, { lastStep: this.current.step.id });
+    }
   }
 
   back(): void {
     this.engine.back();
     this.sync();
+
+    if (this.current) {
+      this.syncPatch(this.current.tutorialId, {
+        lastStep: this.current.step.id,
+      });
+    }
   }
 
   close(): void {
+    const tutorialId = this.current?.tutorialId;
     this.engine.close();
     this.sync();
+
+    if (tutorialId) {
+      this.syncPatch(tutorialId, { status: 'skipped' });
+    }
   }
 
   /** Called by TutorialHost when its floating wrapper element mounts/unmounts. */
@@ -135,6 +195,44 @@ class TutorialAdapter {
   private sync(): void {
     this.current = this.engine.current;
     this.resolveCurrentStep();
+  }
+
+  // Fire-and-forget persistence - never awaited by the caller, never
+  // blocks or interrupts the tutorial UI. Errors are logged, not surfaced
+  // (toast or otherwise): this is an ambient aid, not a critical path.
+
+  private syncCreate(tutorialId: string): void {
+    authenticatedFetch(`${config.BACKEND_URL}/v1/tutorial-status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tutorialName: tutorialId }),
+    })
+      .then((response) => {
+        // 409 means a row already exists for this (user, tutorial) - the
+        // expected case on a repeat start, not an error.
+        if (!response.ok && response.status !== 409) {
+          console.error('Failed to create tutorial status:', response.status);
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to create tutorial status:', error);
+      });
+  }
+
+  private syncPatch(
+    tutorialId: string,
+    body: { lastStep?: string; status?: 'completed' | 'skipped' },
+  ): void {
+    authenticatedFetch(
+      `${config.BACKEND_URL}/v1/tutorial-status/${encodeURIComponent(tutorialId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    ).catch((error) => {
+      console.error('Failed to update tutorial status:', error);
+    });
   }
 
   private async resolveCurrentStep(): Promise<void> {
@@ -207,7 +305,9 @@ class TutorialAdapter {
 let instance: TutorialAdapter | null = null;
 
 /** Call once (App.svelte) with the full registry, before any `start()` call. */
-export function createTutorialAdapter(registry: TutorialRegistry): TutorialAdapter {
+export function createTutorialAdapter(
+  registry: TutorialRegistry,
+): TutorialAdapter {
   instance = new TutorialAdapter(registry);
   return instance;
 }

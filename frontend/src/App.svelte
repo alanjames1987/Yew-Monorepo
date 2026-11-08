@@ -79,14 +79,15 @@
 
   const tutorialAdapter = createTutorialAdapter(tutorialRegistry);
 
-  // No filtering yet (v1 scope - see 3r96rcWO): starts once, every time
-  // an authenticated session begins. Real "has this user already done
-  // this" filtering comes later from a field on the user object.
+  // Checks GET /v1/tutorial-status/me before starting - won't re-show a
+  // tutorial the user already completed or explicitly skipped (see
+  // TutorialAdapter.startIfNotDone). Still only attempted once per
+  // authenticated session, regardless of outcome.
   let tutorialStarted = false;
   authStore.subscribe((state) => {
     if (state.isAuthenticated && !tutorialStarted) {
       tutorialStarted = true;
-      tutorialAdapter.start('firstTimeSetup');
+      tutorialAdapter.startIfNotDone('firstTimeSetup');
     }
   });
 

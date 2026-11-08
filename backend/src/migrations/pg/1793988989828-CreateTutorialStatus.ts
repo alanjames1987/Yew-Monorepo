@@ -32,8 +32,6 @@ export class CreateTutorialStatus1793988989828 implements MigrationInterface {
       `DROP INDEX "public"."IDX_tutorial_status_user_id_tutorial_name"`,
     );
     await queryRunner.query(`DROP TABLE "tutorial_status"`);
-    await queryRunner.query(
-      `DROP TYPE "public"."tutorial_status_status_enum"`,
-    );
+    await queryRunner.query(`DROP TYPE "public"."tutorial_status_status_enum"`);
   }
 }
