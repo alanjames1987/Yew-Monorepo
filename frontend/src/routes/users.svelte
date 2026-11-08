@@ -39,6 +39,7 @@
   let createName = $state('');
   let createEmail = $state('');
   let createPassword = $state('');
+  let createConfirmPassword = $state('');
 
   // Edit dialog state - API only supports updating `name` today (see
   // UserUpdateOneBodyDTO), so that's all this form offers.
@@ -86,6 +87,7 @@
     createName = '';
     createEmail = '';
     createPassword = '';
+    createConfirmPassword = '';
   }
 
   async function handleCreateSubmit() {
@@ -99,6 +101,13 @@
     if (createPassword.length < 8) {
       toast.error('Error', {
         description: 'Password must be at least 8 characters.',
+      });
+      return;
+    }
+
+    if (createPassword !== createConfirmPassword) {
+      toast.error('Error', {
+        description: 'Passwords do not match.',
       });
       return;
     }
@@ -342,6 +351,15 @@
           id="user-password"
           bind:value={createPassword}
           placeholder="At least 8 characters"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <Label for="user-confirm-password">Confirm Password</Label>
+        <PasswordInput
+          id="user-confirm-password"
+          bind:value={createConfirmPassword}
+          placeholder="Re-enter password"
         />
       </div>
     </div>
