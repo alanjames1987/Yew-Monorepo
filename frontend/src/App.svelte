@@ -108,7 +108,14 @@
     <Sidebar />
 
     <!-- Main content area with mobile header -->
-    <div class="flex h-screen flex-1 flex-col">
+    <!-- min-w-0 on both flex-1 children below: a flex item's default
+         min-width is auto, which lets it refuse to shrink smaller than
+         its content's intrinsic width even with flex-1 set - wide,
+         non-wrapping content anywhere inside (e.g. search's filter row)
+         was pushing this whole column, and therefore the page, wider
+         than the viewport on mobile instead of actually shrinking to
+         fit. See Trello Coise03i. -->
+    <div class="flex h-screen min-w-0 flex-1 flex-col">
       <!-- Mobile-only header with trigger -->
       <header
         class="bg-background border-border sticky top-0 z-50 flex items-center gap-2 border-b p-3 md:hidden"
@@ -120,7 +127,7 @@
       </header>
 
       <!-- Page content -->
-      <main class="flex-1 overflow-auto">
+      <main class="min-w-0 flex-1 overflow-auto">
         <Router {routes} />
       </main>
     </div>

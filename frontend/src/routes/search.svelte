@@ -754,8 +754,10 @@
                 {result.title}
               </a>
 
-              <!-- URL -->
-              <div class="text-muted-foreground mb-2 text-sm">
+              <!-- URL - break-all since a long unbroken URL (e.g. a Gmail
+                   message id) has no natural break points and would
+                   otherwise overflow its container instead of wrapping. -->
+              <div class="text-muted-foreground mb-2 text-sm break-all">
                 {result.url}
               </div>
 
