@@ -451,7 +451,21 @@ export class CrawlerIntegration extends BaseIntegration {
     const upstream = await fetch(renderUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url }),
+      // gotoOptions is passed straight through to Puppeteer's page.goto().
+      // Without it, browserless defaults to waitUntil: 'load' - the
+      // initial document + synchronous resources only, not whatever a
+      // client-rendered SPA does afterward (e.g. a router setting
+      // document.title once hydration finishes). That race is invisible
+      // on a single uncontended request but shows up under concurrent
+      // crawl load: confirmed live against docs.yewsearch.com, where
+      // most pages under crawl load came back with the generic shell
+      // title instead of their real one. networkidle2 (allow up to 2
+      // in-flight connections, not 0) avoids hanging forever on pages
+      // with long-lived connections like analytics beacons.
+      body: JSON.stringify({
+        url,
+        gotoOptions: { waitUntil: 'networkidle2' },
+      }),
     });
 
     if (!upstream.ok) {
