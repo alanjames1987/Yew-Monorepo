@@ -4,8 +4,10 @@ import {
   NotFoundException,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { Response } from 'express';
 
 import { ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 
@@ -15,12 +17,15 @@ import { BaseRequest } from '../../common/dto/requests';
 import { SearchService } from './search.service';
 import { SearchQueryService } from './search-query.service';
 import { SearchSummaryService } from './search-summary.service';
+import { SearchAgentService } from './search-agent.service';
 
 import { RagConfigNotFoundError } from '../rag-config/rag-config.error';
+import { AgentConfigNotFoundError } from '../agent-config/agent-config.error';
 
 import {
   SearchReadManyQueryDTO,
   SearchSummaryQueryDTO,
+  AgentSearchQueryDTO,
 } from './dto/request.dto';
 import {
   SearchReadManyResponseDTO,
@@ -37,6 +42,7 @@ export class SearchController {
     private readonly searchService: SearchService,
     private readonly searchQueryService: SearchQueryService,
     private readonly searchSummaryService: SearchSummaryService,
+    private readonly searchAgentService: SearchAgentService,
   ) {}
 
   @Get()
@@ -138,5 +144,60 @@ export class SearchController {
       }
       throw error;
     }
+  }
+
+  // The frontend never talks to the agent service directly - this is the
+  // only path to it, and it's a full relay: the agent's own SSE events
+  // (status/completion) are piped straight through to the caller,
+  // unmodified, chunk by chunk. See Trello card uiO3yWuw for the full
+  // design history.
+  @Get('agent')
+  @UseGuards(AuthorizationGuard)
+  @ApiQuery({ type: AgentSearchQueryDTO })
+  async agent(
+    @Req() req: BaseRequest,
+    @Query() query: AgentSearchQueryDTO,
+    @Res() res: Response,
+  ): Promise<void> {
+    let upstream: globalThis.Response;
+    try {
+      upstream = await this.searchAgentService.run({
+        userId: req.user.id,
+        requestId: req.requestId,
+        cookie: req.headers.cookie || '',
+        agentConfigId: query.agentConfigId,
+        q: query.q,
+        inIds: query.inIds,
+        ninIds: query.ninIds,
+        inUserIntegrationIds: query.inUserIntegrationIds,
+        ninUserIntegrationIds: query.ninUserIntegrationIds,
+      });
+    } catch (error) {
+      if (error instanceof AgentConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+
+    if (!upstream.ok || !upstream.body) {
+      res.status(502).json({ error: 'agent_service_unavailable' });
+      return;
+    }
+
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const reader = upstream.body.getReader();
+    req.on('close', () => reader.cancel().catch(() => undefined));
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      res.write(value);
+    }
+    res.end();
   }
 }

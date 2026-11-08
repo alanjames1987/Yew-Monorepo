@@ -140,3 +140,83 @@ export class SearchSummaryQueryDTO extends SearchReadManyQueryDTO {
   @IsUUID('4')
   public ragConfigId: string;
 }
+
+// GET /search/agent - deliberately NOT extending SearchReadManyQueryDTO.
+// The agent decides its own search strategy via its own MCP tool calls,
+// so sortKey/sortValue/inEngines/ninEngines/embeddingConfigIds/debug/
+// skip/limit (REST-layer and vector-search mechanics the agent's MCP
+// `search` tool doesn't even expose) don't apply here - only `q` plus
+// the scope filters that map directly onto what that tool accepts. See
+// Trello card uiO3yWuw for the full design history.
+export class AgentSearchQueryDTO {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    description: "The user's natural-language question for the agent",
+    type: String,
+    example: 'When was my last email from Scott Axel?',
+    required: true,
+    minLength: 1,
+    maxLength: 500,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  public q: string;
+
+  @ApiProperty({
+    description:
+      'Agent config whose model and tool-call budget runs this query',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID('4')
+  public agentConfigId: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Content ids to restrict the agent to - threaded through to its own MCP search calls',
+    type: [String],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public inIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      "Content ids to exclude - threaded through to the agent's own MCP search calls",
+    type: [String],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public ninIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'User integration ids to restrict the agent to - threaded through to its own MCP search calls',
+    type: [String],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public inUserIntegrationIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      "User integration ids to exclude - threaded through to the agent's own MCP search calls",
+    type: [String],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public ninUserIntegrationIds?: string[];
+}

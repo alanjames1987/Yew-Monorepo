@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { EmbeddingConfigModule } from '../embedding-config/embedding-config.module';
 import { RagConfigModule } from '../rag-config/rag-config.module';
+import { AgentConfigModule } from '../agent-config/agent-config.module';
 
 // entities
 
@@ -21,6 +22,7 @@ import { SearchController } from './search.controller';
 import { SearchService } from './search.service';
 import { SearchQueryService } from './search-query.service';
 import { SearchSummaryService } from './search-summary.service';
+import { SearchAgentService } from './search-agent.service';
 
 @Module({
   imports: [
@@ -28,9 +30,15 @@ import { SearchSummaryService } from './search-summary.service';
     forwardRef(() => AuthorizationModule),
     EmbeddingConfigModule,
     RagConfigModule,
+    AgentConfigModule,
   ],
   controllers: [SearchController],
-  providers: [SearchService, SearchQueryService, SearchSummaryService],
+  providers: [
+    SearchService,
+    SearchQueryService,
+    SearchSummaryService,
+    SearchAgentService,
+  ],
   exports: [SearchService, SearchQueryService],
 })
 export class SearchModule {}

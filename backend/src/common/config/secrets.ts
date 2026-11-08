@@ -26,6 +26,12 @@ let OFFLINE_MODE: boolean = false;
 let HEADLESS_CRAWLER_URL: string = '';
 let HEADLESS_CRAWLER_TOKEN: string = '';
 
+// Base URL of the internal agent service (its own process/container -
+// see Trello card uiO3yWuw for the full design history). Never reached
+// by the frontend directly; only GET /v1/search/agent calls this,
+// relaying its SSE response back to the caller.
+let AGENT_SERVICE_URL: string = '';
+
 // Optional. A SOCKS5/HTTP proxy URL (e.g. socks5://yew-proxy:9050) appended
 // to every headless-crawler request as a Chrome --proxy-server launch flag.
 // Unset means headless-crawler renders pages directly, no proxy at all -
@@ -109,6 +115,8 @@ try {
   HEADLESS_CRAWLER_TOKEN = secrets.HEADLESS_CRAWLER_TOKEN;
   HEADLESS_CRAWLER_PROXY_SERVER = secrets.HEADLESS_CRAWLER_PROXY_SERVER;
 
+  AGENT_SERVICE_URL = secrets.AGENT_SERVICE_URL;
+
   GOOGLE_CLIENT_ID = secrets.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = secrets.GOOGLE_CLIENT_SECRET;
 
@@ -160,6 +168,8 @@ try {
   HEADLESS_CRAWLER_URL = process.env.HEADLESS_CRAWLER_URL;
   HEADLESS_CRAWLER_TOKEN = process.env.HEADLESS_CRAWLER_TOKEN;
   HEADLESS_CRAWLER_PROXY_SERVER = process.env.HEADLESS_CRAWLER_PROXY_SERVER;
+
+  AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL;
 
   GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
@@ -214,6 +224,7 @@ export {
   INTEGRATIONS_ENABLED,
   OFFLINE_MODE,
   HEADLESS_CRAWLER_URL,
+  AGENT_SERVICE_URL,
   HEADLESS_CRAWLER_TOKEN,
   HEADLESS_CRAWLER_PROXY_SERVER,
   GOOGLE_CLIENT_ID,
