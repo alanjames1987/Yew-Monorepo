@@ -143,7 +143,16 @@ async function bootstrap() {
         return callback(null, true);
       }
 
-      return callback(new Error('Not allowed by CORS'), false);
+      // Don't error out here - that aborts the request outright (as a
+      // 500), not just the cross-origin JS visibility CORS is meant to
+      // police. Browsers attach Origin on same-origin POST navigations
+      // too (CSRF hardening, unrelated to CORS), and the backend's own
+      // self-hosted oauth-flow pages (see OauthFlowController) post back
+      // to themselves - those must still complete normally even though
+      // their Origin isn't the SPA's. Passing `false` here just omits
+      // the Access-Control-Allow-Origin header, which is all a real
+      // disallowed cross-origin fetch needs to be blocked by the browser.
+      return callback(null, false);
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
