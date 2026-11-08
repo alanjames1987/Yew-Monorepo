@@ -66,6 +66,19 @@
     config: Record<string, any>;
   }
 
+  interface RagConfigOption {
+    id: string;
+    name: string | null;
+    config: Record<string, any>;
+  }
+
+  interface ApiSearchSummaryResponse {
+    result: {
+      summary: string;
+      status: string;
+    };
+  }
+
   interface UserIntegrationOption {
     id: string;
     integrationDomain: string;
@@ -86,6 +99,12 @@
   let isLoading = $state(false);
   let hasSearched = $state(false);
 
+  // Summary - a separate request to /v1/search/summary, fired alongside
+  // the main search rather than blocking on it, with its own independent
+  // loading state (same skeleton-then-fill pattern as searchResults).
+  let summaryText = $state<string | null>(null);
+  let isSummaryLoading = $state(false);
+
   // Pagination state
   let currentPage = $state(1);
   let totalPages = $state(1);
@@ -94,14 +113,16 @@
   // Filters
   let embeddingConfigs = $state<EmbeddingConfigOption[]>([]);
   let selectedEmbeddingConfigId = $state<string>('');
+  let ragConfigs = $state<RagConfigOption[]>([]);
+  let selectedRagConfigId = $state<string>('');
   let userIntegrations = $state<UserIntegrationOption[]>([]);
   let selectedIntegrationIds = $state<string[]>([]);
   // domain -> display name/icon, built once from the integration catalog -
   // replaces a hardcoded per-domain map so every integration (current and
   // future) renders correctly, not just a handful hardcoded up front.
-  let integrationCatalog = $state<Record<string, { icon: string; name: string }>>(
-    {},
-  );
+  let integrationCatalog = $state<
+    Record<string, { icon: string; name: string }>
+  >({});
   let filtersLoaded = $state(false);
 
   // Helper functions
@@ -110,8 +131,14 @@
     return c.name || c.config?.model || 'Unnamed config';
   }
 
+  function ragConfigLabel(c: RagConfigOption): string {
+    return c.name || c.config?.model || 'Unnamed config';
+  }
+
   function integrationLabel(ui: UserIntegrationOption): string {
-    return integrationCatalog[ui.integrationDomain]?.name || ui.integrationDomain;
+    return (
+      integrationCatalog[ui.integrationDomain]?.name || ui.integrationDomain
+    );
   }
 
   /**
@@ -151,22 +178,35 @@
 
   async function fetchFilterOptions() {
     try {
-      const [embeddingConfigsRes, userIntegrationsRes] = await Promise.all([
-        authenticatedFetch(
-          `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
-          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
-        ),
-        authenticatedFetch(
-          `${config.BACKEND_URL}/v1/user-integration?limit=100`,
-          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
-        ),
-      ]);
+      const [embeddingConfigsRes, ragConfigsRes, userIntegrationsRes] =
+        await Promise.all([
+          authenticatedFetch(
+            `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
+            { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+          ),
+          authenticatedFetch(`${config.BACKEND_URL}/v1/rag-config?limit=100`, {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' },
+          }),
+          authenticatedFetch(
+            `${config.BACKEND_URL}/v1/user-integration?limit=100`,
+            { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+          ),
+        ]);
 
       if (embeddingConfigsRes.ok) {
         const data = await embeddingConfigsRes.json();
         embeddingConfigs = data.results;
         if (!selectedEmbeddingConfigId && embeddingConfigs.length > 0) {
           selectedEmbeddingConfigId = embeddingConfigs[0].id;
+        }
+      }
+
+      if (ragConfigsRes.ok) {
+        const data = await ragConfigsRes.json();
+        ragConfigs = data.results;
+        if (!selectedRagConfigId && ragConfigs.length > 0) {
+          selectedRagConfigId = ragConfigs[0].id;
         }
       }
 
@@ -253,6 +293,20 @@
   }
 
   /**
+   * handleRagConfigChange - Switches which rag config's model writes the
+   * results summary. Re-runs the current search immediately if one is
+   * already active.
+   */
+  function handleRagConfigChange(id: string) {
+    selectedRagConfigId = id;
+
+    if (hasSearched) {
+      currentPage = 1;
+      performSearch();
+    }
+  }
+
+  /**
    * handleIntegrationFilterChange - Updates which integrations to search
    * within. Empty selection means "all integrations".
    */
@@ -266,6 +320,68 @@
   }
 
   // core logic
+
+  /**
+   * fetchSummary - A separate request to /v1/search/summary, built from
+   * the exact same filter params as the main search (see performSearch).
+   * Independent loading state, fired alongside the main search rather
+   * than blocking on it - a skipped/failed summary (still a 200, see the
+   * backend's result.status) just means no card renders, not an error
+   * toast, since this is supplementary to the actual results.
+   */
+  async function fetchSummary() {
+    if (!selectedRagConfigId) {
+      summaryText = null;
+      return;
+    }
+
+    isSummaryLoading = true;
+    summaryText = null;
+
+    try {
+      const skip = (currentPage - 1) * RESULTS_PER_PAGE;
+
+      const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/summary`);
+      apiUrl.searchParams.set('q', searchQuery);
+      apiUrl.searchParams.set('skip', skip.toString());
+      apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
+      apiUrl.searchParams.set('ragConfigId', selectedRagConfigId);
+      apiUrl.searchParams.append('inEngines', 'opensearch');
+
+      if (selectedEmbeddingConfigId) {
+        apiUrl.searchParams.append(
+          'embeddingConfigIds',
+          selectedEmbeddingConfigId,
+        );
+      }
+
+      for (const id of selectedIntegrationIds) {
+        apiUrl.searchParams.append('inUserIntegrationIds', id);
+      }
+
+      const response = await authenticatedFetch(apiUrl.toString(), {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      if (!response.ok) {
+        summaryText = null;
+        return;
+      }
+
+      const data: ApiSearchSummaryResponse = await response.json();
+
+      summaryText =
+        data.result.status.startsWith('processed') && data.result.summary
+          ? data.result.summary
+          : null;
+    } catch (error) {
+      console.error('Summary error:', error);
+      summaryText = null;
+    } finally {
+      isSummaryLoading = false;
+    }
+  }
 
   /**
    * performSearch - Central function for all search operations
@@ -286,6 +402,10 @@
 
     // Set loading state
     isLoading = true;
+
+    // Fire the summary request in parallel, independent of the main
+    // search below - not awaited, has its own loading/error handling.
+    fetchSummary();
 
     try {
       // Calculate skip for pagination
@@ -412,7 +532,9 @@
               onValueChange={(v) => handleEmbeddingConfigChange(v)}
             >
               <SelectTrigger class="w-56" aria-label="Embedding config">
-                {embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)
+                {embeddingConfigs.find(
+                  (c) => c.id === selectedEmbeddingConfigId,
+                )
                   ? embeddingConfigLabel(
                       embeddingConfigs.find(
                         (c) => c.id === selectedEmbeddingConfigId,
@@ -423,6 +545,27 @@
               <SelectContent>
                 {#each embeddingConfigs as c}
                   <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          {/if}
+
+          {#if ragConfigs.length > 0}
+            <Select
+              type="single"
+              value={selectedRagConfigId}
+              onValueChange={(v) => handleRagConfigChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="RAG config">
+                {ragConfigs.find((c) => c.id === selectedRagConfigId)
+                  ? ragConfigLabel(
+                      ragConfigs.find((c) => c.id === selectedRagConfigId)!,
+                    )
+                  : 'Summary model'}
+              </SelectTrigger>
+              <SelectContent>
+                {#each ragConfigs as c}
+                  <SelectItem value={c.id} label={ragConfigLabel(c)} />
                 {/each}
               </SelectContent>
             </Select>
@@ -496,6 +639,27 @@
           </Select>
         {/if}
 
+        {#if ragConfigs.length > 0}
+          <Select
+            type="single"
+            value={selectedRagConfigId}
+            onValueChange={(v) => handleRagConfigChange(v)}
+          >
+            <SelectTrigger class="w-56" aria-label="RAG config">
+              {ragConfigs.find((c) => c.id === selectedRagConfigId)
+                ? ragConfigLabel(
+                    ragConfigs.find((c) => c.id === selectedRagConfigId)!,
+                  )
+                : 'Summary model'}
+            </SelectTrigger>
+            <SelectContent>
+              {#each ragConfigs as c}
+                <SelectItem value={c.id} label={ragConfigLabel(c)} />
+              {/each}
+            </SelectContent>
+          </Select>
+        {/if}
+
         {#if userIntegrations.length > 0}
           <Select
             type="multiple"
@@ -515,6 +679,30 @@
           </Select>
         {/if}
       </div>
+
+      <!-- Summary Card - a separate, independent request/loading cycle
+           from the main results below (see fetchSummary). Only shown
+           when there's something to show: either still loading, or a
+           successful (non-skipped/failed) summary came back. -->
+      {#if ragConfigs.length > 0 && (isSummaryLoading || summaryText)}
+        <div
+          class="bg-muted mb-6 rounded-lg p-4"
+          aria-busy={isSummaryLoading}
+          aria-live="polite"
+        >
+          {#if isSummaryLoading}
+            <div class="space-y-2">
+              <Skeleton class="h-4 w-full" />
+              <Skeleton class="h-4 w-5/6" />
+              <Skeleton class="h-4 w-2/3" />
+            </div>
+          {:else if summaryText}
+            <p class="text-foreground text-sm leading-relaxed">
+              {summaryText}
+            </p>
+          {/if}
+        </div>
+      {/if}
 
       <!-- Loading State: Skeleton Loaders -->
       {#if isLoading}
