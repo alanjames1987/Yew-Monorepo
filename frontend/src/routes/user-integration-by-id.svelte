@@ -132,10 +132,18 @@
   let pollIntervalMinutes = $state<number>(15);
   let isSavingPollInterval = $state(false);
 
-  // Embedding config attachment state
+  interface AttachedEmbeddingConfig {
+    attachment: UserIntegrationEmbeddingConfigResult;
+    details: EmbeddingConfigResult | null;
+  }
+
+  // Embedding config attachment state - one integration can have multiple
+  // attachments (see the composite unique index on userIntegrationId +
+  // embeddingConfigId in UserIntegrationEmbeddingConfigEntity, which
+  // only blocks attaching the *same* config twice). See Trello card
+  // qyyudir6.
   let isLoadingAttachedConfig = $state(true);
-  let attachment = $state<UserIntegrationEmbeddingConfigResult | null>(null);
-  let attachedConfigDetails = $state<EmbeddingConfigResult | null>(null);
+  let attachments = $state<AttachedEmbeddingConfig[]>([]);
   let isReindexing = $state(false);
 
   // Attach-config picker + confirm-warning state
@@ -411,20 +419,20 @@
       }
 
       const data = await response.json();
-      attachment = data.results[0] || null;
+      const results: UserIntegrationEmbeddingConfigResult[] = data.results;
 
-      if (attachment) {
-        const configResponse = await authenticatedFetch(
-          `${config.BACKEND_URL}/v1/embedding-config/${attachment.embeddingConfigId}`,
-          {},
-        );
-        if (configResponse.ok) {
-          const configData = await configResponse.json();
-          attachedConfigDetails = configData.result;
-        }
-      } else {
-        attachedConfigDetails = null;
-      }
+      attachments = await Promise.all(
+        results.map(async (a) => {
+          const configResponse = await authenticatedFetch(
+            `${config.BACKEND_URL}/v1/embedding-config/${a.embeddingConfigId}`,
+            {},
+          );
+          const details = configResponse.ok
+            ? (await configResponse.json()).result
+            : null;
+          return { attachment: a, details };
+        }),
+      );
     } catch (err) {
       console.error('Failed to load embedding config attachment:', err);
     } finally {
@@ -444,7 +452,12 @@
         throw new Error('Failed to load embedding configs');
       }
       const data = await response.json();
-      availableConfigs = data.results;
+      const attachedIds = new Set(
+        attachments.map((a) => a.attachment.embeddingConfigId),
+      );
+      availableConfigs = data.results.filter(
+        (c: EmbeddingConfigResult) => !attachedIds.has(c.id),
+      );
     } catch (err) {
       toast.error('Failed to load embedding configs', {
         description: err instanceof Error ? err.message : 'Unknown error',
@@ -872,21 +885,33 @@
 
           {#if isLoadingAttachedConfig}
             <Skeleton class="h-12 w-full" />
-          {:else if attachment}
-            <div
-              class="flex flex-wrap items-center justify-between gap-3"
-            >
-              <div>
-                <p class="text-muted-foreground text-sm">
-                  Embedding config attached
-                </p>
-                <p class="font-medium">
-                  {attachedConfigDetails?.name ||
-                    attachedConfigDetails?.config?.model ||
-                    attachedConfigDetails?.provider ||
-                    attachment.embeddingConfigId}
-                </p>
-              </div>
+          {:else if attachments.length > 0}
+            <ul class="space-y-3">
+              {#each attachments as item (item.attachment.id)}
+                <li class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p class="text-muted-foreground text-sm">
+                      Embedding config attached
+                    </p>
+                    <p class="font-medium">
+                      {item.details?.name ||
+                        item.details?.config?.model ||
+                        item.details?.provider ||
+                        item.attachment.embeddingConfigId}
+                    </p>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <Button
+                onclick={handleOpenAttachDialog}
+                variant="outline"
+                class="gap-2"
+              >
+                <Link2 class="h-4 w-4" />
+                Attach Another
+              </Button>
               <Button
                 onclick={handleReindex}
                 disabled={isReindexing}
