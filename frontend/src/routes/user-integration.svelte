@@ -405,8 +405,11 @@
             {/if}
 
             <!-- Integration Info -->
+            <!-- Stacked below sm: so the action buttons wrap under the
+                 integration details instead of being squeezed into the
+                 same row on narrow viewports. See Trello card WW8V8lxx. -->
             <div
-              class="hover:bg-accent/50 flex items-center justify-between px-6 py-4 transition-colors"
+              class="hover:bg-accent/50 flex flex-col gap-4 px-6 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
             >
               <!-- Left: Integration info -->
               <div class="flex items-center gap-4">
@@ -448,7 +451,7 @@
               </div>
 
               <!-- Right: Action buttons -->
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 {#if integration.syncStatus === 'REAUTH_REQUIRED'}
                   <Button
                     variant="default"
