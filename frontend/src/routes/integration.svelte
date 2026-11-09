@@ -241,8 +241,12 @@
     {:else}
       <ul class="space-y-0">
         {#each integrations as integration (integration.domain)}
+          <!-- Stacked below sm: so the Add button wraps under the
+               integration details instead of being squeezed into the
+               same row on narrow viewports - same fix as WW8V8lxx. See
+               Trello card Du9W1Vvt. -->
           <li
-            class="hover:bg-accent/50 border-border flex items-center justify-between border-b px-6 py-4 transition-colors"
+            class="hover:bg-accent/50 border-border flex flex-col gap-4 border-b px-6 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
           >
             <!-- Left: Integration info -->
             <div class="flex items-center gap-4">
