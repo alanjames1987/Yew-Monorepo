@@ -37,17 +37,6 @@ if (TRACING_ENABLED_CHECK) {
   });
 
   sdk.start();
-
-  // Graceful shutdown
-  process.on('SIGTERM', () => {
-    sdk
-      ?.shutdown()
-      .then(() => console.log('OpenTelemetry SDK shut down successfully'))
-      .catch((error) =>
-        console.error('Error shutting down OpenTelemetry SDK', error),
-      )
-      .finally(() => process.exit(0));
-  });
 }
 
 import { uuidv7 } from 'uuidv7';
@@ -271,6 +260,42 @@ async function bootstrap() {
   await app.startAllMicroservices();
 
   await app.listen(HTTP_PORT || 8443);
+
+  // Nothing closed the app or its HTTP server on shutdown before this -
+  // the only existing signal handling was OpenTelemetry's own, scoped to
+  // its own SDK. enableShutdownHooks() makes Nest's module lifecycle
+  // hooks (closing the Postgres/TypeORM connection, etc.) actually run
+  // during app.close(). closeAllConnections() is still needed on top of
+  // that: http.Server.close() alone only stops accepting new
+  // connections, it waits indefinitely for existing ones to end
+  // naturally - with long-lived SSE connections (GET /search/agent, GET
+  // /search/summary) potentially open for minutes, that made the port
+  // appear to never release. Trello card gOaIaVmj.
+  app.enableShutdownHooks();
+  const httpServer = app.getHttpAdapter().getHttpServer();
+
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    httpServer.closeAllConnections();
+    await app.close();
+
+    if (sdk) {
+      await sdk
+        .shutdown()
+        .then(() => console.log('OpenTelemetry SDK shut down successfully'))
+        .catch((error) =>
+          console.error('Error shutting down OpenTelemetry SDK', error),
+        );
+    }
+
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 bootstrap();
