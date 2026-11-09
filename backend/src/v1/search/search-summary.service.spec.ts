@@ -32,11 +32,24 @@ const searchResult = {
   content: {},
 };
 
+// model.stream() returns an async iterable of chunks, each shaped like a
+// LangChain AIMessageChunk (only `.content` matters here).
+function streamOf(...contents: unknown[]) {
+  return {
+    [Symbol.asyncIterator]: async function* () {
+      for (const content of contents) {
+        yield { content };
+      }
+    },
+  };
+}
+
 describe('SearchSummaryService', () => {
   let searchService: { search: jest.Mock };
   let ragConfigService: { readOneWithCredentialsForUser: jest.Mock };
   let logger: { logWithContext: jest.Mock; errorWithContext: jest.Mock };
-  let invoke: jest.Mock;
+  let stream: jest.Mock;
+  let onChunk: jest.Mock;
   let service: SearchSummaryService;
 
   beforeEach(() => {
@@ -49,8 +62,9 @@ describe('SearchSummaryService', () => {
       readOneWithCredentialsForUser: jest.fn().mockResolvedValue(ragConfig),
     };
     logger = { logWithContext: jest.fn(), errorWithContext: jest.fn() };
-    invoke = jest.fn().mockResolvedValue({ content: ' The summary. ' });
-    (buildChatModel as jest.Mock).mockReset().mockResolvedValue({ invoke });
+    stream = jest.fn().mockResolvedValue(streamOf(' The summary. '));
+    onChunk = jest.fn();
+    (buildChatModel as jest.Mock).mockReset().mockResolvedValue({ stream });
 
     service = new SearchSummaryService(
       searchService as any,
@@ -61,11 +75,11 @@ describe('SearchSummaryService', () => {
   });
 
   it('summarizes the results and strips credentials from the config', async () => {
-    const output = await service.summarize('user-1', {
-      ragConfigId: 'rag-1',
-      q: 'plans',
-      limit: 5,
-    });
+    const output = await service.summarize(
+      'user-1',
+      { ragConfigId: 'rag-1', q: 'plans', limit: 5 },
+      onChunk,
+    );
 
     expect(output.summary).toBe('The summary.');
     expect(output.status).toBe('processed from 1 result');
@@ -83,23 +97,41 @@ describe('SearchSummaryService', () => {
       { model: 'claude-test' },
       expect.objectContaining({ maxRetries: 1 }),
     );
-    const [messages] = invoke.mock.calls[0];
+    const [messages] = stream.mock.calls[0];
     expect(messages[0].content).toContain('Be terse.');
     expect(messages[1].content).toContain('Quarterly planning notes');
+
+    // Streamed as chunks arrive, not all at once at the end
+    expect(onChunk).toHaveBeenCalledWith(' The summary. ');
   });
 
-  it('joins content parts when the provider returns an array', async () => {
-    invoke.mockResolvedValue({
-      content: [
+  it('streams each chunk as it arrives', async () => {
+    stream.mockResolvedValue(streamOf('Part one. ', 'Part two.'));
+
+    const output = await service.summarize(
+      'user-1',
+      { ragConfigId: 'rag-1', q: 'plans' },
+      onChunk,
+    );
+
+    expect(output.summary).toBe('Part one. Part two.');
+    expect(onChunk).toHaveBeenNthCalledWith(1, 'Part one. ');
+    expect(onChunk).toHaveBeenNthCalledWith(2, 'Part two.');
+  });
+
+  it('joins content parts when a chunk returns an array', async () => {
+    stream.mockResolvedValue(
+      streamOf([
         { type: 'text', text: 'Part one. ' },
         { type: 'text', text: 'Part two.' },
-      ],
-    });
+      ]),
+    );
 
-    const output = await service.summarize('user-1', {
-      ragConfigId: 'rag-1',
-      q: 'plans',
-    });
+    const output = await service.summarize(
+      'user-1',
+      { ragConfigId: 'rag-1', q: 'plans' },
+      onChunk,
+    );
 
     expect(output.summary).toBe('Part one. Part two.');
   });
@@ -113,10 +145,11 @@ describe('SearchSummaryService', () => {
     }));
     searchService.search.mockResolvedValue({ total: 20, results });
 
-    const output = await service.summarize('user-1', {
-      ragConfigId: 'rag-1',
-      q: 'plans',
-    });
+    const output = await service.summarize(
+      'user-1',
+      { ragConfigId: 'rag-1', q: 'plans' },
+      onChunk,
+    );
 
     const { includedCount } = buildSearchSummaryUserPrompt(
       'plans',
@@ -129,25 +162,28 @@ describe('SearchSummaryService', () => {
   it('skips the model call when the search returns nothing', async () => {
     searchService.search.mockResolvedValue({ total: 0, results: [] });
 
-    const output = await service.summarize('user-1', {
-      ragConfigId: 'rag-1',
-      q: 'plans',
-    });
+    const output = await service.summarize(
+      'user-1',
+      { ragConfigId: 'rag-1', q: 'plans' },
+      onChunk,
+    );
 
     expect(output).toMatchObject({
       summary: '',
       status: 'skipped from 0 results',
     });
     expect(buildChatModel).not.toHaveBeenCalled();
+    expect(onChunk).not.toHaveBeenCalled();
   });
 
   it('logs a provider failure and still returns, with a failed status', async () => {
-    invoke.mockRejectedValue(new Error('401 invalid x-api-key'));
+    stream.mockRejectedValue(new Error('401 invalid x-api-key'));
 
-    const output = await service.summarize('user-1', {
-      ragConfigId: 'rag-1',
-      q: 'plans',
-    });
+    const output = await service.summarize(
+      'user-1',
+      { ragConfigId: 'rag-1', q: 'plans' },
+      onChunk,
+    );
 
     expect(output).toMatchObject({
       summary: '',
@@ -170,7 +206,11 @@ describe('SearchSummaryService', () => {
     );
 
     await expect(
-      service.summarize('user-1', { ragConfigId: 'rag-1', q: 'plans' }),
+      service.summarize(
+        'user-1',
+        { ragConfigId: 'rag-1', q: 'plans' },
+        onChunk,
+      ),
     ).rejects.toBeInstanceOf(RagConfigNotFoundError);
     expect(searchService.search).not.toHaveBeenCalled();
   });

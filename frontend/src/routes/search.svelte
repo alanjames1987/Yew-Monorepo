@@ -72,13 +72,6 @@
     config: Record<string, any>;
   }
 
-  interface ApiSearchSummaryResponse {
-    result: {
-      summary: string;
-      status: string;
-    };
-  }
-
   interface UserIntegrationOption {
     id: string;
     integrationDomain: string;
@@ -104,6 +97,7 @@
   // loading state (same skeleton-then-fill pattern as searchResults).
   let summaryText = $state<string | null>(null);
   let isSummaryLoading = $state(false);
+  let summaryEventSource: EventSource | null = null;
 
   // Pagination state
   let currentPage = $state(1);
@@ -325,11 +319,16 @@
    * fetchSummary - A separate request to /v1/search/summary, built from
    * the exact same filter params as the main search (see performSearch).
    * Independent loading state, fired alongside the main search rather
-   * than blocking on it - a skipped/failed summary (still a 200, see the
-   * backend's result.status) just means no card renders, not an error
-   * toast, since this is supplementary to the actual results.
+   * than blocking on it. Streams via SSE (type: 'chunk'/'done'/'error') -
+   * summaryText fills in live as the model generates it, rather than
+   * waiting for the whole thing. A skipped/failed summary (still a
+   * 'done' event, see its status) just means no card renders, not an
+   * error toast, since this is supplementary to the actual results. See
+   * Trello card UI3QRycB.
    */
-  async function fetchSummary() {
+  function fetchSummary() {
+    summaryEventSource?.close();
+
     if (!selectedRagConfigId) {
       summaryText = null;
       return;
@@ -338,49 +337,53 @@
     isSummaryLoading = true;
     summaryText = null;
 
-    try {
-      const skip = (currentPage - 1) * RESULTS_PER_PAGE;
+    const skip = (currentPage - 1) * RESULTS_PER_PAGE;
 
-      const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/summary`);
-      apiUrl.searchParams.set('q', searchQuery);
-      apiUrl.searchParams.set('skip', skip.toString());
-      apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
-      apiUrl.searchParams.set('ragConfigId', selectedRagConfigId);
-      apiUrl.searchParams.append('inEngines', 'opensearch');
+    const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/summary`);
+    apiUrl.searchParams.set('q', searchQuery);
+    apiUrl.searchParams.set('skip', skip.toString());
+    apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
+    apiUrl.searchParams.set('ragConfigId', selectedRagConfigId);
+    apiUrl.searchParams.append('inEngines', 'opensearch');
 
-      if (selectedEmbeddingConfigId) {
-        apiUrl.searchParams.append(
-          'embeddingConfigIds',
-          selectedEmbeddingConfigId,
-        );
-      }
-
-      for (const id of selectedIntegrationIds) {
-        apiUrl.searchParams.append('inUserIntegrationIds', id);
-      }
-
-      const response = await authenticatedFetch(apiUrl.toString(), {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (!response.ok) {
-        summaryText = null;
-        return;
-      }
-
-      const data: ApiSearchSummaryResponse = await response.json();
-
-      summaryText =
-        data.result.status.startsWith('processed') && data.result.summary
-          ? data.result.summary
-          : null;
-    } catch (error) {
-      console.error('Summary error:', error);
-      summaryText = null;
-    } finally {
-      isSummaryLoading = false;
+    if (selectedEmbeddingConfigId) {
+      apiUrl.searchParams.append(
+        'embeddingConfigIds',
+        selectedEmbeddingConfigId,
+      );
     }
+
+    for (const id of selectedIntegrationIds) {
+      apiUrl.searchParams.append('inUserIntegrationIds', id);
+    }
+
+    summaryEventSource = new EventSource(apiUrl.toString(), {
+      withCredentials: true,
+    });
+
+    summaryEventSource.onmessage = (raw) => {
+      const event = JSON.parse(raw.data);
+
+      if (event.type === 'chunk') {
+        summaryText = (summaryText ?? '') + event.text;
+      } else if (event.type === 'done') {
+        if (!event.status.startsWith('processed')) {
+          summaryText = null;
+        }
+        isSummaryLoading = false;
+        summaryEventSource?.close();
+      } else if (event.type === 'error') {
+        summaryText = null;
+        isSummaryLoading = false;
+        summaryEventSource?.close();
+      }
+    };
+
+    summaryEventSource.onerror = () => {
+      summaryText = null;
+      isSummaryLoading = false;
+      summaryEventSource?.close();
+    };
   }
 
   /**
