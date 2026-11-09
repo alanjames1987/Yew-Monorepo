@@ -97,6 +97,26 @@ describe('Crawler Integration', () => {
     expect(result.output[0].id).toBe('https://yewsearch.com/page?a=1&b=2&z=9');
   });
 
+  it('should decode HTML entities in the extracted title', async () => {
+    mockFetch({
+      status: 200,
+      contentType: 'text/html',
+      body: '<html><head><title>Bob&#39;s Burgers &amp; Fries</title></head><body></body></html>',
+      url: 'https://yewsearch.com/page',
+    });
+
+    const integration = makeIntegration(async () => new Set());
+
+    const result = await integration.runTask(
+      new CrawlerTask('crawlPage', {
+        url: 'https://yewsearch.com/page',
+        depth: 0,
+      } as any),
+    );
+
+    expect(result.output[0].content.title).toBe("Bob's Burgers & Fries");
+  });
+
   it('should not enqueue subdomain links', async () => {
     mockFetch({
       status: 200,

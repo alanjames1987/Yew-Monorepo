@@ -113,6 +113,42 @@ export class CrawlerAuthCredentials extends BaseAuthCredentials {
   }
 }
 
+// HTML entities (e.g. &amp;, &#39;, &#x27;) show up raw in page titles
+// pulled from a <title> tag via regex, since extractTitle() never parses
+// the HTML - it only decodes the handful of entities common in real page
+// titles (named ones plus numeric/hex), not the full HTML5 entity table.
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  rsquo: '’',
+  lsquo: '‘',
+  rdquo: '”',
+  ldquo: '“',
+  mdash: '—',
+  ndash: '–',
+  hellip: '…',
+};
+
+function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, entity) => {
+    if (entity[0] === '#') {
+      const codePoint =
+        entity[1] === 'x' || entity[1] === 'X'
+          ? parseInt(entity.slice(2), 16)
+          : parseInt(entity.slice(1), 10);
+      return Number.isFinite(codePoint)
+        ? String.fromCodePoint(codePoint)
+        : match;
+    }
+    const named = NAMED_HTML_ENTITIES[entity.toLowerCase()];
+    return named ?? match;
+  });
+}
+
 export class CrawlerIntegration extends BaseIntegration {
   private refreshMode: 'new_only' | 'stale_only' | 'always';
   private refreshIntervalMinutes: number;
@@ -897,7 +933,10 @@ export class CrawlerIntegration extends BaseIntegration {
 
   private extractTitle(html: string): string {
     const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    return titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : '';
+    if (!titleMatch) {
+      return '';
+    }
+    return decodeHtmlEntities(titleMatch[1].replace(/\s+/g, ' ').trim());
   }
 
   private extractLinks(html: string): string[] {
