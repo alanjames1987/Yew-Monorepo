@@ -36,6 +36,32 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+// Most providers return a plain string. Claude's 5.5 generation (Haiku
+// 5.5, Sonnet 5.5, Opus 5.5, Fable) has adaptive thinking that can't be
+// turned off, so their content comes back as an array of typed blocks
+// ("thinking"/"redacted_thinking" plus "text") instead - LangChain
+// preserves that shape rather than collapsing it, since the thinking
+// blocks (signature included) need to round-trip on follow-up turns.
+// Only the text blocks are meant for the user; thinking blocks are for
+// the model's own continuity, not display, and their "thinking" field
+// is empty by default anyway (see Anthropic's thinking_display option).
+function extractAnswerText(content: unknown): string {
+  if (typeof content === "string") return content;
+
+  if (Array.isArray(content)) {
+    const text = content
+      .filter(
+        (block: any) =>
+          block?.type === "text" && typeof block.text === "string",
+      )
+      .map((block: any) => block.text)
+      .join("");
+    if (text) return text;
+  }
+
+  return JSON.stringify(content);
+}
+
 // Converts MCP's tools/list (JSON Schema inputSchema) directly into the
 // provider-agnostic function-calling shape LangChain's bindTools()
 // accepts, without reconstructing a Zod schema - MCP already gives us
@@ -151,11 +177,7 @@ export async function runAgent(
         response.tool_calls ?? [];
 
       if (toolCalls.length === 0) {
-        const answer =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
-        emitCompletion("answered", answer);
+        emitCompletion("answered", extractAnswerText(response.content));
         return;
       }
 
