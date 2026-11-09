@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 
-import { ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
@@ -44,7 +44,6 @@ export class SearchController {
 
   @Get()
   @UseGuards(AuthorizationGuard)
-  @ApiQuery({ type: SearchReadManyQueryDTO })
   @ApiOkResponse({ type: SearchReadManyResponseDTO })
   async search(
     @Req() req: BaseRequest,
@@ -114,7 +113,6 @@ export class SearchController {
   // see its status. Trello card UI3QRycB.
   @Get('summary')
   @UseGuards(AuthorizationGuard)
-  @ApiQuery({ type: SearchSummaryQueryDTO })
   async summary(
     @Req() req: BaseRequest,
     @Query() query: SearchSummaryQueryDTO,
@@ -177,7 +175,6 @@ export class SearchController {
   // design history.
   @Get('agent')
   @UseGuards(AuthorizationGuard)
-  @ApiQuery({ type: AgentSearchQueryDTO })
   async agent(
     @Req() req: BaseRequest,
     @Query() query: AgentSearchQueryDTO,

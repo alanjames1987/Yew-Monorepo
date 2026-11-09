@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiParam, ApiTags } from '@nestjs/swagger';
 
 import { Response } from 'express';
 
@@ -38,7 +38,6 @@ export class IntegrationController {
   constructor(private readonly integrationService: IntegrationService) {}
 
   @Get()
-  @ApiQuery({ type: IntegrationReadManyQueryDTO })
   @ApiOkResponse({ type: IntegrationReadManyResponseDTO })
   async readMany(
     @Query() query: IntegrationReadManyQueryDTO,

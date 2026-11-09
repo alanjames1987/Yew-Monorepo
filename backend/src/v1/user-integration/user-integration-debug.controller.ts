@@ -1,5 +1,5 @@
 import { Controller, Get, NotFoundException, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { NODE_ENV } from '../../common/config/secrets';
 
@@ -46,7 +46,6 @@ export class UserIntegrationDebugController {
   }
 
   @Get('debug/tasks-queued')
-  @ApiQuery({ type: UserIntegrationDebugReadManyTasksQueuedQueryDTO })
   @ApiOkResponse({ type: UserIntegrationDebugReadManyTasksQueuedResponseDTO })
   async debugReadManyTasksQueued(
     @Query() query: UserIntegrationDebugReadManyTasksQueuedQueryDTO,
