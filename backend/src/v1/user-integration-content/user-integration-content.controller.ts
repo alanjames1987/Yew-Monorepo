@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-import { ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiParam, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 
@@ -37,7 +37,6 @@ export class UserIntegrationContentController {
 
   @Get()
   @UseGuards(AuthorizationGuard)
-  @ApiQuery({ type: UserIntegrationContentReadManyQueryDTO })
   @ApiOkResponse({ type: UserIntegrationContentReadManyResponseDTO })
   async readMany(
     @Req() req: BaseRequest,

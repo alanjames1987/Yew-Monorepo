@@ -20,7 +20,6 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiParam,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 
@@ -128,7 +127,6 @@ export class UserController {
 
   @Get()
   @UseGuards(AuthorizationGuard)
-  @ApiQuery({ type: UserReadManyQueryDTO })
   @ApiOkResponse({ type: UserReadManyResponseDTO })
   async readMany(
     @Req() req: BaseRequest,

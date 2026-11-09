@@ -19,7 +19,6 @@ import {
   ApiBody,
   ApiCreatedResponse,
   ApiOkResponse,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 
@@ -179,7 +178,6 @@ export class UserIntegrationEmbeddingConfigController {
   }
 
   @Get()
-  @ApiQuery({ type: UserIntegrationEmbeddingConfigReadManyQueryDTO })
   @ApiOkResponse({ type: UserIntegrationEmbeddingConfigReadManyResponseDTO })
   async readMany(
     @Req() req: BaseRequest,
