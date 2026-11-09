@@ -82,7 +82,14 @@ export function createApp(): express.Express {
       if (!res.writableEnded) res.end();
     });
 
-    req.on("close", () => {
+    // res, not req: req's 'close' fires once the request body finishes
+    // being read, which for a small fully-buffered POST happens almost
+    // immediately - long before the client has actually disconnected
+    // from the response. That caused the response to be ended right
+    // after headers were flushed, before runAgent() ever got to emit an
+    // event, while runAgent() itself kept running orphaned in the
+    // background. res's 'close' fires on the actual connection closing.
+    res.on("close", () => {
       if (!res.writableEnded) res.end();
     });
   });
