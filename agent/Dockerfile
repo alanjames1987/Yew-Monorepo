@@ -26,4 +26,4 @@ RUN rm -rf src
 
 EXPOSE 8600
 
-CMD ["node", "dist/app.js"]
+CMD ["node", "--enable-source-maps", "dist/app.js"]
