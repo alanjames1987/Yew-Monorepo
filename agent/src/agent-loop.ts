@@ -40,17 +40,37 @@ function nowIso(): string {
 // provider-agnostic function-calling shape LangChain's bindTools()
 // accepts, without reconstructing a Zod schema - MCP already gives us
 // JSON Schema, there's nothing to gain by round-tripping it.
+//
+// MCP's own spec (SEP-986) allows dots and slashes in tool names for
+// namespacing (e.g. "userIntegration.readOne"), but Anthropic's tool
+// name validation is stricter than the protocol it created -
+// ^[a-zA-Z0-9_-]{1,128}$ only, no dots or slashes. Every tool name is
+// sanitized to a provider-safe form here and mapped back to the real
+// MCP name before the tool is actually called - the MCP server itself
+// stays spec-conformant and unaware of this. See Trello card JIULhIyj.
 function toLangchainTools(
   mcpTools: Array<{ name: string; description?: string; inputSchema: any }>,
-) {
-  return mcpTools.map((tool) => ({
-    type: "function" as const,
-    function: {
-      name: tool.name,
-      description: tool.description ?? "",
-      parameters: tool.inputSchema ?? { type: "object", properties: {} },
-    },
-  }));
+): {
+  tools: Array<{
+    type: "function";
+    function: { name: string; description: string; parameters: any };
+  }>;
+  nameMap: Map<string, string>;
+} {
+  const nameMap = new Map<string, string>();
+  const tools = mcpTools.map((tool) => {
+    const safeName = tool.name.replace(/[^a-zA-Z0-9_-]/g, "_");
+    nameMap.set(safeName, tool.name);
+    return {
+      type: "function" as const,
+      function: {
+        name: safeName,
+        description: tool.description ?? "",
+        parameters: tool.inputSchema ?? { type: "object", properties: {} },
+      },
+    };
+  });
+  return { tools, nameMap };
 }
 
 export async function runAgent(
@@ -105,7 +125,7 @@ export async function runAgent(
 
     emitStatus("Looking at what tools are available...");
     const mcpTools = await watchdog.race(mcp.listTools());
-    const langchainTools = toLangchainTools(mcpTools);
+    const { tools: langchainTools, nameMap } = toLangchainTools(mcpTools);
 
     const model = await buildChatModel(
       agentConfig.provider,
@@ -140,18 +160,23 @@ export async function runAgent(
       }
 
       for (const call of toolCalls) {
+        // The model only ever sees the sanitized name from
+        // toLangchainTools() - map back to the real MCP tool name
+        // before calling it.
+        const realName = nameMap.get(call.name) ?? call.name;
+
         // Forced in, not left to the model - the caller's configured
         // embeddingConfigId is a constraint on every search this run
         // does, not a suggestion the LLM can forget or override.
         const args =
-          call.name === "search" && embeddingConfigId
+          realName === "search" && embeddingConfigId
             ? { ...call.args, embeddingConfigId }
             : call.args;
 
-        emitStatus(`Performing ${call.name} with ${JSON.stringify(args)}...`);
+        emitStatus(`Performing ${realName} with ${JSON.stringify(args)}...`);
         let resultText: string;
         try {
-          const result = await watchdog.race(mcp.callTool(call.name, args));
+          const result = await watchdog.race(mcp.callTool(realName, args));
           resultText =
             typeof result === "string" ? result : JSON.stringify(result);
         } catch (toolError) {
