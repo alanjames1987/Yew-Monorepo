@@ -27,10 +27,7 @@ import {
   SearchSummaryQueryDTO,
   AgentSearchQueryDTO,
 } from './dto/request.dto';
-import {
-  SearchReadManyResponseDTO,
-  SearchSummaryResponseDTO,
-} from './dto/response.dto';
+import { SearchReadManyResponseDTO } from './dto/response.dto';
 
 @ApiTags('Search')
 @Controller({
@@ -108,41 +105,68 @@ export class SearchController {
     });
   }
 
-  // Same search as GET /search, summarized by the rag_config's model.
-  // Not recorded in search analytics - the frontend calls this alongside
-  // GET /search (or after it), which already records the query. A
-  // skipped or failed summary is still a 200; see result.status.
+  // Same search as GET /search, summarized by the rag_config's model and
+  // streamed back as it's generated rather than waiting for the whole
+  // thing - see the AgentSearchQueryDTO route below for the same SSE
+  // relay shape. Not recorded in search analytics - the frontend calls
+  // this alongside GET /search (or after it), which already records the
+  // query. A skipped or failed summary still ends with a 'done' event;
+  // see its status. Trello card UI3QRycB.
   @Get('summary')
   @UseGuards(AuthorizationGuard)
   @ApiQuery({ type: SearchSummaryQueryDTO })
-  @ApiOkResponse({ type: SearchSummaryResponseDTO })
   async summary(
     @Req() req: BaseRequest,
     @Query() query: SearchSummaryQueryDTO,
-  ): Promise<SearchSummaryResponseDTO> {
-    try {
-      const result = await this.searchSummaryService.summarize(req.user.id, {
-        ragConfigId: query.ragConfigId,
-        q: query.q,
-        sortKey: query.sortKey,
-        sortValue: query.sortValue,
-        createdAtFrom: query.createdAtFrom,
-        createdAtTo: query.createdAtTo,
-        inUserIntegrationIds: query.inUserIntegrationIds,
-        ninUserIntegrationIds: query.ninUserIntegrationIds,
-        inEngines: query.inEngines,
-        ninEngines: query.ninEngines,
-        embeddingConfigIds: query.embeddingConfigIds,
-        skip: query.skip,
-        limit: query.limit,
-      });
+    @Res() res: Response,
+  ): Promise<void> {
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
 
-      return new SearchSummaryResponseDTO({ result });
+    const onChunk = (text: string): void => {
+      res.write(`data: ${JSON.stringify({ type: 'chunk', text })}\n\n`);
+    };
+
+    try {
+      const result = await this.searchSummaryService.summarize(
+        req.user.id,
+        {
+          ragConfigId: query.ragConfigId,
+          q: query.q,
+          sortKey: query.sortKey,
+          sortValue: query.sortValue,
+          createdAtFrom: query.createdAtFrom,
+          createdAtTo: query.createdAtTo,
+          inUserIntegrationIds: query.inUserIntegrationIds,
+          ninUserIntegrationIds: query.ninUserIntegrationIds,
+          inEngines: query.inEngines,
+          ninEngines: query.ninEngines,
+          embeddingConfigIds: query.embeddingConfigIds,
+          skip: query.skip,
+          limit: query.limit,
+        },
+        onChunk,
+      );
+
+      res.write(
+        `data: ${JSON.stringify({ type: 'done', status: result.status, ragConfig: result.ragConfig })}\n\n`,
+      );
     } catch (error) {
-      if (error instanceof RagConfigNotFoundError) {
-        throw new NotFoundException(error.message);
-      }
-      throw error;
+      // Headers are already committed as a 200 SSE stream by the time
+      // any of this can throw, so a real 404 isn't possible here - a
+      // typed error event is the SSE equivalent, same trade-off already
+      // accepted for the GET /search/agent route below.
+      const message =
+        error instanceof RagConfigNotFoundError
+          ? error.message
+          : 'search_summary_failed';
+      res.write(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+    } finally {
+      res.end();
     }
   }
 

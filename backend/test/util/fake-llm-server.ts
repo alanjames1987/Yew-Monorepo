@@ -126,6 +126,9 @@ function handleAnthropicMessages(
       error: { type: 'not_found_error', message: `model: ${body.model}` },
     });
   }
+  if (body.stream) {
+    return sendAnthropicStream(res, body.model, ['O', 'K']);
+  }
   return sendJson(res, 200, {
     id: 'msg_fake',
     type: 'message',
@@ -136,6 +139,50 @@ function handleAnthropicMessages(
     stop_sequence: null,
     usage: { input_tokens: 5, output_tokens: 1 },
   });
+}
+
+// A minimal but real Anthropic SSE stream - just enough event types for
+// @langchain/anthropic's stream parser to assemble "OK" back out of two
+// separate text_delta chunks, proving actual incremental delivery (not
+// one mega-chunk) reaches the caller.
+function sendAnthropicStream(res: any, model: string, chunks: string[]) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  const send = (event: string, data: any) =>
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+
+  send('message_start', {
+    type: 'message_start',
+    message: {
+      id: 'msg_fake',
+      type: 'message',
+      role: 'assistant',
+      model,
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: { input_tokens: 5, output_tokens: 0 },
+    },
+  });
+  send('content_block_start', {
+    type: 'content_block_start',
+    index: 0,
+    content_block: { type: 'text', text: '' },
+  });
+  for (const text of chunks) {
+    send('content_block_delta', {
+      type: 'content_block_delta',
+      index: 0,
+      delta: { type: 'text_delta', text },
+    });
+  }
+  send('content_block_stop', { type: 'content_block_stop', index: 0 });
+  send('message_delta', {
+    type: 'message_delta',
+    delta: { stop_reason: 'end_turn', stop_sequence: null },
+    usage: { output_tokens: chunks.length },
+  });
+  send('message_stop', { type: 'message_stop' });
+  res.end();
 }
 
 function handleOllamaChat(body: any, res: any) {

@@ -55,6 +55,7 @@ export class SearchSummaryService {
   async summarize(
     userId: string,
     input: SearchSummaryInput,
+    onChunk: (text: string) => void,
   ): Promise<SearchSummaryOutput> {
     const { ragConfigId, ...searchInput } = input;
     const context = {
@@ -107,6 +108,7 @@ export class SearchSummaryService {
         ragConfig,
         credentials ?? {},
         prompt,
+        onChunk,
       );
 
       this.logger.logWithContext(
@@ -143,6 +145,7 @@ export class SearchSummaryService {
     ragConfig: RagConfig,
     credentials: Record<string, any>,
     prompt: string,
+    onChunk: (text: string) => void,
   ): Promise<string> {
     const model = await buildChatModel(
       ragConfig.provider,
@@ -151,7 +154,7 @@ export class SearchSummaryService {
       { maxTokens: SEARCH_SUMMARY_MAX_TOKENS, maxRetries: 1 },
     );
 
-    const response = await model.invoke(
+    const stream = await model.stream(
       [
         new SystemMessage(buildSearchSummarySystemPrompt(ragConfig.prompt)),
         new HumanMessage(prompt),
@@ -159,13 +162,31 @@ export class SearchSummaryService {
       { signal: AbortSignal.timeout(SEARCH_SUMMARY_TIMEOUT_MS) },
     );
 
-    // Most providers return a plain string; some return content parts
-    if (typeof response.content === 'string') {
-      return response.content.trim();
+    let full = '';
+    for await (const chunk of stream) {
+      const text = extractContentText(chunk.content);
+      if (text) {
+        full += text;
+        onChunk(text);
+      }
     }
-    return response.content
-      .map((part: any) => (typeof part === 'string' ? part : (part.text ?? '')))
-      .join('')
-      .trim();
+    return full.trim();
   }
+}
+
+// Most providers stream a plain string per chunk; some stream content
+// parts (e.g. Claude's thinking blocks alongside text - only the text
+// parts have a `.text` field, so this naturally skips the rest).
+function extractContentText(content: unknown): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content
+      .map((part: any) =>
+        typeof part === 'string' ? part : (part?.text ?? ''),
+      )
+      .join('');
+  }
+  return '';
 }

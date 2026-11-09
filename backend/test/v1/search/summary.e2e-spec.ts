@@ -80,6 +80,33 @@ describe('SearchController summary (e2e)', () => {
     return as ? req.set('Cookie', as) : req;
   }
 
+  // GET /v1/search/summary now streams SSE events ('chunk'/'done'/'error')
+  // instead of one JSON body - see Trello card UI3QRycB. This reassembles
+  // the pieces a real client would: joined chunk text as the summary,
+  // plus whatever the terminal event ('done' or 'error') carried.
+  function parseSseEvents(text: string): any[] {
+    return text
+      .split('\n\n')
+      .map((block) =>
+        block.split('\n').find((line) => line.startsWith('data: ')),
+      )
+      .filter((line): line is string => !!line)
+      .map((line) => JSON.parse(line.slice('data: '.length)));
+  }
+
+  function collectSummary(text: string): {
+    summary: string;
+    terminal: any;
+  } {
+    const events = parseSseEvents(text);
+    const summary = events
+      .filter((e) => e.type === 'chunk')
+      .map((e) => e.text)
+      .join('');
+    const terminal = events[events.length - 1];
+    return { summary, terminal };
+  }
+
   beforeAll(async () => {
     llm = await startFakeLlmServer();
     options = await App.init();
@@ -112,11 +139,11 @@ describe('SearchController summary (e2e)', () => {
     const before = llm.requests.length;
 
     const response = await summarize({ q: 'kickoff', ragConfigId }).expect(200);
+    const { summary, terminal } = collectSummary(response.text);
 
-    expect(response.body.operation).toBe('search.summary');
-    expect(response.body.requestId).toBeDefined();
-    expect(response.body.result).toMatchObject({
-      summary: 'OK',
+    expect(summary).toBe('OK');
+    expect(terminal).toMatchObject({
+      type: 'done',
       status: 'processed from 1 result',
       ragConfig: {
         id: ragConfigId,
@@ -125,8 +152,7 @@ describe('SearchController summary (e2e)', () => {
         config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
       },
     });
-    expect(response.body.result.ragConfig.credentials).toBeUndefined();
-    expect(response.body.result.results).toBeUndefined();
+    expect(terminal.ragConfig.credentials).toBeUndefined();
 
     // One summarizing call, carrying the personality and the result text
     expect(llm.requests.slice(before)).toEqual(['/v1/messages']);
@@ -186,15 +212,17 @@ describe('SearchController summary (e2e)', () => {
       q: 'nonexistentterm',
       ragConfigId,
     }).expect(200);
+    const { summary, terminal } = collectSummary(response.text);
 
-    expect(response.body.result).toMatchObject({
-      summary: '',
+    expect(summary).toBe('');
+    expect(terminal).toMatchObject({
+      type: 'done',
       status: 'skipped from 0 results',
     });
     expect(llm.requests.length).toBe(before);
   });
 
-  it('(success) returns 200 with a failed status when the provider errors', async () => {
+  it('(success) returns a failed status when the provider errors', async () => {
     const ragConfigId = await createRagConfigId();
     await createContent();
     // Simulate a key revoked after the config was saved
@@ -204,20 +232,32 @@ describe('SearchController summary (e2e)', () => {
     );
 
     const response = await summarize({ q: 'kickoff', ragConfigId }).expect(200);
+    const { summary, terminal } = collectSummary(response.text);
 
-    expect(response.body.result).toMatchObject({
-      summary: '',
+    expect(summary).toBe('');
+    expect(terminal).toMatchObject({
+      type: 'done',
       status: 'failed from 1 result',
       ragConfig: { id: ragConfigId },
     });
-    expect(response.body.result.ragConfig.credentials).toBeUndefined();
+    expect(terminal.ragConfig.credentials).toBeUndefined();
   });
 
-  it('(error) 404 for a non-existent RAG config', async () => {
-    await summarize({ q: 'kickoff', ragConfigId: NON_EXISTENT_ID }).expect(404);
+  // A real 404 isn't possible once the SSE stream has started (the 200
+  // + headers are already committed) - this gets a 200 with a typed
+  // 'error' event instead. See the controller's comment on this trade-off.
+  it('(error) error event for a non-existent RAG config', async () => {
+    const response = await summarize({
+      q: 'kickoff',
+      ragConfigId: NON_EXISTENT_ID,
+    }).expect(200);
+    const events = parseSseEvents(response.text);
+
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe('error');
   });
 
-  it("(error) 404 for another user's RAG config, without calling the model", async () => {
+  it("(error) error event for another user's RAG config, without calling the model", async () => {
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
@@ -226,9 +266,14 @@ describe('SearchController summary (e2e)', () => {
     await createContent();
     const before = llm.requests.length;
 
-    await summarize({ q: 'kickoff', ragConfigId: otherRagConfigId }).expect(
-      404,
-    );
+    const response = await summarize({
+      q: 'kickoff',
+      ragConfigId: otherRagConfigId,
+    }).expect(200);
+    const events = parseSseEvents(response.text);
+
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe('error');
     expect(llm.requests.length).toBe(before);
   });
 
