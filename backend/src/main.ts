@@ -122,6 +122,15 @@ async function bootstrap() {
   // explicitly rather than silently losing that behavior on the v11 bump.
   app.set('query parser', 'extended');
 
+  // Without this, req.ip falls back to the raw TCP socket's remote
+  // address, which behind Traefik is always Traefik's own container IP
+  // on the docker network (e.g. "::ffff:172.23.0.18") - identical for
+  // every request, not the real client. `1` trusts exactly one reverse
+  // -proxy hop (Traefik), matching the actual deployment topology, so
+  // req.ip is parsed from the X-Forwarded-For header Traefik sets
+  // instead. Trello card UCLTPncv.
+  app.set('trust proxy', 1);
+
   // default origins depending on environment
   const defaultOrigins =
     NODE_ENV === 'production'
