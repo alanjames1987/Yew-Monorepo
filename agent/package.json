@@ -4,10 +4,10 @@
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/app.js",
+    "start": "node --enable-source-maps dist/app.js",
     "start:dev": "ts-node -r tsconfig-paths/register src/app.ts",
     "cli": "ts-node -r tsconfig-paths/register src/cli.ts",
-    "cli:prod": "node dist/cli.js",
+    "cli:prod": "node --enable-source-maps dist/cli.js",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix",
     "test": "jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand --detectOpenHandles"

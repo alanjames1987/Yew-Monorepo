@@ -29,6 +29,12 @@
 
     // Declarations
     "declaration": true,
-    "sourceMap": true
+    "sourceMap": true,
+    // Embeds the original .ts source text directly in the .map files,
+    // not just file paths - every service's Dockerfile does `rm -rf src`
+    // after building to keep the image small, so a map that only
+    // referenced paths would point at files that don't exist in the
+    // running container. Trello card z9azgHnq.
+    "inlineSources": true
   }
 }
