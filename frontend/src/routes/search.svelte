@@ -388,7 +388,10 @@
    * Handles URL updates, API calls, and result updates
    */
   async function performSearch() {
-    // Update URL with current query and page
+    // Update URL with current query, page, and filters - without these,
+    // a refresh loses the selected ragConfig/embeddingConfig/integrations
+    // and silently falls back to fetchFilterOptions()'s "first available"
+    // defaults. See Trello card tznKUWSs.
     const url = new URL(window.location.href);
     url.searchParams.set('q', searchQuery);
 
@@ -396,6 +399,23 @@
       url.searchParams.set('page', currentPage.toString());
     } else {
       url.searchParams.delete('page');
+    }
+
+    if (selectedRagConfigId) {
+      url.searchParams.set('ragConfigId', selectedRagConfigId);
+    } else {
+      url.searchParams.delete('ragConfigId');
+    }
+
+    if (selectedEmbeddingConfigId) {
+      url.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
+    } else {
+      url.searchParams.delete('embeddingConfigId');
+    }
+
+    url.searchParams.delete('integrationIds');
+    for (const id of selectedIntegrationIds) {
+      url.searchParams.append('integrationIds', id);
     }
 
     window.history.pushState({}, '', url);
@@ -471,11 +491,31 @@
   // lifecycle
 
   onMount(async () => {
-    await fetchFilterOptions();
-
     const urlParams = new URLSearchParams(window.location.search);
     const query = urlParams.get('q') || '';
     const page = urlParams.get('page');
+
+    // Restore filter selections before fetchFilterOptions() runs - it
+    // only defaults ragConfig/embeddingConfig to the first available
+    // option when nothing is already selected, so setting these first
+    // preserves what the URL asked for instead of being overridden. See
+    // Trello card tznKUWSs.
+    const ragConfigId = urlParams.get('ragConfigId');
+    if (ragConfigId) {
+      selectedRagConfigId = ragConfigId;
+    }
+
+    const embeddingConfigId = urlParams.get('embeddingConfigId');
+    if (embeddingConfigId) {
+      selectedEmbeddingConfigId = embeddingConfigId;
+    }
+
+    const integrationIds = urlParams.getAll('integrationIds');
+    if (integrationIds.length > 0) {
+      selectedIntegrationIds = integrationIds;
+    }
+
+    await fetchFilterOptions();
 
     // Set query from URL
     if (query) {
