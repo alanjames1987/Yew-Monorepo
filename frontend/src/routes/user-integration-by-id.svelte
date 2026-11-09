@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { ArrowLeft, AlertTriangle, RefreshCw, Link2 } from 'lucide-svelte';
+  import {
+    ArrowLeft,
+    AlertTriangle,
+    RefreshCw,
+    Link2,
+    ExternalLink,
+  } from 'lucide-svelte';
 
   import { Card } from '$lib/components/ui/card';
   import { Button } from '$lib/components/ui/button';
@@ -976,14 +982,30 @@
             <div class="space-y-4">
               {#each contentItems as item (item.id)}
                 {@const displayItem = formatContentItem(item)}
+                <!-- break-words so long unbroken strings (the source URL
+                     especially - no natural wrap points) don't overflow
+                     the card instead of wrapping. subtitle is the
+                     content's original-source URL (content.source) -
+                     linking it out was missing entirely before, so
+                     "email links (and other content types)" never
+                     pointed anywhere. See Trello cards NCbtrQjV,
+                     015JKjgy. -->
                 <Card class="p-6 transition-shadow hover:shadow-md">
-                  <h3 class="mb-1 text-lg font-semibold">
+                  <h3 class="mb-1 text-lg font-semibold break-words">
                     {displayItem.title}
                   </h3>
-                  <p class="text-muted-foreground mb-2 text-sm">
-                    {displayItem.subtitle}
-                  </p>
-                  <p class="mb-3 text-sm leading-relaxed">
+                  {#if displayItem.subtitle}
+                    <a
+                      href={displayItem.subtitle}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-muted-foreground mb-2 flex items-center gap-1 text-sm break-words hover:underline"
+                    >
+                      <ExternalLink class="h-3 w-3 flex-shrink-0" />
+                      {displayItem.subtitle}
+                    </a>
+                  {/if}
+                  <p class="mb-3 text-sm leading-relaxed break-words">
                     {displayItem.body}
                   </p>
                   <div
