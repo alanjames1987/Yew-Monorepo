@@ -27,6 +27,7 @@ export interface AgentBootstrapRequest {
   ninIds?: string[];
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
+  embeddingConfigId?: string;
 }
 
 export interface AgentStreamEventBase {

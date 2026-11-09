@@ -18,6 +18,7 @@ export interface SearchAgentInput {
   ninIds?: string[];
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
+  embeddingConfigId?: string;
 }
 
 // Backend-side fallback only - a crude backstop for the one case the
@@ -75,6 +76,7 @@ export class SearchAgentService {
       ninIds: input.ninIds,
       inUserIntegrationIds: input.inUserIntegrationIds,
       ninUserIntegrationIds: input.ninUserIntegrationIds,
+      embeddingConfigId: input.embeddingConfigId,
     };
 
     this.logger.logWithContext(

@@ -219,4 +219,14 @@ export class AgentSearchQueryDTO {
   @IsArray()
   @IsUUID('4', { each: true })
   public ninUserIntegrationIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      "Embedding config id for vector (kNN) search - passed through to the agent's own MCP search tool calls",
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  public embeddingConfigId?: string;
 }

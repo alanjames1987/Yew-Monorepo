@@ -57,7 +57,7 @@ export async function runAgent(
   request: AgentBootstrapRequest,
   options: RunAgentOptions,
 ): Promise<void> {
-  const { requestId, agentConfig, cookie, query } = request;
+  const { requestId, agentConfig, cookie, query, embeddingConfigId } = request;
   const { onEvent, mcpServerUrl, watchdogTimeoutMs } = options;
   const watchdog = new Watchdog(watchdogTimeoutMs);
   const mcp = new McpClient(mcpServerUrl, cookie);
@@ -140,14 +140,18 @@ export async function runAgent(
       }
 
       for (const call of toolCalls) {
-        emitStatus(
-          `Performing ${call.name} with ${JSON.stringify(call.args)}...`,
-        );
+        // Forced in, not left to the model - the caller's configured
+        // embeddingConfigId is a constraint on every search this run
+        // does, not a suggestion the LLM can forget or override.
+        const args =
+          call.name === "search" && embeddingConfigId
+            ? { ...call.args, embeddingConfigId }
+            : call.args;
+
+        emitStatus(`Performing ${call.name} with ${JSON.stringify(args)}...`);
         let resultText: string;
         try {
-          const result = await watchdog.race(
-            mcp.callTool(call.name, call.args),
-          );
+          const result = await watchdog.race(mcp.callTool(call.name, args));
           resultText =
             typeof result === "string" ? result : JSON.stringify(result);
         } catch (toolError) {

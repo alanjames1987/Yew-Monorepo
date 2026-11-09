@@ -171,6 +171,7 @@ export class SearchController {
         ninIds: query.ninIds,
         inUserIntegrationIds: query.inUserIntegrationIds,
         ninUserIntegrationIds: query.ninUserIntegrationIds,
+        embeddingConfigId: query.embeddingConfigId,
       });
     } catch (error) {
       if (error instanceof AgentConfigNotFoundError) {

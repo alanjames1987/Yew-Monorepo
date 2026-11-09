@@ -114,6 +114,18 @@ export class SearchTool {
           'Only include content last updated in our index on or before ' +
             'this date (ISO 8601, e.g. 2026-01-15T00:00:00Z).',
         ),
+      // Singular, not an array - one tool call does one vector search at
+      // most. The REST endpoint's embeddingConfigIds (plural, merges
+      // multiple vector searches) is a broader capability this tool
+      // deliberately doesn't expose yet.
+      embeddingConfigId: z
+        .string()
+        .uuid()
+        .optional()
+        .describe(
+          'Embedding config id to additionally run a vector (kNN) search ' +
+            'against, merged with the text search.',
+        ),
     }),
     outputSchema: searchOutputSchema,
   })
@@ -129,6 +141,7 @@ export class SearchTool {
       ninIds,
       updatedAtFrom,
       updatedAtTo,
+      embeddingConfigId,
     }: {
       q: string;
       skip: number;
@@ -139,6 +152,7 @@ export class SearchTool {
       ninIds?: string[];
       updatedAtFrom?: string;
       updatedAtTo?: string;
+      embeddingConfigId?: string;
     },
     @McpRawRequest() req: BaseRequest,
   ) {
@@ -152,6 +166,10 @@ export class SearchTool {
       : undefined;
     const updatedAtToDate = updatedAtTo ? new Date(updatedAtTo) : undefined;
 
+    const embeddingConfigIds = embeddingConfigId
+      ? [embeddingConfigId]
+      : undefined;
+
     await this.searchQueryService.createOne({
       userId,
       query: {
@@ -164,6 +182,7 @@ export class SearchTool {
         ninIds,
         updatedAtFrom: updatedAtFromDate,
         updatedAtTo: updatedAtToDate,
+        embeddingConfigIds,
         source: 'mcp',
       },
     });
@@ -178,6 +197,7 @@ export class SearchTool {
       ninIds,
       updatedAtFrom: updatedAtFromDate,
       updatedAtTo: updatedAtToDate,
+      embeddingConfigIds,
     });
 
     const { total, results } = await this.searchService.search(userId, query);
