@@ -37,4 +37,16 @@ EXPOSE 8443
 # decide not to run. SKIP_MIGRATIONS=true is a narrow recovery escape
 # hatch (mirrors n8n's N8N_SKIP_MIGRATIONS) for a boot where the schema
 # is already known-correct, e.g. right after a raw DB restore.
-CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-opensearch:run:prod) && pnpm run start:prod"]
+#
+# The final `exec node ...` (bypassing `pnpm run start:prod`) matters:
+# without it, this shell (PID 1) stays alive as the parent of pnpm's own
+# child node process, several layers removed from the actual server.
+# `docker stop` only ever sends SIGTERM to PID 1, and a shell does not
+# forward signals to its children by default - the real server process
+# never saw the signal at all, so it never got the chance to run its own
+# graceful-shutdown handling (see main.ts), and `docker stop` hit its
+# full grace-period timeout before force-killing everything. `exec`
+# replaces this shell with node directly, so node becomes (or is
+# directly reachable as) PID 1 and receives the signal itself. Trello
+# card gOaIaVmj.
+CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-opensearch:run:prod) && exec node --enable-source-maps dist/main"]
