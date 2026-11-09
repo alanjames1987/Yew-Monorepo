@@ -995,14 +995,23 @@
                     {displayItem.title}
                   </h3>
                   {#if displayItem.subtitle}
+                    <!-- min-w-0 on the text span, not just break-words -
+                         flex items default to min-width: auto, which
+                         refuses to shrink below the text's unwrapped
+                         intrinsic width no matter what overflow-wrap
+                         says, so break-words alone never got a chance
+                         to engage and the URL visually spilled past the
+                         card. Confirmed live with a synthetic long URL
+                         before this fix, and again after. Same gotcha
+                         as Trello card Coise03i (App.svelte). -->
                     <a
                       href={displayItem.subtitle}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="text-muted-foreground mb-2 flex items-center gap-1 text-sm break-words hover:underline"
+                      class="text-muted-foreground mb-2 flex items-center gap-1 text-sm hover:underline"
                     >
                       <ExternalLink class="h-3 w-3 flex-shrink-0" />
-                      {displayItem.subtitle}
+                      <span class="min-w-0 break-words">{displayItem.subtitle}</span>
                     </a>
                   {/if}
                   <p class="mb-3 text-sm leading-relaxed break-words">
