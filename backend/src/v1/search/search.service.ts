@@ -997,7 +997,7 @@ export class SearchService {
                     // the actual target page - see search-tuning loop
                     // iteration 1, lab/alan/search-tuning/eval-history.jsonl).
                     fields: [
-                      'content.title^5',
+                      'content.title^2',
                       'searchableText',
                       'content.body',
                     ],
