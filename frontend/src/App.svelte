@@ -130,7 +130,23 @@
       </header>
 
       <!-- Page content -->
-      <main class="min-w-0 flex-1 overflow-auto">
+      <!-- relative: without a positioned ancestor somewhere between here
+           and <body>, an absolutely-positioned descendant with no
+           explicit top/left (e.g. a sr-only accessibility span with no
+           coordinates of its own) falls back to <body> as its containing
+           block, landing at its "static position" - wherever it would sit
+           in the FULL, unclipped content height, not the visible
+           viewport. That reserves real layout space in <body>'s own box,
+           producing a second, page-level scrollbar this overflow-auto was
+           supposed to prevent entirely. Confirmed the hard way: the
+           search page's Pagination "More pages" sr-only span had no
+           positioned ancestor until here, so its ~2000px static position
+           inside the results list was forcing <html>/<body> to scroll
+           too, on top of this element's own (correctly working)
+           internal scroll. `relative` makes this the containing block
+           for any such descendant instead, so it's correctly contained
+           within the one scrollable area that's supposed to exist. -->
+      <main class="relative min-w-0 flex-1 overflow-auto">
         <Router {routes} />
       </main>
     </div>
