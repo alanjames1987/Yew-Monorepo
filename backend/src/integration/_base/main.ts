@@ -1,17 +1,22 @@
-// Exact-match identity values (email addresses today - a phone number,
-// username, etc. would fit the same shape later). Deliberately NOT part
-// of `metadata`: metadata is `{enabled: false}` in the Elasticsearch/
-// OpenSearch mapping - stored but never indexed, by design (see
-// feedback_no_metadata_in_ranking) - so an identity value living only in
-// metadata is invisible to search entirely. `role` is a small, shared
-// enum across integrations rather than per-integration (e.g. Gmail's
-// `to`/`cc` both collapse to `recipient` - no current query need
-// distinguishes them, and a bigger vocabulary just means more roles no
-// one filters by yet). `value` must be lowercased by the integration
-// before returning it - email addresses are conventionally
-// case-insensitive, and the mapping's `identities.value` keyword field
-// applies no normalizer of its own; the write path is the single source
-// of truth for casing.
+// Exact-match identity values (email addresses and display names today -
+// a phone number, username, etc. would fit the same shape later).
+// Deliberately NOT part of `metadata`: metadata is `{enabled: false}` in
+// the Elasticsearch/OpenSearch mapping - stored but never indexed, by
+// design (see feedback_no_metadata_in_ranking) - so an identity value
+// living only in metadata is invisible to search entirely. `role` is a
+// small, shared enum across integrations rather than per-integration
+// (e.g. Gmail's `to`/`cc` both collapse to `recipient` - no current query
+// need distinguishes them, and a bigger vocabulary just means more roles
+// no one filters by yet). `value` must be lowercased by the integration
+// before returning it - case-insensitive for the same reason regardless
+// of whether it's an email or a name, and the mapping's `identities.value`
+// keyword field applies no normalizer of its own; the write path is the
+// single source of truth for casing. A single sender/recipient/organizer/
+// participant can contribute MORE THAN ONE entry sharing the same role -
+// one for their email, one for their display name when the source gives
+// us one (see Gmail's/Google Calendar's toContent()) - rather than adding
+// a separate `name` field, since the search-side `should` clause
+// (search.service.ts) only ever term-matches the single `value` field.
 export type IdentityRole = 'sender' | 'recipient' | 'organizer' | 'participant';
 
 export interface Identity {
@@ -32,7 +37,7 @@ export interface BaseContent {
   body: string; // main textual content, plain text where feasible
   source: string; // reference back to where this came from (URL, path, deep link, etc.)
   metadata: Record<string, any>; // everything integration-specific goes here instead
-  identities: Identity[]; // exact-match sender/recipient/organizer/participant values - empty for integrations with no such concept (crawler, FTP)
+  identities: Identity[]; // exact-match sender/recipient/organizer/participant emails and display names - empty for integrations with no such concept (crawler, FTP)
 }
 
 /**

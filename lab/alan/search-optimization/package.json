@@ -1,0 +1,44 @@
+{
+  "name": "search-optimization",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autonomous search-quality optimization loop for Yew Search - see Trello epic https://trello.com/c/REsMh2fs",
+  "scripts": {
+    "provision-test-user": "ts-node 01-provision-data/provision-test-user.ts",
+    "copy-from-user": "ts-node 01-provision-data/copy-from-user.ts",
+    "import-open-dataset": "ts-node 01-provision-data/import-open-dataset.ts",
+    "generate-synthetic-content": "ts-node 01-provision-data/generate-synthetic-content.ts",
+    "backup-test-user": "ts-node 01-provision-data/backup-test-user-data.ts",
+    "restore-test-user": "ts-node 01-provision-data/restore-test-user-data.ts",
+    "generate-golden-queries": "ts-node 02-golden-set/generate-golden-queries.ts",
+    "verify-golden-queries": "ts-node 02-golden-set/verify-golden-queries.ts",
+    "spot-check": "ts-node 02-golden-set/spot-check-sample.ts",
+    "measure-judge-noise": "ts-node 03-judge-calibration/measure-judge-noise.ts",
+    "backfill-identities": "ts-node 05-reindex/backfill-identities.ts",
+    "backfill-content-chunks": "ts-node 05-reindex/backfill-content-chunks.ts",
+    "reindex": "ts-node 05-reindex/reindex-from-postgres.ts",
+    "eval": "ts-node 06-loop/run-eval.ts",
+    "compare-engines": "ts-node 06-loop/compare-engines.ts",
+    "loop": "ts-node 06-loop/loop.ts",
+    "format": "prettier --write \"**/*.ts\""
+  },
+  "dependencies": {
+    "@langchain/anthropic": "1.5.2",
+    "@langchain/core": "^1.2.3",
+    "@langchain/openai": "^1.5.5",
+    "@opensearch-project/opensearch": "^2.13.0",
+    "basic-ftp": "^5.2.0",
+    "dotenv": "^16.4.5",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.2",
+    "@types/pg": "^8.11.0",
+    "prettier": "^3.0.0",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.1.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

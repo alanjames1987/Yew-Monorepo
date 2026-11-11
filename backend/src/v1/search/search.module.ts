@@ -23,6 +23,8 @@ import { SearchService } from './search.service';
 import { SearchQueryService } from './search-query.service';
 import { SearchSummaryService } from './search-summary.service';
 import { SearchAgentService } from './search-agent.service';
+import { ContentChunkOpenSearchService } from './chunking/content-chunk-opensearch.service';
+import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.service';
 
 @Module({
   imports: [
@@ -38,7 +40,9 @@ import { SearchAgentService } from './search-agent.service';
     SearchQueryService,
     SearchSummaryService,
     SearchAgentService,
+    ContentChunkOpenSearchService,
+    ContentChunkIndexerService,
   ],
-  exports: [SearchService, SearchQueryService],
+  exports: [SearchService, SearchQueryService, ContentChunkIndexerService],
 })
 export class SearchModule {}

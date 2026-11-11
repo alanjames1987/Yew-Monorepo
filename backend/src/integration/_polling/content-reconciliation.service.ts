@@ -101,6 +101,7 @@ import {
 } from '../../v1/user-integration-content/user-integration-content.service';
 import { OpenSearchContentService } from '../../v1/user-integration-content/opensearch-content.service';
 import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
+import { ContentChunkIndexerService } from '../../v1/search/chunking/content-chunk-indexer.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 
 import { BaseTaskOutput } from '../_base/main';
@@ -114,6 +115,7 @@ export class ContentReconciliationService {
     private readonly contentService: UserIntegrationContentService,
     private readonly openSearchContentService: OpenSearchContentService,
     private readonly embeddingIndexerService: EmbeddingIndexerService,
+    private readonly contentChunkIndexerService: ContentChunkIndexerService,
   ) {}
 
   async reconcile(
@@ -192,6 +194,17 @@ export class ContentReconciliationService {
           embeddingError instanceof Error
             ? embeddingError.message
             : String(embeddingError)
+        }`,
+        context,
+      );
+    }
+
+    try {
+      await this.contentChunkIndexerService.deleteOne(latest);
+    } catch (chunkError) {
+      this.logger.warnWithContext(
+        `Failed to delete BM25 content chunks for content ${latest.id} on user-integration ${latest.userIntegrationId}: ${
+          chunkError instanceof Error ? chunkError.message : String(chunkError)
         }`,
         context,
       );
@@ -294,6 +307,22 @@ export class ContentReconciliationService {
           embeddingError instanceof Error
             ? embeddingError.message
             : String(embeddingError)
+        }`,
+        context,
+      );
+    }
+
+    // BM25 chunk index (see the chunk-based search rearchitecture epic) -
+    // same "one bad item doesn't block others" principle as the two
+    // mirrors above. Not yet read by any live query path (search.service.ts
+    // still queries the single-document content index) - populated ahead
+    // of that switch so there's no backfill gap once it lands.
+    try {
+      await this.contentChunkIndexerService.indexOne(saved);
+    } catch (chunkError) {
+      this.logger.warnWithContext(
+        `Failed to index BM25 content chunks for content ${saved.id} on user-integration ${userIntegration.id}: ${
+          chunkError instanceof Error ? chunkError.message : String(chunkError)
         }`,
         context,
       );

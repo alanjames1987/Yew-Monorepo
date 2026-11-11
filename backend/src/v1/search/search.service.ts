@@ -9,6 +9,7 @@ import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationContentEntity } from '../user-integration-content/entities/user-integration-content.entity';
 import { UserIntegrationContent } from '../user-integration-content/user-integration-content.service';
 import { USER_INTEGRATION_CONTENT_INDEX } from '../user-integration-content/opensearch-content.service';
+import { CONTENT_CHUNKS_INDEX } from './chunking/content-chunk-opensearch.service';
 
 import { EmbeddingConfigService } from '../embedding-config/embedding-config.service';
 import { EmbeddingOpenSearchService } from '../embedding-config/embedding-opensearch.service';
@@ -21,6 +22,16 @@ import { searchLogs } from './search.log';
 export enum SearchEngine {
   POSTGRES = 'postgres',
   OPENSEARCH = 'opensearch',
+  // Experimental, opt-in only (deliberately excluded from
+  // ALL_SEARCH_ENGINES below) - the chunk-based BM25 rearchitecture (see
+  // the Trello epic: chunk-based BM25 + OpenSearch collapse + RRF
+  // fusion). Queries the chunk index (prose windows + extracted
+  // entities) built by ContentChunkIndexerService instead of the
+  // single-document content index, using OpenSearch's native `collapse`
+  // for chunk-to-document reassembly. Exists side by side with OPENSEARCH
+  // so the two can be A/B'd directly via the eval harness before this
+  // ever becomes the default - not wired into mergeRankedLists/RRF yet.
+  OPENSEARCH_CHUNKS = 'opensearch_chunks',
   // No VECTOR value here, deliberately - embedding_config rows are
   // dynamic, user-created, with no fixed enumeration, so vector search
   // doesn't fit as a SearchEngine value the way Postgres/OpenSearch do
@@ -379,6 +390,8 @@ export class SearchService {
         return this.searchPostgres(userId, values);
       case SearchEngine.OPENSEARCH:
         return this.searchOpenSearch(userId, values);
+      case SearchEngine.OPENSEARCH_CHUNKS:
+        return this.searchOpenSearchChunks(userId, values);
       default:
         throw new Error(`Unsupported search engine: ${engine}`);
     }
@@ -1125,6 +1138,169 @@ export class SearchService {
         searchLogs.opensearchSearchFailed.replace({
           error: error instanceof Error ? error.message : String(error),
         }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * EXPERIMENTAL - chunk-based BM25 strategy (see SearchEngine.OPENSEARCH_CHUNKS).
+   * Queries the chunk index (prose windows + extracted entities, built by
+   * ContentChunkIndexerService) instead of the single-document content
+   * index, and uses OpenSearch's native `collapse` to reassemble multiple
+   * chunk hits per document into one hit, keeping the highest-scoring
+   * chunk's score and dropping the rest - the OpenSearch-native
+   * equivalent of what the hand-rolled `seenContentIds` loop does for
+   * vector search (see searchVectorConfig below), but as a query-time
+   * feature rather than application code.
+   *
+   * `should` match_phrase on top of the baseline `must` match is
+   * load-bearing, not decorative - confirmed the hard way testing this
+   * directly against real data: a plain OR `match` on a natural query
+   * like "meetings with Priya Raghunathan" scored generic stemmed words
+   * ("meeting", "team") as highly as the actual name, burying the
+   * intended match under unrelated documents that happened to share
+   * common words. Rewarding the full contiguous phrase on top of the OR
+   * baseline fixes that without losing OR's recall for queries that
+   * don't contain their target as a literal phrase (most body-detail/
+   * title queries).
+   *
+   * Like searchVectorConfig, the chunk index doesn't carry full content
+   * (title/body/metadata/identities) or a date field - only chunkText and
+   * the ids needed to re-associate a chunk with its parent - so this
+   * hydrates full UserIntegrationContent rows from Postgres after
+   * collapsing, same pattern as the vector hit hydration in search()
+   * (here done inline since this engine's EngineSearchResult contract
+   * requires already-hydrated results, unlike vector's separate
+   * contentIds-only contract).
+   */
+  private async searchOpenSearchChunks(
+    userId: string,
+    values: SearchReadManyInput,
+  ): Promise<EngineSearchResult> {
+    const context = {
+      module: 'SearchService',
+      method: 'searchOpenSearchChunks',
+      ...this.contextService.getLoggingContext(),
+      userId,
+      query: values.q,
+    };
+
+    try {
+      const filter: Record<string, any>[] = [{ term: { userId } }];
+      const mustNot: Record<string, any>[] = [];
+
+      if (values.inUserIntegrationIds?.length) {
+        filter.push({
+          terms: { userIntegrationId: values.inUserIntegrationIds },
+        });
+      }
+      if (values.ninUserIntegrationIds?.length) {
+        mustNot.push({
+          terms: { userIntegrationId: values.ninUserIntegrationIds },
+        });
+      }
+      // Filtered by contentId, not the chunk document's own _id - a
+      // document can have many chunks, and inIds/ninIds mean the parent
+      // UserIntegrationContent id, same as every other engine.
+      if (values.inIds?.length) {
+        filter.push({ terms: { contentId: values.inIds } });
+      }
+      if (values.ninIds?.length) {
+        mustNot.push({ terms: { contentId: values.ninIds } });
+      }
+
+      const skip = values.skip ?? 0;
+      const limit = values.limit ?? 10;
+
+      const request = {
+        index: CONTENT_CHUNKS_INDEX,
+        body: {
+          from: skip,
+          size: limit,
+          query: {
+            bool: {
+              // No dedicated title-chunk boost clause - tried three
+              // variants (plain `match` boost 2, `match_phrase` boost
+              // 1.3, plain `match` boost 1.2) against the real golden
+              // set and all three underperformed having no special
+              // clause at all: any boost strong enough to help
+              // title-type queries also let an unrelated document's
+              // short, naturally BM25-inflated title chunk occasionally
+              // outrank the actually-correct document for OTHER query
+              // types, and `match_phrase` specifically never fired at
+              // all since these queries are paraphrases, not literal
+              // title substrings. Title chunks still exist in the index
+              // and still compete on their own (inflated-but-unboosted)
+              // BM25 merits - that alone is a net improvement over not
+              // having them. See the Trello epic for the full before/after
+              // numbers across all three attempts.
+              must: [{ match: { chunkText: values.q } }],
+              should: [
+                {
+                  match_phrase: {
+                    chunkText: { query: values.q, boost: 3 },
+                  },
+                },
+              ],
+              filter,
+              must_not: mustNot,
+            },
+          },
+          collapse: { field: 'contentId' },
+        },
+      };
+
+      const { body: response } = await this.openSearchClient.search(
+        request as any,
+      );
+
+      const total =
+        typeof response.hits.total === 'number'
+          ? response.hits.total
+          : (response.hits.total?.value ?? 0);
+
+      const contentIds: string[] = [];
+      const scores: Record<string, number> = {};
+      for (const hit of response.hits.hits) {
+        const contentId = (hit._source as Record<string, any>).contentId;
+        contentIds.push(contentId);
+        scores[contentId] = hit._score ?? 0;
+      }
+
+      const entities =
+        contentIds.length > 0
+          ? await this.contentRepository.find({
+              where: { id: In(contentIds), userId },
+            })
+          : [];
+      const contentById = new Map(
+        entities.map((entity) => [entity.id, this.toContent(entity)]),
+      );
+      const results = contentIds
+        .map((id) => contentById.get(id))
+        .filter((content): content is UserIntegrationContent =>
+          Boolean(content),
+        );
+
+      this.logger.logWithContext(
+        `OpenSearch chunk search complete: ${total} total, ${results.length} hydrated`,
+        context,
+      );
+
+      return {
+        total,
+        results,
+        scores,
+        debugQuery: values.debug ? request : undefined,
+      };
+    } catch (error) {
+      this.logger.errorWithContext(
+        `OpenSearch chunk search failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
         error instanceof Error ? error.stack || '' : String(error),
         context,
       );

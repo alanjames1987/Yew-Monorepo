@@ -345,6 +345,7 @@
     apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
     apiUrl.searchParams.set('ragConfigId', selectedRagConfigId);
     apiUrl.searchParams.append('inEngines', 'opensearch');
+    apiUrl.searchParams.append('inEngines', 'opensearch_chunks');
 
     if (selectedEmbeddingConfigId) {
       apiUrl.searchParams.append(
@@ -437,12 +438,19 @@
       // Build API URL with query parameters - always hybrid (OpenSearch
       // text + vector), the Postgres/OpenSearch engine choice is gone
       // now that OpenSearch has consistently won every comparison this
-      // session (see lab/alan/search-tuning/eval-history.jsonl).
+      // session (see lab/alan/search-tuning/eval-history.jsonl). Both
+      // opensearch (single-document multi_match) and opensearch_chunks
+      // (collapse-based chunk search) run together, fused by the
+      // backend's mergeRankedLists - validated against the real golden
+      // set to beat either engine alone on every metric except a ~2pt
+      // dip on title queries (see the Trello epic: chunk-based BM25 +
+      // OpenSearch collapse + RRF fusion).
       const apiUrl = new URL(`${config.BACKEND_URL}/v1/search`);
       apiUrl.searchParams.set('q', searchQuery);
       apiUrl.searchParams.set('skip', skip.toString());
       apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
       apiUrl.searchParams.append('inEngines', 'opensearch');
+      apiUrl.searchParams.append('inEngines', 'opensearch_chunks');
 
       if (selectedEmbeddingConfigId) {
         apiUrl.searchParams.append(

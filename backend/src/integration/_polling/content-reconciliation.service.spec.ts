@@ -21,6 +21,7 @@ import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { OpenSearchContentService } from '../../v1/user-integration-content/opensearch-content.service';
 import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-config/embedding-indexer.service';
+import { ContentChunkIndexerService } from '../../v1/search/chunking/content-chunk-indexer.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 
 import { ContentReconciliationService } from './content-reconciliation.service';
@@ -30,6 +31,7 @@ describe('ContentReconciliationService', () => {
   let contentService: UserIntegrationContentService;
   let openSearchContentService: OpenSearchContentService;
   let embeddingIndexerService: EmbeddingIndexerService;
+  let contentChunkIndexerService: ContentChunkIndexerService;
 
   const userIntegration = {
     id: 'ui-1',
@@ -82,6 +84,13 @@ describe('ContentReconciliationService', () => {
             deleteOne: jest.fn().mockResolvedValue(undefined),
           },
         },
+        {
+          provide: ContentChunkIndexerService,
+          useValue: {
+            indexOne: jest.fn().mockResolvedValue(undefined),
+            deleteOne: jest.fn().mockResolvedValue(undefined),
+          },
+        },
       ],
     }).compile();
 
@@ -96,6 +105,9 @@ describe('ContentReconciliationService', () => {
     );
     embeddingIndexerService = module.get<EmbeddingIndexerService>(
       EmbeddingIndexerService,
+    );
+    contentChunkIndexerService = module.get<ContentChunkIndexerService>(
+      ContentChunkIndexerService,
     );
   });
 

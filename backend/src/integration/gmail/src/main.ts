@@ -10,6 +10,7 @@ import {
   BaseTaskResult,
   BaseContent,
   Identity,
+  IdentityRole,
 } from '../../_base/main';
 import { gmailLogs } from './gmail.log';
 
@@ -1473,16 +1474,19 @@ export class GmailIntegration extends BaseIntegration {
 
   /**
    * Splits an RFC 5322 address-list header value ("From"/"To"/"Cc") into
-   * individual lowercased email addresses. Commas inside a quoted display
-   * name (`"Smith, John" <john@example.com>, other@example.com`) must NOT
-   * split the list - handled by tracking quote state while scanning,
-   * rather than a naive `.split(',')`. Each part then reduces to the
-   * bracketed address if present (`<addr>`), or the bare trimmed string
-   * otherwise. Deliberately hand-rolled rather than a new dependency -
-   * good enough for identity-field exact matching, not a full RFC 5322
-   * parser (e.g. doesn't handle nested comments or folded whitespace).
+   * individual {email, name} pairs. Commas inside a quoted display name
+   * (`"Smith, John" <john@example.com>, other@example.com`) must NOT split
+   * the list - handled by tracking quote state while scanning, rather than
+   * a naive `.split(',')`. Each part then reduces to the bracketed address
+   * if present (`<addr>`), or the bare trimmed string otherwise; whatever
+   * precedes the bracket (if any), minus surrounding quotes, is the display
+   * name. Deliberately hand-rolled rather than a new dependency - good
+   * enough for identity-field exact matching, not a full RFC 5322 parser
+   * (e.g. doesn't handle nested comments or folded whitespace).
    */
-  private parseAddressList(headerValue: string): string[] {
+  private parseAddressList(
+    headerValue: string,
+  ): { email: string; name: string | null }[] {
     if (!headerValue) {
       return [];
     }
@@ -1508,10 +1512,15 @@ export class GmailIntegration extends BaseIntegration {
     return parts
       .map((part) => {
         const angleMatch = part.match(/<([^>]+)>/);
-        const address = (angleMatch ? angleMatch[1] : part).trim();
-        return address.toLowerCase();
+        const email = (angleMatch ? angleMatch[1] : part).trim().toLowerCase();
+        const namePart = angleMatch
+          ? part.slice(0, angleMatch.index).trim()
+          : '';
+        const name =
+          namePart.replace(/^"|"$/g, '').trim().toLowerCase() || null;
+        return { email, name };
       })
-      .filter(Boolean);
+      .filter((addr) => addr.email);
   }
 
   /**
@@ -1524,19 +1533,31 @@ export class GmailIntegration extends BaseIntegration {
   public toContent(raw: GmailRawEmail): BaseContent {
     const plainBody = this.stripHtml(raw.body).substring(0, 50000);
 
+    // Each address contributes its own identity entry plus, when a display
+    // name is present on the header, a SECOND entry of the same role whose
+    // value is the lowercased name - not a separate `name` field on
+    // Identity, since the search-side `should` clause only ever term-matches
+    // the single `value` field (see search.service.ts). A name-shaped query
+    // ("scott axel") can only ever match a nested identities entry, never a
+    // name tacked onto the email entry.
+    const addressToIdentities = (
+      addr: { email: string; name: string | null },
+      role: IdentityRole,
+    ): Identity[] => [
+      { value: addr.email, role },
+      ...(addr.name ? [{ value: addr.name, role }] : []),
+    ];
+
     const identities: Identity[] = [
-      ...this.parseAddressList(raw.from).map((value) => ({
-        value,
-        role: 'sender' as const,
-      })),
-      ...this.parseAddressList(raw.to).map((value) => ({
-        value,
-        role: 'recipient' as const,
-      })),
-      ...this.parseAddressList(raw.cc).map((value) => ({
-        value,
-        role: 'recipient' as const,
-      })),
+      ...this.parseAddressList(raw.from).flatMap((addr) =>
+        addressToIdentities(addr, 'sender'),
+      ),
+      ...this.parseAddressList(raw.to).flatMap((addr) =>
+        addressToIdentities(addr, 'recipient'),
+      ),
+      ...this.parseAddressList(raw.cc).flatMap((addr) =>
+        addressToIdentities(addr, 'recipient'),
+      ),
     ];
 
     return {

@@ -1121,7 +1121,11 @@ export class GoogleCalendarIntegration extends BaseIntegration {
     // Attendees who are also the organizer aren't double-counted as both
     // roles - organizer wins, since that's the more specific role. Emails
     // are lowercased for the same case-insensitive matching reason as
-    // Gmail's identities (see BaseContent.identities).
+    // Gmail's identities (see BaseContent.identities). Each person also
+    // contributes a SECOND identity entry (same role, lowercased
+    // displayName) when the Calendar API gives us one - not a separate
+    // `name` field on Identity, since the search-side `should` clause only
+    // ever term-matches the single `value` field (see search.service.ts).
     const identities: Identity[] = [
       ...(event.organizer?.email
         ? [
@@ -1129,14 +1133,32 @@ export class GoogleCalendarIntegration extends BaseIntegration {
               value: event.organizer.email.toLowerCase(),
               role: 'organizer' as const,
             },
+            ...(event.organizer.displayName
+              ? [
+                  {
+                    value: event.organizer.displayName.toLowerCase(),
+                    role: 'organizer' as const,
+                  },
+                ]
+              : []),
           ]
         : []),
       ...(event.attendees || [])
         .filter((attendee) => attendee.email && !attendee.organizer)
-        .map((attendee) => ({
-          value: attendee.email!.toLowerCase(),
-          role: 'participant' as const,
-        })),
+        .flatMap((attendee) => [
+          {
+            value: attendee.email!.toLowerCase(),
+            role: 'participant' as const,
+          },
+          ...(attendee.displayName
+            ? [
+                {
+                  value: attendee.displayName.toLowerCase(),
+                  role: 'participant' as const,
+                },
+              ]
+            : []),
+        ]),
     ];
 
     return {

@@ -1,0 +1,11 @@
+.env
+node_modules/
+dist/
+logs/
+data/
+
+# Real content copied from Alan's account flows into these - not tracked
+# here. Intended home is a future private repo or S3/Minio (not built
+# yet) - back these up like any other local project data in the
+# meantime, see 01-provision-data/backup-test-user-data.ts.
+02-golden-set/*.jsonl
