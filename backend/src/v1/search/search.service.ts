@@ -557,13 +557,19 @@ export class SearchService {
 
       // Fast path: exactly one text engine and no vector searches -
       // preserves pre-multi-source behavior exactly, same as before
-      // vector search existed.
+      // vector search existed. Every engine now returns its own top
+      // skip+limit candidates from offset 0, not a pre-sliced page (see
+      // searchPostgres()/searchOpenSearch()/searchOpenSearchChunks()) -
+      // this is the one place that slice actually happens when there's
+      // no fusion to do it for free inside mergeRankedLists.
       let total: number;
       let results: UserIntegrationContent[];
 
       if (engineResults.length === 1 && vectorResults.length === 0) {
+        const skip = values.skip ?? 0;
+        const limit = values.limit ?? 10;
         total = engineResults[0].total;
-        results = engineResults[0].results;
+        results = engineResults[0].results.slice(skip, skip + limit);
       } else {
         const contentById = new Map<string, UserIntegrationContent>();
         const rankedLists: {
@@ -645,7 +651,22 @@ export class SearchService {
         }
 
         const merged = this.mergeRankedLists(rankedLists, contentById, values);
-        total = merged.total;
+        // mergeRankedLists' own total is the deduped-candidate-pool size
+        // (sortedIds.length) - deliberately so for vector results, which
+        // have no real "total matches" concept (see that method's doc
+        // comment). But when one or more TEXT engines are involved, each
+        // one already reports its own true corpus-wide match count
+        // (unlike k-NN) - the fused total should never be smaller than
+        // the largest of those, or a broad query ends up reporting a
+        // tiny, wrong total just because the candidate pool each engine
+        // contributed was capped to skip+limit. Max, not sum - the two
+        // text engines' matches overlap heavily (same documents, two
+        // ranking strategies), so summing would double-count.
+        const textEngineMaxTotal = engineResults.reduce(
+          (max, r) => Math.max(max, r.total),
+          0,
+        );
+        total = Math.max(merged.total, textEngineMaxTotal);
         results = merged.results;
       }
 
@@ -841,16 +862,20 @@ export class SearchService {
         'rank',
       );
 
-      // Pagination
-      if (values.skip !== undefined) {
-        queryBuilder.skip(values.skip);
-      }
-
-      if (values.limit !== undefined) {
-        queryBuilder.take(values.limit);
-      } else {
-        queryBuilder.take(10); // Default limit
-      }
+      // Pagination - always from offset 0, with an over-fetched take of
+      // skip+limit, NOT skip/limit directly. This engine's own ranking
+      // is only the final answer in the fast path (exactly one text
+      // engine, no vector) - search()'s fast-path branch does the real
+      // skip/limit slice once, after any fusion. Applying `skip` here
+      // would paginate THIS engine's own order, which has nothing to do
+      // with where these documents land once fused with another
+      // engine's ranking (see searchOpenSearch()'s identical fix for
+      // the full explanation - confirmed the hard way once two text
+      // engines started running together).
+      const skip = values.skip ?? 0;
+      const limit = values.limit ?? 10;
+      queryBuilder.skip(0);
+      queryBuilder.take(skip + limit);
 
       // Captured after every clause is applied, so it's the exact query
       // that runs below - not a reconstruction. Only built when asked
@@ -991,11 +1016,37 @@ export class SearchService {
       // Built as its own value, not inline, so it can double as the
       // `debug=true` response field (see SearchReadManyInput.debug) - the
       // exact request object sent below, not a reconstruction.
+      //
+      // from: 0, size: skip + limit - NOT from: skip, size: limit. This
+      // method's own ranking is only the final answer in the fast path
+      // (exactly one text engine, no vector) - when fused with another
+      // engine (see search()'s merge path / mergeRankedLists), applying
+      // `skip` here would ask OpenSearch for THIS engine's own ranks
+      // skip..skip+limit-1, which has nothing to do with where those
+      // documents land in the FUSED order. Confirmed the hard way: once
+      // the frontend started requesting two text engines together
+      // (opensearch + opensearch_chunks), page 2+ came back empty/wrong
+      // and `total` collapsed to the tiny deduped-candidate-pool size,
+      // because each engine was independently paginating its own
+      // ranking instead of handing mergeRankedLists the full top
+      // skip+limit candidates to re-rank globally. Over-fetching from
+      // the top and slicing once, after fusion, is the same pattern
+      // searchVectorConfig() already uses (`k: (skip + limit) * 4`) -
+      // see search()'s fast-path branch for where the single-engine
+      // case's final slice now happens instead.
+      //
+      // track_total_hits: true - without it OpenSearch caps hits.total
+      // at 10000 with relation "gte" once a broad query matches more
+      // than that, and this code was reading .value as if it were exact
+      // - confirmed in production logs reporting literally "10000
+      // total" for an ordinary query. Exact counting is cheap enough at
+      // this corpus size to just always ask for it.
       const request = {
         index: USER_INTEGRATION_CONTENT_INDEX,
         body: {
-          from: skip,
-          size: limit,
+          from: 0,
+          size: skip + limit,
+          track_total_hits: true,
           query: {
             bool: {
               must: [
@@ -1215,11 +1266,22 @@ export class SearchService {
       const skip = values.skip ?? 0;
       const limit = values.limit ?? 10;
 
+      // from: 0, size: skip + limit, track_total_hits - same reasoning
+      // as searchOpenSearch() above: this engine's own ranking is only
+      // the final answer in the fast path, so applying `skip` here
+      // would paginate THIS engine's own order rather than handing the
+      // full top skip+limit candidates to mergeRankedLists for a global
+      // re-rank. One remaining imprecision even with track_total_hits:
+      // `total` below counts matched CHUNK documents pre-collapse, not
+      // distinct parent documents - an overcount, not the undercount
+      // this fixes, and a much smaller discrepancy in practice (good
+      // enough until this needs a cardinality aggregation instead).
       const request = {
         index: CONTENT_CHUNKS_INDEX,
         body: {
-          from: skip,
-          size: limit,
+          from: 0,
+          size: skip + limit,
+          track_total_hits: true,
           query: {
             bool: {
               // No dedicated title-chunk boost clause - tried three
