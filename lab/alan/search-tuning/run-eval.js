@@ -41,24 +41,42 @@ function loadCookie() {
   return session.cookie;
 }
 
-function buildQueryUrl(mode, query, limit, embeddingConfigId) {
+function buildQueryUrl(mode, query, limit, embeddingConfigId, userIntegrationIds) {
   const params = new URLSearchParams();
   params.set('q', query);
   params.set('limit', String(limit));
 
+  // Every mode scopes to the known crawler/wikipedia user-integrations -
+  // without this, a plain-text query runs against the whole account
+  // (gmail included), and Gmail's inbox volume alone drowns out the
+  // handful of crawled/wikipedia pages these queries are about. Found by
+  // running postgres/elasticsearch mode post-rename-fix and getting 0%
+  // hit@1 across the board, with every top-3 result a mail.google.com link.
+  if (userIntegrationIds?.length) {
+    for (const id of userIntegrationIds) {
+      params.append('inUserIntegrationIds', id);
+    }
+  }
+
   if (mode === 'postgres') {
     // no engine params - defaults to postgres only
   } else if (mode === 'elasticsearch') {
-    params.set('inEngines', 'elasticsearch');
+    // Kept as the CLI's mode name since every eval-history.jsonl record
+    // uses it, but the actual SearchEngine enum value is 'opensearch' -
+    // the backend was migrated from an Elasticsearch client to an
+    // OpenSearch client (see search.service.ts) and the enum was renamed
+    // accordingly; this harness wasn't updated at the time, which made
+    // every elasticsearch/hybrid/vector run silently 400 on every query.
+    params.set('inEngines', 'opensearch');
   } else if (mode === 'vector') {
     params.append('ninEngines', 'postgres');
-    params.append('ninEngines', 'elasticsearch');
+    params.append('ninEngines', 'opensearch');
     if (!embeddingConfigId) {
       throw new Error('vector mode requires an embeddingConfigId in current-config.json');
     }
     params.set('embeddingConfigIds', embeddingConfigId);
   } else if (mode === 'hybrid') {
-    params.set('inEngines', 'elasticsearch');
+    params.set('inEngines', 'opensearch');
     if (!embeddingConfigId) {
       throw new Error('hybrid mode requires an embeddingConfigId in current-config.json');
     }
@@ -70,8 +88,8 @@ function buildQueryUrl(mode, query, limit, embeddingConfigId) {
   return `${BASE_URL}/v1/search?${params.toString()}`;
 }
 
-async function runQuery(cookie, mode, query, limit, embeddingConfigId) {
-  const url = buildQueryUrl(mode, query, limit, embeddingConfigId);
+async function runQuery(cookie, mode, query, limit, embeddingConfigId, userIntegrationIds) {
+  const url = buildQueryUrl(mode, query, limit, embeddingConfigId, userIntegrationIds);
   const res = await fetch(url, {
     headers: { Cookie: cookie },
     // ES cold connections have been observed taking up to ~60-90s from
@@ -114,7 +132,7 @@ async function main() {
     // idle period. A single blip shouldn't skew the score.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        sources = await runQuery(cookie, mode, query, limit, config.embeddingConfigId);
+        sources = await runQuery(cookie, mode, query, limit, config.embeddingConfigId, config.userIntegrationIds);
         error = null;
         break;
       } catch (e) {

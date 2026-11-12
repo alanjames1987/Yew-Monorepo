@@ -1,6 +1,10 @@
 {
   "embeddingConfigId": "f797ce7b-f80a-4b56-befe-eb5ae623b5f7",
   "userIntegrationId": "b716c991-2a75-42ff-8143-cc4cbd4925e4",
+  "userIntegrationIds": [
+    "8d83f339-1741-48d0-b75b-f91c18e2c224",
+    "b716c991-2a75-42ff-8143-cc4cbd4925e4"
+  ],
   "provider": "ollama",
   "model": "qwen3-embedding:8b",
   "chunkSize": 1000,
