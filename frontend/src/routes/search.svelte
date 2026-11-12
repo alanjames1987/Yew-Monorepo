@@ -741,7 +741,7 @@
           aria-busy={isSummaryLoading}
           aria-live="polite"
         >
-          {#if isSummaryLoading}
+          {#if isSummaryLoading && !summaryText}
             <div class="space-y-2">
               <Skeleton class="h-4 w-full" />
               <Skeleton class="h-4 w-5/6" />
