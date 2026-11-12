@@ -16,6 +16,12 @@
     SelectTrigger,
   } from '$lib/components/ui/select';
   import {
+    Tabs,
+    TabsList,
+    TabsTrigger,
+    TabsContent,
+  } from '$lib/components/ui/tabs';
+  import {
     PaginationContent,
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
@@ -74,6 +80,34 @@
     config: Record<string, any>;
   }
 
+  interface AgentConfigOption {
+    id: string;
+    name: string | null;
+    config: Record<string, any>;
+  }
+
+  // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
+  // imported, same as everywhere else this wire contract is documented.
+  interface AgentStatusEvent {
+    type: 'status';
+    requestId: string;
+    timestamp: string;
+    step: number;
+    message: string;
+  }
+
+  interface AgentCompletionEvent {
+    type: 'completion';
+    requestId: string;
+    timestamp: string;
+    outcome: 'answered' | 'max_steps_exceeded' | 'error';
+    answer: string;
+    stepsUsed: number;
+    errorDetail?: string;
+  }
+
+  type AgentStreamEvent = AgentStatusEvent | AgentCompletionEvent;
+
   interface UserIntegrationOption {
     id: string;
     integrationDomain: string;
@@ -100,6 +134,21 @@
   let summaryText = $state<string | null>(null);
   let isSummaryLoading = $state(false);
   let summaryEventSource: EventSource | null = null;
+
+  // Agent - unlike the summary above, this never runs on its own. It's
+  // triggered only by an explicit user action (see runAgent), and its
+  // state is independent of which answer tab is currently visible - a
+  // run keeps streaming into agentOutputParagraphs in the background
+  // even while the Summary tab is showing. There is deliberately no
+  // reset/retry affordance yet - once a run exists for the current
+  // query, this is its terminal state.
+  let activeAnswerTab = $state<'summary' | 'agent'>('summary');
+  let agentConfigs = $state<AgentConfigOption[]>([]);
+  let selectedAgentConfigId = $state<string>('');
+  let agentOutputParagraphs = $state<string[]>([]);
+  let isAgentRunning = $state(false);
+  let hasAgentRun = $state(false);
+  let agentEventSource: EventSource | null = null;
 
   // Pagination state
   let currentPage = $state(1);
@@ -128,6 +177,10 @@
   }
 
   function ragConfigLabel(c: RagConfigOption): string {
+    return c.name || c.config?.model || 'Unnamed config';
+  }
+
+  function agentConfigLabel(c: AgentConfigOption): string {
     return c.name || c.config?.model || 'Unnamed config';
   }
 
@@ -174,21 +227,29 @@
 
   async function fetchFilterOptions() {
     try {
-      const [embeddingConfigsRes, ragConfigsRes, userIntegrationsRes] =
-        await Promise.all([
-          authenticatedFetch(
-            `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
-            { method: 'GET', headers: { 'Content-Type': 'application/json' } },
-          ),
-          authenticatedFetch(`${config.BACKEND_URL}/v1/rag-config?limit=100`, {
-            method: 'GET',
-            headers: { 'Content-Type': 'application/json' },
-          }),
-          authenticatedFetch(
-            `${config.BACKEND_URL}/v1/user-integration?limit=100`,
-            { method: 'GET', headers: { 'Content-Type': 'application/json' } },
-          ),
-        ]);
+      const [
+        embeddingConfigsRes,
+        ragConfigsRes,
+        agentConfigsRes,
+        userIntegrationsRes,
+      ] = await Promise.all([
+        authenticatedFetch(
+          `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        ),
+        authenticatedFetch(`${config.BACKEND_URL}/v1/rag-config?limit=100`, {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        }),
+        authenticatedFetch(`${config.BACKEND_URL}/v1/agent-config?limit=100`, {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        }),
+        authenticatedFetch(
+          `${config.BACKEND_URL}/v1/user-integration?limit=100`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        ),
+      ]);
 
       if (embeddingConfigsRes.ok) {
         const data = await embeddingConfigsRes.json();
@@ -203,6 +264,14 @@
         ragConfigs = data.results;
         if (!selectedRagConfigId && ragConfigs.length > 0) {
           selectedRagConfigId = ragConfigs[0].id;
+        }
+      }
+
+      if (agentConfigsRes.ok) {
+        const data = await agentConfigsRes.json();
+        agentConfigs = data.results;
+        if (!selectedAgentConfigId && agentConfigs.length > 0) {
+          selectedAgentConfigId = agentConfigs[0].id;
         }
       }
 
@@ -390,6 +459,61 @@
   }
 
   /**
+   * runAgent - Opt-in only, never fired automatically. Unlike
+   * fetchSummary, this runs the agent's own independent MCP retrieval
+   * loop rather than summarizing the current result set, so it's
+   * deliberately gated behind an explicit button rather than firing
+   * alongside every search. Once started, the run is independent of
+   * which answer tab is visible - switching to the Summary tab mid-run
+   * does not cancel it; agentOutputParagraphs keeps accumulating in the
+   * background and is simply re-shown whenever the Agent tab is active
+   * again. No reset/retry yet - this is the terminal state for the
+   * current query once it completes.
+   */
+  function runAgent() {
+    if (!selectedAgentConfigId || isAgentRunning) return;
+
+    agentEventSource?.close();
+    agentOutputParagraphs = [];
+    isAgentRunning = true;
+    hasAgentRun = true;
+
+    const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/agent`);
+    apiUrl.searchParams.set('q', searchQuery);
+    apiUrl.searchParams.set('agentConfigId', selectedAgentConfigId);
+
+    if (selectedEmbeddingConfigId) {
+      apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
+    }
+
+    for (const id of selectedIntegrationIds) {
+      apiUrl.searchParams.append('inUserIntegrationIds', id);
+    }
+
+    agentEventSource = new EventSource(apiUrl.toString(), {
+      withCredentials: true,
+    });
+
+    agentEventSource.onmessage = (raw) => {
+      const event: AgentStreamEvent = JSON.parse(raw.data);
+
+      if (event.type === 'status') {
+        agentOutputParagraphs = [...agentOutputParagraphs, event.message];
+      } else {
+        agentOutputParagraphs = [...agentOutputParagraphs, event.answer];
+        agentEventSource?.close();
+        isAgentRunning = false;
+      }
+    };
+
+    agentEventSource.onerror = () => {
+      agentOutputParagraphs = [...agentOutputParagraphs, 'Connection error.'];
+      agentEventSource?.close();
+      isAgentRunning = false;
+    };
+  }
+
+  /**
    * performSearch - Central function for all search operations
    * Handles URL updates, API calls, and result updates
    */
@@ -432,6 +556,16 @@
 
     // Set loading state
     isLoading = true;
+
+    // A new query is a fresh context - any in-flight or completed agent
+    // run belonged to the previous query, so it's discarded rather than
+    // left showing a stale answer under the new results. This is the
+    // one case that does reset agent state; switching answer tabs never
+    // does (see runAgent).
+    agentEventSource?.close();
+    agentOutputParagraphs = [];
+    isAgentRunning = false;
+    hasAgentRun = false;
 
     // Fire the summary request in parallel, independent of the main
     // search below - not awaited, has its own loading/error handling.
@@ -737,28 +871,115 @@
         {/if}
       </div>
 
-      <!-- Summary Card - a separate, independent request/loading cycle
-           from the main results below (see fetchSummary). Only shown
-           when there's something to show: either still loading, or a
-           successful (non-skipped/failed) summary came back. -->
-      {#if ragConfigs.length > 0 && (isSummaryLoading || summaryText)}
-        <div
-          class="bg-muted mb-6 rounded-lg p-4"
-          aria-busy={isSummaryLoading}
-          aria-live="polite"
-        >
-          {#if isSummaryLoading && !summaryText}
-            <div class="space-y-2">
-              <Skeleton class="h-4 w-full" />
-              <Skeleton class="h-4 w-5/6" />
-              <Skeleton class="h-4 w-2/3" />
-            </div>
-          {:else if summaryText}
-            <p class="text-foreground text-sm leading-relaxed">
-              {summaryText}
-            </p>
+      <!-- Answer Card - tabbed between a passive, auto-running Summary
+           and an opt-in Agent run (see fetchSummary/runAgent). Tabs
+           only toggle which card is visible - they never affect either
+           one's underlying state. A summary keeps streaming and an
+           agent run keeps streaming/accumulating regardless of which
+           tab is active; switching back just re-shows whatever has
+           already happened. -->
+      {#if ragConfigs.length > 0 || agentConfigs.length > 0}
+        <Tabs bind:value={activeAnswerTab} class="mb-6">
+          <TabsList>
+            {#if ragConfigs.length > 0}
+              <TabsTrigger value="summary">Summary</TabsTrigger>
+            {/if}
+            {#if agentConfigs.length > 0}
+              <TabsTrigger value="agent">Agent</TabsTrigger>
+            {/if}
+          </TabsList>
+
+          {#if ragConfigs.length > 0}
+            <TabsContent value="summary">
+              <div
+                class="bg-muted rounded-lg p-4"
+                aria-busy={isSummaryLoading}
+                aria-live="polite"
+              >
+                {#if isSummaryLoading && !summaryText}
+                  <div class="space-y-2">
+                    <Skeleton class="h-4 w-full" />
+                    <Skeleton class="h-4 w-5/6" />
+                    <Skeleton class="h-4 w-2/3" />
+                  </div>
+                {:else if summaryText}
+                  <p class="text-foreground text-sm leading-relaxed">
+                    {summaryText}
+                  </p>
+                {:else}
+                  <p class="text-muted-foreground text-sm">
+                    No summary available.
+                  </p>
+                {/if}
+              </div>
+            </TabsContent>
           {/if}
-        </div>
+
+          {#if agentConfigs.length > 0}
+            <TabsContent value="agent">
+              <div
+                class="bg-muted rounded-lg p-4"
+                aria-busy={isAgentRunning}
+                aria-live="polite"
+              >
+                {#if !hasAgentRun}
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Select
+                      type="single"
+                      value={selectedAgentConfigId}
+                      onValueChange={(v) => (selectedAgentConfigId = v)}
+                    >
+                      <SelectTrigger class="w-56" aria-label="Agent config">
+                        {agentConfigs.find(
+                          (c) => c.id === selectedAgentConfigId,
+                        )
+                          ? agentConfigLabel(
+                              agentConfigs.find(
+                                (c) => c.id === selectedAgentConfigId,
+                              )!,
+                            )
+                          : 'Agent config'}
+                      </SelectTrigger>
+                      <SelectContent>
+                        {#each agentConfigs as c}
+                          <SelectItem
+                            value={c.id}
+                            label={agentConfigLabel(c)}
+                          />
+                        {/each}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      onclick={runAgent}
+                      disabled={!selectedAgentConfigId}
+                    >
+                      Ask an Agent
+                    </Button>
+                  </div>
+                {:else if isAgentRunning && agentOutputParagraphs.length === 0}
+                  <div class="space-y-2">
+                    <Skeleton class="h-4 w-full" />
+                    <Skeleton class="h-4 w-5/6" />
+                    <Skeleton class="h-4 w-2/3" />
+                  </div>
+                {:else}
+                  <div class="space-y-2">
+                    {#each agentOutputParagraphs as paragraph, i}
+                      <p
+                        class="text-sm leading-relaxed {i ===
+                          agentOutputParagraphs.length - 1 && !isAgentRunning
+                          ? 'text-foreground'
+                          : 'text-muted-foreground'}"
+                      >
+                        {paragraph}
+                      </p>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            </TabsContent>
+          {/if}
+        </Tabs>
       {/if}
 
       <!-- Loading State: Skeleton Loaders -->
