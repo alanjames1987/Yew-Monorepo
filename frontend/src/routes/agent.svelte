@@ -10,6 +10,7 @@
     SelectItem,
     SelectTrigger,
   } from '$lib/components/ui/select';
+  import AgentTrace from '$lib/components/AgentTrace.svelte';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
 
@@ -43,12 +44,31 @@
 
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
   // imported, same as everywhere else this wire contract is documented.
-  interface AgentStatusEvent {
-    type: 'status';
+  // A tool call always arrives as an "action" (short human phrase)
+  // immediately followed by a "query" (the real tool name + full args) -
+  // see AgentTrace.svelte, which renders this exact shape.
+  interface AgentThoughtEvent {
+    type: 'thought';
     requestId: string;
     timestamp: string;
     step: number;
-    message: string;
+    thought: string;
+  }
+
+  interface AgentActionEvent {
+    type: 'action';
+    requestId: string;
+    timestamp: string;
+    step: number;
+    action: string;
+  }
+
+  interface AgentQueryEvent {
+    type: 'query';
+    requestId: string;
+    timestamp: string;
+    step: number;
+    query: Record<string, any>;
   }
 
   interface AgentCompletionEvent {
@@ -61,7 +81,11 @@
     errorDetail?: string;
   }
 
-  type AgentStreamEvent = AgentStatusEvent | AgentCompletionEvent;
+  type AgentStreamEvent =
+    | AgentThoughtEvent
+    | AgentActionEvent
+    | AgentQueryEvent
+    | AgentCompletionEvent;
 
   let query = $state('');
   let agentConfigs = $state<AgentConfigOption[]>([]);
@@ -71,7 +95,7 @@
   let userIntegrations = $state<UserIntegrationOption[]>([]);
   let selectedUserIntegrationId = $state('');
   let integrationCatalog = $state<Record<string, { name: string }>>({});
-  let outputParagraphs = $state<string[]>([]);
+  let agentEvents = $state<AgentStreamEvent[]>([]);
   let isRunning = $state(false);
   let hasRun = $state(false);
   let eventSource: EventSource | null = null;
@@ -146,7 +170,7 @@
     if (!query.trim() || !selectedAgentConfigId || isRunning) return;
 
     eventSource?.close();
-    outputParagraphs = [];
+    agentEvents = [];
     isRunning = true;
     hasRun = true;
 
@@ -169,10 +193,9 @@
     eventSource.onmessage = (raw) => {
       const event: AgentStreamEvent = JSON.parse(raw.data);
 
-      if (event.type === 'status') {
-        outputParagraphs = [...outputParagraphs, event.message];
-      } else {
-        outputParagraphs = [...outputParagraphs, event.answer];
+      agentEvents = [...agentEvents, event];
+
+      if (event.type === 'completion') {
         // Always close on completion - an EventSource left open
         // auto-reconnects on any later disconnect, which would silently
         // resubmit this exact query. See Trello card bLI54IgH for the
@@ -183,7 +206,17 @@
     };
 
     eventSource.onerror = () => {
-      outputParagraphs = [...outputParagraphs, 'Connection error.'];
+      agentEvents = [
+        ...agentEvents,
+        {
+          type: 'completion',
+          requestId: '',
+          timestamp: new Date().toISOString(),
+          outcome: 'error',
+          answer: 'Connection error.',
+          stepsUsed: 0,
+        },
+      ];
       eventSource?.close();
       isRunning = false;
     };
@@ -318,7 +351,7 @@
         {@render configSelects()}
       </div>
 
-      {#if isRunning && outputParagraphs.length === 0}
+      {#if isRunning && agentEvents.length === 0}
         <div
           class="bg-muted mb-6 rounded-lg p-4"
           aria-busy="true"
@@ -330,20 +363,9 @@
             <Skeleton class="h-4 w-2/3" />
           </div>
         </div>
-      {:else if outputParagraphs.length > 0}
+      {:else if agentEvents.length > 0}
         <div class="bg-muted mb-6 rounded-lg p-4" aria-live="polite">
-          <div class="space-y-2">
-            {#each outputParagraphs as paragraph, i}
-              <p
-                class="text-sm leading-relaxed {i ===
-                  outputParagraphs.length - 1 && !isRunning
-                  ? 'text-foreground'
-                  : 'text-muted-foreground'}"
-              >
-                {paragraph}
-              </p>
-            {/each}
-          </div>
+          <AgentTrace events={agentEvents} />
         </div>
       {/if}
     </div>

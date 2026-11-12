@@ -32,6 +32,7 @@
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
   import { Toaster } from '$lib/components/ui/sonner';
+  import AgentTrace from '$lib/components/AgentTrace.svelte';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
 
@@ -100,12 +101,31 @@
 
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
   // imported, same as everywhere else this wire contract is documented.
-  interface AgentStatusEvent {
-    type: 'status';
+  // A tool call always arrives as an "action" (short human phrase)
+  // immediately followed by a "query" (the real tool name + full args) -
+  // see AgentTrace.svelte, which renders this exact shape.
+  interface AgentThoughtEvent {
+    type: 'thought';
     requestId: string;
     timestamp: string;
     step: number;
-    message: string;
+    thought: string;
+  }
+
+  interface AgentActionEvent {
+    type: 'action';
+    requestId: string;
+    timestamp: string;
+    step: number;
+    action: string;
+  }
+
+  interface AgentQueryEvent {
+    type: 'query';
+    requestId: string;
+    timestamp: string;
+    step: number;
+    query: Record<string, any>;
   }
 
   interface AgentCompletionEvent {
@@ -118,7 +138,11 @@
     errorDetail?: string;
   }
 
-  type AgentStreamEvent = AgentStatusEvent | AgentCompletionEvent;
+  type AgentStreamEvent =
+    | AgentThoughtEvent
+    | AgentActionEvent
+    | AgentQueryEvent
+    | AgentCompletionEvent;
 
   interface UserIntegrationOption {
     id: string;
@@ -151,14 +175,14 @@
   // Agent - unlike the summary above, this never runs on its own. It's
   // triggered only by an explicit user action (see runAgent), and its
   // state is independent of which answer tab is currently visible - a
-  // run keeps streaming into agentOutputParagraphs in the background
-  // even while the Summary tab is showing. There is deliberately no
-  // reset/retry affordance yet - once a run exists for the current
-  // query, this is its terminal state.
+  // run keeps streaming into agentEvents in the background even while
+  // the Summary tab is showing. There is deliberately no reset/retry
+  // affordance yet - once a run exists for the current query, this is
+  // its terminal state.
   let activeAnswerTab = $state<'summary' | 'agent'>('summary');
   let agentConfigs = $state<AgentConfigOption[]>([]);
   let selectedAgentConfigId = $state<string>('');
-  let agentOutputParagraphs = $state<string[]>([]);
+  let agentEvents = $state<AgentStreamEvent[]>([]);
   let isAgentRunning = $state(false);
   let hasAgentRun = $state(false);
   let agentEventSource: EventSource | null = null;
@@ -503,7 +527,7 @@
    * deliberately gated behind an explicit button rather than firing
    * alongside every search. Once started, the run is independent of
    * which answer tab is visible - switching to the Summary tab mid-run
-   * does not cancel it; agentOutputParagraphs keeps accumulating in the
+   * does not cancel it; agentEvents keeps accumulating in the
    * background and is simply re-shown whenever the Agent tab is active
    * again. No reset/retry yet - this is the terminal state for the
    * current query once it completes.
@@ -512,7 +536,7 @@
     if (!selectedAgentConfigId || isAgentRunning) return;
 
     agentEventSource?.close();
-    agentOutputParagraphs = [];
+    agentEvents = [];
     isAgentRunning = true;
     hasAgentRun = true;
 
@@ -535,17 +559,26 @@
     agentEventSource.onmessage = (raw) => {
       const event: AgentStreamEvent = JSON.parse(raw.data);
 
-      if (event.type === 'status') {
-        agentOutputParagraphs = [...agentOutputParagraphs, event.message];
-      } else {
-        agentOutputParagraphs = [...agentOutputParagraphs, event.answer];
+      agentEvents = [...agentEvents, event];
+
+      if (event.type === 'completion') {
         agentEventSource?.close();
         isAgentRunning = false;
       }
     };
 
     agentEventSource.onerror = () => {
-      agentOutputParagraphs = [...agentOutputParagraphs, 'Connection error.'];
+      agentEvents = [
+        ...agentEvents,
+        {
+          type: 'completion',
+          requestId: '',
+          timestamp: new Date().toISOString(),
+          outcome: 'error',
+          answer: 'Connection error.',
+          stepsUsed: 0,
+        },
+      ];
       agentEventSource?.close();
       isAgentRunning = false;
     };
@@ -638,7 +671,7 @@
     // one case that does reset agent state; switching answer tabs never
     // does (see runAgent).
     agentEventSource?.close();
-    agentOutputParagraphs = [];
+    agentEvents = [];
     isAgentRunning = false;
     hasAgentRun = false;
 
@@ -1031,25 +1064,14 @@
                       Ask an Agent
                     </Button>
                   </div>
-                {:else if isAgentRunning && agentOutputParagraphs.length === 0}
+                {:else if isAgentRunning && agentEvents.length === 0}
                   <div class="space-y-2">
                     <Skeleton class="h-4 w-full" />
                     <Skeleton class="h-4 w-5/6" />
                     <Skeleton class="h-4 w-2/3" />
                   </div>
                 {:else}
-                  <div class="space-y-2">
-                    {#each agentOutputParagraphs as paragraph, i}
-                      <p
-                        class="text-sm leading-relaxed {i ===
-                          agentOutputParagraphs.length - 1 && !isAgentRunning
-                          ? 'text-foreground'
-                          : 'text-muted-foreground'}"
-                      >
-                        {paragraph}
-                      </p>
-                    {/each}
-                  </div>
+                  <AgentTrace events={agentEvents} />
                 {/if}
               </div>
             </TabsContent>

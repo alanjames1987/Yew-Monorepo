@@ -6,6 +6,7 @@ import {
 import { BaseMessage } from "@langchain/core/messages";
 
 import { buildChatModel } from "./llm/build-chat-model";
+import { describeAction } from "./describe-action";
 import { McpClient } from "./mcp-client";
 import { Watchdog } from "./watchdog";
 import {
@@ -118,9 +119,29 @@ export async function runAgent(
 
   let step = 0;
 
-  const emitStatus = (message: string): void => {
+  const emitThought = (thought: string): void => {
     watchdog.reset();
-    onEvent({ type: "status", requestId, timestamp: nowIso(), step, message });
+    onEvent({ type: "thought", requestId, timestamp: nowIso(), step, thought });
+  };
+
+  // A tool call always emits its action (short human phrase) and query
+  // (real tool name + full args) as an immediate pair, in that order.
+  const emitToolCall = (toolName: string, args: Record<string, any>): void => {
+    watchdog.reset();
+    onEvent({
+      type: "action",
+      requestId,
+      timestamp: nowIso(),
+      step,
+      action: describeAction(toolName, args),
+    });
+    onEvent({
+      type: "query",
+      requestId,
+      timestamp: nowIso(),
+      step,
+      query: { [toolName]: args },
+    });
   };
 
   const emitCompletion = (
@@ -145,7 +166,7 @@ export async function runAgent(
     // Scripted, host-decided pre-fetch - not the LLM's choice, doesn't
     // cost any of maxSteps. Used for logging identity only; never trust
     // a passed userId field for this.
-    emitStatus("Checking who this run is for...");
+    emitThought("Checking who this run is for...");
     const user = await watchdog.race(mcp.getAuthenticatedUser());
     // eslint-disable-next-line no-console
     console.log(
@@ -157,7 +178,7 @@ export async function runAgent(
       }),
     );
 
-    emitStatus("Looking at what tools are available...");
+    emitThought("Looking at what tools are available...");
     const mcpTools = await watchdog.race(mcp.listTools());
     const { tools: langchainTools, nameMap } = toLangchainTools(mcpTools);
 
@@ -174,7 +195,7 @@ export async function runAgent(
     ];
 
     for (step = 1; step <= agentConfig.maxSteps; step++) {
-      emitStatus(`Thinking (step ${step} of ${agentConfig.maxSteps})...`);
+      emitThought(`Thinking (step ${step} of ${agentConfig.maxSteps})...`);
 
       const response: any = await watchdog.race(
         modelWithTools.invoke(messages, { signal: watchdog.signal }),
@@ -209,7 +230,7 @@ export async function runAgent(
               }
             : call.args;
 
-        emitStatus(`Performing ${realName} with ${JSON.stringify(args)}...`);
+        emitToolCall(realName, args);
         let resultText: string;
         try {
           const result = await watchdog.race(mcp.callTool(realName, args));

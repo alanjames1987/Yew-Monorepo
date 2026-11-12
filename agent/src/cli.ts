@@ -81,8 +81,12 @@ async function main(): Promise<void> {
       if (!line.startsWith("data: ")) continue;
       const event: AgentStreamEvent = JSON.parse(line.slice("data: ".length));
 
-      if (event.type === "status") {
-        console.log(`[step ${event.step}] ${event.message}`);
+      if (event.type === "thought") {
+        console.log(`[step ${event.step}] ${event.thought}`);
+      } else if (event.type === "action") {
+        console.log(`[step ${event.step}] ${event.action}`);
+      } else if (event.type === "query") {
+        console.log(`[step ${event.step}]   ${JSON.stringify(event.query)}`);
       } else {
         console.log("");
         console.log(`Answer (${event.outcome}, ${event.stepsUsed} steps):`);

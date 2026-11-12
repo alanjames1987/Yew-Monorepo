@@ -41,15 +41,39 @@ export interface AgentStreamEventBase {
   timestamp: string; // ISO 8601
 }
 
-export interface AgentStatusEvent extends AgentStreamEventBase {
-  type: "status";
-  step: number; // 1-indexed
-  message: string;
+// Replaces a single flattened "status" event (which used to bake a
+// tool's name and full JSON args into one opaque string) with three
+// distinct types, so the frontend can render each one differently
+// without parsing text back apart. A tool call always emits an
+// "action" (describeAction()'s short human phrase) immediately
+// followed by a "query" (the real tool name + full args, meant for a
+// collapsed-by-default detail view) - everything else the loop reports
+// progress-wise is a "thought".
+export interface AgentThoughtEvent extends AgentStreamEventBase {
+  type: "thought";
+  step: number; // 1-indexed; 0 for pre-loop scripted steps
+  thought: string;
+}
+
+export interface AgentActionEvent extends AgentStreamEventBase {
+  type: "action";
+  step: number;
+  action: string;
+}
+
+export interface AgentQueryEvent extends AgentStreamEventBase {
+  type: "query";
+  step: number;
+  // { [mcpToolName]: argsPassedToIt } - exactly one key.
+  query: Record<string, any>;
 }
 
 export type AgentCompletionOutcome =
   "answered" | "max_steps_exceeded" | "error";
 
+// Unchanged - already well-structured (outcome/stepsUsed/errorDetail
+// alongside the answer), no reason to split it up like the status
+// event above.
 export interface AgentCompletionEvent extends AgentStreamEventBase {
   type: "completion";
   outcome: AgentCompletionOutcome;
@@ -58,4 +82,5 @@ export interface AgentCompletionEvent extends AgentStreamEventBase {
   errorDetail?: string;
 }
 
-export type AgentStreamEvent = AgentStatusEvent | AgentCompletionEvent;
+export type AgentStreamEvent =
+  AgentThoughtEvent | AgentActionEvent | AgentQueryEvent | AgentCompletionEvent;
