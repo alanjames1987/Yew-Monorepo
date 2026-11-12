@@ -5,6 +5,7 @@
     CollapsibleTrigger,
     CollapsibleContent,
   } from '$lib/components/ui/collapsible';
+  import Markdown from '$lib/components/Markdown.svelte';
 
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
   // imported, same as everywhere else this wire contract is documented.
@@ -72,9 +73,9 @@
       </Collapsible>
     {:else if event.type === 'completion'}
       <p class="text-foreground mt-2 text-sm font-medium">Answer:</p>
-      <p class="text-foreground text-sm leading-relaxed">
-        {event.answer}
-      </p>
+      <div class="text-foreground text-sm leading-relaxed">
+        <Markdown text={event.answer} />
+      </div>
     {/if}
   {/each}
 </div>

@@ -34,6 +34,7 @@
   } from '$lib/components/ui/pagination';
   import { Toaster } from '$lib/components/ui/sonner';
   import AgentTrace from '$lib/components/AgentTrace.svelte';
+  import Markdown from '$lib/components/Markdown.svelte';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
 
@@ -1044,9 +1045,9 @@
                     <Skeleton class="h-4 w-2/3" />
                   </div>
                 {:else if summaryText}
-                  <p class="text-foreground text-sm leading-relaxed">
-                    {summaryText}
-                  </p>
+                  <div class="text-foreground text-sm leading-relaxed">
+                    <Markdown text={summaryText} />
+                  </div>
                 {:else}
                   <p class="text-muted-foreground text-sm">
                     No summary available.
