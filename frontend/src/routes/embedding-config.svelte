@@ -7,11 +7,13 @@
   import { Input } from '$lib/components/ui/input';
   import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
+  import { Checkbox } from '$lib/components/ui/checkbox';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Card from '$lib/components/ui/card';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import * as Pagination from '$lib/components/ui/pagination';
   import {
     Select,
     SelectContent,
@@ -39,22 +41,16 @@
     integrationDomain: string;
   }
 
+  interface IntegrationManifest {
+    domain: string;
+    name: string;
+  }
+
   // Provider routing keys build-embeddings.ts actually supports - see
   // backend/src/v1/embedding-config/providers/build-embeddings.ts.
   const PROVIDERS = ['openai', 'ollama', 'voyage', 'google-genai', 'mistralai'];
 
-  // Same icon map user-integration-by-id.svelte uses, duplicated per that
-  // file's own existing convention (no shared lookup module yet) rather
-  // than introducing one just for this.
-  const INTEGRATION_INFO: Record<string, { icon: string; name: string }> = {
-    gmail: { icon: '📧', name: 'Gmail' },
-    'google-calendar': { icon: '📅', name: 'Google Calendar' },
-    slack: { icon: '💬', name: 'Slack' },
-    'google-drive': { icon: '📄', name: 'Google Drive' },
-    'hello-world': { icon: '👋', name: 'Hello World' },
-    crawler: { icon: '🌐', name: 'Crawler' },
-    ftp: { icon: '📁', name: 'FTP' },
-  };
+  const INTEGRATIONS_PER_PAGE = 10;
 
   // Shared warning shown before ANY attach action, from either direction
   // (this page, or user-integration-by-id.svelte's mirror "Attach
@@ -92,13 +88,41 @@
   let isIntegrationPickerOpen = $state(false);
   let isLoadingIntegrations = $state(false);
   let availableIntegrations = $state<UserIntegrationResult[]>([]);
-  let integrationPendingAttach = $state<UserIntegrationResult | null>(null);
+  let integrationPickerPage = $state(1);
+  let integrationPickerTotalItems = $state(0);
+  let integrationPickerTotalPages = $state(1);
+  // domain -> display name/icon, same pattern as search.svelte's
+  // integrationCatalog - fetched once per picker open, independent of
+  // which page of availableIntegrations is currently shown.
+  let integrationCatalog = $state<
+    Record<string, { icon: string; name: string }>
+  >({});
+  let selectedIntegrationsToAttach = $state<UserIntegrationResult[]>([]);
   let isAttaching = $state(false);
 
   // Helpers
 
   function displayName(c: EmbeddingConfigResult): string {
     return c.name || c.config?.model || c.provider;
+  }
+
+  function integrationInfo(i: UserIntegrationResult) {
+    return (
+      integrationCatalog[i.integrationDomain] || {
+        name: i.integrationDomain,
+        icon: `${config.BACKEND_URL}/v1/integration/${i.integrationDomain}/icon.png`,
+      }
+    );
+  }
+
+  function isIntegrationSelected(id: string): boolean {
+    return selectedIntegrationsToAttach.some((i) => i.id === id);
+  }
+
+  function toggleIntegrationSelected(i: UserIntegrationResult) {
+    selectedIntegrationsToAttach = isIntegrationSelected(i.id)
+      ? selectedIntegrationsToAttach.filter((x) => x.id !== i.id)
+      : [...selectedIntegrationsToAttach, i];
   }
 
   function resetCreateForm() {
@@ -283,13 +307,12 @@
   // Attach-integrations handlers (mirror of user-integration-by-id.svelte's
   // "Attach Embedding Config" flow, starting from this side instead)
 
-  async function handleOpenIntegrationPicker(c: EmbeddingConfigResult) {
-    configForAttach = c;
-    isIntegrationPickerOpen = true;
+  async function fetchIntegrationPickerPage(page: number) {
     isLoadingIntegrations = true;
     try {
+      const skip = (page - 1) * INTEGRATIONS_PER_PAGE;
       const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/user-integration?limit=100`,
+        `${config.BACKEND_URL}/v1/user-integration?skip=${skip}&limit=${INTEGRATIONS_PER_PAGE}`,
         {},
       );
       if (!response.ok) {
@@ -297,6 +320,12 @@
       }
       const data = await response.json();
       availableIntegrations = data.results;
+      integrationPickerPage = page;
+      integrationPickerTotalItems = data.pagination.total;
+      integrationPickerTotalPages = Math.max(
+        1,
+        Math.ceil(data.pagination.total / INTEGRATIONS_PER_PAGE),
+      );
     } catch (error) {
       toast.error('Failed to load integrations', {
         description: error instanceof Error ? error.message : 'Unknown error',
@@ -306,38 +335,74 @@
     }
   }
 
-  function handleSelectIntegrationToAttach(i: UserIntegrationResult) {
-    integrationPendingAttach = i;
+  async function handleOpenIntegrationPicker(c: EmbeddingConfigResult) {
+    configForAttach = c;
+    isIntegrationPickerOpen = true;
+    selectedIntegrationsToAttach = [];
+
+    // Catalog (name/icon per domain) - fetched independent of which
+    // integrations the user has connected, same pattern as
+    // search.svelte's integrationCatalog.
+    authenticatedFetch(`${config.BACKEND_URL}/v1/integration?limit=100`, {})
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const manifests: IntegrationManifest[] = data.results;
+        const catalog: Record<string, { icon: string; name: string }> = {};
+        manifests.forEach((m) => {
+          catalog[m.domain] = {
+            name: m.name,
+            icon: `${config.BACKEND_URL}/v1/integration/${m.domain}/icon.png`,
+          };
+        });
+        integrationCatalog = catalog;
+      })
+      .catch(() => undefined);
+
+    await fetchIntegrationPickerPage(1);
+  }
+
+  function handleSubmitIntegrationPicker() {
+    if (selectedIntegrationsToAttach.length === 0) return;
     isIntegrationPickerOpen = false;
   }
 
   async function handleConfirmAttachIntegration() {
-    if (!configForAttach || !integrationPendingAttach) return;
+    if (!configForAttach || selectedIntegrationsToAttach.length === 0) return;
 
     isAttaching = true;
     try {
-      const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userIntegrationId: integrationPendingAttach.id,
-            embeddingConfigId: configForAttach.id,
-          }),
-        },
+      const results = await Promise.all(
+        selectedIntegrationsToAttach.map((i) =>
+          authenticatedFetch(
+            `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userIntegrationId: i.id,
+                embeddingConfigId: configForAttach!.id,
+              }),
+            },
+          ),
+        ),
       );
 
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.message || 'Failed to attach embedding config');
+      const failedCount = results.filter((r) => !r.ok).length;
+      const succeededCount = results.length - failedCount;
+
+      if (succeededCount > 0) {
+        toast.success('Embedding config attached', {
+          description: `Reindexing started for ${succeededCount} integration${succeededCount === 1 ? '' : 's'} - this runs in the background.`,
+        });
+      }
+      if (failedCount > 0) {
+        toast.error('Some integrations failed to attach', {
+          description: `${failedCount} of ${results.length} failed. Try again for those.`,
+        });
       }
 
-      toast.success('Embedding config attached', {
-        description: 'Reindexing started - this runs in the background.',
-      });
-
-      integrationPendingAttach = null;
+      selectedIntegrationsToAttach = [];
       configForAttach = null;
     } catch (error) {
       toast.error('Failed to attach embedding config', {
@@ -346,6 +411,11 @@
     } finally {
       isAttaching = false;
     }
+  }
+
+  function handleCancelAttachConfirm() {
+    selectedIntegrationsToAttach = [];
+    configForAttach = null;
   }
 
   // lifecycle
@@ -628,7 +698,7 @@
     <Dialog.Header>
       <Dialog.Title>Attach Integrations</Dialog.Title>
       <Dialog.Description>
-        Choose an integration to attach "{configForAttach
+        Choose the integrations to attach "{configForAttach
           ? displayName(configForAttach)
           : ''}" to.
       </Dialog.Description>
@@ -645,22 +715,65 @@
         No integrations exist yet. Connect one first.
       </p>
     {:else}
-      <div class="max-h-80 space-y-2 overflow-y-auto">
+      <div class="space-y-2">
         {#each availableIntegrations as i (i.id)}
-          {@const info = INTEGRATION_INFO[i.integrationDomain] || {
-            icon: '📄',
-            name: i.integrationDomain,
-          }}
-          <button
-            type="button"
-            class="hover:bg-muted flex w-full items-center gap-3 rounded-md border p-3 text-left transition-colors"
-            onclick={() => handleSelectIntegrationToAttach(i)}
+          {@const info = integrationInfo(i)}
+          <label
+            class="hover:bg-muted flex w-full cursor-pointer items-center gap-3 rounded-md border p-3 text-left transition-colors"
           >
-            <span class="text-xl">{info.icon}</span>
+            <Checkbox
+              checked={isIntegrationSelected(i.id)}
+              onCheckedChange={() => toggleIntegrationSelected(i)}
+              aria-label={`Select ${info.name}`}
+            />
+            <img
+              src={info.icon}
+              alt=""
+              class="h-6 w-6 shrink-0 rounded"
+              onerror={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
+            />
             <span class="font-medium">{info.name}</span>
-          </button>
+          </label>
         {/each}
       </div>
+
+      {#if integrationPickerTotalPages > 1}
+        <Pagination.Root
+          count={integrationPickerTotalItems}
+          page={integrationPickerPage}
+          perPage={INTEGRATIONS_PER_PAGE}
+          onPageChange={(page) => fetchIntegrationPickerPage(page)}
+        >
+          {#snippet children({ pages, currentPage })}
+            <Pagination.Content>
+              <Pagination.Item>
+                <Pagination.Previous />
+              </Pagination.Item>
+              {#each pages as page (page.key)}
+                {#if page.type === 'ellipsis'}
+                  <Pagination.Item>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                {:else}
+                  <Pagination.Item>
+                    <Pagination.Link
+                      {page}
+                      isActive={currentPage === page.value}
+                    >
+                      {page.value}
+                    </Pagination.Link>
+                  </Pagination.Item>
+                {/if}
+              {/each}
+              <Pagination.Item>
+                <Pagination.Next />
+              </Pagination.Item>
+            </Pagination.Content>
+          {/snippet}
+        </Pagination.Root>
+      {/if}
     {/if}
 
     <Dialog.Footer>
@@ -669,30 +782,46 @@
         onclick={() => {
           isIntegrationPickerOpen = false;
           configForAttach = null;
+          selectedIntegrationsToAttach = [];
         }}
       >
         Cancel
+      </Button>
+      <Button
+        onclick={handleSubmitIntegrationPicker}
+        disabled={selectedIntegrationsToAttach.length === 0}
+      >
+        Continue{selectedIntegrationsToAttach.length > 0
+          ? ` (${selectedIntegrationsToAttach.length})`
+          : ''}
       </Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
 
 <!-- Attach Integrations: reindex warning -->
-<AlertDialog.Root open={integrationPendingAttach !== null}>
+<AlertDialog.Root
+  open={!isIntegrationPickerOpen && selectedIntegrationsToAttach.length > 0}
+>
   <AlertDialog.Content>
     <AlertDialog.Header>
-      <AlertDialog.Title>Attach embedding config?</AlertDialog.Title>
+      <AlertDialog.Title>
+        Attach embedding config to {selectedIntegrationsToAttach.length}
+        integration{selectedIntegrationsToAttach.length === 1 ? '' : 's'}?
+      </AlertDialog.Title>
       <AlertDialog.Description>
         {ATTACH_REINDEX_WARNING}
       </AlertDialog.Description>
     </AlertDialog.Header>
+    <ul
+      class="text-muted-foreground max-h-40 space-y-1 overflow-y-auto text-sm"
+    >
+      {#each selectedIntegrationsToAttach as i (i.id)}
+        <li>{integrationInfo(i).name}</li>
+      {/each}
+    </ul>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel
-        onclick={() => {
-          integrationPendingAttach = null;
-          configForAttach = null;
-        }}
-      >
+      <AlertDialog.Cancel onclick={handleCancelAttachConfirm}>
         Cancel
       </AlertDialog.Cancel>
       <AlertDialog.Action
