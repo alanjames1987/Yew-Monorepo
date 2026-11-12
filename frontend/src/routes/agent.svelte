@@ -1,22 +1,23 @@
 <script lang="ts">
-  import { Bot } from 'lucide-svelte';
+  import { Send } from 'lucide-svelte';
 
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
+  import { Skeleton } from '$lib/components/ui/skeleton';
   import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
   } from '$lib/components/ui/select';
-  import { Card, CardContent } from '$lib/components/ui/card';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
 
-  // Minimal, intentionally throwaway test harness for the internal
-  // agent service (search/agent) - one query, one append-only output
-  // area. Not the polished UX; just confirms the whole pipeline works.
-  // See Trello card uiO3yWuw for the full design history.
+  // Same layout language as search.svelte - centered input before the
+  // first run, top-aligned input plus a muted output card after. See
+  // Trello card JQhJvYGC. Still the same single-config agent harness
+  // underneath (see Trello card uiO3yWuw for that design history), just
+  // no longer visually a throwaway test page.
 
   interface AgentConfigOption {
     id: string;
@@ -59,6 +60,7 @@
   let selectedEmbeddingConfigId = $state('');
   let outputParagraphs = $state<string[]>([]);
   let isRunning = $state(false);
+  let hasRun = $state(false);
   let eventSource: EventSource | null = null;
 
   function configLabel(c: AgentConfigOption | EmbeddingConfigOption): string {
@@ -98,8 +100,9 @@
     if (!query.trim() || !selectedAgentConfigId || isRunning) return;
 
     eventSource?.close();
-    outputParagraphs = ['Processing...'];
+    outputParagraphs = [];
     isRunning = true;
+    hasRun = true;
 
     const params = new URLSearchParams({
       q: query,
@@ -137,80 +140,142 @@
     };
   }
 
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter') handleRun();
+  }
+
   fetchFilterOptions();
 </script>
 
-<div class="mx-auto max-w-2xl px-4 py-8">
-  <div class="mb-4 flex items-center gap-2">
-    <Bot class="size-5" />
-    <h1 class="text-lg font-semibold">Agent (test)</h1>
-  </div>
-
-  <div class="mb-4 flex flex-wrap gap-2">
-    {#if agentConfigs.length > 0}
-      <Select
-        type="single"
-        value={selectedAgentConfigId}
-        onValueChange={(v) => (selectedAgentConfigId = v)}
-      >
-        <SelectTrigger class="w-56" aria-label="Agent config">
-          {agentConfigs.find((c) => c.id === selectedAgentConfigId)
-            ? configLabel(
-                agentConfigs.find((c) => c.id === selectedAgentConfigId)!,
-              )
-            : 'Agent config'}
-        </SelectTrigger>
-        <SelectContent>
-          {#each agentConfigs as c}
-            <SelectItem value={c.id} label={configLabel(c)} />
-          {/each}
-        </SelectContent>
-      </Select>
-    {/if}
-
-    {#if embeddingConfigs.length > 0}
-      <Select
-        type="single"
-        value={selectedEmbeddingConfigId}
-        onValueChange={(v) => (selectedEmbeddingConfigId = v)}
-      >
-        <SelectTrigger class="w-56" aria-label="Embedding config">
-          {embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)
-            ? configLabel(
-                embeddingConfigs.find(
-                  (c) => c.id === selectedEmbeddingConfigId,
-                )!,
-              )
-            : 'Embedding config (optional)'}
-        </SelectTrigger>
-        <SelectContent>
-          {#each embeddingConfigs as c}
-            <SelectItem value={c.id} label={configLabel(c)} />
-          {/each}
-        </SelectContent>
-      </Select>
-    {/if}
-  </div>
-
-  <div class="mb-4 flex gap-2">
-    <Input
-      bind:value={query}
-      placeholder="Ask the agent a question..."
-      onkeydown={(e) => e.key === 'Enter' && handleRun()}
-      disabled={isRunning}
-    />
-    <Button onclick={handleRun} disabled={isRunning || !selectedAgentConfigId}>
-      {isRunning ? 'Running...' : 'Run'}
-    </Button>
-  </div>
-
-  {#if outputParagraphs.length > 0}
-    <Card>
-      <CardContent class="space-y-2">
-        {#each outputParagraphs as paragraph}
-          <p class="text-sm">{paragraph}</p>
+{#snippet configSelects()}
+  {#if agentConfigs.length > 0}
+    <Select
+      type="single"
+      value={selectedAgentConfigId}
+      onValueChange={(v) => (selectedAgentConfigId = v)}
+    >
+      <SelectTrigger class="w-56" aria-label="Agent config">
+        {agentConfigs.find((c) => c.id === selectedAgentConfigId)
+          ? configLabel(
+              agentConfigs.find((c) => c.id === selectedAgentConfigId)!,
+            )
+          : 'Agent config'}
+      </SelectTrigger>
+      <SelectContent>
+        {#each agentConfigs as c}
+          <SelectItem value={c.id} label={configLabel(c)} />
         {/each}
-      </CardContent>
-    </Card>
+      </SelectContent>
+    </Select>
+  {/if}
+
+  {#if embeddingConfigs.length > 0}
+    <Select
+      type="single"
+      value={selectedEmbeddingConfigId}
+      onValueChange={(v) => (selectedEmbeddingConfigId = v)}
+    >
+      <SelectTrigger class="w-56" aria-label="Embedding config">
+        {embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)
+          ? configLabel(
+              embeddingConfigs.find(
+                (c) => c.id === selectedEmbeddingConfigId,
+              )!,
+            )
+          : 'Embedding config (optional)'}
+      </SelectTrigger>
+      <SelectContent>
+        {#each embeddingConfigs as c}
+          <SelectItem value={c.id} label={configLabel(c)} />
+        {/each}
+      </SelectContent>
+    </Select>
+  {/if}
+{/snippet}
+
+<div class="bg-background min-h-screen">
+  {#if !hasRun}
+    <!-- Initial State: Centered Query -->
+    <div class="flex min-h-screen items-center justify-center px-4">
+      <div class="w-full max-w-2xl">
+        <div class="flex gap-0">
+          <Input
+            bind:value={query}
+            onkeydown={handleKeydown}
+            placeholder="Ask the agent a question..."
+            aria-label="Agent query"
+            disabled={isRunning}
+            class="flex-1 rounded-r-none border-r-0"
+          />
+          <Button
+            onclick={handleRun}
+            disabled={isRunning || !selectedAgentConfigId}
+            aria-label="Run"
+            class="rounded-l-none px-6"
+          >
+            <Send />
+          </Button>
+        </div>
+
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          {@render configSelects()}
+        </div>
+      </div>
+    </div>
+  {:else}
+    <!-- Ran State: Top Query + Output -->
+    <div class="text-foreground mx-auto max-w-4xl p-6">
+      <div class="mb-2 flex gap-0">
+        <Input
+          bind:value={query}
+          onkeydown={handleKeydown}
+          placeholder="Ask the agent a question..."
+          aria-label="Agent query"
+          disabled={isRunning}
+          class="flex-1 rounded-r-none border-r-0"
+        />
+        <Button
+          onclick={handleRun}
+          disabled={isRunning || !selectedAgentConfigId}
+          aria-label="Run"
+          class="rounded-l-none px-6"
+        >
+          <Send />
+        </Button>
+      </div>
+
+      <div class="mb-4 flex flex-wrap gap-2">
+        {@render configSelects()}
+      </div>
+
+      {#if isRunning && outputParagraphs.length === 0}
+        <div
+          class="bg-muted mb-6 rounded-lg p-4"
+          aria-busy="true"
+          aria-live="polite"
+        >
+          <div class="space-y-2">
+            <Skeleton class="h-4 w-full" />
+            <Skeleton class="h-4 w-5/6" />
+            <Skeleton class="h-4 w-2/3" />
+          </div>
+        </div>
+      {:else if outputParagraphs.length > 0}
+        <div class="bg-muted mb-6 rounded-lg p-4" aria-live="polite">
+          <div class="space-y-2">
+            {#each outputParagraphs as paragraph, i}
+              <p
+                class="text-sm leading-relaxed {i ===
+                  outputParagraphs.length - 1 && !isRunning
+                  ? 'text-foreground'
+                  : 'text-muted-foreground'}"
+              >
+                {paragraph}
+              </p>
+            {/each}
+          </div>
+        </div>
+      {/if}
+    </div>
   {/if}
 </div>

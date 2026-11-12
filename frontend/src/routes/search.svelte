@@ -2,6 +2,8 @@
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search } from 'lucide-svelte';
   import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
+  import { querystring } from 'svelte-spa-router';
   import { toast } from 'svelte-sonner';
 
   import { Input } from '$lib/components/ui/input';
@@ -396,32 +398,36 @@
     // a refresh loses the selected ragConfig/embeddingConfig/integrations
     // and silently falls back to fetchFilterOptions()'s "first available"
     // defaults. See Trello card tznKUWSs.
-    const url = new URL(window.location.href);
-    url.searchParams.set('q', searchQuery);
+    //
+    // These live in the hash's own querystring (#/search?q=...), not the
+    // page's querystring (?q=...#/search) - hash routing only skips a
+    // full page reload when navigating to another route if the part of
+    // the URL before the hash is unchanged. Putting state before the
+    // hash meant any other link (which has no querystring) always
+    // differed there, forcing a real reload on every navigation away
+    // from search. See Trello card pWV3oebq.
+    const params = new URLSearchParams();
+    params.set('q', searchQuery);
 
     if (currentPage > 1) {
-      url.searchParams.set('page', currentPage.toString());
-    } else {
-      url.searchParams.delete('page');
+      params.set('page', currentPage.toString());
     }
 
     if (selectedRagConfigId) {
-      url.searchParams.set('ragConfigId', selectedRagConfigId);
-    } else {
-      url.searchParams.delete('ragConfigId');
+      params.set('ragConfigId', selectedRagConfigId);
     }
 
     if (selectedEmbeddingConfigId) {
-      url.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
-    } else {
-      url.searchParams.delete('embeddingConfigId');
+      params.set('embeddingConfigId', selectedEmbeddingConfigId);
     }
 
-    url.searchParams.delete('integrationIds');
     for (const id of selectedIntegrationIds) {
-      url.searchParams.append('integrationIds', id);
+      params.append('integrationIds', id);
     }
 
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = `/search?${params.toString()}`;
     window.history.pushState({}, '', url);
 
     // Set loading state
@@ -502,7 +508,7 @@
   // lifecycle
 
   onMount(async () => {
-    const urlParams = new URLSearchParams(window.location.search);
+    const urlParams = new URLSearchParams(get(querystring) ?? '');
     const query = urlParams.get('q') || '';
     const page = urlParams.get('page');
 
