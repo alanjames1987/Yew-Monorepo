@@ -103,7 +103,15 @@ export async function runAgent(
   request: AgentBootstrapRequest,
   options: RunAgentOptions,
 ): Promise<void> {
-  const { requestId, agentConfig, cookie, query, embeddingConfigId } = request;
+  const {
+    requestId,
+    agentConfig,
+    cookie,
+    query,
+    embeddingConfigId,
+    inUserIntegrationIds,
+    ninUserIntegrationIds,
+  } = request;
   const { onEvent, mcpServerUrl, watchdogTimeoutMs } = options;
   const watchdog = new Watchdog(watchdogTimeoutMs);
   const mcp = new McpClient(mcpServerUrl, cookie);
@@ -188,11 +196,17 @@ export async function runAgent(
         const realName = nameMap.get(call.name) ?? call.name;
 
         // Forced in, not left to the model - the caller's configured
-        // embeddingConfigId is a constraint on every search this run
-        // does, not a suggestion the LLM can forget or override.
+        // embeddingConfigId and integration scope are constraints on
+        // every search this run does, not suggestions the LLM can
+        // forget or override.
         const args =
-          realName === "search" && embeddingConfigId
-            ? { ...call.args, embeddingConfigId }
+          realName === "search"
+            ? {
+                ...call.args,
+                ...(embeddingConfigId ? { embeddingConfigId } : {}),
+                ...(inUserIntegrationIds ? { inUserIntegrationIds } : {}),
+                ...(ninUserIntegrationIds ? { ninUserIntegrationIds } : {}),
+              }
             : call.args;
 
         emitStatus(`Performing ${realName} with ${JSON.stringify(args)}...`);

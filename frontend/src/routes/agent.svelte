@@ -31,6 +31,16 @@
     config: Record<string, any>;
   }
 
+  interface UserIntegrationOption {
+    id: string;
+    integrationDomain: string;
+  }
+
+  interface IntegrationManifest {
+    domain: string;
+    name: string;
+  }
+
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
   // imported, same as everywhere else this wire contract is documented.
   interface AgentStatusEvent {
@@ -58,6 +68,9 @@
   let selectedAgentConfigId = $state('');
   let embeddingConfigs = $state<EmbeddingConfigOption[]>([]);
   let selectedEmbeddingConfigId = $state('');
+  let userIntegrations = $state<UserIntegrationOption[]>([]);
+  let selectedUserIntegrationId = $state('');
+  let integrationCatalog = $state<Record<string, { name: string }>>({});
   let outputParagraphs = $state<string[]>([]);
   let isRunning = $state(false);
   let hasRun = $state(false);
@@ -67,17 +80,28 @@
     return c.name || c.config?.model || 'Unnamed config';
   }
 
+  function integrationLabel(ui: UserIntegrationOption): string {
+    return (
+      integrationCatalog[ui.integrationDomain]?.name || ui.integrationDomain
+    );
+  }
+
   async function fetchFilterOptions() {
-    const [agentConfigsRes, embeddingConfigsRes] = await Promise.all([
-      authenticatedFetch(`${config.BACKEND_URL}/v1/agent-config?limit=100`, {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-      }),
-      authenticatedFetch(
-        `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
-        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
-      ),
-    ]);
+    const [agentConfigsRes, embeddingConfigsRes, userIntegrationsRes] =
+      await Promise.all([
+        authenticatedFetch(`${config.BACKEND_URL}/v1/agent-config?limit=100`, {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        }),
+        authenticatedFetch(
+          `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        ),
+        authenticatedFetch(
+          `${config.BACKEND_URL}/v1/user-integration?limit=100`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        ),
+      ]);
 
     if (agentConfigsRes.ok) {
       const data = await agentConfigsRes.json();
@@ -93,6 +117,28 @@
       if (!selectedEmbeddingConfigId && embeddingConfigs.length > 0) {
         selectedEmbeddingConfigId = embeddingConfigs[0].id;
       }
+    }
+
+    if (userIntegrationsRes.ok) {
+      const data = await userIntegrationsRes.json();
+      userIntegrations = data.results;
+    }
+
+    // Integration catalog (display name per domain) - same pattern as
+    // search.svelte, fetched independent of which integrations the user
+    // has connected.
+    const catalogRes = await authenticatedFetch(
+      `${config.BACKEND_URL}/v1/integration?limit=100`,
+      { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+    );
+    if (catalogRes.ok) {
+      const data = await catalogRes.json();
+      const manifests: IntegrationManifest[] = data.results;
+      const catalog: Record<string, { name: string }> = {};
+      manifests.forEach((m) => {
+        catalog[m.domain] = { name: m.name };
+      });
+      integrationCatalog = catalog;
     }
   }
 
@@ -110,6 +156,9 @@
     });
     if (selectedEmbeddingConfigId) {
       params.set('embeddingConfigId', selectedEmbeddingConfigId);
+    }
+    if (selectedUserIntegrationId) {
+      params.set('inUserIntegrationIds', selectedUserIntegrationId);
     }
 
     eventSource = new EventSource(
@@ -178,15 +227,36 @@
       <SelectTrigger class="w-56" aria-label="Embedding config">
         {embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)
           ? configLabel(
-              embeddingConfigs.find(
-                (c) => c.id === selectedEmbeddingConfigId,
-              )!,
+              embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)!,
             )
           : 'Embedding config (optional)'}
       </SelectTrigger>
       <SelectContent>
         {#each embeddingConfigs as c}
           <SelectItem value={c.id} label={configLabel(c)} />
+        {/each}
+      </SelectContent>
+    </Select>
+  {/if}
+
+  {#if userIntegrations.length > 0}
+    <Select
+      type="single"
+      value={selectedUserIntegrationId}
+      onValueChange={(v) => (selectedUserIntegrationId = v)}
+    >
+      <SelectTrigger class="w-56" aria-label="Integration scope">
+        {userIntegrations.find((ui) => ui.id === selectedUserIntegrationId)
+          ? integrationLabel(
+              userIntegrations.find(
+                (ui) => ui.id === selectedUserIntegrationId,
+              )!,
+            )
+          : 'All integrations'}
+      </SelectTrigger>
+      <SelectContent>
+        {#each userIntegrations as ui}
+          <SelectItem value={ui.id} label={integrationLabel(ui)} />
         {/each}
       </SelectContent>
     </Select>

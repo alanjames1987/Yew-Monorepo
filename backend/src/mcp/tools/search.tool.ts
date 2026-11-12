@@ -95,6 +95,19 @@ export class SearchTool {
         .array(z.string().uuid())
         .optional()
         .describe('userIntegrationContentId values to exclude from results.'),
+      inUserIntegrationIds: z
+        .array(z.string().uuid())
+        .optional()
+        .describe(
+          'userIntegrationId values to restrict results to - scopes the ' +
+            'search to only these connected integrations (e.g. just one ' +
+            "Gmail account). Look up a user's integrations via the " +
+            'userIntegration.readMany tool first to get these ids.',
+        ),
+      ninUserIntegrationIds: z
+        .array(z.string().uuid())
+        .optional()
+        .describe('userIntegrationId values to exclude from results.'),
       // A Date-typed schema (z.date()/z.coerce.date()) can't be
       // represented in JSON Schema - @rekog/mcp-nest calls Zod 4's
       // z.toJSONSchema() with no unrepresentable override, so it always
@@ -140,6 +153,8 @@ export class SearchTool {
       sortValue,
       inIds,
       ninIds,
+      inUserIntegrationIds,
+      ninUserIntegrationIds,
       updatedAtFrom,
       updatedAtTo,
       embeddingConfigId,
@@ -151,6 +166,8 @@ export class SearchTool {
       sortValue?: string;
       inIds?: string[];
       ninIds?: string[];
+      inUserIntegrationIds?: string[];
+      ninUserIntegrationIds?: string[];
       updatedAtFrom?: string;
       updatedAtTo?: string;
       embeddingConfigId?: string;
@@ -181,6 +198,8 @@ export class SearchTool {
         sortValue,
         inIds,
         ninIds,
+        inUserIntegrationIds,
+        ninUserIntegrationIds,
         updatedAtFrom: updatedAtFromDate,
         updatedAtTo: updatedAtToDate,
         embeddingConfigIds,
@@ -196,6 +215,8 @@ export class SearchTool {
       sortValue,
       inIds,
       ninIds,
+      inUserIntegrationIds,
+      ninUserIntegrationIds,
       updatedAtFrom: updatedAtFromDate,
       updatedAtTo: updatedAtToDate,
       embeddingConfigIds,

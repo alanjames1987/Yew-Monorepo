@@ -20,18 +20,19 @@ export interface AgentBootstrapRequest {
   query: string;
   source: "api" | "cli";
 
-  // Scope filters - part of the wire contract, but NOT YET actually
-  // applied by agent-loop.ts to any tool call (tracked as follow-up
-  // work, not blocking the first minimal end-to-end version).
+  // Content-id scope filters - part of the wire contract, but NOT YET
+  // actually applied by agent-loop.ts to any tool call (tracked as
+  // follow-up work, not blocking this version).
   inIds?: string[];
   ninIds?: string[];
+
+  // Unlike inIds/ninIds above, these ARE wired: agent-loop.ts injects
+  // them (plus embeddingConfigId) into every `search` tool call the
+  // agent makes, so a caller-chosen integration scope (or embedding
+  // config) is a hard constraint on the run, not something the LLM can
+  // forget or override.
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
-
-  // Unlike the filters above, this ONE is actually wired: agent-loop.ts
-  // injects it into every `search` tool call the agent makes, so the
-  // agent can do vector/kNN search when the caller has an embedding
-  // config configured.
   embeddingConfigId?: string;
 }
 
