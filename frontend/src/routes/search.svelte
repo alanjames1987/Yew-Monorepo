@@ -8,6 +8,7 @@
 
   import { Input } from '$lib/components/ui/input';
   import { Button } from '$lib/components/ui/button';
+  import { Label } from '$lib/components/ui/label';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import {
     Select,
@@ -825,68 +826,83 @@
         <!-- Filters -->
         <div class="mt-2 flex flex-wrap justify-center gap-2">
           {#if embeddingConfigs.length > 0}
-            <Select
-              type="single"
-              value={selectedEmbeddingConfigId}
-              onValueChange={(v) => handleEmbeddingConfigChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="Embedding config">
-                {embeddingConfigs.find(
-                  (c) => c.id === selectedEmbeddingConfigId,
-                )
-                  ? embeddingConfigLabel(
-                      embeddingConfigs.find(
-                        (c) => c.id === selectedEmbeddingConfigId,
-                      )!,
-                    )
-                  : 'Embedding config'}
-              </SelectTrigger>
-              <SelectContent>
-                {#each embeddingConfigs as c}
-                  <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
-                {/each}
-              </SelectContent>
-            </Select>
+            <div class="flex flex-col gap-1">
+              <Label class="text-muted-foreground text-xs font-normal"
+                >Embedding model</Label
+              >
+              <Select
+                type="single"
+                value={selectedEmbeddingConfigId}
+                onValueChange={(v) => handleEmbeddingConfigChange(v)}
+              >
+                <SelectTrigger class="w-56" aria-label="Embedding config">
+                  {embeddingConfigs.find(
+                    (c) => c.id === selectedEmbeddingConfigId,
+                  )
+                    ? embeddingConfigLabel(
+                        embeddingConfigs.find(
+                          (c) => c.id === selectedEmbeddingConfigId,
+                        )!,
+                      )
+                    : 'Embedding config'}
+                </SelectTrigger>
+                <SelectContent>
+                  {#each embeddingConfigs as c}
+                    <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
+                  {/each}
+                </SelectContent>
+              </Select>
+            </div>
           {/if}
 
           {#if ragConfigs.length > 0}
-            <Select
-              type="single"
-              value={selectedRagConfigId}
-              onValueChange={(v) => handleRagConfigChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="RAG config">
-                {ragConfigs.find((c) => c.id === selectedRagConfigId)
-                  ? ragConfigLabel(
-                      ragConfigs.find((c) => c.id === selectedRagConfigId)!,
-                    )
-                  : 'Summary model'}
-              </SelectTrigger>
-              <SelectContent>
-                {#each ragConfigs as c}
-                  <SelectItem value={c.id} label={ragConfigLabel(c)} />
-                {/each}
-              </SelectContent>
-            </Select>
+            <div class="flex flex-col gap-1">
+              <Label class="text-muted-foreground text-xs font-normal"
+                >Summary model</Label
+              >
+              <Select
+                type="single"
+                value={selectedRagConfigId}
+                onValueChange={(v) => handleRagConfigChange(v)}
+              >
+                <SelectTrigger class="w-56" aria-label="RAG config">
+                  {ragConfigs.find((c) => c.id === selectedRagConfigId)
+                    ? ragConfigLabel(
+                        ragConfigs.find((c) => c.id === selectedRagConfigId)!,
+                      )
+                    : 'Summary model'}
+                </SelectTrigger>
+                <SelectContent>
+                  {#each ragConfigs as c}
+                    <SelectItem value={c.id} label={ragConfigLabel(c)} />
+                  {/each}
+                </SelectContent>
+              </Select>
+            </div>
           {/if}
 
           {#if userIntegrations.length > 0}
-            <Select
-              type="multiple"
-              value={selectedIntegrationIds}
-              onValueChange={(v) => handleIntegrationFilterChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="Integration filter">
-                {selectedIntegrationIds.length > 0
-                  ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
-                  : 'All integrations'}
-              </SelectTrigger>
-              <SelectContent>
-                {#each userIntegrations as ui}
-                  <SelectItem value={ui.id} label={integrationLabel(ui)} />
-                {/each}
-              </SelectContent>
-            </Select>
+            <div class="flex flex-col gap-1">
+              <Label class="text-muted-foreground text-xs font-normal"
+                >Integrations</Label
+              >
+              <Select
+                type="multiple"
+                value={selectedIntegrationIds}
+                onValueChange={(v) => handleIntegrationFilterChange(v)}
+              >
+                <SelectTrigger class="w-56" aria-label="Integration filter">
+                  {selectedIntegrationIds.length > 0
+                    ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
+                    : 'All integrations'}
+                </SelectTrigger>
+                <SelectContent>
+                  {#each userIntegrations as ui}
+                    <SelectItem value={ui.id} label={integrationLabel(ui)} />
+                  {/each}
+                </SelectContent>
+              </Select>
+            </div>
           {/if}
         </div>
       </div>
@@ -916,66 +932,83 @@
       <!-- Filters -->
       <div class="mb-4 flex flex-wrap gap-2">
         {#if embeddingConfigs.length > 0}
-          <Select
-            type="single"
-            value={selectedEmbeddingConfigId}
-            onValueChange={(v) => handleEmbeddingConfigChange(v)}
-          >
-            <SelectTrigger class="w-56" aria-label="Embedding config">
-              {embeddingConfigs.find((c) => c.id === selectedEmbeddingConfigId)
-                ? embeddingConfigLabel(
-                    embeddingConfigs.find(
-                      (c) => c.id === selectedEmbeddingConfigId,
-                    )!,
-                  )
-                : 'Embedding config'}
-            </SelectTrigger>
-            <SelectContent>
-              {#each embeddingConfigs as c}
-                <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
-              {/each}
-            </SelectContent>
-          </Select>
+          <div class="flex flex-col gap-1">
+            <Label class="text-muted-foreground text-xs font-normal"
+              >Embedding model</Label
+            >
+            <Select
+              type="single"
+              value={selectedEmbeddingConfigId}
+              onValueChange={(v) => handleEmbeddingConfigChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="Embedding config">
+                {embeddingConfigs.find(
+                  (c) => c.id === selectedEmbeddingConfigId,
+                )
+                  ? embeddingConfigLabel(
+                      embeddingConfigs.find(
+                        (c) => c.id === selectedEmbeddingConfigId,
+                      )!,
+                    )
+                  : 'Embedding config'}
+              </SelectTrigger>
+              <SelectContent>
+                {#each embeddingConfigs as c}
+                  <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          </div>
         {/if}
 
         {#if ragConfigs.length > 0}
-          <Select
-            type="single"
-            value={selectedRagConfigId}
-            onValueChange={(v) => handleRagConfigChange(v)}
-          >
-            <SelectTrigger class="w-56" aria-label="RAG config">
-              {ragConfigs.find((c) => c.id === selectedRagConfigId)
-                ? ragConfigLabel(
-                    ragConfigs.find((c) => c.id === selectedRagConfigId)!,
-                  )
-                : 'Summary model'}
-            </SelectTrigger>
-            <SelectContent>
-              {#each ragConfigs as c}
-                <SelectItem value={c.id} label={ragConfigLabel(c)} />
-              {/each}
-            </SelectContent>
-          </Select>
+          <div class="flex flex-col gap-1">
+            <Label class="text-muted-foreground text-xs font-normal"
+              >Summary model</Label
+            >
+            <Select
+              type="single"
+              value={selectedRagConfigId}
+              onValueChange={(v) => handleRagConfigChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="RAG config">
+                {ragConfigs.find((c) => c.id === selectedRagConfigId)
+                  ? ragConfigLabel(
+                      ragConfigs.find((c) => c.id === selectedRagConfigId)!,
+                    )
+                  : 'Summary model'}
+              </SelectTrigger>
+              <SelectContent>
+                {#each ragConfigs as c}
+                  <SelectItem value={c.id} label={ragConfigLabel(c)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          </div>
         {/if}
 
         {#if userIntegrations.length > 0}
-          <Select
-            type="multiple"
-            value={selectedIntegrationIds}
-            onValueChange={(v) => handleIntegrationFilterChange(v)}
-          >
-            <SelectTrigger class="w-56" aria-label="Integration filter">
-              {selectedIntegrationIds.length > 0
-                ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
-                : 'All integrations'}
-            </SelectTrigger>
-            <SelectContent>
-              {#each userIntegrations as ui}
-                <SelectItem value={ui.id} label={integrationLabel(ui)} />
-              {/each}
-            </SelectContent>
-          </Select>
+          <div class="flex flex-col gap-1">
+            <Label class="text-muted-foreground text-xs font-normal"
+              >Integrations</Label
+            >
+            <Select
+              type="multiple"
+              value={selectedIntegrationIds}
+              onValueChange={(v) => handleIntegrationFilterChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="Integration filter">
+                {selectedIntegrationIds.length > 0
+                  ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
+                  : 'All integrations'}
+              </SelectTrigger>
+              <SelectContent>
+                {#each userIntegrations as ui}
+                  <SelectItem value={ui.id} label={integrationLabel(ui)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          </div>
         {/if}
       </div>
 
@@ -1031,32 +1064,37 @@
                 aria-live="polite"
               >
                 {#if !hasAgentRun}
-                  <div class="flex flex-wrap items-center gap-2">
-                    <Select
-                      type="single"
-                      value={selectedAgentConfigId}
-                      onValueChange={(v) => (selectedAgentConfigId = v)}
-                    >
-                      <SelectTrigger class="w-56" aria-label="Agent config">
-                        {agentConfigs.find(
-                          (c) => c.id === selectedAgentConfigId,
-                        )
-                          ? agentConfigLabel(
-                              agentConfigs.find(
-                                (c) => c.id === selectedAgentConfigId,
-                              )!,
-                            )
-                          : 'Agent config'}
-                      </SelectTrigger>
-                      <SelectContent>
-                        {#each agentConfigs as c}
-                          <SelectItem
-                            value={c.id}
-                            label={agentConfigLabel(c)}
-                          />
-                        {/each}
-                      </SelectContent>
-                    </Select>
+                  <div class="flex flex-wrap items-end gap-2">
+                    <div class="flex flex-col gap-1">
+                      <Label class="text-muted-foreground text-xs font-normal"
+                        >Agent model</Label
+                      >
+                      <Select
+                        type="single"
+                        value={selectedAgentConfigId}
+                        onValueChange={(v) => (selectedAgentConfigId = v)}
+                      >
+                        <SelectTrigger class="w-56" aria-label="Agent config">
+                          {agentConfigs.find(
+                            (c) => c.id === selectedAgentConfigId,
+                          )
+                            ? agentConfigLabel(
+                                agentConfigs.find(
+                                  (c) => c.id === selectedAgentConfigId,
+                                )!,
+                              )
+                            : 'Agent config'}
+                        </SelectTrigger>
+                        <SelectContent>
+                          {#each agentConfigs as c}
+                            <SelectItem
+                              value={c.id}
+                              label={agentConfigLabel(c)}
+                            />
+                          {/each}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <Button
                       onclick={runAgent}
                       disabled={!selectedAgentConfigId}
