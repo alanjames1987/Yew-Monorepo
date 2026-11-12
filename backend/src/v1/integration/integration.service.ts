@@ -21,6 +21,7 @@ export interface Integration {
   author: string;
   manifest: string;
   controlFlow: any;
+  display: 'external' | 'internal';
 }
 
 export interface IntegrationReadManyInput {
@@ -107,6 +108,7 @@ export class IntegrationService {
           author: integration.manifest.author,
           manifest: integration.manifest.manifest,
           controlFlow: integration.manifest.controlFlow,
+          display: integration.manifest.display ?? 'external',
         }),
       );
 
@@ -227,6 +229,7 @@ export class IntegrationService {
         author: loadedIntegration.manifest.author,
         manifest: loadedIntegration.manifest.manifest,
         controlFlow: loadedIntegration.manifest.controlFlow,
+        display: loadedIntegration.manifest.display ?? 'external',
       };
 
       // Interpolate variables in manifest

@@ -6,6 +6,7 @@
   "description": "Integration for Google Calendar API to index events from the primary calendar.",
   "author": "Alan James",
   "authType": "oauth",
+  "display": "external",
   "controlFlow": [
     {
       "type": "link",

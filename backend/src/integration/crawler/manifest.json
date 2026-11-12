@@ -6,6 +6,7 @@
   "description": "Static HTML crawler that traverses same-host links from a seed URL.",
   "author": "Alan James",
   "authType": "credentials",
+  "display": "external",
   "controlFlow": [
     {
       "type": "url",

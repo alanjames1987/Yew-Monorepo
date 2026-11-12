@@ -6,6 +6,7 @@
   "description": "Integration for FTP servers to discover and download text files",
   "author": "Yew Search",
   "authType": "credentials",
+  "display": "internal",
   "controlFlow": [
     {
       "name": "host",

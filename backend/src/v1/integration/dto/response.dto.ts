@@ -49,6 +49,18 @@ export class IntegrationResult {
     description: 'UI configuration flow definition',
   })
   public controlFlow: any;
+
+  @ApiProperty({
+    type: String,
+    enum: ['external', 'internal'],
+    example: 'external',
+    description:
+      "How a search result for this integration's content should be " +
+      "opened. 'external' links straight to content.source, a real " +
+      "browsable URL. 'internal' means content.source is not a usable " +
+      'URL, and the content should be opened in-app instead.',
+  })
+  public display: 'external' | 'internal';
 }
 
 export class IntegrationReadManyResponseDTO extends BaseReadManyResponseDTO {

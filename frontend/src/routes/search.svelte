@@ -22,6 +22,12 @@
     TabsContent,
   } from '$lib/components/ui/tabs';
   import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+  } from '$lib/components/ui/sheet';
+  import {
     PaginationContent,
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
@@ -37,6 +43,12 @@
     body: string;
     icon: string;
     source: string;
+    // "external" (default) - url is a real browsable link. "internal" -
+    // url is not a usable link (e.g. FTP's raw remote file path); the
+    // title opens the content sidebar instead of navigating. Driven by
+    // the integration manifest's own `display` field, not an
+    // if-statement on domain/name here. See Trello card RJSHPL3p.
+    display: 'external' | 'internal';
   }
 
   interface ApiSearchResult {
@@ -116,6 +128,7 @@
   interface IntegrationManifest {
     domain: string;
     name: string;
+    display?: 'external' | 'internal';
   }
 
   // Constants
@@ -150,6 +163,19 @@
   let hasAgentRun = $state(false);
   let agentEventSource: EventSource | null = null;
 
+  // Content sidebar - for "internal"-display results (see SearchResult's
+  // display field), opened in place of navigating to a non-URL source.
+  // Always hits the REST userIntegrationContent.readOne endpoint, never
+  // the MCP server - MCP is for the agent only, not UI rendering. This
+  // first pass renders only content.body, with content.source (e.g.
+  // FTP's remote file path) shown as the sidebar's title. See Trello
+  // card RJSHPL3p.
+  let contentSidebarOpen = $state(false);
+  let contentSidebarLoading = $state(false);
+  let contentSidebarTitle = $state('');
+  let contentSidebarBody = $state('');
+  let contentSidebarError = $state('');
+
   // Pagination state
   let currentPage = $state(1);
   let totalPages = $state(1);
@@ -162,11 +188,17 @@
   let selectedRagConfigId = $state<string>('');
   let userIntegrations = $state<UserIntegrationOption[]>([]);
   let selectedIntegrationIds = $state<string[]>([]);
-  // domain -> display name/icon, built once from the integration catalog -
-  // replaces a hardcoded per-domain map so every integration (current and
-  // future) renders correctly, not just a handful hardcoded up front.
+  // domain -> display name/icon/link-behavior, built once from the
+  // integration catalog - replaces a hardcoded per-domain map so every
+  // integration (current and future) renders correctly, not just a
+  // handful hardcoded up front. `display` is this same principle
+  // applied to whether a result's source is a real link or should open
+  // the content sidebar instead - see Trello card RJSHPL3p.
   let integrationCatalog = $state<
-    Record<string, { icon: string; name: string }>
+    Record<
+      string,
+      { icon: string; name: string; display: 'external' | 'internal' }
+    >
   >({});
   let filtersLoaded = $state(false);
 
@@ -202,6 +234,7 @@
     const integration = integrationCatalog[apiResult.integrationDomain] || {
       icon: `${config.BACKEND_URL}/v1/integration/${apiResult.integrationDomain}/icon.png`,
       name: apiResult.integrationDomain,
+      display: 'external' as const,
     };
     const content = apiResult.content || {};
 
@@ -220,6 +253,7 @@
       url,
       icon: integration.icon,
       source: integration.name,
+      display: integration.display,
     };
   }
 
@@ -290,11 +324,15 @@
       if (catalogRes.ok) {
         const data = await catalogRes.json();
         const manifests: IntegrationManifest[] = data.results;
-        const catalog: Record<string, { icon: string; name: string }> = {};
+        const catalog: Record<
+          string,
+          { icon: string; name: string; display: 'external' | 'internal' }
+        > = {};
         manifests.forEach((m) => {
           catalog[m.domain] = {
             name: m.name,
             icon: `${config.BACKEND_URL}/v1/integration/${m.domain}/icon.png`,
+            display: m.display ?? 'external',
           };
         });
         integrationCatalog = catalog;
@@ -511,6 +549,43 @@
       agentEventSource?.close();
       isAgentRunning = false;
     };
+  }
+
+  /**
+   * openContentSidebar - For a "display: internal" result, fetches the
+   * full record via REST (GET /v1/user-integration-content/:id) and
+   * shows content.body in the sidebar, with content.source (e.g. the
+   * remote file path) as its title. Never calls the MCP server - that's
+   * for the agent only.
+   */
+  async function openContentSidebar(result: SearchResult) {
+    contentSidebarOpen = true;
+    contentSidebarLoading = true;
+    contentSidebarTitle = '';
+    contentSidebarBody = '';
+    contentSidebarError = '';
+
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration-content/${result.id}`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to load content: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      const content = data.result?.content || {};
+      contentSidebarTitle = content.source || result.title;
+      contentSidebarBody = content.body || 'No content available.';
+    } catch (error) {
+      console.error('Failed to load content for sidebar:', error);
+      contentSidebarError =
+        error instanceof Error ? error.message : 'Failed to load content';
+    } finally {
+      contentSidebarLoading = false;
+    }
   }
 
   /**
@@ -1023,14 +1098,29 @@
         <div class="space-y-6">
           {#each searchResults as result (result.id)}
             <div class="group">
-              <!-- Title (clickable) -->
-              <a
-                href={`${result.url}`}
-                target="_blank"
-                class="text-primary visited:text-primary/70 mb-1 block cursor-pointer text-xl hover:underline"
-              >
-                {result.title}
-              </a>
+              <!-- Title (clickable) - external opens content.source as a
+                   real link; internal opens the content sidebar instead,
+                   since content.source isn't a usable URL for this
+                   integration (e.g. FTP's raw remote file path). Driven
+                   by the integration manifest's own `display` field, not
+                   an if-statement on domain/name here. -->
+              {#if result.display === 'internal'}
+                <button
+                  type="button"
+                  onclick={() => openContentSidebar(result)}
+                  class="text-primary mb-1 block cursor-pointer text-xl hover:underline"
+                >
+                  {result.title}
+                </button>
+              {:else}
+                <a
+                  href={`${result.url}`}
+                  target="_blank"
+                  class="text-primary visited:text-primary/70 mb-1 block cursor-pointer text-xl hover:underline"
+                >
+                  {result.title}
+                </a>
+              {/if}
 
               <!-- URL - break-all since a long unbroken URL (e.g. a Gmail
                    message id) has no natural break points and would
@@ -1122,3 +1212,31 @@
     </div>
   {/if}
 </div>
+
+<!-- Content sidebar for "display: internal" results - see
+     openContentSidebar. Lives at the page root, not inside the results
+     list, so it isn't torn down by pagination/search state changes. -->
+<Sheet bind:open={contentSidebarOpen}>
+  <SheetContent class="w-full gap-0 sm:w-1/2 sm:max-w-none">
+    <SheetHeader>
+      <SheetTitle class="break-all">
+        {contentSidebarLoading ? 'Loading…' : contentSidebarTitle}
+      </SheetTitle>
+    </SheetHeader>
+    <div class="overflow-y-auto p-4 pt-0">
+      {#if contentSidebarLoading}
+        <div class="space-y-2">
+          <Skeleton class="h-4 w-full" />
+          <Skeleton class="h-4 w-5/6" />
+          <Skeleton class="h-4 w-2/3" />
+        </div>
+      {:else if contentSidebarError}
+        <p class="text-destructive text-sm">{contentSidebarError}</p>
+      {:else}
+        <p class="text-foreground text-sm whitespace-pre-wrap">
+          {contentSidebarBody}
+        </p>
+      {/if}
+    </div>
+  </SheetContent>
+</Sheet>

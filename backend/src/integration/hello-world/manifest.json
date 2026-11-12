@@ -6,6 +6,7 @@
   "description": "Basic Hello World integration for testing purposes.",
   "author": "Alan James",
   "authType": "credentials",
+  "display": "internal",
   "controlFlow": [
     {
       "type": "text",

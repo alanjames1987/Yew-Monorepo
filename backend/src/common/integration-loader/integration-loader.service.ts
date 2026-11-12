@@ -30,6 +30,14 @@ export interface IntegrationManifest {
       description?: string;
     }
   >;
+  // How a search result for this integration's content should be
+  // opened. "external" (the default when omitted) links straight to
+  // content.source, which is a real browsable URL for this integration
+  // (e.g. the Gmail message itself). "internal" means content.source is
+  // not a usable URL (e.g. FTP's raw remote file path) - the frontend
+  // should open the content in its own view instead of trying to
+  // navigate to it.
+  display?: 'external' | 'internal';
 }
 
 export interface Integration {
