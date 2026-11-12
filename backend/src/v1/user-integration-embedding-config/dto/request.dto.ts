@@ -4,8 +4,8 @@ import { IsUUID, IsInt, IsOptional, IsArray, Min } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
-// Same array-normalization need as SearchReadManyQueryDTO.inEngines - a
-// single `inUserIntegrationIds=x` querystring value parses to a bare
+// Same array-normalization need as SearchReadManyQueryDTO.inUserIntegrationIds -
+// a single `inUserIntegrationIds=x` querystring value parses to a bare
 // string, not a single-element array, under Nest's default query parser.
 const toArray = ({ value }: { value: unknown }): unknown =>
   value === undefined || Array.isArray(value) ? value : [value];

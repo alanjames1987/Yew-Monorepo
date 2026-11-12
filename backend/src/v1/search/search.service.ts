@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Brackets, In } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Client } from '@opensearch-project/opensearch';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
@@ -20,72 +20,64 @@ import { searchLogs } from './search.log';
 // Engines
 
 export enum SearchEngine {
-  POSTGRES = 'postgres',
   OPENSEARCH = 'opensearch',
-  // Experimental, opt-in only (deliberately excluded from
-  // ALL_SEARCH_ENGINES below) - the chunk-based BM25 rearchitecture (see
-  // the Trello epic: chunk-based BM25 + OpenSearch collapse + RRF
-  // fusion). Queries the chunk index (prose windows + extracted
-  // entities) built by ContentChunkIndexerService instead of the
-  // single-document content index, using OpenSearch's native `collapse`
-  // for chunk-to-document reassembly. Exists side by side with OPENSEARCH
-  // so the two can be A/B'd directly via the eval harness before this
-  // ever becomes the default - not wired into mergeRankedLists/RRF yet.
+  // Chunk-based BM25 rearchitecture (see the Trello epic: chunk-based
+  // BM25 + OpenSearch collapse + RRF fusion). Queries the chunk index
+  // (prose windows + extracted entities) built by
+  // ContentChunkIndexerService instead of the single-document content
+  // index, using OpenSearch's native `collapse` for chunk-to-document
+  // reassembly. Always run fused alongside OPENSEARCH - see
+  // DEFAULT_SEARCH_ENGINES below.
   OPENSEARCH_CHUNKS = 'opensearch_chunks',
   // No VECTOR value here, deliberately - embedding_config rows are
   // dynamic, user-created, with no fixed enumeration, so vector search
-  // doesn't fit as a SearchEngine value the way Postgres/OpenSearch do
-  // (a small, fixed, code-defined set). It's a separate, orthogonal
+  // doesn't fit as a SearchEngine value the way the text engines do (a
+  // small, fixed, code-defined set). It's a separate, orthogonal
   // `embeddingConfigIds` field on the request instead - see
   // plans/advanced-search-vector-embeddings.md "Search flow".
 }
 
-const ALL_SEARCH_ENGINES: SearchEngine[] = [
-  SearchEngine.POSTGRES,
+// Every search always fans out to both text engines, fused together -
+// there's no caller-selectable engine choice anymore (see Trello card
+// QYTBsIfA, which removed the inEngines/ninEngines params along with
+// the legacy Postgres full-text engine).
+const DEFAULT_SEARCH_ENGINES: SearchEngine[] = [
   SearchEngine.OPENSEARCH,
+  SearchEngine.OPENSEARCH_CHUNKS,
 ];
 
-// The search service is backed by both Postgres and OpenSearch, so sort keys
-// must be explicitly mapped for each engine rather than interpolated into a
-// query. Keep this to fields that exist in both representations.
+// Sort keys are mapped per-engine rather than interpolated into a query.
+// Keep this to fields that exist in both representations.
 const SEARCH_SORT_FIELDS = {
   userIntegrationId: {
-    postgres: 'content.userIntegrationId',
     openSearch: 'userIntegrationId',
     content: 'userIntegrationId',
   },
   integrationDomain: {
-    postgres: 'content.integrationDomain',
     openSearch: 'integrationDomain',
     content: 'integrationDomain',
   },
   integrationVersion: {
-    postgres: 'content.integrationVersion',
     openSearch: 'integrationVersion',
     content: 'integrationVersion',
   },
   contentSize: {
-    postgres: 'content.contentSize',
     openSearch: 'contentSize',
     content: 'contentSize',
   },
   externalId: {
-    postgres: 'content.externalId',
     openSearch: 'externalId',
     content: 'externalId',
   },
   externalTimestamp: {
-    postgres: 'content.externalTimestamp',
     openSearch: 'externalTimestamp',
     content: 'externalTimestamp',
   },
   createdAt: {
-    postgres: 'content.createdAt',
     openSearch: 'createdAt',
     content: 'createdAt',
   },
   updatedAt: {
-    postgres: 'content.updatedAt',
     openSearch: 'updatedAt',
     content: 'updatedAt',
   },
@@ -207,15 +199,12 @@ export interface SearchReadManyInput {
   updatedAtTo?: Date;
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
-  inEngines?: SearchEngine[];
-  ninEngines?: SearchEngine[];
-  // Orthogonal to inEngines/ninEngines - one kNN search per id, each
-  // against its own embedding_chunks_{id} index (one index per config,
-  // forced by dense_vector's fixed-dims-per-field constraint), fanned
-  // into the same merge as the text engines. Any combination is valid:
-  // omitted -> today's behavior unchanged; given with engines
-  // excluded -> pure vector search; given alongside engines -> BM25 +
-  // one or more vector searches merged together.
+  // Additive on top of the always-on text engines (DEFAULT_SEARCH_ENGINES) -
+  // one kNN search per id, each against its own embedding_chunks_{id}
+  // index (one index per config, forced by dense_vector's
+  // fixed-dims-per-field constraint), fanned into the same merge as the
+  // text engines. Omitted -> text-only; given -> BM25 + one or more
+  // vector searches merged together.
   embeddingConfigIds?: string[];
   skip?: number;
   limit?: number;
@@ -233,10 +222,9 @@ export interface SearchReadManyInput {
 export interface SearchDebugInfo {
   engines: SearchEngine[];
   embeddingConfigIds: string[];
-  mergeStrategy: 'single-source' | 'normalized-score-fusion';
+  mergeStrategy: 'normalized-score-fusion';
   rankedListCount: number;
   queries: {
-    postgres?: { sql: string; parameters: any[] };
     opensearch?: Record<string, any>;
     vector?: Array<{ embeddingConfigId: string; request: Record<string, any> }>;
   };
@@ -293,8 +281,7 @@ export class SearchService {
       externalTimestamp: entity.externalTimestamp,
       searchableText: entity.searchableText,
       // Vector hits have no lexical match to highlight around - see
-      // SearchReadManyInput note on snippet in searchPostgres/
-      // searchOpenSearch for where it's actually computed.
+      // searchOpenSearch for where snippet is actually computed.
       snippet: '',
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
@@ -359,25 +346,51 @@ export class SearchService {
   }
 
   /**
-   * Resolve which engines a search should fan out to, from the request's
-   * inEngines/ninEngines. Neither given -> defaults to Postgres only,
-   * preserving pre-multi-engine behavior exactly.
+   * createdAtFrom/createdAtTo (against externalTimestamp) and
+   * updatedAtFrom/updatedAtTo (against updatedAt) as an in-memory safety
+   * net applied after hydration, not just at each engine's own query
+   * level. searchOpenSearch() already applies both at the query level
+   * (so this is redundant-but-harmless there), but searchOpenSearchChunks()
+   * applies neither - its index has no externalTimestamp field at all,
+   * and doesn't filter by updatedAt either - and vector hits never carry
+   * these fields until hydrated post-search anyway. Since
+   * DEFAULT_SEARCH_ENGINES always includes OPENSEARCH_CHUNKS now (no more
+   * caller-selectable engines - see Trello card QYTBsIfA), a date-filtered
+   * search would otherwise leak out-of-range chunk matches into every
+   * result, not just an opt-in combined-engine edge case.
    */
-  private resolveEngines(
-    inEngines?: SearchEngine[],
-    ninEngines?: SearchEngine[],
-  ): SearchEngine[] {
-    if (inEngines && inEngines.length > 0) {
-      return inEngines;
+  private passesDateFilters(
+    content: UserIntegrationContent,
+    values: SearchReadManyInput,
+  ): boolean {
+    if (values.createdAtFrom || values.createdAtTo) {
+      if (!content.externalTimestamp) {
+        return false;
+      }
+      if (
+        values.createdAtFrom &&
+        content.externalTimestamp < values.createdAtFrom
+      ) {
+        return false;
+      }
+      if (
+        values.createdAtTo &&
+        content.externalTimestamp > values.createdAtTo
+      ) {
+        return false;
+      }
     }
 
-    if (ninEngines && ninEngines.length > 0) {
-      return ALL_SEARCH_ENGINES.filter(
-        (engine) => !ninEngines.includes(engine),
-      );
+    if (values.updatedAtFrom || values.updatedAtTo) {
+      if (values.updatedAtFrom && content.updatedAt < values.updatedAtFrom) {
+        return false;
+      }
+      if (values.updatedAtTo && content.updatedAt > values.updatedAtTo) {
+        return false;
+      }
     }
 
-    return [SearchEngine.POSTGRES];
+    return true;
   }
 
   private dispatchEngine(
@@ -386,8 +399,6 @@ export class SearchService {
     values: SearchReadManyInput,
   ): Promise<EngineSearchResult> {
     switch (engine) {
-      case SearchEngine.POSTGRES:
-        return this.searchPostgres(userId, values);
       case SearchEngine.OPENSEARCH:
         return this.searchOpenSearch(userId, values);
       case SearchEngine.OPENSEARCH_CHUNKS:
@@ -399,9 +410,9 @@ export class SearchService {
 
   /**
    * Merge results from any number of ranked lists - text engines
-   * (Postgres/OpenSearch, already full UserIntegrationContent[], in
-   * relevance order) and vector searches (deduped-by-contentId id lists,
-   * also in relevance order).
+   * (OpenSearch, already full UserIntegrationContent[], in relevance
+   * order) and vector searches (deduped-by-contentId id lists, also in
+   * relevance order).
    *
    * Normalized-score-sum fusion, not reciprocal rank fusion (RRF, the
    * previous approach here): RRF combines purely by *rank position*
@@ -525,12 +536,9 @@ export class SearchService {
     );
 
     try {
-      // Resolve which engines to search - neither inEngines nor ninEngines
-      // given -> defaults to Postgres only, preserving pre-multi-engine
-      // behavior exactly. embeddingConfigIds is orthogonal to this
-      // resolution entirely - it can be empty, or combined with any
-      // engine resolution, in any combination.
-      const engines = this.resolveEngines(values.inEngines, values.ninEngines);
+      // Always fans out to both text engines (see DEFAULT_SEARCH_ENGINES) -
+      // embeddingConfigIds is orthogonal and purely additive, empty or not.
+      const engines = DEFAULT_SEARCH_ENGINES;
       const embeddingConfigIds = values.embeddingConfigIds ?? [];
 
       // See stripRecencyIntent() - only the text actually sent to each
@@ -555,120 +563,138 @@ export class SearchService {
         ),
       ]);
 
-      // Fast path: exactly one text engine and no vector searches -
-      // preserves pre-multi-source behavior exactly, same as before
-      // vector search existed. Every engine now returns its own top
+      // Always fuses - DEFAULT_SEARCH_ENGINES is a fixed two-engine array,
+      // so there's never a single-text-engine case to fast-path anymore
+      // (see Trello card QYTBsIfA). Every engine returns its own top
       // skip+limit candidates from offset 0, not a pre-sliced page (see
-      // searchPostgres()/searchOpenSearch()/searchOpenSearchChunks()) -
-      // this is the one place that slice actually happens when there's
-      // no fusion to do it for free inside mergeRankedLists.
-      let total: number;
-      let results: UserIntegrationContent[];
+      // searchOpenSearch()/searchOpenSearchChunks()) - mergeRankedLists is
+      // what actually slices to skip+limit.
+      const contentById = new Map<string, UserIntegrationContent>();
+      const rankedLists: {
+        ids: string[];
+        scores: Record<string, number>;
+        weight: number;
+      }[] = [];
 
-      if (engineResults.length === 1 && vectorResults.length === 0) {
-        const skip = values.skip ?? 0;
-        const limit = values.limit ?? 10;
-        total = engineResults[0].total;
-        results = engineResults[0].results.slice(skip, skip + limit);
-      } else {
-        const contentById = new Map<string, UserIntegrationContent>();
-        const rankedLists: {
-          ids: string[];
-          scores: Record<string, number>;
-          weight: number;
-        }[] = [];
-
-        for (const engineResult of engineResults) {
-          rankedLists.push({
-            ids: engineResult.results.map((result) => result.id),
-            scores: engineResult.scores,
-            weight: TEXT_ENGINE_WEIGHT,
-          });
-          for (const result of engineResult.results) {
+      for (const engineResult of engineResults) {
+        // Filtered through passesDateFilters() here too, not just for
+        // vector below - searchOpenSearchChunks() applies neither
+        // createdAtFrom/createdAtTo nor updatedAtFrom/updatedAtTo at the
+        // query level (see that method's comment), so without this an
+        // out-of-range document would still leak in via that engine.
+        // Redundant-but-harmless for searchOpenSearch(), which already
+        // applies both server-side.
+        const filteredResults = engineResult.results.filter((result) =>
+          this.passesDateFilters(result, values),
+        );
+        rankedLists.push({
+          ids: filteredResults.map((result) => result.id),
+          scores: engineResult.scores,
+          weight: TEXT_ENGINE_WEIGHT,
+        });
+        for (const result of filteredResults) {
+          // Don't overwrite an id already populated by an earlier engine
+          // in DEFAULT_SEARCH_ENGINES - searchOpenSearchChunks() (and
+          // vector hydration below) both go through toContent(), which
+          // always sets snippet: '' (no highlight computed there), while
+          // searchOpenSearch() computes a real one. Since both engines
+          // now always run together, a document matching both would
+          // otherwise have its real snippet clobbered by whichever
+          // engine's loop iteration happens to run last.
+          if (!contentById.has(result.id)) {
             contentById.set(result.id, result);
           }
         }
-
-        const missingIds = new Set<string>();
-        for (const vectorResult of vectorResults) {
-          for (const contentId of vectorResult.contentIds) {
-            if (!contentById.has(contentId)) {
-              missingIds.add(contentId);
-            }
-          }
-        }
-
-        // Vector hits only carry contentId/chunkText/score, not the full
-        // content record - hydrate whatever wasn't already fetched by a
-        // text engine in one batch query.
-        if (missingIds.size > 0) {
-          const missingEntities = await this.contentRepository.find({
-            where: { id: In(Array.from(missingIds)), userId },
-          });
-          for (const entity of missingEntities) {
-            contentById.set(entity.id, this.toContent(entity));
-          }
-        }
-
-        // updatedAtFrom/updatedAtTo can't be applied inside
-        // searchVectorConfig's own OpenSearch query - the chunk index
-        // has no date field at all (see that function's comment).
-        // Applied here instead, now that every vector hit's content
-        // record is hydrated, before it ever reaches the merge - a
-        // vector hit outside the requested range must not survive
-        // fusion just because the filter couldn't run at its source.
-        const hasUpdatedAtFilter = Boolean(
-          values.updatedAtFrom || values.updatedAtTo,
-        );
-        for (const vectorResult of vectorResults) {
-          const ids = hasUpdatedAtFilter
-            ? vectorResult.contentIds.filter((contentId) => {
-                const content = contentById.get(contentId);
-                if (!content) {
-                  return false;
-                }
-                if (
-                  values.updatedAtFrom &&
-                  content.updatedAt < values.updatedAtFrom
-                ) {
-                  return false;
-                }
-                if (
-                  values.updatedAtTo &&
-                  content.updatedAt > values.updatedAtTo
-                ) {
-                  return false;
-                }
-                return true;
-              })
-            : vectorResult.contentIds;
-
-          rankedLists.push({
-            ids,
-            scores: vectorResult.scores,
-            weight: VECTOR_WEIGHT,
-          });
-        }
-
-        const merged = this.mergeRankedLists(rankedLists, contentById, values);
-        // mergeRankedLists' own total is the deduped-candidate-pool size
-        // (sortedIds.length) - deliberately so for vector results, which
-        // have no real "total matches" concept (see that method's doc
-        // comment). But when one or more TEXT engines are involved, each
-        // one already reports its own true corpus-wide match count
-        // (unlike k-NN) - the fused total should never be smaller than
-        // the largest of those, or a broad query ends up reporting a
-        // tiny, wrong total just because the candidate pool each engine
-        // contributed was capped to skip+limit. Max, not sum - the two
-        // text engines' matches overlap heavily (same documents, two
-        // ranking strategies), so summing would double-count.
-        const textEngineMaxTotal = engineResults.reduce(
-          (max, r) => Math.max(max, r.total),
-          0,
-        );
-        total = Math.max(merged.total, textEngineMaxTotal);
-        results = merged.results;
       }
+
+      const missingIds = new Set<string>();
+      for (const vectorResult of vectorResults) {
+        for (const contentId of vectorResult.contentIds) {
+          if (!contentById.has(contentId)) {
+            missingIds.add(contentId);
+          }
+        }
+      }
+
+      // Vector hits only carry contentId/chunkText/score, not the full
+      // content record - hydrate whatever wasn't already fetched by a
+      // text engine in one batch query.
+      if (missingIds.size > 0) {
+        const missingEntities = await this.contentRepository.find({
+          where: { id: In(Array.from(missingIds)), userId },
+        });
+        for (const entity of missingEntities) {
+          contentById.set(entity.id, this.toContent(entity));
+        }
+      }
+
+      // createdAtFrom/createdAtTo/updatedAtFrom/updatedAtTo can't be
+      // applied inside searchVectorConfig's own OpenSearch query - the
+      // chunk index has no externalTimestamp field at all, and doesn't
+      // filter by updatedAt either (see that function's comment). Applied
+      // here instead via the same passesDateFilters() used for text
+      // engines above, now that every vector hit's content record is
+      // hydrated, before it ever reaches the merge - a vector hit outside
+      // the requested range must not survive fusion just because the
+      // filter couldn't run at its source.
+      for (const vectorResult of vectorResults) {
+        const ids = vectorResult.contentIds.filter((contentId) => {
+          const content = contentById.get(contentId);
+          return content ? this.passesDateFilters(content, values) : false;
+        });
+
+        rankedLists.push({
+          ids,
+          scores: vectorResult.scores,
+          weight: VECTOR_WEIGHT,
+        });
+      }
+
+      const merged = this.mergeRankedLists(rankedLists, contentById, values);
+      // mergeRankedLists' own total is the deduped-candidate-pool size
+      // (sortedIds.length) - deliberately so for vector results, which
+      // have no real "total matches" concept (see that method's doc
+      // comment). But when one or more TEXT engines are involved, each
+      // one already reports its own true corpus-wide match count
+      // (unlike k-NN) - the fused total should never be smaller than
+      // the largest of those, or a broad query ends up reporting a
+      // tiny, wrong total just because the candidate pool each engine
+      // contributed was capped to skip+limit. Max, not sum - the two
+      // text engines' matches overlap heavily (same documents, two
+      // ranking strategies), so summing would double-count.
+      //
+      // Only trusted when no date filter is active, though: an engine's
+      // own .total counts whatever IT matched before passesDateFilters()
+      // ever ran (searchOpenSearchChunks() can't filter by date at the
+      // query level at all), so it can overcount once that filter trims
+      // the real candidate pool - merged.total (computed from the
+      // already-filtered ids) is the only reliable number in that case.
+      //
+      // Only SearchEngine.OPENSEARCH's own .total is trusted for this
+      // heuristic at all, date filter or not - searchOpenSearchChunks()'s
+      // .total counts matched CHUNK documents pre-collapse, not distinct
+      // parent documents (see that method's own comment), so it can
+      // overcount a real document total even with no date filter and no
+      // skip/limit capping in play (one document producing several
+      // chunks inflates it directly). merged.total is always correct
+      // here since it's deduped by contentId regardless of which
+      // engine(s) contributed.
+      const hasDateFilter = Boolean(
+        values.createdAtFrom ||
+          values.createdAtTo ||
+          values.updatedAtFrom ||
+          values.updatedAtTo,
+      );
+      const plainOpenSearchTotal = engines.reduce(
+        (max, engine, index) =>
+          engine === SearchEngine.OPENSEARCH
+            ? Math.max(max, engineResults[index].total)
+            : max,
+        0,
+      );
+      const textEngineMaxTotal = hasDateFilter ? 0 : plainOpenSearchTotal;
+      const total = Math.max(merged.total, textEngineMaxTotal);
+      const results = merged.results;
 
       // Assembled from the debugQuery each strategy already captured
       // above (only populated when values.debug is set) - not a second
@@ -682,9 +708,6 @@ export class SearchService {
           const debugQuery = engineResults[index].debugQuery;
           if (!debugQuery) {
             return;
-          }
-          if (engine === SearchEngine.POSTGRES) {
-            queries.postgres = debugQuery as { sql: string; parameters: any[] };
           }
           if (engine === SearchEngine.OPENSEARCH) {
             queries.opensearch = debugQuery;
@@ -701,10 +724,7 @@ export class SearchService {
         debug = {
           engines,
           embeddingConfigIds,
-          mergeStrategy:
-            engineResults.length === 1 && vectorResults.length === 0
-              ? 'single-source'
-              : 'normalized-score-fusion',
+          mergeStrategy: 'normalized-score-fusion',
           rankedListCount: engineResults.length + vectorResults.length,
           queries,
         };
@@ -733,214 +753,9 @@ export class SearchService {
   }
 
   /**
-   * Postgres full-text search strategy - unchanged behavior, moved out of
-   * search() verbatim so it sits alongside searchOpenSearch() as an
-   * isolated, independently-logged strategy.
-   */
-  private async searchPostgres(
-    userId: string,
-    values: SearchReadManyInput,
-  ): Promise<EngineSearchResult> {
-    const context = {
-      module: 'SearchService',
-      method: 'searchPostgres',
-      ...this.contextService.getLoggingContext(),
-      userId,
-      query: values.q,
-    };
-
-    this.logger.logWithContext(
-      searchLogs.postgresSearchStarting.replace({ query: values.q }),
-      context,
-    );
-
-    try {
-      const queryBuilder = this.contentRepository.createQueryBuilder('content');
-
-      // Always filter by current user (security requirement)
-      queryBuilder.where('content.userId = :userId', { userId });
-
-      // Full-text search on searchableText
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where(
-            "to_tsvector('english', content.searchable_text) @@ plainto_tsquery('english', :query)",
-            { query: values.q },
-          );
-        }),
-      );
-
-      // Date range filtering on externalTimestamp
-      if (values.createdAtFrom) {
-        queryBuilder.andWhere('content.external_timestamp >= :from', {
-          from: values.createdAtFrom,
-        });
-      }
-
-      if (values.createdAtTo) {
-        queryBuilder.andWhere('content.external_timestamp <= :to', {
-          to: values.createdAtTo,
-        });
-      }
-
-      if (values.updatedAtFrom) {
-        queryBuilder.andWhere('content.updatedAt >= :updatedAtFrom', {
-          updatedAtFrom: values.updatedAtFrom,
-        });
-      }
-
-      if (values.updatedAtTo) {
-        queryBuilder.andWhere('content.updatedAt <= :updatedAtTo', {
-          updatedAtTo: values.updatedAtTo,
-        });
-      }
-
-      if (values.inIds?.length) {
-        queryBuilder.andWhere('content.id IN (:...inIds)', {
-          inIds: values.inIds,
-        });
-      }
-
-      if (values.ninIds?.length) {
-        queryBuilder.andWhere('content.id NOT IN (:...ninIds)', {
-          ninIds: values.ninIds,
-        });
-      }
-
-      // Integration filtering
-      if (values.inUserIntegrationIds?.length) {
-        queryBuilder.andWhere(
-          'content.user_integration_id IN (:...inUserIntegrationIds)',
-          {
-            inUserIntegrationIds: values.inUserIntegrationIds,
-          },
-        );
-      }
-
-      if (values.ninUserIntegrationIds?.length) {
-        queryBuilder.andWhere(
-          'content.user_integration_id NOT IN (:...ninUserIntegrationIds)',
-          {
-            ninUserIntegrationIds: values.ninUserIntegrationIds,
-          },
-        );
-      }
-
-      // Get total count
-      const total = await queryBuilder.getCount();
-
-      const sort = this.getSort(values);
-      if (sort) {
-        queryBuilder.orderBy(
-          SEARCH_SORT_FIELDS[sort.key].postgres,
-          sort.direction,
-        );
-      } else {
-        // Order by relevance + date
-        queryBuilder.orderBy(
-          "ts_rank(to_tsvector('english', content.searchable_text), plainto_tsquery('english', :query))",
-          'DESC',
-        );
-        queryBuilder.addOrderBy('content.external_timestamp', 'DESC');
-      }
-
-      // Single best fragment around the match, exported as `snippet`
-      // below - mirrors OpenSearch's `highlight` clause for the same
-      // purpose. MinWords/MaxWords keeps it sentence-ish rather than a
-      // handful of bare words either side of the match.
-      queryBuilder.addSelect(
-        "ts_headline('english', content.searchable_text, plainto_tsquery('english', :query), 'MaxFragments=1, MinWords=15, MaxWords=35')",
-        'snippet',
-      );
-
-      // This engine's own raw relevance score per row, exported as
-      // `rank` - the same expression already used to ORDER BY above,
-      // just also selected so mergeRankedLists' fusion can read it (see
-      // that function for why rank position alone isn't enough).
-      queryBuilder.addSelect(
-        "ts_rank(to_tsvector('english', content.searchable_text), plainto_tsquery('english', :query))",
-        'rank',
-      );
-
-      // Pagination - always from offset 0, with an over-fetched take of
-      // skip+limit, NOT skip/limit directly. This engine's own ranking
-      // is only the final answer in the fast path (exactly one text
-      // engine, no vector) - search()'s fast-path branch does the real
-      // skip/limit slice once, after any fusion. Applying `skip` here
-      // would paginate THIS engine's own order, which has nothing to do
-      // with where these documents land once fused with another
-      // engine's ranking (see searchOpenSearch()'s identical fix for
-      // the full explanation - confirmed the hard way once two text
-      // engines started running together).
-      const skip = values.skip ?? 0;
-      const limit = values.limit ?? 10;
-      queryBuilder.skip(0);
-      queryBuilder.take(skip + limit);
-
-      // Captured after every clause is applied, so it's the exact query
-      // that runs below - not a reconstruction. Only built when asked
-      // for (see SearchReadManyInput.debug); getQueryAndParameters()
-      // itself is cheap (it just serializes already-built query builder
-      // state), but there's no reason to hold the raw SQL/params around
-      // on the normal search path.
-      const debugQuery = values.debug
-        ? (() => {
-            const [sql, parameters] = queryBuilder.getQueryAndParameters();
-            return { sql, parameters };
-          })()
-        : undefined;
-
-      const { entities, raw } = await queryBuilder.getRawAndEntities();
-      const results: UserIntegrationContent[] = entities.map(
-        (entity, index) => ({
-          id: entity.id,
-          userId: entity.userId,
-          userIntegrationId: entity.userIntegrationId,
-          integrationDomain: entity.integrationDomain,
-          integrationVersion: entity.integrationVersion,
-          content: entity.content,
-          contentSize: entity.contentSize,
-          externalId: entity.externalId,
-          externalTimestamp: entity.externalTimestamp,
-          searchableText: entity.searchableText,
-          snippet: raw[index]?.snippet ?? '',
-          createdAt: entity.createdAt,
-          updatedAt: entity.updatedAt,
-        }),
-      );
-
-      const scores: Record<string, number> = {};
-      entities.forEach((entity, index) => {
-        scores[entity.id] = Number(raw[index]?.rank ?? 0);
-      });
-
-      this.logger.logWithContext(
-        searchLogs.postgresSearchComplete.replace({ count: total }),
-        context,
-      );
-
-      return {
-        total,
-        results,
-        scores,
-        debugQuery,
-      };
-    } catch (error) {
-      this.logger.errorWithContext(
-        searchLogs.postgresSearchFailed.replace({
-          error: error instanceof Error ? error.message : String(error),
-        }),
-        error instanceof Error ? error.stack || '' : String(error),
-        context,
-      );
-      throw error;
-    }
-  }
-
-  /**
-   * OpenSearch search strategy - plain multi_match against the same
-   * fields Postgres's searchableText draws from, filtered by userId and
-   * the same integration in/nin filters.
+   * OpenSearch search strategy - plain multi_match against
+   * searchableText, filtered by userId and the same integration in/nin
+   * filters.
    */
   private async searchOpenSearch(
     userId: string,
@@ -1197,7 +1012,7 @@ export class SearchService {
   }
 
   /**
-   * EXPERIMENTAL - chunk-based BM25 strategy (see SearchEngine.OPENSEARCH_CHUNKS).
+   * Chunk-based BM25 strategy (see SearchEngine.OPENSEARCH_CHUNKS).
    * Queries the chunk index (prose windows + extracted entities, built by
    * ContentChunkIndexerService) instead of the single-document content
    * index, and uses OpenSearch's native `collapse` to reassemble multiple

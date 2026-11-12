@@ -5,11 +5,16 @@ export interface SearchOptions {
   userIntegrationIds: string[];
   limit?: number;
   embeddingConfigIds?: string[];
-  // 'opensearch' (default) | 'opensearch_chunks' (experimental, see
-  // SearchEngine.OPENSEARCH_CHUNKS) - lets run-eval.ts A/B the two
-  // engines against the same golden set. An array runs BOTH engines
-  // together in one request, fused by the backend's own mergeRankedLists -
-  // see the Trello epic's "fuse old + new" experiment.
+  // No longer selectable via the public API - Trello card QYTBsIfA
+  // removed inEngines/ninEngines along with the legacy Postgres engine,
+  // so GET /v1/search now always fuses both OpenSearch text engines
+  // together unconditionally. This option is kept only so existing
+  // call sites fail loudly (see the check in search() below) instead of
+  // silently getting both-engines-fused results while believing they
+  // isolated one. To A/B opensearch vs opensearch_chunks again, you'd
+  // need to temporarily hardcode a single-engine DEFAULT_SEARCH_ENGINES
+  // in search.service.ts and restart the backend between runs - there's
+  // no live request-level override anymore.
   engine?: string | string[];
 }
 
@@ -25,23 +30,31 @@ export interface SearchResponse {
 }
 
 /**
- * Calls the LOCAL backend's /v1/search. Two gotchas confirmed the hard way
+ * Calls the LOCAL backend's /v1/search. One gotcha confirmed the hard way
  * against this exact API (see Trello epic https://trello.com/c/REsMh2fs):
- * the SearchEngine enum is 'postgres'/'opensearch' only (not the legacy
- * 'elasticsearch' name), and non-vector search never scopes to an
- * integration on its own - userIntegrationIds is required here, not
- * optional, or results get drowned out by whichever domain has the most
- * volume (confirmed: Gmail).
+ * non-vector search never scopes to an integration on its own -
+ * userIntegrationIds is required here, not optional, or results get
+ * drowned out by whichever domain has the most volume (confirmed: Gmail).
  */
 export async function search({
   query,
   userIntegrationIds,
   limit = 10,
   embeddingConfigIds,
-  engine = 'opensearch',
+  engine,
 }: SearchOptions): Promise<SearchResponse> {
   if (!userIntegrationIds.length) {
     throw new Error('search() requires at least one userIntegrationId - unscoped queries get drowned out by Gmail volume');
+  }
+
+  if (engine !== undefined) {
+    throw new Error(
+      'search() no longer supports selecting an engine - GET /v1/search ' +
+      'always fuses both OpenSearch text engines together now (Trello ' +
+      'card QYTBsIfA removed inEngines/ninEngines). Remove the `engine` ' +
+      'option from this call; see the SearchOptions.engine comment for ' +
+      'how to A/B engines again if you need to.',
+    );
   }
 
   env.requireTestUser();
@@ -49,9 +62,6 @@ export async function search({
   const params = new URLSearchParams();
   params.set('q', query);
   params.set('limit', String(limit));
-  for (const e of Array.isArray(engine) ? engine : [engine]) {
-    params.append('inEngines', e);
-  }
   for (const id of userIntegrationIds) {
     params.append('inUserIntegrationIds', id);
   }

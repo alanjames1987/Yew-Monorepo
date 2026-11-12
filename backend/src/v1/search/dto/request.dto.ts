@@ -5,7 +5,6 @@ import {
   IsOptional,
   IsArray,
   IsUUID,
-  IsEnum,
   IsBoolean,
   MinLength,
   MaxLength,
@@ -13,14 +12,12 @@ import {
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { ToBoolean } from '../../../common/dto/transforms';
-import { SearchEngine } from '../search.service';
 
-// A querystring with exactly one `inEngines=x` (the common case - the
-// frontend dropdown only ever sends one at a time) parses to a bare string,
-// not a single-element array, under Nest's default query parser - only
-// repeated keys (`inEngines=x&inEngines=y`) parse as an array. Normalize
-// both shapes here so `@IsArray()` below doesn't reject the single-value
-// case with "must be an array".
+// A querystring with exactly one `inUserIntegrationIds=x` parses to a bare
+// string, not a single-element array, under Nest's default query parser -
+// only repeated keys (`inUserIntegrationIds=x&inUserIntegrationIds=y`)
+// parse as an array. Normalize both shapes here so `@IsArray()` below
+// doesn't reject the single-value case with "must be an array".
 const toArray = ({ value }: { value: unknown }): unknown =>
   value === undefined || Array.isArray(value) ? value : [value];
 
@@ -65,40 +62,14 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsUUID('4', { each: true })
   public ninUserIntegrationIds?: string[];
 
+  // Deliberately not a SearchEngine value - embedding_config rows are
+  // dynamic and user-created, not a fixed enum. Additive on top of the
+  // always-on text engines: omit for text-only, pass to merge in one or
+  // more vector searches alongside BM25. See
+  // plans/advanced-search-vector-embeddings.md "Search flow".
   @ApiPropertyOptional({
     description:
-      'Search engines to include - defaults to postgres only when neither inEngines nor ninEngines is given',
-    enum: SearchEngine,
-    isArray: true,
-    example: [SearchEngine.POSTGRES],
-  })
-  @IsOptional()
-  @Transform(toArray)
-  @IsArray()
-  @IsEnum(SearchEngine, { each: true })
-  public inEngines?: SearchEngine[];
-
-  @ApiPropertyOptional({
-    description: 'Search engines to exclude',
-    enum: SearchEngine,
-    isArray: true,
-    example: [SearchEngine.OPENSEARCH],
-  })
-  @IsOptional()
-  @Transform(toArray)
-  @IsArray()
-  @IsEnum(SearchEngine, { each: true })
-  public ninEngines?: SearchEngine[];
-
-  // Orthogonal to inEngines/ninEngines, deliberately not a SearchEngine
-  // value - embedding_config rows are dynamic and user-created, not a
-  // fixed enum. Any combination is allowed: omit for today's behavior
-  // unchanged, pass with engines excluded for pure vector search, or
-  // combine with engines for BM25 + one or more vector searches merged
-  // together. See plans/advanced-search-vector-embeddings.md "Search flow".
-  @ApiPropertyOptional({
-    description:
-      'Embedding config IDs to additionally run vector (kNN) search against - one search per id, merged with whatever inEngines/ninEngines resolves to',
+      'Embedding config IDs to additionally run vector (kNN) search against - one search per id, merged with the text search results',
     type: [String],
     example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
@@ -143,11 +114,11 @@ export class SearchSummaryQueryDTO extends SearchReadManyQueryDTO {
 
 // GET /search/agent - deliberately NOT extending SearchReadManyQueryDTO.
 // The agent decides its own search strategy via its own MCP tool calls,
-// so sortKey/sortValue/inEngines/ninEngines/embeddingConfigIds/debug/
-// skip/limit (REST-layer and vector-search mechanics the agent's MCP
-// `search` tool doesn't even expose) don't apply here - only `q` plus
-// the scope filters that map directly onto what that tool accepts. See
-// Trello card uiO3yWuw for the full design history.
+// so sortKey/sortValue/embeddingConfigIds/debug/skip/limit (REST-layer
+// and vector-search mechanics the agent's MCP `search` tool doesn't even
+// expose) don't apply here - only `q` plus the scope filters that map
+// directly onto what that tool accepts. See Trello card uiO3yWuw for the
+// full design history.
 export class AgentSearchQueryDTO {
   constructor(value: any) {
     Object.assign(this, value);

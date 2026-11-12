@@ -8,6 +8,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 
 import { App } from '../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../util/user.mock';
+import { indexContentForSearch } from '../util/index-content-for-search';
 
 describe('MCP search tool (e2e)', () => {
   let options: any;
@@ -77,6 +78,7 @@ describe('MCP search tool (e2e)', () => {
         externalTimestamp: new Date('2026-08-12T09:41:00.000Z'),
       }),
     );
+    await indexContentForSearch(app, content);
 
     const { client, transport } = await connectClient({ Cookie: cookie });
 
@@ -127,10 +129,10 @@ describe('MCP search tool (e2e)', () => {
       expect(item.integrationDomain).toBe('hello-world');
       expect(item.userIntegrationId).toBe(userIntegration.id);
       expect(item.externalTimestamp).toBe('2026-08-12T09:41:00.000Z');
-      // ts_headline() wraps the matched term in <b>...</b> by default -
-      // see test/v1/search/read-many.e2e-spec.ts for the same check
-      // against the REST path.
-      expect(item.snippet).toContain('<b>Hello</b>');
+      // OpenSearch's highlight feature wraps the matched term in
+      // <em>...</em> by default - see test/v1/search/read-many.e2e-spec.ts
+      // for the same check against the REST path.
+      expect(item.snippet).toContain('<em>Hello</em>');
       expect(item.content).toBeUndefined();
       expect(item.searchableText).toBeUndefined();
     } finally {
@@ -157,7 +159,7 @@ describe('MCP search tool (e2e)', () => {
     );
 
     for (let i = 0; i < 3; i++) {
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const saved = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration.id,
@@ -173,6 +175,7 @@ describe('MCP search tool (e2e)', () => {
           externalTimestamp: new Date(),
         }),
       );
+      await indexContentForSearch(app, saved);
     }
 
     const { client, transport } = await connectClient({ Cookie: cookie });
@@ -246,6 +249,8 @@ describe('MCP search tool (e2e)', () => {
         externalTimestamp: new Date('2026-06-01'),
       }),
     );
+    await indexContentForSearch(app, older);
+    await indexContentForSearch(app, newer);
 
     const { client, transport } = await connectClient({ Cookie: cookie });
 
@@ -294,10 +299,19 @@ describe('MCP search tool (e2e)', () => {
         externalTimestamp: new Date(),
       }),
     );
+    const inRangeUpdatedAt = new Date('2026-06-15');
     await options.dataSource.query(
       'UPDATE user_integration_content SET updated_at = $1 WHERE id = $2',
-      [new Date('2026-06-15'), inRange.id],
+      [inRangeUpdatedAt, inRange.id],
     );
+    // Index with the overridden updatedAt, not the original save-time
+    // value - the OpenSearch range filter below queries the document's
+    // own indexed updatedAt field (see searchOpenSearch()), so the index
+    // must reflect the same value the raw SQL UPDATE just gave Postgres.
+    await indexContentForSearch(app, {
+      ...inRange,
+      updatedAt: inRangeUpdatedAt,
+    });
 
     const outOfRange = await options.REPOSITORIES.userIntegrationContent.save(
       options.REPOSITORIES.userIntegrationContent.create({
@@ -310,10 +324,15 @@ describe('MCP search tool (e2e)', () => {
         externalTimestamp: new Date(),
       }),
     );
+    const outOfRangeUpdatedAt = new Date('2026-01-01');
     await options.dataSource.query(
       'UPDATE user_integration_content SET updated_at = $1 WHERE id = $2',
-      [new Date('2026-01-01'), outOfRange.id],
+      [outOfRangeUpdatedAt, outOfRange.id],
     );
+    await indexContentForSearch(app, {
+      ...outOfRange,
+      updatedAt: outOfRangeUpdatedAt,
+    });
 
     const { client, transport } = await connectClient({ Cookie: cookie });
 

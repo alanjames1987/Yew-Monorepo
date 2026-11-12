@@ -41,6 +41,28 @@ jobs:
         ports:
           - 6379:6379
 
+      # GET /v1/search (and every other search path) queries OpenSearch
+      # directly now - there's no Postgres full-text fallback anymore (see
+      # Trello card QYTBsIfA), so without this service container every e2e
+      # spec that indexes or searches content fails against a connection
+      # that doesn't exist. Security plugin disabled (no TLS, no auth) to
+      # match the plain http client config in
+      # src/common/opensearch/opensearch.module.ts when OPENSEARCH_USERNAME/
+      # PASSWORD aren't set.
+      opensearch:
+        image: opensearchproject/opensearch:2.19.1
+        env:
+          discovery.type: single-node
+          plugins.security.disabled: 'true'
+          OPENSEARCH_INITIAL_ADMIN_PASSWORD: 'Str0ng!Passw0rd#2026'
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 9200:9200
+
     steps:
       # checkout the code
       - name: Checkout code
@@ -120,11 +142,26 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: yew_test
 
+      # run pending OpenSearch migrations against the fresh service
+      # container - see src/migrations/opensearch/run-opensearch-migrations.ts;
+      # this runner is never invoked from AppModule's own bootstrap (only
+      # from the production Docker entrypoint, which e2e's App.init()
+      # never goes through), so it must be run explicitly here too
+      - name: Run OpenSearch migrations
+        working-directory: ./backend
+        run: pnpm run migration-opensearch:run
+        env:
+          OPENSEARCH_HOST: localhost
+          OPENSEARCH_PORT: 9200
+
       # run e2e tests
       - name: Run e2e tests
         working-directory: ./backend
         run: pnpm run test:e2e
         env:
+          # OpenSearch connection settings
+          OPENSEARCH_HOST: localhost
+          OPENSEARCH_PORT: 9200
           # Stopgap, not a fix: test/util/app.module.ts's App.init() boots
           # the entire AppModule fresh once per e2e spec file, and
           # --runInBand runs all of them in one process. That was already

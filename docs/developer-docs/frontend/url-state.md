@@ -29,7 +29,7 @@ Use path segments for resource identity, query parameters for everything else.
 '/user-integration/:id'
 
 // Everything else - filters, pagination, modal state
-'/search?q=meeting+notes&skip=10&inEngines=elasticsearch'
+'/search?q=meeting+notes&skip=10&sortKey=externalTimestamp&sortValue=desc'
 ```
 
 ---
@@ -43,7 +43,6 @@ This app uses hash-based routing (see `what-we-picked/why-hash-routing.md`). The
 ```typescript
 const url = new URL(window.location.href);
 url.searchParams.set('q', searchQuery);
-url.searchParams.set('inEngines', searchEngine);
 
 if (currentPage > 1) {
   url.searchParams.set('page', currentPage.toString());
@@ -67,11 +66,6 @@ onMount(() => {
   const urlParams = new URLSearchParams(window.location.search);
   const query = urlParams.get('q') || '';
   const page = urlParams.get('page');
-  const engine = urlParams.get('inEngines');
-
-  if (engine === 'postgres' || engine === 'elasticsearch') {
-    searchEngine = engine;
-  }
 
   if (query) {
     searchInput = query;

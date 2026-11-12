@@ -185,6 +185,15 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
   // not only that EmbeddingReindexProducer.enqueueReindex was called.
   it('actually reindexes existing content once the queued job runs', async () => {
     const contentService = app.get(UserIntegrationContentService);
+    // The real Bull worker, a real paginated DB query, and a real HTTP
+    // call to the fake LLM server all run here - comfortably under 300ms
+    // in isolation, but this suite's --runInBand run compiles dozens of
+    // full AppModule instances in one long-lived process, and the GC/
+    // event-loop pressure that builds up by the time later files run can
+    // push this well past the previous 5000ms limit (which left no
+    // margin over Jest's own default test timeout). Confirmed via an
+    // isolated single-file run (226ms) vs. the full-suite run (timed
+    // out) - not a broken queue/processor wiring issue.
     const userIntegration = await request(app.getHttpServer())
       .get(`/v1/user-integration/${userIntegrationId}`)
       .set('Cookie', cookie)
@@ -215,7 +224,7 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
       .send({ userIntegrationId, embeddingConfigId })
       .expect(201);
 
-    await waitFor(() => indexChunks.mock.calls.length > 0);
+    await waitFor(() => indexChunks.mock.calls.length > 0, 20000);
 
     expect(indexChunks).toHaveBeenCalledWith(
       embeddingConfigId,
@@ -226,5 +235,5 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
         }),
       ]),
     );
-  });
+  }, 25000);
 });

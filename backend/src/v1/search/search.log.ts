@@ -8,10 +8,6 @@ export const searchLogs = createLogs('searchLogs', {
   // Per-engine strategy logging - additive to the top-level lines above,
   // so it's visible which engine(s) actually ran and how each individually
   // did (useful the moment one engine is slow/down, or two disagree).
-  postgresSearchStarting: 'Postgres search starting with query: $QUERY',
-  postgresSearchComplete: 'Postgres search completed: returned $COUNT results',
-  postgresSearchFailed: 'Postgres search failed: $ERROR',
-
   opensearchSearchStarting: 'OpenSearch search starting with query: $QUERY',
   opensearchSearchComplete:
     'OpenSearch search completed: returned $COUNT results',

@@ -14,8 +14,12 @@ import {
   FakeLlmServer,
   startFakeLlmServer,
 } from '../../util/fake-llm-server';
+import {
+  indexContentForSearch,
+  clearSearchIndices,
+} from '../../util/index-content-for-search';
 
-// GET /v1/search/summary runs the real Postgres search, then summarizes
+// GET /v1/search/summary runs the real OpenSearch search, then summarizes
 // with a rag_config pointed at a local fake Anthropic API (see
 // test/util/fake-llm-server.ts), which always answers "OK".
 describe('SearchController summary (e2e)', () => {
@@ -59,7 +63,7 @@ describe('SearchController summary (e2e)', () => {
         nextSyncAt: new Date(),
       }),
     );
-    await options.REPOSITORIES.userIntegrationContent.save(
+    const saved = await options.REPOSITORIES.userIntegrationContent.save(
       options.REPOSITORIES.userIntegrationContent.create({
         userId: user.id,
         userIntegrationId: userIntegration.id,
@@ -70,6 +74,7 @@ describe('SearchController summary (e2e)', () => {
         externalTimestamp,
       }),
     );
+    await indexContentForSearch(app, saved);
   }
 
   function summarize(query: Record<string, any>, as: string | null = cookie) {
@@ -115,6 +120,7 @@ describe('SearchController summary (e2e)', () => {
 
   afterAll(async () => {
     await App.clearDatabase();
+    await clearSearchIndices(app);
     await App.close();
     await llm.close();
   });
@@ -129,7 +135,11 @@ describe('SearchController summary (e2e)', () => {
   });
 
   afterEach(async () => {
+    // OpenSearch content too - App.clearDatabase() only truncates
+    // Postgres, and createContent() above now indexes fixture content
+    // via indexContentForSearch().
     await App.clearDatabase();
+    await clearSearchIndices(app);
   });
 
   it('(success) summarizes the search results with the RAG config', async () => {

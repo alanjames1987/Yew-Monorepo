@@ -5,6 +5,10 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import {
+  indexContentForSearch,
+  clearSearchIndices,
+} from '../../util/index-content-for-search';
 
 describe('SearchController (e2e)', () => {
   let options: any;
@@ -20,6 +24,7 @@ describe('SearchController (e2e)', () => {
 
   afterAll(async () => {
     await App.clearDatabase();
+    await clearSearchIndices(app);
     await App.close();
   });
 
@@ -34,8 +39,11 @@ describe('SearchController (e2e)', () => {
     });
 
     afterEach(async () => {
-      // clean up between tests
+      // clean up between tests - OpenSearch content too, since
+      // App.clearDatabase() only truncates Postgres and this file now
+      // indexes fixture content via indexContentForSearch().
       await App.clearDatabase();
+      await clearSearchIndices(app);
     });
 
     it('(success) search with query string', async () => {
@@ -56,7 +64,7 @@ describe('SearchController (e2e)', () => {
         'as a placeholder title before the real project name was chosen ' +
         'during the planning meeting on Friday.';
 
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const hello = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration.id,
@@ -67,8 +75,9 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: new Date(),
         }),
       );
+      await indexContentForSearch(app, hello);
 
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const goodbye = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration.id,
@@ -79,6 +88,7 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: new Date(),
         }),
       );
+      await indexContentForSearch(app, goodbye);
 
       const response = await request(app.getHttpServer())
         .get('/v1/search')
@@ -91,11 +101,12 @@ describe('SearchController (e2e)', () => {
       expect(response.body.operation).toBe('search.readMany');
       expect(response.body.pagination.total).toBe(1);
       expect(response.body.results[0].searchableText).toBe(searchableText);
-      // ts_headline() wraps the matched term in <b>...</b> by default -
-      // asserting on that directly, rather than snippet length, since a
-      // highlighted short source text can end up *longer* than the raw
-      // text once markup is added.
-      expect(response.body.results[0].snippet).toContain('<b>Hello</b>');
+      // OpenSearch's highlight feature wraps the matched term in
+      // <em>...</em> by default (no pre_tags/post_tags override - see
+      // searchOpenSearch()) - asserting on that directly, rather than
+      // snippet length, since a highlighted short source text can end up
+      // *longer* than the raw text once markup is added.
+      expect(response.body.results[0].snippet).toContain('<em>Hello</em>');
       expect(response.body.results[0].content.summary).toBeUndefined();
     });
 
@@ -112,7 +123,7 @@ describe('SearchController (e2e)', () => {
       const oldDate = new Date('2024-01-01');
       const recentDate = new Date('2024-12-01');
 
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const oldContent = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration.id,
@@ -123,18 +134,21 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: oldDate,
         }),
       );
+      await indexContentForSearch(app, oldContent);
 
-      await options.REPOSITORIES.userIntegrationContent.save(
-        options.REPOSITORIES.userIntegrationContent.create({
-          userId: user.id,
-          userIntegrationId: userIntegration.id,
-          integrationDomain: 'hello-world',
-          content: { message: 'Recent content' },
-          searchableText: 'Recent content',
-          externalId: 'recent-1',
-          externalTimestamp: recentDate,
-        }),
-      );
+      const recentContent =
+        await options.REPOSITORIES.userIntegrationContent.save(
+          options.REPOSITORIES.userIntegrationContent.create({
+            userId: user.id,
+            userIntegrationId: userIntegration.id,
+            integrationDomain: 'hello-world',
+            content: { message: 'Recent content' },
+            searchableText: 'Recent content',
+            externalId: 'recent-1',
+            externalTimestamp: recentDate,
+          }),
+        );
+      await indexContentForSearch(app, recentContent);
 
       const response = await request(app.getHttpServer())
         .get('/v1/search')
@@ -169,7 +183,7 @@ describe('SearchController (e2e)', () => {
         }),
       );
 
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const content1 = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration1.id,
@@ -180,8 +194,9 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: new Date(),
         }),
       );
+      await indexContentForSearch(app, content1);
 
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const content2 = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration2.id,
@@ -192,6 +207,7 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: new Date(),
         }),
       );
+      await indexContentForSearch(app, content2);
 
       const response = await request(app.getHttpServer())
         .get(
@@ -226,7 +242,7 @@ describe('SearchController (e2e)', () => {
         }),
       );
 
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const content1 = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration1.id,
@@ -237,8 +253,9 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: new Date(),
         }),
       );
+      await indexContentForSearch(app, content1);
 
-      await options.REPOSITORIES.userIntegrationContent.save(
+      const content2 = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
           userId: user.id,
           userIntegrationId: userIntegration2.id,
@@ -249,6 +266,7 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: new Date(),
         }),
       );
+      await indexContentForSearch(app, content2);
 
       const response = await request(app.getHttpServer())
         .get(
@@ -276,7 +294,7 @@ describe('SearchController (e2e)', () => {
 
       // Create 5 content items
       for (let i = 1; i <= 5; i++) {
-        await options.REPOSITORIES.userIntegrationContent.save(
+        const saved = await options.REPOSITORIES.userIntegrationContent.save(
           options.REPOSITORIES.userIntegrationContent.create({
             userId: user.id,
             userIntegrationId: userIntegration.id,
@@ -287,6 +305,7 @@ describe('SearchController (e2e)', () => {
             externalTimestamp: new Date(),
           }),
         );
+        await indexContentForSearch(app, saved);
       }
 
       const response = await request(app.getHttpServer())
@@ -344,6 +363,8 @@ describe('SearchController (e2e)', () => {
           externalTimestamp: new Date('2026-06-01'),
         }),
       );
+      await indexContentForSearch(app, older);
+      await indexContentForSearch(app, newer);
 
       const response = await request(app.getHttpServer())
         .get('/v1/search')

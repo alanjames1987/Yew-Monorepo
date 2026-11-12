@@ -10,11 +10,12 @@ rather than throwing an error.
 
 ## The three sources a query can hit
 
-1. **Postgres full-text search** (`SearchEngine.POSTGRES`) - `ts_rank` over
-   a `to_tsvector('english', ...)` index on `searchableText`. The original,
-   still-default engine; a search with no `inEngines`/`ninEngines` given
-   resolves to Postgres only, preserving pre-multi-engine behavior exactly.
-2. **OpenSearch full-text search** (`SearchEngine.OPENSEARCH`) - plain
+Every search always fans out to both text engines - there's no
+caller-selectable engine choice (the legacy Postgres full-text engine and
+the `inEngines`/`ninEngines` params that selected between engines were
+removed; see Trello card QYTBsIfA).
+
+1. **OpenSearch full-text search** (`SearchEngine.OPENSEARCH`) - plain
    `multi_match` across `content.title^5`, `content.summary^2`,
    `searchableText`, `content.body`, boosted by field specificity. The
    `title^5` boost specifically exists because crawled pages share a large
@@ -22,20 +23,24 @@ rather than throwing an error.
    generic query match on some *other* page's nav mention rather than the
    actual target page (found in the search-tuning loop's first iteration,
    `lab/alan/search-tuning/eval-history.jsonl`).
+2. **OpenSearch chunk-based BM25** (`SearchEngine.OPENSEARCH_CHUNKS`) -
+   queries the chunk index (prose windows + extracted entities, built by
+   `ContentChunkIndexerService`) instead of the single-document content
+   index, using OpenSearch's native `collapse` to reassemble multiple
+   chunk hits per document into one. Always fused alongside the plain
+   OpenSearch engine above, not an alternative to it.
 3. **Vector search** - one call per requested `embeddingConfigId`, each
    against its own `embedding_chunks_{id}` OpenSearch index. One index
    per config, not one shared index, because `dense_vector` fields have a
    fixed dimension count per field and different embedding configs can use
    different models/dimensions. This is deliberately **not** a
    `SearchEngine` enum value - `embedding_config` rows are dynamic and
-   user-created with no fixed enumeration, unlike Postgres/OpenSearch -
-   so it's an orthogonal `embeddingConfigIds` array on the request instead,
-   combinable with any engine selection.
+   user-created with no fixed enumeration, unlike the two text engines -
+   so it's an orthogonal `embeddingConfigIds` array on the request
+   instead, purely additive on top of the two always-on text engines.
 
-A query can hit any combination of these simultaneously. The fast path
-(exactly one text engine, no vector configs) skips merging entirely and
-returns that engine's results directly, unchanged from pre-hybrid-search
-behavior.
+A query always hits both text engines, plus whichever vector configs are
+requested - there's no single-source fast path anymore.
 
 ## Merging: normalized-score-sum fusion, not raw scores or rank position
 

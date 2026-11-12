@@ -172,8 +172,7 @@ large integration's full re-embed.
 
 ## Searching
 
-`GET /v1/search` accepts `embeddingConfigIds` (a list) alongside the
-existing `inEngines`/`ninEngines`. Any combination is valid: omit it for
-unchanged full-text/Postgres behavior, pass it with engines excluded for
-pure vector search, or combine both to merge BM25 and one or more vector
-searches together, ranked via magnitude-aware score fusion.
+`GET /v1/search` always runs both text engines (OpenSearch BM25, plain
+and chunk-based) fused together. Passing `embeddingConfigIds` (a list)
+additionally merges in one or more vector searches, ranked via
+magnitude-aware score fusion alongside the text results.

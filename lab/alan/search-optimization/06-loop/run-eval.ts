@@ -64,7 +64,9 @@ function scoreDomain(domain: string, rows: Array<{ rank: number | null }>): Doma
  */
 export async function runEval(
   goldenSetPath = path.join(__dirname, '..', '02-golden-set', 'golden-set.jsonl'),
-  engine: string | string[] = 'opensearch',
+  // No longer selectable - see SearchOptions.engine in backend-client.ts.
+  // Passing anything other than undefined now throws.
+  engine?: string | string[],
 ): Promise<EvalResult> {
   const entries = loadGoldenSet(goldenSetPath);
   const perQuery: EvalResult['perQuery'] = [];
@@ -93,7 +95,7 @@ export async function runEval(
 }
 
 if (require.main === module) {
-  const engine = process.argv[2] || 'opensearch';
+  const engine = process.argv[2] || undefined;
   runEval(undefined, engine).then((result) => {
     console.log(JSON.stringify(result, null, 2));
   });

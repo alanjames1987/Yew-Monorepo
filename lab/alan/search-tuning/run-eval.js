@@ -59,24 +59,27 @@ function buildQueryUrl(mode, query, limit, embeddingConfigId, userIntegrationIds
   }
 
   if (mode === 'postgres') {
-    // no engine params - defaults to postgres only
+    // No longer possible - Trello card QYTBsIfA removed the legacy
+    // Postgres search engine and inEngines/ninEngines entirely.
+    // GET /v1/search now always fuses both OpenSearch text engines
+    // unconditionally, so there's no way to isolate Postgres-only
+    // behavior anymore.
+    throw new Error("'postgres' mode no longer exists - QYTBsIfA removed the legacy Postgres search engine");
   } else if (mode === 'elasticsearch') {
     // Kept as the CLI's mode name since every eval-history.jsonl record
-    // uses it, but the actual SearchEngine enum value is 'opensearch' -
-    // the backend was migrated from an Elasticsearch client to an
-    // OpenSearch client (see search.service.ts) and the enum was renamed
-    // accordingly; this harness wasn't updated at the time, which made
-    // every elasticsearch/hybrid/vector run silently 400 on every query.
-    params.set('inEngines', 'opensearch');
+    // uses it. No-op now (inEngines is gone - see QYTBsIfA) - the real
+    // request always fuses both OpenSearch text engines together
+    // regardless of this param, which is a broader result set than this
+    // mode historically produced (opensearch alone). Kept as a no-op
+    // rather than removed so URLs built by this mode stay comparable in
+    // shape to old eval-history.jsonl records; the actual engine set run
+    // server-side is no longer controllable from here.
   } else if (mode === 'vector') {
-    params.append('ninEngines', 'postgres');
-    params.append('ninEngines', 'opensearch');
-    if (!embeddingConfigId) {
-      throw new Error('vector mode requires an embeddingConfigId in current-config.json');
-    }
-    params.set('embeddingConfigIds', embeddingConfigId);
+    // No longer possible - ninEngines (the only way to exclude the text
+    // engines for a pure-vector search) was removed by QYTBsIfA.
+    throw new Error("'vector' mode no longer exists - QYTBsIfA removed ninEngines, so text engines can no longer be excluded");
   } else if (mode === 'hybrid') {
-    params.set('inEngines', 'opensearch');
+    // Same no-op caveat as 'elasticsearch' above.
     if (!embeddingConfigId) {
       throw new Error('hybrid mode requires an embeddingConfigId in current-config.json');
     }

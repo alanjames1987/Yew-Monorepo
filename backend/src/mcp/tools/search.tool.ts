@@ -12,7 +12,6 @@ import {
 import { SearchQueryService } from '../../v1/search/search-query.service';
 
 import { SearchReadManyQueryDTO } from '../../v1/search/dto/request.dto';
-import { SearchEngine } from '../../v1/search/search.service';
 
 import { mcpToolResult } from '../mcp-tool-result';
 
@@ -220,13 +219,6 @@ export class SearchTool {
       updatedAtFrom: updatedAtFromDate,
       updatedAtTo: updatedAtToDate,
       embeddingConfigIds,
-      // Explicit, not left to resolveEngines()'s default - that default
-      // is Postgres-only (pre-multi-engine behavior), which this tool
-      // was silently falling back to, never actually exercising
-      // OpenSearch at all. Same fused pair the frontend uses - see
-      // search.svelte and the Trello epic (chunk-based BM25 +
-      // OpenSearch collapse + RRF fusion).
-      inEngines: [SearchEngine.OPENSEARCH, SearchEngine.OPENSEARCH_CHUNKS],
     });
 
     const { total, results } = await this.searchService.search(userId, query);
