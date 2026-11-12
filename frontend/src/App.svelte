@@ -23,7 +23,6 @@
   import EmbeddingConfig from './routes/embedding-config.svelte';
   import RagConfig from './routes/rag-config.svelte';
   import AgentConfig from './routes/agent-config.svelte';
-  import Agent from './routes/agent.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
 
   // Auth guard function that checks authentication before allowing route access
@@ -73,7 +72,6 @@
       component: AgentConfig as any,
       conditions: [authGuard],
     }),
-    '/agent': wrap({ component: Agent as any, conditions: [authGuard] }),
   };
 
   // Check if current route should show sidebar

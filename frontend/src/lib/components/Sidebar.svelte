@@ -43,7 +43,6 @@
   // Navigation links grouped by category
   const searchLinks = [
     { href: '/#/search', label: 'Search', icon: Search },
-    { href: '/#/agent', label: 'Agent', icon: Bot },
     {
       href: '/#/embedding-config',
       label: 'Embedding Configs',
