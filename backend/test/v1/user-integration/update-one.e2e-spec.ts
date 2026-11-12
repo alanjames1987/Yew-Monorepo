@@ -45,7 +45,6 @@ describe('UserIntegrationController updateOne (e2e)', () => {
         .set('Cookie', cookie)
         .send({
           userId: user.id,
-          integrationId: mockData.integration.integrationDomain,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -112,7 +111,6 @@ describe('UserIntegrationController updateOne (e2e)', () => {
       const otherIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),

@@ -81,7 +81,6 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            integrationId: selectedIntegration.domain,
             integrationDomain: selectedIntegration.domain,
             credentials,
             status: 'active',
@@ -203,7 +202,10 @@
   <div class="text-foreground mx-auto p-6">
     <!-- Header -->
     <header class="mb-8">
-      <h1 class="text-3xl font-bold tracking-tight md:text-4xl" data-tutorial-anchor="integration-title">
+      <h1
+        class="text-3xl font-bold tracking-tight md:text-4xl"
+        data-tutorial-anchor="integration-title"
+      >
         Integrations
       </h1>
       <p class="text-muted-foreground mt-2">

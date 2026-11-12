@@ -34,7 +34,6 @@ import { userIntegrationLogs } from './user-integration.log';
 export interface UserIntegration {
   id: string;
   userId: string;
-  integrationId: string;
   integrationDomain: string;
   name: string | null;
   credentials?: Record<string, any>; // Optional, only included when needed by polling system
@@ -55,7 +54,6 @@ export interface UserIntegration {
 export interface UserIntegrationCreateOneInput {
   user?: any;
   userId: string;
-  integrationId: string;
   integrationDomain: string;
   name?: string;
   credentials: Record<string, any>;
@@ -68,7 +66,7 @@ export interface UserIntegrationCreateOneInput {
 export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   user?: any;
   userId?: string;
-  integrationId?: string;
+  integrationDomain?: string;
   status?: UserIntegrationStatus;
   syncStatus?: UserIntegrationSyncStatus;
   includeCredentials?: boolean;
@@ -134,7 +132,6 @@ export class UserIntegrationService {
     const domainObject: UserIntegration = {
       id: entity.id,
       userId: entity.userId,
-      integrationId: entity.integrationId,
       integrationDomain: entity.integrationDomain,
       name: entity.name,
       config: entity.config,
@@ -174,11 +171,11 @@ export class UserIntegrationService {
   /**
    * Create a new user integration
    *
-   * No uniqueness check on (userId, integrationId) - a user can have
+   * No uniqueness check on (userId, integrationDomain) - a user can have
    * multiple integrations of the same domain (e.g. several crawlers
    * pointed at different sites). See
    * migrations/1770200000000-drop-user-integration-domain-uniqueness.ts.
-   * @param values - Input parameters including userId, integrationId, credentials, etc.
+   * @param values - Input parameters including userId, integrationDomain, credentials, etc.
    * @returns The created user integration domain object
    */
   async createOne(
@@ -189,13 +186,13 @@ export class UserIntegrationService {
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
       userId: values.userId,
-      integrationId: values.integrationId,
+      integrationDomain: values.integrationDomain,
     };
 
     this.logger.logWithContext(
       userIntegrationLogs.createOneStarting.replace({
         userId: values.userId,
-        integrationId: values.integrationId,
+        integrationDomain: values.integrationDomain,
       }),
       context,
     );
@@ -208,7 +205,6 @@ export class UserIntegrationService {
 
       const userIntegration = this.userIntegrationRepository.create({
         userId: values.userId,
-        integrationId: values.integrationId, // TODO: do we have an integrationId?
         integrationDomain: values.integrationDomain,
         name: values.name || null,
         credentials: extracted.credentials,
@@ -228,7 +224,7 @@ export class UserIntegrationService {
         userIntegrationLogs.createOneComplete.replace({
           id: savedUserIntegration.id,
           userId: values.userId,
-          integrationId: values.integrationId,
+          integrationDomain: values.integrationDomain,
         }),
         { ...context, id: savedUserIntegration.id },
       );
@@ -238,7 +234,7 @@ export class UserIntegrationService {
       this.logger.errorWithContext(
         userIntegrationLogs.createOneUnexpectedError.replace({
           userId: values.userId,
-          integrationId: values.integrationId,
+          integrationDomain: values.integrationDomain,
           error: error instanceof Error ? error.message : String(error),
         }),
         error instanceof Error ? error.stack || '' : String(error),
@@ -287,11 +283,11 @@ export class UserIntegrationService {
         });
       }
 
-      if (values.integrationId) {
+      if (values.integrationDomain) {
         queryBuilder.andWhere(
-          'user_integration.integrationId = :integrationId',
+          'user_integration.integrationDomain = :integrationDomain',
           {
-            integrationId: values.integrationId,
+            integrationDomain: values.integrationDomain,
           },
         );
       }
@@ -397,12 +393,12 @@ export class UserIntegrationService {
         userIntegrationLogs.readOneComplete.replace({
           id,
           userId: entity.userId,
-          integrationId: entity.integrationId,
+          integrationDomain: entity.integrationDomain,
         }),
         {
           ...context,
           userId: entity.userId,
-          integrationId: entity.integrationId,
+          integrationDomain: entity.integrationDomain,
         },
       );
 
@@ -648,12 +644,12 @@ export class UserIntegrationService {
         userIntegrationLogs.readOneComplete.replace({
           id: values.id,
           userId: entity.userId,
-          integrationId: entity.integrationId,
+          integrationDomain: entity.integrationDomain,
         }),
         {
           ...context,
           userId: entity.userId,
-          integrationId: entity.integrationId,
+          integrationDomain: entity.integrationDomain,
         },
       );
 
@@ -787,12 +783,12 @@ export class UserIntegrationService {
         userIntegrationLogs.updateOneComplete.replace({
           id: values.id,
           userId: entity.userId,
-          integrationId: entity.integrationId,
+          integrationDomain: entity.integrationDomain,
         }),
         {
           ...context,
           userId: entity.userId,
-          integrationId: entity.integrationId,
+          integrationDomain: entity.integrationDomain,
         },
       );
 
@@ -1096,7 +1092,6 @@ export class UserIntegrationService {
         // Save integration to database
         const userIntegration = await this.createOne({
           userId: session.oauth.userId,
-          integrationId: manifest.domain,
           integrationDomain: manifest.domain,
           credentials,
           status: UserIntegrationStatus.ACTIVE,

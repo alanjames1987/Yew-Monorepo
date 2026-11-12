@@ -51,7 +51,6 @@ describe('UserIntegrationController (e2e)', () => {
         .set('Cookie', cookie)
         .send({
           userId: user.id,
-          integrationId: mockData.integration.integrationDomain,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -75,7 +74,7 @@ describe('UserIntegrationController (e2e)', () => {
     });
 
     it('(success) should allow multiple integrations of the same domain for one user', async () => {
-      // No uniqueness constraint on (userId, integrationId) - a user can
+      // No uniqueness constraint on (userId, integrationDomain) - a user can
       // have several integrations of the same domain (e.g. multiple
       // crawlers pointed at different sites). See the comment on
       // UserIntegrationEntity's indexes.
@@ -84,7 +83,6 @@ describe('UserIntegrationController (e2e)', () => {
         .set('Cookie', cookie)
         .send({
           userId: user.id,
-          integrationId: mockData.integration.integrationDomain,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -95,7 +93,6 @@ describe('UserIntegrationController (e2e)', () => {
         .set('Cookie', cookie)
         .send({
           userId: user.id,
-          integrationId: mockData.integration.integrationDomain,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -112,7 +109,6 @@ describe('UserIntegrationController (e2e)', () => {
         .post('/v1/user-integration')
         .send({
           userId: user.id,
-          integrationId: mockData.integration.integrationDomain,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })

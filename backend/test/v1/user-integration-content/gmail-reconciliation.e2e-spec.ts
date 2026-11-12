@@ -186,7 +186,6 @@ describe('Gmail update/delete reconciliation (e2e)', () => {
     const integration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId,
-        integrationId: 'gmail',
         integrationDomain: 'gmail',
         credentials: {
           clientId: 'test-client-id',

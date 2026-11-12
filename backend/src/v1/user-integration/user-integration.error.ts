@@ -8,10 +8,10 @@ export class UserIntegrationNotFoundError extends Error {
 export class UserIntegrationAlreadyExistsError extends Error {
   constructor(
     public userId: string,
-    public integrationId: string,
+    public integrationDomain: string,
   ) {
     super(
-      `User integration already exists for user '${userId}' and integration '${integrationId}'`,
+      `User integration already exists for user '${userId}' and integration '${integrationDomain}'`,
     );
     this.name = 'userIntegration.alreadyExists';
   }
@@ -36,10 +36,10 @@ export class UserIntegrationInvalidConfigError extends Error {
 
 export class UserIntegrationConnectionFailedError extends Error {
   constructor(
-    public integrationId: string,
+    public integrationDomain: string,
     public reason: string,
   ) {
-    super(`Failed to connect to integration '${integrationId}': ${reason}`);
+    super(`Failed to connect to integration '${integrationDomain}': ${reason}`);
     this.name = 'userIntegration.connectionFailed';
   }
 }

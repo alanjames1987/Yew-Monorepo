@@ -42,7 +42,6 @@ describe('UserIntegrationController (e2e)', () => {
       await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -68,7 +67,6 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.results[0].updatedAt).toBeDefined();
 
       expect(response.body.results[0].userId).toBe(user.id);
-      expect(response.body.results[0].integrationId).toBe('hello-world');
       expect(response.body.results[0].integrationDomain).toBe('hello-world');
       expect(response.body.results[0].credentials).not.toBeDefined();
       expect(response.body.results[0].config).toBeDefined();
@@ -92,7 +90,6 @@ describe('UserIntegrationController (e2e)', () => {
       await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),

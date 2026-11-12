@@ -552,7 +552,6 @@ export class UserIntegrationCreateCommand extends CommandRunner {
       // Create integration
       const integration = await this.integrationService.createOne({
         userId: user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         credentials: {},
         status: 'ACTIVE',

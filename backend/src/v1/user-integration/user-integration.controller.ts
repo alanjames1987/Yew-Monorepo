@@ -76,7 +76,6 @@ export class UserIntegrationController {
       const result = await this.userIntegrationService.createOne({
         user: req.user,
         userId: req.user.id,
-        integrationId: body.integrationId, // TODO: do we have an integrationId?
         integrationDomain: body.integrationDomain,
         name: body.name,
         credentials: body.credentials,

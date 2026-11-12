@@ -50,7 +50,6 @@ describe('MCP search tool (e2e)', () => {
     const userIntegration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         lastSyncAt: new Date(),
         nextSyncAt: new Date(),
@@ -151,7 +150,6 @@ describe('MCP search tool (e2e)', () => {
     const userIntegration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         lastSyncAt: new Date(),
         nextSyncAt: new Date(),
@@ -209,7 +207,6 @@ describe('MCP search tool (e2e)', () => {
     const userIntegration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         lastSyncAt: new Date(),
         nextSyncAt: new Date(),
@@ -280,7 +277,6 @@ describe('MCP search tool (e2e)', () => {
     const userIntegration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         lastSyncAt: new Date(),
         nextSyncAt: new Date(),

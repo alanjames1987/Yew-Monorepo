@@ -182,7 +182,6 @@ describe('FTP update/delete reconciliation (e2e)', () => {
       .post('/v1/user-integration')
       .set('Cookie', cookie)
       .send({
-        integrationId: 'ftp',
         integrationDomain: 'ftp',
         credentials: {
           host: ftp.host,

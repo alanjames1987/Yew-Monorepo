@@ -136,7 +136,6 @@ Define interfaces for API responses:
 interface UserIntegration {
   id: string;
   userId: string;
-  integrationId: string;
   integrationDomain: string;
   config: Record<string, any>;
   status: 'active' | 'inactive' | 'error';

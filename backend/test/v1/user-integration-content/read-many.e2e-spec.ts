@@ -42,7 +42,6 @@ describe('UserIntegrationContentController (e2e)', () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -91,7 +90,6 @@ describe('UserIntegrationContentController (e2e)', () => {
       const otherIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -134,7 +132,6 @@ describe('UserIntegrationContentController (e2e)', () => {
         const userIntegration = await options.REPOSITORIES.userIntegration.save(
           options.REPOSITORIES.userIntegration.create({
             userId: user.id,
-            integrationId: 'hello-world',
             integrationDomain: 'hello-world',
             lastSyncAt: new Date(),
             nextSyncAt: new Date(),

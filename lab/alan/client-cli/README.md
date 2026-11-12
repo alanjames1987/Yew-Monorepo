@@ -154,14 +154,10 @@ PNG to disk (default `<domain>-icon.png` in the current directory).
 
 ## User integration
 
-### `yew user-integration-create-one --domain=<domain> [--integration-id=<id>] [--poll-interval-minutes=<n>] [--status=<status>] [--url=<baseUrl>]`
+### `yew user-integration-create-one --domain=<domain> [--poll-interval-minutes=<n>] [--status=<status>] [--url=<baseUrl>]`
 
 `POST /v1/user-integration`. Requires a saved session.
 
-- `integrationId` and `integrationDomain` are kept as separate flags
-  (`--integration-id`, `--domain`) since the split is legacy from an earlier
-  backend version. If `--integration-id` is omitted, it defaults to
-  `--domain`.
 - Credentials are gathered interactively: the CLI reads
   `backend/src/integration/<domain>/manifest.json` from this checkout and
   prompts for each field in its `credentials` block, masking anything with
@@ -176,7 +172,7 @@ PNG to disk (default `<domain>-icon.png` in the current directory).
 `GET /v1/user-integration`. Requires a saved session. Lists the logged-in
 user's integrations with their sync status.
 
-The backend also supports filtering this list by `userId`, `integrationId`,
+The backend also supports filtering this list by `userId`, `integrationDomain`,
 and `status` - not wired up as flags here yet, to keep this in line with
 `user-read-many`'s flag set. Say the word if you want those exposed too.
 

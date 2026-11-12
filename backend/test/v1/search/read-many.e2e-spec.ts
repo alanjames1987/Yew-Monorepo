@@ -42,7 +42,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -104,7 +103,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -156,7 +154,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration1 = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world-1',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -166,7 +163,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration2 = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world-2',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -215,7 +211,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration1 = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world-1',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -225,7 +220,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration2 = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world-2',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -274,7 +268,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -322,7 +315,6 @@ describe('SearchController (e2e)', () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'hello-world',
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),

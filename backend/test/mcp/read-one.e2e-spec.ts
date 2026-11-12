@@ -50,7 +50,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
     const userIntegration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         status: 'active',
         lastSyncAt: new Date('2026-08-12T09:00:00.000Z'),
@@ -142,7 +141,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
     const mine = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         status: 'active',
         lastSyncAt: new Date('2026-08-12T09:00:00.000Z'),
@@ -157,7 +155,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
     await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: other.user.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         status: 'active',
         lastSyncAt: new Date(),

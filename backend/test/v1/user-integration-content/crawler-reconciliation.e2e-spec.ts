@@ -185,7 +185,6 @@ describe('Crawler update/delete reconciliation (e2e)', () => {
       .post('/v1/user-integration')
       .set('Cookie', cookie)
       .send({
-        integrationId: 'crawler',
         integrationDomain: 'crawler',
         credentials: {
           seedUrl: SEED_URL,

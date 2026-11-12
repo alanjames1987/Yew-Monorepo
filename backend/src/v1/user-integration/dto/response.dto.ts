@@ -32,14 +32,8 @@ export class UserIntegrationResult {
   @ApiProperty({
     type: String,
     example: 'slack',
-    description: 'Integration identifier',
-  })
-  public integrationId: string;
-
-  @ApiProperty({
-    type: String,
-    example: 'integrations/slack',
-    description: 'Integration domain (file path or registry key)',
+    description:
+      'Integration domain - the registry key used to look up the integration',
   })
   public integrationDomain: string;
 

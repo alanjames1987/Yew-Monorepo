@@ -17,8 +17,7 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 | -------------------------- | --------- | ------- | ---------------------------------------------------------------------- |
 | **id**                     | UUID      | ✅ PK   | Unique record identifier                                               |
 | **user_id**                | UUID      | ✅ FK   | References the user who owns this integration                          |
-| **integration_id**         | varchar   | ✅      | Integration identifier (e.g., `"gmail"`, `"ftp"`, `"slack"`)           |
-| **integration_domain**     | varchar   | ❌      | File path for integration implementation (e.g., `"integrations/gmail"`) |
+| **integration_domain**     | varchar   | ❌      | Registry key used to look up the integration (e.g., `"gmail"`, `"ftp"`, `"slack"`) |
 | **credentials**            | JSONB     | ❌      | Auth details - access tokens, refresh tokens, API keys, passwords      |
 | **config**                 | JSONB     | ❌      | User-provided configuration (URLs, channels, intervals, filters)       |
 | **meta**                   | JSONB     | ❌      | Metadata (token expiry, last sync time, system info)                   |
@@ -40,7 +39,6 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 {
   "id": "ui_123",
   "userId": "user_456",
-  "integrationId": "gmail",
   "integrationDomain": "gmail",
   "credentials": {
     "accessToken": "ya29.a0AfH6SMB...",
@@ -76,7 +74,6 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 {
   "id": "ui_789",
   "userId": "user_456",
-  "integrationId": "ftp",
   "integrationDomain": "ftp",
   "credentials": {
     "username": "ftpuser",
@@ -112,7 +109,6 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 {
   "id": "ui_234",
   "userId": "user_456",
-  "integrationId": "slack",
   "integrationDomain": "slack",
   "credentials": {
     "accessToken": "xoxp-123456789...",
@@ -268,12 +264,10 @@ Credentials should be encrypted before storage (future enhancement):
 - Store encrypted blob in `credentials` field
 - Decrypt only when needed by polling system
 
-### Unique Constraint
+### No Uniqueness Constraint on (userId, integrationDomain)
 
-One user cannot connect the same integration twice:
-```typescript
-@Index(['userId', 'integrationId'], { unique: true })
-```
+A user can have multiple integrations of the same domain (e.g. several
+crawlers pointed at different sites, or multiple Gmail connections).
 
 ## OAuth Flow
 
@@ -301,7 +295,6 @@ Create a new user-integration.
 ```typescript
 {
   userId: string;
-  integrationId: string;
   integrationDomain: string;
   credentials: Record<string, any>;
   config?: Record<string, any>;
@@ -339,7 +332,7 @@ List user-integrations with optional filtering.
 ```typescript
 {
   userId?: string;
-  integrationId?: string;
+  integrationDomain?: string;
   status?: UserIntegrationStatus;
   syncStatus?: UserIntegrationSyncStatus;
   nextSyncAtLte?: Date;  // For polling system
@@ -416,7 +409,7 @@ AND deleted_at IS NULL;
 -- Check if user already has Gmail integration
 SELECT * FROM user_integration
 WHERE user_id = 'user_123'
-AND integration_id = 'gmail'
+AND integration_domain = 'gmail'
 AND deleted_at IS NULL;
 ```
 

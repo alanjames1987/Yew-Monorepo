@@ -91,8 +91,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create user integration (Gmail)
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
-    userIntegration.integrationId = 'gmail';
-    userIntegration.integrationDomain = 'integrations/gmail';
+    userIntegration.integrationDomain = 'gmail';
     userIntegration.credentials = { accessToken: 'test-token' };
     userIntegration.config = {};
     userIntegration.meta = {};
@@ -166,8 +165,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create user integration (Slack)
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
-    userIntegration.integrationId = 'slack';
-    userIntegration.integrationDomain = 'integrations/slack';
+    userIntegration.integrationDomain = 'slack';
     userIntegration.credentials = { accessToken: 'xoxb-test-token' };
     userIntegration.config = { channel: '#engineering' };
     userIntegration.meta = {};
@@ -227,8 +225,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create user integration (FTP)
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
-    userIntegration.integrationId = 'ftp';
-    userIntegration.integrationDomain = 'integrations/ftp';
+    userIntegration.integrationDomain = 'ftp';
     userIntegration.credentials = {
       host: 'ftp.example.com',
       username: 'testuser',
@@ -295,7 +292,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     const userIntegration = await userIntegrationRepo.save(
       userIntegrationRepo.create({
         userId: user1.id,
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         credentials: {},
         config: {},

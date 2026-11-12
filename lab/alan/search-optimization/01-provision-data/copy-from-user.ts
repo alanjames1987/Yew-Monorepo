@@ -70,11 +70,7 @@ async function main() {
 
     // One consolidated test-user integration per domain, reused across
     // runs (shared with generate-synthetic-content.ts).
-    const { rows: sourceIntegration } = await pg.query(
-      `SELECT integration_id FROM user_integration WHERE user_id = $1 AND integration_domain = $2 LIMIT 1`,
-      [sourceUserId, domain],
-    );
-    const testIntegrationId = await getOrCreateTestIntegration(pg, domain, sourceIntegration[0]?.integration_id);
+    const testIntegrationId = await getOrCreateTestIntegration(pg, domain);
     console.log(`Using test-user integration ${testIntegrationId} for ${domain}`);
 
     // Skip external_ids already copied under this test integration - makes

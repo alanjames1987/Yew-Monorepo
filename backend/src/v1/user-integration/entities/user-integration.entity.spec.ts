@@ -59,8 +59,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create user integration
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
-    userIntegration.integrationId = 'slack';
-    userIntegration.integrationDomain = 'integrations/slack';
+    userIntegration.integrationDomain = 'slack';
     userIntegration.credentials = {
       accessToken: 'xoxb-test-token',
       refreshToken: 'refresh-test-token',
@@ -83,8 +82,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     expect(savedUserIntegration).toBeDefined();
     expect(savedUserIntegration.id).toBeDefined();
     expect(savedUserIntegration.userId).toBe(user.id);
-    expect(savedUserIntegration.integrationId).toBe('slack');
-    expect(savedUserIntegration.integrationDomain).toBe('integrations/slack');
+    expect(savedUserIntegration.integrationDomain).toBe('slack');
     expect(savedUserIntegration.credentials).toEqual({
       accessToken: 'xoxb-test-token',
       refreshToken: 'refresh-test-token',
@@ -116,8 +114,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create user integration
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
-    userIntegration.integrationId = 'notion';
-    userIntegration.integrationDomain = 'integrations/notion';
+    userIntegration.integrationDomain = 'notion';
     userIntegration.credentials = {
       apiKey: 'secret-api-key',
     };
@@ -130,7 +127,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     expect(plain).toHaveProperty('id');
     expect(plain).toHaveProperty('userId');
-    expect(plain).toHaveProperty('integrationId');
     expect(plain).toHaveProperty('integrationDomain');
     expect(plain).toHaveProperty('config');
     expect(plain).toHaveProperty('meta');
@@ -144,7 +140,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
   });
 
   it('should allow multiple integrations of the same domain for one user', async () => {
-    // Deliberately no uniqueness constraint on (userId, integrationId) - a
+    // Deliberately no uniqueness constraint on (userId, integrationDomain) - a
     // user can have several integrations of the same domain (e.g. multiple
     // crawlers pointed at different sites). See the comment on this
     // entity's @Index decorators. (userId, id) is a separate unique index
@@ -161,8 +157,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     const userIntegration1 = new UserIntegrationEntity();
     userIntegration1.userId = user.id;
-    userIntegration1.integrationId = 'gmail';
-    userIntegration1.integrationDomain = 'integrations/gmail';
+    userIntegration1.integrationDomain = 'gmail';
     userIntegration1.credentials = { token: 'test1' };
     userIntegration1.config = {};
     userIntegration1.meta = {};
@@ -171,8 +166,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     const userIntegration2 = new UserIntegrationEntity();
     userIntegration2.userId = user.id;
-    userIntegration2.integrationId = 'gmail';
-    userIntegration2.integrationDomain = 'integrations/gmail';
+    userIntegration2.integrationDomain = 'gmail';
     userIntegration2.credentials = { token: 'test2' };
     userIntegration2.config = {};
     userIntegration2.meta = {};

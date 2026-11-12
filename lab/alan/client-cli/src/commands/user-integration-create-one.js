@@ -57,7 +57,7 @@ async function run(argv) {
   if (!args.domain) {
     throw new CliError(
       "Usage: yew user-integration-create-one --domain=<domain> " +
-        "[--integration-id=<id>] [--url=<baseUrl>] " +
+        "[--url=<baseUrl>] " +
         "[--poll-interval-minutes=<n>] [--status=<status>]",
     );
   }
@@ -72,10 +72,6 @@ async function run(argv) {
     path: "/v1/user-integration",
     cookie,
     body: {
-      // integrationId/integrationDomain are legacy-split fields on the
-      // backend; default integrationId to the domain when not given
-      // separately (see plans/cli.md).
-      integrationId: args.integrationId || args.domain,
       integrationDomain: args.domain,
       credentials,
       pollIntervalMinutes: args.pollIntervalMinutes

@@ -186,7 +186,6 @@ describe('Google Calendar update/delete reconciliation (e2e)', () => {
     const integration = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId,
-        integrationId: 'google-calendar',
         integrationDomain: 'google-calendar',
         credentials: {
           clientId: 'test-client-id',

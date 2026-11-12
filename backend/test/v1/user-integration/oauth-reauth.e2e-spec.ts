@@ -43,7 +43,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       const integration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'gmail',
           integrationDomain: 'gmail',
           credentials: {
             accessToken: 'old-access-token',
@@ -128,7 +127,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       const integration2 = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
-          integrationId: 'gmail',
           integrationDomain: 'gmail',
           credentials: { accessToken: 'token' },
           config: {},
@@ -262,7 +260,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'slack',
           integrationDomain: 'slack',
           credentials: { token: 'slack-token' },
           config: {},
@@ -277,7 +274,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
-          integrationId: 'drive',
           integrationDomain: 'drive',
           credentials: { token: 'drive-token' },
           config: {},

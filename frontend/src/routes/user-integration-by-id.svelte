@@ -40,7 +40,6 @@
   interface UserIntegration {
     id: string;
     userId: string;
-    integrationId: string;
     integrationDomain: string;
     name: string | null;
     config: Record<string, any> | null;
@@ -54,7 +53,6 @@
   }
 
   interface IntegrationManifest {
-    integrationId: string;
     integrationDomain: string;
     name: string;
     description: string;
@@ -870,9 +868,9 @@
               <p class="font-medium">{totalItems.toLocaleString()}</p>
             </div>
             <div class="space-y-1">
-              <p class="text-muted-foreground text-sm">Integration ID</p>
+              <p class="text-muted-foreground text-sm">Integration Domain</p>
               <p class="font-mono text-sm font-medium">
-                {userIntegration.integrationId}
+                {userIntegration.integrationDomain}
               </p>
             </div>
             <div class="space-y-1">

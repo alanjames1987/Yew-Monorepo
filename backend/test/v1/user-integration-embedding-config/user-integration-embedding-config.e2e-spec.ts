@@ -111,7 +111,6 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
       .post('/v1/user-integration')
       .set('Cookie', cookie)
       .send({
-        integrationId: 'hello-world',
         integrationDomain: 'hello-world',
         credentials: {},
       })

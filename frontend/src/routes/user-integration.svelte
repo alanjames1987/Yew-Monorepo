@@ -26,7 +26,6 @@
   interface UserIntegration {
     id: string;
     userId: string;
-    integrationId: string;
     integrationDomain: string;
     name: string | null;
     config: Record<string, any>;

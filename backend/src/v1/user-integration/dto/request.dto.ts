@@ -30,12 +30,12 @@ export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   public userId?: string;
 
   @ApiPropertyOptional({
-    description: 'Filter by integration ID',
+    description: 'Filter by integration domain',
     example: 'slack',
   })
   @IsOptional()
   @IsString()
-  public integrationId?: string;
+  public integrationDomain?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by status',
@@ -92,16 +92,9 @@ export class UserIntegrationCreateOneBodyDTO {
 
   @ApiProperty({
     type: String,
-    description: 'Integration identifier (e.g., slack, notion)',
+    description:
+      'Integration domain - the registry key used to look up the integration (e.g., slack, notion)',
     example: 'slack',
-  })
-  @IsString()
-  public integrationId: string;
-
-  @ApiProperty({
-    type: String,
-    description: 'Integration domain (file path or registry key)',
-    example: 'integrations/slack',
   })
   @IsString()
   public integrationDomain: string;
