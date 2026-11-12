@@ -7,10 +7,14 @@
     RefreshCw,
     Link2,
     ExternalLink,
+    Pencil,
+    Check,
+    X,
   } from 'lucide-svelte';
 
   import { Card } from '$lib/components/ui/card';
   import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Separator } from '$lib/components/ui/separator';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -38,6 +42,7 @@
     userId: string;
     integrationId: string;
     integrationDomain: string;
+    name: string | null;
     config: Record<string, any> | null;
     status: string;
     syncStatus: 'active' | 'paused' | 'error' | 'REAUTH_REQUIRED';
@@ -137,6 +142,11 @@
   // Polling interval state
   let pollIntervalMinutes = $state<number>(15);
   let isSavingPollInterval = $state(false);
+
+  // Rename state
+  let isEditingName = $state(false);
+  let editingName = $state('');
+  let isSavingRename = $state(false);
 
   interface AttachedEmbeddingConfig {
     attachment: UserIntegrationEmbeddingConfigResult;
@@ -268,7 +278,7 @@
         'No content available'
       ).substring(0, 200),
       icon: integration.icon,
-      source: integration.name,
+      source: userIntegration?.name || manifest?.name || integration.name,
       timestamp: formatTimestamp(item.externalTimestamp || item.createdAt),
     };
   }
@@ -404,6 +414,57 @@
     }
   }
 
+  function startRename() {
+    if (!userIntegration) return;
+    editingName = userIntegration.name || '';
+    isEditingName = true;
+  }
+
+  function cancelRename() {
+    isEditingName = false;
+    editingName = '';
+  }
+
+  async function saveRename() {
+    if (!userIntegration) return;
+
+    isSavingRename = true;
+    try {
+      const trimmed = editingName.trim();
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/${userIntegration.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: trimmed === '' ? null : trimmed }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to rename integration');
+      }
+
+      const data = await response.json();
+      userIntegration = data.result;
+      isEditingName = false;
+      editingName = '';
+    } catch (err) {
+      toast.error('Failed to save the new name', {
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    } finally {
+      isSavingRename = false;
+    }
+  }
+
+  function handleRenameKeydown(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      saveRename();
+    } else if (event.key === 'Escape') {
+      cancelRename();
+    }
+  }
+
   // Embedding config attachment functions
 
   async function fetchAttachedConfig() {
@@ -414,10 +475,7 @@
       const url = new URL(
         `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
       );
-      url.searchParams.set(
-        'inUserIntegrationIds[]',
-        userIntegration.id,
-      );
+      url.searchParams.set('inUserIntegrationIds[]', userIntegration.id);
       const response = await authenticatedFetch(url.toString(), {});
 
       if (!response.ok) {
@@ -615,15 +673,6 @@
     await fetchAttachedConfig();
   });
 
-  // Computed values
-  $effect(() => {
-    if (userIntegration && manifest) {
-      const info =
-        INTEGRATION_INFO[userIntegration.integrationDomain] ||
-        INTEGRATION_INFO['hello-world'];
-    }
-  });
-
   // Initialize poll interval from user integration
   $effect(() => {
     if (userIntegration) {
@@ -672,18 +721,66 @@
 
         <div class="mb-6">
           <div class="mb-2 flex items-center justify-between">
-            <h1 class="flex items-center gap-3 text-3xl font-bold">
-              <img
-                src={getIntegrationIconUrl(userIntegration.integrationDomain)}
-                alt={`${manifest?.name || info.name} icon`}
-                onerror={(e) => {
-                  (e.currentTarget as HTMLImageElement).src =
-                    '/images/icon.png';
-                }}
-                class="h-12 w-12 rounded"
-              />
-              {manifest?.name || info.name}
-            </h1>
+            {#if isEditingName}
+              <div class="flex flex-1 items-center gap-3">
+                <img
+                  src={getIntegrationIconUrl(userIntegration.integrationDomain)}
+                  alt={`${manifest?.name || info.name} icon`}
+                  onerror={(e) => {
+                    (e.currentTarget as HTMLImageElement).src =
+                      '/images/icon.png';
+                  }}
+                  class="h-12 w-12 rounded"
+                />
+                <Input
+                  bind:value={editingName}
+                  placeholder={manifest?.name || info.name}
+                  class="h-10 max-w-sm text-lg"
+                  onkeydown={handleRenameKeydown}
+                  autofocus
+                />
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  disabled={isSavingRename}
+                  onclick={saveRename}
+                  aria-label="Save name"
+                >
+                  <Check class="h-4 w-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  disabled={isSavingRename}
+                  onclick={cancelRename}
+                  aria-label="Cancel"
+                >
+                  <X class="h-4 w-4" />
+                </Button>
+              </div>
+            {:else}
+              <h1 class="flex items-center gap-3 text-3xl font-bold">
+                <img
+                  src={getIntegrationIconUrl(userIntegration.integrationDomain)}
+                  alt={`${manifest?.name || info.name} icon`}
+                  onerror={(e) => {
+                    (e.currentTarget as HTMLImageElement).src =
+                      '/images/icon.png';
+                  }}
+                  class="h-12 w-12 rounded"
+                />
+                {userIntegration.name || manifest?.name || info.name}
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  class="h-7 w-7"
+                  onclick={startRename}
+                  aria-label="Rename"
+                >
+                  <Pencil class="h-4 w-4" />
+                </Button>
+              </h1>
+            {/if}
             <span
               class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium {statusBadge.classes}"
             >
@@ -933,8 +1030,8 @@
           {:else}
             <div class="flex flex-wrap items-center justify-between gap-3">
               <p class="text-muted-foreground text-sm">
-                No embedding config attached - this integration's content
-                won't show up in semantic/vector search until one is.
+                No embedding config attached - this integration's content won't
+                show up in semantic/vector search until one is.
               </p>
               <Button onclick={handleOpenAttachDialog} class="gap-2">
                 <Link2 class="h-4 w-4" />
@@ -1011,7 +1108,9 @@
                       class="text-muted-foreground mb-2 flex items-center gap-1 text-sm hover:underline"
                     >
                       <ExternalLink class="h-3 w-3 flex-shrink-0" />
-                      <span class="min-w-0 break-words">{displayItem.subtitle}</span>
+                      <span class="min-w-0 break-words"
+                        >{displayItem.subtitle}</span
+                      >
                     </a>
                   {/if}
                   <p class="mb-3 text-sm leading-relaxed break-words">
@@ -1100,8 +1199,8 @@
       </div>
     {:else if availableConfigs.length === 0}
       <p class="text-muted-foreground py-6 text-center text-sm">
-        No embedding configs exist yet. Create one on the Embedding Configs
-        page first.
+        No embedding configs exist yet. Create one on the Embedding Configs page
+        first.
       </p>
     {:else}
       <div class="max-h-80 space-y-2 overflow-y-auto">

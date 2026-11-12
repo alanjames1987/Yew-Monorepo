@@ -41,8 +41,9 @@
   const sidebar = useSidebar();
 
   // Navigation links grouped by category
-  const searchLinks = [
-    { href: '/#/search', label: 'Search', icon: Search },
+  const searchLinks = [{ href: '/#/search', label: 'Search', icon: Search }];
+
+  const configLinks = [
     {
       href: '/#/embedding-config',
       label: 'Embedding Configs',
@@ -147,6 +148,28 @@
       <SidebarGroupLabel>Search</SidebarGroupLabel>
       <SidebarMenu>
         {#each searchLinks as link}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              isActive={isActive(link.href)}
+              tooltipContent={link.label}
+            >
+              {#snippet child({ props })}
+                <a href={link.href} on:click={handleNavClick} {...props}>
+                  <link.icon class="h-5 w-5" />
+                  <span>{link.label}</span>
+                </a>
+              {/snippet}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        {/each}
+      </SidebarMenu>
+    </SidebarGroup>
+
+    <!-- Configs Section -->
+    <SidebarGroup>
+      <SidebarGroupLabel>Configs</SidebarGroupLabel>
+      <SidebarMenu>
+        {#each configLinks as link}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={isActive(link.href)}

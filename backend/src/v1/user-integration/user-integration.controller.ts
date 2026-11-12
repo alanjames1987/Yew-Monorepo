@@ -78,6 +78,7 @@ export class UserIntegrationController {
         userId: req.user.id,
         integrationId: body.integrationId, // TODO: do we have an integrationId?
         integrationDomain: body.integrationDomain,
+        name: body.name,
         credentials: body.credentials,
         config: body.config,
         meta: body.meta,
@@ -211,6 +212,7 @@ export class UserIntegrationController {
       const result = await this.userIntegrationService.updateOne({
         user: req.user,
         id,
+        name: body.name,
         credentials: body.credentials,
         config: body.config,
         meta: body.meta,

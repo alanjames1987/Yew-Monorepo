@@ -44,6 +44,15 @@ export class UserIntegrationResult {
   public integrationDomain: string;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Support Inbox',
+    description:
+      'User-supplied display label. Falls back to the integration catalog name when unset.',
+  })
+  public name: string | null;
+
+  @ApiProperty({
     type: Object,
     example: { channel: '#engineering', pollInterval: 300 },
     description: 'User-provided configuration options',

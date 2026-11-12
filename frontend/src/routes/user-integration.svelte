@@ -1,9 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Eye, AlertTriangle, RefreshCw } from 'lucide-svelte';
+  import {
+    Eye,
+    AlertTriangle,
+    RefreshCw,
+    Pencil,
+    Check,
+    X,
+  } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -20,6 +28,7 @@
     userId: string;
     integrationId: string;
     integrationDomain: string;
+    name: string | null;
     config: Record<string, any>;
     meta: Record<string, any>;
     status: 'active' | 'inactive' | 'error';
@@ -54,6 +63,9 @@
     createdAt: string;
     updatedAt: string;
 
+    // User-supplied label, raw (nullable) - seeds the rename input.
+    customName: string | null;
+
     // From integration manifest
     name: string;
     description: string;
@@ -74,6 +86,15 @@
   let totalPages = $state(1);
   let totalItems = $state(0);
   let itemsPerPage = $state(10);
+
+  // domain -> catalog name, kept around so a rename's fallback label can be
+  // recomputed without refetching the integration manifests.
+  let manifestNameByDomain = $state<Record<string, string>>({});
+
+  // Rename state - one integration editable at a time
+  let editingId = $state<string | null>(null);
+  let editingName = $state('');
+  let isSavingRename = $state(false);
 
   // handlers
 
@@ -186,6 +207,77 @@
   }
 
   /**
+   * startRename / cancelRename / saveRename - Inline rename of an
+   * integration's user-supplied label.
+   */
+  function startRename(integration: UserIntegrationDisplay) {
+    editingId = integration.id;
+    editingName = integration.customName || '';
+  }
+
+  function cancelRename() {
+    editingId = null;
+    editingName = '';
+  }
+
+  async function saveRename(integration: UserIntegrationDisplay) {
+    isSavingRename = true;
+
+    try {
+      const trimmed = editingName.trim();
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/${integration.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: trimmed === '' ? null : trimmed }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to rename integration');
+      }
+
+      const data = await response.json();
+      const newCustomName: string | null = data.result.name;
+
+      integrations = integrations.map((i) =>
+        i.id === integration.id
+          ? {
+              ...i,
+              customName: newCustomName,
+              name:
+                newCustomName ||
+                manifestNameByDomain[i.integrationDomain] ||
+                i.integrationDomain,
+            }
+          : i,
+      );
+
+      editingId = null;
+      editingName = '';
+    } catch (error) {
+      console.error('Failed to rename integration:', error);
+      toast.error('Error', {
+        description: 'Failed to save the new name. Please try again.',
+      });
+    } finally {
+      isSavingRename = false;
+    }
+  }
+
+  function handleRenameKeydown(
+    event: KeyboardEvent,
+    integration: UserIntegrationDisplay,
+  ) {
+    if (event.key === 'Enter') {
+      saveRename(integration);
+    } else if (event.key === 'Escape') {
+      cancelRename();
+    }
+  }
+
+  /**
    * handlePageChange - Updates URL and fetches new page
    */
   function handlePageChange(newPage: number) {
@@ -266,6 +358,12 @@
       integrationManifests.forEach((manifest) => {
         manifestMap.set(manifest.domain, manifest);
       });
+      manifestNameByDomain = {
+        ...manifestNameByDomain,
+        ...Object.fromEntries(
+          integrationManifests.map((m) => [m.domain, m.name]),
+        ),
+      };
 
       // Step 5: Combine data
       integrations = userIntegrations.map((ui) => {
@@ -280,9 +378,10 @@
           syncStatus: ui.syncStatus,
           createdAt: ui.createdAt,
           updatedAt: ui.updatedAt,
+          customName: ui.name,
 
           // From integration manifest (with fallbacks)
-          name: manifest?.name || ui.integrationDomain,
+          name: ui.name || manifest?.name || ui.integrationDomain,
           description: manifest?.description || 'No description available',
           version: manifest?.version || 'Unknown',
           icon: `${config.BACKEND_URL}/v1/integration/${ui.integrationDomain}/icon.png`,
@@ -427,9 +526,50 @@
                 <!-- Details -->
                 <div class="flex flex-col gap-1">
                   <div class="flex items-center gap-2">
-                    <h2 class="text-foreground text-lg font-semibold">
-                      {integration.name}
-                    </h2>
+                    {#if editingId === integration.id}
+                      <Input
+                        bind:value={editingName}
+                        placeholder={manifestNameByDomain[
+                          integration.integrationDomain
+                        ] || integration.integrationDomain}
+                        class="h-8 max-w-xs"
+                        onkeydown={(e) => handleRenameKeydown(e, integration)}
+                        autofocus
+                      />
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        class="h-8 w-8"
+                        disabled={isSavingRename}
+                        onclick={() => saveRename(integration)}
+                        aria-label="Save name"
+                      >
+                        <Check class="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        class="h-8 w-8"
+                        disabled={isSavingRename}
+                        onclick={cancelRename}
+                        aria-label="Cancel"
+                      >
+                        <X class="h-4 w-4" />
+                      </Button>
+                    {:else}
+                      <h2 class="text-foreground text-lg font-semibold">
+                        {integration.name}
+                      </h2>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        class="h-6 w-6"
+                        onclick={() => startRename(integration)}
+                        aria-label="Rename"
+                      >
+                        <Pencil class="h-3.5 w-3.5" />
+                      </Button>
+                    {/if}
                     {#if integration.syncStatus === 'REAUTH_REQUIRED'}
                       <span
                         class="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200"

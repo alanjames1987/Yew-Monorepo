@@ -39,6 +39,7 @@
   interface UserIntegrationResult {
     id: string;
     integrationDomain: string;
+    name: string | null;
   }
 
   interface IntegrationManifest {
@@ -107,12 +108,11 @@
   }
 
   function integrationInfo(i: UserIntegrationResult) {
-    return (
-      integrationCatalog[i.integrationDomain] || {
-        name: i.integrationDomain,
-        icon: `${config.BACKEND_URL}/v1/integration/${i.integrationDomain}/icon.png`,
-      }
-    );
+    const catalogInfo = integrationCatalog[i.integrationDomain] || {
+      name: i.integrationDomain,
+      icon: `${config.BACKEND_URL}/v1/integration/${i.integrationDomain}/icon.png`,
+    };
+    return { ...catalogInfo, name: i.name || catalogInfo.name };
   }
 
   function isIntegrationSelected(id: string): boolean {

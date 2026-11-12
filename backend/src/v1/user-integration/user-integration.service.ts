@@ -36,6 +36,7 @@ export interface UserIntegration {
   userId: string;
   integrationId: string;
   integrationDomain: string;
+  name: string | null;
   credentials?: Record<string, any>; // Optional, only included when needed by polling system
   config: Record<string, any>;
   meta: Record<string, any>;
@@ -56,6 +57,7 @@ export interface UserIntegrationCreateOneInput {
   userId: string;
   integrationId: string;
   integrationDomain: string;
+  name?: string;
   credentials: Record<string, any>;
   config?: Record<string, any>;
   meta?: Record<string, any>;
@@ -81,6 +83,7 @@ export interface UserIntegrationUpdateOneInput {
   user?: any;
   id: string;
   integrationDomain?: string;
+  name?: string | null;
   credentials?: Record<string, any>;
   config?: Record<string, any>;
   meta?: Record<string, any>;
@@ -133,6 +136,7 @@ export class UserIntegrationService {
       userId: entity.userId,
       integrationId: entity.integrationId,
       integrationDomain: entity.integrationDomain,
+      name: entity.name,
       config: entity.config,
       meta: entity.meta,
       status: entity.status,
@@ -206,6 +210,7 @@ export class UserIntegrationService {
         userId: values.userId,
         integrationId: values.integrationId, // TODO: do we have an integrationId?
         integrationDomain: values.integrationDomain,
+        name: values.name || null,
         credentials: extracted.credentials,
         config: values.config || {},
         meta: values.meta || {},
@@ -715,6 +720,10 @@ export class UserIntegrationService {
 
       if (values.integrationDomain !== undefined) {
         entity.integrationDomain = values.integrationDomain;
+      }
+
+      if (values.name !== undefined) {
+        entity.name = values.name;
       }
 
       let effectivePollInterval = values.pollIntervalMinutes;

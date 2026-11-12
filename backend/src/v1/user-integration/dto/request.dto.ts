@@ -106,6 +106,16 @@ export class UserIntegrationCreateOneBodyDTO {
   @IsString()
   public integrationDomain: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'User-supplied display label, so multiple connections of the same integration are distinguishable (e.g. several Gmail connections). Falls back to the integration catalog name if unset.',
+    example: 'Support Inbox',
+  })
+  @IsOptional()
+  @IsString()
+  public name?: string;
+
   @ApiProperty({
     type: Object,
     description: 'Authentication credentials (access tokens, API keys, etc.)',
@@ -167,6 +177,17 @@ export class UserIntegrationUpdateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
   }
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'User-supplied display label. Pass null to clear it and revert to the integration catalog name.',
+    example: 'Support Inbox',
+  })
+  @IsOptional()
+  @IsString()
+  public name?: string | null;
 
   @ApiPropertyOptional({
     type: Object,

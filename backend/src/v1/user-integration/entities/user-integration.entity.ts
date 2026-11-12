@@ -58,6 +58,14 @@ export class UserIntegrationEntity {
   @Column({ type: 'varchar', length: 255 })
   public integrationDomain: string;
 
+  // User-supplied label so multiple connections of the same integration
+  // domain are distinguishable (e.g. two separate Gmail connections, or
+  // several crawlers pointed at different sites). Nullable - existing
+  // rows predate this field; callers fall back to the integration
+  // catalog's own name (e.g. "Gmail") for display when unset.
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  public name: string | null;
+
   // Authentication details like access tokens, refresh tokens, API keys, passwords (encrypted at rest)
   // Structure varies per integration type - sFTP uses username/password, OAuth uses tokens
   @Column({ type: 'jsonb', default: {} })

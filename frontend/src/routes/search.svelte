@@ -149,6 +149,7 @@
   interface UserIntegrationOption {
     id: string;
     integrationDomain: string;
+    name: string | null;
   }
 
   interface IntegrationManifest {
@@ -244,7 +245,9 @@
 
   function integrationLabel(ui: UserIntegrationOption): string {
     return (
-      integrationCatalog[ui.integrationDomain]?.name || ui.integrationDomain
+      ui.name ||
+      integrationCatalog[ui.integrationDomain]?.name ||
+      ui.integrationDomain
     );
   }
 
@@ -272,13 +275,17 @@
       'No content available';
     const url = content.source || '#';
 
+    const userIntegration = userIntegrations.find(
+      (ui) => ui.id === apiResult.userIntegrationId,
+    );
+
     return {
       id: apiResult.id,
       title: title.substring(0, 200), // Limit title length
       body: body.substring(0, 300), // Limit body length
       url,
       icon: integration.icon,
-      source: integration.name,
+      source: userIntegration?.name || integration.name,
       display: integration.display,
     };
   }
