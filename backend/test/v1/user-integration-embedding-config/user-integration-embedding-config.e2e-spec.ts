@@ -100,8 +100,9 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
       .set('Cookie', cookie)
       .send({
         provider: 'openai',
-        credentials: { apiKey: FAKE_LLM_API_KEY },
-        config: { model: 'fake-embedding', baseUrl: `${llm.url}/v1` },
+        apiKey: FAKE_LLM_API_KEY,
+        model: 'fake-embedding',
+        baseUrl: `${llm.url}/v1`,
         name: 'Fake embeddings',
       })
       .expect(201);
