@@ -10,6 +10,7 @@
     User,
     Users,
     KeyRound,
+    ShieldCheck,
     LogOut,
     Sun,
     Moon,
@@ -69,6 +70,7 @@
   const accountLinks = [
     { href: '/#/user', label: 'Profile', icon: User },
     { href: '/#/user-session', label: 'Sessions', icon: KeyRound },
+    { href: '/#/oauth-consent', label: 'OAuth Tokens', icon: ShieldCheck },
   ];
 
   // No roles/admin concept yet (see docs/docs/backend/permissions.md) -
