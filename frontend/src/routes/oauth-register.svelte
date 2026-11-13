@@ -1,7 +1,7 @@
 <script lang="ts">
   import { push } from 'svelte-spa-router';
   import { toast } from 'svelte-sonner';
-  import { Copy } from 'lucide-svelte';
+  import { Copy, Check } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
@@ -18,14 +18,21 @@
   // readable - the exact bug this page exists to fix.
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');
-  const state = params.get('state');
+  const oauthState = params.get('state');
   const error = params.get('error');
+
+  const COPIED_RESET_MS = 10000;
+  let justCopied = $state(false);
 
   async function handleCopy() {
     if (!code) return;
     try {
       await navigator.clipboard.writeText(code);
       toast.success('Copied', { description: 'Authorization code copied to clipboard' });
+      justCopied = true;
+      setTimeout(() => {
+        justCopied = false;
+      }, COPIED_RESET_MS);
     } catch (err) {
       console.error('Failed to copy code:', err);
       toast.error('Error', { description: 'Failed to copy to clipboard' });
@@ -60,8 +67,8 @@
           Authorization Code
         </label>
         <Input id="oauth-code" value={code} readonly class="font-mono text-sm" />
-        {#if state}
-          <p class="text-muted-foreground truncate text-xs">State: {state}</p>
+        {#if oauthState}
+          <p class="text-muted-foreground truncate text-xs">State: {oauthState}</p>
         {/if}
       </div>
     {:else if error}
@@ -70,9 +77,14 @@
 
     <div class="flex justify-center gap-2">
       {#if code}
-        <Button onclick={handleCopy} class="gap-2">
-          <Copy class="h-4 w-4" />
-          Copy
+        <Button onclick={handleCopy} disabled={justCopied} class="gap-2">
+          {#if justCopied}
+            <Check class="h-4 w-4" />
+            Copied
+          {:else}
+            <Copy class="h-4 w-4" />
+            Copy
+          {/if}
         </Button>
       {/if}
       <Button variant="outline" onclick={handleReturnToSearch}>
