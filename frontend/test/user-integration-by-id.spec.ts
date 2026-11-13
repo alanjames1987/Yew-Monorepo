@@ -3,7 +3,11 @@ import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
-import { seedUserIntegration } from './util/seed';
+import {
+  seedUserIntegration,
+  seedContent,
+  createConfigViaApi,
+} from './util/seed';
 
 // The dynamic /user-integration/:id route. With no matching integration it
 // renders its "Integration Not Found" state - which is enough to prove the
@@ -55,4 +59,53 @@ test('user-integration detail renders with data', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Integration Not Found' }),
   ).toHaveCount(0);
+});
+
+test('detail page lists seeded content', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const id = await seedUserIntegration(db, userId, { name: 'Content Host' });
+  await seedContent(db, userId, id, { title: 'Seeded Content Item' });
+
+  await page.goto(`/#/user-integration/${id}`);
+
+  // The content list renders each item's title as an <h3> heading.
+  await expect(
+    page.getByRole('heading', { name: 'Seeded Content Item' }),
+  ).toBeVisible();
+});
+
+test('attaches an embedding config through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const id = await seedUserIntegration(db, userId, { name: 'Attach Host' });
+  // Setup only: a config that will be selectable in the attach picker.
+  // Created via the API so the backend's on-create validation (against the
+  // fake LLM server) passes.
+  await createConfigViaApi(page, 'embedding-config', { name: 'Attachable EC' });
+
+  await page.goto(`/#/user-integration/${id}`);
+
+  // With nothing attached yet the open button carries this label.
+  await page.getByRole('button', { name: 'Attach Embedding Config' }).click();
+
+  // Pick the config in the picker, then continue to the reindex warning.
+  const picker = page.getByRole('dialog');
+  await picker
+    .getByRole('checkbox', { name: 'Select Attachable EC' })
+    .click();
+  await picker.getByRole('button', { name: /^Continue/ }).click();
+
+  // Confirm past the reindex-warning AlertDialog.
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Attach' })
+    .click();
+
+  // Success: the attached-config branch now renders, which both exposes the
+  // "Attach Another" button and lists the config by name.
+  await expect(
+    page.getByRole('button', { name: 'Attach Another' }),
+  ).toBeVisible();
+  await expect(page.getByText('Attachable EC')).toBeVisible();
 });
