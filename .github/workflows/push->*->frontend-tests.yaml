@@ -165,3 +165,10 @@ jobs:
       - name: Run frontend tests
         working-directory: ./frontend
         run: pnpm run test
+
+      # Surface the API's own logs if the tests failed (e.g. a 500 from a
+      # config create's provider/OpenSearch validation).
+      - name: Backend log on failure
+        if: failure()
+        working-directory: ./backend
+        run: tail -n 200 backend.log || true

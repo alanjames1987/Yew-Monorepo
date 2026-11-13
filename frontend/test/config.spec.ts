@@ -62,24 +62,33 @@ async function seedUserAndLogin(request: APIRequestContext): Promise<void> {
   expect(res.ok()).toBeTruthy();
 }
 
+// POST a create and return its `result`, surfacing the backend's response
+// body in the error message if it isn't a 201.
+async function createConfig(
+  request: APIRequestContext,
+  path: string,
+  data: Record<string, unknown>,
+): Promise<any> {
+  const res = await request.post(`${BACKEND_URL}${path}`, { data });
+  if (res.status() !== 201) {
+    throw new Error(`POST ${path} -> ${res.status()}: ${await res.text()}`);
+  }
+  return (await res.json()).result;
+}
+
 test('creates an agent config and returns the flat object (no apiKey)', async ({
   request,
 }) => {
   await seedUserAndLogin(request);
 
-  const res = await request.post(`${BACKEND_URL}/v1/agent-config`, {
-    data: {
-      provider: 'openai',
-      model: FAKE_LLM_MODEL,
-      baseUrl: FAKE_LLM_BASE_URL,
-      apiKey: FAKE_LLM_API_KEY,
-      maxSteps: 5,
-      name: 'E2E agent',
-    },
+  const result = await createConfig(request, '/v1/agent-config', {
+    provider: 'openai',
+    model: FAKE_LLM_MODEL,
+    baseUrl: FAKE_LLM_BASE_URL,
+    apiKey: FAKE_LLM_API_KEY,
+    maxSteps: 5,
+    name: 'E2E agent',
   });
-  expect(res.status()).toBe(201);
-
-  const { result } = await res.json();
   expect(result.provider).toBe('openai');
   expect(result.model).toBe(FAKE_LLM_MODEL);
   expect(result.baseUrl).toBe(FAKE_LLM_BASE_URL);
@@ -96,18 +105,13 @@ test('creates a rag config and returns the flat object (no apiKey)', async ({
 }) => {
   await seedUserAndLogin(request);
 
-  const res = await request.post(`${BACKEND_URL}/v1/rag-config`, {
-    data: {
-      provider: 'openai',
-      model: FAKE_LLM_MODEL,
-      baseUrl: FAKE_LLM_BASE_URL,
-      apiKey: FAKE_LLM_API_KEY,
-      name: 'E2E rag',
-    },
+  const result = await createConfig(request, '/v1/rag-config', {
+    provider: 'openai',
+    model: FAKE_LLM_MODEL,
+    baseUrl: FAKE_LLM_BASE_URL,
+    apiKey: FAKE_LLM_API_KEY,
+    name: 'E2E rag',
   });
-  expect(res.status()).toBe(201);
-
-  const { result } = await res.json();
   expect(result.provider).toBe('openai');
   expect(result.model).toBe(FAKE_LLM_MODEL);
   expect(result.baseUrl).toBe(FAKE_LLM_BASE_URL);
@@ -122,20 +126,15 @@ test('creates an embedding config and returns the flat object (no apiKey)', asyn
 }) => {
   await seedUserAndLogin(request);
 
-  const res = await request.post(`${BACKEND_URL}/v1/embedding-config`, {
-    data: {
-      provider: 'openai',
-      model: FAKE_LLM_MODEL,
-      baseUrl: FAKE_LLM_BASE_URL,
-      apiKey: FAKE_LLM_API_KEY,
-      chunkSize: 1000,
-      chunkOverlap: 150,
-      name: 'E2E embedding',
-    },
+  const result = await createConfig(request, '/v1/embedding-config', {
+    provider: 'openai',
+    model: FAKE_LLM_MODEL,
+    baseUrl: FAKE_LLM_BASE_URL,
+    apiKey: FAKE_LLM_API_KEY,
+    chunkSize: 1000,
+    chunkOverlap: 150,
+    name: 'E2E embedding',
   });
-  expect(res.status()).toBe(201);
-
-  const { result } = await res.json();
   expect(result.provider).toBe('openai');
   expect(result.model).toBe(FAKE_LLM_MODEL);
   expect(result.baseUrl).toBe(FAKE_LLM_BASE_URL);
