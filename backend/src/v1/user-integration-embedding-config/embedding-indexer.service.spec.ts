@@ -52,8 +52,11 @@ describe('EmbeddingIndexerService', () => {
     embeddingConfig: {
       id: 'ec-1',
       provider: 'openai',
-      credentials: {},
-      config: {},
+      model: 'fake-embedding',
+      baseUrl: null,
+      chunkSize: null,
+      chunkOverlap: null,
+      apiKey: null,
     },
   };
 

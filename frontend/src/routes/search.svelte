@@ -86,19 +86,19 @@
   interface EmbeddingConfigOption {
     id: string;
     name: string | null;
-    config: Record<string, any>;
+    model: string | null;
   }
 
   interface RagConfigOption {
     id: string;
     name: string | null;
-    config: Record<string, any>;
+    model: string | null;
   }
 
   interface AgentConfigOption {
     id: string;
     name: string | null;
-    config: Record<string, any>;
+    model: string | null;
   }
 
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
@@ -232,11 +232,11 @@
   // Helper functions
 
   function embeddingConfigLabel(c: EmbeddingConfigOption): string {
-    return c.name || c.config?.model || 'Unnamed config';
+    return c.name || c.model || 'Unnamed config';
   }
 
   function ragConfigLabel(c: RagConfigOption): string {
-    return c.name || c.config?.model || 'Unnamed config';
+    return c.name || c.model || 'Unnamed config';
   }
 
   // selectedEmbeddingConfigId/selectedRagConfigId of '' means "none" - the
@@ -258,7 +258,7 @@
   }
 
   function agentConfigLabel(c: AgentConfigOption): string {
-    return c.name || c.config?.model || 'Unnamed config';
+    return c.name || c.model || 'Unnamed config';
   }
 
   function integrationLabel(ui: UserIntegrationOption): string {

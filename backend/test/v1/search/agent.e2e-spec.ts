@@ -70,8 +70,9 @@ describe('SearchController agent (e2e)', () => {
       .set('Cookie', cookie)
       .send({
         provider: 'anthropic',
-        credentials: { apiKey: FAKE_LLM_API_KEY },
-        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+        apiKey: FAKE_LLM_API_KEY,
+        model: FAKE_LLM_MODEL,
+        baseUrl: llm.url,
         maxSteps: 4,
       })
       .expect(201);

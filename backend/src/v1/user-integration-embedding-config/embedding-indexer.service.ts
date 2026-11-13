@@ -228,12 +228,10 @@ export class EmbeddingIndexerService {
     // chunking needs without duplicating credentials just to vary chunk
     // size - see plans/advanced-search-vector-embeddings.md.
     const chunkSize =
-      attachment.chunkSize ??
-      embeddingConfig.config?.chunkSize ??
-      DEFAULT_CHUNK_SIZE;
+      attachment.chunkSize ?? embeddingConfig.chunkSize ?? DEFAULT_CHUNK_SIZE;
     const chunkOverlap =
       attachment.chunkOverlap ??
-      embeddingConfig.config?.chunkOverlap ??
+      embeddingConfig.chunkOverlap ??
       DEFAULT_CHUNK_OVERLAP;
 
     const chunks = chunkText(body, chunkSize, chunkOverlap);
@@ -244,8 +242,8 @@ export class EmbeddingIndexerService {
 
     const embeddings = await buildEmbeddings(
       embeddingConfig.provider,
-      embeddingConfig.credentials || {},
-      embeddingConfig.config || {},
+      { apiKey: embeddingConfig.apiKey },
+      { model: embeddingConfig.model, baseUrl: embeddingConfig.baseUrl },
     );
 
     const vectors = await embeddings.embedDocuments(

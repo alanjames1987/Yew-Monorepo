@@ -31,8 +31,10 @@ export interface RagConfig {
   userId: string;
   provider: string;
   name: string | null;
-  credentials?: Record<string, any>;
-  config: Record<string, any>;
+  model: string;
+  baseUrl: string | null;
+  // Write-only secret, only populated when includeCredentials is requested
+  apiKey?: string | null;
   prompt: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -41,8 +43,9 @@ export interface RagConfig {
 export interface RagConfigCreateOneInput {
   userId: string;
   provider: string;
-  credentials?: Record<string, any>;
-  config: Record<string, any>;
+  apiKey?: string;
+  model: string;
+  baseUrl?: string;
   name?: string;
   prompt?: string;
 }
@@ -51,8 +54,9 @@ export interface RagConfigUpdateOneInput {
   userId: string;
   id: string;
   provider?: string;
-  credentials?: Record<string, any>;
-  config?: Record<string, any>;
+  apiKey?: string;
+  model?: string;
+  baseUrl?: string;
   name?: string | null;
   prompt?: string | null;
 }
@@ -85,14 +89,15 @@ export class RagConfigService {
       userId: entity.userId,
       provider: entity.provider,
       name: entity.name,
-      config: entity.config,
+      model: entity.model,
+      baseUrl: entity.baseUrl,
       prompt: entity.prompt,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
 
     if (options?.includeCredentials) {
-      domainObject.credentials = entity.credentials;
+      domainObject.apiKey = entity.apiKey;
     }
 
     return domainObject;
@@ -138,17 +143,22 @@ export class RagConfigService {
       context,
     );
 
-    const credentials = values.credentials || {};
-    const config = values.config || {};
-
-    await this.validate(values.provider, credentials, config, context);
+    // Reconstruct the credentials/config objects buildChatModel() expects
+    // from the flat columns (Option A - build-chat-model.ts is unchanged).
+    await this.validate(
+      values.provider,
+      { apiKey: values.apiKey },
+      { model: values.model, baseUrl: values.baseUrl },
+      context,
+    );
 
     const entity = this.ragConfigRepository.create({
       userId: values.userId,
       provider: values.provider,
       name: values.name || null,
-      credentials,
-      config,
+      model: values.model,
+      baseUrl: values.baseUrl || null,
+      apiKey: values.apiKey || null,
       prompt: values.prompt || null,
     });
 
@@ -219,18 +229,23 @@ export class RagConfigService {
     // Only re-validate when something the adapter is built from changed
     if (
       values.provider !== undefined ||
-      values.credentials !== undefined ||
-      values.config !== undefined
+      values.apiKey !== undefined ||
+      values.model !== undefined ||
+      values.baseUrl !== undefined
     ) {
       const provider = values.provider ?? entity.provider;
-      const credentials = values.credentials ?? entity.credentials;
-      const config = values.config ?? entity.config;
+      const apiKey = values.apiKey ?? entity.apiKey;
+      const model = values.model ?? entity.model;
+      const baseUrl = values.baseUrl ?? entity.baseUrl;
 
-      await this.validate(provider, credentials, config, context);
+      // Reconstruct the credentials/config objects buildChatModel() expects
+      // from the flat columns (Option A - build-chat-model.ts is unchanged).
+      await this.validate(provider, { apiKey }, { model, baseUrl }, context);
 
       entity.provider = provider;
-      entity.credentials = credentials;
-      entity.config = config;
+      entity.apiKey = apiKey;
+      entity.model = model;
+      entity.baseUrl = baseUrl;
     }
 
     if (values.name !== undefined) {

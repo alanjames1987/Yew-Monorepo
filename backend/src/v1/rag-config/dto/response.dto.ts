@@ -7,7 +7,7 @@ import {
   BaseUpdateOneResponseDTO,
 } from '../../../common/dto/responses';
 
-// credentials deliberately excluded - never returned over the API.
+// apiKey deliberately excluded - never returned over the API.
 export class RagConfigResult {
   @ApiProperty({ type: String })
   public id: string;
@@ -21,13 +21,15 @@ export class RagConfigResult {
   @ApiProperty({
     type: String,
     nullable: true,
-    description:
-      'User-supplied display label, falls back to config.model when unset',
+    description: 'User-supplied display label, falls back to model when unset',
   })
   public name: string | null;
 
-  @ApiProperty({ type: Object })
-  public config: Record<string, any>;
+  @ApiProperty({ type: String, example: 'claude-sonnet-5-5' })
+  public model: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  public baseUrl: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   public prompt: string | null;

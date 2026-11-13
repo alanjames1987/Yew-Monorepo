@@ -72,8 +72,11 @@ export class EmbeddingConfigController {
       const result = await this.embeddingConfigService.createOne({
         userId: req.user.id,
         provider: body.provider,
-        credentials: body.credentials,
-        config: body.config,
+        model: body.model,
+        baseUrl: body.baseUrl,
+        chunkSize: body.chunkSize,
+        chunkOverlap: body.chunkOverlap,
+        apiKey: body.apiKey,
         name: body.name,
       });
 

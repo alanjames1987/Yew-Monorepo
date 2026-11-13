@@ -23,6 +23,12 @@ import {
 
 import { embeddingConfigLogs } from './embedding-config.log';
 
+// similarity metric for the OpenSearch vector index. It was never a
+// user-supplied field - every config resolved to 'cosine' - so it lives
+// here as a constant rather than a column/DTO field (see the
+// FlattenConfigTables migration).
+const DEFAULT_VECTOR_SIMILARITY = 'cosine';
+
 // Domain types
 
 export interface EmbeddingConfig {
@@ -30,8 +36,13 @@ export interface EmbeddingConfig {
   userId: string;
   provider: string;
   name: string | null;
-  credentials?: Record<string, any>;
-  config: Record<string, any>;
+  model: string;
+  baseUrl: string | null;
+  chunkSize: number | null;
+  chunkOverlap: number | null;
+  // Write-only secret - only present when explicitly loaded with
+  // credentials (see toEmbeddingConfig), never on the public read path.
+  apiKey?: string;
   dimension: number | null;
   createdAt: Date;
   updatedAt: Date;
@@ -40,8 +51,11 @@ export interface EmbeddingConfig {
 export interface EmbeddingConfigCreateOneInput {
   userId: string;
   provider: string;
-  credentials: Record<string, any>;
-  config: Record<string, any>;
+  model: string;
+  baseUrl?: string;
+  chunkSize?: number;
+  chunkOverlap?: number;
+  apiKey?: string;
   name?: string;
 }
 
@@ -85,14 +99,17 @@ export class EmbeddingConfigService {
       userId: entity.userId,
       provider: entity.provider,
       name: entity.name,
-      config: entity.config,
+      model: entity.model,
+      baseUrl: entity.baseUrl,
+      chunkSize: entity.chunkSize,
+      chunkOverlap: entity.chunkOverlap,
       dimension: entity.dimension,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
 
     if (options?.includeCredentials) {
-      domainObject.credentials = entity.credentials;
+      domainObject.apiKey = entity.apiKey ?? undefined;
     }
 
     return domainObject;
@@ -136,8 +153,8 @@ export class EmbeddingConfigService {
     try {
       const embeddings = await buildEmbeddings(
         values.provider,
-        values.credentials,
-        values.config,
+        { apiKey: values.apiKey },
+        { model: values.model, baseUrl: values.baseUrl },
       );
       const vector = await embeddings.embedQuery('ok');
       dimension = vector.length;
@@ -158,8 +175,11 @@ export class EmbeddingConfigService {
       userId: values.userId,
       provider: values.provider,
       name: values.name || null,
-      credentials: values.credentials || {},
-      config: values.config || {},
+      model: values.model,
+      baseUrl: values.baseUrl ?? null,
+      chunkSize: values.chunkSize ?? null,
+      chunkOverlap: values.chunkOverlap ?? null,
+      apiKey: values.apiKey ?? null,
       dimension,
     });
 
@@ -168,7 +188,7 @@ export class EmbeddingConfigService {
     await this.embeddingOpenSearchService.provisionIndex(
       saved.id,
       dimension,
-      values.config?.similarity || 'cosine',
+      DEFAULT_VECTOR_SIMILARITY,
     );
 
     this.logger.logWithContext(

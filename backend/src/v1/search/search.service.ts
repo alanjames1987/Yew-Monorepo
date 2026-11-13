@@ -1234,8 +1234,8 @@ export class SearchService {
 
       const embeddings = await buildEmbeddings(
         config.provider,
-        config.credentials || {},
-        config.config || {},
+        { apiKey: config.apiKey },
+        { model: config.model, baseUrl: config.baseUrl },
       );
       const queryVector = await embeddings.embedQuery(values.q);
 

@@ -47,8 +47,9 @@ describe('AgentConfigController (e2e)', () => {
     llm = await startFakeLlmServer();
     validBody = {
       provider: 'anthropic',
-      credentials: { apiKey: FAKE_LLM_API_KEY },
-      config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+      apiKey: FAKE_LLM_API_KEY,
+      model: FAKE_LLM_MODEL,
+      baseUrl: llm.url,
       name: 'Sonnet agent',
       prompt: 'Work carefully and explain each step.',
     };
@@ -76,18 +77,19 @@ describe('AgentConfigController (e2e)', () => {
   });
 
   describe('POST /v1/agent-config', () => {
-    it('(success) creates a config and never returns credentials', async () => {
+    it('(success) creates a config and never returns the apiKey', async () => {
       const response = await createConfig().expect(201);
 
       expect(response.body.operation).toBe('agentConfig.createOne');
       expect(response.body.result).toMatchObject({
         provider: 'anthropic',
         name: 'Sonnet agent',
-        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+        model: FAKE_LLM_MODEL,
+        baseUrl: llm.url,
         prompt: 'Work carefully and explain each step.',
       });
       expect(response.body.result.id).toBeDefined();
-      expect(response.body.result.credentials).toBeUndefined();
+      expect(response.body.result.apiKey).toBeUndefined();
     });
 
     it('(success) defaults maxSteps to 10', async () => {
@@ -138,8 +140,9 @@ describe('AgentConfigController (e2e)', () => {
     it('(success) creates an OpenAI config', async () => {
       const response = await createConfig({
         provider: 'openai',
-        credentials: { apiKey: FAKE_LLM_API_KEY },
-        config: { model: FAKE_LLM_MODEL, baseUrl: `${llm.url}/v1` },
+        apiKey: FAKE_LLM_API_KEY,
+        model: FAKE_LLM_MODEL,
+        baseUrl: `${llm.url}/v1`,
       }).expect(201);
 
       expect(response.body.result.provider).toBe('openai');
@@ -148,10 +151,11 @@ describe('AgentConfigController (e2e)', () => {
     it('(success) creates a self-hosted config with a baseUrl and no credentials', async () => {
       const response = await createConfig({
         provider: 'ollama',
-        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+        model: FAKE_LLM_MODEL,
+        baseUrl: llm.url,
       }).expect(201);
 
-      expect(response.body.result.config.baseUrl).toBe(llm.url);
+      expect(response.body.result.baseUrl).toBe(llm.url);
       expect(response.body.result.name).toBeNull();
       expect(response.body.result.prompt).toBeNull();
     });
@@ -169,7 +173,7 @@ describe('AgentConfigController (e2e)', () => {
     it('(error) 422 and nothing saved for a wrong API key', async () => {
       await createConfig({
         ...validBody,
-        credentials: { apiKey: 'sk-wrong' },
+        apiKey: 'sk-wrong',
       }).expect(422);
 
       const rows = await options.dataSource.query(
@@ -181,26 +185,26 @@ describe('AgentConfigController (e2e)', () => {
     it('(error) 422 for a model the provider does not have', async () => {
       await createConfig({
         ...validBody,
-        config: { model: 'no-such-model', baseUrl: llm.url },
+        model: 'no-such-model',
       }).expect(422);
     });
 
     it('(error) 422 for an unreachable base URL', async () => {
       await createConfig({
         ...validBody,
-        config: { model: FAKE_LLM_MODEL, baseUrl: 'http://127.0.0.1:1' },
+        baseUrl: 'http://127.0.0.1:1',
       }).expect(422);
     });
 
-    it('(error) 422 when config.model is missing', async () => {
-      await createConfig({ ...validBody, config: {} }).expect(422);
+    it('(error) 400 when model is missing', async () => {
+      await createConfig({ ...validBody, model: undefined }).expect(400);
     });
 
     it('(error) 422 when a provider that needs an API key gets none', async () => {
-      await createConfig({ ...validBody, credentials: {} }).expect(422);
+      await createConfig({ ...validBody, apiKey: undefined }).expect(422);
     });
 
-    it('(error) 400 when config is missing', async () => {
+    it('(error) 400 when model is missing for a self-hosted provider', async () => {
       await createConfig({ provider: 'ollama' }).expect(400);
     });
 
@@ -227,7 +231,7 @@ describe('AgentConfigController (e2e)', () => {
       expect(response.body.pagination.total).toBe(2);
       expect(response.body.results).toHaveLength(2);
       for (const result of response.body.results) {
-        expect(result.credentials).toBeUndefined();
+        expect(result.apiKey).toBeUndefined();
       }
     });
   });
@@ -243,7 +247,7 @@ describe('AgentConfigController (e2e)', () => {
 
       expect(response.body.operation).toBe('agentConfig.readOne');
       expect(response.body.result.id).toBe(created.body.result.id);
-      expect(response.body.result.credentials).toBeUndefined();
+      expect(response.body.result.apiKey).toBeUndefined();
     });
 
     it('(error) 404 for a non-existent config', async () => {
@@ -278,7 +282,8 @@ describe('AgentConfigController (e2e)', () => {
         name: 'Renamed',
         prompt: 'Be friendly.',
         provider: 'anthropic',
-        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+        model: FAKE_LLM_MODEL,
+        baseUrl: llm.url,
       });
     });
 
@@ -338,17 +343,16 @@ describe('AgentConfigController (e2e)', () => {
         .set('Cookie', cookie)
         .send({
           provider: 'openai',
-          credentials: { apiKey: FAKE_LLM_API_KEY },
-          config: { model: FAKE_LLM_MODEL, baseUrl: `${llm.url}/v1` },
+          apiKey: FAKE_LLM_API_KEY,
+          model: FAKE_LLM_MODEL,
+          baseUrl: `${llm.url}/v1`,
         })
         .expect(200);
 
       expect(response.body.result.provider).toBe('openai');
-      expect(response.body.result.config).toEqual({
-        model: FAKE_LLM_MODEL,
-        baseUrl: `${llm.url}/v1`,
-      });
-      expect(response.body.result.credentials).toBeUndefined();
+      expect(response.body.result.model).toBe(FAKE_LLM_MODEL);
+      expect(response.body.result.baseUrl).toBe(`${llm.url}/v1`);
+      expect(response.body.result.apiKey).toBeUndefined();
     });
 
     it('(error) 422 and no change when the update fails validation', async () => {
@@ -358,7 +362,7 @@ describe('AgentConfigController (e2e)', () => {
       await request(app.getHttpServer())
         .patch(`/v1/agent-config/${id}`)
         .set('Cookie', cookie)
-        .send({ credentials: { apiKey: 'sk-wrong' } })
+        .send({ apiKey: 'sk-wrong' })
         .expect(422);
 
       const response = await request(app.getHttpServer())

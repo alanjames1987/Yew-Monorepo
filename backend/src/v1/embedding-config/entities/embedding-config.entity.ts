@@ -37,19 +37,30 @@ export class EmbeddingConfigEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   public name: string | null;
 
-  // Secret material the provider's adapter needs (API key, etc.). Plain
-  // jsonb, no field-level encryption - mirrors UserIntegrationEntity's
-  // credentials column exactly (see toJSON() below for the same redaction
-  // trick).
-  @Column({ type: 'jsonb', default: {} })
-  public credentials: Record<string, any>;
+  // Which model the provider's adapter embeds with (e.g.
+  // 'text-embedding-3-small'). Required - every config has one.
+  @Column({ type: 'text' })
+  public model: string;
 
-  // Everything else the provider's adapter needs: model, baseUrl
-  // (required for Ollama/self-hosted OpenAI-compatible servers), plus
-  // chunking settings (chunkSize/chunkOverlap, measured in characters -
-  // see the plan doc for why) and similarity metric override.
-  @Column({ type: 'jsonb', default: {} })
-  public config: Record<string, any>;
+  // Endpoint override, required for Ollama/self-hosted OpenAI-compatible
+  // servers, null for hosted providers that use their default endpoint.
+  @Column({ type: 'text', nullable: true })
+  public baseUrl: string | null;
+
+  // Chunking settings, measured in characters - see the plan doc for why.
+  // Nullable: callers fall back to a hardcoded default when unset.
+  @Column({ type: 'int', nullable: true })
+  public chunkSize: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  public chunkOverlap: number | null;
+
+  // Secret material the provider's adapter needs (API key, etc.). No
+  // field-level encryption - mirrors UserIntegrationEntity's credentials
+  // handling. Redacted out of API responses (see toJSON() below and the
+  // service's toEmbeddingConfig()).
+  @Column({ type: 'text', nullable: true })
+  public apiKey: string | null;
 
   // Not user-supplied - populated from the validation call's returned
   // vector length (see EmbeddingConfigService.createOne).
@@ -62,13 +73,13 @@ export class EmbeddingConfigEntity {
   @UpdateDateColumn({ type: 'timestamptz' })
   public updatedAt: Date;
 
-  // Transform for JSON serialization (excludes sensitive credentials) -
+  // Transform for JSON serialization (excludes the sensitive apiKey) -
   // same trick as UserIntegrationEntity.toJSON().
   toJSON() {
-    const { credentials, ...result } = this;
+    const { apiKey, ...result } = this;
     return {
       ...result,
-      credentials: credentials ? '***REDACTED***' : undefined,
+      apiKey: apiKey ? '***REDACTED***' : undefined,
     };
   }
 }

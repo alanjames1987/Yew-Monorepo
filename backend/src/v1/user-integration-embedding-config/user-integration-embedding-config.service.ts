@@ -75,8 +75,11 @@ export interface AttachedEmbeddingConfig {
   embeddingConfig: {
     id: string;
     provider: string;
-    credentials: Record<string, any>;
-    config: Record<string, any>;
+    model: string;
+    baseUrl: string | null;
+    chunkSize: number | null;
+    chunkOverlap: number | null;
+    apiKey: string | null;
   };
 }
 
@@ -398,8 +401,11 @@ export class UserIntegrationEmbeddingConfigService {
       embeddingConfig: {
         id: entity.embeddingConfig.id,
         provider: entity.embeddingConfig.provider,
-        credentials: entity.embeddingConfig.credentials,
-        config: entity.embeddingConfig.config,
+        model: entity.embeddingConfig.model,
+        baseUrl: entity.embeddingConfig.baseUrl,
+        chunkSize: entity.embeddingConfig.chunkSize,
+        chunkOverlap: entity.embeddingConfig.chunkOverlap,
+        apiKey: entity.embeddingConfig.apiKey,
       },
     }));
   }

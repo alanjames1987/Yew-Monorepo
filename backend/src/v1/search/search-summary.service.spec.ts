@@ -17,8 +17,9 @@ const ragConfig = {
   userId: 'user-1',
   provider: 'anthropic',
   name: 'Claude',
-  credentials: { apiKey: 'sk-secret' },
-  config: { model: 'claude-test' },
+  apiKey: 'sk-secret',
+  model: 'claude-test',
+  baseUrl: null,
   prompt: 'Be terse.',
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -74,7 +75,7 @@ describe('SearchSummaryService', () => {
     );
   });
 
-  it('summarizes the results and strips credentials from the config', async () => {
+  it('summarizes the results and strips the apiKey from the config', async () => {
     const output = await service.summarize(
       'user-1',
       { ragConfigId: 'rag-1', q: 'plans', limit: 5 },
@@ -83,7 +84,7 @@ describe('SearchSummaryService', () => {
 
     expect(output.summary).toBe('The summary.');
     expect(output.status).toBe('processed from 1 result');
-    expect(output.ragConfig).not.toHaveProperty('credentials');
+    expect(output.ragConfig).not.toHaveProperty('apiKey');
     expect(output.ragConfig.name).toBe('Claude');
 
     expect(searchService.search).toHaveBeenCalledWith('user-1', {
@@ -94,7 +95,7 @@ describe('SearchSummaryService', () => {
     expect(buildChatModel).toHaveBeenCalledWith(
       'anthropic',
       { apiKey: 'sk-secret' },
-      { model: 'claude-test' },
+      { model: 'claude-test', baseUrl: null },
       expect.objectContaining({ maxRetries: 1 }),
     );
     const [messages] = stream.mock.calls[0];
@@ -189,7 +190,7 @@ describe('SearchSummaryService', () => {
       summary: '',
       status: 'failed from 1 result',
     });
-    expect(output.ragConfig).not.toHaveProperty('credentials');
+    expect(output.ragConfig).not.toHaveProperty('apiKey');
     expect(logger.errorWithContext).toHaveBeenCalledWith(
       searchLogs.summaryFailed.replace({
         error:

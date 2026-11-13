@@ -47,8 +47,9 @@ describe('EmbeddingConfigController (e2e)', () => {
     llm = await startFakeLlmServer();
     validBody = {
       provider: 'openai',
-      credentials: { apiKey: FAKE_LLM_API_KEY },
-      config: { model: 'fake-embedding', baseUrl: `${llm.url}/v1` },
+      model: 'fake-embedding',
+      baseUrl: `${llm.url}/v1`,
+      apiKey: FAKE_LLM_API_KEY,
       name: 'Fake embeddings',
     };
     options = await App.init();
@@ -94,7 +95,8 @@ describe('EmbeddingConfigController (e2e)', () => {
 
       expect(llm.requests.slice(before)).toEqual(['/v1/embeddings']);
       expect(response.body.result.dimension).toBe(FAKE_LLM_EMBEDDING_DIMENSION);
-      expect(response.body.result.credentials).toBeUndefined();
+      expect(response.body.result.model).toBe('fake-embedding');
+      expect(response.body.result.apiKey).toBeUndefined();
       expect(provisionIndex).toHaveBeenCalledWith(
         response.body.result.id,
         FAKE_LLM_EMBEDDING_DIMENSION,
@@ -114,7 +116,7 @@ describe('EmbeddingConfigController (e2e)', () => {
     it('(error) 422 and nothing saved for a wrong API key', async () => {
       await createConfig({
         ...validBody,
-        credentials: { apiKey: 'sk-wrong' },
+        apiKey: 'sk-wrong',
       }).expect(422);
 
       const rows = await options.dataSource.query(

@@ -65,8 +65,14 @@ export class SearchAgentService {
       agentConfig: {
         id: agentConfig.id,
         provider: agentConfig.provider,
-        credentials: agentConfig.credentials ?? {},
-        config: agentConfig.config,
+        // Keep the wire contract (AgentConfigPayload) unchanged by
+        // reconstructing the credentials/config objects from the flat
+        // columns. apiKey is present here - this read includes credentials.
+        credentials: agentConfig.apiKey ? { apiKey: agentConfig.apiKey } : {},
+        config: {
+          model: agentConfig.model,
+          baseUrl: agentConfig.baseUrl ?? undefined,
+        },
         prompt: agentConfig.prompt,
         maxSteps: agentConfig.maxSteps,
       },

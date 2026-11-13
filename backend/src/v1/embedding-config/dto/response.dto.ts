@@ -7,7 +7,7 @@ import {
   BaseUpdateOneResponseDTO,
 } from '../../../common/dto/responses';
 
-// credentials deliberately excluded - same redaction principle as
+// apiKey deliberately excluded - same redaction principle as
 // UserIntegrationEntity.toJSON(), never returned over the API.
 export class EmbeddingConfigResult {
   @ApiProperty({ type: String })
@@ -22,13 +22,21 @@ export class EmbeddingConfigResult {
   @ApiProperty({
     type: String,
     nullable: true,
-    description:
-      'User-supplied display label, falls back to config.model when unset',
+    description: 'User-supplied display label, falls back to model when unset',
   })
   public name: string | null;
 
-  @ApiProperty({ type: Object })
-  public config: Record<string, any>;
+  @ApiProperty({ type: String, example: 'text-embedding-3-small' })
+  public model: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  public baseUrl: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  public chunkSize: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  public chunkOverlap: number | null;
 
   @ApiProperty({
     type: Number,

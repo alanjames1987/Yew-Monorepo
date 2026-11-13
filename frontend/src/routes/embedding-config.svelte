@@ -30,7 +30,10 @@
     userId: string;
     provider: string;
     name: string | null;
-    config: Record<string, any>;
+    model: string;
+    baseUrl: string | null;
+    chunkSize: number | null;
+    chunkOverlap: number | null;
     dimension: number | null;
     createdAt: string;
     updatedAt: string;
@@ -104,7 +107,7 @@
   // Helpers
 
   function displayName(c: EmbeddingConfigResult): string {
-    return c.name || c.config?.model || c.provider;
+    return c.name || c.model || c.provider;
   }
 
   function integrationInfo(i: UserIntegrationResult) {
@@ -221,33 +224,28 @@
 
     isCreating = true;
     try {
-      const credentials: Record<string, any> = {};
-      if (createApiKey.trim()) {
-        credentials.apiKey = createApiKey.trim();
-      }
-
-      const embeddingConfig: Record<string, any> = {
+      const body: Record<string, any> = {
+        provider: createProvider,
         model: createModel.trim(),
+        name: createName.trim() || undefined,
       };
       if (createBaseUrl.trim()) {
-        embeddingConfig.baseUrl = createBaseUrl.trim();
+        body.baseUrl = createBaseUrl.trim();
+      }
+      if (createApiKey.trim()) {
+        body.apiKey = createApiKey.trim();
       }
       const chunkSize = parseInt(createChunkSize, 10);
       const chunkOverlap = parseInt(createChunkOverlap, 10);
-      if (!isNaN(chunkSize)) embeddingConfig.chunkSize = chunkSize;
-      if (!isNaN(chunkOverlap)) embeddingConfig.chunkOverlap = chunkOverlap;
+      if (!isNaN(chunkSize)) body.chunkSize = chunkSize;
+      if (!isNaN(chunkOverlap)) body.chunkOverlap = chunkOverlap;
 
       const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/embedding-config`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            provider: createProvider,
-            credentials,
-            config: embeddingConfig,
-            name: createName.trim() || undefined,
-          }),
+          body: JSON.stringify(body),
         },
       );
 
@@ -478,7 +476,7 @@
                   <div class="flex flex-1 items-center gap-2">
                     <Input
                       bind:value={editingName}
-                      placeholder={c.config?.model || 'Name'}
+                      placeholder={c.model || 'Name'}
                       class="h-8"
                       onkeydown={(e) => handleRenameKeydown(e, c.id)}
                       autofocus
@@ -529,7 +527,7 @@
                 {/if}
               </div>
               <Card.Description>
-                {c.provider} · {c.config?.model || 'unknown model'}
+                {c.provider} · {c.model || 'unknown model'}
               </Card.Description>
             </Card.Header>
             <Card.Content>
@@ -542,12 +540,12 @@
                 </div>
                 <div>
                   <span class="text-foreground font-medium">Chunk size:</span>
-                  {c.config?.chunkSize ?? '-'}
+                  {c.chunkSize ?? '-'}
                 </div>
                 <div>
                   <span class="text-foreground font-medium">Chunk overlap:</span
                   >
-                  {c.config?.chunkOverlap ?? '-'}
+                  {c.chunkOverlap ?? '-'}
                 </div>
                 <div>
                   <span class="text-foreground font-medium">Created:</span>

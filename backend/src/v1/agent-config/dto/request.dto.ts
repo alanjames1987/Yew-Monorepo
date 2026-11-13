@@ -2,7 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsIn,
   IsInt,
-  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -18,8 +17,8 @@ import { CHAT_MODEL_PROVIDERS } from '../../../common/llm/build-chat-model';
 export const AGENT_CONFIG_MAX_STEPS_MIN = 1;
 export const AGENT_CONFIG_MAX_STEPS_MAX = 100;
 
-// Same near-raw JSON approach as EmbeddingConfigCreateOneBodyDTO:
-// credentials/config are passed through to buildChatModel() as-is.
+// The flat columns (model/baseUrl/apiKey) are passed through to
+// buildChatModel() via the service.
 export class AgentConfigCreateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
@@ -28,7 +27,7 @@ export class AgentConfigCreateOneBodyDTO {
   @ApiProperty({
     type: String,
     description:
-      'Provider routing key. openai also covers OpenAI-compatible servers via config.baseUrl.',
+      'Provider routing key. openai also covers OpenAI-compatible servers via baseUrl.',
     enum: CHAT_MODEL_PROVIDERS,
     example: 'anthropic',
   })
@@ -37,30 +36,39 @@ export class AgentConfigCreateOneBodyDTO {
   public provider: string;
 
   @ApiProperty({
-    type: Object,
+    type: String,
     required: false,
     description:
-      'Secret material the provider adapter needs (e.g. apiKey). Optional for self-hosted providers like Ollama.',
-    example: { apiKey: 'sk-...' },
+      'Secret API key the provider adapter needs. Write-only - never returned in responses. Optional for self-hosted providers like Ollama.',
+    example: 'sk-...',
   })
   @IsOptional()
-  @IsObject()
-  public credentials?: Record<string, any>;
+  @IsString()
+  public apiKey?: string;
 
   @ApiProperty({
-    type: Object,
-    description:
-      'model (required) and baseUrl (optional, for self-hosted or OpenAI-compatible servers)',
-    example: { model: 'claude-sonnet-5-5' },
+    type: String,
+    description: 'The model the adapter runs.',
+    example: 'claude-sonnet-5-5',
   })
-  @IsObject()
-  public config: Record<string, any>;
+  @IsString()
+  public model: string;
 
   @ApiProperty({
     type: String,
     required: false,
     description:
-      'User-supplied display label. Falls back to config.model if unset.',
+      'Optional base URL for self-hosted or OpenAI-compatible servers.',
+    example: 'http://localhost:11434',
+  })
+  @IsOptional()
+  @IsString()
+  public baseUrl?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description: 'User-supplied display label. Falls back to model if unset.',
     example: 'Sonnet (agent)',
   })
   @IsOptional()
@@ -96,10 +104,9 @@ export class AgentConfigCreateOneBodyDTO {
   public maxSteps?: number;
 }
 
-// Every field is optional. credentials/config replace the stored object
-// as a whole when sent (same as UserIntegration's config), and any change
-// to provider/credentials/config is re-validated. Send null for name or
-// prompt to clear it. maxSteps can't be cleared, only changed.
+// Every field is optional. Any change to provider/apiKey/model/baseUrl is
+// re-validated. Send null for name or prompt to clear it. maxSteps can't
+// be cleared, only changed.
 export class AgentConfigUpdateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
@@ -116,15 +123,25 @@ export class AgentConfigUpdateOneBodyDTO {
   @IsIn(CHAT_MODEL_PROVIDERS)
   public provider?: string;
 
-  @ApiProperty({ type: Object, required: false, example: { apiKey: 'sk-...' } })
+  @ApiProperty({
+    type: String,
+    required: false,
+    description: 'Secret API key. Write-only - never returned in responses.',
+    example: 'sk-...',
+  })
   @IsOptional()
-  @IsObject()
-  public credentials?: Record<string, any>;
+  @IsString()
+  public apiKey?: string;
 
-  @ApiProperty({ type: Object, required: false, example: { model: 'gpt-5' } })
+  @ApiProperty({ type: String, required: false, example: 'gpt-5' })
   @IsOptional()
-  @IsObject()
-  public config?: Record<string, any>;
+  @IsString()
+  public model?: string;
+
+  @ApiProperty({ type: String, required: false })
+  @IsOptional()
+  @IsString()
+  public baseUrl?: string;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   @IsOptional()

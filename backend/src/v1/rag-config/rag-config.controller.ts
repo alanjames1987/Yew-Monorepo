@@ -66,8 +66,9 @@ export class RagConfigController {
       const result = await this.ragConfigService.createOne({
         userId: req.user.id,
         provider: body.provider,
-        credentials: body.credentials,
-        config: body.config,
+        apiKey: body.apiKey,
+        model: body.model,
+        baseUrl: body.baseUrl,
         name: body.name,
         prompt: body.prompt,
       });
@@ -129,8 +130,9 @@ export class RagConfigController {
         userId: req.user.id,
         id,
         provider: body.provider,
-        credentials: body.credentials,
-        config: body.config,
+        apiKey: body.apiKey,
+        model: body.model,
+        baseUrl: body.baseUrl,
         name: body.name,
         prompt: body.prompt,
       });

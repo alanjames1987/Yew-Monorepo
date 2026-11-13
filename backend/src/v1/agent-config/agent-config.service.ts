@@ -31,8 +31,10 @@ export interface AgentConfig {
   userId: string;
   provider: string;
   name: string | null;
-  credentials?: Record<string, any>;
-  config: Record<string, any>;
+  model: string;
+  baseUrl: string | null;
+  // Write-only secret - only present on the credentials-included read.
+  apiKey?: string | null;
   prompt: string | null;
   maxSteps: number;
   createdAt: Date;
@@ -42,8 +44,9 @@ export interface AgentConfig {
 export interface AgentConfigCreateOneInput {
   userId: string;
   provider: string;
-  credentials?: Record<string, any>;
-  config: Record<string, any>;
+  apiKey?: string;
+  model: string;
+  baseUrl?: string;
   name?: string;
   prompt?: string;
   maxSteps?: number;
@@ -53,8 +56,9 @@ export interface AgentConfigUpdateOneInput {
   userId: string;
   id: string;
   provider?: string;
-  credentials?: Record<string, any>;
-  config?: Record<string, any>;
+  apiKey?: string;
+  model?: string;
+  baseUrl?: string;
   name?: string | null;
   prompt?: string | null;
   maxSteps?: number;
@@ -88,7 +92,8 @@ export class AgentConfigService {
       userId: entity.userId,
       provider: entity.provider,
       name: entity.name,
-      config: entity.config,
+      model: entity.model,
+      baseUrl: entity.baseUrl,
       prompt: entity.prompt,
       maxSteps: entity.maxSteps,
       createdAt: entity.createdAt,
@@ -96,7 +101,7 @@ export class AgentConfigService {
     };
 
     if (options?.includeCredentials) {
-      domainObject.credentials = entity.credentials;
+      domainObject.apiKey = entity.apiKey;
     }
 
     return domainObject;
@@ -142,8 +147,10 @@ export class AgentConfigService {
       context,
     );
 
-    const credentials = values.credentials || {};
-    const config = values.config || {};
+    // Reconstruct the objects buildChatModel() expects from the flat inputs
+    // (build-chat-model.ts keeps its credentials/config signature).
+    const credentials = { apiKey: values.apiKey };
+    const config = { model: values.model, baseUrl: values.baseUrl };
 
     await this.validate(values.provider, credentials, config, context);
 
@@ -151,8 +158,9 @@ export class AgentConfigService {
       userId: values.userId,
       provider: values.provider,
       name: values.name || null,
-      credentials,
-      config,
+      model: values.model,
+      baseUrl: values.baseUrl ?? null,
+      apiKey: values.apiKey ?? null,
       prompt: values.prompt || null,
       // undefined lets the column default (10) apply
       ...(values.maxSteps !== undefined ? { maxSteps: values.maxSteps } : {}),
@@ -225,18 +233,27 @@ export class AgentConfigService {
     // Only re-validate when something the adapter is built from changed
     if (
       values.provider !== undefined ||
-      values.credentials !== undefined ||
-      values.config !== undefined
+      values.apiKey !== undefined ||
+      values.model !== undefined ||
+      values.baseUrl !== undefined
     ) {
       const provider = values.provider ?? entity.provider;
-      const credentials = values.credentials ?? entity.credentials;
-      const config = values.config ?? entity.config;
+      const apiKey = values.apiKey ?? entity.apiKey;
+      const model = values.model ?? entity.model;
+      const baseUrl = values.baseUrl ?? entity.baseUrl;
 
-      await this.validate(provider, credentials, config, context);
+      // Reconstruct the objects buildChatModel() expects (Option A).
+      await this.validate(
+        provider,
+        { apiKey: apiKey ?? undefined },
+        { model, baseUrl: baseUrl ?? undefined },
+        context,
+      );
 
       entity.provider = provider;
-      entity.credentials = credentials;
-      entity.config = config;
+      entity.apiKey = apiKey;
+      entity.model = model;
+      entity.baseUrl = baseUrl;
     }
 
     if (values.name !== undefined) {

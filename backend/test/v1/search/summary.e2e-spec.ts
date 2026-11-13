@@ -41,8 +41,9 @@ describe('SearchController summary (e2e)', () => {
       .set('Cookie', as)
       .send({
         provider: 'anthropic',
-        credentials: { apiKey: FAKE_LLM_API_KEY },
-        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+        apiKey: FAKE_LLM_API_KEY,
+        model: FAKE_LLM_MODEL,
+        baseUrl: llm.url,
         name: 'Fake Claude',
         prompt: 'Speak like a pirate.',
       })
@@ -158,10 +159,11 @@ describe('SearchController summary (e2e)', () => {
         id: ragConfigId,
         name: 'Fake Claude',
         provider: 'anthropic',
-        config: { model: FAKE_LLM_MODEL, baseUrl: llm.url },
+        model: FAKE_LLM_MODEL,
+        baseUrl: llm.url,
       },
     });
-    expect(terminal.ragConfig.credentials).toBeUndefined();
+    expect(terminal.ragConfig.apiKey).toBeUndefined();
 
     // One summarizing call, carrying the personality and the result text
     expect(llm.requests.slice(before)).toEqual(['/v1/messages']);
@@ -236,7 +238,7 @@ describe('SearchController summary (e2e)', () => {
     await createContent();
     // Simulate a key revoked after the config was saved
     await options.dataSource.query(
-      `UPDATE rag_config SET credentials = '{"apiKey":"sk-revoked"}' WHERE id = $1`,
+      `UPDATE rag_config SET api_key = 'sk-revoked' WHERE id = $1`,
       [ragConfigId],
     );
 
@@ -249,7 +251,7 @@ describe('SearchController summary (e2e)', () => {
       status: 'failed from 1 result',
       ragConfig: { id: ragConfigId },
     });
-    expect(terminal.ragConfig.credentials).toBeUndefined();
+    expect(terminal.ragConfig.apiKey).toBeUndefined();
   });
 
   // A real 404 isn't possible once the SSE stream has started (the 200

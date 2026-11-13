@@ -33,7 +33,7 @@ export interface SearchSummaryOutput {
   // searchSummaryStatus(). A failed or skipped summary is still a
   // successful request; this is how the caller tells them apart.
   status: string;
-  // Credentials removed
+  // apiKey removed
   ragConfig: RagConfig;
 }
 
@@ -71,7 +71,7 @@ export class SearchSummaryService {
       userId,
       ragConfigId,
     );
-    const { credentials, ...publicRagConfig } = ragConfig;
+    const { apiKey, ...publicRagConfig } = ragConfig;
 
     this.logger.logWithContext(
       searchLogs.summaryStarting.replace({ ragConfigId, query: input.q }),
@@ -104,12 +104,7 @@ export class SearchSummaryService {
     );
 
     try {
-      const summary = await this.callModel(
-        ragConfig,
-        credentials ?? {},
-        prompt,
-        onChunk,
-      );
+      const summary = await this.callModel(ragConfig, prompt, onChunk);
 
       this.logger.logWithContext(
         searchLogs.summaryComplete.replace({
@@ -143,14 +138,15 @@ export class SearchSummaryService {
 
   private async callModel(
     ragConfig: RagConfig,
-    credentials: Record<string, any>,
     prompt: string,
     onChunk: (text: string) => void,
   ): Promise<string> {
+    // Reconstruct the credentials/config objects buildChatModel() expects
+    // from the flat fields (Option A - build-chat-model.ts is unchanged).
     const model = await buildChatModel(
       ragConfig.provider,
-      credentials,
-      ragConfig.config,
+      { apiKey: ragConfig.apiKey },
+      { model: ragConfig.model, baseUrl: ragConfig.baseUrl },
       { maxTokens: SEARCH_SUMMARY_MAX_TOKENS, maxRetries: 1 },
     );
 

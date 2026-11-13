@@ -1,12 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString, IsObject, IsOptional } from 'class-validator';
+import { IsIn, IsString, IsInt, IsOptional } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { EMBEDDING_PROVIDERS } from '../providers/build-embeddings';
 
-// V1 deliberately accepts near-raw JSON for credentials/config (no
-// manifest/schema per provider) - see
-// plans/advanced-search-vector-embeddings.md "V1 scope decision".
 export class EmbeddingConfigCreateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
@@ -24,25 +21,53 @@ export class EmbeddingConfigCreateOneBodyDTO {
   public provider: string;
 
   @ApiProperty({
-    type: Object,
-    description: 'Secret material the provider adapter needs (e.g. apiKey)',
-    example: { apiKey: 'sk-...' },
+    type: String,
+    description: 'Model the provider adapter embeds with',
+    example: 'text-embedding-3-small',
   })
-  @IsObject()
-  public credentials: Record<string, any>;
+  @IsString()
+  public model: string;
 
   @ApiProperty({
-    type: Object,
+    type: String,
+    required: false,
     description:
-      'Everything else the provider adapter needs: model, baseUrl (required for Ollama/self-hosted), chunkSize/chunkOverlap in characters, similarity',
-    example: {
-      model: 'text-embedding-3-small',
-      chunkSize: 2000,
-      chunkOverlap: 200,
-    },
+      'Endpoint override, required for Ollama/self-hosted OpenAI-compatible servers',
+    example: 'http://localhost:11434',
   })
-  @IsObject()
-  public config: Record<string, any>;
+  @IsOptional()
+  @IsString()
+  public baseUrl?: string;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'Chunk size in characters',
+    example: 2000,
+  })
+  @IsOptional()
+  @IsInt()
+  public chunkSize?: number;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'Chunk overlap in characters',
+    example: 200,
+  })
+  @IsOptional()
+  @IsInt()
+  public chunkOverlap?: number;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description: 'Secret material the provider adapter needs (API key)',
+    example: 'sk-...',
+  })
+  @IsOptional()
+  @IsString()
+  public apiKey?: string;
 
   @ApiProperty({
     type: String,

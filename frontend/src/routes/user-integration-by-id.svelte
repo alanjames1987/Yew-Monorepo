@@ -90,7 +90,7 @@
     id: string;
     provider: string;
     name: string | null;
-    config: Record<string, any>;
+    model: string | null;
     dimension: number | null;
   }
 
@@ -187,7 +187,7 @@
   // Helper Functions
 
   function configDisplayName(c: EmbeddingConfigResult): string {
-    return c.name || c.config?.model || c.provider;
+    return c.name || c.model || c.provider;
   }
 
   function isConfigSelected(id: string): boolean {
@@ -1042,7 +1042,7 @@
                     </p>
                     <p class="font-medium">
                       {item.details?.name ||
-                        item.details?.config?.model ||
+                        item.details?.model ||
                         item.details?.provider ||
                         item.attachment.embeddingConfigId}
                     </p>
@@ -1260,7 +1260,7 @@
             <div>
               <p class="font-medium">{configDisplayName(c)}</p>
               <p class="text-muted-foreground text-sm">
-                {c.provider} · {c.config?.model || 'unknown model'}
+                {c.provider} · {c.model || 'unknown model'}
               </p>
             </div>
           </label>

@@ -60,7 +60,8 @@
     userId: string;
     provider: string;
     name: string | null;
-    config: Record<string, any>;
+    model: string;
+    baseUrl: string | null;
     prompt: string | null;
     maxSteps?: number;
     createdAt: string;
@@ -104,7 +105,7 @@
   // Helpers
 
   function displayName(c: ChatModelConfigResult): string {
-    return c.name || c.config?.model || c.provider;
+    return c.name || c.model || c.provider;
   }
 
   function openCreate() {
@@ -123,8 +124,8 @@
     editingId = c.id;
     formName = c.name || '';
     formProvider = c.provider;
-    formModel = c.config?.model || '';
-    formBaseUrl = c.config?.baseUrl || '';
+    formModel = c.model || '';
+    formBaseUrl = c.baseUrl || '';
     // The stored key is never sent to the browser - blank keeps it
     formApiKey = '';
     formPrompt = c.prompt || '';
@@ -177,17 +178,15 @@
       }
     }
 
-    const modelConfig: Record<string, any> = { model: formModel.trim() };
-    if (formBaseUrl.trim()) {
-      modelConfig.baseUrl = formBaseUrl.trim();
-    }
-
     const body: Record<string, any> = {
       provider: formProvider,
-      config: modelConfig,
+      model: formModel.trim(),
     };
+    if (formBaseUrl.trim()) {
+      body.baseUrl = formBaseUrl.trim();
+    }
     if (formApiKey.trim()) {
-      body.credentials = { apiKey: formApiKey.trim() };
+      body.apiKey = formApiKey.trim();
     }
     if (maxSteps !== undefined) {
       body.maxSteps = maxSteps;
@@ -343,7 +342,7 @@
                 </div>
               </div>
               <Card.Description>
-                {c.provider} · {c.config?.model || 'unknown model'}
+                {c.provider} · {c.model || 'unknown model'}
               </Card.Description>
             </Card.Header>
             <Card.Content class="space-y-3">
@@ -352,7 +351,7 @@
               >
                 <div class="truncate">
                   <span class="text-foreground font-medium">Base URL:</span>
-                  {c.config?.baseUrl || 'Provider default'}
+                  {c.baseUrl || 'Provider default'}
                 </div>
                 {#if showMaxSteps}
                   <div>
