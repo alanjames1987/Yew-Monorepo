@@ -144,10 +144,16 @@ export class EmbeddingOpenSearchService {
             vector: {
               type: 'knn_vector',
               dimension,
-              space_type: toSpaceType(similarity),
-              engine: 'lucene',
+              // engine + space_type belong INSIDE method on OpenSearch 2.19
+              // - as field-level params they're rejected with
+              // mapper_parsing_exception "unknown parameter [engine]", which
+              // breaks embedding_config creation (prod runs 2.19.1). Caught
+              // by the frontend config-create tests (Trello ioOIGM1v), which
+              // hit the real OpenSearch rather than mocking it.
               method: {
                 name: 'hnsw',
+                engine: 'lucene',
+                space_type: toSpaceType(similarity),
                 // ef_search (query-time recall/candidate-pool tuning,
                 // the closest analog to Elasticsearch's num_candidates)
                 // left at OpenSearch's own default rather than set here
