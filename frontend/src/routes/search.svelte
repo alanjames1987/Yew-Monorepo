@@ -1,7 +1,7 @@
 <script lang="ts">
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search } from 'lucide-svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { querystring } from 'svelte-spa-router';
   import { toast } from 'svelte-sonner';
@@ -874,17 +874,25 @@
   // never re-runs and the old query/results would otherwise stay on screen
   // under an empty URL. See Trello card bINMK7st.
   //
-  // This depends ONLY on $querystring. performSearch updates the URL via
-  // history.pushState (no hashchange), which svelte-spa-router's
-  // $querystring never sees, so the store changes only on a genuine hash
-  // navigation. hasSearched is read via untrack so starting a search (which
-  // flips hasSearched true while $querystring is still empty from a fresh
-  // load) can't re-trigger this and wipe the search the user just began.
+  // This listens to the browser's hashchange event and reads the real
+  // window.location.hash rather than svelte-spa-router's $querystring store.
+  // performSearch writes the URL with history.pushState, which neither fires
+  // hashchange nor updates $querystring - so a fresh search never triggers a
+  // reset (good), but it also means $querystring is stale and useless here.
+  // A genuine hash navigation (the sidebar link, back/forward) is the only
+  // thing that fires hashchange, which is exactly when we want to re-check.
   $effect(() => {
-    const hasQueryParam = new URLSearchParams($querystring ?? '').has('q');
-    if (!hasQueryParam && untrack(() => hasSearched)) {
-      resetToNewSearch();
-    }
+    const handleHashChange = () => {
+      const hash = window.location.hash;
+      const queryIndex = hash.indexOf('?');
+      const query = queryIndex === -1 ? '' : hash.slice(queryIndex + 1);
+      if (!new URLSearchParams(query).has('q') && hasSearched) {
+        resetToNewSearch();
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
   });
 </script>
 
