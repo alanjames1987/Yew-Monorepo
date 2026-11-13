@@ -227,18 +227,32 @@ describe('MCP OAuth flow (e2e)', () => {
       expect(loginRedirect.headers.location).toBe(`/oauth/authorize?${query}`);
 
       // First time for this (user, client) pair - no consent on file yet,
-      // so the consent page is rendered rather than a code being issued.
-      const consentPage = await agent
+      // so this redirects to the frontend consent-approval page
+      // (oauth-approve.svelte) instead of issuing a code directly.
+      const approveRedirect = await agent
         .get(`/oauth/authorize?${query}`)
-        .expect(200);
-      expect(consentPage.text).toContain('Allow access?');
-      expect(consentPage.text).toContain('omp-harness');
+        .expect(302);
+      const approveLocation = new URL(
+        approveRedirect.headers.location as string,
+      );
+      expect(approveLocation.origin).toBe(process.env.FRONTEND_URL);
+      expect(approveLocation.hash.split('?')[0]).toBe('#/oauth-approve');
+      expect(approveLocation.searchParams.get('client_id')).toBe(clientId);
+      expect(approveLocation.searchParams.get('state')).toBe('xyz');
 
-      const consentRedirect = await agent
+      // oauth-approve.svelte calls this to show the app's display name -
+      // unauthenticated by design, see the controller's own comment.
+      const clientInfoResponse = await request(app.getHttpServer())
+        .get(`/oauth/client-info?client_id=${clientId}`)
+        .expect(200);
+      expect(JSON.parse(clientInfoResponse.text).client_name).toBe(
+        'omp-harness',
+      );
+
+      const consentResponse = await agent
         .post('/oauth/consent')
-        .type('form')
         .send({
-          approve: 'true',
+          approve: true,
           client_id: clientId,
           redirect_uri: redirectUri,
           state: 'xyz',
@@ -246,11 +260,11 @@ describe('MCP OAuth flow (e2e)', () => {
           code_challenge_method: 'S256',
           resource: MCP_CANONICAL_RESOURCE_URI,
         })
-        .expect(302);
+        .expect(200);
 
-      const location = consentRedirect.headers.location as string;
-      expect(new URL(location).searchParams.get('state')).toBe('xyz');
-      const code = extractCodeFromLocation(location);
+      const { redirectUrl } = JSON.parse(consentResponse.text);
+      expect(new URL(redirectUrl).searchParams.get('state')).toBe('xyz');
+      const code = extractCodeFromLocation(redirectUrl);
       expect(code).toBeTruthy();
 
       // Wrong PKCE verifier must be rejected.

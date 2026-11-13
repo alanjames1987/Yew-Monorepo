@@ -185,6 +185,9 @@ jobs:
           # tests in test/v1/user-integration/oauth-reauth.e2e-spec.ts.
           GOOGLE_CLIENT_ID: 'fake-google-client-id'
           GOOGLE_CLIENT_SECRET: 'fake-google-client-secret'
+          # OauthFlowController redirects here for the consent screen -
+          # required by test/oauth-flow.e2e-spec.ts
+          FRONTEND_URL: 'http://localhost:5173'
           # PostgreSQL connection settings
           POSTGRES_URL: localhost
           POSTGRES_PORT: 5432

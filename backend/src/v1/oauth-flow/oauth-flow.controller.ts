@@ -25,6 +25,7 @@ import {
   OAUTH_ISSUER,
   PROTECTED_RESOURCE_METADATA_URL,
 } from './oauth-flow.constants';
+import { FRONTEND_URL } from '../../common/config/secrets';
 
 // All of the actual OAuth protocol surface - see
 // plans/mcp-oauth-authorization.md. Unversioned (no /v1/ prefix - OAuth
@@ -148,14 +149,23 @@ export class OauthFlowController {
     );
 
     if (!consent) {
-      res
-        .status(200)
-        .send(
-          this.renderConsentPage(
-            client.clientName || client.clientId,
-            query as Required<typeof query>,
-          ),
-        );
+      // Rendered on the frontend now (see Trello card 3JpaUeMf) - the
+      // backend only validates and hands off via redirect, same hash
+      // -preserving trick oauth-register.svelte already relies on
+      // (new URL(...).searchParams.set(...) puts ?params before the #,
+      // which this.buildRedirectUrl already does for the code/error
+      // redirects below, so it's reused here unchanged).
+      res.redirect(
+        302,
+        this.buildRedirectUrl(`${FRONTEND_URL}/#/oauth-approve`, {
+          client_id: query.client_id,
+          redirect_uri: query.redirect_uri,
+          state: query.state,
+          code_challenge: query.code_challenge,
+          code_challenge_method: query.code_challenge_method,
+          resource: query.resource,
+        }),
+      );
       return;
     }
 
@@ -170,6 +180,38 @@ export class OauthFlowController {
     });
 
     this.redirectWithCode(res, query.redirect_uri!, code, query.state);
+  }
+
+  // Display-only lookup for the frontend consent screen (oauth-approve.svelte)
+  // - it only ever has the public client_id from the authorize redirect's
+  // query string, not the client's internal db id that the authenticated
+  // GET /v1/oauth-client/:id expects. Unauthenticated by design, same as
+  // POST /register: a client_id/name pair isn't sensitive (the client
+  // itself already handed its own name to us at registration time), and
+  // the actual consent grant still requires a real session - this only
+  // answers "whose name do I show on the approve screen."
+  @Get('oauth/client-info')
+  async clientInfo(
+    @Query('client_id') clientId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    res.setHeader('Content-Type', 'application/json');
+
+    if (!clientId) {
+      res.status(400);
+      return JSON.stringify({ error: 'client_id is required' });
+    }
+
+    const client = await this.oauthClientService.readOneByClientId(clientId);
+    if (!client) {
+      res.status(404);
+      return JSON.stringify({ error: 'Unknown client_id' });
+    }
+
+    return JSON.stringify({
+      client_id: client.clientId,
+      client_name: client.clientName,
+    });
   }
 
   // Backend-only login form, not the Svelte frontend - see plan doc. Reuses
@@ -216,12 +258,17 @@ export class OauthFlowController {
     }
   }
 
+  // JSON API now (see Trello card 3JpaUeMf) - oauth-approve.svelte calls
+  // this via authenticatedFetch and does the final navigation itself with
+  // the returned redirectUrl, rather than this being a plain HTML form
+  // POST that 302s directly. The actual consent/code-issuance logic below
+  // is unchanged from the old form-POST handler.
   @Post('oauth/consent')
   async consent(
     @Req() req: BaseRequest,
     @Body()
     body: {
-      approve?: string;
+      approve?: boolean;
       client_id?: string;
       redirect_uri?: string;
       state?: string;
@@ -229,11 +276,17 @@ export class OauthFlowController {
       code_challenge_method?: string;
       resource?: string;
     },
-    @Res() res: Response,
-  ): Promise<void> {
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    res.setHeader('Content-Type', 'application/json');
+    // Nest defaults POST to 201; this isn't creating a top-level resource
+    // in the REST sense, it's an action - 200 on success, matching the
+    // same override /oauth/token already does for the same reason.
+    res.status(200);
+
     if (!req.session?.userId) {
-      res.status(401).send('<!doctype html><p>Not authenticated.</p>');
-      return;
+      res.status(401);
+      return JSON.stringify({ error: 'not_authenticated' });
     }
 
     let client: OauthClient;
@@ -241,22 +294,18 @@ export class OauthFlowController {
       client = await this.validateAuthorizeRequest(body);
     } catch (error) {
       if (error instanceof OauthFlowInvalidRequestError) {
-        res
-          .status(400)
-          .send(`<!doctype html><p>${escapeHtml(error.message)}</p>`);
-        return;
+        res.status(400);
+        return JSON.stringify({ error: error.message });
       }
       throw error;
     }
 
-    if (body.approve !== 'true') {
-      this.redirectWithError(
-        res,
-        body.redirect_uri!,
-        'access_denied',
-        body.state,
-      );
-      return;
+    if (body.approve !== true) {
+      const redirectUrl = this.buildRedirectUrl(body.redirect_uri!, {
+        error: 'access_denied',
+        state: body.state,
+      });
+      return JSON.stringify({ redirectUrl });
     }
 
     const consent = await this.oauthConsentService.createOne({
@@ -274,7 +323,11 @@ export class OauthFlowController {
       resource: body.resource!,
     });
 
-    this.redirectWithCode(res, body.redirect_uri!, code, body.state);
+    const redirectUrl = this.buildRedirectUrl(body.redirect_uri!, {
+      code,
+      state: body.state,
+    });
+    return JSON.stringify({ redirectUrl });
   }
 
   @Post('oauth/token')
@@ -462,28 +515,32 @@ export class OauthFlowController {
     return client;
   }
 
+  // Builds redirectUri + params, preserving any hash fragment already in
+  // redirectUri (URL.searchParams.set() inserts before the #, not after -
+  // this is what lets a frontend-route redirect_uri like
+  // "https://app.yewsearch.com/#/oauth-register" still work: the real
+  // ?code=/?state= lands in the query string ahead of the hash, and the
+  // SPA's hash router sees the route untouched). Used both for real HTTP
+  // redirects (redirectWithCode below) and for the JSON redirectUrl this
+  // controller's consent() handler returns instead of redirecting itself.
+  private buildRedirectUrl(
+    redirectUri: string,
+    params: Record<string, string | undefined>,
+  ): string {
+    const url = new URL(redirectUri);
+    for (const [key, value] of Object.entries(params)) {
+      if (value) url.searchParams.set(key, value);
+    }
+    return url.toString();
+  }
+
   private redirectWithCode(
     res: Response,
     redirectUri: string,
     code: string,
     state?: string,
   ): void {
-    const url = new URL(redirectUri);
-    url.searchParams.set('code', code);
-    if (state) url.searchParams.set('state', state);
-    res.redirect(302, url.toString());
-  }
-
-  private redirectWithError(
-    res: Response,
-    redirectUri: string,
-    error: string,
-    state?: string,
-  ): void {
-    const url = new URL(redirectUri);
-    url.searchParams.set('error', error);
-    if (state) url.searchParams.set('state', state);
-    res.redirect(302, url.toString());
+    res.redirect(302, this.buildRedirectUrl(redirectUri, { code, state }));
   }
 
   // Plain, unstyled, backend-rendered - not the Svelte frontend, not meant
@@ -503,39 +560,6 @@ ${failed ? '<p>Invalid email or password.</p>' : ''}
   <label>Email <input type="email" name="email" required /></label><br/>
   <label>Password <input type="password" name="password" required /></label><br/>
   <button type="submit">Log in</button>
-</form>
-</body></html>`;
-  }
-
-  private renderConsentPage(
-    clientLabel: string,
-    query: {
-      client_id: string;
-      redirect_uri: string;
-      state?: string;
-      code_challenge: string;
-      code_challenge_method: string;
-      resource: string;
-    },
-  ): string {
-    const hidden = (name: string, value?: string) =>
-      value === undefined
-        ? ''
-        : `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`;
-
-    return `<!doctype html>
-<html><body>
-<h1>Allow access?</h1>
-<p><strong>${escapeHtml(clientLabel)}</strong> wants to access your Yew Search data via MCP.</p>
-<form method="post" action="/oauth/consent">
-  ${hidden('client_id', query.client_id)}
-  ${hidden('redirect_uri', query.redirect_uri)}
-  ${hidden('state', query.state)}
-  ${hidden('code_challenge', query.code_challenge)}
-  ${hidden('code_challenge_method', query.code_challenge_method)}
-  ${hidden('resource', query.resource)}
-  <button type="submit" name="approve" value="true">Allow</button>
-  <button type="submit" name="approve" value="false">Deny</button>
 </form>
 </body></html>`;
   }
