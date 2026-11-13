@@ -1,0 +1,32 @@
+import { test } from '@playwright/test';
+import type { Client } from 'pg';
+
+import {
+  createDbClient,
+  clearDatabase,
+  seedAndLogin,
+  expectGuardedRouteRendered,
+} from './support/harness';
+
+let db: Client;
+
+test.beforeAll(async () => {
+  db = createDbClient();
+  await db.connect();
+});
+
+test.afterAll(async () => {
+  await db.end();
+});
+
+test.beforeEach(async () => {
+  await clearDatabase(db);
+});
+
+test('oauth-consent page renders', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  await seedAndLogin(db, page);
+  await expectGuardedRouteRendered(page, 'oauth-consent', pageErrors);
+});
