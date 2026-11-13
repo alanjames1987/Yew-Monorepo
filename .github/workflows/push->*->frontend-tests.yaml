@@ -1,13 +1,18 @@
-# this workflow runs the frontend Playwright tests on every push to any branch
+# Runs the frontend Playwright tests on every push to any branch. Runs in
+# parallel with the backend workflow (no dependency between them). The
+# frontend tests are full-stack: this job stands up the whole backend
+# (Postgres + Redis + OpenSearch + the running API) so the browser can
+# actually log in, and the Playwright process seeds/clears data directly in
+# Postgres the same way the backend e2e tests do.
 
 name: Push -> * -> Frontend - Tests
 
 on:
   push:
     branches:
-      - '*'         # matches every branch that doesn't contain a '/'
-      - '*/*'       # matches every branch containing a single '/'
-      - '**'        # matches every branch
+      - '*'
+      - '*/*'
+      - '**'
 
 jobs:
   frontend-tests:
@@ -15,47 +20,148 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: yew_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:8
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+      opensearch:
+        image: opensearchproject/opensearch:2.19.1
+        env:
+          discovery.type: single-node
+          plugins.security.disabled: 'true'
+          OPENSEARCH_INITIAL_ADMIN_PASSWORD: 'Str0ng!Passw0rd#2026'
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 9200:9200
+
+    env:
+      # Shared across the backend boot, the migrations, and the Playwright
+      # process (which seeds/clears Postgres directly). Matches the backend
+      # e2e workflow's values.
+      POSTGRES_URL: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: yew_test
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      OPENSEARCH_HOST: localhost
+      OPENSEARCH_PORT: 9200
+
     steps:
-      # checkout the code
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # set up pnpm
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
           version: 10
 
-      # set up Node.js
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'pnpm'
-          cache-dependency-path: './frontend/pnpm-lock.yaml'
+          cache-dependency-path: |
+            ./backend/pnpm-lock.yaml
+            ./frontend/pnpm-lock.yaml
 
-      # install dependencies
-      - name: Install dependencies
+      # --- Backend: build, migrate, and run it as a real server ---
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: pnpm install --frozen-lockfile
+
+      - name: Build backend
+        working-directory: ./backend
+        run: pnpm run build
+
+      # Clean slate, then run migrations against it - same sequence the
+      # backend e2e workflow uses (App bootstrap no longer synchronizes).
+      - name: Reset test database schema
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d yew_test -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+
+      - name: Run Postgres migrations
+        working-directory: ./backend
+        run: pnpm run migration-pg:run
+
+      - name: Run OpenSearch migrations
+        working-directory: ./backend
+        run: pnpm run migration-opensearch:run
+
+      # Start the API as a background process. HTTP_PORT=3000 matches the
+      # frontend's default BACKEND_URL (config.ts). CORS_ORIGINS allows the
+      # vite preview origin. NODE_ENV stays unset (development) so the
+      # session cookie is secure:false / sameSite:lax / no domain, which
+      # works over http on localhost. MONGO_MEMORY spins an in-memory Mongo.
+      - name: Start backend
+        working-directory: ./backend
+        run: nohup node --enable-source-maps dist/main > backend.log 2>&1 &
+        env:
+          HTTP_PORT: 3000
+          CORS_ORIGINS: 'http://localhost:4173'
+          FRONTEND_URL: 'http://localhost:4173'
+          LOGGER: 'TRUE'
+          MONGO_MEMORY: 'TRUE'
+          MONGOOSE_AUTO_INDEX: 'TRUE'
+          SESSION_DOMAIN: 'localhost'
+          HEADLESS_CRAWLER_URL: 'http://localhost:3030'
+          GOOGLE_CLIENT_ID: 'fake-google-client-id'
+          GOOGLE_CLIENT_SECRET: 'fake-google-client-secret'
+
+      - name: Wait for backend health
+        working-directory: ./backend
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/health > /dev/null; then
+              echo "backend is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "backend did not become healthy; logs:"
+          cat backend.log || true
+          exit 1
+
+      # --- Frontend: install, browser, run the full-stack Playwright tests ---
+
+      - name: Install frontend dependencies
         working-directory: ./frontend
         run: pnpm install --frozen-lockfile
 
-      # install the Playwright browser (chromium) plus its OS deps
       - name: Install Playwright browser
         working-directory: ./frontend
         run: pnpm exec playwright install --with-deps chromium
 
-      # run the Playwright tests - the config's webServer builds the app
-      # and serves it via `vite preview`, so no separate build step is
-      # needed here
+      # The config's webServer builds the app and serves it via vite preview
+      # on :4173. The built app's BACKEND_URL defaults to localhost:3000. The
+      # test seeds/clears Postgres directly using the POSTGRES_* env above.
       - name: Run frontend tests
         working-directory: ./frontend
         run: pnpm run test
-
-      # keep the HTML report on failure for debugging
-      - name: Upload Playwright report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: ./frontend/playwright-report/
-          retention-days: 7
