@@ -6,6 +6,7 @@
   import * as Dialog from './index.js';
   import { cn, type WithoutChildrenOrChild } from '$lib/utils.js';
   import type { ComponentProps } from 'svelte';
+  import { Spinner } from '$lib/components/ui/spinner/index.js';
 
   let {
     ref = $bindable(null),
@@ -13,11 +14,17 @@
     portalProps,
     children,
     showCloseButton = true,
+    loading = false,
     ...restProps
   }: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
     portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
     children: Snippet;
     showCloseButton?: boolean;
+    // Darkens this dialog's own content (not the page-level Dialog.Overlay
+    // behind it) and blocks interaction with it while a save/create request
+    // is in flight. Single opt-in point for every modal instead of each one
+    // rolling its own overlay - see Trello DHIsxkJ3.
+    loading?: boolean;
   } = $props();
 </script>
 
@@ -40,6 +47,15 @@
         <XIcon />
         <span class="sr-only">Close</span>
       </DialogPrimitive.Close>
+    {/if}
+    {#if loading}
+      <div
+        class="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-black/40"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <Spinner class="size-6 text-white" />
+      </div>
     {/if}
   </DialogPrimitive.Content>
 </DialogPortal>

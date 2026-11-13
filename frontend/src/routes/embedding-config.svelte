@@ -573,7 +573,7 @@
 
 <!-- Create Dialog -->
 <Dialog.Root bind:open={isCreateOpen}>
-  <Dialog.Content class="sm:max-w-md">
+  <Dialog.Content class="sm:max-w-md" loading={isCreating}>
     <Dialog.Header>
       <Dialog.Title>New Embedding Config</Dialog.Title>
       <Dialog.Description>

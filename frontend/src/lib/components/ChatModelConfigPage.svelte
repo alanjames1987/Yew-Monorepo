@@ -381,7 +381,10 @@
 
 <!-- Create / Edit Dialog -->
 <Dialog.Root bind:open={isFormOpen}>
-  <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+  <Dialog.Content
+    class="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+    loading={isSaving}
+  >
     <Dialog.Header>
       <Dialog.Title>
         {editingId ? `Edit ${itemTitle}` : `New ${itemTitle}`}

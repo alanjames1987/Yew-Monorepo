@@ -239,6 +239,24 @@
     return c.name || c.config?.model || 'Unnamed config';
   }
 
+  // selectedEmbeddingConfigId/selectedRagConfigId of '' means "none" - the
+  // explicit opt-out options below (Trello 0paoXnYb/Vsx8CxS3), not just an
+  // unset default - so these trigger labels need to say so rather than
+  // falling back to the generic placeholder text.
+  function embeddingConfigTriggerLabel(): string {
+    if (!selectedEmbeddingConfigId) return 'Do not use Vector Search';
+    const found = embeddingConfigs.find(
+      (c) => c.id === selectedEmbeddingConfigId,
+    );
+    return found ? embeddingConfigLabel(found) : 'Embedding config';
+  }
+
+  function ragConfigTriggerLabel(): string {
+    if (!selectedRagConfigId) return 'No Summary';
+    const found = ragConfigs.find((c) => c.id === selectedRagConfigId);
+    return found ? ragConfigLabel(found) : 'Summary model';
+  }
+
   function agentConfigLabel(c: AgentConfigOption): string {
     return c.name || c.config?.model || 'Unnamed config';
   }
@@ -292,7 +310,9 @@
 
   // filter data loading
 
-  async function fetchFilterOptions() {
+  async function fetchFilterOptions(
+    options: { skipRagDefault?: boolean; skipEmbeddingDefault?: boolean } = {},
+  ) {
     try {
       const [
         embeddingConfigsRes,
@@ -321,7 +341,11 @@
       if (embeddingConfigsRes.ok) {
         const data = await embeddingConfigsRes.json();
         embeddingConfigs = data.results;
-        if (!selectedEmbeddingConfigId && embeddingConfigs.length > 0) {
+        if (
+          !selectedEmbeddingConfigId &&
+          embeddingConfigs.length > 0 &&
+          !options.skipEmbeddingDefault
+        ) {
           selectedEmbeddingConfigId = embeddingConfigs[0].id;
         }
       }
@@ -329,7 +353,11 @@
       if (ragConfigsRes.ok) {
         const data = await ragConfigsRes.json();
         ragConfigs = data.results;
-        if (!selectedRagConfigId && ragConfigs.length > 0) {
+        if (
+          !selectedRagConfigId &&
+          ragConfigs.length > 0 &&
+          !options.skipRagDefault
+        ) {
           selectedRagConfigId = ragConfigs[0].id;
         }
       }
@@ -473,6 +501,7 @@
 
     if (!selectedRagConfigId) {
       summaryText = null;
+      isSummaryLoading = false;
       return;
     }
 
@@ -774,7 +803,16 @@
       selectedIntegrationIds = integrationIds;
     }
 
-    await fetchFilterOptions();
+    // A restored search (q present) whose URL omits ragConfigId/
+    // embeddingConfigId means the user explicitly picked "No Summary" /
+    // "Do not use Vector Search" when it was built (see performSearch) -
+    // don't let fetchFilterOptions' "first available" default silently
+    // turn that back on. A fresh, un-searched load still gets the normal
+    // default. See Trello Vsx8CxS3/0paoXnYb.
+    await fetchFilterOptions({
+      skipRagDefault: !!query && !ragConfigId,
+      skipEmbeddingDefault: !!query && !embeddingConfigId,
+    });
 
     // Set query from URL
     if (query) {
@@ -835,17 +873,10 @@
                 onValueChange={(v) => handleEmbeddingConfigChange(v)}
               >
                 <SelectTrigger class="w-56" aria-label="Embedding config">
-                  {embeddingConfigs.find(
-                    (c) => c.id === selectedEmbeddingConfigId,
-                  )
-                    ? embeddingConfigLabel(
-                        embeddingConfigs.find(
-                          (c) => c.id === selectedEmbeddingConfigId,
-                        )!,
-                      )
-                    : 'Embedding config'}
+                  {embeddingConfigTriggerLabel()}
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="" label="Do not use Vector Search" />
                   {#each embeddingConfigs as c}
                     <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
                   {/each}
@@ -865,13 +896,10 @@
                 onValueChange={(v) => handleRagConfigChange(v)}
               >
                 <SelectTrigger class="w-56" aria-label="RAG config">
-                  {ragConfigs.find((c) => c.id === selectedRagConfigId)
-                    ? ragConfigLabel(
-                        ragConfigs.find((c) => c.id === selectedRagConfigId)!,
-                      )
-                    : 'Summary model'}
+                  {ragConfigTriggerLabel()}
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="" label="No Summary" />
                   {#each ragConfigs as c}
                     <SelectItem value={c.id} label={ragConfigLabel(c)} />
                   {/each}
@@ -941,17 +969,10 @@
               onValueChange={(v) => handleEmbeddingConfigChange(v)}
             >
               <SelectTrigger class="w-56" aria-label="Embedding config">
-                {embeddingConfigs.find(
-                  (c) => c.id === selectedEmbeddingConfigId,
-                )
-                  ? embeddingConfigLabel(
-                      embeddingConfigs.find(
-                        (c) => c.id === selectedEmbeddingConfigId,
-                      )!,
-                    )
-                  : 'Embedding config'}
+                {embeddingConfigTriggerLabel()}
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="" label="Do not use Vector Search" />
                 {#each embeddingConfigs as c}
                   <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
                 {/each}
@@ -971,13 +992,10 @@
               onValueChange={(v) => handleRagConfigChange(v)}
             >
               <SelectTrigger class="w-56" aria-label="RAG config">
-                {ragConfigs.find((c) => c.id === selectedRagConfigId)
-                  ? ragConfigLabel(
-                      ragConfigs.find((c) => c.id === selectedRagConfigId)!,
-                    )
-                  : 'Summary model'}
+                {ragConfigTriggerLabel()}
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="" label="No Summary" />
                 {#each ragConfigs as c}
                   <SelectItem value={c.id} label={ragConfigLabel(c)} />
                 {/each}
@@ -1046,6 +1064,10 @@
                   <div class="text-foreground text-sm leading-relaxed">
                     <Markdown text={summaryText} />
                   </div>
+                {:else if !selectedRagConfigId}
+                  <p class="text-muted-foreground text-sm">
+                    No Summary Generated
+                  </p>
                 {:else}
                   <p class="text-muted-foreground text-sm">
                     No summary available.
