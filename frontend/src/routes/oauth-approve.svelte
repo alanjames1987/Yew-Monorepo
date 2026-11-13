@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { querystring } from 'svelte-spa-router';
+  import { get } from 'svelte/store';
   import { toast } from 'svelte-sonner';
   import { ShieldCheck } from 'lucide-svelte';
 
@@ -18,7 +20,11 @@
   // anyway for robustness: authenticatedFetch already redirects to
   // /login on a real 401 from POST /oauth/consent below, so there's no
   // extra handling needed for the edge case where it doesn't.
-  const params = new URLSearchParams(window.location.search);
+  //
+  // Params come from the hash's own query string (#/oauth-approve?...),
+  // not window.location.search - see OauthFlowController.buildRedirectUrl
+  // and Trello kH4G2s62 for why.
+  const params = new URLSearchParams(get(querystring) ?? '');
   const clientId = params.get('client_id');
   const redirectUri = params.get('redirect_uri');
   const oauthState = params.get('state');

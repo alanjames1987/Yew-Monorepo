@@ -150,11 +150,9 @@ export class OauthFlowController {
 
     if (!consent) {
       // Rendered on the frontend now (see Trello card 3JpaUeMf) - the
-      // backend only validates and hands off via redirect, same hash
-      // -preserving trick oauth-register.svelte already relies on
-      // (new URL(...).searchParams.set(...) puts ?params before the #,
-      // which this.buildRedirectUrl already does for the code/error
-      // redirects below, so it's reused here unchanged).
+      // backend only validates and hands off via redirect. buildRedirectUrl
+      // embeds these params inside the #/oauth-approve hash itself (see its
+      // own comment) so the SPA router sees a normal #/route?query shape.
       res.redirect(
         302,
         this.buildRedirectUrl(`${FRONTEND_URL}/#/oauth-approve`, {
@@ -515,22 +513,42 @@ export class OauthFlowController {
     return client;
   }
 
-  // Builds redirectUri + params, preserving any hash fragment already in
-  // redirectUri (URL.searchParams.set() inserts before the #, not after -
-  // this is what lets a frontend-route redirect_uri like
-  // "https://app.yewsearch.com/#/oauth-register" still work: the real
-  // ?code=/?state= lands in the query string ahead of the hash, and the
-  // SPA's hash router sees the route untouched). Used both for real HTTP
-  // redirects (redirectWithCode below) and for the JSON redirectUrl this
-  // controller's consent() handler returns instead of redirecting itself.
+  // Builds redirectUri + params. When redirectUri already has a hash
+  // fragment (true for every frontend-route redirect_uri we hand out
+  // ourselves, e.g. "https://app.yewsearch.com/#/oauth-register" or our own
+  // "#/oauth-approve"), the params are merged into that hash's own query
+  // string (#/route?params) rather than placed ahead of the hash
+  // (?params#/route). svelte-spa-router only avoids a full page reload
+  // between routes when the URL *before* the hash is unchanged, and every
+  // other route has no pre-hash query - putting state there broke
+  // client-side navigation (Trello kH4G2s62, same root cause already fixed
+  // for the search page in commit c42bcbb7). Hash-less redirect_uris (a
+  // real third-party OAuth client's own callback) are unaffected: the code
+  // still lands as an ordinary query param per the OAuth spec. Used both
+  // for real HTTP redirects (redirectWithCode below) and for the JSON
+  // redirectUrl this controller's consent() handler returns instead of
+  // redirecting itself.
   private buildRedirectUrl(
     redirectUri: string,
     params: Record<string, string | undefined>,
   ): string {
     const url = new URL(redirectUri);
-    for (const [key, value] of Object.entries(params)) {
-      if (value) url.searchParams.set(key, value);
+    const entries = Object.entries(params).filter(([, value]) => value);
+
+    if (url.hash) {
+      const [hashPath, hashQuery] = url.hash.slice(1).split('?');
+      const hashParams = new URLSearchParams(hashQuery ?? '');
+      for (const [key, value] of entries) {
+        hashParams.set(key, value!);
+      }
+      const queryString = hashParams.toString();
+      url.hash = queryString ? `${hashPath}?${queryString}` : hashPath;
+    } else {
+      for (const [key, value] of entries) {
+        url.searchParams.set(key, value!);
+      }
     }
+
     return url.toString();
   }
 

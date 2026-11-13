@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { push } from 'svelte-spa-router';
+  import { push, querystring } from 'svelte-spa-router';
+  import { get } from 'svelte/store';
   import { toast } from 'svelte-sonner';
   import { Copy, Check } from 'lucide-svelte';
 
@@ -9,14 +10,13 @@
   // No authGuard on this route - see Trello card bkKiPFVY. The backend's
   // /oauth/authorize and /oauth/consent redirect here via a registered
   // client's redirect_uri ("https://app.yewsearch.com/#/oauth-register"),
-  // appended with a real ?code=...&state=... query string (before the
-  // hash - see OauthFlowController.redirectWithCode, which uses
-  // URL.searchParams.set() on a URL object, preserving the hash fragment
-  // rather than appending after it). That landing can happen before this
-  // tab has ever established its own app session, so gating this page
+  // with ?code=...&state=... merged into the hash's own query string
+  // (#/oauth-register?code=...) rather than ahead of the hash - see
+  // OauthFlowController.buildRedirectUrl. That landing can happen before
+  // this tab has ever established its own app session, so gating this page
   // behind authGuard would redirect it away before the code is ever
   // readable - the exact bug this page exists to fix.
-  const params = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams(get(querystring) ?? '');
   const code = params.get('code');
   const oauthState = params.get('state');
   const error = params.get('error');

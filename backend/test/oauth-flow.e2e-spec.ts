@@ -236,9 +236,15 @@ describe('MCP OAuth flow (e2e)', () => {
         approveRedirect.headers.location as string,
       );
       expect(approveLocation.origin).toBe(process.env.FRONTEND_URL);
-      expect(approveLocation.hash.split('?')[0]).toBe('#/oauth-approve');
-      expect(approveLocation.searchParams.get('client_id')).toBe(clientId);
-      expect(approveLocation.searchParams.get('state')).toBe('xyz');
+      // Params live inside the hash's own query string (#/route?params),
+      // not ahead of the hash - see buildRedirectUrl's comment.
+      const [approveHashPath, approveHashQuery] = approveLocation.hash
+        .slice(1)
+        .split('?');
+      expect(approveHashPath).toBe('/oauth-approve');
+      const approveHashParams = new URLSearchParams(approveHashQuery);
+      expect(approveHashParams.get('client_id')).toBe(clientId);
+      expect(approveHashParams.get('state')).toBe('xyz');
 
       // oauth-approve.svelte calls this to show the app's display name -
       // unauthenticated by design, see the controller's own comment.
