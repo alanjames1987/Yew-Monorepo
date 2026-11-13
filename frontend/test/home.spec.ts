@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
-import { createDbClient, clearDatabase, seedAndLogin } from './support/harness';
+import { createDbClient, clearDatabase } from './util/database';
+import { seedAndLogin } from './util/user.mock';
 
 // `/` is a redirect page (home.svelte sends the browser to /#/search).
 let db: Client;

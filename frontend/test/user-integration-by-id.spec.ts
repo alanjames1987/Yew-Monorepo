@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
-import { createDbClient, clearDatabase, seedAndLogin } from './support/harness';
+import { createDbClient, clearDatabase } from './util/database';
+import { seedAndLogin } from './util/user.mock';
 
 // The dynamic /user-integration/:id route. With no matching integration it
 // renders its "Integration Not Found" state - which is enough to prove the
@@ -31,7 +32,7 @@ test('user-integration detail page renders (not-found state)', async ({
   await page.goto('/#/user-integration/00000000-0000-4000-8000-000000000000');
 
   await expect(
-    page.getByText('Integration Not Found', { exact: false }),
+    page.getByRole('heading', { name: 'Integration Not Found' }),
   ).toBeVisible();
   expect(pageErrors, 'page errors on user-integration/:id').toEqual([]);
 });

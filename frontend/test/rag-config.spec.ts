@@ -1,12 +1,9 @@
 import { test } from '@playwright/test';
 import type { Client } from 'pg';
 
-import {
-  createDbClient,
-  clearDatabase,
-  seedAndLogin,
-  expectGuardedRouteRendered,
-} from './support/harness';
+import { createDbClient, clearDatabase } from './util/database';
+import { seedAndLogin } from './util/user.mock';
+import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
 

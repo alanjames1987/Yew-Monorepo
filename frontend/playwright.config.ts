@@ -21,7 +21,7 @@ export default defineConfig({
   reporter: 'list',
   // Starts the fake OpenAI-compatible LLM server the config create tests
   // validate against.
-  globalSetup: './test/support/global-setup.ts',
+  globalSetup: './test/util/global-setup.ts',
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',

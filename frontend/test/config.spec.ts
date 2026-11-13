@@ -6,7 +6,7 @@ import {
   FAKE_LLM_API_KEY,
   FAKE_LLM_MODEL,
   FAKE_LLM_EMBEDDING_DIMENSION,
-} from './support/fake-llm-server';
+} from './util/fake-llm-server';
 
 // Trello ioOIGM1v - the config create API tests. Each config endpoint
 // validates against the real provider on create (agent/rag invoke the chat
