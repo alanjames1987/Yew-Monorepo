@@ -75,7 +75,12 @@ test('deletes a rag config through the UI', async ({ page }) => {
   await createConfigViaApi(page, 'rag-config', { name: 'Delete me rag' });
   await page.goto('/#/rag-config');
 
-  await expect(page.getByText('Delete me rag')).toBeVisible();
+  // Scope to the card title - the delete AlertDialog's description also
+  // contains the name, so an ambiguous getByText throws strict-mode mid-delete.
+  const cardTitle = page.locator('[data-slot="card-title"]', {
+    hasText: 'Delete me rag',
+  });
+  await expect(cardTitle).toBeVisible();
 
   // Delete from the card, then confirm in the AlertDialog.
   await page.getByRole('button', { name: 'Delete' }).click();
@@ -84,5 +89,6 @@ test('deletes a rag config through the UI', async ({ page }) => {
     .getByRole('button', { name: 'Delete' })
     .click();
 
-  await expect(page.getByText('Delete me rag')).toBeHidden();
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(cardTitle).toBeHidden();
 });
