@@ -20,6 +20,7 @@
   import UserIntegrationById from './routes/user-integration-by-id.svelte';
   import UserSession from './routes/user-session.svelte';
   import OauthConsent from './routes/oauth-consent.svelte';
+  import OauthRegister from './routes/oauth-register.svelte';
   import Search from './routes/search.svelte';
   import EmbeddingConfig from './routes/embedding-config.svelte';
   import RagConfig from './routes/rag-config.svelte';
@@ -64,6 +65,8 @@
       component: OauthConsent as any,
       conditions: [authGuard],
     }),
+    // Unguarded - see oauth-register.svelte's own comment for why.
+    '/oauth-register': OauthRegister as any,
     '/search': wrap({ component: Search as any, conditions: [authGuard] }),
     '/embedding-config': wrap({
       component: EmbeddingConfig as any,
