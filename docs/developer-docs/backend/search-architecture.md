@@ -123,9 +123,8 @@ the vector weight, not resolved.
 ## Constraint: `content.metadata` is never a ranking signal
 
 Do not filter, score, or boost search results based on any
-`content.metadata` field (e.g. the `category` field the
-`experiment-wikipedia-ingestion` integration writes), in `SearchService` or
-any future ranking work.
+`content.metadata` field (e.g. a `category` field an integration might
+write), in `SearchService` or any future ranking work.
 
 **Why**: `metadata` is a free-form, per-integration bag with no shared
 schema across integrations - the `crawler` integration doesn't emit
