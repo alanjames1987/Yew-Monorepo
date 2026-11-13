@@ -84,15 +84,12 @@ export async function seedOAuthConsent(
 ): Promise<string> {
   const { rows: clientRows } = await db.query<{ id: string }>(
     `INSERT INTO "oauth_client"
-       (client_id, client_name, redirect_uris, grant_types, response_types, token_endpoint_auth_method)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+       (client_id, client_name, redirect_uris)
+     VALUES ($1, $2, $3) RETURNING id`,
     [
       'test-client-1',
       clientName,
       JSON.stringify(['https://app.yewsearch.com/#/oauth-register']),
-      JSON.stringify(['authorization_code']),
-      JSON.stringify(['code']),
-      'none',
     ],
   );
   const { rows } = await db.query<{ id: string }>(
