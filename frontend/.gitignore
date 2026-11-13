@@ -2,3 +2,9 @@ plans
 
 # Local development config (optional)
 public/config.js
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
