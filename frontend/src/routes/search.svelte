@@ -1,7 +1,7 @@
 <script lang="ts">
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search } from 'lucide-svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { querystring } from 'svelte-spa-router';
   import { toast } from 'svelte-sonner';
@@ -435,6 +435,40 @@
   }
 
   /**
+   * resetToNewSearch - Return to the empty, centered "new search" state:
+   * clear the query, results, pagination, and any in-flight summary/agent
+   * streams, but keep the user's filter selections. Mirrors a fresh load of
+   * /search with no query parameters. Called by the $effect below when the
+   * user navigates back to a param-less /search.
+   */
+  function resetToNewSearch() {
+    summaryEventSource?.close();
+    summaryEventSource = null;
+    agentEventSource?.close();
+    agentEventSource = null;
+
+    searchInput = '';
+    searchQuery = '';
+    hasSearched = false;
+    isLoading = false;
+
+    searchResults = [];
+    totalResults = 0;
+    totalPages = 1;
+    currentPage = 1;
+
+    summaryText = null;
+    isSummaryLoading = false;
+
+    agentEvents = [];
+    isAgentRunning = false;
+    hasAgentRun = false;
+    activeAnswerTab = 'summary';
+
+    contentSidebarOpen = false;
+  }
+
+  /**
    * handlePaginationClick - Handles pagination button clicks
    */
   function handlePaginationClick(newPage: number) {
@@ -830,6 +864,26 @@
 
       // Trigger search with URL parameters
       performSearch();
+    }
+  });
+
+  // Reset to the fresh "new search" state when the user navigates back to
+  // /search with no query parameters - e.g. clicking the "Search" link in
+  // the sidebar while a search is active. svelte-spa-router keeps the same
+  // route component mounted across #/search?q=... -> #/search, so onMount
+  // never re-runs and the old query/results would otherwise stay on screen
+  // under an empty URL. See Trello card bINMK7st.
+  //
+  // This depends ONLY on $querystring. performSearch updates the URL via
+  // history.pushState (no hashchange), which svelte-spa-router's
+  // $querystring never sees, so the store changes only on a genuine hash
+  // navigation. hasSearched is read via untrack so starting a search (which
+  // flips hasSearched true while $querystring is still empty from a fresh
+  // load) can't re-trigger this and wipe the search the user just began.
+  $effect(() => {
+    const hasQueryParam = new URLSearchParams($querystring ?? '').has('q');
+    if (!hasQueryParam && untrack(() => hasSearched)) {
+      resetToNewSearch();
     }
   });
 </script>
