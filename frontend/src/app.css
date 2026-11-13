@@ -139,4 +139,15 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Tailwind v4's preflight no longer gives buttons a pointer cursor, which
+     left non-<Button> interactive controls (e.g. the Summary/Agent tabs
+     toggle, select triggers, pagination) with the default arrow on hover.
+     Enforce it globally for every enabled button-like control rather than
+     per-component, so new ones can't regress. A more specific `cursor-*`
+     utility still wins (utilities layer after base). See Trello jqZHPiL6
+     (the toggle bug) and p2joEJ9J (confirm all buttons). */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
 }
