@@ -11,10 +11,17 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: './test',
-  fullyParallel: true,
+  // Serial: every test mutates the same Postgres (truncate + seed), so
+  // running spec files in parallel would race the shared DB - same reason
+  // the backend e2e runs --runInBand.
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: 'list',
+  // Starts the fake OpenAI-compatible LLM server the config create tests
+  // validate against.
+  globalSetup: './test/support/global-setup.ts',
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
