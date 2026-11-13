@@ -29,9 +29,6 @@ export interface OauthClient {
   clientId: string;
   clientName: string | null;
   redirectUris: string[];
-  grantTypes: string[];
-  responseTypes: string[];
-  tokenEndpointAuthMethod: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -68,9 +65,6 @@ export class OauthClientService {
       clientId: entity.clientId,
       clientName: entity.clientName,
       redirectUris: entity.redirectUris,
-      grantTypes: entity.grantTypes,
-      responseTypes: entity.responseTypes,
-      tokenEndpointAuthMethod: entity.tokenEndpointAuthMethod,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -98,9 +92,6 @@ export class OauthClientService {
       clientId: randomBytes(32).toString('base64url'),
       clientName: values.clientName || null,
       redirectUris: values.redirectUris,
-      grantTypes: ['authorization_code', 'refresh_token'],
-      responseTypes: ['code'],
-      tokenEndpointAuthMethod: 'none',
     });
 
     const saved = await this.oauthClientRepository.save(entity);

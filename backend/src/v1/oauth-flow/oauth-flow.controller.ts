@@ -104,9 +104,12 @@ export class OauthFlowController {
       client_id: client.clientId,
       client_name: client.clientName,
       redirect_uris: client.redirectUris,
-      grant_types: client.grantTypes,
-      response_types: client.responseTypes,
-      token_endpoint_auth_method: client.tokenEndpointAuthMethod,
+      // Static for this server - no longer stored per-client. Must stay in
+      // sync with the authorize/token endpoints and the .well-known metadata
+      // above, all of which assume exactly these values.
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
     });
   }
 
