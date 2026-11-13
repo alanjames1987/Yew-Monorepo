@@ -98,8 +98,6 @@
     id: string;
     userIntegrationId: string;
     embeddingConfigId: string;
-    chunkSize: number | null;
-    chunkOverlap: number | null;
   }
 
   // Constants

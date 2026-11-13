@@ -19,12 +19,9 @@ import { EmbeddingConfigEntity } from '../../embedding-config/entities/embedding
 // that integration's content against it - there is no per-content-row
 // selection, it's always inherited from this table.
 //
-// chunkSize/chunkOverlap live here, not only on embedding_config, so one
-// embedding_config (one provider/API key) can be reused across
-// integrations with different chunking needs without duplicating
-// credentials just to vary chunk size. Null means "use the
-// embedding_config's own config.chunkSize/chunkOverlap" - resolved by
-// EmbeddingIndexerService, not by a database default.
+// This is a plain join table (plus denormalized userId) - chunking is
+// configured on embedding_config itself, not per attachment. To vary
+// chunking, create a separate embedding_config.
 //
 // userId is denormalized from the owning user_integration, same pattern
 // UserIntegrationContentEntity already uses, so ownership-scoped queries
@@ -49,12 +46,6 @@ export class UserIntegrationEmbeddingConfigEntity {
 
   @Column({ type: 'uuid' })
   public embeddingConfigId: string;
-
-  @Column({ type: 'int', nullable: true })
-  public chunkSize: number | null;
-
-  @Column({ type: 'int', nullable: true })
-  public chunkOverlap: number | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;

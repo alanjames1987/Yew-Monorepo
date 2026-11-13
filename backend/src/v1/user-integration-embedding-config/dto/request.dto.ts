@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsUUID, IsInt, IsOptional, IsArray, Min } from 'class-validator';
+import { IsUUID, IsOptional, IsArray } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
@@ -30,28 +30,6 @@ export class UserIntegrationEmbeddingConfigCreateOneBodyDTO {
   })
   @IsUUID()
   public embeddingConfigId: string;
-
-  @ApiPropertyOptional({
-    type: Number,
-    description:
-      "Chunk size override in characters for this attachment only - falls back to the embedding_config's own config.chunkSize when omitted",
-    example: 2000,
-  })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  public chunkSize?: number;
-
-  @ApiPropertyOptional({
-    type: Number,
-    description:
-      "Chunk overlap override in characters for this attachment only - falls back to the embedding_config's own config.chunkOverlap when omitted",
-    example: 200,
-  })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  public chunkOverlap?: number;
 }
 
 export class UserIntegrationEmbeddingConfigReadManyQueryDTO extends BaseReadManyQueryDTO {
@@ -103,25 +81,4 @@ export class UserIntegrationEmbeddingConfigReadManyQueryDTO extends BaseReadMany
   @IsArray()
   @IsUUID('4', { each: true })
   public ninEmbeddingConfigIds?: string[];
-}
-
-// userIntegrationId/embeddingConfigId are not mutable - changing which
-// integration or config a record points at is a new attachment, not an
-// update. Only the chunk overrides can change post-creation.
-export class UserIntegrationEmbeddingConfigUpdateOneBodyDTO {
-  constructor(value: any) {
-    Object.assign(this, value);
-  }
-
-  @ApiPropertyOptional({ type: Number, example: 2000 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  public chunkSize?: number;
-
-  @ApiPropertyOptional({ type: Number, example: 200 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  public chunkOverlap?: number;
 }

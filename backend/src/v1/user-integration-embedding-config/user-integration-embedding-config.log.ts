@@ -28,13 +28,6 @@ export const userIntegrationEmbeddingConfigLogs = createLogs(
     readOneNotFoundError:
       'User integration embedding config not found for id: $ID',
 
-    // updateOne method
-    updateOneStarting:
-      'User integration embedding config update initiated for id: $ID',
-    updateOneComplete: 'User integration embedding config $ID updated',
-    updateOneNotFoundError:
-      'User integration embedding config update failed - not found for id: $ID',
-
     // deleteOne method
     deleteOneStarting:
       'User integration embedding config deletion initiated for id: $ID',

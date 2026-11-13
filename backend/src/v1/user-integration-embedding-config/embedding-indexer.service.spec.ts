@@ -47,8 +47,6 @@ describe('EmbeddingIndexerService', () => {
 
   const attachment = {
     attachmentId: 'att-1',
-    chunkSize: null,
-    chunkOverlap: null,
     embeddingConfig: {
       id: 'ec-1',
       provider: 'openai',

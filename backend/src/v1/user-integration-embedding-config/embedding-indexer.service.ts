@@ -222,17 +222,11 @@ export class EmbeddingIndexerService {
       return;
     }
 
-    // Resolution order: this attachment's own override -> the
-    // embedding_config's own config value -> hardcoded default. Lets one
-    // embedding_config be reused across integrations with different
-    // chunking needs without duplicating credentials just to vary chunk
-    // size - see plans/advanced-search-vector-embeddings.md.
-    const chunkSize =
-      attachment.chunkSize ?? embeddingConfig.chunkSize ?? DEFAULT_CHUNK_SIZE;
-    const chunkOverlap =
-      attachment.chunkOverlap ??
-      embeddingConfig.chunkOverlap ??
-      DEFAULT_CHUNK_OVERLAP;
+    // Resolution order: the embedding_config's own value -> hardcoded
+    // default. Chunking is configured on embedding_config, not per
+    // attachment - see plans/advanced-search-vector-embeddings.md.
+    const chunkSize = embeddingConfig.chunkSize ?? DEFAULT_CHUNK_SIZE;
+    const chunkOverlap = embeddingConfig.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP;
 
     const chunks = chunkText(body, chunkSize, chunkOverlap);
 

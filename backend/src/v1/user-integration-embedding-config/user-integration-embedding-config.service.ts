@@ -28,8 +28,6 @@ export interface UserIntegrationEmbeddingConfig {
   userId: string;
   userIntegrationId: string;
   embeddingConfigId: string;
-  chunkSize: number | null;
-  chunkOverlap: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,8 +36,6 @@ export interface UserIntegrationEmbeddingConfigCreateOneInput {
   userId: string;
   userIntegrationId: string;
   embeddingConfigId: string;
-  chunkSize?: number | null;
-  chunkOverlap?: number | null;
 }
 
 export interface UserIntegrationEmbeddingConfigReadManyInput
@@ -51,27 +47,17 @@ export interface UserIntegrationEmbeddingConfigReadManyInput
   ninEmbeddingConfigIds?: string[];
 }
 
-export interface UserIntegrationEmbeddingConfigUpdateOneInput {
-  userId: string;
-  id: string;
-  chunkSize?: number | null;
-  chunkOverlap?: number | null;
-}
-
 export interface UserIntegrationEmbeddingConfigDeleteOneInput {
   userId: string;
   id: string;
 }
 
-// Internal-only shape for the indexer - the attachment's own chunk
-// overrides plus the full embedding_config (with credentials) it points
-// at, loaded via this entity's own relation rather than by calling
-// EmbeddingConfigService, so this module doesn't need a dependency back
-// on EmbeddingConfigService for this particular read.
+// Internal-only shape for the indexer - the full embedding_config (with
+// credentials) an attachment points at, loaded via this entity's own
+// relation rather than by calling EmbeddingConfigService, so this module
+// doesn't need a dependency back on EmbeddingConfigService for this read.
 export interface AttachedEmbeddingConfig {
   attachmentId: string;
-  chunkSize: number | null;
-  chunkOverlap: number | null;
   embeddingConfig: {
     id: string;
     provider: string;
@@ -104,8 +90,6 @@ export class UserIntegrationEmbeddingConfigService {
       userId: entity.userId,
       userIntegrationId: entity.userIntegrationId,
       embeddingConfigId: entity.embeddingConfigId,
-      chunkSize: entity.chunkSize,
-      chunkOverlap: entity.chunkOverlap,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -150,8 +134,6 @@ export class UserIntegrationEmbeddingConfigService {
       userId: userIntegration.userId,
       userIntegrationId: values.userIntegrationId,
       embeddingConfigId: values.embeddingConfigId,
-      chunkSize: values.chunkSize ?? null,
-      chunkOverlap: values.chunkOverlap ?? null,
     });
 
     try {
@@ -284,57 +266,6 @@ export class UserIntegrationEmbeddingConfigService {
     return this.toDomain(entity);
   }
 
-  async updateOne(
-    values: UserIntegrationEmbeddingConfigUpdateOneInput,
-  ): Promise<UserIntegrationEmbeddingConfig> {
-    const context = {
-      module: 'UserIntegrationEmbeddingConfigService',
-      method: 'updateOne',
-      ...this.contextService.getLoggingContext(),
-      id: values.id,
-    };
-
-    this.logger.logWithContext(
-      userIntegrationEmbeddingConfigLogs.updateOneStarting.replace({
-        id: values.id,
-      }),
-      context,
-    );
-
-    const entity = await this.repository.findOne({
-      where: { id: values.id, userId: values.userId },
-    });
-
-    if (!entity) {
-      this.logger.errorWithContext(
-        userIntegrationEmbeddingConfigLogs.updateOneNotFoundError.replace({
-          id: values.id,
-        }),
-        '',
-        context,
-      );
-      throw new UserIntegrationEmbeddingConfigNotFoundError(values.id);
-    }
-
-    if (values.chunkSize !== undefined) {
-      entity.chunkSize = values.chunkSize;
-    }
-    if (values.chunkOverlap !== undefined) {
-      entity.chunkOverlap = values.chunkOverlap;
-    }
-
-    const saved = await this.repository.save(entity);
-
-    this.logger.logWithContext(
-      userIntegrationEmbeddingConfigLogs.updateOneComplete.replace({
-        id: values.id,
-      }),
-      context,
-    );
-
-    return this.toDomain(saved);
-  }
-
   async deleteOne(
     values: UserIntegrationEmbeddingConfigDeleteOneInput,
   ): Promise<void> {
@@ -396,8 +327,6 @@ export class UserIntegrationEmbeddingConfigService {
 
     return entities.map((entity) => ({
       attachmentId: entity.id,
-      chunkSize: entity.chunkSize,
-      chunkOverlap: entity.chunkOverlap,
       embeddingConfig: {
         id: entity.embeddingConfig.id,
         provider: entity.embeddingConfig.provider,

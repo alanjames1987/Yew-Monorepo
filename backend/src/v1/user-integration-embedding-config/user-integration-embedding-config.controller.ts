@@ -8,7 +8,6 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
-  Patch,
   Post,
   Query,
   Req,
@@ -41,22 +40,21 @@ import { EmbeddingConfigNotFoundError } from '../embedding-config/embedding-conf
 import {
   UserIntegrationEmbeddingConfigCreateOneBodyDTO,
   UserIntegrationEmbeddingConfigReadManyQueryDTO,
-  UserIntegrationEmbeddingConfigUpdateOneBodyDTO,
 } from './dto/request.dto';
 
 import {
   UserIntegrationEmbeddingConfigCreateOneResponseDTO,
   UserIntegrationEmbeddingConfigReadManyResponseDTO,
   UserIntegrationEmbeddingConfigReadOneResponseDTO,
-  UserIntegrationEmbeddingConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
 
-// Full first-class resource, same shape as every other resource in this
-// API (createOne/readMany/readOne/updateOne/deleteOne) - deliberately not
-// a nested "attach/detach" action under /v1/embedding-config, since a
-// user_integration_embedding_config row is a real record (id, timestamps,
-// its own chunk overrides), not just a boolean flag on some other
-// resource. See plans/advanced-search-vector-embeddings.md.
+// Full first-class resource (createOne/readMany/readOne/deleteOne) -
+// deliberately not a nested "attach/detach" action under
+// /v1/embedding-config, since a user_integration_embedding_config row is a
+// real record (id, timestamps), not just a boolean flag on some other
+// resource. It is immutable once created - to change which config an
+// integration uses, detach and attach a new one. See
+// plans/advanced-search-vector-embeddings.md.
 @ApiTags('User Integration Embedding Config')
 @UseGuards(AuthorizationGuard)
 @Controller({
@@ -85,8 +83,6 @@ export class UserIntegrationEmbeddingConfigController {
         userId: req.user.id,
         userIntegrationId: body.userIntegrationId,
         embeddingConfigId: body.embeddingConfigId,
-        chunkSize: body.chunkSize,
-        chunkOverlap: body.chunkOverlap,
       });
 
       // Attaching a config is the moment the user actually wants search
@@ -204,31 +200,6 @@ export class UserIntegrationEmbeddingConfigController {
     try {
       const result = await this.service.readOne(req.user.id, id);
       return new UserIntegrationEmbeddingConfigReadOneResponseDTO({ result });
-    } catch (error) {
-      if (error instanceof UserIntegrationEmbeddingConfigNotFoundError) {
-        throw new NotFoundException(error.message);
-      }
-      throw error;
-    }
-  }
-
-  @Patch(':id')
-  @ApiBody({ type: UserIntegrationEmbeddingConfigUpdateOneBodyDTO })
-  @ApiOkResponse({ type: UserIntegrationEmbeddingConfigUpdateOneResponseDTO })
-  async updateOne(
-    @Req() req: BaseRequest,
-    @Param('id') id: string,
-    @Body() body: UserIntegrationEmbeddingConfigUpdateOneBodyDTO,
-  ): Promise<UserIntegrationEmbeddingConfigUpdateOneResponseDTO> {
-    try {
-      const result = await this.service.updateOne({
-        userId: req.user.id,
-        id,
-        chunkSize: body.chunkSize,
-        chunkOverlap: body.chunkOverlap,
-      });
-
-      return new UserIntegrationEmbeddingConfigUpdateOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof UserIntegrationEmbeddingConfigNotFoundError) {
         throw new NotFoundException(error.message);

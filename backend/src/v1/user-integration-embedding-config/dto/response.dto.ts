@@ -4,7 +4,6 @@ import {
   BaseCreateOneResponseDTO,
   BaseReadManyResponseDTO,
   BaseReadOneResponseDTO,
-  BaseUpdateOneResponseDTO,
 } from '../../../common/dto/responses';
 
 export class UserIntegrationEmbeddingConfigResult {
@@ -19,12 +18,6 @@ export class UserIntegrationEmbeddingConfigResult {
 
   @ApiProperty({ type: String })
   public embeddingConfigId: string;
-
-  @ApiProperty({ type: Number, nullable: true })
-  public chunkSize: number | null;
-
-  @ApiProperty({ type: Number, nullable: true })
-  public chunkOverlap: number | null;
 
   @ApiProperty({ type: Date })
   public createdAt: Date;
@@ -46,9 +39,4 @@ export class UserIntegrationEmbeddingConfigReadOneResponseDTO extends BaseReadOn
 export class UserIntegrationEmbeddingConfigReadManyResponseDTO extends BaseReadManyResponseDTO {
   @ApiProperty({ type: [UserIntegrationEmbeddingConfigResult] })
   public results: UserIntegrationEmbeddingConfigResult[];
-}
-
-export class UserIntegrationEmbeddingConfigUpdateOneResponseDTO extends BaseUpdateOneResponseDTO {
-  @ApiProperty({ type: UserIntegrationEmbeddingConfigResult })
-  public result: UserIntegrationEmbeddingConfigResult;
 }
