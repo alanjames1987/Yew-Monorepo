@@ -9,12 +9,16 @@ file overrides them.
 
 ## Source of truth
 
+- **Start here, once per conversation, before anything else:**
+  `ai/skills/bootstrap-context/SKILL.md`
 - Core policy: `ai/policies/core.md`
 - Workflow specs: `ai/workflows/`
 - Integration creation workflow: `ai/workflows/create-integration.md`
 - Agentic local-dev loop: `ai/workflows/agentic-loop.md`
 - Skills (canonical): `ai/skills/`
 - Shared integration skill: `ai/skills/integrations/SKILL.md`
+- Trello board access: `ai/skills/trello/SKILL.md`
+- Production/homelab access and deploy: `ai/skills/homelab-ops/SKILL.md`
 
 If provider-specific files exist (`CLAUDE.md`, `GEMINI.md`), treat them as thin
 wrappers. Shared behavior belongs here and in `ai/`.

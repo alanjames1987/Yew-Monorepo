@@ -83,7 +83,11 @@ actually go get it:
   live, how a given piece of tooling is invoked) - skim every
   `ai/skills/*/SKILL.md` before assuming you don't know how to do
   something. This is their actual purpose; treat them as the source of
-  truth, not memory.
+  truth, not memory. In particular: `ai/skills/trello/SKILL.md` for board
+  access (credentials, list/label ids, conventions) and
+  `ai/skills/homelab-ops/SKILL.md` for reaching production (logs, prod
+  DB, Ollama, build+deploy) - both added 2026-11-13 and not yet reflected
+  anywhere else in this file's prose.
 - **Why a decision was made a certain way** - `docs/docs/what-we-picked/`
   and, for search ranking specifically, `docs/docs/backend/search-architecture.md`.
   If you're about to propose a change and can't find the rationale for the
@@ -100,37 +104,33 @@ actually go get it:
   `ai/skills/bootstrap-tooling/SKILL.md`. Verify it's actually complete
   against what a task needs rather than assuming; skill docs can lag tool
   changes the same way any doc can.
-- **The deploy/build/verify loop** - this is genuinely non-obvious and
-  expensive to rediscover by trial and error, so it's summarized directly
-  here rather than only pointed at:
-  - Versioning is CalVer (`YYYY.MM.DD.patch`,
-    `docs/docs/what-we-picked/why-calver.md`) - patch increments once per
-    build for any reason, resets to `.0` only when the date changes.
-  - `.gitlab-ci.yml` has `manual-build-*` and `manual-deploy-*` jobs per
-    service (backend/app/website/developers-docs); drive them with `glab`.
-  - All four AWS ECS services share **one Terraform state file**
-    (`yew-search-terraform-state/aws/dev/terraform.tfstate`). Deploys
-    against different services still contend for the same state lock -
-    run them sequentially, never in parallel, even though they're
-    logically independent services.
-  - Postgres migrations and the hand-rolled Elasticsearch migration system
-    (`backend/src/migrations/pg/` and `backend/src/migrations/es/`) must land *before* code depending on
-    them deploys - verify migration-then-deploy ordering explicitly rather
-    than assuming a deploy pipeline enforces it for you.
-  - Verify each service's live version after deploying (e.g.
-    `curl .../health` reporting `APP_VERSION`) rather than trusting that a
-    green pipeline means the right thing is actually live.
+- **The deploy/build/verify loop** - `ai/skills/homelab-ops/SKILL.md` has
+  the full current sequence (CalVer tag → `glab`-triggered GitLab CI
+  manual-build job → `docker compose pull`/`up -d --no-deps` on the
+  homelab "Brain" → verify health). **Production moved off AWS/ECS/
+  Terraform on 2026-11-01** - if you encounter older text (including, at
+  one point, this file) describing a Terraform-state-locked ECS deploy for
+  backend/frontend, it's stale; homelab-ops is the current source of
+  truth for those two services. Versioning is still CalVer
+  (`YYYY.MM.DD.patch`, `docs/docs/what-we-picked/why-calver.md`) - patch
+  increments once per build for any reason, resets to `.0` only when the
+  date changes. Postgres migrations run automatically on backend
+  container boot; confirm via the container's own startup logs rather
+  than assuming a clean deploy implies they landed.
 - **Safe destructive git operations** (history rewrites, force-pushes) -
-  this repo's `origin` remote fans out to **three push URLs**
-  (GitHub + gitlab.com + a homelab GitLab instance) from one remote name;
-  pushing "to origin" pushes to all three. gitlab.com's `main` branch is
+  this repo has **two separate single-URL remotes**, `origin` (GitHub) and
+  `gitlab` (gitlab.com) - verify with `git remote -v` before assuming
+  otherwise, since this has been wrong in this file before. A normal push
+  needs both (`git push origin main && git push gitlab main`); there is
+  no third homelab GitLab remote configured in this checkout as of
+  2026-11-13. gitlab.com's `main` branch is
   protected against force-push. If a task genuinely requires rewriting
   history:
   1. Back up first - `git bundle create <path> --all` - before touching
      anything.
   2. `git-filter-repo` removes the `origin` remote as a safety measure; it
-     must be re-added afterward with the same three push URLs (check
-     `git remote -v` beforehand and restore exactly).
+     must be re-added afterward (and `gitlab` checked too) with the exact
+     same URL(s) (check `git remote -v` beforehand and restore exactly).
   3. To force-push a protected branch, temporarily flip `allow_force_push`
      via `glab api --method PATCH projects/:id/protected_branches/main -f
      allow_force_push=true`, push, then immediately set it back to `false`
