@@ -15,6 +15,7 @@
   import { Card } from '$lib/components/ui/card';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import { Checkbox } from '$lib/components/ui/checkbox';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Separator } from '$lib/components/ui/separator';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -24,6 +25,7 @@
     PaginationContent,
     PaginationEllipsis,
   } from '$lib/components/ui/pagination';
+  import * as Pagination from '$lib/components/ui/pagination';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
 
@@ -160,14 +162,43 @@
   let attachments = $state<AttachedEmbeddingConfig[]>([]);
   let isReindexing = $state(false);
 
-  // Attach-config picker + confirm-warning state
+  // Attach-config picker + confirm-warning state. Paginated client-side
+  // over a single fetch (not server skip/limit, unlike the mirror
+  // picker on embedding-config.svelte) - this list is already filtered
+  // down to configs not yet attached to this integration, so a
+  // server-side total wouldn't match what's actually shown.
+  const CONFIGS_PER_PAGE = 10;
   let isAttachDialogOpen = $state(false);
   let isLoadingAvailableConfigs = $state(false);
-  let availableConfigs = $state<EmbeddingConfigResult[]>([]);
-  let configPendingAttach = $state<EmbeddingConfigResult | null>(null);
+  let allAvailableConfigs = $state<EmbeddingConfigResult[]>([]);
+  let configPickerPage = $state(1);
+  let availableConfigs = $derived(
+    allAvailableConfigs.slice(
+      (configPickerPage - 1) * CONFIGS_PER_PAGE,
+      configPickerPage * CONFIGS_PER_PAGE,
+    ),
+  );
+  let configPickerTotalPages = $derived(
+    Math.max(1, Math.ceil(allAvailableConfigs.length / CONFIGS_PER_PAGE)),
+  );
+  let selectedConfigsToAttach = $state<EmbeddingConfigResult[]>([]);
   let isAttaching = $state(false);
 
   // Helper Functions
+
+  function configDisplayName(c: EmbeddingConfigResult): string {
+    return c.name || c.config?.model || c.provider;
+  }
+
+  function isConfigSelected(id: string): boolean {
+    return selectedConfigsToAttach.some((c) => c.id === id);
+  }
+
+  function toggleConfigSelected(c: EmbeddingConfigResult) {
+    selectedConfigsToAttach = isConfigSelected(c.id)
+      ? selectedConfigsToAttach.filter((x) => x.id !== c.id)
+      : [...selectedConfigsToAttach, c];
+  }
 
   function formatTimestamp(timestamp: string | null): string {
     if (!timestamp) return 'Unknown';
@@ -504,6 +535,8 @@
 
   async function handleOpenAttachDialog() {
     isAttachDialogOpen = true;
+    selectedConfigsToAttach = [];
+    configPickerPage = 1;
     isLoadingAvailableConfigs = true;
     try {
       const response = await authenticatedFetch(
@@ -517,7 +550,7 @@
       const attachedIds = new Set(
         attachments.map((a) => a.attachment.embeddingConfigId),
       );
-      availableConfigs = data.results.filter(
+      allAvailableConfigs = data.results.filter(
         (c: EmbeddingConfigResult) => !attachedIds.has(c.id),
       );
     } catch (err) {
@@ -529,38 +562,51 @@
     }
   }
 
-  function handleSelectConfigToAttach(c: EmbeddingConfigResult) {
-    configPendingAttach = c;
+  function handleSubmitAttachPicker() {
+    if (selectedConfigsToAttach.length === 0) return;
     isAttachDialogOpen = false;
   }
 
+  function handleCancelAttachConfirm() {
+    selectedConfigsToAttach = [];
+  }
+
   async function handleConfirmAttach() {
-    if (!userIntegration || !configPendingAttach) return;
+    if (!userIntegration || selectedConfigsToAttach.length === 0) return;
 
     isAttaching = true;
     try {
-      const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userIntegrationId: userIntegration.id,
-            embeddingConfigId: configPendingAttach.id,
-          }),
-        },
+      const results = await Promise.all(
+        selectedConfigsToAttach.map((c) =>
+          authenticatedFetch(
+            `${config.BACKEND_URL}/v1/user-integration-embedding-config`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userIntegrationId: userIntegration!.id,
+                embeddingConfigId: c.id,
+              }),
+            },
+          ),
+        ),
       );
 
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.message || 'Failed to attach embedding config');
+      const failedCount = results.filter((r) => !r.ok).length;
+      const succeededCount = results.length - failedCount;
+
+      if (succeededCount > 0) {
+        toast.success('Embedding config attached', {
+          description: `Reindexing started for ${succeededCount} config${succeededCount === 1 ? '' : 's'} - this runs in the background.`,
+        });
+      }
+      if (failedCount > 0) {
+        toast.error('Some embedding configs failed to attach', {
+          description: `${failedCount} of ${results.length} failed. Try again for those.`,
+        });
       }
 
-      toast.success('Embedding config attached', {
-        description: 'Reindexing started - this runs in the background.',
-      });
-
-      configPendingAttach = null;
+      selectedConfigsToAttach = [];
       await fetchAttachedConfig();
     } catch (err) {
       toast.error('Failed to attach embedding config', {
@@ -1185,7 +1231,7 @@
     <Dialog.Header>
       <Dialog.Title>Attach Embedding Config</Dialog.Title>
       <Dialog.Description>
-        Choose a config to attach to this integration.
+        Choose the embedding configs to attach to this integration.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -1195,49 +1241,116 @@
           <Skeleton class="h-14 w-full" />
         {/each}
       </div>
-    {:else if availableConfigs.length === 0}
+    {:else if allAvailableConfigs.length === 0}
       <p class="text-muted-foreground py-6 text-center text-sm">
         No embedding configs exist yet. Create one on the Embedding Configs page
         first.
       </p>
     {:else}
-      <div class="max-h-80 space-y-2 overflow-y-auto">
+      <div class="space-y-2">
         {#each availableConfigs as c (c.id)}
-          <button
-            type="button"
-            class="hover:bg-muted w-full rounded-md border p-3 text-left transition-colors"
-            onclick={() => handleSelectConfigToAttach(c)}
+          <label
+            class="hover:bg-muted flex w-full cursor-pointer items-center gap-3 rounded-md border p-3 text-left transition-colors"
           >
-            <p class="font-medium">
-              {c.name || c.config?.model || c.provider}
-            </p>
-            <p class="text-muted-foreground text-sm">
-              {c.provider} · {c.config?.model || 'unknown model'}
-            </p>
-          </button>
+            <Checkbox
+              checked={isConfigSelected(c.id)}
+              onCheckedChange={() => toggleConfigSelected(c)}
+              aria-label={`Select ${configDisplayName(c)}`}
+            />
+            <div>
+              <p class="font-medium">{configDisplayName(c)}</p>
+              <p class="text-muted-foreground text-sm">
+                {c.provider} · {c.config?.model || 'unknown model'}
+              </p>
+            </div>
+          </label>
         {/each}
       </div>
+
+      {#if configPickerTotalPages > 1}
+        <Pagination.Root
+          count={allAvailableConfigs.length}
+          page={configPickerPage}
+          perPage={CONFIGS_PER_PAGE}
+          onPageChange={(page) => (configPickerPage = page)}
+        >
+          {#snippet children({ pages, currentPage })}
+            <Pagination.Content>
+              <Pagination.Item>
+                <Pagination.Previous />
+              </Pagination.Item>
+              {#each pages as page (page.key)}
+                {#if page.type === 'ellipsis'}
+                  <Pagination.Item>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                {:else}
+                  <Pagination.Item>
+                    <Pagination.Link
+                      {page}
+                      isActive={currentPage === page.value}
+                    >
+                      {page.value}
+                    </Pagination.Link>
+                  </Pagination.Item>
+                {/if}
+              {/each}
+              <Pagination.Item>
+                <Pagination.Next />
+              </Pagination.Item>
+            </Pagination.Content>
+          {/snippet}
+        </Pagination.Root>
+      {/if}
     {/if}
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (isAttachDialogOpen = false)}>
+      <Button
+        variant="outline"
+        onclick={() => {
+          isAttachDialogOpen = false;
+          selectedConfigsToAttach = [];
+        }}
+      >
         Cancel
+      </Button>
+      <Button
+        onclick={handleSubmitAttachPicker}
+        disabled={selectedConfigsToAttach.length === 0}
+      >
+        Continue{selectedConfigsToAttach.length > 0
+          ? ` (${selectedConfigsToAttach.length})`
+          : ''}
       </Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
 
 <!-- Attach Embedding Config: reindex warning -->
-<AlertDialog.Root open={configPendingAttach !== null}>
+<AlertDialog.Root
+  open={!isAttachDialogOpen && selectedConfigsToAttach.length > 0}
+>
   <AlertDialog.Content>
     <AlertDialog.Header>
-      <AlertDialog.Title>Attach embedding config?</AlertDialog.Title>
+      <AlertDialog.Title>
+        Attach {selectedConfigsToAttach.length} embedding config{selectedConfigsToAttach.length ===
+        1
+          ? ''
+          : 's'}?
+      </AlertDialog.Title>
       <AlertDialog.Description>
         {ATTACH_REINDEX_WARNING}
       </AlertDialog.Description>
     </AlertDialog.Header>
+    <ul
+      class="text-muted-foreground max-h-40 space-y-1 overflow-y-auto text-sm"
+    >
+      {#each selectedConfigsToAttach as c (c.id)}
+        <li>{configDisplayName(c)}</li>
+      {/each}
+    </ul>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel onclick={() => (configPendingAttach = null)}>
+      <AlertDialog.Cancel onclick={handleCancelAttachConfirm}>
         Cancel
       </AlertDialog.Cancel>
       <AlertDialog.Action onclick={handleConfirmAttach} disabled={isAttaching}>
