@@ -1,9 +1,10 @@
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase } from './util/database';
 import { seedAndLogin } from './util/user.mock';
 import { expectGuardedRouteRendered } from './util/render';
+import { FAKE_LLM_MODEL, FAKE_LLM_BASE_URL, FAKE_LLM_API_KEY } from './util/fake-llm-server';
 
 let db: Client;
 
@@ -26,4 +27,24 @@ test('embedding-config page renders', async ({ page }) => {
 
   await seedAndLogin(db, page);
   await expectGuardedRouteRendered(page, 'embedding-config', pageErrors);
+});
+
+test('creates an embedding config through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  await page.goto('/#/embedding-config');
+
+  // Point the provider at the fake OpenAI server (globalSetup); its
+  // /v1/embeddings route lets the backend's embedQuery validation + index
+  // provisioning succeed without a real key. Chunk size/overlap keep their
+  // form defaults.
+  await page.getByRole('button', { name: 'New Config' }).click();
+  await page.locator('#ec-name').fill('E2E embedding');
+  await page.locator('#ec-provider').click();
+  await page.getByRole('option', { name: 'openai' }).click();
+  await page.locator('#ec-model').fill(FAKE_LLM_MODEL);
+  await page.locator('#ec-base-url').fill(FAKE_LLM_BASE_URL);
+  await page.locator('#ec-api-key').fill(FAKE_LLM_API_KEY);
+  await page.getByRole('button', { name: 'Create' }).click();
+
+  await expect(page.getByText('E2E embedding')).toBeVisible();
 });

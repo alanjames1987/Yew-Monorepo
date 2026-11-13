@@ -10,6 +10,11 @@ export const FAKE_LLM_API_KEY = 'sk-fake-good-key';
 export const FAKE_LLM_MODEL = 'fake-model';
 export const FAKE_LLM_EMBEDDING_DIMENSION = 8;
 
+// OpenAI-style base URL to point a config at this server (started by
+// globalSetup on this fixed port). The backend's validation call on config
+// create goes here instead of a real provider.
+export const FAKE_LLM_BASE_URL = 'http://localhost:8091/v1';
+
 export interface FakeLlmServer {
   url: string;
   close: () => Promise<void>;
