@@ -75,7 +75,14 @@ test('deletes an embedding config through the UI', async ({ page }) => {
   });
   await page.goto('/#/embedding-config');
 
-  await expect(page.getByText('Delete me embedding')).toBeVisible();
+  // Scope to the card title - the delete AlertDialog's description also
+  // contains the config name, and an ambiguous (2-match) locator throws a
+  // strict-mode error instead of retrying while the async delete is in
+  // flight.
+  const cardTitle = page.locator('[data-slot="card-title"]', {
+    hasText: 'Delete me embedding',
+  });
+  await expect(cardTitle).toBeVisible();
 
   // Delete from the card, then confirm in the AlertDialog.
   await page.getByRole('button', { name: 'Delete' }).click();
@@ -84,5 +91,6 @@ test('deletes an embedding config through the UI', async ({ page }) => {
     .getByRole('button', { name: 'Delete' })
     .click();
 
-  await expect(page.getByText('Delete me embedding')).toBeHidden();
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(cardTitle).toBeHidden();
 });
