@@ -1,8 +1,8 @@
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase } from './util/database';
-import { seedAndLogin } from './util/user.mock';
+import { seedAndLogin, seedUser } from './util/user.mock';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -26,4 +26,13 @@ test('users page renders', async ({ page }) => {
 
   await seedAndLogin(db, page);
   await expectGuardedRouteRendered(page, 'users', pageErrors);
+});
+
+test('users page lists a seeded user', async ({ page }) => {
+  await seedAndLogin(db, page);
+  await seedUser(db, 'users-seed@example.com');
+
+  await page.goto('/#/users');
+
+  await expect(page.getByText('users-seed@example.com')).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase } from './util/database';
@@ -26,4 +26,13 @@ test('user-session page renders', async ({ page }) => {
 
   await seedAndLogin(db, page);
   await expectGuardedRouteRendered(page, 'user-session', pageErrors);
+});
+
+test('user-session page lists the current session', async ({ page }) => {
+  // Logging in creates a session row, which the page marks as current.
+  await seedAndLogin(db, page);
+
+  await page.goto('/#/user-session');
+
+  await expect(page.getByText('Current Session')).toBeVisible();
 });
