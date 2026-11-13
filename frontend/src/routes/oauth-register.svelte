@@ -21,7 +21,7 @@
   const oauthState = params.get('state');
   const error = params.get('error');
 
-  const COPIED_RESET_MS = 10000;
+  const COPIED_RESET_MS = 2000;
   let justCopied = $state(false);
 
   async function handleCopy() {
