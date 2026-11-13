@@ -80,9 +80,11 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       await App.clearDatabase();
     });
 
-    // TODO: Requires IntegrationLoaderService mock - Gmail integration not available in test env
-    // Currently returns 500 error because authorize() tries to load real integration configs
-    it.skip('should successfully get reauth URL for REAUTH_REQUIRED integration', async () => {
+    // generateAuthorizationUrl() (src/integration/gmail/src/main.ts) only
+    // needs GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET to build a URL string
+    // locally via google.auth.OAuth2 - it never calls out to Google, so
+    // the CI workflow's placeholder values are enough to satisfy it.
+    it('should successfully get reauth URL for REAUTH_REQUIRED integration', async () => {
       // Mark integration as requiring reauth
       await options.REPOSITORIES.userIntegration.update(
         { id: userIntegrationId },
@@ -100,9 +102,9 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       expect(response.body.url).toContain('oauth');
     });
 
-    // TODO: Requires IntegrationLoaderService mock - Gmail integration not available in test env
-    // Currently returns 500 error because authorize() tries to load real integration configs
-    it.skip('should allow reauth URL even if not in REAUTH_REQUIRED status', async () => {
+    // Same as above - generateAuthorizationUrl() only needs
+    // GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET set to any non-empty value.
+    it('should allow reauth URL even if not in REAUTH_REQUIRED status', async () => {
       // Integration is still ACTIVE (user might want to manually reauth)
       const response = await request(app.getHttpServer())
         .get(`/v1/user-integration/${userIntegrationId}/reauth-url`)
@@ -253,9 +255,13 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       expect(response.body.results[0].syncStatus).toBe('REAUTH_REQUIRED');
     });
 
-    // TODO: Test is failing with wrong count - investigate if syncStatus filter is working correctly
-    // Expected 1 integration with REAUTH_REQUIRED, but got 3 (possible test data bleed)
-    it.skip('should filter integrations by REAUTH_REQUIRED syncStatus', async () => {
+    // Was failing with count 3 instead of 1 - not test data bleed as
+    // originally suspected. UserIntegrationReadManyQueryDTO never declared
+    // a syncStatus field, so the global ValidationPipe's whitelist: true
+    // silently stripped ?syncStatus=... before it reached the service,
+    // even though UserIntegrationService.readMany's own filter logic for
+    // it was already correct. Fixed by adding the field to the DTO.
+    it('should filter integrations by REAUTH_REQUIRED syncStatus', async () => {
       // Create additional integrations with different statuses
       await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({

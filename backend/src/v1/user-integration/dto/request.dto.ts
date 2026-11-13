@@ -13,7 +13,10 @@ import {
 import { Type } from 'class-transformer';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
-import { UserIntegrationStatus } from '../entities/user-integration.entity';
+import {
+  UserIntegrationStatus,
+  UserIntegrationSyncStatus,
+} from '../entities/user-integration.entity';
 
 export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -45,6 +48,15 @@ export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsOptional()
   @IsEnum(UserIntegrationStatus)
   public status?: UserIntegrationStatus;
+
+  @ApiPropertyOptional({
+    description: 'Filter by sync status',
+    enum: UserIntegrationSyncStatus,
+    example: UserIntegrationSyncStatus.REAUTH_REQUIRED,
+  })
+  @IsOptional()
+  @IsEnum(UserIntegrationSyncStatus)
+  public syncStatus?: UserIntegrationSyncStatus;
 }
 
 // Bull's Queue#getJobs() paginates per job-status type, not globally across

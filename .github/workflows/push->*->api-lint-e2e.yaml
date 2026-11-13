@@ -178,6 +178,13 @@ jobs:
           # across e2e specs, or splitting the run across workers, rather
           # than raising this further as the dependency graph grows.
           NODE_OPTIONS: '--max-old-space-size=4096'
+          # Gmail's generateAuthorizationUrl() (src/integration/gmail/src/main.ts)
+          # only needs these to build a URL string locally via
+          # google.auth.OAuth2 - it never calls out to Google, so any
+          # non-empty placeholder works. Required for the reauth-url e2e
+          # tests in test/v1/user-integration/oauth-reauth.e2e-spec.ts.
+          GOOGLE_CLIENT_ID: 'fake-google-client-id'
+          GOOGLE_CLIENT_SECRET: 'fake-google-client-secret'
           # PostgreSQL connection settings
           POSTGRES_URL: localhost
           POSTGRES_PORT: 5432
