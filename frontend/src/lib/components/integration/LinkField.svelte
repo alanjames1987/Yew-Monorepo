@@ -21,7 +21,7 @@
     {field.label}
   </label>
 
-  <div>
+  <div class="flex justify-center">
     <a
       href={field.url}
       {target}
