@@ -3,6 +3,7 @@ import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase } from './util/database';
 import { seedAndLogin } from './util/user.mock';
+import { createConfigViaApi } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 import { FAKE_LLM_MODEL, FAKE_LLM_BASE_URL, FAKE_LLM_API_KEY } from './util/fake-llm-server';
 
@@ -47,4 +48,41 @@ test('creates an embedding config through the UI', async ({ page }) => {
   await page.getByRole('button', { name: 'Create' }).click();
 
   await expect(page.getByText('E2E embedding')).toBeVisible();
+});
+
+test('renames an embedding config through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  await createConfigViaApi(page, 'embedding-config', { name: 'Seed embedding' });
+  await page.goto('/#/embedding-config');
+
+  // Embedding update is an inline rename (name-only, no re-validation).
+  await expect(page.getByText('Seed embedding')).toBeVisible();
+  await page.getByRole('button', { name: 'Rename' }).click();
+
+  // The card swaps the title for an inline text input.
+  const nameInput = page.getByRole('textbox');
+  await nameInput.fill('Edited embedding');
+  await page.getByRole('button', { name: 'Save name' }).click();
+
+  await expect(page.getByText('Edited embedding')).toBeVisible();
+  await expect(page.getByText('Seed embedding')).toBeHidden();
+});
+
+test('deletes an embedding config through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  await createConfigViaApi(page, 'embedding-config', {
+    name: 'Delete me embedding',
+  });
+  await page.goto('/#/embedding-config');
+
+  await expect(page.getByText('Delete me embedding')).toBeVisible();
+
+  // Delete from the card, then confirm in the AlertDialog.
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete' })
+    .click();
+
+  await expect(page.getByText('Delete me embedding')).toBeHidden();
 });

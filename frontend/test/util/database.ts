@@ -31,3 +31,16 @@ export async function clearDatabase(db: Client): Promise<void> {
   const tables = rows.map((r) => `"${r.tablename}"`).join(', ');
   await db.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
 }
+
+// Look up a user's id by email - needed by seed helpers that reference a
+// user_id FK after seedUser/seedAndLogin created the row.
+export async function getUserId(db: Client, email: string): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    'SELECT id FROM "user" WHERE email = $1',
+    [email],
+  );
+  if (rows.length === 0) {
+    throw new Error(`no user found for ${email}`);
+  }
+  return rows[0].id;
+}

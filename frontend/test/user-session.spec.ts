@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
-import { createDbClient, clearDatabase } from './util/database';
-import { seedAndLogin } from './util/user.mock';
+import { createDbClient, clearDatabase, getUserId } from './util/database';
+import { seedAndLogin, userMock } from './util/user.mock';
+import { seedUserSession } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -34,5 +35,31 @@ test('user-session page lists the current session', async ({ page }) => {
 
   await page.goto('/#/user-session');
 
+  await expect(page.getByText('Current Session')).toBeVisible();
+});
+
+test('deletes a session through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await seedUserSession(db, userId);
+
+  await page.goto('/#/user-session');
+
+  // The seeded (non-current) session shows up as its own row.
+  await expect(page.getByText('Seeded Device')).toBeVisible();
+
+  // Delete that specific row (not the current session), then confirm in the
+  // AlertDialog.
+  await page
+    .locator('li', { hasText: 'Seeded Device' })
+    .getByRole('button', { name: 'Delete' })
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete Session' })
+    .click();
+
+  await expect(page.getByText('Seeded Device')).toHaveCount(0);
+  // The current session survived the delete.
   await expect(page.getByText('Current Session')).toBeVisible();
 });

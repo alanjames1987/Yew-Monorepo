@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
-import { createDbClient, clearDatabase } from './util/database';
+import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
+import { seedUserIntegration } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -47,4 +48,46 @@ test('user-integration page lists a seeded integration', async ({ page }) => {
   await page.goto('/#/user-integration');
 
   await expect(page.getByText('My Crawler')).toBeVisible();
+});
+
+test('renames a user integration through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await seedUserIntegration(db, userId, { name: 'Before Rename' });
+
+  await page.goto('/#/user-integration');
+
+  // The seeded name renders as the item heading before renaming.
+  await expect(page.getByText('Before Rename')).toBeVisible();
+
+  // Open the inline rename editor, replace the name, and save.
+  await page.getByRole('button', { name: 'Rename' }).click();
+  const nameInput = page.getByRole('textbox');
+  await nameInput.fill('After Rename');
+  await page.getByRole('button', { name: 'Save name' }).click();
+
+  // The PATCH response drives the heading back to the display label.
+  await expect(page.getByText('After Rename')).toBeVisible();
+  await expect(page.getByText('Before Rename')).toHaveCount(0);
+});
+
+test('deletes a user integration through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await seedUserIntegration(db, userId, { name: 'Delete Me Integration' });
+
+  await page.goto('/#/user-integration');
+
+  await expect(page.getByText('Delete Me Integration')).toBeVisible();
+
+  // Trigger the delete confirmation dialog from the list item, then confirm
+  // inside the AlertDialog (the confirm action shares the "Remove
+  // Integration" label with the list button, so scope it to the dialog).
+  await page.getByRole('button', { name: 'Remove Integration' }).click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Remove Integration' })
+    .click();
+
+  await expect(page.getByText('Delete Me Integration')).toHaveCount(0);
 });

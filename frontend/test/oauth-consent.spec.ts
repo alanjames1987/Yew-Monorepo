@@ -1,8 +1,9 @@
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
-import { createDbClient, clearDatabase } from './util/database';
-import { seedAndLogin } from './util/user.mock';
+import { createDbClient, clearDatabase, getUserId } from './util/database';
+import { seedAndLogin, userMock } from './util/user.mock';
+import { seedOAuthConsent } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -26,4 +27,22 @@ test('oauth-consent page renders', async ({ page }) => {
 
   await seedAndLogin(db, page);
   await expectGuardedRouteRendered(page, 'oauth-consent', pageErrors);
+});
+
+test('revokes an oauth consent through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await seedOAuthConsent(db, userId, 'Test MCP Client');
+
+  await page.goto('/#/oauth-consent');
+
+  // The consent row renders with its client name once data has loaded.
+  await expect(page.getByText('Test MCP Client')).toBeVisible();
+
+  // Open the confirmation dialog, then confirm the revoke.
+  await page.getByRole('button', { name: 'Revoke', exact: true }).click();
+  await page.getByRole('button', { name: 'Revoke Access' }).click();
+
+  // After a successful revoke the consent is removed from the list.
+  await expect(page.getByText('Test MCP Client')).toBeHidden();
 });
