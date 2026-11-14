@@ -18,6 +18,12 @@
   import { Checkbox } from '$lib/components/ui/checkbox';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Separator } from '$lib/components/ui/separator';
+  import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+  } from '$lib/components/ui/select';
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
@@ -144,6 +150,38 @@
   let isEditingName = $state(false);
   let editingName = $state('');
   let isSavingRename = $state(false);
+
+  let isUpdatingSyncStatus = $state(false);
+
+  // Pause/resume polling by writing sync_status. Only active/paused are
+  // user-settable here; error/reauth_required are managed by the backend.
+  async function handleSyncStatusChange(value: string) {
+    if (!userIntegration || value === userIntegration.syncStatus) return;
+    isUpdatingSyncStatus = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/${userIntegration.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ syncStatus: value }),
+        },
+      );
+      if (!response.ok) throw new Error('Failed to update sync status');
+      const data = await response.json();
+      userIntegration.syncStatus = data.result.syncStatus;
+      toast.success('Updated', {
+        description: `Polling ${value === 'paused' ? 'paused' : 'resumed'}.`,
+      });
+    } catch (error) {
+      console.error('Failed to update sync status:', error);
+      toast.error('Error', {
+        description: 'Failed to update sync status. Please try again.',
+      });
+    } finally {
+      isUpdatingSyncStatus = false;
+    }
+  }
 
   interface AttachedEmbeddingConfig {
     attachment: UserIntegrationEmbeddingConfigResult;
@@ -841,12 +879,24 @@
                 </Button>
               </h1>
             {/if}
-            <span
-              class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium {statusBadge.classes}"
+            <Select
+              type="single"
+              value={userIntegration.syncStatus}
+              onValueChange={handleSyncStatusChange}
+              disabled={isUpdatingSyncStatus}
             >
-              {statusBadge.icon}
-              {statusBadge.text}
-            </span>
+              <SelectTrigger
+                aria-label="Change sync status"
+                class="inline-flex h-auto w-auto items-center gap-1 rounded-full border-0 px-3 py-1 text-sm font-medium {statusBadge.classes}"
+              >
+                {statusBadge.icon}
+                {statusBadge.text}
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active" label="Active" />
+                <SelectItem value="paused" label="Paused" />
+              </SelectContent>
+            </Select>
           </div>
           <p class="text-muted-foreground">
             {manifest?.description || `Connected ${info.name} integration`}

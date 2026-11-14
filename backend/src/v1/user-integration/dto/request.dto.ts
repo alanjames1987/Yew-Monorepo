@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsObject,
   IsEnum,
+  IsIn,
   IsUUID,
   IsInt,
   IsNumber,
@@ -198,4 +199,14 @@ export class UserIntegrationUpdateOneBodyDTO {
   @Min(5, { message: 'Poll interval must be at least 5 minutes' })
   @Max(1440, { message: 'Poll interval cannot exceed 24 hours (1440 minutes)' })
   public pollIntervalMinutes?: number;
+
+  @ApiPropertyOptional({
+    enum: [UserIntegrationSyncStatus.ACTIVE, UserIntegrationSyncStatus.PAUSED],
+    description:
+      'Set the polling sync status. Only active/paused are user-settable (pause/resume); error and reauth_required are managed by the system.',
+    example: UserIntegrationSyncStatus.PAUSED,
+  })
+  @IsOptional()
+  @IsIn([UserIntegrationSyncStatus.ACTIVE, UserIntegrationSyncStatus.PAUSED])
+  public syncStatus?: UserIntegrationSyncStatus;
 }

@@ -213,6 +213,7 @@ export class UserIntegrationController {
         credentials: body.credentials,
         config: body.config,
         pollIntervalMinutes: body.pollIntervalMinutes,
+        syncStatus: body.syncStatus,
       });
 
       return new UserIntegrationUpdateOneResponseDTO({
