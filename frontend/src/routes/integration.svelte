@@ -83,7 +83,6 @@
           body: JSON.stringify({
             integrationDomain: selectedIntegration.domain,
             credentials,
-            status: 'active',
             ...(Number.isFinite(parsedPollInterval)
               ? { pollIntervalMinutes: parsedPollInterval }
               : {}),

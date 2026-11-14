@@ -51,7 +51,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
         integrationDomain: 'hello-world',
-        status: 'active',
         lastSyncAt: new Date('2026-08-12T09:00:00.000Z'),
         nextSyncAt: new Date(),
       }),
@@ -106,7 +105,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       const integrationItem = integrationResult.structuredContent as any;
       expect(integrationItem.userIntegrationId).toBe(userIntegration.id);
       expect(integrationItem.integrationDomain).toBe('hello-world');
-      expect(integrationItem.status).toBe('active');
       expect(integrationItem.lastSyncAt).toBe('2026-08-12T09:00:00.000Z');
       // Real security check, not just a happy-path check: readOne() only
       // scopes by userId when a user is passed at all, so this proves the
@@ -142,7 +140,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       options.REPOSITORIES.userIntegration.create({
         userId: user.id,
         integrationDomain: 'hello-world',
-        status: 'active',
         lastSyncAt: new Date('2026-08-12T09:00:00.000Z'),
         nextSyncAt: new Date(),
       }),
@@ -156,7 +153,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       options.REPOSITORIES.userIntegration.create({
         userId: other.user.id,
         integrationDomain: 'hello-world',
-        status: 'active',
         lastSyncAt: new Date(),
         nextSyncAt: new Date(),
       }),
@@ -175,7 +171,6 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       expect(structured.items).toHaveLength(1);
       expect(structured.items[0].userIntegrationId).toBe(mine.id);
       expect(structured.items[0].integrationDomain).toBe('hello-world');
-      expect(structured.items[0].status).toBe('active');
       expect(structured.items[0].lastSyncAt).toBe('2026-08-12T09:00:00.000Z');
       expect(structured.items[0].credentials).toBeUndefined();
     } finally {

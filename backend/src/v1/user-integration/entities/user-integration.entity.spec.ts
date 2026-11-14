@@ -5,10 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
-import {
-  UserIntegrationEntity,
-  UserIntegrationStatus,
-} from './user-integration.entity';
+import { UserIntegrationEntity } from './user-integration.entity';
 import { UserEntity } from '../../user/entities/user.entity';
 
 describe('UserIntegrationEntity (Postgres Integration)', () => {
@@ -68,7 +65,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
       channel: '#engineering',
       pollInterval: 300,
     };
-    userIntegration.status = UserIntegrationStatus.ACTIVE;
 
     await userIntegrationRepo.save(userIntegration);
 
@@ -88,7 +84,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
       channel: '#engineering',
       pollInterval: 300,
     });
-    expect(savedUserIntegration.status).toBe(UserIntegrationStatus.ACTIVE);
     expect(savedUserIntegration.createdAt).toBeInstanceOf(Date);
     expect(savedUserIntegration.updatedAt).toBeInstanceOf(Date);
     expect(savedUserIntegration.deletedAt).toBeNull();
@@ -122,7 +117,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     expect(plain).toHaveProperty('userId');
     expect(plain).toHaveProperty('integrationDomain');
     expect(plain).toHaveProperty('config');
-    expect(plain).toHaveProperty('status');
     expect(plain).toHaveProperty('createdAt');
     expect(plain).toHaveProperty('updatedAt');
     expect(plain).toHaveProperty('deletedAt');

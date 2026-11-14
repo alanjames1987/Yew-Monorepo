@@ -34,10 +34,7 @@ import { UserIntegrationContentService } from '../../../src/v1/user-integration-
 import { IntegrationLoaderService } from '../../../src/common/integration-loader/integration-loader.service';
 import { PollingService } from '../../../src/integration/_polling/polling.service';
 import { UserIntegrationContentLookup } from '../../../src/integration/_polling/content-lookup';
-import {
-  UserIntegrationStatus,
-  UserIntegrationSyncStatus,
-} from '../../../src/v1/user-integration/entities/user-integration.entity';
+import { UserIntegrationSyncStatus } from '../../../src/v1/user-integration/entities/user-integration.entity';
 import {
   GoogleCalendarIntegration,
   GoogleCalendarTask,
@@ -194,7 +191,6 @@ describe('Google Calendar update/delete reconciliation (e2e)', () => {
           refreshToken: 'test-refresh-token',
         },
         config: {},
-        status: UserIntegrationStatus.ACTIVE,
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
         pollIntervalMinutes: 15,
         syncState: {},

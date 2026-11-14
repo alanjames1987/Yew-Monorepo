@@ -1,10 +1,6 @@
 import { Command, CommandRunner, Option } from 'nest-commander';
 import { UserService } from '../../user/user.service';
 import { UserIntegrationService } from '../user-integration.service';
-import {
-  UserIntegrationSyncStatus,
-  UserIntegrationStatus,
-} from '../entities/user-integration.entity';
 import { UserNotFoundError } from '../../user/user.error';
 import { UserIntegrationAlreadyExistsError } from '../user-integration.error';
 
@@ -49,14 +45,12 @@ export class UserIntegrationCreateCommand extends CommandRunner {
         integrationDomain: domain,
         credentials: {}, // Empty credentials for hello-world
         config: {},
-        status: UserIntegrationStatus.ACTIVE,
       });
 
       console.log('✓ User integration created successfully');
       console.log(`  Integration ID: ${integration.id}`);
       console.log(`  User: ${user.email} (${user.id})`);
       console.log(`  Domain: ${integration.integrationDomain}`);
-      console.log(`  Status: ${integration.status}`);
       console.log(`  Sync Status: ${integration.syncStatus}`);
       console.log(
         `  Poll Interval: ${integration.pollIntervalMinutes} minutes`,

@@ -9,10 +9,7 @@ import {
   UserIntegrationReadManyQueryDTO,
   UserIntegrationDebugReadManyTasksQueuedQueryDTO,
 } from './request.dto';
-import {
-  UserIntegrationStatus,
-  UserIntegrationSyncStatus,
-} from '../entities/user-integration.entity';
+import { UserIntegrationSyncStatus } from '../entities/user-integration.entity';
 
 export class UserIntegrationResult {
   @ApiProperty({
@@ -52,13 +49,6 @@ export class UserIntegrationResult {
     description: 'User-provided configuration options',
   })
   public config: Record<string, any>;
-
-  @ApiProperty({
-    enum: UserIntegrationStatus,
-    example: UserIntegrationStatus.ACTIVE,
-    description: 'Connection status',
-  })
-  public status: UserIntegrationStatus;
 
   @ApiProperty({
     type: Date,

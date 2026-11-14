@@ -12,18 +12,11 @@ import {
 
 import { UserEntity } from '../../user/entities/user.entity';
 
-export enum UserIntegrationStatus {
-  ACTIVE = 'active',
-  ERROR = 'error',
-  REVOKED = 'revoked',
-  PENDING = 'pending',
-}
-
 export enum UserIntegrationSyncStatus {
   ACTIVE = 'active',
   PAUSED = 'paused',
   ERROR = 'error',
-  REAUTH_REQUIRED = 'REAUTH_REQUIRED',
+  REAUTH_REQUIRED = 'reauth_required',
 }
 
 @Entity('user_integration')
@@ -70,14 +63,6 @@ export class UserIntegrationEntity {
   // Specific to each integration type
   @Column({ type: 'jsonb', default: {} })
   public config: Record<string, any>;
-
-  // Current connection state - active, error, revoked, or pending
-  @Column({
-    type: 'enum',
-    enum: UserIntegrationStatus,
-    default: UserIntegrationStatus.PENDING,
-  })
-  public status: UserIntegrationStatus;
 
   // Polling state tracking
   // When the last sync completed

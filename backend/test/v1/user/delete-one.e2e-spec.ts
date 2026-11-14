@@ -93,7 +93,6 @@ describe('UserController (e2e)', () => {
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
           integrationDomain: 'hello-world',
-          status: 'active',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
         }),

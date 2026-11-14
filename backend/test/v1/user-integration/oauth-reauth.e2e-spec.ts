@@ -4,10 +4,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
-import {
-  UserIntegrationStatus,
-  UserIntegrationSyncStatus,
-} from '../../../src/v1/user-integration/entities/user-integration.entity';
+import { UserIntegrationSyncStatus } from '../../../src/v1/user-integration/entities/user-integration.entity';
 
 describe('UserIntegration OAuth Reauth (e2e)', () => {
   let options: any;
@@ -49,7 +46,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
             refreshToken: 'old-refresh-token',
           },
           config: {},
-          status: UserIntegrationStatus.ACTIVE,
           syncStatus: UserIntegrationSyncStatus.ACTIVE,
           pollIntervalMinutes: 15,
           syncState: {},
@@ -131,7 +127,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
           integrationDomain: 'gmail',
           credentials: { accessToken: 'token' },
           config: {},
-          status: UserIntegrationStatus.ACTIVE,
           syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED,
           pollIntervalMinutes: 15,
           syncState: {},
@@ -267,7 +262,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
           integrationDomain: 'slack',
           credentials: { token: 'slack-token' },
           config: {},
-          status: UserIntegrationStatus.ACTIVE,
           syncStatus: UserIntegrationSyncStatus.ACTIVE,
           pollIntervalMinutes: 15,
           syncState: {},
@@ -280,7 +274,6 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
           integrationDomain: 'drive',
           credentials: { token: 'drive-token' },
           config: {},
-          status: UserIntegrationStatus.ACTIVE,
           syncStatus: UserIntegrationSyncStatus.ERROR,
           pollIntervalMinutes: 15,
           syncState: {},

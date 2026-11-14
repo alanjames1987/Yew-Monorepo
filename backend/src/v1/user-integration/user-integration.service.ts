@@ -21,7 +21,6 @@ import {
 
 import {
   UserIntegrationEntity,
-  UserIntegrationStatus,
   UserIntegrationSyncStatus,
 } from './entities/user-integration.entity';
 
@@ -38,7 +37,6 @@ export interface UserIntegration {
   name: string | null;
   credentials?: Record<string, any>; // Optional, only included when needed by polling system
   config: Record<string, any>;
-  status: UserIntegrationStatus;
   lastSyncAt: Date | null;
   nextSyncAt: Date | null;
   syncState: Record<string, any>;
@@ -57,7 +55,6 @@ export interface UserIntegrationCreateOneInput {
   name?: string;
   credentials: Record<string, any>;
   config?: Record<string, any>;
-  status?: UserIntegrationStatus;
   pollIntervalMinutes?: number;
 }
 
@@ -65,7 +62,6 @@ export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   user?: any;
   userId?: string;
   integrationDomain?: string;
-  status?: UserIntegrationStatus;
   syncStatus?: UserIntegrationSyncStatus;
   includeCredentials?: boolean;
 }
@@ -82,7 +78,6 @@ export interface UserIntegrationUpdateOneInput {
   name?: string | null;
   credentials?: Record<string, any>;
   config?: Record<string, any>;
-  status?: UserIntegrationStatus;
   lastSyncAt?: Date | null;
   nextSyncAt?: Date | null;
   syncState?: Record<string, any>;
@@ -132,7 +127,6 @@ export class UserIntegrationService {
       integrationDomain: entity.integrationDomain,
       name: entity.name,
       config: entity.config,
-      status: entity.status,
       lastSyncAt: entity.lastSyncAt,
       nextSyncAt: entity.nextSyncAt,
       syncState: entity.syncState,
@@ -205,7 +199,6 @@ export class UserIntegrationService {
         name: values.name || null,
         credentials: extracted.credentials,
         config: values.config || {},
-        status: values.status || UserIntegrationStatus.PENDING,
         pollIntervalMinutes,
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
         lastSyncAt: null,
@@ -285,12 +278,6 @@ export class UserIntegrationService {
             integrationDomain: values.integrationDomain,
           },
         );
-      }
-
-      if (values.status) {
-        queryBuilder.andWhere('user_integration.status = :status', {
-          status: values.status,
-        });
       }
 
       if (values.syncStatus) {
@@ -448,8 +435,16 @@ export class UserIntegrationService {
       // completed, silently masking integrations that were permanently stuck.
       const entities = await this.userIntegrationRepository
         .createQueryBuilder('user_integration')
-        .where('user_integration.syncStatus = :syncStatus', {
-          syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        // Poll ACTIVE and ERROR integrations. ERROR is included so a poll
+        // that failed last cycle keeps retrying and self-clears back to
+        // ACTIVE on the next success (see PollingService.updateLastSyncAt) -
+        // the ERROR flag is for visibility, not a stop. PAUSED and
+        // REAUTH_REQUIRED are deliberately excluded (they need user action).
+        .where('user_integration.syncStatus IN (:...syncStatuses)', {
+          syncStatuses: [
+            UserIntegrationSyncStatus.ACTIVE,
+            UserIntegrationSyncStatus.ERROR,
+          ],
         })
         .andWhere(
           `(
@@ -499,7 +494,10 @@ export class UserIntegrationService {
 
     return {
       query: {
-        syncStatus: UserIntegrationSyncStatus.ACTIVE,
+        syncStatus: [
+          UserIntegrationSyncStatus.ACTIVE,
+          UserIntegrationSyncStatus.ERROR,
+        ],
         rule: 'lastSyncAt IS NULL OR lastSyncAt <= NOW() - pollIntervalMinutes',
         limit: 100,
         includeCredentials: true,
@@ -731,10 +729,6 @@ export class UserIntegrationService {
 
       if (values.config !== undefined) {
         entity.config = values.config;
-      }
-
-      if (values.status !== undefined) {
-        entity.status = values.status;
       }
 
       if (values.lastSyncAt !== undefined) {
@@ -1063,7 +1057,7 @@ export class UserIntegrationService {
           };
         }
 
-        // Update credentials and reset status to ACTIVE
+        // Update credentials and reset syncStatus to ACTIVE
         await this.updateOne({
           id: userIntegrationId,
           credentials,
@@ -1085,7 +1079,6 @@ export class UserIntegrationService {
           userId: session.oauth.userId,
           integrationDomain: manifest.domain,
           credentials,
-          status: UserIntegrationStatus.ACTIVE,
         });
 
         // Clear OAuth session data

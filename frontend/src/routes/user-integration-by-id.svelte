@@ -45,8 +45,7 @@
     integrationDomain: string;
     name: string | null;
     config: Record<string, any> | null;
-    status: string;
-    syncStatus: 'active' | 'paused' | 'error' | 'REAUTH_REQUIRED';
+    syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
     lastSyncAt: string | null;
     nextSyncAt: string | null;
     pollIntervalMinutes: number;
@@ -247,10 +246,22 @@
     });
   }
 
-  function getStatusBadge(status: string) {
-    const statusLower = status.toLowerCase();
+  // The "next sync" line only means something while polling is active. For a
+  // paused or reauth-required integration the scheduler never runs it, so a
+  // countdown (or "Overdue") is misleading - show the state instead.
+  function formatNextSync(u: {
+    syncStatus: string;
+    nextSyncAt: string | null;
+  }): string {
+    if (u.syncStatus === 'paused') return 'Paused';
+    if (u.syncStatus === 'reauth_required') return 'Needs re-authentication';
+    return u.nextSyncAt ? formatRelativeTime(u.nextSyncAt) : 'Not scheduled';
+  }
 
-    switch (statusLower) {
+  // Badge is driven by sync_status (the real polling health) now that the
+  // separate connection `status` field is gone.
+  function getStatusBadge(syncStatus: string) {
+    switch (syncStatus.toLowerCase()) {
       case 'active':
         return {
           text: 'Active',
@@ -264,16 +275,23 @@
           classes: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
           icon: '✗',
         };
-      case 'inactive':
+      case 'paused':
         return {
-          text: 'Inactive',
+          text: 'Paused',
           classes:
             'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
-          icon: '○',
+          icon: '⏸',
+        };
+      case 'reauth_required':
+        return {
+          text: 'Needs re-auth',
+          classes:
+            'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+          icon: '⚠',
         };
       default:
         return {
-          text: status,
+          text: syncStatus,
           classes:
             'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
           icon: '●',
@@ -755,7 +773,7 @@
         <Skeleton class="mb-6 h-6 w-48" />
         <Skeleton class="mb-6 h-48 w-full" />
       {:else if userIntegration}
-        {@const statusBadge = getStatusBadge(userIntegration.status)}
+        {@const statusBadge = getStatusBadge(userIntegration.syncStatus)}
         {@const info = INTEGRATION_INFO[userIntegration.integrationDomain] || {
           icon: '📄',
           name: userIntegration.integrationDomain,
@@ -836,7 +854,7 @@
         </div>
 
         <!-- Reauth Warning Banner -->
-        {#if userIntegration.syncStatus === 'REAUTH_REQUIRED'}
+        {#if userIntegration.syncStatus === 'reauth_required'}
           <Card
             class="mb-6 border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950/20"
           >
@@ -893,9 +911,7 @@
             <div class="space-y-1">
               <p class="text-muted-foreground text-sm">Next Sync</p>
               <p class="font-medium">
-                {userIntegration.nextSyncAt
-                  ? formatRelativeTime(userIntegration.nextSyncAt)
-                  : 'Not scheduled'}
+                {formatNextSync(userIntegration)}
               </p>
             </div>
             <div class="space-y-1">
@@ -1000,10 +1016,8 @@
               <div>
                 <p class="text-muted-foreground text-sm">Next check:</p>
                 <p class="font-medium">
-                  {userIntegration.nextSyncAt
-                    ? formatRelativeTime(userIntegration.nextSyncAt)
-                    : 'Not scheduled'}
-                  {#if userIntegration.nextSyncAt}
+                  {formatNextSync(userIntegration)}
+                  {#if userIntegration.syncStatus === 'active' && userIntegration.nextSyncAt}
                     <span class="text-muted-foreground text-sm">
                       ({new Date(
                         userIntegration.nextSyncAt,
@@ -1110,7 +1124,7 @@
                 This integration is connected but hasn't synced any content yet.
                 Content will appear here after the next sync.
               </p>
-              {#if userIntegration.nextSyncAt}
+              {#if userIntegration.syncStatus === 'active' && userIntegration.nextSyncAt}
                 <p class="text-muted-foreground text-sm">
                   Next sync: {formatRelativeTime(userIntegration.nextSyncAt)}
                 </p>

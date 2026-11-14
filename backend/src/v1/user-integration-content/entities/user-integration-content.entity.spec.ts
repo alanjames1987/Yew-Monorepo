@@ -7,10 +7,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 import { UserEntity } from '../../user/entities/user.entity';
 
-import {
-  UserIntegrationEntity,
-  UserIntegrationStatus,
-} from '../../user-integration/entities/user-integration.entity';
+import { UserIntegrationEntity } from '../../user-integration/entities/user-integration.entity';
 
 import { UserIntegrationContentEntity } from './user-integration-content.entity';
 
@@ -94,7 +91,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     userIntegration.integrationDomain = 'gmail';
     userIntegration.credentials = { accessToken: 'test-token' };
     userIntegration.config = {};
-    userIntegration.status = UserIntegrationStatus.ACTIVE;
     await userIntegrationRepo.save(userIntegration);
 
     // Create Gmail email content
@@ -167,7 +163,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     userIntegration.integrationDomain = 'slack';
     userIntegration.credentials = { accessToken: 'xoxb-test-token' };
     userIntegration.config = { channel: '#engineering' };
-    userIntegration.status = UserIntegrationStatus.ACTIVE;
     await userIntegrationRepo.save(userIntegration);
 
     // Create Slack message content
@@ -230,7 +225,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
       password: 'testpass',
     };
     userIntegration.config = { path: '/uploads' };
-    userIntegration.status = UserIntegrationStatus.ACTIVE;
     await userIntegrationRepo.save(userIntegration);
 
     // Create FTP file content
@@ -292,7 +286,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
         integrationDomain: 'hello-world',
         credentials: {},
         config: {},
-        status: UserIntegrationStatus.ACTIVE,
       }),
     );
 

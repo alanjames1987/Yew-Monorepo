@@ -67,7 +67,6 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.result.integrationDomain).toBe(
         mockData.integration.integrationDomain,
       );
-      expect(response.body.result.status).toBe('pending');
 
       // credentials should not be returned
       expect(response.body.result.credentials).toBeUndefined();

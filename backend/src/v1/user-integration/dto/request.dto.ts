@@ -13,10 +13,7 @@ import {
 import { Type } from 'class-transformer';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
-import {
-  UserIntegrationStatus,
-  UserIntegrationSyncStatus,
-} from '../entities/user-integration.entity';
+import { UserIntegrationSyncStatus } from '../entities/user-integration.entity';
 
 export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -39,15 +36,6 @@ export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsOptional()
   @IsString()
   public integrationDomain?: string;
-
-  @ApiPropertyOptional({
-    description: 'Filter by status',
-    enum: UserIntegrationStatus,
-    example: UserIntegrationStatus.ACTIVE,
-  })
-  @IsOptional()
-  @IsEnum(UserIntegrationStatus)
-  public status?: UserIntegrationStatus;
 
   @ApiPropertyOptional({
     description: 'Filter by sync status',
@@ -156,15 +144,6 @@ export class UserIntegrationCreateOneBodyDTO {
   @Min(5, { message: 'Poll interval must be at least 5 minutes' })
   @Max(1440, { message: 'Poll interval cannot exceed 24 hours (1440 minutes)' })
   public pollIntervalMinutes?: number;
-
-  @ApiPropertyOptional({
-    enum: UserIntegrationStatus,
-    description: 'Connection status',
-    example: UserIntegrationStatus.ACTIVE,
-  })
-  @IsOptional()
-  @IsEnum(UserIntegrationStatus)
-  public status?: UserIntegrationStatus;
 }
 
 export class UserIntegrationUpdateOneBodyDTO {

@@ -378,6 +378,28 @@ export class PollingProcessor {
             context,
           );
         }
+      } else {
+        // A genuine, non-retryable, non-auth failure. Record it as ERROR so
+        // the integration's sync health is visible instead of silently
+        // staying 'active' while every poll fails. readManyPolling still
+        // polls ERROR integrations, so a later successful sync self-clears it
+        // back to ACTIVE (updateLastSyncAt) - this is a visible-but-transient
+        // flag, not a stop. Its own try/catch so a failed update doesn't
+        // swallow the original error thrown below.
+        try {
+          await this.userIntegrationService.updateOne({
+            id: userIntegrationId,
+            syncStatus: UserIntegrationSyncStatus.ERROR,
+          });
+        } catch (updateError) {
+          this.logger.errorWithContext(
+            'Failed to update integration syncStatus to ERROR',
+            updateError instanceof Error
+              ? updateError.stack || ''
+              : String(updateError),
+            context,
+          );
+        }
       }
 
       this.logger.errorWithContext(

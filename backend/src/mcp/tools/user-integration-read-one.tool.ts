@@ -12,7 +12,7 @@ import { mcpToolResult } from '../mcp-tool-result';
 const outputSchema = z.object({
   userIntegrationId: z.string(),
   integrationDomain: z.string(),
-  status: z.string(),
+  syncStatus: z.string(),
   lastSyncAt: z.string().nullable(),
 });
 
@@ -53,7 +53,7 @@ export class UserIntegrationReadOneTool {
     const item = {
       userIntegrationId: integration.id,
       integrationDomain: integration.integrationDomain,
-      status: integration.status,
+      syncStatus: integration.syncStatus,
       lastSyncAt: integration.lastSyncAt?.toISOString() ?? null,
     };
 

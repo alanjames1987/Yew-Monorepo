@@ -33,7 +33,7 @@
     lastSyncAt: string | null;
     nextSyncAt: string | null;
     syncState: Record<string, any>;
-    syncStatus: 'active' | 'paused' | 'error' | 'REAUTH_REQUIRED';
+    syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
     pollIntervalMinutes: number;
     createdAt: string;
     updatedAt: string;
@@ -56,8 +56,7 @@
     id: string;
     integrationDomain: string;
     config: Record<string, any>;
-    status: 'active' | 'inactive' | 'error';
-    syncStatus: 'active' | 'paused' | 'error' | 'REAUTH_REQUIRED';
+    syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
     createdAt: string;
     updatedAt: string;
 
@@ -372,7 +371,6 @@
           id: ui.id,
           integrationDomain: ui.integrationDomain,
           config: ui.config,
-          status: ui.status,
           syncStatus: ui.syncStatus,
           createdAt: ui.createdAt,
           updatedAt: ui.updatedAt,
@@ -482,8 +480,8 @@
       <ul class="space-y-0">
         {#each integrations as integration (integration.id)}
           <li class="border-border border-b">
-            <!-- Warning Banner for REAUTH_REQUIRED -->
-            {#if integration.syncStatus === 'REAUTH_REQUIRED'}
+            <!-- Warning Banner for reauth_required -->
+            {#if integration.syncStatus === 'reauth_required'}
               <div
                 class="flex items-start gap-3 bg-yellow-50 px-6 py-3 text-yellow-800 dark:bg-yellow-950/20 dark:text-yellow-200"
               >
@@ -568,7 +566,7 @@
                         <Pencil class="h-3.5 w-3.5" />
                       </Button>
                     {/if}
-                    {#if integration.syncStatus === 'REAUTH_REQUIRED'}
+                    {#if integration.syncStatus === 'reauth_required'}
                       <span
                         class="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200"
                       >
@@ -583,14 +581,16 @@
                   <div class="text-muted-foreground flex gap-2 text-xs">
                     <span>Version {integration.version}</span>
                     <span>•</span>
-                    <span class="capitalize">{integration.status}</span>
+                    <span class="capitalize">
+                      {integration.syncStatus.replace('_', ' ')}
+                    </span>
                   </div>
                 </div>
               </div>
 
               <!-- Right: Action buttons -->
               <div class="flex flex-wrap gap-2">
-                {#if integration.syncStatus === 'REAUTH_REQUIRED'}
+                {#if integration.syncStatus === 'reauth_required'}
                   <Button
                     variant="default"
                     onclick={() => handleReauthClick(integration)}

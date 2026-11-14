@@ -14,7 +14,7 @@ const outputSchema = z.object({
     z.object({
       userIntegrationId: z.string(),
       integrationDomain: z.string(),
-      status: z.string(),
+      syncStatus: z.string(),
       lastSyncAt: z.string().nullable(),
     }),
   ),
@@ -69,7 +69,7 @@ export class UserIntegrationReadManyTool {
     const items = results.map((integration) => ({
       userIntegrationId: integration.id,
       integrationDomain: integration.integrationDomain,
-      status: integration.status,
+      syncStatus: integration.syncStatus,
       lastSyncAt: integration.lastSyncAt?.toISOString() ?? null,
     }));
 

@@ -81,7 +81,6 @@ export class UserIntegrationController {
         credentials: body.credentials,
         config: body.config,
         pollIntervalMinutes: body.pollIntervalMinutes,
-        status: body.status,
       });
 
       return new UserIntegrationCreateOneResponseDTO({
