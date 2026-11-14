@@ -29,7 +29,6 @@
     integrationDomain: string;
     name: string | null;
     config: Record<string, any>;
-    meta: Record<string, any>;
     status: 'active' | 'inactive' | 'error';
     lastSyncAt: string | null;
     nextSyncAt: string | null;

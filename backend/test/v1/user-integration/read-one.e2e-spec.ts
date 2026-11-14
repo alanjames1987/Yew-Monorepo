@@ -68,7 +68,6 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.result.integrationDomain).toBe('hello-world');
       expect(response.body.result.credentials).not.toBeDefined();
       expect(response.body.result.config).toBeDefined();
-      expect(response.body.result.meta).toBeDefined();
       expect(response.body.result.status).toBeDefined();
       expect(response.body.result.lastSyncAt).toBeDefined();
       expect(response.body.result.nextSyncAt).toBeDefined();

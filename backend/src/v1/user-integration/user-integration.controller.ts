@@ -80,7 +80,6 @@ export class UserIntegrationController {
         name: body.name,
         credentials: body.credentials,
         config: body.config,
-        meta: body.meta,
         pollIntervalMinutes: body.pollIntervalMinutes,
         status: body.status,
       });
@@ -214,7 +213,6 @@ export class UserIntegrationController {
         name: body.name,
         credentials: body.credentials,
         config: body.config,
-        meta: body.meta,
         pollIntervalMinutes: body.pollIntervalMinutes,
       });
 

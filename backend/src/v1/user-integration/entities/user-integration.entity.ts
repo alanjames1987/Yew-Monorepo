@@ -71,11 +71,6 @@ export class UserIntegrationEntity {
   @Column({ type: 'jsonb', default: {} })
   public config: Record<string, any>;
 
-  // Metadata such as token expiry times, last sync time, or system info
-  // Used for tracking integration state and health
-  @Column({ type: 'jsonb', default: {} })
-  public meta: Record<string, any>;
-
   // Current connection state - active, error, revoked, or pending
   @Column({
     type: 'enum',

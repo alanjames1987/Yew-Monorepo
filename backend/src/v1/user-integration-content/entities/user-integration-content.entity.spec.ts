@@ -94,7 +94,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     userIntegration.integrationDomain = 'gmail';
     userIntegration.credentials = { accessToken: 'test-token' };
     userIntegration.config = {};
-    userIntegration.meta = {};
     userIntegration.status = UserIntegrationStatus.ACTIVE;
     await userIntegrationRepo.save(userIntegration);
 
@@ -168,7 +167,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     userIntegration.integrationDomain = 'slack';
     userIntegration.credentials = { accessToken: 'xoxb-test-token' };
     userIntegration.config = { channel: '#engineering' };
-    userIntegration.meta = {};
     userIntegration.status = UserIntegrationStatus.ACTIVE;
     await userIntegrationRepo.save(userIntegration);
 
@@ -232,7 +230,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
       password: 'testpass',
     };
     userIntegration.config = { path: '/uploads' };
-    userIntegration.meta = {};
     userIntegration.status = UserIntegrationStatus.ACTIVE;
     await userIntegrationRepo.save(userIntegration);
 
@@ -295,7 +292,6 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
         integrationDomain: 'hello-world',
         credentials: {},
         config: {},
-        meta: {},
         status: UserIntegrationStatus.ACTIVE,
       }),
     );

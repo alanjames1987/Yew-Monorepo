@@ -38,7 +38,6 @@ export interface UserIntegration {
   name: string | null;
   credentials?: Record<string, any>; // Optional, only included when needed by polling system
   config: Record<string, any>;
-  meta: Record<string, any>;
   status: UserIntegrationStatus;
   lastSyncAt: Date | null;
   nextSyncAt: Date | null;
@@ -58,7 +57,6 @@ export interface UserIntegrationCreateOneInput {
   name?: string;
   credentials: Record<string, any>;
   config?: Record<string, any>;
-  meta?: Record<string, any>;
   status?: UserIntegrationStatus;
   pollIntervalMinutes?: number;
 }
@@ -84,7 +82,6 @@ export interface UserIntegrationUpdateOneInput {
   name?: string | null;
   credentials?: Record<string, any>;
   config?: Record<string, any>;
-  meta?: Record<string, any>;
   status?: UserIntegrationStatus;
   lastSyncAt?: Date | null;
   nextSyncAt?: Date | null;
@@ -135,7 +132,6 @@ export class UserIntegrationService {
       integrationDomain: entity.integrationDomain,
       name: entity.name,
       config: entity.config,
-      meta: entity.meta,
       status: entity.status,
       lastSyncAt: entity.lastSyncAt,
       nextSyncAt: entity.nextSyncAt,
@@ -209,7 +205,6 @@ export class UserIntegrationService {
         name: values.name || null,
         credentials: extracted.credentials,
         config: values.config || {},
-        meta: values.meta || {},
         status: values.status || UserIntegrationStatus.PENDING,
         pollIntervalMinutes,
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
@@ -736,10 +731,6 @@ export class UserIntegrationService {
 
       if (values.config !== undefined) {
         entity.config = values.config;
-      }
-
-      if (values.meta !== undefined) {
-        entity.meta = values.meta;
       }
 
       if (values.status !== undefined) {

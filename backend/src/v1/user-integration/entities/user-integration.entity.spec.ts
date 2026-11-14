@@ -68,9 +68,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
       channel: '#engineering',
       pollInterval: 300,
     };
-    userIntegration.meta = {
-      expiresAt: '2025-10-11T10:00:00Z',
-    };
     userIntegration.status = UserIntegrationStatus.ACTIVE;
 
     await userIntegrationRepo.save(userIntegration);
@@ -90,9 +87,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     expect(savedUserIntegration.config).toEqual({
       channel: '#engineering',
       pollInterval: 300,
-    });
-    expect(savedUserIntegration.meta).toEqual({
-      expiresAt: '2025-10-11T10:00:00Z',
     });
     expect(savedUserIntegration.status).toBe(UserIntegrationStatus.ACTIVE);
     expect(savedUserIntegration.createdAt).toBeInstanceOf(Date);
@@ -119,7 +113,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
       apiKey: 'secret-api-key',
     };
     userIntegration.config = {};
-    userIntegration.meta = {};
 
     await userIntegrationRepo.save(userIntegration);
 
@@ -129,7 +122,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     expect(plain).toHaveProperty('userId');
     expect(plain).toHaveProperty('integrationDomain');
     expect(plain).toHaveProperty('config');
-    expect(plain).toHaveProperty('meta');
     expect(plain).toHaveProperty('status');
     expect(plain).toHaveProperty('createdAt');
     expect(plain).toHaveProperty('updatedAt');
@@ -160,7 +152,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     userIntegration1.integrationDomain = 'gmail';
     userIntegration1.credentials = { token: 'test1' };
     userIntegration1.config = {};
-    userIntegration1.meta = {};
 
     await userIntegrationRepo.save(userIntegration1);
 
@@ -169,7 +160,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     userIntegration2.integrationDomain = 'gmail';
     userIntegration2.credentials = { token: 'test2' };
     userIntegration2.config = {};
-    userIntegration2.meta = {};
 
     const saved = await userIntegrationRepo.save(userIntegration2);
     expect(saved.id).not.toBe(userIntegration1.id);

@@ -54,13 +54,6 @@ export class UserIntegrationResult {
   public config: Record<string, any>;
 
   @ApiProperty({
-    type: Object,
-    example: { expiresAt: '2025-10-11T10:00:00Z' },
-    description: 'Metadata (creation time, token expiry, etc.)',
-  })
-  public meta: Record<string, any>;
-
-  @ApiProperty({
     enum: UserIntegrationStatus,
     example: UserIntegrationStatus.ACTIVE,
     description: 'Connection status',

@@ -72,20 +72,18 @@ describe('UserIntegrationController updateOne (e2e)', () => {
       expect(response.body.result.credentials).toBeUndefined();
     });
 
-    it('(success) should update config and meta', async () => {
+    it('(success) should update config', async () => {
       const response = await request(app.getHttpServer())
         .patch(`/v1/user-integration/${userIntegrationId}`)
         .set('Cookie', cookie)
         .send({
           config: { seedUrl: 'https://example.com' },
-          meta: { note: 'test' },
         })
         .expect(200);
 
       expect(response.body.result.config).toEqual({
         seedUrl: 'https://example.com',
       });
-      expect(response.body.result.meta).toEqual({ note: 'test' });
     });
 
     it('(error) should return 404 for a non-existent user integration', async () => {

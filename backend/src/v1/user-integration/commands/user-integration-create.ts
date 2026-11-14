@@ -49,7 +49,6 @@ export class UserIntegrationCreateCommand extends CommandRunner {
         integrationDomain: domain,
         credentials: {}, // Empty credentials for hello-world
         config: {},
-        meta: {},
         status: UserIntegrationStatus.ACTIVE,
       });
 

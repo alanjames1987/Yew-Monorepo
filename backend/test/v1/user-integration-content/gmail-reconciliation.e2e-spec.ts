@@ -194,7 +194,6 @@ describe('Gmail update/delete reconciliation (e2e)', () => {
           refreshToken: 'test-refresh-token',
         },
         config: {},
-        meta: {},
         status: UserIntegrationStatus.ACTIVE,
         syncStatus: UserIntegrationSyncStatus.ACTIVE,
         pollIntervalMinutes: 15,

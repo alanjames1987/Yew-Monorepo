@@ -145,17 +145,6 @@ export class UserIntegrationCreateOneBodyDTO {
   public config?: Record<string, any>;
 
   @ApiPropertyOptional({
-    type: Object,
-    description: 'Metadata (creation time, token expiry, etc.)',
-    example: {
-      expiresAt: '2025-10-11T10:00:00Z',
-    },
-  })
-  @IsOptional()
-  @IsObject()
-  public meta?: Record<string, any>;
-
-  @ApiPropertyOptional({
     type: Number,
     description: 'How often to poll this integration (in minutes)',
     minimum: 5,
@@ -217,17 +206,6 @@ export class UserIntegrationUpdateOneBodyDTO {
   @IsOptional()
   @IsObject()
   public config?: Record<string, any>;
-
-  @ApiPropertyOptional({
-    type: Object,
-    description: 'Metadata (creation time, token expiry, etc.)',
-    example: {
-      expiresAt: '2025-10-11T10:00:00Z',
-    },
-  })
-  @IsOptional()
-  @IsObject()
-  public meta?: Record<string, any>;
 
   @ApiPropertyOptional({
     type: Number,
