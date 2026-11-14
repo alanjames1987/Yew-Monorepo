@@ -57,6 +57,13 @@ export class RerankConfigEntity {
   @Column({ type: 'int', nullable: true })
   public topN: number | null;
 
+  // The candidate window: how many top fused search results get fed into the
+  // reranker. Admin-tunable relevance/latency knob, bounded by a hard ceiling
+  // in the DTO/service (RERANK_MAX_CANDIDATE_LIMIT). Defaults to
+  // RERANK_DEFAULT_CANDIDATE_LIMIT (200).
+  @Column({ type: 'int', default: 200 })
+  public candidateLimit: number;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 

@@ -13,7 +13,10 @@ import {
 } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
-import { validateReranker } from '../../common/llm/build-reranker';
+import {
+  validateReranker,
+  RERANK_DEFAULT_CANDIDATE_LIMIT,
+} from '../../common/llm/build-reranker';
 
 import { RerankConfigEntity } from './entities/rerank-config.entity';
 
@@ -36,6 +39,7 @@ export interface RerankConfig {
   // Write-only secret, only populated when includeCredentials is requested
   apiKey?: string | null;
   topN: number | null;
+  candidateLimit: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -48,6 +52,7 @@ export interface RerankConfigCreateOneInput {
   baseUrl?: string;
   name?: string;
   topN?: number;
+  candidateLimit?: number;
 }
 
 export interface RerankConfigUpdateOneInput {
@@ -59,6 +64,7 @@ export interface RerankConfigUpdateOneInput {
   baseUrl?: string;
   name?: string | null;
   topN?: number | null;
+  candidateLimit?: number;
 }
 
 export interface RerankConfigReadManyInput extends BaseReadManyInput {
@@ -91,6 +97,7 @@ export class RerankConfigService {
       model: entity.model,
       baseUrl: entity.baseUrl,
       topN: entity.topN,
+      candidateLimit: entity.candidateLimit,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -142,6 +149,10 @@ export class RerankConfigService {
       context,
     );
 
+    const candidateLimit =
+      values.candidateLimit ?? RERANK_DEFAULT_CANDIDATE_LIMIT;
+    this.assertCandidateLimitGteTopN(candidateLimit, values.topN ?? null);
+
     // Reconstruct the credentials/config objects rerank() expects from the
     // flat columns.
     await this.validate(
@@ -159,6 +170,7 @@ export class RerankConfigService {
       baseUrl: values.baseUrl || null,
       apiKey: values.apiKey || null,
       topN: values.topN ?? null,
+      candidateLimit,
     });
 
     const saved = await this.rerankConfigRepository.save(entity);
@@ -253,6 +265,12 @@ export class RerankConfigService {
       entity.topN = values.topN ?? null;
     }
 
+    if (values.candidateLimit !== undefined) {
+      entity.candidateLimit = values.candidateLimit;
+    }
+
+    this.assertCandidateLimitGteTopN(entity.candidateLimit, entity.topN);
+
     const saved = await this.rerankConfigRepository.save(entity);
 
     this.logger.logWithContext(
@@ -294,6 +312,19 @@ export class RerankConfigService {
   ): Promise<RerankConfig> {
     const entity = await this.findOwned(userId, id);
     return this.toRerankConfig(entity, { includeCredentials: true });
+  }
+
+  // The reranker can't return more results than it was given to consider,
+  // so the candidate window must be at least topN (when topN is set).
+  private assertCandidateLimitGteTopN(
+    candidateLimit: number,
+    topN: number | null,
+  ): void {
+    if (topN != null && candidateLimit < topN) {
+      throw new RerankConfigValidationFailedError(
+        `candidateLimit (${candidateLimit}) must be greater than or equal to topN (${topN})`,
+      );
+    }
   }
 
   private async findOwned(

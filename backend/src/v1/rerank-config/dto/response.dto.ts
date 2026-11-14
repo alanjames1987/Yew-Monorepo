@@ -38,6 +38,14 @@ export class RerankConfigResult {
   })
   public topN: number | null;
 
+  @ApiProperty({
+    type: Number,
+    description:
+      'Candidate window: how many top fused search results are fed into the reranker',
+    example: 200,
+  })
+  public candidateLimit: number;
+
   @ApiProperty({ type: Date })
   public createdAt: Date;
 

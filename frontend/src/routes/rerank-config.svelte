@@ -37,6 +37,7 @@
     model: string;
     baseUrl: string | null;
     topN: number | null;
+    candidateLimit: number;
     createdAt: string;
     updatedAt: string;
   }
@@ -47,6 +48,7 @@
   const PROVIDERS = ['infinity', 'cohere', 'jina', 'voyage'];
 
   const DEFAULT_PROVIDER = 'infinity';
+  const DEFAULT_CANDIDATE_LIMIT = '200';
 
   // State
 
@@ -64,6 +66,7 @@
   let formBaseUrl = $state('');
   let formApiKey = $state('');
   let formTopN = $state('');
+  let formCandidateLimit = $state(DEFAULT_CANDIDATE_LIMIT);
 
   // Delete confirmation state
   let configToDelete = $state<RerankConfigResult | null>(null);
@@ -83,6 +86,7 @@
     formBaseUrl = '';
     formApiKey = '';
     formTopN = '';
+    formCandidateLimit = DEFAULT_CANDIDATE_LIMIT;
     isFormOpen = true;
   }
 
@@ -95,6 +99,7 @@
     // The stored key is never sent to the browser - blank keeps it
     formApiKey = '';
     formTopN = c.topN != null ? String(c.topN) : '';
+    formCandidateLimit = String(c.candidateLimit ?? 200);
     isFormOpen = true;
   }
 
@@ -143,6 +148,28 @@
       }
     }
 
+    let candidateLimit: number | undefined;
+    if (formCandidateLimit.trim()) {
+      candidateLimit = parseInt(formCandidateLimit, 10);
+      if (isNaN(candidateLimit) || candidateLimit < 1 || candidateLimit > 1000) {
+        toast.error('Error', {
+          description: 'Candidate window must be a whole number from 1 to 1000.',
+        });
+        return;
+      }
+    }
+
+    if (
+      topN !== undefined &&
+      candidateLimit !== undefined &&
+      candidateLimit < topN
+    ) {
+      toast.error('Error', {
+        description: 'Candidate window must be greater than or equal to Top N.',
+      });
+      return;
+    }
+
     const body: Record<string, any> = {
       provider: formProvider,
       model: formModel.trim(),
@@ -152,6 +179,9 @@
     }
     if (formApiKey.trim()) {
       body.apiKey = formApiKey.trim();
+    }
+    if (candidateLimit !== undefined) {
+      body.candidateLimit = candidateLimit;
     }
 
     const isEdit = editingId !== null;
@@ -323,6 +353,10 @@
                   {c.topN ?? '-'}
                 </div>
                 <div>
+                  <span class="text-foreground font-medium">Window:</span>
+                  {c.candidateLimit}
+                </div>
+                <div>
                   <span class="text-foreground font-medium">Created:</span>
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
@@ -419,6 +453,22 @@
           bind:value={formTopN}
           placeholder="How many results to keep; blank lets search decide"
         />
+      </div>
+
+      <div class="space-y-1.5">
+        <Label for="rc-candidate-limit">Candidate window</Label>
+        <Input
+          id="rc-candidate-limit"
+          type="number"
+          min="1"
+          max="1000"
+          bind:value={formCandidateLimit}
+          placeholder="How many top search results to rerank (max 1000)"
+        />
+        <p class="text-muted-foreground text-xs">
+          How many top search results are fed into the reranker before it
+          reorders them. Higher is more thorough but slower.
+        </p>
       </div>
     </div>
 

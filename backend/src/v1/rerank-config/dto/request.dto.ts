@@ -2,7 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
-import { RERANK_PROVIDERS } from '../../../common/llm/build-reranker';
+import {
+  RERANK_PROVIDERS,
+  RERANK_MAX_CANDIDATE_LIMIT,
+} from '../../../common/llm/build-reranker';
 
 // The flat columns (model/baseUrl/apiKey) are passed through to rerank()
 // via the service.
@@ -76,6 +79,21 @@ export class RerankConfigCreateOneBodyDTO {
   @Min(1)
   @Max(1000)
   public topN?: number;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Candidate window: how many top fused search results get fed into the reranker. Admin tuning knob - higher is more thorough but slower. Defaults to 200.',
+    minimum: 1,
+    maximum: RERANK_MAX_CANDIDATE_LIMIT,
+    example: 200,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(RERANK_MAX_CANDIDATE_LIMIT)
+  public candidateLimit?: number;
 }
 
 // Every field is optional. Any change to provider/apiKey/model/baseUrl is
@@ -133,6 +151,19 @@ export class RerankConfigUpdateOneBodyDTO {
   @Min(1)
   @Max(1000)
   public topN?: number | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    minimum: 1,
+    maximum: RERANK_MAX_CANDIDATE_LIMIT,
+    example: 200,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(RERANK_MAX_CANDIDATE_LIMIT)
+  public candidateLimit?: number;
 }
 
 export class RerankConfigReadManyQueryDTO extends BaseReadManyQueryDTO {

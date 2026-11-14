@@ -71,6 +71,7 @@ export class RerankConfigController {
         baseUrl: body.baseUrl,
         name: body.name,
         topN: body.topN,
+        candidateLimit: body.candidateLimit,
       });
 
       return new RerankConfigCreateOneResponseDTO({ result });
@@ -135,6 +136,7 @@ export class RerankConfigController {
         baseUrl: body.baseUrl,
         name: body.name,
         topN: body.topN,
+        candidateLimit: body.candidateLimit,
       });
 
       return new RerankConfigUpdateOneResponseDTO({ result });

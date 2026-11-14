@@ -20,6 +20,15 @@ export const RERANK_PROVIDERS = [
 
 export type RerankProvider = (typeof RERANK_PROVIDERS)[number];
 
+// The candidate window: how many top fused search results get fed into the
+// reranker (distinct from a config's topN, which is how many come back out).
+// It is the dominant lever on rerank latency on the synchronous search path,
+// so it is admin-tunable per rerank_config but bounded by a hard ceiling an
+// accidental value can't exceed. DEFAULT applies when a config leaves it
+// unset.
+export const RERANK_DEFAULT_CANDIDATE_LIMIT = 200;
+export const RERANK_MAX_CANDIDATE_LIMIT = 1000;
+
 // Per-provider wire differences folded over the common Cohere-shaped
 // /rerank call: endpoint path, the "how many to return" key, where the
 // result array lives in the response body, and whether an
