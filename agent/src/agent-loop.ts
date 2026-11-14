@@ -165,8 +165,10 @@ export async function runAgent(
 
     // Scripted, host-decided pre-fetch - not the LLM's choice, doesn't
     // cost any of maxSteps. Used for logging identity only; never trust
-    // a passed userId field for this.
-    emitThought("Checking who this run is for...");
+    // a passed userId field for this. Deliberately emits no thought: this
+    // and the tool-listing below are bootstrapping the user never finds
+    // useful, so the first thought the user sees is the step-1 line below
+    // (Trello hcCGIva9).
     const user = await watchdog.race(mcp.getAuthenticatedUser());
     // eslint-disable-next-line no-console
     console.log(
@@ -178,7 +180,6 @@ export async function runAgent(
       }),
     );
 
-    emitThought("Looking at what tools are available...");
     const mcpTools = await watchdog.race(mcp.listTools());
     const { tools: langchainTools, nameMap } = toLangchainTools(mcpTools);
 
