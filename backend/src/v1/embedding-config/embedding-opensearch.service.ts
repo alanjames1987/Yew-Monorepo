@@ -403,13 +403,18 @@ export class EmbeddingOpenSearchService {
 
       return { hits, request };
     } catch (error) {
-      // Index may not exist yet if a config was just attached and nothing
-      // has been (re-)indexed against it - treat as "no results" rather
-      // than a hard failure.
-      this.logger.warnWithContext(
-        `Vector search against ${index} failed (treating as no results): ${
+      // Degrade gracefully (no hits) rather than failing the whole search -
+      // the index may legitimately not exist yet if a config was just
+      // attached and nothing has been (re-)indexed. BUT log at ERROR, not
+      // warn: a persistent failure here silently turns hybrid search into
+      // text-only, which is exactly how an undersized-heap kNN outage hid for
+      // weeks (OpenSearch returning a causeless "all shards failed" on
+      // large-k searches). This must be loud and visible. See Trello REsMh2fs.
+      this.logger.errorWithContext(
+        `Vector search against ${index} failed - DEGRADING TO TEXT-ONLY for this query (not a hard failure, but vector recall is lost): ${
           error instanceof Error ? error.message : String(error)
         }`,
+        error instanceof Error ? error.stack || '' : String(error),
         context,
       );
       return { hits: [], request };

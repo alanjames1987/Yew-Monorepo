@@ -122,7 +122,10 @@ import { RootController } from './app.controller';
     OauthRefreshTokenModule,
     OauthFlowModule,
 
-    PollingModule,
+    // Background workers (polling scheduler + Bull consumers). Gated so a
+    // local instance pointed at prod Redis (search/fusion tuning) can't pick
+    // up and process production jobs - set RUN_WORKERS=false for that.
+    ...(process.env.RUN_WORKERS === 'false' ? [] : [PollingModule]),
 
     McpModule,
   ],

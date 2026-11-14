@@ -116,11 +116,16 @@ type SearchSortKey = keyof typeof SEARCH_SORT_FIELDS;
 //   weight=3:                     hit@1 82.4%, hit@3 94.1%  <- best
 //   weight=4:                     hit@1 76.5%, hit@3 94.1%  (regressed)
 // Those numbers measured RRF's weight/(RRF_K+rank) formula, not this
-// fusion's weight*normalizedScore - the fusion mechanism changed, so
-// these are an untested starting point here, not an assumed-still-optimal
-// value. Re-run the eval loop against this fusion before trusting them.
+// fusion's weight*normalizedScore. Re-tuned against the current score-sum
+// fusion (Nov 2026, Trello REsMh2fs) once vector search was actually working
+// again (it had been silently failing under an undersized OpenSearch heap -
+// the 3x was never re-validated for this fusion). With vector alive, weight 3
+// made the vector list FLOOD keyword/identifier queries: min-max normalizes
+// its clustered cosines so the top hits all land ~1.0, drowning precise
+// lexical matches. Weight 1 balanced lexical + semantic across NL / keyword /
+// identifier queries on the current corpus. 3 -> 1.
 const TEXT_ENGINE_WEIGHT = 1;
-const VECTOR_WEIGHT = 3;
+const VECTOR_WEIGHT = 1;
 
 // Identity-field boost tiers for searchOpenSearch()'s exact-match
 // `should` clause against content.identities (see BaseContent.identities -

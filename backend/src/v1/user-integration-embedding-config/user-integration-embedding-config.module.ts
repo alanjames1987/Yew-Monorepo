@@ -40,7 +40,9 @@ import { EmbeddingReindexProcessor } from './embedding-reindex.processor';
     UserIntegrationEmbeddingConfigService,
     EmbeddingIndexerService,
     EmbeddingReindexProducer,
-    EmbeddingReindexProcessor,
+    // Bull consumer - gated off (with the poller) when RUN_WORKERS=false so a
+    // local instance on prod Redis won't process production reindex jobs.
+    ...(process.env.RUN_WORKERS === 'false' ? [] : [EmbeddingReindexProcessor]),
   ],
   exports: [
     UserIntegrationEmbeddingConfigService,
