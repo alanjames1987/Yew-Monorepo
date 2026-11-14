@@ -19,6 +19,9 @@ export interface SearchAgentInput {
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
   embeddingConfigId?: string;
+  // Optional reranker. Accepted but NOT yet applied - threaded through for
+  // the later rerank-integration step.
+  rerankConfigId?: string;
 }
 
 // Backend-side fallback only - a crude backstop for the one case the

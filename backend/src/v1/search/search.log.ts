@@ -5,6 +5,15 @@ export const searchLogs = createLogs('searchLogs', {
   searchComplete: 'Search completed: returned $COUNT results',
   searchUnexpectedError: 'Unexpected error during search operation: $ERROR',
 
+  // Rerank stage (GET /search, rerankConfigId) - all three are best-effort:
+  // a rerank problem never fails the search, it falls back to fusion order.
+  rerankApplied:
+    'Reranked top $WINDOW candidates with rerank config $RERANK_CONFIG_ID',
+  rerankConfigSkipped:
+    'Rerank skipped - config $RERANK_CONFIG_ID could not be loaded: $ERROR',
+  rerankFailed:
+    'Rerank failed for config $RERANK_CONFIG_ID, falling back to fusion order: $ERROR',
+
   // Per-engine strategy logging - additive to the top-level lines above,
   // so it's visible which engine(s) actually ran and how each individually
   // did (useful the moment one engine is slow/down, or two disagree).

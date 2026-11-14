@@ -15,7 +15,24 @@ import { EmbeddingConfigService } from '../embedding-config/embedding-config.ser
 import { EmbeddingOpenSearchService } from '../embedding-config/embedding-opensearch.service';
 import { buildEmbeddings } from '../embedding-config/providers/build-embeddings';
 
+import {
+  RerankConfigService,
+  RerankConfig,
+} from '../rerank-config/rerank-config.service';
+import {
+  rerank,
+  RERANK_DEFAULT_CANDIDATE_LIMIT,
+  RERANK_MAX_CANDIDATE_LIMIT,
+  RERANK_SEARCH_TIMEOUT_MS,
+} from '../../common/llm/build-reranker';
+
 import { searchLogs } from './search.log';
+
+// Fallback passage length (chars) when a candidate has no matching chunk in
+// the chunk index - the reranker gets a truncated slice of searchableText
+// rather than nothing. Passage-level reranking (a real chunk) is always
+// preferred; this is only the no-chunk edge.
+const RERANK_FALLBACK_MAX_CHARS = 2_000;
 
 // Engines
 
@@ -206,6 +223,9 @@ export interface SearchReadManyInput {
   // text engines. Omitted -> text-only; given -> BM25 + one or more
   // vector searches merged together.
   embeddingConfigIds?: string[];
+  // Optional reranker for the final stage. Accepted but NOT yet applied -
+  // threaded through for the later rerank-integration step.
+  rerankConfigId?: string;
   skip?: number;
   limit?: number;
   // When true, the response includes a `debug` field with the raw,
@@ -257,6 +277,7 @@ export class SearchService {
     private readonly openSearchClient: Client,
     private readonly embeddingConfigService: EmbeddingConfigService,
     private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
+    private readonly rerankConfigService: RerankConfigService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -451,7 +472,7 @@ export class SearchService {
     }[],
     contentById: Map<string, UserIntegrationContent>,
     values: SearchReadManyInput,
-  ): EngineSearchResult {
+  ): EngineSearchResult & { orderedIds: string[] } {
     const fusedScores = new Map<string, number>();
 
     for (const { ids, scores, weight } of rankedLists) {
@@ -506,7 +527,146 @@ export class SearchService {
       total: sortedIds.length,
       results,
       scores: Object.fromEntries(fusedScores),
+      // Full fused order (pre-pagination) so the rerank stage in search()
+      // can reorder the top candidate window before the skip/limit slice.
+      orderedIds: sortedIds,
     };
+  }
+
+  /**
+   * Final rerank stage for GET /search. Reorders the top `candidateWindow`
+   * of the fused candidate list (orderedIds) with the cross-encoder, then
+   * applies the real skip/limit page slice. Passage-level: each candidate
+   * is represented by its best-matching chunk from the chunk index, falling
+   * back to a truncated slice of searchableText only when a candidate has
+   * no chunk hit - never the full (possibly truncated) document, since
+   * truncating past the winning passage defeats the point of reranking. The
+   * tail below the window keeps fusion order. rerank_config.topN is not
+   * applied here - search reorders and keeps the whole result set
+   * (pagination owns limit); topN is a summary-stage concern.
+   */
+  private async applyRerank(
+    userId: string,
+    values: SearchReadManyInput,
+    rerankConfig: RerankConfig,
+    candidateWindow: number,
+    orderedIds: string[],
+    contentById: Map<string, UserIntegrationContent>,
+    skip: number,
+    limit: number,
+  ): Promise<UserIntegrationContent[]> {
+    const windowIds = orderedIds.slice(0, candidateWindow);
+    if (windowIds.length === 0) {
+      return orderedIds
+        .slice(skip, skip + limit)
+        .map((id) => contentById.get(id))
+        .filter((c): c is UserIntegrationContent => Boolean(c));
+    }
+
+    const passages = await this.getBestPassages(userId, values.q, windowIds);
+
+    const documents = windowIds.map((id) => {
+      const chunk = passages.get(id);
+      if (chunk) {
+        return chunk;
+      }
+      const content = contentById.get(id);
+      const fallback =
+        content?.searchableText ||
+        content?.content?.body ||
+        content?.content?.title ||
+        '';
+      return fallback.slice(0, RERANK_FALLBACK_MAX_CHARS);
+    });
+
+    const rerankResults = await rerank(
+      rerankConfig.provider,
+      { apiKey: rerankConfig.apiKey },
+      { model: rerankConfig.model, baseUrl: rerankConfig.baseUrl },
+      values.q,
+      documents,
+      { signal: AbortSignal.timeout(RERANK_SEARCH_TIMEOUT_MS) },
+    );
+
+    // Reorder the window by descending relevance (don't trust the
+    // provider's own ordering), mapping each result back to its doc id.
+    const rankedWindowIds = [...rerankResults]
+      .sort((a, b) => b.relevanceScore - a.relevanceScore)
+      .map((result) => windowIds[result.index])
+      .filter((id): id is string => Boolean(id));
+
+    // Any window id the reranker didn't score (shouldn't happen) keeps its
+    // fusion position, appended after the reranked ones.
+    const ranked = new Set(rankedWindowIds);
+    const leftover = windowIds.filter((id) => !ranked.has(id));
+
+    const reordered = [
+      ...rankedWindowIds,
+      ...leftover,
+      ...orderedIds.slice(candidateWindow),
+    ];
+
+    return reordered
+      .slice(skip, skip + limit)
+      .map((id) => contentById.get(id))
+      .filter((c): c is UserIntegrationContent => Boolean(c));
+  }
+
+  /**
+   * Best-matching chunk per document for a query, from the chunk index in
+   * one collapsed query. Gives the reranker a real passage per candidate
+   * rather than truncated document text. Returns contentId -> chunkText; a
+   * document with no chunk match is simply absent (caller falls back to
+   * searchableText). Mirrors searchOpenSearchChunks' matcher.
+   */
+  private async getBestPassages(
+    userId: string,
+    query: string,
+    contentIds: string[],
+  ): Promise<Map<string, string>> {
+    const passages = new Map<string, string>();
+    if (contentIds.length === 0) {
+      return passages;
+    }
+
+    const request = {
+      index: CONTENT_CHUNKS_INDEX,
+      body: {
+        from: 0,
+        size: contentIds.length,
+        query: {
+          bool: {
+            must: [{ match: { chunkText: query } }],
+            should: [{ match_phrase: { chunkText: { query, boost: 3 } } }],
+            filter: [
+              { term: { userId } },
+              { terms: { contentId: contentIds } },
+            ],
+          },
+        },
+        collapse: { field: 'contentId' },
+        _source: ['contentId', 'chunkText'],
+      },
+    };
+
+    const { body: response } = await this.openSearchClient.search(
+      request as any,
+    );
+
+    for (const hit of response.hits.hits) {
+      const source = hit._source as
+        | { contentId?: string; chunkText?: string }
+        | undefined;
+      if (
+        source?.contentId &&
+        typeof source.chunkText === 'string' &&
+        !passages.has(source.contentId)
+      ) {
+        passages.set(source.contentId, source.chunkText);
+      }
+    }
+
+    return passages;
   }
 
   /**
@@ -541,13 +701,61 @@ export class SearchService {
       const engines = DEFAULT_SEARCH_ENGINES;
       const embeddingConfigIds = values.embeddingConfigIds ?? [];
 
+      const originalSkip = values.skip ?? 0;
+      const originalLimit = values.limit ?? 10;
+
+      // Rerank is the final stage over the fused candidates. Load the config
+      // up front (only when requested and no explicit sort overrides
+      // relevance order) so we know the candidate window - it decides how
+      // many candidates each engine must return. Any problem loading it is
+      // non-fatal: log and fall back to plain fusion order, since reranking
+      // is an enhancement that must never break search.
+      const sort = this.getSort(values);
+      let rerankConfig: RerankConfig | null = null;
+      if (values.rerankConfigId && !sort) {
+        try {
+          rerankConfig =
+            await this.rerankConfigService.readOneWithCredentialsForUser(
+              userId,
+              values.rerankConfigId,
+            );
+        } catch (error) {
+          this.logger.errorWithContext(
+            searchLogs.rerankConfigSkipped.replace({
+              rerankConfigId: values.rerankConfigId,
+              error: error instanceof Error ? error.message : String(error),
+            }),
+            error instanceof Error ? error.stack || '' : String(error),
+            context,
+          );
+          rerankConfig = null;
+        }
+      }
+
+      const candidateWindow = rerankConfig
+        ? Math.min(
+            rerankConfig.candidateLimit ?? RERANK_DEFAULT_CANDIDATE_LIMIT,
+            RERANK_MAX_CANDIDATE_LIMIT,
+          )
+        : 0;
+
+      // Each engine fetches from offset 0; it must return enough candidates
+      // to cover both the rerank window and the requested page (see
+      // mergeRankedLists). Without reranking this is exactly the old
+      // skip+limit, so non-reranked search is unchanged.
+      const fetchSize = Math.max(candidateWindow, originalSkip + originalLimit);
+
       // See stripRecencyIntent() - only the text actually sent to each
       // engine's matching logic changes; `values` itself (and everything
-      // else derived from it below: debug info, logging context) keeps
-      // the original query the user typed.
+      // else derived from it below: debug info, logging context) keeps the
+      // original query the user typed. skip/limit are overridden to pull the
+      // full candidate pool from offset 0; the real pagination slice happens
+      // after the (optional) rerank, below.
       const matchValues: SearchReadManyInput = {
         ...values,
         q: stripRecencyIntent(values.q),
+        skip: 0,
+        limit: fetchSize,
       };
 
       const [engineResults, vectorResults] = await Promise.all([
@@ -694,7 +902,44 @@ export class SearchService {
       );
       const textEngineMaxTotal = hasDateFilter ? 0 : plainOpenSearchTotal;
       const total = Math.max(merged.total, textEngineMaxTotal);
-      const results = merged.results;
+
+      // Final stage: rerank the top candidate window and reorder it, then
+      // paginate. merged.results is the fusion-order page (sliced by the
+      // real skip/limit inside mergeRankedLists) - the fallback used both
+      // when no rerank is configured and when a reranker call fails, so a
+      // rerank problem never breaks search.
+      let results = merged.results;
+      if (rerankConfig) {
+        try {
+          results = await this.applyRerank(
+            userId,
+            values,
+            rerankConfig,
+            candidateWindow,
+            merged.orderedIds,
+            contentById,
+            originalSkip,
+            originalLimit,
+          );
+          this.logger.logWithContext(
+            searchLogs.rerankApplied.replace({
+              window: Math.min(candidateWindow, merged.orderedIds.length),
+              rerankConfigId: rerankConfig.id,
+            }),
+            context,
+          );
+        } catch (error) {
+          this.logger.errorWithContext(
+            searchLogs.rerankFailed.replace({
+              rerankConfigId: rerankConfig.id,
+              error: error instanceof Error ? error.message : String(error),
+            }),
+            error instanceof Error ? error.stack || '' : String(error),
+            context,
+          );
+          results = merged.results;
+        }
+      }
 
       // Assembled from the debugQuery each strategy already captured
       // above (only populated when values.debug is set) - not a second

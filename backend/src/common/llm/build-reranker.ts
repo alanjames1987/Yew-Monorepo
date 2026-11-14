@@ -183,6 +183,10 @@ export async function rerank(
 // self-hosted Infinity may have to load the model into memory first.
 export const RERANK_VALIDATION_TIMEOUT_MS = 30_000;
 
+// Tighter cap for reranking on the synchronous search path - a slow reranker
+// must not stall a search. On timeout the caller falls back to fusion order.
+export const RERANK_SEARCH_TIMEOUT_MS = 15_000;
+
 /**
  * Save-time validation, the reranker counterpart of validateChatModel():
  * sends one tiny rerank request so a wrong API key, an unknown model or an

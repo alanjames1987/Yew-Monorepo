@@ -86,6 +86,7 @@ export class SearchController {
         inUserIntegrationIds: query.inUserIntegrationIds,
         ninUserIntegrationIds: query.ninUserIntegrationIds,
         embeddingConfigIds: query.embeddingConfigIds,
+        rerankConfigId: query.rerankConfigId,
         skip: query.skip,
         limit: query.limit,
         debug: query.debug,
@@ -138,6 +139,7 @@ export class SearchController {
           inUserIntegrationIds: query.inUserIntegrationIds,
           ninUserIntegrationIds: query.ninUserIntegrationIds,
           embeddingConfigIds: query.embeddingConfigIds,
+          rerankConfigId: query.rerankConfigId,
           skip: query.skip,
           limit: query.limit,
         },
@@ -187,6 +189,7 @@ export class SearchController {
         inUserIntegrationIds: query.inUserIntegrationIds,
         ninUserIntegrationIds: query.ninUserIntegrationIds,
         embeddingConfigId: query.embeddingConfigId,
+        rerankConfigId: query.rerankConfigId,
       });
     } catch (error) {
       if (error instanceof AgentConfigNotFoundError) {

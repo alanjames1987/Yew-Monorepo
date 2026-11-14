@@ -101,6 +101,12 @@
     model: string | null;
   }
 
+  interface RerankConfigOption {
+    id: string;
+    name: string | null;
+    model: string | null;
+  }
+
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
   // imported, same as everywhere else this wire contract is documented.
   // A tool call always arrives as an "action" (short human phrase)
@@ -213,6 +219,10 @@
   let selectedEmbeddingConfigId = $state<string>('');
   let ragConfigs = $state<RagConfigOption[]>([]);
   let selectedRagConfigId = $state<string>('');
+  // Reranker is opt-in: defaults to "No Rerank" (empty) rather than the
+  // first available config, unlike the embedding/rag selectors above.
+  let rerankConfigs = $state<RerankConfigOption[]>([]);
+  let selectedRerankConfigId = $state<string>('');
   let userIntegrations = $state<UserIntegrationOption[]>([]);
   let selectedIntegrationIds = $state<string[]>([]);
   // domain -> display name/icon/link-behavior, built once from the
@@ -255,6 +265,16 @@
     if (!selectedRagConfigId) return 'No Summary';
     const found = ragConfigs.find((c) => c.id === selectedRagConfigId);
     return found ? ragConfigLabel(found) : 'Summary model';
+  }
+
+  function rerankConfigLabel(c: RerankConfigOption): string {
+    return c.name || c.model || 'Unnamed config';
+  }
+
+  function rerankConfigTriggerLabel(): string {
+    if (!selectedRerankConfigId) return 'No Rerank';
+    const found = rerankConfigs.find((c) => c.id === selectedRerankConfigId);
+    return found ? rerankConfigLabel(found) : 'Reranker';
   }
 
   function agentConfigLabel(c: AgentConfigOption): string {
@@ -318,6 +338,7 @@
         embeddingConfigsRes,
         ragConfigsRes,
         agentConfigsRes,
+        rerankConfigsRes,
         userIntegrationsRes,
       ] = await Promise.all([
         authenticatedFetch(
@@ -329,6 +350,10 @@
           headers: { 'Content-Type': 'application/json' },
         }),
         authenticatedFetch(`${config.BACKEND_URL}/v1/agent-config?limit=100`, {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        }),
+        authenticatedFetch(`${config.BACKEND_URL}/v1/rerank-config?limit=100`, {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
         }),
@@ -368,6 +393,13 @@
         if (!selectedAgentConfigId && agentConfigs.length > 0) {
           selectedAgentConfigId = agentConfigs[0].id;
         }
+      }
+
+      if (rerankConfigsRes.ok) {
+        const data = await rerankConfigsRes.json();
+        rerankConfigs = data.results;
+        // Deliberately no auto-default - reranking is opt-in, so the
+        // selector starts on "No Rerank" until the user picks one.
       }
 
       if (userIntegrationsRes.ok) {
@@ -505,6 +537,20 @@
   }
 
   /**
+   * handleRerankConfigChange - Switches which rerank config reorders the
+   * results (or "No Rerank"). Re-runs the current search immediately if one
+   * is already active.
+   */
+  function handleRerankConfigChange(id: string) {
+    selectedRerankConfigId = id;
+
+    if (hasSearched) {
+      currentPage = 1;
+      performSearch();
+    }
+  }
+
+  /**
    * handleIntegrationFilterChange - Updates which integrations to search
    * within. Empty selection means "all integrations".
    */
@@ -555,6 +601,10 @@
         'embeddingConfigIds',
         selectedEmbeddingConfigId,
       );
+    }
+
+    if (selectedRerankConfigId) {
+      apiUrl.searchParams.set('rerankConfigId', selectedRerankConfigId);
     }
 
     for (const id of selectedIntegrationIds) {
@@ -616,6 +666,10 @@
 
     if (selectedEmbeddingConfigId) {
       apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
+    }
+
+    if (selectedRerankConfigId) {
+      apiUrl.searchParams.set('rerankConfigId', selectedRerankConfigId);
     }
 
     for (const id of selectedIntegrationIds) {
@@ -723,6 +777,10 @@
       params.set('embeddingConfigId', selectedEmbeddingConfigId);
     }
 
+    if (selectedRerankConfigId) {
+      params.set('rerankConfigId', selectedRerankConfigId);
+    }
+
     for (const id of selectedIntegrationIds) {
       params.append('integrationIds', id);
     }
@@ -768,6 +826,10 @@
           'embeddingConfigIds',
           selectedEmbeddingConfigId,
         );
+      }
+
+      if (selectedRerankConfigId) {
+        apiUrl.searchParams.set('rerankConfigId', selectedRerankConfigId);
       }
 
       for (const id of selectedIntegrationIds) {
@@ -830,6 +892,11 @@
     const embeddingConfigId = urlParams.get('embeddingConfigId');
     if (embeddingConfigId) {
       selectedEmbeddingConfigId = embeddingConfigId;
+    }
+
+    const rerankConfigId = urlParams.get('rerankConfigId');
+    if (rerankConfigId) {
+      selectedRerankConfigId = rerankConfigId;
     }
 
     const integrationIds = urlParams.getAll('integrationIds');
@@ -970,6 +1037,29 @@
             </div>
           {/if}
 
+          {#if rerankConfigs.length > 0}
+            <div class="flex flex-col gap-1">
+              <Label class="text-muted-foreground text-xs font-normal"
+                >Reranker</Label
+              >
+              <Select
+                type="single"
+                value={selectedRerankConfigId}
+                onValueChange={(v) => handleRerankConfigChange(v)}
+              >
+                <SelectTrigger class="w-56" aria-label="Rerank config">
+                  {rerankConfigTriggerLabel()}
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="" label="No Rerank" />
+                  {#each rerankConfigs as c}
+                    <SelectItem value={c.id} label={rerankConfigLabel(c)} />
+                  {/each}
+                </SelectContent>
+              </Select>
+            </div>
+          {/if}
+
           {#if userIntegrations.length > 0}
             <div class="flex flex-col gap-1">
               <Label class="text-muted-foreground text-xs font-normal"
@@ -1060,6 +1150,29 @@
                 <SelectItem value="" label="No Summary" />
                 {#each ragConfigs as c}
                   <SelectItem value={c.id} label={ragConfigLabel(c)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          </div>
+        {/if}
+
+        {#if rerankConfigs.length > 0}
+          <div class="flex flex-col gap-1">
+            <Label class="text-muted-foreground text-xs font-normal"
+              >Reranker</Label
+            >
+            <Select
+              type="single"
+              value={selectedRerankConfigId}
+              onValueChange={(v) => handleRerankConfigChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="Rerank config">
+                {rerankConfigTriggerLabel()}
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="" label="No Rerank" />
+                {#each rerankConfigs as c}
+                  <SelectItem value={c.id} label={rerankConfigLabel(c)} />
                 {/each}
               </SelectContent>
             </Select>

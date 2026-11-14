@@ -7,6 +7,7 @@ import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { EmbeddingConfigModule } from '../embedding-config/embedding-config.module';
 import { RagConfigModule } from '../rag-config/rag-config.module';
 import { AgentConfigModule } from '../agent-config/agent-config.module';
+import { RerankConfigModule } from '../rerank-config/rerank-config.module';
 
 // entities
 
@@ -33,6 +34,7 @@ import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.ser
     EmbeddingConfigModule,
     RagConfigModule,
     AgentConfigModule,
+    RerankConfigModule,
   ],
   controllers: [SearchController],
   providers: [

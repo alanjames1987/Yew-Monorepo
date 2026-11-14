@@ -79,6 +79,20 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsUUID('4', { each: true })
   public embeddingConfigIds?: string[];
 
+  // Optional reranker applied as the final stage over the fused candidates.
+  // Accepted on both /search and /search/summary (which extends this DTO);
+  // omit for no reranking. NOTE: currently threaded through to the service
+  // but not yet applied - the rerank stage itself is a later step.
+  @ApiPropertyOptional({
+    description:
+      'Rerank config to apply as the final stage over the fused search results. Omit for no reranking.',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  public rerankConfigId?: string;
+
   // Off by default - see SearchReadManyInput.debug in search.service.ts
   // for why this isn't free to always compute (a vector search's raw
   // request includes the full query embedding array).
@@ -200,4 +214,16 @@ export class AgentSearchQueryDTO {
   @IsOptional()
   @IsUUID('4')
   public embeddingConfigId?: string;
+
+  // Optional reranker. Accepted but not yet applied (threaded to the service
+  // for the later rerank-integration step).
+  @ApiPropertyOptional({
+    description:
+      'Rerank config to apply as the final stage over the agent search results. Omit for no reranking.',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  public rerankConfigId?: string;
 }
