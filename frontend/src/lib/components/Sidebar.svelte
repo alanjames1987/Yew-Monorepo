@@ -7,6 +7,7 @@
     Cpu,
     MessageSquareText,
     Bot,
+    ListOrdered,
     User,
     Users,
     KeyRound,
@@ -59,6 +60,11 @@
       href: '/#/agent-config',
       label: 'Agent Configs',
       icon: Bot,
+    },
+    {
+      href: '/#/rerank-config',
+      label: 'Rerank Configs',
+      icon: ListOrdered,
     },
   ];
 

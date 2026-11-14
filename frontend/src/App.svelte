@@ -26,6 +26,7 @@
   import EmbeddingConfig from './routes/embedding-config.svelte';
   import RagConfig from './routes/rag-config.svelte';
   import AgentConfig from './routes/agent-config.svelte';
+  import RerankConfig from './routes/rerank-config.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
 
   // Auth guard function that checks authentication before allowing route access
@@ -81,6 +82,10 @@
     }),
     '/agent-config': wrap({
       component: AgentConfig as any,
+      conditions: [authGuard],
+    }),
+    '/rerank-config': wrap({
+      component: RerankConfig as any,
       conditions: [authGuard],
     }),
   };
