@@ -27,6 +27,10 @@ import {
 } from '../../common/llm/build-reranker';
 
 import { searchLogs } from './search.log';
+import {
+  SEARCH_SUMMARY_DEFAULT_TOP_K,
+  SEARCH_SUMMARY_MAX_TOP_K,
+} from './search-summary.prompt';
 
 // Fallback passage length (chars) when a candidate has no matching chunk in
 // the chunk index - the reranker gets a truncated slice of searchableText
@@ -207,6 +211,84 @@ function stripRecencyIntent(query: string): string {
   return stripped || query;
 }
 
+// Common English function words, used only to decide which adjacent query
+// bigrams get a phrase boost in buildChunkPhraseShoulds - a bigram with a
+// stopword on either side ("in the", "who are") matches almost everything
+// and is pure noise, so it's skipped; only content-word adjacencies
+// ("march hare") are rewarded. Not a general analysis stopword list (the
+// index keeps these tokens); scoped to this one heuristic.
+const BIGRAM_STOPWORDS = new Set<string>([
+  'a',
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'been',
+  'but',
+  'by',
+  'can',
+  'could',
+  'did',
+  'do',
+  'does',
+  'down',
+  'for',
+  'from',
+  'had',
+  'has',
+  'have',
+  'he',
+  'her',
+  'here',
+  'his',
+  'how',
+  'i',
+  'if',
+  'in',
+  'into',
+  'is',
+  'it',
+  'its',
+  'me',
+  'my',
+  'no',
+  'not',
+  'of',
+  'on',
+  'or',
+  'our',
+  'out',
+  'over',
+  'she',
+  'so',
+  'than',
+  'that',
+  'the',
+  'their',
+  'then',
+  'there',
+  'they',
+  'this',
+  'to',
+  'up',
+  'was',
+  'we',
+  'were',
+  'what',
+  'when',
+  'where',
+  'which',
+  'who',
+  'why',
+  'will',
+  'with',
+  'would',
+  'you',
+  'your',
+]);
+
 // Inputs
 
 export interface SearchReadManyInput {
@@ -228,8 +310,8 @@ export interface SearchReadManyInput {
   // text engines. Omitted -> text-only; given -> BM25 + one or more
   // vector searches merged together.
   embeddingConfigIds?: string[];
-  // Optional reranker for the final stage. Accepted but NOT yet applied -
-  // threaded through for the later rerank-integration step.
+  // Optional reranker applied as the final stage over the fused candidates
+  // (see applyRerank). Omit for plain fusion order.
   rerankConfigId?: string;
   skip?: number;
   limit?: number;
@@ -417,6 +499,66 @@ export class SearchService {
     }
 
     return true;
+  }
+
+  /**
+   * Phrase/adjacency `should` clauses for a query against a chunkText-style
+   * field. A single whole-query `match_phrase` is the only phrase signal the
+   * chunk engine had, and it goes inert the moment a query mixes a scope word
+   * with a content phrase: "qi march hare" never appears contiguously, so the
+   * "march hare" adjacency that actually identifies the target document earned
+   * no boost at all, and the target fell out of the candidate pool entirely
+   * (outscored by the thousands of chunks that merely share the common tokens
+   * "qi"/"march"; "hare" is rare but a flat OR match drowns it). Confirmed in
+   * the search lab: query "march hare" ranked the right QI episode #1, but
+   * "qi march hare" dropped it below the top 100 - before the reranker could
+   * ever see it.
+   *
+   * Fix: in addition to the whole-query phrase (still the strongest signal,
+   * boost 3, when the entire query is contiguous), reward every ADJACENT
+   * CONTENT bigram (boost 2), so "march hare" within "qi march hare" scores.
+   * Only for 3+ term queries - for 1-2 terms the whole-query phrase already
+   * is the only adjacency, so their behavior is unchanged.
+   *
+   * Bigrams containing a stopword are skipped. A natural-language question
+   * ("Who are the panelists in the QI episode with the muddled theme?") is
+   * mostly stopword bigrams ("who are", "in the", "with the") that match
+   * nearly every document; boosting those floods the candidate pool and
+   * pushes the real (vector-retrieved) target out of the rerank window - in
+   * measurement it dropped a #1 result to #112, at any boost. Filtering to
+   * content bigrams keeps the discriminating adjacency ("march hare",
+   * "muddled theme", "bill bailey") and drops the noise: validated across
+   * the testset/eval20/hardset eval sets (QI-KW 0 -> #1, eval20 unchanged,
+   * hardset MRR 0.533 -> 0.538, nothing lost). The query text is passed as
+   * the phrase value, so OpenSearch's analyzer normalizes case/punctuation
+   * the same way it does for the whole-query clause.
+   */
+  private buildChunkPhraseShoulds(
+    query: string,
+    field = 'chunkText',
+  ): Record<string, any>[] {
+    const shoulds: Record<string, any>[] = [
+      { match_phrase: { [field]: { query, boost: 3 } } },
+    ];
+
+    const tokens = query.split(/\s+/).filter(Boolean);
+    if (tokens.length > 2) {
+      for (let i = 0; i < tokens.length - 1; i++) {
+        const a = tokens[i];
+        const b = tokens[i + 1];
+        if (
+          BIGRAM_STOPWORDS.has(a.toLowerCase()) ||
+          BIGRAM_STOPWORDS.has(b.toLowerCase())
+        ) {
+          continue;
+        }
+        shoulds.push({
+          match_phrase: { [field]: { query: `${a} ${b}`, boost: 2 } },
+        });
+      }
+    }
+
+    return shoulds;
   }
 
   private dispatchEngine(
@@ -642,7 +784,11 @@ export class SearchService {
         query: {
           bool: {
             must: [{ match: { chunkText: query } }],
-            should: [{ match_phrase: { chunkText: { query, boost: 3 } } }],
+            // Same adjacency-aware phrase boost as the chunk engine, so the
+            // passage picked to represent a document is the one that actually
+            // contains the content phrase, not whatever the common tokens
+            // matched (see buildChunkPhraseShoulds).
+            should: this.buildChunkPhraseShoulds(query),
             filter: [
               { term: { userId } },
               { terms: { contentId: contentIds } },
@@ -1000,6 +1146,74 @@ export class SearchService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Retrieval for the summary feature (GET /search/summary). GET /search
+   * returns whole documents in page order; a summary instead wants only the
+   * top few, most-relevant *passages*, so the model summarizes the best
+   * material rather than a page of truncated documents stuffed in by rank.
+   *
+   * Runs the exact same fused + (optionally) reranked retrieval as search()
+   * - so it inherits the reranker's candidate window - but decoupled from
+   * the UI page: always from offset 0, capped to the top K. K is the
+   * selected rerank_config's topN when one is given (topN is deliberately a
+   * summary-stage knob - search() never applies it, pagination owns
+   * /search's count), else SEARCH_SUMMARY_DEFAULT_TOP_K, hard-capped at
+   * SEARCH_SUMMARY_MAX_TOP_K. Each returned result carries its best-matching
+   * chunk from the chunk index (the same passage the reranker scores on);
+   * a result with no chunk match comes back with passage: null and the
+   * caller falls back to its searchableText.
+   */
+  async searchForSummary(
+    userId: string,
+    values: SearchReadManyInput,
+  ): Promise<{
+    total: number;
+    items: { content: UserIntegrationContent; passage: string | null }[];
+  }> {
+    let topK = SEARCH_SUMMARY_DEFAULT_TOP_K;
+    if (values.rerankConfigId) {
+      try {
+        const rerankConfig =
+          await this.rerankConfigService.readOneWithCredentialsForUser(
+            userId,
+            values.rerankConfigId,
+          );
+        if (rerankConfig.topN) {
+          topK = rerankConfig.topN;
+        }
+      } catch {
+        // Non-fatal: search() loads the same config and logs the failure,
+        // then falls back to fusion order. Here we just keep the default K.
+      }
+    }
+    topK = Math.min(topK, SEARCH_SUMMARY_MAX_TOP_K);
+
+    // search() applies the reranker over its candidateLimit window when a
+    // rerankConfigId is present, so these K are the reranked best - not just
+    // the fusion-order top K. Force offset 0 / limit K regardless of any
+    // page skip/limit the caller passed through.
+    const { total, results } = await this.search(userId, {
+      ...values,
+      skip: 0,
+      limit: topK,
+      debug: false,
+    });
+
+    const passages = await this.getBestPassages(
+      userId,
+      values.q,
+      results.map((result) => result.id),
+    );
+
+    return {
+      total,
+      items: results.map((content) => ({
+        content,
+        passage: passages.get(content.id) ?? null,
+      })),
+    };
   }
 
   /**
@@ -1365,13 +1579,10 @@ export class SearchService {
               // having them. See the Trello epic for the full before/after
               // numbers across all three attempts.
               must: [{ match: { chunkText: values.q } }],
-              should: [
-                {
-                  match_phrase: {
-                    chunkText: { query: values.q, boost: 3 },
-                  },
-                },
-              ],
+              // Whole-query phrase + adjacent bigrams, so a content phrase
+              // survives a leading/trailing scope word (see
+              // buildChunkPhraseShoulds).
+              should: this.buildChunkPhraseShoulds(values.q),
               filter,
               must_not: mustNot,
             },

@@ -29,5 +29,9 @@ export const searchLogs = createLogs('searchLogs', {
     'Search summary skipped for RAG config $RAG_CONFIG_ID: search returned 0 results',
   summaryComplete:
     'Search summary completed with RAG config $RAG_CONFIG_ID from $COUNT results',
+  // The token budget dropped the lowest-ranked passages - visible, never
+  // silent (see buildSearchSummaryUserPrompt).
+  summaryContextTrimmed:
+    'Search summary context budget dropped $DROPPED of $TOTAL passages; summarizing top $COUNT',
   summaryFailed: 'Search summary failed: $ERROR',
 });

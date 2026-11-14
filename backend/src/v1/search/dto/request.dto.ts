@@ -81,8 +81,9 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
 
   // Optional reranker applied as the final stage over the fused candidates.
   // Accepted on both /search and /search/summary (which extends this DTO);
-  // omit for no reranking. NOTE: currently threaded through to the service
-  // but not yet applied - the rerank stage itself is a later step.
+  // omit for no reranking. On /search/summary the config's topN also sets
+  // how many top passages the summary is built from (see
+  // SearchService.searchForSummary).
   @ApiPropertyOptional({
     description:
       'Rerank config to apply as the final stage over the fused search results. Omit for no reranking.',

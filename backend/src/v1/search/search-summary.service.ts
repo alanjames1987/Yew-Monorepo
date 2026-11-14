@@ -78,13 +78,16 @@ export class SearchSummaryService {
       context,
     );
 
-    const { results } = await this.searchService.search(userId, {
-      ...searchInput,
-      // Debug output is for GET /search; the summary never returns it
-      debug: false,
-    });
+    // Summary-specific retrieval: the top-K most-relevant results (fused +
+    // reranked), each with its best-matching passage - not the whole UI
+    // result page stuffed into the model. See
+    // SearchService.searchForSummary.
+    const { items } = await this.searchService.searchForSummary(
+      userId,
+      searchInput,
+    );
 
-    if (results.length === 0) {
+    if (items.length === 0) {
       this.logger.logWithContext(
         searchLogs.summarySkippedNoResults.replace({ ragConfigId }),
         context,
@@ -96,12 +99,21 @@ export class SearchSummaryService {
       };
     }
 
-    // The prompt's character budget can drop the lowest-ranked results,
-    // so the status counts what the model was actually given
-    const { prompt, includedCount } = buildSearchSummaryUserPrompt(
-      input.q,
-      results,
-    );
+    // The token budget is a backstop that can still drop the lowest-ranked
+    // passages, so the status counts what the model was actually given.
+    const { prompt, includedCount, droppedCount } =
+      buildSearchSummaryUserPrompt(input.q, items);
+
+    if (droppedCount > 0) {
+      this.logger.logWithContext(
+        searchLogs.summaryContextTrimmed.replace({
+          dropped: droppedCount,
+          total: items.length,
+          count: includedCount,
+        }),
+        context,
+      );
+    }
 
     try {
       const summary = await this.callModel(ragConfig, prompt, onChunk);

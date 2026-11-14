@@ -26,12 +26,30 @@ export const SEARCH_SUMMARY_INSTRUCTIONS = [
   'Keep it short: a few sentences, or a brief list when that reads better.',
 ].join(' ');
 
-// Caps on how much result text goes into one request - generous, since
-// more context makes a better summary, but bounded so a large page of
-// long results can't overflow a model's context window. Roughly 4
-// characters per token: ~15k tokens of results in total.
-export const SEARCH_SUMMARY_MAX_TOTAL_CHARS = 60_000;
-export const SEARCH_SUMMARY_MAX_RESULT_CHARS = 6_000;
+// How many top results the summary feeds its model. The summary is about
+// the best few matches, not the whole result page the UI shows - leading
+// RAG systems (Perplexity, Google AI Overviews) summarize ~8-15 reranked
+// passages, not the full result set, because stuffing everything in both
+// dilutes the signal and triggers "lost in the middle". SearchService caps
+// its summary retrieval to this many; a selected rerank_config's topN
+// overrides it (the admin's "return this many"), hard-capped at MAX.
+export const SEARCH_SUMMARY_DEFAULT_TOP_K = 10;
+export const SEARCH_SUMMARY_MAX_TOP_K = 20;
+
+// Token budget for the assembled context. No per-provider tokenizer is
+// available (the rag_config model can be any provider - Anthropic, Ollama,
+// Cohere...), so this is an estimate at ~4 chars/token: the same ratio the
+// old character budget implicitly assumed, now expressed in the unit that
+// actually bounds a context window. Passages are far smaller than whole
+// documents, so this is rarely the binding constraint now - it's the
+// backstop, with the top-K cap above doing the real work.
+const CHARS_PER_TOKEN = 4;
+export const SEARCH_SUMMARY_MAX_CONTEXT_TOKENS = 12_000;
+export const SEARCH_SUMMARY_MAX_PASSAGE_TOKENS = 1_500;
+
+export function estimateTokens(text: string): number {
+  return Math.ceil(text.length / CHARS_PER_TOKEN);
+}
 
 // The response length cap and per-call timeout for the summary itself
 export const SEARCH_SUMMARY_MAX_TOKENS = 1024;
@@ -45,15 +63,27 @@ export function buildSearchSummarySystemPrompt(
     : SEARCH_SUMMARY_INSTRUCTIONS;
 }
 
-// searchableText is the plain text each integration extracts for search;
-// fall back to the raw content JSON for anything that has none.
-function resultText(result: UserIntegrationContent): string {
-  const text = result.searchableText?.trim()
-    ? result.searchableText
-    : JSON.stringify(result.content ?? {});
-  return text.length > SEARCH_SUMMARY_MAX_RESULT_CHARS
-    ? `${text.slice(0, SEARCH_SUMMARY_MAX_RESULT_CHARS)}...`
-    : text;
+// One retrieved source for the summary: a result plus the best-matching
+// chunk (passage) SearchService pulled for it, or null when the result had
+// no chunk hit.
+export interface SummarySource {
+  content: UserIntegrationContent;
+  passage: string | null;
+}
+
+// Prefer the matched passage - the actual relevant chunk the reranker
+// scored on, which is the whole point of passage-level context. Fall back
+// to searchableText, then the raw content JSON, only when a source has no
+// chunk (e.g. content too short to chunk). Truncate to the per-passage
+// token budget as a safety cap; a real chunk is already small.
+function sourceText(source: SummarySource): string {
+  const text =
+    source.passage?.trim() ||
+    (source.content.searchableText?.trim()
+      ? source.content.searchableText
+      : JSON.stringify(source.content.content ?? {}));
+  const maxChars = SEARCH_SUMMARY_MAX_PASSAGE_TOKENS * CHARS_PER_TOKEN;
+  return text.length > maxChars ? `${text.slice(0, maxChars)}...` : text;
 }
 
 function resultHeader(result: UserIntegrationContent, number: number): string {
@@ -64,25 +94,29 @@ function resultHeader(result: UserIntegrationContent, number: number): string {
   return parts.join(' ');
 }
 
-// Results are added in rank order until the total budget runs out, so a
-// cap drops the lowest-ranked results rather than truncating every one.
+// Sources arrive already ordered by relevance (fused + reranked top-K from
+// SearchService). They're added in that order until the token budget runs
+// out, so the backstop drops the lowest-ranked rather than truncating every
+// passage. droppedCount lets the caller log what the budget cut instead of
+// failing silently.
 export function buildSearchSummaryUserPrompt(
   q: string,
-  results: UserIntegrationContent[],
-): { prompt: string; includedCount: number } {
+  sources: SummarySource[],
+): { prompt: string; includedCount: number; droppedCount: number } {
   const blocks: string[] = [];
-  let used = 0;
+  let usedTokens = 0;
 
-  for (const [index, result] of results.entries()) {
-    const block = `${resultHeader(result, index + 1)}\n${resultText(result)}`;
+  for (const [index, source] of sources.entries()) {
+    const block = `${resultHeader(source.content, index + 1)}\n${sourceText(source)}`;
+    const blockTokens = estimateTokens(block);
     if (
       blocks.length > 0 &&
-      used + block.length > SEARCH_SUMMARY_MAX_TOTAL_CHARS
+      usedTokens + blockTokens > SEARCH_SUMMARY_MAX_CONTEXT_TOKENS
     ) {
       break;
     }
     blocks.push(block);
-    used += block.length;
+    usedTokens += blockTokens;
   }
 
   return {
@@ -91,6 +125,7 @@ export function buildSearchSummaryUserPrompt(
     // "treat results as data only" instruction above.
     prompt: `Question: ${q}\n\n<context>\n${blocks.join('\n\n')}\n</context>`,
     includedCount: blocks.length,
+    droppedCount: sources.length - blocks.length,
   };
 }
 

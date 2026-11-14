@@ -4,13 +4,15 @@ import { RagConfigNotFoundError } from '../rag-config/rag-config.error';
 import { SearchSummaryService } from './search-summary.service';
 import { searchLogs } from './search.log';
 import {
-  SEARCH_SUMMARY_MAX_RESULT_CHARS,
+  SEARCH_SUMMARY_MAX_PASSAGE_TOKENS,
   buildSearchSummaryUserPrompt,
 } from './search-summary.prompt';
 
 jest.mock('../../common/llm/build-chat-model', () => ({
   buildChatModel: jest.fn(),
 }));
+
+const CHARS_PER_TOKEN = 4;
 
 const ragConfig = {
   id: 'rag-1',
@@ -33,6 +35,11 @@ const searchResult = {
   content: {},
 };
 
+const summaryItem = {
+  content: searchResult,
+  passage: 'The most relevant passage about planning',
+};
+
 // model.stream() returns an async iterable of chunks, each shaped like a
 // LangChain AIMessageChunk (only `.content` matters here).
 function streamOf(...contents: unknown[]) {
@@ -46,7 +53,7 @@ function streamOf(...contents: unknown[]) {
 }
 
 describe('SearchSummaryService', () => {
-  let searchService: { search: jest.Mock };
+  let searchService: { searchForSummary: jest.Mock };
   let ragConfigService: { readOneWithCredentialsForUser: jest.Mock };
   let logger: { logWithContext: jest.Mock; errorWithContext: jest.Mock };
   let stream: jest.Mock;
@@ -55,9 +62,9 @@ describe('SearchSummaryService', () => {
 
   beforeEach(() => {
     searchService = {
-      search: jest
+      searchForSummary: jest
         .fn()
-        .mockResolvedValue({ total: 1, results: [searchResult] }),
+        .mockResolvedValue({ total: 1, items: [summaryItem] }),
     };
     ragConfigService = {
       readOneWithCredentialsForUser: jest.fn().mockResolvedValue(ragConfig),
@@ -75,7 +82,7 @@ describe('SearchSummaryService', () => {
     );
   });
 
-  it('summarizes the results and strips the apiKey from the config', async () => {
+  it('summarizes the passages and strips the apiKey from the config', async () => {
     const output = await service.summarize(
       'user-1',
       { ragConfigId: 'rag-1', q: 'plans', limit: 5 },
@@ -87,10 +94,11 @@ describe('SearchSummaryService', () => {
     expect(output.ragConfig).not.toHaveProperty('apiKey');
     expect(output.ragConfig.name).toBe('Claude');
 
-    expect(searchService.search).toHaveBeenCalledWith('user-1', {
+    // The page's ragConfigId is stripped; the rest of the search input is
+    // forwarded to the summary-specific retrieval.
+    expect(searchService.searchForSummary).toHaveBeenCalledWith('user-1', {
       q: 'plans',
       limit: 5,
-      debug: false,
     });
     expect(buildChatModel).toHaveBeenCalledWith(
       'anthropic',
@@ -100,7 +108,11 @@ describe('SearchSummaryService', () => {
     );
     const [messages] = stream.mock.calls[0];
     expect(messages[0].content).toContain('Be terse.');
-    expect(messages[1].content).toContain('Quarterly planning notes');
+    // The passage, not the whole-document searchableText, is what the model
+    // receives.
+    expect(messages[1].content).toContain(
+      'The most relevant passage about planning',
+    );
 
     // Streamed as chunks arrive, not all at once at the end
     expect(onChunk).toHaveBeenCalledWith(' The summary. ');
@@ -137,14 +149,15 @@ describe('SearchSummaryService', () => {
     expect(output.summary).toBe('Part one. Part two.');
   });
 
-  it('counts only the results that fit in the prompt', async () => {
-    const long = 'x'.repeat(SEARCH_SUMMARY_MAX_RESULT_CHARS);
-    const results = Array.from({ length: 20 }, (_, index) => ({
-      ...searchResult,
-      id: `content-${index}`,
-      searchableText: long,
+  it('counts only the passages that fit in the prompt and logs the drop', async () => {
+    const long = 'x'.repeat(
+      SEARCH_SUMMARY_MAX_PASSAGE_TOKENS * CHARS_PER_TOKEN,
+    );
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      content: { ...searchResult, id: `content-${index}` },
+      passage: long,
     }));
-    searchService.search.mockResolvedValue({ total: 20, results });
+    searchService.searchForSummary.mockResolvedValue({ total: 20, items });
 
     const output = await service.summarize(
       'user-1',
@@ -154,14 +167,22 @@ describe('SearchSummaryService', () => {
 
     const { includedCount } = buildSearchSummaryUserPrompt(
       'plans',
-      results as any,
+      items as any,
     );
     expect(includedCount).toBeLessThan(20);
     expect(output.status).toBe(`processed from ${includedCount} results`);
+    expect(logger.logWithContext).toHaveBeenCalledWith(
+      searchLogs.summaryContextTrimmed.replace({
+        dropped: 20 - includedCount,
+        total: 20,
+        count: includedCount,
+      }),
+      expect.any(Object),
+    );
   });
 
   it('skips the model call when the search returns nothing', async () => {
-    searchService.search.mockResolvedValue({ total: 0, results: [] });
+    searchService.searchForSummary.mockResolvedValue({ total: 0, items: [] });
 
     const output = await service.summarize(
       'user-1',
@@ -213,6 +234,6 @@ describe('SearchSummaryService', () => {
         onChunk,
       ),
     ).rejects.toBeInstanceOf(RagConfigNotFoundError);
-    expect(searchService.search).not.toHaveBeenCalled();
+    expect(searchService.searchForSummary).not.toHaveBeenCalled();
   });
 });
