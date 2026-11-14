@@ -137,26 +137,32 @@
       return;
     }
 
+    // topN and candidateLimit are bound to <input type="number"> - don't trim
+    // them (they're numbers, not strings; trimming is what threw "trim is not
+    // a function"). parseInt and validate it's a real number in range; NaN
+    // (empty/cleared field) means "unset".
     let topN: number | undefined;
-    if (formTopN.trim()) {
-      topN = parseInt(formTopN, 10);
-      if (isNaN(topN) || topN < 1 || topN > 1000) {
+    const topNParsed = parseInt(formTopN, 10);
+    if (!Number.isNaN(topNParsed)) {
+      if (topNParsed < 1 || topNParsed > 1000) {
         toast.error('Error', {
           description: 'Top N must be a whole number from 1 to 1000.',
         });
         return;
       }
+      topN = topNParsed;
     }
 
     let candidateLimit: number | undefined;
-    if (formCandidateLimit.trim()) {
-      candidateLimit = parseInt(formCandidateLimit, 10);
-      if (isNaN(candidateLimit) || candidateLimit < 1 || candidateLimit > 1000) {
+    const candidateLimitParsed = parseInt(formCandidateLimit, 10);
+    if (!Number.isNaN(candidateLimitParsed)) {
+      if (candidateLimitParsed < 1 || candidateLimitParsed > 1000) {
         toast.error('Error', {
           description: 'Candidate window must be a whole number from 1 to 1000.',
         });
         return;
       }
+      candidateLimit = candidateLimitParsed;
     }
 
     if (

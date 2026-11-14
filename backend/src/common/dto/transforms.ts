@@ -11,6 +11,14 @@ import {
   SORT_VALUE_OPTIONS,
 } from './enums';
 
+// trim - strip leading/trailing whitespace from string inputs server-side,
+// so clients don't have to and stored values are always clean. No-op for
+// non-strings (numbers, undefined, null), so it's safe on any field.
+export const Trim = () =>
+  Transform(({ value }) => (typeof value === 'string' ? value.trim() : value), {
+    toClassOnly: true,
+  });
+
 // boolean
 
 export const transformValueToBoolean = (value: any): boolean => {

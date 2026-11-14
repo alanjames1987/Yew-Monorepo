@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
+import { Trim } from '../../../common/dto/transforms';
 import {
   RERANK_PROVIDERS,
   RERANK_MAX_CANDIDATE_LIMIT,
@@ -21,6 +22,7 @@ export class RerankConfigCreateOneBodyDTO {
     enum: RERANK_PROVIDERS,
     example: 'infinity',
   })
+  @Trim()
   @IsString()
   @IsIn(RERANK_PROVIDERS)
   public provider: string;
@@ -33,6 +35,7 @@ export class RerankConfigCreateOneBodyDTO {
     example: 'sk-...',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   public apiKey?: string;
 
@@ -41,6 +44,7 @@ export class RerankConfigCreateOneBodyDTO {
     description: 'The reranker model to run.',
     example: 'BAAI/bge-reranker-v2-m3',
   })
+  @Trim()
   @IsString()
   public model: string;
 
@@ -52,6 +56,7 @@ export class RerankConfigCreateOneBodyDTO {
     example: 'https://infinity.home.example.com',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   public baseUrl?: string;
 
@@ -62,6 +67,7 @@ export class RerankConfigCreateOneBodyDTO {
     example: 'bge-reranker (homelab)',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   public name?: string;
 
@@ -110,6 +116,7 @@ export class RerankConfigUpdateOneBodyDTO {
     example: 'cohere',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsIn(RERANK_PROVIDERS)
   public provider?: string;
@@ -121,21 +128,25 @@ export class RerankConfigUpdateOneBodyDTO {
     example: 'sk-...',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   public apiKey?: string;
 
   @ApiProperty({ type: String, required: false, example: 'rerank-v3.5' })
   @IsOptional()
+  @Trim()
   @IsString()
   public model?: string;
 
   @ApiProperty({ type: String, required: false })
   @IsOptional()
+  @Trim()
   @IsString()
   public baseUrl?: string;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   @IsOptional()
+  @Trim()
   @IsString()
   public name?: string | null;
 
