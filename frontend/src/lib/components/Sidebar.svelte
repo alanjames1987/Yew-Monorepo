@@ -13,6 +13,7 @@
     Users,
     KeyRound,
     ShieldCheck,
+    SlidersHorizontal,
     LogOut,
     Sun,
     Moon,
@@ -80,6 +81,7 @@
   ];
 
   const accountLinks = [
+    { href: '/#/user-setting', label: 'Settings', icon: SlidersHorizontal },
     { href: '/#/user', label: 'Profile', icon: User },
     { href: '/#/user-session', label: 'Sessions', icon: KeyRound },
     { href: '/#/oauth-consent', label: 'OAuth Tokens', icon: ShieldCheck },
