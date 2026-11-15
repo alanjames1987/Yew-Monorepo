@@ -29,6 +29,7 @@
   import RerankConfig from './routes/rerank-config.svelte';
   import CitationConfig from './routes/citation-config.svelte';
   import UserSetting from './routes/user-setting.svelte';
+  import SearchQueryHistory from './routes/search-query.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
 
   // Auth guard function that checks authentication before allowing route access
@@ -96,6 +97,10 @@
     }),
     '/user-setting': wrap({
       component: UserSetting as any,
+      conditions: [authGuard],
+    }),
+    '/search-query': wrap({
+      component: SearchQueryHistory as any,
       conditions: [authGuard],
     }),
   };

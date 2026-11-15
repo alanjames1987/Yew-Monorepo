@@ -2,6 +2,7 @@
   import { push } from 'svelte-spa-router';
   import {
     Search,
+    History,
     Puzzle,
     Settings,
     Cpu,
@@ -45,7 +46,10 @@
   const sidebar = useSidebar();
 
   // Navigation links grouped by category
-  const searchLinks = [{ href: '/#/search', label: 'Search', icon: Search }];
+  const searchLinks = [
+    { href: '/#/search', label: 'Search', icon: Search },
+    { href: '/#/search-query', label: 'Search History', icon: History },
+  ];
 
   const configLinks = [
     {
