@@ -18,6 +18,7 @@ import { SearchQueryEntity } from './entities/search-query.entity';
 // controllers
 
 import { SearchController } from './search.controller';
+import { SearchQueryController } from './search-query.controller';
 
 // services
 
@@ -38,7 +39,7 @@ import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.ser
     RerankConfigModule,
     CitationConfigModule,
   ],
-  controllers: [SearchController],
+  controllers: [SearchController, SearchQueryController],
   providers: [
     SearchService,
     SearchQueryService,

@@ -11,6 +11,12 @@ export interface CreateSearchQueryInput {
   query: Record<string, any>;
 }
 
+export interface ReadManySearchQueryInput {
+  userId: string;
+  skip?: number;
+  limit?: number;
+}
+
 // Service
 
 @Injectable()
@@ -32,5 +38,22 @@ export class SearchQueryService {
     });
 
     return await this.searchQueryRepository.save(searchQuery);
+  }
+
+  /**
+   * List a user's recorded search queries, newest first. Read-only history
+   * for the "previous queries" page - scoped to the caller's own queries.
+   */
+  async readMany(
+    values: ReadManySearchQueryInput,
+  ): Promise<{ total: number; results: SearchQueryEntity[] }> {
+    const [results, total] = await this.searchQueryRepository.findAndCount({
+      where: { userId: values.userId },
+      order: { createdAt: 'DESC' },
+      skip: values.skip ?? 0,
+      take: values.limit ?? 10,
+    });
+
+    return { total, results };
   }
 }
