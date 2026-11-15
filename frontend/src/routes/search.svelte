@@ -887,11 +887,6 @@
       // Calculate skip for pagination
       const skip = (currentPage - 1) * RESULTS_PER_PAGE;
 
-      // Build API URL with query parameters - the backend always runs
-      // both text engines (opensearch + opensearch_chunks) fused
-      // together now, with no caller-selectable engine choice (see
-      // Trello card QYTBsIfA, which removed the legacy Postgres engine
-      // and the inEngines/ninEngines params).
       const apiUrl = new URL(`${config.BACKEND_URL}/v1/search`);
       apiUrl.searchParams.set('q', searchQuery);
       apiUrl.searchParams.set('skip', skip.toString());

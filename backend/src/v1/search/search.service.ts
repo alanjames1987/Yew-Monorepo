@@ -68,10 +68,7 @@ export enum SearchEngine {
   // plans/advanced-search-vector-embeddings.md "Search flow".
 }
 
-// Every search always fans out to both text engines, fused together -
-// there's no caller-selectable engine choice anymore (see Trello card
-// QYTBsIfA, which removed the inEngines/ninEngines params along with
-// the legacy Postgres full-text engine).
+// Every search fans out to both text engines, fused together.
 const DEFAULT_SEARCH_ENGINES: SearchEngine[] = [
   SearchEngine.OPENSEARCH,
   SearchEngine.OPENSEARCH_CHUNKS,
