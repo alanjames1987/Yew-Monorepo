@@ -238,11 +238,12 @@
   let selectedEmbeddingConfigId = $state<string>('');
   let ragConfigs = $state<RagConfigOption[]>([]);
   let selectedRagConfigId = $state<string>('');
-  // Reranker is opt-in: defaults to "No Rerank" (empty) rather than the
-  // first available config, unlike the embedding/rag selectors above.
+  // Reranker pre-selects the user's saved default rerank config (ticket
+  // JHSegjhM) when set, otherwise starts on "No Rerank" (empty).
   let rerankConfigs = $state<RerankConfigOption[]>([]);
   let selectedRerankConfigId = $state<string>('');
-  // Citation is opt-in too (summary-only): defaults to "No Citations".
+  // Citation pre-selects the user's saved default citation config when set,
+  // otherwise starts on "No Citations" (summary-only).
   let citationConfigs = $state<CitationConfigOption[]>([]);
   let selectedCitationConfigId = $state<string>('');
   let userIntegrations = $state<UserIntegrationOption[]>([]);
@@ -365,7 +366,12 @@
   // filter data loading
 
   async function fetchFilterOptions(
-    options: { skipRagDefault?: boolean; skipEmbeddingDefault?: boolean } = {},
+    options: {
+      skipRagDefault?: boolean;
+      skipEmbeddingDefault?: boolean;
+      skipRerankDefault?: boolean;
+      skipCitationDefault?: boolean;
+    } = {},
   ) {
     try {
       const [
@@ -375,6 +381,7 @@
         rerankConfigsRes,
         citationConfigsRes,
         userIntegrationsRes,
+        userSettingRes,
       ] = await Promise.all([
         authenticatedFetch(
           `${config.BACKEND_URL}/v1/embedding-config?limit=100`,
@@ -400,17 +407,36 @@
           `${config.BACKEND_URL}/v1/user-integration?limit=100`,
           { method: 'GET', headers: { 'Content-Type': 'application/json' } },
         ),
+        authenticatedFetch(`${config.BACKEND_URL}/v1/user-setting`, {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        }),
       ]);
+
+      // The user's saved defaults (ticket JHSegjhM). These pre-select the
+      // dropdowns below when nothing is already selected (from the URL) and
+      // the restore-skip flags don't apply. No caching yet - fetched fresh
+      // alongside the config lists on each mount.
+      let userSetting: {
+        defaultEmbeddingConfigId: string | null;
+        defaultRagConfigId: string | null;
+        defaultAgentConfigId: string | null;
+        defaultRerankConfigId: string | null;
+        defaultCitationConfigId: string | null;
+      } | null = null;
+      if (userSettingRes.ok) {
+        userSetting = (await userSettingRes.json()).result;
+      }
 
       if (embeddingConfigsRes.ok) {
         const data = await embeddingConfigsRes.json();
         embeddingConfigs = data.results;
         if (
           !selectedEmbeddingConfigId &&
-          embeddingConfigs.length > 0 &&
-          !options.skipEmbeddingDefault
+          !options.skipEmbeddingDefault &&
+          userSetting?.defaultEmbeddingConfigId
         ) {
-          selectedEmbeddingConfigId = embeddingConfigs[0].id;
+          selectedEmbeddingConfigId = userSetting.defaultEmbeddingConfigId;
         }
       }
 
@@ -419,32 +445,43 @@
         ragConfigs = data.results;
         if (
           !selectedRagConfigId &&
-          ragConfigs.length > 0 &&
-          !options.skipRagDefault
+          !options.skipRagDefault &&
+          userSetting?.defaultRagConfigId
         ) {
-          selectedRagConfigId = ragConfigs[0].id;
+          selectedRagConfigId = userSetting.defaultRagConfigId;
         }
       }
 
       if (agentConfigsRes.ok) {
         const data = await agentConfigsRes.json();
         agentConfigs = data.results;
-        if (!selectedAgentConfigId && agentConfigs.length > 0) {
-          selectedAgentConfigId = agentConfigs[0].id;
+        if (!selectedAgentConfigId && userSetting?.defaultAgentConfigId) {
+          selectedAgentConfigId = userSetting.defaultAgentConfigId;
         }
       }
 
       if (rerankConfigsRes.ok) {
         const data = await rerankConfigsRes.json();
         rerankConfigs = data.results;
-        // Deliberately no auto-default - reranking is opt-in, so the
-        // selector starts on "No Rerank" until the user picks one.
+        if (
+          !selectedRerankConfigId &&
+          !options.skipRerankDefault &&
+          userSetting?.defaultRerankConfigId
+        ) {
+          selectedRerankConfigId = userSetting.defaultRerankConfigId;
+        }
       }
 
       if (citationConfigsRes.ok) {
         const data = await citationConfigsRes.json();
         citationConfigs = data.results;
-        // Opt-in, same as rerank - starts on "No Citations".
+        if (
+          !selectedCitationConfigId &&
+          !options.skipCitationDefault &&
+          userSetting?.defaultCitationConfigId
+        ) {
+          selectedCitationConfigId = userSetting.defaultCitationConfigId;
+        }
       }
 
       if (userIntegrationsRes.ok) {
@@ -950,11 +987,10 @@
     const query = urlParams.get('q') || '';
     const page = urlParams.get('page');
 
-    // Restore filter selections before fetchFilterOptions() runs - it
-    // only defaults ragConfig/embeddingConfig to the first available
-    // option when nothing is already selected, so setting these first
-    // preserves what the URL asked for instead of being overridden. See
-    // Trello card tznKUWSs.
+    // Restore filter selections before fetchFilterOptions() runs - it only
+    // applies the user's saved default for a config when nothing is already
+    // selected, so setting these first preserves what the URL asked for
+    // instead of being overridden. See Trello card tznKUWSs.
     const ragConfigId = urlParams.get('ragConfigId');
     if (ragConfigId) {
       selectedRagConfigId = ragConfigId;
@@ -980,15 +1016,17 @@
       selectedIntegrationIds = integrationIds;
     }
 
-    // A restored search (q present) whose URL omits ragConfigId/
-    // embeddingConfigId means the user explicitly picked "No Summary" /
-    // "Do not use Vector Search" when it was built (see performSearch) -
-    // don't let fetchFilterOptions' "first available" default silently
-    // turn that back on. A fresh, un-searched load still gets the normal
-    // default. See Trello Vsx8CxS3/0paoXnYb.
+    // A restored search (q present) whose URL omits a config id means the
+    // user explicitly turned that stage off (e.g. "No Summary" / "Do not
+    // use Vector Search") when it was built (see performSearch) - don't let
+    // fetchFilterOptions re-apply the user's saved default and silently turn
+    // it back on. A fresh, un-searched load still gets the saved default.
+    // See Trello Vsx8CxS3/0paoXnYb.
     await fetchFilterOptions({
       skipRagDefault: !!query && !ragConfigId,
       skipEmbeddingDefault: !!query && !embeddingConfigId,
+      skipRerankDefault: !!query && !rerankConfigId,
+      skipCitationDefault: !!query && !citationConfigId,
     });
 
     // Set query from URL
