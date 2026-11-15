@@ -6,6 +6,16 @@
     CollapsibleContent,
   } from '$lib/components/ui/collapsible';
   import Markdown from '$lib/components/Markdown.svelte';
+  import CitedSources from '$lib/components/CitedSources.svelte';
+
+  interface CitedSource {
+    id: string;
+    integrationDomain: string;
+    title: string | null;
+    url: string | null;
+    snippet: string;
+    score: number;
+  }
 
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
   // imported, same as everywhere else this wire contract is documented.
@@ -33,6 +43,7 @@
     outcome: 'answered' | 'max_steps_exceeded' | 'error';
     answer: string;
     stepsUsed: number;
+    sources?: CitedSource[];
     errorDetail?: string;
   }
   export type AgentTraceEvent =
@@ -41,7 +52,15 @@
     | AgentQueryEvent
     | AgentCompletionEvent;
 
-  let { events }: { events: AgentTraceEvent[] } = $props();
+  let {
+    events,
+    integrationCatalog,
+    onOpenContent,
+  }: {
+    events: AgentTraceEvent[];
+    integrationCatalog: Record<string, { display: 'external' | 'internal' }>;
+    onOpenContent: (arg: { id: string; title: string }) => void;
+  } = $props();
 </script>
 
 <div class="space-y-2">
@@ -76,6 +95,11 @@
       <div class="text-foreground text-sm leading-relaxed">
         <Markdown text={event.answer} />
       </div>
+      <CitedSources
+        sources={event.sources ?? []}
+        {integrationCatalog}
+        {onOpenContent}
+      />
     {/if}
   {/each}
 </div>

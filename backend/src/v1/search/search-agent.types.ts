@@ -16,11 +16,22 @@ export interface AgentConfigPayload {
   maxSteps: number;
 }
 
+// Resolved citation_config threaded to the agent (which has no DB). Mirror of
+// agent/src/types.ts CitationConfigPayload.
+export interface CitationConfigPayload {
+  provider: string;
+  model: string;
+  baseUrl: string | null;
+  apiKey: string | null;
+  minConfidence: number;
+}
+
 export interface AgentBootstrapRequest {
   version: 1;
   requestId: string;
   cookie: string;
   agentConfig: AgentConfigPayload;
+  citationConfig?: CitationConfigPayload;
   query: string;
   source: 'api' | 'cli';
   inIds?: string[];
@@ -46,11 +57,23 @@ export type AgentCompletionOutcome =
   | 'max_steps_exceeded'
   | 'error';
 
+// Mirror of agent/src/types.ts CitedSource - the agent emits these on its
+// completion event, same shape as the summary endpoint's CitedSource.
+export interface CitedSource {
+  id: string;
+  integrationDomain: string;
+  title: string | null;
+  url: string | null;
+  snippet: string;
+  score: number;
+}
+
 export interface AgentCompletionEvent extends AgentStreamEventBase {
   type: 'completion';
   outcome: AgentCompletionOutcome;
   answer: string;
   stepsUsed: number;
+  sources: CitedSource[];
   errorDetail?: string;
 }
 

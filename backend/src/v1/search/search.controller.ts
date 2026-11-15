@@ -191,6 +191,7 @@ export class SearchController {
         ninUserIntegrationIds: query.ninUserIntegrationIds,
         embeddingConfigId: query.embeddingConfigId,
         rerankConfigId: query.rerankConfigId,
+        citationConfigId: query.citationConfigId,
       });
     } catch (error) {
       if (error instanceof AgentConfigNotFoundError) {

@@ -5,6 +5,7 @@ import { ContextService } from '../../common/context/context.service';
 import { AGENT_SERVICE_URL } from '../../common/config/secrets';
 
 import { AgentConfigService } from '../agent-config/agent-config.service';
+import { CitationConfigService } from '../citation-config/citation-config.service';
 
 import { AgentBootstrapRequest } from './search-agent.types';
 
@@ -22,6 +23,10 @@ export interface SearchAgentInput {
   // Optional reranker. Accepted but NOT yet applied - threaded through for
   // the later rerank-integration step.
   rerankConfigId?: string;
+  // Optional citation config. When set, the backend resolves it (with
+  // credentials - the agent has no DB) and passes it to the agent, which
+  // scores its retrieved sources against the answer and emits them.
+  citationConfigId?: string;
 }
 
 // Backend-side fallback only - a crude backstop for the one case the
@@ -36,6 +41,7 @@ export const AGENT_SERVICE_FALLBACK_TIMEOUT_MS = 300_000;
 export class SearchAgentService {
   constructor(
     private readonly agentConfigService: AgentConfigService,
+    private readonly citationConfigService: CitationConfigService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -61,6 +67,16 @@ export class SearchAgentService {
         input.agentConfigId,
       );
 
+    // Resolve the citation config (with credentials) so the agent - which has
+    // no DB access - can score its retrieved sources against the answer.
+    // Optional: omitted => the agent emits no sources.
+    const citationConfig = input.citationConfigId
+      ? await this.citationConfigService.readOneWithCredentialsForUser(
+          input.userId,
+          input.citationConfigId,
+        )
+      : null;
+
     const body: AgentBootstrapRequest = {
       version: 1,
       requestId: input.requestId,
@@ -79,6 +95,17 @@ export class SearchAgentService {
         prompt: agentConfig.prompt,
         maxSteps: agentConfig.maxSteps,
       },
+      ...(citationConfig
+        ? {
+            citationConfig: {
+              provider: citationConfig.provider,
+              model: citationConfig.model,
+              baseUrl: citationConfig.baseUrl ?? null,
+              apiKey: citationConfig.apiKey ?? null,
+              minConfidence: citationConfig.minConfidence,
+            },
+          }
+        : {}),
       query: input.q,
       source: 'api',
       inIds: input.inIds,

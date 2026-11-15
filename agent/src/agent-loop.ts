@@ -13,7 +13,62 @@ import {
   AgentBootstrapRequest,
   AgentStreamEvent,
   AgentCompletionOutcome,
+  CitationConfigPayload,
+  CitedSource,
 } from "./types";
+import { rerank, RERANK_TIMEOUT_MS } from "./rerank";
+
+// A source the agent pulled from a `search` tool result, accumulated across
+// all search steps so it can be scored for citation against the final answer.
+interface RetrievedSource {
+  id: string;
+  integrationDomain: string;
+  title: string | null;
+  url: string | null;
+  snippet: string;
+}
+
+// Post-hoc citation: score each retrieved source's snippet against the agent's
+// final ANSWER with a cross-encoder and keep those at/above minConfidence.
+// Same approach as the summary endpoint's scoreCitations - model-agnostic,
+// doesn't rely on the agent model citing anything. Throws on reranker failure;
+// the caller treats that as "no sources", never an agent failure.
+async function scoreCitations(
+  answer: string,
+  sources: RetrievedSource[],
+  citationConfig: CitationConfigPayload,
+): Promise<CitedSource[]> {
+  if (!answer.trim() || sources.length === 0) {
+    return [];
+  }
+
+  const documents = sources.map((s) => s.snippet || s.title || "");
+  const results = await rerank(
+    citationConfig.provider,
+    { apiKey: citationConfig.apiKey },
+    { model: citationConfig.model, baseUrl: citationConfig.baseUrl },
+    answer,
+    documents,
+    { signal: AbortSignal.timeout(RERANK_TIMEOUT_MS) },
+  );
+
+  return results
+    .filter((result) => result.relevanceScore >= citationConfig.minConfidence)
+    .sort((a, b) => b.relevanceScore - a.relevanceScore)
+    .map((result): CitedSource | null => {
+      const source = sources[result.index];
+      if (!source) return null;
+      return {
+        id: source.id,
+        integrationDomain: source.integrationDomain,
+        title: source.title,
+        url: source.url,
+        snippet: source.snippet,
+        score: result.relevanceScore,
+      };
+    })
+    .filter((source): source is CitedSource => source !== null);
+}
 
 const DEFAULT_SYSTEM_PROMPT =
   "You are an assistant answering questions about the user's own indexed " +
@@ -107,6 +162,7 @@ export async function runAgent(
   const {
     requestId,
     agentConfig,
+    citationConfig,
     cookie,
     query,
     embeddingConfigId,
@@ -118,6 +174,10 @@ export async function runAgent(
   const mcp = new McpClient(mcpServerUrl, cookie);
 
   let step = 0;
+
+  // Every distinct source the agent retrieves via `search` tool calls, deduped
+  // by content id across steps - the citation candidate set (see scoreCitations).
+  const retrievedSources = new Map<string, RetrievedSource>();
 
   const emitThought = (thought: string): void => {
     watchdog.reset();
@@ -147,6 +207,7 @@ export async function runAgent(
   const emitCompletion = (
     outcome: AgentCompletionOutcome,
     answer: string,
+    sources: CitedSource[] = [],
     errorDetail?: string,
   ): void => {
     onEvent({
@@ -156,6 +217,7 @@ export async function runAgent(
       outcome,
       answer,
       stepsUsed: step,
+      sources,
       ...(errorDetail ? { errorDetail } : {}),
     });
   };
@@ -207,7 +269,34 @@ export async function runAgent(
         response.tool_calls ?? [];
 
       if (toolCalls.length === 0) {
-        emitCompletion("answered", extractAnswerText(response.content));
+        const answer = extractAnswerText(response.content);
+
+        // Best-effort citation: score the retrieved sources against the answer.
+        // A citation failure must never turn an answered run into an error.
+        let sources: CitedSource[] = [];
+        if (citationConfig) {
+          try {
+            sources = await scoreCitations(
+              answer,
+              Array.from(retrievedSources.values()),
+              citationConfig,
+            );
+          } catch (citationError) {
+            // eslint-disable-next-line no-console
+            console.log(
+              JSON.stringify({
+                msg: "agent.citation.failed",
+                requestId,
+                error:
+                  citationError instanceof Error
+                    ? citationError.message
+                    : String(citationError),
+              }),
+            );
+          }
+        }
+
+        emitCompletion("answered", answer, sources);
         return;
       }
 
@@ -237,6 +326,26 @@ export async function runAgent(
           const result = await watchdog.race(mcp.callTool(realName, args));
           resultText =
             typeof result === "string" ? result : JSON.stringify(result);
+
+          // Collect the sources this search surfaced (deduped by content id)
+          // so they can be scored for citation against the final answer.
+          if (realName === "search" && result && typeof result === "object") {
+            const items = (result as { items?: any[] }).items;
+            if (Array.isArray(items)) {
+              for (const item of items) {
+                const id = item?.userIntegrationContentId;
+                if (typeof id === "string" && !retrievedSources.has(id)) {
+                  retrievedSources.set(id, {
+                    id,
+                    integrationDomain: item.integrationDomain ?? "",
+                    title: item.title ?? null,
+                    url: item.source ?? null,
+                    snippet: item.snippet ?? "",
+                  });
+                }
+              }
+            }
+          }
         } catch (toolError) {
           resultText = `Tool call failed: ${
             toolError instanceof Error ? toolError.message : String(toolError)
@@ -261,6 +370,7 @@ export async function runAgent(
     emitCompletion(
       "error",
       GENERIC_ERROR_ANSWER,
+      [],
       stalled ? `watchdog stalled: ${detail}` : detail,
     );
   } finally {

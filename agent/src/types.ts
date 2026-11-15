@@ -12,11 +12,25 @@ export interface AgentConfigPayload {
   maxSteps: number;
 }
 
+// A resolved citation_config (cross-encoder for source attribution). The
+// agent has no DB, so the backend resolves this (with apiKey) and passes it
+// in - same pattern as agentConfig. When present, the agent scores the
+// sources it retrieved against its final answer and emits those clearing
+// minConfidence on the completion event.
+export interface CitationConfigPayload {
+  provider: string;
+  model: string;
+  baseUrl: string | null;
+  apiKey: string | null;
+  minConfidence: number;
+}
+
 export interface AgentBootstrapRequest {
   version: 1;
   requestId: string;
   cookie: string;
   agentConfig: AgentConfigPayload;
+  citationConfig?: CitationConfigPayload;
   query: string;
   source: "api" | "cli";
 
@@ -71,14 +85,27 @@ export interface AgentQueryEvent extends AgentStreamEventBase {
 export type AgentCompletionOutcome =
   "answered" | "max_steps_exceeded" | "error";
 
-// Unchanged - already well-structured (outcome/stepsUsed/errorDetail
-// alongside the answer), no reason to split it up like the status
-// event above.
+// A source the agent retrieved (via its search tool calls) that scored at or
+// above the citation config's minConfidence against the final answer. Same
+// shape as the summary endpoint's CitedSource so the frontend renders both
+// identically. Empty unless the run answered AND a citationConfig was given.
+export interface CitedSource {
+  id: string;
+  integrationDomain: string;
+  title: string | null;
+  url: string | null;
+  snippet: string;
+  score: number;
+}
+
+// Unchanged except for `sources` - still outcome/stepsUsed/errorDetail
+// alongside the answer.
 export interface AgentCompletionEvent extends AgentStreamEventBase {
   type: "completion";
   outcome: AgentCompletionOutcome;
   answer: string;
   stepsUsed: number;
+  sources: CitedSource[];
   errorDetail?: string;
 }
 
