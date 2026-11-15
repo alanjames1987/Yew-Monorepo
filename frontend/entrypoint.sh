@@ -17,6 +17,10 @@ EOF
 
 echo "Generated version.json with VERSION=${VERSION:-unknown}"
 
+# Push the running version to Loki (filter event="service.version"), fire and
+# forget so it never blocks startup. Trello card 3D7Vh00s.
+node /app/frontend/push-version.js &
+
 # Start Node server to serve static files
 cd /app/frontend
 exec npx serve dist -l 3000 --no-port-switching --no-clipboard

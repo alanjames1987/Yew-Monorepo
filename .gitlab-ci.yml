@@ -78,7 +78,7 @@ manual-build-backend:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile .
+    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile .
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
     - docker push "$IMAGE_NAME:latest"
@@ -104,7 +104,7 @@ manual-build-frontend:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f frontend/Dockerfile .
+    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f frontend/Dockerfile .
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
     - docker push "$IMAGE_NAME:latest"
@@ -130,7 +130,7 @@ manual-build-agent:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f agent/Dockerfile .
+    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f agent/Dockerfile .
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
     - docker push "$IMAGE_NAME:latest"
@@ -252,7 +252,7 @@ manual-build-proxy:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f proxy/Dockerfile proxy
+    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f proxy/Dockerfile proxy
     - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
     - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
     - docker push "$IMAGE_NAME:latest"

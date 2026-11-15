@@ -26,4 +26,9 @@ RUN rm -rf src
 
 EXPOSE 8600
 
+# Deployed version, passed in by CI from VERSION_TAG; emitted as a startup
+# version log (app.ts) for Loki.
+ARG VERSION_TAG=unknown
+ENV VERSION=${VERSION_TAG}
+
 CMD ["node", "--enable-source-maps", "dist/app.js"]

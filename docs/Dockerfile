@@ -50,7 +50,17 @@ RUN npm ci --omit=dev --ignore-scripts
 
 ENV NODE_ENV=production
 
+# Deployed version (re-declared here; ARGs don't cross build stages), from
+# CI's VERSION_TAG build-arg - pushed to Loki at startup (push-version.js).
+ARG VERSION_TAG=unknown
+ENV VERSION=${VERSION_TAG}
+
+# Startup version pusher (see push-version.js), run fire-and-forget from CMD.
+COPY push-version.js ./push-version.js
+
 EXPOSE 3000
 
-# Serve the static build
-CMD ["npm", "run", "serve", "--", "--host", "0.0.0.0", "--port", "3000"]
+# Push the running version to Loki (filter event="service.version", Trello
+# card 3D7Vh00s) fire-and-forget so it never blocks startup, then hand off to
+# the Docusaurus static server (exec so it's PID 1 and receives signals).
+CMD sh -c "node push-version.js & exec npm run serve -- --host 0.0.0.0 --port 3000"

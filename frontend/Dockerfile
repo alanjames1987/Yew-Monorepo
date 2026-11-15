@@ -12,6 +12,7 @@ COPY tsconfig.base.json ./tsconfig.base.json
 # Copy frontend manifests and config
 COPY frontend/components.json ./frontend/components.json
 COPY frontend/entrypoint.sh ./frontend/entrypoint.sh
+COPY frontend/push-version.js ./frontend/push-version.js
 COPY frontend/index.html ./frontend/index.html
 COPY frontend/package.json ./frontend/package.json
 COPY frontend/pnpm-lock.yaml ./frontend/pnpm-lock.yaml
@@ -31,6 +32,14 @@ WORKDIR /app/frontend
 RUN pnpm install --frozen-lockfile \
   && pnpm run build \
   && pnpm prune --prod
+
+# The deployed version, passed in by CI from the pipeline's VERSION_TAG.
+# Kept out of the build/install layers above (it changes every build) and
+# out of the JS bundle - entrypoint.sh reads $VERSION at container start and
+# writes dist/version.json, so /version.json is generated at runtime rather
+# than baked into the app. Defaults to "unknown" for local builds.
+ARG VERSION_TAG=unknown
+ENV VERSION=${VERSION_TAG}
 
 EXPOSE 3000
 

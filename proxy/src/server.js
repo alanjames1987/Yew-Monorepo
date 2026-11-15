@@ -63,8 +63,65 @@ const server = http.createServer((req, res) => {
   sendJson(res, 404, { error: 'Not found' });
 });
 
+// Push a one-shot startup "service.version" log to Loki so the proxy's
+// running version is visible alongside every other service (filter
+// event="service.version"). Mirrors the backend's CustomLoggerService push -
+// direct HTTP POST to /loki/api/v1/push, basic-auth from the credentials
+// embedded in LOKI_URL. No-ops if LOKI_URL is unset. Trello card 3D7Vh00s.
+function pushVersionToLoki() {
+  const lokiUrl = process.env.LOKI_URL || '';
+  if (!lokiUrl) {
+    return;
+  }
+
+  const version = process.env.VERSION || 'unknown';
+  const environment = process.env.NODE_ENV || 'production';
+
+  try {
+    const url = new URL(lokiUrl);
+    const username = url.username;
+    const password = url.password;
+    url.username = '';
+    url.password = '';
+
+    const lokiPushUrl = new URL('/loki/api/v1/push', url.toString());
+    const headers = { 'Content-Type': 'application/json' };
+    if (username && password) {
+      headers.Authorization =
+        'Basic ' + Buffer.from(`${username}:${password}`).toString('base64');
+    }
+
+    const payload = {
+      streams: [
+        {
+          stream: {
+            service: process.env.SERVICE_NAME || 'yew-proxy',
+            environment,
+            event: 'service.version',
+            level: 'info',
+          },
+          values: [[`${Date.now()}000000`, JSON.stringify({ version })]],
+        },
+      ],
+    };
+
+    fetch(lokiPushUrl.toString(), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    }).catch((error) => {
+      console.error('Failed to send version to Loki:', error.message);
+    });
+  } catch (error) {
+    console.error('Error sending version to Loki:', error);
+  }
+}
+
 server.listen(HTTP_PORT, () => {
   console.log(`yew-proxy HTTP server listening on :${HTTP_PORT}`);
+  // Push the running version to Loki (filter event="service.version").
+  // Trello card 3D7Vh00s.
+  pushVersionToLoki();
 });
 
 // Scheduled rotation - the only mechanism required for v1. Set

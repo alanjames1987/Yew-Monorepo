@@ -29,6 +29,12 @@ RUN pnpm install --frozen-lockfile \
 # Don't prune dependencies as NestJS needs runtime deps that may be in devDependencies
 RUN rm -rf src
 
+# Deployed version, passed in by CI from the pipeline's VERSION_TAG. Feeds
+# both the /health version field and the startup version log (main.ts).
+# Placed after the build so a version change doesn't bust the build cache.
+ARG VERSION_TAG=unknown
+ENV APP_VERSION=${VERSION_TAG}
+
 EXPOSE 8443
 
 # Migrations (Postgres, then OpenSearch) run unconditionally before

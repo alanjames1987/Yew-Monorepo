@@ -68,6 +68,7 @@ import { ResponseInterceptor } from './common/dto/responses';
 import { ContextInterceptor } from './common/context/context.interceptor';
 import { MetricsInterceptor } from './common/metrics/metrics.interceptor';
 import { TracingInterceptor } from './common/tracing/tracing.interceptor';
+import { CustomLoggerService } from './common/logger/logger.service';
 
 // config
 
@@ -260,6 +261,13 @@ async function bootstrap() {
   await app.startAllMicroservices();
 
   await app.listen(HTTP_PORT || 8443);
+
+  // Startup version log, pushed to Loki so every service's running version
+  // is filterable in one place (event="service.version"). Trello card
+  // 3D7Vh00s.
+  app
+    .get(CustomLoggerService)
+    .logServiceVersion(process.env.APP_VERSION || 'unknown');
 
   // Nothing closed the app or its HTTP server on shutdown before this -
   // the only existing signal handling was OpenTelemetry's own, scoped to

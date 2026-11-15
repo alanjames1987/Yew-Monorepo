@@ -1,0 +1,115 @@
+{
+  "uid": "service-versions",
+  "title": "Yew Service Versions",
+  "tags": ["loki", "versions", "deploy"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "editable": true,
+  "graphTooltip": 0,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {
+    "time_options": ["6h", "24h", "7d", "30d", "90d"]
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Running version by service",
+      "description": "Latest startup version log per service, pushed to Loki on boot (event=\"service.version\"). Trello card 3D7Vh00s.",
+      "datasource": {
+        "type": "loki",
+        "uid": "brain-loki"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "brain-loki"
+          },
+          "editorMode": "code",
+          "queryType": "range",
+          "expr": "{event=\"service.version\"} | json | line_format \"{{.version}}\""
+        }
+      ],
+      "transformations": [
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "service": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "Line": {
+                "aggregations": ["lastNotNull"],
+                "operation": "aggregate"
+              },
+              "Time": {
+                "aggregations": ["lastNotNull"],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "service": "Service",
+              "Line (lastNotNull)": "Version",
+              "Time (lastNotNull)": "Last seen"
+            },
+            "indexByName": {
+              "service": 0,
+              "Line (lastNotNull)": 1,
+              "Time (lastNotNull)": 2
+            },
+            "excludeByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Service"
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

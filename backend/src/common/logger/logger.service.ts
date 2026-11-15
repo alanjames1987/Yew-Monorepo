@@ -150,6 +150,62 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
   }
 
   /**
+   * Push a one-shot startup "service.version" log to Loki so the running
+   * version of every service is visible in one place (filter
+   * event="service.version"). A dedicated push rather than logWithContext()
+   * so it carries its own event label, matched by the other services'
+   * standalone pushes. Trello card 3D7Vh00s.
+   */
+  logServiceVersion(version: string) {
+    super.log(`service.version - version: ${version}`, 'Startup');
+
+    if (!this.lokiUrl) {
+      return;
+    }
+
+    try {
+      const url = new URL(this.lokiUrl);
+      const username = url.username;
+      const password = url.password;
+      url.username = '';
+      url.password = '';
+
+      const lokiPushUrl = new URL('/loki/api/v1/push', url.toString());
+
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      if (username && password) {
+        headers['Authorization'] = `Basic ${Buffer.from(
+          `${username}:${password}`,
+        ).toString('base64')}`;
+      }
+
+      const payload = {
+        streams: [
+          {
+            stream: {
+              service: this.serviceName,
+              environment: this.environment,
+              event: 'service.version',
+              level: 'info',
+            },
+            values: [[`${Date.now()}000000`, JSON.stringify({ version })]],
+          },
+        ],
+      };
+
+      fetch(lokiPushUrl.toString(), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      }).catch((error) => {
+        console.error('Failed to send version to Loki:', error.message);
+      });
+    } catch (error) {
+      console.error('Error sending version to Loki:', error);
+    }
+  }
+
+  /**
    * Format message with context for console output
    * Appends all context fields (except module) as key-value pairs to the message
    * @param message - The log message

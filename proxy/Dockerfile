@@ -16,4 +16,9 @@ RUN chmod +x /entrypoint.sh
 # own entrypoint/server ever needs it.
 EXPOSE 9050 8080
 
+# Deployed version, passed in by CI from VERSION_TAG; emitted as a startup
+# version log (src/server.js) for Loki.
+ARG VERSION_TAG=unknown
+ENV VERSION=${VERSION_TAG}
+
 ENTRYPOINT ["/entrypoint.sh"]

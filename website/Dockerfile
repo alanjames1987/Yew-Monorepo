@@ -39,8 +39,18 @@ COPY --from=build /app/dist ./dist
 # Copy config file needed by Astro preview
 COPY --from=build /app/astro.config.mjs ./
 
+# Deployed version (re-declared here; ARGs don't cross build stages), from
+# CI's VERSION_TAG build-arg - pushed to Loki at startup (push-version.js).
+ARG VERSION_TAG=unknown
+ENV VERSION=${VERSION_TAG}
+
+# Startup version pusher (see push-version.js), run fire-and-forget from CMD.
+COPY push-version.js ./push-version.js
+
 EXPOSE 4321
 
-# Serve using Astro's preview server
-# Bind to 0.0.0.0 to allow external access
-CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0"]
+# Push the running version to Loki (filter event="service.version", Trello
+# card 3D7Vh00s) fire-and-forget so it never blocks startup, then hand off to
+# Astro's preview server (exec so it's PID 1 and receives signals). Bind
+# 0.0.0.0 for external access.
+CMD sh -c "node push-version.js & exec npm run preview -- --host 0.0.0.0"
