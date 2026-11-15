@@ -38,6 +38,16 @@ import {
 // preferred; this is only the no-chunk edge.
 const RERANK_FALLBACK_MAX_CHARS = 2_000;
 
+// How much the cross-encoder reranker's score counts vs the fusion (BM25 +
+// vector) score when ordering the candidate window. The reranker is precise
+// but a black box - on a noisy NL query it can mis-score the one correct doc,
+// and under a pure override (alpha=1) that buries a doc fusion+vector strongly
+// agreed was #1. Blending treats rerank as one more weighted signal (both
+// min-max normalized within the window) so strong fusion hits stay near the
+// top while the reranker still refines. alpha=1 is pure rerank (the old
+// override), alpha=0 is pure fusion. Tuned via the reranker eval loop.
+const RERANK_BLEND_ALPHA_DEFAULT = 0.5;
+
 // Engines
 
 export enum SearchEngine {
@@ -682,7 +692,8 @@ export class SearchService {
 
   /**
    * Final rerank stage for GET /search. Reorders the top `candidateWindow`
-   * of the fused candidate list (orderedIds) with the cross-encoder, then
+   * of the fused candidate list (orderedIds) by BLENDING the cross-encoder's
+   * relevance with the fusion score (see RERANK_BLEND_ALPHA_DEFAULT), then
    * applies the real skip/limit page slice. Passage-level: each candidate
    * is represented by its best-matching chunk from the chunk index, falling
    * back to a truncated slice of searchableText only when a candidate has
@@ -698,6 +709,7 @@ export class SearchService {
     rerankConfig: RerankConfig,
     candidateWindow: number,
     orderedIds: string[],
+    fusedScores: Record<string, number>,
     contentById: Map<string, UserIntegrationContent>,
     skip: number,
     limit: number,
@@ -735,21 +747,51 @@ export class SearchService {
       { signal: AbortSignal.timeout(RERANK_SEARCH_TIMEOUT_MS) },
     );
 
-    // Reorder the window by descending relevance (don't trust the
-    // provider's own ordering), mapping each result back to its doc id.
-    const rankedWindowIds = [...rerankResults]
-      .sort((a, b) => b.relevanceScore - a.relevanceScore)
-      .map((result) => windowIds[result.index])
-      .filter((id): id is string => Boolean(id));
+    // Blend the reranker's relevance with the fusion score rather than letting
+    // the reranker fully override fusion order (see RERANK_BLEND_ALPHA_DEFAULT).
+    const blendAlpha = process.env.RERANK_BLEND_ALPHA
+      ? Number(process.env.RERANK_BLEND_ALPHA)
+      : RERANK_BLEND_ALPHA_DEFAULT;
 
-    // Any window id the reranker didn't score (shouldn't happen) keeps its
-    // fusion position, appended after the reranked ones.
-    const ranked = new Set(rankedWindowIds);
-    const leftover = windowIds.filter((id) => !ranked.has(id));
+    const rerankScoreById = new Map<string, number>();
+    for (const result of rerankResults) {
+      const id = windowIds[result.index];
+      if (id) {
+        rerankScoreById.set(id, result.relevanceScore);
+      }
+    }
+
+    // Both scores live on different scales (fused normalized-score-sum vs the
+    // cross-encoder's own range), so min-max normalize each WITHIN the window
+    // before combining.
+    const normalizer = (xs: number[]): ((v: number) => number) => {
+      const max = Math.max(...xs);
+      const min = Math.min(...xs);
+      const range = max - min;
+      return (v: number) => (range === 0 ? 1 : (v - min) / range);
+    };
+
+    // A doc the reranker didn't score (shouldn't happen) gets the lowest
+    // observed rerank score, so it can't be lifted by the rerank term but its
+    // fusion term still places it.
+    const minRerank = rerankResults.length
+      ? Math.min(...rerankResults.map((r) => r.relevanceScore))
+      : 0;
+    const normFusion = normalizer(windowIds.map((id) => fusedScores[id] ?? 0));
+    const normRerank = normalizer(
+      windowIds.map((id) => rerankScoreById.get(id) ?? minRerank),
+    );
+
+    const blendedScore = (id: string): number =>
+      blendAlpha * normRerank(rerankScoreById.get(id) ?? minRerank) +
+      (1 - blendAlpha) * normFusion(fusedScores[id] ?? 0);
+
+    const reorderedWindow = [...windowIds].sort(
+      (a, b) => blendedScore(b) - blendedScore(a),
+    );
 
     const reordered = [
-      ...rankedWindowIds,
-      ...leftover,
+      ...reorderedWindow,
       ...orderedIds.slice(candidateWindow),
     ];
 
@@ -1068,6 +1110,7 @@ export class SearchService {
             rerankConfig,
             candidateWindow,
             merged.orderedIds,
+            merged.scores,
             contentById,
             originalSkip,
             originalLimit,
