@@ -34,4 +34,10 @@ export const searchLogs = createLogs('searchLogs', {
   summaryContextTrimmed:
     'Search summary context budget dropped $DROPPED of $TOTAL passages; summarizing top $COUNT',
   summaryFailed: 'Search summary failed: $ERROR',
+  // Post-hoc citation scoring (GET /search/summary, citationConfigId) -
+  // best-effort: a failure returns no sources, never fails the summary.
+  citationComplete:
+    'Citation scoring complete with config $CITATION_CONFIG_ID: $COUNT sources cited',
+  citationFailed:
+    'Citation scoring failed for config $CITATION_CONFIG_ID: $ERROR',
 });

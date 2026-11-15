@@ -8,6 +8,7 @@
     MessageSquareText,
     Bot,
     ListOrdered,
+    Quote,
     User,
     Users,
     KeyRound,
@@ -65,6 +66,11 @@
       href: '/#/rerank-config',
       label: 'Rerank Configs',
       icon: ListOrdered,
+    },
+    {
+      href: '/#/citation-config',
+      label: 'Citation Configs',
+      icon: Quote,
     },
   ];
 

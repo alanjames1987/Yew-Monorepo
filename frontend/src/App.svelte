@@ -27,6 +27,7 @@
   import RagConfig from './routes/rag-config.svelte';
   import AgentConfig from './routes/agent-config.svelte';
   import RerankConfig from './routes/rerank-config.svelte';
+  import CitationConfig from './routes/citation-config.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
 
   // Auth guard function that checks authentication before allowing route access
@@ -86,6 +87,10 @@
     }),
     '/rerank-config': wrap({
       component: RerankConfig as any,
+      conditions: [authGuard],
+    }),
+    '/citation-config': wrap({
+      component: CitationConfig as any,
       conditions: [authGuard],
     }),
   };

@@ -5,8 +5,17 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { buildChatModel } from '../../common/llm/build-chat-model';
+import {
+  rerank,
+  RERANK_SEARCH_TIMEOUT_MS,
+} from '../../common/llm/build-reranker';
 
 import { RagConfig, RagConfigService } from '../rag-config/rag-config.service';
+import {
+  CitationConfig,
+  CitationConfigService,
+} from '../citation-config/citation-config.service';
+import { UserIntegrationContent } from '../user-integration-content/user-integration-content.service';
 
 import { SearchReadManyInput, SearchService } from './search.service';
 import { RagSummaryFailedError } from './search.error';
@@ -23,9 +32,25 @@ import {
 
 export interface SearchSummaryInput extends SearchReadManyInput {
   ragConfigId: string;
+  // Optional cross-encoder config for post-hoc source attribution. When set,
+  // each source the summary was built from is scored against the generated
+  // summary and only those clearing the config's minConfidence are returned
+  // as cited sources. Omit for no citations.
+  citationConfigId?: string;
 }
 
 // Outputs
+
+// A source whose passage cleared the citation config's minConfidence when
+// scored against the generated summary - the "Sources" footer entries.
+export interface CitedSource {
+  id: string;
+  integrationDomain: string;
+  title: string | null;
+  snippet: string;
+  // The cross-encoder support score (absolute, ~[0,1]); above minConfidence.
+  score: number;
+}
 
 export interface SearchSummaryOutput {
   summary: string;
@@ -35,6 +60,9 @@ export interface SearchSummaryOutput {
   status: string;
   // apiKey removed
   ragConfig: RagConfig;
+  // Sources that support the summary (empty when no citationConfigId, on a
+  // citation failure, or when nothing clears the cutoff). See scoreCitations.
+  sources: CitedSource[];
 }
 
 // Service
@@ -50,6 +78,7 @@ export class SearchSummaryService {
     private readonly ragConfigService: RagConfigService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly citationConfigService: CitationConfigService,
   ) {}
 
   async summarize(
@@ -57,7 +86,7 @@ export class SearchSummaryService {
     input: SearchSummaryInput,
     onChunk: (text: string) => void,
   ): Promise<SearchSummaryOutput> {
-    const { ragConfigId, ...searchInput } = input;
+    const { ragConfigId, citationConfigId, ...searchInput } = input;
     const context = {
       module: 'SearchSummaryService',
       method: 'summarize',
@@ -96,6 +125,7 @@ export class SearchSummaryService {
         summary: '',
         status: searchSummaryStatus('skipped', 0),
         ragConfig: publicRagConfig,
+        sources: [],
       };
     }
 
@@ -126,10 +156,51 @@ export class SearchSummaryService {
         context,
       );
 
+      // Post-hoc source attribution: score the sources the model actually saw
+      // (the first includedCount) against the generated summary. Non-fatal -
+      // a citation problem returns no sources but never breaks the summary.
+      let sources: CitedSource[] = [];
+      if (citationConfigId) {
+        try {
+          const citationConfig =
+            await this.citationConfigService.readOneWithCredentialsForUser(
+              userId,
+              citationConfigId,
+            );
+          sources = await this.scoreCitations(
+            summary,
+            items.slice(0, includedCount),
+            citationConfig,
+          );
+          this.logger.logWithContext(
+            searchLogs.citationComplete.replace({
+              citationConfigId,
+              count: sources.length,
+            }),
+            context,
+          );
+        } catch (citationError) {
+          this.logger.errorWithContext(
+            searchLogs.citationFailed.replace({
+              citationConfigId,
+              error:
+                citationError instanceof Error
+                  ? citationError.message
+                  : String(citationError),
+            }),
+            citationError instanceof Error
+              ? citationError.stack || ''
+              : String(citationError),
+            context,
+          );
+        }
+      }
+
       return {
         summary,
         status: searchSummaryStatus('processed', includedCount),
         ragConfig: publicRagConfig,
+        sources,
       };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -144,8 +215,64 @@ export class SearchSummaryService {
         summary: '',
         status: searchSummaryStatus('failed', includedCount),
         ragConfig: publicRagConfig,
+        sources: [],
       };
     }
+  }
+
+  // Post-hoc citation: score each candidate source's passage against the
+  // GENERATED summary with a cross-encoder (not the query - that would just
+  // re-run search ranking), and keep only those at or above the config's
+  // absolute minConfidence. Model-agnostic: works regardless of whether the
+  // rag model cited anything. Whole-summary scoring to start; per-sentence is
+  // the documented upgrade. Throws on reranker failure - the caller treats
+  // that as "no citations", never a summary failure.
+  private async scoreCitations(
+    summary: string,
+    candidates: { content: UserIntegrationContent; passage: string | null }[],
+    citationConfig: CitationConfig,
+  ): Promise<CitedSource[]> {
+    if (!summary.trim() || candidates.length === 0) {
+      return [];
+    }
+
+    const documents = candidates.map(
+      (c) => c.passage || c.content.searchableText || '',
+    );
+
+    const results = await rerank(
+      citationConfig.provider,
+      { apiKey: citationConfig.apiKey },
+      { model: citationConfig.model, baseUrl: citationConfig.baseUrl },
+      summary,
+      documents,
+      { signal: AbortSignal.timeout(RERANK_SEARCH_TIMEOUT_MS) },
+    );
+
+    return results
+      .filter((result) => result.relevanceScore >= citationConfig.minConfidence)
+      .sort((a, b) => b.relevanceScore - a.relevanceScore)
+      .map((result) => {
+        const candidate = candidates[result.index];
+        if (!candidate) {
+          return null;
+        }
+        const content = candidate.content;
+        const snippet = (candidate.passage || content.searchableText || '')
+          .trim()
+          .slice(0, 300);
+        return {
+          id: content.id,
+          integrationDomain: content.integrationDomain,
+          title:
+            (content.content?.title as string | undefined) ??
+            content.content?.subject ??
+            null,
+          snippet,
+          score: result.relevanceScore,
+        };
+      })
+      .filter((source): source is CitedSource => Boolean(source));
   }
 
   private async callModel(

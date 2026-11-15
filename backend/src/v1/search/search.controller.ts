@@ -131,6 +131,7 @@ export class SearchController {
         req.user.id,
         {
           ragConfigId: query.ragConfigId,
+          citationConfigId: query.citationConfigId,
           q: query.q,
           sortKey: query.sortKey,
           sortValue: query.sortValue,
@@ -147,7 +148,7 @@ export class SearchController {
       );
 
       res.write(
-        `data: ${JSON.stringify({ type: 'done', status: result.status, ragConfig: result.ragConfig })}\n\n`,
+        `data: ${JSON.stringify({ type: 'done', status: result.status, ragConfig: result.ragConfig, sources: result.sources })}\n\n`,
       );
     } catch (error) {
       // Headers are already committed as a 200 SSE stream by the time

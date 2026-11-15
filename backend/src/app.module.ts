@@ -36,6 +36,7 @@ import { UserIntegrationEmbeddingConfigModule } from './v1/user-integration-embe
 import { RagConfigModule } from './v1/rag-config/rag-config.module';
 import { AgentConfigModule } from './v1/agent-config/agent-config.module';
 import { RerankConfigModule } from './v1/rerank-config/rerank-config.module';
+import { CitationConfigModule } from './v1/citation-config/citation-config.module';
 import { TutorialStatusModule } from './v1/tutorial-status/tutorial-status.module';
 import { SearchModule } from './v1/search/search.module';
 import { OauthClientModule } from './v1/oauth-client/oauth-client.module';
@@ -114,6 +115,7 @@ import { RootController } from './app.controller';
     RagConfigModule,
     AgentConfigModule,
     RerankConfigModule,
+    CitationConfigModule,
     TutorialStatusModule,
     SearchModule,
     OauthClientModule,

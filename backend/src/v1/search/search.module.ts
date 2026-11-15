@@ -8,6 +8,7 @@ import { EmbeddingConfigModule } from '../embedding-config/embedding-config.modu
 import { RagConfigModule } from '../rag-config/rag-config.module';
 import { AgentConfigModule } from '../agent-config/agent-config.module';
 import { RerankConfigModule } from '../rerank-config/rerank-config.module';
+import { CitationConfigModule } from '../citation-config/citation-config.module';
 
 // entities
 
@@ -35,6 +36,7 @@ import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.ser
     RagConfigModule,
     AgentConfigModule,
     RerankConfigModule,
+    CitationConfigModule,
   ],
   controllers: [SearchController],
   providers: [

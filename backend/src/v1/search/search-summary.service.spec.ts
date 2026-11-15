@@ -55,6 +55,7 @@ function streamOf(...contents: unknown[]) {
 describe('SearchSummaryService', () => {
   let searchService: { searchForSummary: jest.Mock };
   let ragConfigService: { readOneWithCredentialsForUser: jest.Mock };
+  let citationConfigService: { readOneWithCredentialsForUser: jest.Mock };
   let logger: { logWithContext: jest.Mock; errorWithContext: jest.Mock };
   let stream: jest.Mock;
   let onChunk: jest.Mock;
@@ -69,6 +70,9 @@ describe('SearchSummaryService', () => {
     ragConfigService = {
       readOneWithCredentialsForUser: jest.fn().mockResolvedValue(ragConfig),
     };
+    citationConfigService = {
+      readOneWithCredentialsForUser: jest.fn(),
+    };
     logger = { logWithContext: jest.fn(), errorWithContext: jest.fn() };
     stream = jest.fn().mockResolvedValue(streamOf(' The summary. '));
     onChunk = jest.fn();
@@ -79,6 +83,7 @@ describe('SearchSummaryService', () => {
       ragConfigService as any,
       logger as any,
       { getLoggingContext: () => ({}) } as any,
+      citationConfigService as any,
     );
   });
 

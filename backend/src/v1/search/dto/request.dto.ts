@@ -125,6 +125,16 @@ export class SearchSummaryQueryDTO extends SearchReadManyQueryDTO {
   })
   @IsUUID('4')
   public ragConfigId: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Citation config: a cross-encoder that scores the summary sources for attribution. Omit for no citations.',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  public citationConfigId?: string;
 }
 
 // GET /search/agent - deliberately NOT extending SearchReadManyQueryDTO.

@@ -107,6 +107,21 @@
     model: string | null;
   }
 
+  interface CitationConfigOption {
+    id: string;
+    name: string | null;
+    model: string | null;
+  }
+
+  // A cited source from the summary's `done` SSE event (sources: CitedSource[]).
+  interface CitedSource {
+    id: string;
+    integrationDomain: string;
+    title: string | null;
+    snippet: string;
+    score: number;
+  }
+
   // Mirrors agent/src/types.ts's AgentStreamEvent - duplicated, not
   // imported, same as everywhere else this wire contract is documented.
   // A tool call always arrives as an "action" (short human phrase)
@@ -178,6 +193,7 @@
   // the main search rather than blocking on it, with its own independent
   // loading state (same skeleton-then-fill pattern as searchResults).
   let summaryText = $state<string | null>(null);
+  let summarySources = $state<CitedSource[]>([]);
   let isSummaryLoading = $state(false);
   let summaryEventSource: EventSource | null = null;
 
@@ -223,6 +239,9 @@
   // first available config, unlike the embedding/rag selectors above.
   let rerankConfigs = $state<RerankConfigOption[]>([]);
   let selectedRerankConfigId = $state<string>('');
+  // Citation is opt-in too (summary-only): defaults to "No Citations".
+  let citationConfigs = $state<CitationConfigOption[]>([]);
+  let selectedCitationConfigId = $state<string>('');
   let userIntegrations = $state<UserIntegrationOption[]>([]);
   let selectedIntegrationIds = $state<string[]>([]);
   // domain -> display name/icon/link-behavior, built once from the
@@ -275,6 +294,18 @@
     if (!selectedRerankConfigId) return 'No Rerank';
     const found = rerankConfigs.find((c) => c.id === selectedRerankConfigId);
     return found ? rerankConfigLabel(found) : 'Reranker';
+  }
+
+  function citationConfigLabel(c: CitationConfigOption): string {
+    return c.name || c.model || 'Unnamed config';
+  }
+
+  function citationConfigTriggerLabel(): string {
+    if (!selectedCitationConfigId) return 'No Citations';
+    const found = citationConfigs.find(
+      (c) => c.id === selectedCitationConfigId,
+    );
+    return found ? citationConfigLabel(found) : 'Citations';
   }
 
   function agentConfigLabel(c: AgentConfigOption): string {
@@ -339,6 +370,7 @@
         ragConfigsRes,
         agentConfigsRes,
         rerankConfigsRes,
+        citationConfigsRes,
         userIntegrationsRes,
       ] = await Promise.all([
         authenticatedFetch(
@@ -357,6 +389,10 @@
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
         }),
+        authenticatedFetch(
+          `${config.BACKEND_URL}/v1/citation-config?limit=100`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        ),
         authenticatedFetch(
           `${config.BACKEND_URL}/v1/user-integration?limit=100`,
           { method: 'GET', headers: { 'Content-Type': 'application/json' } },
@@ -400,6 +436,12 @@
         rerankConfigs = data.results;
         // Deliberately no auto-default - reranking is opt-in, so the
         // selector starts on "No Rerank" until the user picks one.
+      }
+
+      if (citationConfigsRes.ok) {
+        const data = await citationConfigsRes.json();
+        citationConfigs = data.results;
+        // Opt-in, same as rerank - starts on "No Citations".
       }
 
       if (userIntegrationsRes.ok) {
@@ -490,6 +532,7 @@
     currentPage = 1;
 
     summaryText = null;
+    summarySources = [];
     isSummaryLoading = false;
 
     agentEvents = [];
@@ -551,6 +594,19 @@
   }
 
   /**
+   * handleCitationConfigChange - Switches which citation config scores the
+   * summary's sources (or "No Citations"). Only the summary depends on it,
+   * so this re-runs just the summary, not the whole search.
+   */
+  function handleCitationConfigChange(id: string) {
+    selectedCitationConfigId = id;
+
+    if (hasSearched) {
+      fetchSummary();
+    }
+  }
+
+  /**
    * handleIntegrationFilterChange - Updates which integrations to search
    * within. Empty selection means "all integrations".
    */
@@ -587,6 +643,7 @@
 
     isSummaryLoading = true;
     summaryText = null;
+    summarySources = [];
 
     const skip = (currentPage - 1) * RESULTS_PER_PAGE;
 
@@ -607,6 +664,10 @@
       apiUrl.searchParams.set('rerankConfigId', selectedRerankConfigId);
     }
 
+    if (selectedCitationConfigId) {
+      apiUrl.searchParams.set('citationConfigId', selectedCitationConfigId);
+    }
+
     for (const id of selectedIntegrationIds) {
       apiUrl.searchParams.append('inUserIntegrationIds', id);
     }
@@ -623,6 +684,9 @@
       } else if (event.type === 'done') {
         if (!event.status.startsWith('processed')) {
           summaryText = null;
+          summarySources = [];
+        } else {
+          summarySources = event.sources ?? [];
         }
         isSummaryLoading = false;
         summaryEventSource?.close();
@@ -635,6 +699,7 @@
 
     summaryEventSource.onerror = () => {
       summaryText = null;
+      summarySources = [];
       isSummaryLoading = false;
       summaryEventSource?.close();
     };
@@ -781,6 +846,10 @@
       params.set('rerankConfigId', selectedRerankConfigId);
     }
 
+    if (selectedCitationConfigId) {
+      params.set('citationConfigId', selectedCitationConfigId);
+    }
+
     for (const id of selectedIntegrationIds) {
       params.append('integrationIds', id);
     }
@@ -897,6 +966,11 @@
     const rerankConfigId = urlParams.get('rerankConfigId');
     if (rerankConfigId) {
       selectedRerankConfigId = rerankConfigId;
+    }
+
+    const citationConfigId = urlParams.get('citationConfigId');
+    if (citationConfigId) {
+      selectedCitationConfigId = citationConfigId;
     }
 
     const integrationIds = urlParams.getAll('integrationIds');
@@ -1060,6 +1134,29 @@
             </div>
           {/if}
 
+          {#if citationConfigs.length > 0}
+            <div class="flex flex-col gap-1">
+              <Label class="text-muted-foreground text-xs font-normal"
+                >Citations</Label
+              >
+              <Select
+                type="single"
+                value={selectedCitationConfigId}
+                onValueChange={(v) => handleCitationConfigChange(v)}
+              >
+                <SelectTrigger class="w-56" aria-label="Citation config">
+                  {citationConfigTriggerLabel()}
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="" label="No Citations" />
+                  {#each citationConfigs as c}
+                    <SelectItem value={c.id} label={citationConfigLabel(c)} />
+                  {/each}
+                </SelectContent>
+              </Select>
+            </div>
+          {/if}
+
           {#if userIntegrations.length > 0}
             <div class="flex flex-col gap-1">
               <Label class="text-muted-foreground text-xs font-normal"
@@ -1179,6 +1276,29 @@
           </div>
         {/if}
 
+        {#if citationConfigs.length > 0}
+          <div class="flex flex-col gap-1">
+            <Label class="text-muted-foreground text-xs font-normal"
+              >Citations</Label
+            >
+            <Select
+              type="single"
+              value={selectedCitationConfigId}
+              onValueChange={(v) => handleCitationConfigChange(v)}
+            >
+              <SelectTrigger class="w-56" aria-label="Citation config">
+                {citationConfigTriggerLabel()}
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="" label="No Citations" />
+                {#each citationConfigs as c}
+                  <SelectItem value={c.id} label={citationConfigLabel(c)} />
+                {/each}
+              </SelectContent>
+            </Select>
+          </div>
+        {/if}
+
         {#if userIntegrations.length > 0}
           <div class="flex flex-col gap-1">
             <Label class="text-muted-foreground text-xs font-normal"
@@ -1239,6 +1359,47 @@
                   <div class="text-foreground text-sm leading-relaxed">
                     <Markdown text={summaryText} />
                   </div>
+                  {#if summarySources.length > 0}
+                    <div class="border-border/60 mt-4 border-t pt-3">
+                      <p
+                        class="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide"
+                      >
+                        Sources
+                      </p>
+                      <ol class="space-y-2">
+                        {#each summarySources as source, i (source.id)}
+                          <li class="flex gap-2 text-xs">
+                            <span
+                              class="text-muted-foreground shrink-0 font-mono"
+                              >[{i + 1}]</span
+                            >
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-center gap-2">
+                                <span
+                                  class="text-foreground truncate font-medium"
+                                >
+                                  {source.title || source.integrationDomain}
+                                </span>
+                                <span
+                                  class="text-muted-foreground shrink-0 tabular-nums"
+                                  title="Support confidence"
+                                >
+                                  {Math.round(source.score * 100)}%
+                                </span>
+                              </div>
+                              {#if source.snippet}
+                                <p
+                                  class="text-muted-foreground mt-0.5 line-clamp-2"
+                                >
+                                  {source.snippet}
+                                </p>
+                              {/if}
+                            </div>
+                          </li>
+                        {/each}
+                      </ol>
+                    </div>
+                  {/if}
                 {:else if !selectedRagConfigId}
                   <p class="text-muted-foreground text-sm">
                     No Summary Generated
