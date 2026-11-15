@@ -69,15 +69,13 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   // plans/advanced-search-vector-embeddings.md "Search flow".
   @ApiPropertyOptional({
     description:
-      'Embedding config IDs to additionally run vector (kNN) search against - one search per id, merged with the text search results',
-    type: [String],
-    example: ['123e4567-e89b-12d3-a456-426614174000'],
+      'Embedding config ID to run vector (kNN) search against, merged with the text search results. Omit for text-only search.',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
-  @Transform(toArray)
-  @IsArray()
-  @IsUUID('4', { each: true })
-  public embeddingConfigIds?: string[];
+  @IsUUID('4')
+  public embeddingConfigId?: string;
 
   // Optional reranker applied as the final stage over the fused candidates.
   // Accepted on both /search and /search/summary (which extends this DTO);
@@ -139,7 +137,7 @@ export class SearchSummaryQueryDTO extends SearchReadManyQueryDTO {
 
 // GET /search/agent - deliberately NOT extending SearchReadManyQueryDTO.
 // The agent decides its own search strategy via its own MCP tool calls,
-// so sortKey/sortValue/embeddingConfigIds/debug/skip/limit (REST-layer
+// so sortKey/sortValue/embeddingConfigId/debug/skip/limit (REST-layer
 // and vector-search mechanics the agent's MCP `search` tool doesn't even
 // expose) don't apply here - only `q` plus the scope filters that map
 // directly onto what that tool accepts. See Trello card uiO3yWuw for the

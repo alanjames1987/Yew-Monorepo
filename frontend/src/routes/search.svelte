@@ -1,6 +1,6 @@
 <script lang="ts">
   // @ts-nocheck - bits-ui pagination slot props type inference issue
-  import { Search } from 'lucide-svelte';
+  import { Search, ChevronDown } from 'lucide-svelte';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { querystring } from 'svelte-spa-router';
@@ -261,6 +261,17 @@
     >
   >({});
   let filtersLoaded = $state(false);
+
+  // The config/integration dropdowns are "Advanced Options", hidden behind a
+  // toggle so the default search UI is just a search box. Trello 5Jln7nLD.
+  let showAdvancedOptions = $state(false);
+  let hasAdvancedOptions = $derived(
+    embeddingConfigs.length > 0 ||
+      ragConfigs.length > 0 ||
+      rerankConfigs.length > 0 ||
+      citationConfigs.length > 0 ||
+      userIntegrations.length > 0,
+  );
 
   // Helper functions
 
@@ -694,10 +705,7 @@
     apiUrl.searchParams.set('ragConfigId', selectedRagConfigId);
 
     if (selectedEmbeddingConfigId) {
-      apiUrl.searchParams.append(
-        'embeddingConfigIds',
-        selectedEmbeddingConfigId,
-      );
+      apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
     }
 
     if (selectedRerankConfigId) {
@@ -930,10 +938,7 @@
       apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
 
       if (selectedEmbeddingConfigId) {
-        apiUrl.searchParams.append(
-          'embeddingConfigIds',
-          selectedEmbeddingConfigId,
-        );
+        apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
       }
 
       if (selectedRerankConfigId) {
@@ -1103,8 +1108,194 @@
           </Button>
         </div>
 
-        <!-- Filters -->
-        <div class="mt-2 flex flex-wrap justify-center gap-2">
+        <!-- Advanced options toggle (Trello 5Jln7nLD) -->
+        {#if hasAdvancedOptions}
+          <div class="mt-2 flex justify-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="text-muted-foreground gap-1 text-xs"
+              onclick={() => (showAdvancedOptions = !showAdvancedOptions)}
+            >
+              <ChevronDown
+                class="size-3 transition-transform {showAdvancedOptions
+                  ? 'rotate-180'
+                  : ''}"
+              />
+              {showAdvancedOptions ? 'Hide' : 'Show'} Advanced Options
+            </Button>
+          </div>
+        {/if}
+
+        <!-- Filters (advanced options) -->
+        {#if showAdvancedOptions}
+          <div class="mt-2 flex flex-wrap justify-center gap-2">
+            {#if embeddingConfigs.length > 0}
+              <div class="flex flex-col gap-1">
+                <Label class="text-muted-foreground text-xs font-normal"
+                  >Embedding model</Label
+                >
+                <Select
+                  type="single"
+                  value={selectedEmbeddingConfigId}
+                  onValueChange={(v) => handleEmbeddingConfigChange(v)}
+                >
+                  <SelectTrigger class="w-56" aria-label="Embedding config">
+                    {embeddingConfigTriggerLabel()}
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="" label="Do not use Vector Search" />
+                    {#each embeddingConfigs as c}
+                      <SelectItem
+                        value={c.id}
+                        label={embeddingConfigLabel(c)}
+                      />
+                    {/each}
+                  </SelectContent>
+                </Select>
+              </div>
+            {/if}
+
+            {#if ragConfigs.length > 0}
+              <div class="flex flex-col gap-1">
+                <Label class="text-muted-foreground text-xs font-normal"
+                  >Summary model</Label
+                >
+                <Select
+                  type="single"
+                  value={selectedRagConfigId}
+                  onValueChange={(v) => handleRagConfigChange(v)}
+                >
+                  <SelectTrigger class="w-56" aria-label="RAG config">
+                    {ragConfigTriggerLabel()}
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="" label="No Summary" />
+                    {#each ragConfigs as c}
+                      <SelectItem value={c.id} label={ragConfigLabel(c)} />
+                    {/each}
+                  </SelectContent>
+                </Select>
+              </div>
+            {/if}
+
+            {#if rerankConfigs.length > 0}
+              <div class="flex flex-col gap-1">
+                <Label class="text-muted-foreground text-xs font-normal"
+                  >Reranker</Label
+                >
+                <Select
+                  type="single"
+                  value={selectedRerankConfigId}
+                  onValueChange={(v) => handleRerankConfigChange(v)}
+                >
+                  <SelectTrigger class="w-56" aria-label="Rerank config">
+                    {rerankConfigTriggerLabel()}
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="" label="No Rerank" />
+                    {#each rerankConfigs as c}
+                      <SelectItem value={c.id} label={rerankConfigLabel(c)} />
+                    {/each}
+                  </SelectContent>
+                </Select>
+              </div>
+            {/if}
+
+            {#if citationConfigs.length > 0}
+              <div class="flex flex-col gap-1">
+                <Label class="text-muted-foreground text-xs font-normal"
+                  >Citations</Label
+                >
+                <Select
+                  type="single"
+                  value={selectedCitationConfigId}
+                  onValueChange={(v) => handleCitationConfigChange(v)}
+                >
+                  <SelectTrigger class="w-56" aria-label="Citation config">
+                    {citationConfigTriggerLabel()}
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="" label="No Citations" />
+                    {#each citationConfigs as c}
+                      <SelectItem value={c.id} label={citationConfigLabel(c)} />
+                    {/each}
+                  </SelectContent>
+                </Select>
+              </div>
+            {/if}
+
+            {#if userIntegrations.length > 0}
+              <div class="flex flex-col gap-1">
+                <Label class="text-muted-foreground text-xs font-normal"
+                  >Integrations</Label
+                >
+                <Select
+                  type="multiple"
+                  value={selectedIntegrationIds}
+                  onValueChange={(v) => handleIntegrationFilterChange(v)}
+                >
+                  <SelectTrigger class="w-56" aria-label="Integration filter">
+                    {selectedIntegrationIds.length > 0
+                      ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
+                      : 'All integrations'}
+                  </SelectTrigger>
+                  <SelectContent>
+                    {#each userIntegrations as ui}
+                      <SelectItem value={ui.id} label={integrationLabel(ui)} />
+                    {/each}
+                  </SelectContent>
+                </Select>
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </div>
+  {:else}
+    <!-- Results State: Top Search + Results -->
+    <div class="text-foreground mx-auto max-w-4xl p-6">
+      <!-- Search Bar at Top -->
+      <div class="mb-2 flex gap-0">
+        <Input
+          type="search"
+          bind:value={searchInput}
+          onkeydown={handleSearchKeydown}
+          placeholder="Search..."
+          aria-label="Search query"
+          class="flex-1 rounded-r-none border-r-0"
+        />
+        <Button
+          onclick={handleSearchClick}
+          aria-label="Search"
+          class="rounded-l-none px-6"
+        >
+          <Search />
+        </Button>
+      </div>
+
+      <!-- Advanced options toggle (Trello 5Jln7nLD) -->
+      {#if hasAdvancedOptions}
+        <div class="mb-2 flex">
+          <Button
+            variant="ghost"
+            size="sm"
+            class="text-muted-foreground gap-1 text-xs"
+            onclick={() => (showAdvancedOptions = !showAdvancedOptions)}
+          >
+            <ChevronDown
+              class="size-3 transition-transform {showAdvancedOptions
+                ? 'rotate-180'
+                : ''}"
+            />
+            {showAdvancedOptions ? 'Hide' : 'Show'} Advanced Options
+          </Button>
+        </div>
+      {/if}
+
+      <!-- Filters (advanced options) -->
+      {#if showAdvancedOptions}
+        <div class="mb-4 flex flex-wrap gap-2">
           {#if embeddingConfigs.length > 0}
             <div class="flex flex-col gap-1">
               <Label class="text-muted-foreground text-xs font-normal"
@@ -1221,148 +1412,7 @@
             </div>
           {/if}
         </div>
-      </div>
-    </div>
-  {:else}
-    <!-- Results State: Top Search + Results -->
-    <div class="text-foreground mx-auto max-w-4xl p-6">
-      <!-- Search Bar at Top -->
-      <div class="mb-2 flex gap-0">
-        <Input
-          type="search"
-          bind:value={searchInput}
-          onkeydown={handleSearchKeydown}
-          placeholder="Search..."
-          aria-label="Search query"
-          class="flex-1 rounded-r-none border-r-0"
-        />
-        <Button
-          onclick={handleSearchClick}
-          aria-label="Search"
-          class="rounded-l-none px-6"
-        >
-          <Search />
-        </Button>
-      </div>
-
-      <!-- Filters -->
-      <div class="mb-4 flex flex-wrap gap-2">
-        {#if embeddingConfigs.length > 0}
-          <div class="flex flex-col gap-1">
-            <Label class="text-muted-foreground text-xs font-normal"
-              >Embedding model</Label
-            >
-            <Select
-              type="single"
-              value={selectedEmbeddingConfigId}
-              onValueChange={(v) => handleEmbeddingConfigChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="Embedding config">
-                {embeddingConfigTriggerLabel()}
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="" label="Do not use Vector Search" />
-                {#each embeddingConfigs as c}
-                  <SelectItem value={c.id} label={embeddingConfigLabel(c)} />
-                {/each}
-              </SelectContent>
-            </Select>
-          </div>
-        {/if}
-
-        {#if ragConfigs.length > 0}
-          <div class="flex flex-col gap-1">
-            <Label class="text-muted-foreground text-xs font-normal"
-              >Summary model</Label
-            >
-            <Select
-              type="single"
-              value={selectedRagConfigId}
-              onValueChange={(v) => handleRagConfigChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="RAG config">
-                {ragConfigTriggerLabel()}
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="" label="No Summary" />
-                {#each ragConfigs as c}
-                  <SelectItem value={c.id} label={ragConfigLabel(c)} />
-                {/each}
-              </SelectContent>
-            </Select>
-          </div>
-        {/if}
-
-        {#if rerankConfigs.length > 0}
-          <div class="flex flex-col gap-1">
-            <Label class="text-muted-foreground text-xs font-normal"
-              >Reranker</Label
-            >
-            <Select
-              type="single"
-              value={selectedRerankConfigId}
-              onValueChange={(v) => handleRerankConfigChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="Rerank config">
-                {rerankConfigTriggerLabel()}
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="" label="No Rerank" />
-                {#each rerankConfigs as c}
-                  <SelectItem value={c.id} label={rerankConfigLabel(c)} />
-                {/each}
-              </SelectContent>
-            </Select>
-          </div>
-        {/if}
-
-        {#if citationConfigs.length > 0}
-          <div class="flex flex-col gap-1">
-            <Label class="text-muted-foreground text-xs font-normal"
-              >Citations</Label
-            >
-            <Select
-              type="single"
-              value={selectedCitationConfigId}
-              onValueChange={(v) => handleCitationConfigChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="Citation config">
-                {citationConfigTriggerLabel()}
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="" label="No Citations" />
-                {#each citationConfigs as c}
-                  <SelectItem value={c.id} label={citationConfigLabel(c)} />
-                {/each}
-              </SelectContent>
-            </Select>
-          </div>
-        {/if}
-
-        {#if userIntegrations.length > 0}
-          <div class="flex flex-col gap-1">
-            <Label class="text-muted-foreground text-xs font-normal"
-              >Integrations</Label
-            >
-            <Select
-              type="multiple"
-              value={selectedIntegrationIds}
-              onValueChange={(v) => handleIntegrationFilterChange(v)}
-            >
-              <SelectTrigger class="w-56" aria-label="Integration filter">
-                {selectedIntegrationIds.length > 0
-                  ? `${selectedIntegrationIds.length} integration${selectedIntegrationIds.length === 1 ? '' : 's'} selected`
-                  : 'All integrations'}
-              </SelectTrigger>
-              <SelectContent>
-                {#each userIntegrations as ui}
-                  <SelectItem value={ui.id} label={integrationLabel(ui)} />
-                {/each}
-              </SelectContent>
-            </Select>
-          </div>
-        {/if}
-      </div>
+      {/if}
 
       <!-- Answer Card - tabbed between a passive, auto-running Summary
            and an opt-in Agent run (see fetchSummary/runAgent). Tabs
@@ -1516,7 +1566,7 @@
         <!-- Results -->
       {:else}
         <p class="text-muted-foreground mb-4 text-sm">
-          {totalResults}
+          {totalResults.toLocaleString()}
           {totalResults === 1 ? 'result' : 'results'}
         </p>
 

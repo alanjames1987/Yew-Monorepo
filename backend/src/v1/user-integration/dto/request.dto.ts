@@ -48,44 +48,6 @@ export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   public syncStatus?: UserIntegrationSyncStatus;
 }
 
-// Bull's Queue#getJobs() paginates per job-status type, not globally across
-// the whole queue, so this intentionally does NOT extend
-// BaseReadManyQueryDTO - inIds/ninIds/sortKey/date-range filters don't apply
-// to a Bull queue and advertising them here would imply support that
-// doesn't exist. Only skip/limit are honored, applied after merging and
-// sorting jobs across types (see UserIntegrationService.debugReadManyTasksQueued).
-export class UserIntegrationDebugReadManyTasksQueuedQueryDTO {
-  constructor(value: any) {
-    Object.assign(this, value);
-  }
-
-  @ApiPropertyOptional({
-    description: 'The amount of tasks to skip.',
-    type: 'integer',
-    default: 0,
-    minimum: 0,
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @Type(() => Number)
-  public skip? = 0;
-
-  @ApiPropertyOptional({
-    description: 'The amount of tasks to return.',
-    type: 'integer',
-    default: 10,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  @Max(100)
-  @Type(() => Number)
-  public limit? = 10;
-}
-
 export class UserIntegrationCreateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);

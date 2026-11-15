@@ -171,10 +171,7 @@
     const error = urlParams.get('error');
     const message = urlParams.get('message');
 
-    console.log(error);
-
     if (error === 'true' && message) {
-      console.log('test');
       toast.error('Error', {
         description: decodeURIComponent(message),
       });

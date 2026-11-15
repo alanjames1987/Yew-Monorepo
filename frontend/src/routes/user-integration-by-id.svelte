@@ -19,6 +19,12 @@
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Separator } from '$lib/components/ui/separator';
   import {
+    Tabs,
+    TabsList,
+    TabsTrigger,
+    TabsContent,
+  } from '$lib/components/ui/tabs';
+  import {
     Select,
     SelectContent,
     SelectItem,
@@ -152,6 +158,9 @@
   let isSavingRename = $state(false);
 
   let isUpdatingSyncStatus = $state(false);
+  // Which of the top cards (details / sync / search) is shown - they're tabs
+  // now instead of stacked cards, like Summary/Agent on search. Trello GEZJ9CTq.
+  let activeTopTab = $state<'details' | 'sync' | 'search'>('details');
 
   // Pause/resume polling by writing sync_status. Only active/paused are
   // user-settable here; error/reauth_required are managed by the backend.
@@ -945,207 +954,227 @@
           </Card>
         {/if}
 
-        <!-- Integration Details Card -->
-        <Card class="mb-6 p-6">
-          <h2 class="mb-4 text-xl font-semibold">Integration Details</h2>
+        <!-- Top cards selected via tabs instead of stacked, like the
+        Summary/Agent tabs on the search page. Trello GEZJ9CTq. -->
+        <Tabs bind:value={activeTopTab} class="mb-6">
+          <TabsList>
+            <TabsTrigger value="details">Details</TabsTrigger>
+            <TabsTrigger value="sync">Sync Settings</TabsTrigger>
+            <TabsTrigger value="search">Search &amp; Embeddings</TabsTrigger>
+          </TabsList>
 
-          <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div class="space-y-1">
-              <p class="text-muted-foreground text-sm">Last Sync</p>
-              <p class="font-medium">
-                {userIntegration.lastSyncAt
-                  ? formatTimestamp(userIntegration.lastSyncAt)
-                  : 'Never'}
-              </p>
-            </div>
-            <div class="space-y-1">
-              <p class="text-muted-foreground text-sm">Next Sync</p>
-              <p class="font-medium">
-                {formatNextSync(userIntegration)}
-              </p>
-            </div>
-            <div class="space-y-1">
-              <p class="text-muted-foreground text-sm">Status</p>
-              <p class="font-medium">{statusBadge.icon} {statusBadge.text}</p>
-            </div>
-          </div>
-
-          <Separator class="my-4" />
-
-          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div class="space-y-1">
-              <p class="text-muted-foreground text-sm">Total Items</p>
-              <p class="font-medium">{totalItems.toLocaleString()}</p>
-            </div>
-            <div class="space-y-1">
-              <p class="text-muted-foreground text-sm">Integration Domain</p>
-              <p class="font-mono text-sm font-medium">
-                {userIntegration.integrationDomain}
-              </p>
-            </div>
-            <div class="space-y-1">
-              <p class="text-muted-foreground text-sm">Created</p>
-              <p class="font-medium">
-                {new Date(userIntegration.createdAt).toLocaleDateString(
-                  'en-US',
-                  { year: 'numeric', month: 'short', day: 'numeric' },
-                )}
-              </p>
-            </div>
-          </div>
-        </Card>
-
-        <!-- Sync Settings Card -->
-        <Card class="mb-6 p-6">
-          <h2 class="mb-4 text-xl font-semibold">Sync Settings</h2>
-
-          <div class="space-y-4">
-            <div>
-              <label for="poll-interval" class="mb-2 block text-sm font-medium">
-                Check for new content every:
-              </label>
-
-              <div class="flex flex-wrap items-center gap-3">
-                <input
-                  id="poll-interval"
-                  type="number"
-                  bind:value={pollIntervalMinutes}
-                  min="5"
-                  max="1440"
-                  class="border-input bg-background ring-offset-background focus-visible:ring-ring w-24 rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
-                />
-                <span class="text-muted-foreground text-sm">minutes</span>
-
-                <Button
-                  onclick={updatePollInterval}
-                  disabled={isSavingPollInterval ||
-                    pollIntervalMinutes === userIntegration.pollIntervalMinutes}
-                  size="sm"
-                >
-                  {isSavingPollInterval ? 'Saving...' : 'Update'}
-                </Button>
-              </div>
-
-              <!-- Preset buttons -->
-              <div class="mt-3 flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onclick={() => (pollIntervalMinutes = 5)}
-                >
-                  Realtime (5 min)
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onclick={() => (pollIntervalMinutes = 15)}
-                >
-                  Frequent (15 min)
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onclick={() => (pollIntervalMinutes = 60)}
-                >
-                  Hourly
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onclick={() => (pollIntervalMinutes = 1440)}
-                >
-                  Daily
-                </Button>
-              </div>
-            </div>
-
-            <Separator />
-
-            <!-- Sync status display -->
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div>
-                <p class="text-muted-foreground text-sm">Next check:</p>
-                <p class="font-medium">
-                  {formatNextSync(userIntegration)}
-                  {#if userIntegration.syncStatus === 'active' && userIntegration.nextSyncAt}
-                    <span class="text-muted-foreground text-sm">
-                      ({new Date(
-                        userIntegration.nextSyncAt,
-                      ).toLocaleTimeString()})
-                    </span>
-                  {/if}
-                </p>
-              </div>
-              {#if userIntegration.lastSyncAt}
-                <div>
-                  <p class="text-muted-foreground text-sm">Last check:</p>
+          <TabsContent value="details">
+            <Card class="p-6">
+              <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div class="space-y-1">
+                  <p class="text-muted-foreground text-sm">Last Sync</p>
                   <p class="font-medium">
-                    {formatTimestamp(userIntegration.lastSyncAt)}
+                    {userIntegration.lastSyncAt
+                      ? formatTimestamp(userIntegration.lastSyncAt)
+                      : 'Never'}
                   </p>
                 </div>
-              {/if}
-            </div>
-          </div>
-        </Card>
+                <div class="space-y-1">
+                  <p class="text-muted-foreground text-sm">Next Sync</p>
+                  <p class="font-medium">
+                    {formatNextSync(userIntegration)}
+                  </p>
+                </div>
+                <div class="space-y-1">
+                  <p class="text-muted-foreground text-sm">Status</p>
+                  <p class="font-medium">
+                    {statusBadge.icon}
+                    {statusBadge.text}
+                  </p>
+                </div>
+              </div>
 
-        <!-- Search & Embeddings Card -->
-        <Card class="mb-6 p-6">
-          <h2 class="mb-4 text-xl font-semibold">Search &amp; Embeddings</h2>
+              <Separator class="my-4" />
 
-          {#if isLoadingAttachedConfig}
-            <Skeleton class="h-12 w-full" />
-          {:else if attachments.length > 0}
-            <ul class="space-y-3">
-              {#each attachments as item (item.attachment.id)}
-                <li class="flex flex-wrap items-center justify-between gap-3">
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div class="space-y-1">
+                  <p class="text-muted-foreground text-sm">Total Items</p>
+                  <p class="font-medium">{totalItems.toLocaleString()}</p>
+                </div>
+                <div class="space-y-1">
+                  <p class="text-muted-foreground text-sm">
+                    Integration Domain
+                  </p>
+                  <p class="font-mono text-sm font-medium">
+                    {userIntegration.integrationDomain}
+                  </p>
+                </div>
+                <div class="space-y-1">
+                  <p class="text-muted-foreground text-sm">Created</p>
+                  <p class="font-medium">
+                    {new Date(userIntegration.createdAt).toLocaleDateString(
+                      'en-US',
+                      { year: 'numeric', month: 'short', day: 'numeric' },
+                    )}
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="sync">
+            <Card class="p-6">
+              <div class="space-y-4">
+                <div>
+                  <label
+                    for="poll-interval"
+                    class="mb-2 block text-sm font-medium"
+                  >
+                    Check for new content every:
+                  </label>
+
+                  <div class="flex flex-wrap items-center gap-3">
+                    <input
+                      id="poll-interval"
+                      type="number"
+                      bind:value={pollIntervalMinutes}
+                      min="5"
+                      max="1440"
+                      class="border-input bg-background ring-offset-background focus-visible:ring-ring w-24 rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                    />
+                    <span class="text-muted-foreground text-sm">minutes</span>
+
+                    <Button
+                      onclick={updatePollInterval}
+                      disabled={isSavingPollInterval ||
+                        pollIntervalMinutes ===
+                          userIntegration.pollIntervalMinutes}
+                      size="sm"
+                    >
+                      {isSavingPollInterval ? 'Saving...' : 'Update'}
+                    </Button>
+                  </div>
+
+                  <!-- Preset buttons -->
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onclick={() => (pollIntervalMinutes = 5)}
+                    >
+                      Realtime (5 min)
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onclick={() => (pollIntervalMinutes = 15)}
+                    >
+                      Frequent (15 min)
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onclick={() => (pollIntervalMinutes = 60)}
+                    >
+                      Hourly
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onclick={() => (pollIntervalMinutes = 1440)}
+                    >
+                      Daily
+                    </Button>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <!-- Sync status display -->
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div>
-                    <p class="text-muted-foreground text-sm">
-                      Embedding config attached
-                    </p>
+                    <p class="text-muted-foreground text-sm">Next check:</p>
                     <p class="font-medium">
-                      {item.details?.name ||
-                        item.details?.model ||
-                        item.details?.provider ||
-                        item.attachment.embeddingConfigId}
+                      {formatNextSync(userIntegration)}
+                      {#if userIntegration.syncStatus === 'active' && userIntegration.nextSyncAt}
+                        <span class="text-muted-foreground text-sm">
+                          ({new Date(
+                            userIntegration.nextSyncAt,
+                          ).toLocaleTimeString()})
+                        </span>
+                      {/if}
                     </p>
                   </div>
-                </li>
-              {/each}
-            </ul>
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <Button
-                onclick={handleOpenAttachDialog}
-                variant="outline"
-                class="gap-2"
-              >
-                <Link2 class="h-4 w-4" />
-                Attach Another
-              </Button>
-              <Button
-                onclick={handleReindex}
-                disabled={isReindexing}
-                variant="outline"
-                class="gap-2"
-              >
-                <RefreshCw
-                  class="h-4 w-4 {isReindexing ? 'animate-spin' : ''}"
-                />
-                {isReindexing ? 'Reindexing...' : 'Reindex'}
-              </Button>
-            </div>
-          {:else}
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <p class="text-muted-foreground text-sm">
-                No embedding config attached - this integration's content won't
-                show up in semantic/vector search until one is.
-              </p>
-              <Button onclick={handleOpenAttachDialog} class="gap-2">
-                <Link2 class="h-4 w-4" />
-                Attach Embedding Config
-              </Button>
-            </div>
-          {/if}
-        </Card>
+                  {#if userIntegration.lastSyncAt}
+                    <div>
+                      <p class="text-muted-foreground text-sm">Last check:</p>
+                      <p class="font-medium">
+                        {formatTimestamp(userIntegration.lastSyncAt)}
+                      </p>
+                    </div>
+                  {/if}
+                </div>
+              </div>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="search">
+            <Card class="p-6">
+              {#if isLoadingAttachedConfig}
+                <Skeleton class="h-12 w-full" />
+              {:else if attachments.length > 0}
+                <ul class="space-y-3">
+                  {#each attachments as item (item.attachment.id)}
+                    <li
+                      class="flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div>
+                        <p class="text-muted-foreground text-sm">
+                          Embedding config attached
+                        </p>
+                        <p class="font-medium">
+                          {item.details?.name ||
+                            item.details?.model ||
+                            item.details?.provider ||
+                            item.attachment.embeddingConfigId}
+                        </p>
+                      </div>
+                    </li>
+                  {/each}
+                </ul>
+                <div
+                  class="mt-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <Button
+                    onclick={handleOpenAttachDialog}
+                    variant="outline"
+                    class="gap-2"
+                  >
+                    <Link2 class="h-4 w-4" />
+                    Attach Another
+                  </Button>
+                  <Button
+                    onclick={handleReindex}
+                    disabled={isReindexing}
+                    variant="outline"
+                    class="gap-2"
+                  >
+                    <RefreshCw
+                      class="h-4 w-4 {isReindexing ? 'animate-spin' : ''}"
+                    />
+                    {isReindexing ? 'Reindexing...' : 'Reindex'}
+                  </Button>
+                </div>
+              {:else}
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <p class="text-muted-foreground text-sm">
+                    No embedding config attached - this integration's content
+                    won't show up in semantic/vector search until one is.
+                  </p>
+                  <Button onclick={handleOpenAttachDialog} class="gap-2">
+                    <Link2 class="h-4 w-4" />
+                    Attach Embedding Config
+                  </Button>
+                </div>
+              {/if}
+            </Card>
+          </TabsContent>
+        </Tabs>
 
         <Separator class="my-8" />
 

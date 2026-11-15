@@ -64,7 +64,7 @@ export enum SearchEngine {
   // dynamic, user-created, with no fixed enumeration, so vector search
   // doesn't fit as a SearchEngine value the way the text engines do (a
   // small, fixed, code-defined set). It's a separate, orthogonal
-  // `embeddingConfigIds` field on the request instead - see
+  // `embeddingConfigId` field on the request instead - see
   // plans/advanced-search-vector-embeddings.md "Search flow".
 }
 
@@ -314,9 +314,9 @@ export interface SearchReadManyInput {
   // one kNN search per id, each against its own embedding_chunks_{id}
   // index (one index per config, forced by dense_vector's
   // fixed-dims-per-field constraint), fanned into the same merge as the
-  // text engines. Omitted -> text-only; given -> BM25 + one or more
-  // vector searches merged together.
-  embeddingConfigIds?: string[];
+  // text engines. Omitted -> text-only; given -> BM25 + the single vector
+  // search merged together.
+  embeddingConfigId?: string;
   // Optional reranker applied as the final stage over the fused candidates
   // (see applyRerank). Omit for plain fusion order.
   rerankConfigId?: string;
@@ -335,7 +335,7 @@ export interface SearchReadManyInput {
 
 export interface SearchDebugInfo {
   engines: SearchEngine[];
-  embeddingConfigIds: string[];
+  embeddingConfigId: string | null;
   mergeStrategy: 'normalized-score-fusion';
   rankedListCount: number;
   queries: {
@@ -887,9 +887,9 @@ export class SearchService {
 
     try {
       // Always fans out to both text engines (see DEFAULT_SEARCH_ENGINES) -
-      // embeddingConfigIds is orthogonal and purely additive, empty or not.
+      // the optional single vector search is orthogonal and purely additive.
       const engines = DEFAULT_SEARCH_ENGINES;
-      const embeddingConfigIds = values.embeddingConfigIds ?? [];
+      const embeddingConfigId = values.embeddingConfigId;
 
       const originalSkip = values.skip ?? 0;
       const originalLimit = values.limit ?? 10;
@@ -955,9 +955,9 @@ export class SearchService {
           ),
         ),
         Promise.all(
-          embeddingConfigIds.map((embeddingConfigId) =>
-            this.searchVectorConfig(userId, embeddingConfigId, matchValues),
-          ),
+          embeddingConfigId
+            ? [this.searchVectorConfig(userId, embeddingConfigId, matchValues)]
+            : [],
         ),
       ]);
 
@@ -1159,7 +1159,7 @@ export class SearchService {
 
         debug = {
           engines,
-          embeddingConfigIds,
+          embeddingConfigId: embeddingConfigId ?? null,
           mergeStrategy: 'normalized-score-fusion',
           rankedListCount: engineResults.length + vectorResults.length,
           queries,

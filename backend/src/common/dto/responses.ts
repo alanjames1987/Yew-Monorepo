@@ -10,12 +10,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
-import { Schema, Types } from 'mongoose';
-
 export class BaseResult {
   @ApiProperty({
-    type: Schema.Types.ObjectId,
-    example: new Types.ObjectId(),
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   private id: string;
 

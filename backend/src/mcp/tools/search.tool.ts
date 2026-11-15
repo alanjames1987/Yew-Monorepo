@@ -127,10 +127,8 @@ export class SearchTool {
           'Only include content last updated in our index on or before ' +
             'this date (ISO 8601, e.g. 2026-01-15T00:00:00Z).',
         ),
-      // Singular, not an array - one tool call does one vector search at
-      // most. The REST endpoint's embeddingConfigIds (plural, merges
-      // multiple vector searches) is a broader capability this tool
-      // deliberately doesn't expose yet.
+      // Singular - one tool call does one vector search, matching the REST
+      // endpoint's single embeddingConfigId (see the search DTO).
       embeddingConfigId: z
         .string()
         .uuid()
@@ -183,10 +181,6 @@ export class SearchTool {
       : undefined;
     const updatedAtToDate = updatedAtTo ? new Date(updatedAtTo) : undefined;
 
-    const embeddingConfigIds = embeddingConfigId
-      ? [embeddingConfigId]
-      : undefined;
-
     await this.searchQueryService.createOne({
       userId,
       query: {
@@ -201,7 +195,7 @@ export class SearchTool {
         ninUserIntegrationIds,
         updatedAtFrom: updatedAtFromDate,
         updatedAtTo: updatedAtToDate,
-        embeddingConfigIds,
+        embeddingConfigId,
         source: 'mcp',
       },
     });
@@ -218,7 +212,7 @@ export class SearchTool {
       ninUserIntegrationIds,
       updatedAtFrom: updatedAtFromDate,
       updatedAtTo: updatedAtToDate,
-      embeddingConfigIds,
+      embeddingConfigId,
     });
 
     const { total, results } = await this.searchService.search(userId, query);

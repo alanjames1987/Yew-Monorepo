@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { InjectQueue } from '@nestjs/bull';
 import { Repository } from 'typeorm';
-import { Queue, JobStatus } from 'bull';
 import { uuidv7 } from 'uuidv7';
 
 import {
@@ -104,7 +102,6 @@ export class UserIntegrationService {
   constructor(
     @InjectRepository(UserIntegrationEntity)
     private readonly userIntegrationRepository: Repository<UserIntegrationEntity>,
-    @InjectQueue('task-runner') private readonly taskRunnerQueue: Queue,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly integrationLoaderService: IntegrationLoaderService,
@@ -475,120 +472,6 @@ export class UserIntegrationService {
       );
       throw error;
     }
-  }
-
-  /**
-   * Read user integrations that are due for polling (development only)
-   *
-   * Exposes the exact same query as readManyPolling() for debugging, without
-   * creating any tasks - see PollingScheduler.checkForDuePolls().
-   *
-   * @returns Total count and list of integrations currently due for polling
-   */
-  async debugReadManyPollingDue(): Promise<{
-    query: any;
-    total: number;
-    results: UserIntegration[];
-  }> {
-    const results = await this.readManyPolling();
-
-    return {
-      query: {
-        syncStatus: [
-          UserIntegrationSyncStatus.ACTIVE,
-          UserIntegrationSyncStatus.ERROR,
-        ],
-        rule: 'lastSyncAt IS NULL OR lastSyncAt <= NOW() - pollIntervalMinutes',
-        limit: 100,
-        includeCredentials: true,
-      },
-      total: results.length,
-      results,
-    };
-  }
-
-  /**
-   * List tasks currently sitting in the 'task-runner' Bull queue, paginated.
-   *
-   * Bull's Queue#getJobs() paginates start/end WITHIN each job-status type
-   * individually, not across a single global ordered index - there's no
-   * native "give me tasks 20-30 across the whole queue" call. So this fetches
-   * enough of each type to cover the requested page, merges everything,
-   * sorts by enqueue time (newest first) for a stable order across pages,
-   * then applies the skip/limit slice ourselves.
-   */
-  async debugReadManyTasksQueued(values: {
-    skip: number;
-    limit: number;
-  }): Promise<{
-    query: any;
-    total: number;
-    results: Array<{
-      id: string;
-      status: string;
-      taskType: string | null;
-      payload: Record<string, any> | null;
-      userIntegrationId: string | null;
-      integrationDomain: string | null;
-      priority: number | null;
-      attemptsMade: number;
-      createdAt: Date | null;
-      processedAt: Date | null;
-      finishedAt: Date | null;
-      failedReason: string | null;
-    }>;
-  }> {
-    const types: JobStatus[] = [
-      'waiting',
-      'active',
-      'delayed',
-      'paused',
-      'completed',
-      'failed',
-    ];
-
-    const counts = await this.taskRunnerQueue.getJobCounts();
-    const total = types.reduce((sum, type) => sum + (counts[type] || 0), 0);
-
-    // Widest possible window we could need from any single type to cover
-    // this page once everything is merged and re-sorted.
-    const jobs = await this.taskRunnerQueue.getJobs(
-      types,
-      0,
-      values.skip + values.limit - 1,
-      false,
-    );
-
-    // getJobs() can return null entries for a job ID still sitting in a
-    // status set whose underlying job hash already expired/was removed -
-    // a race with removeOnComplete/removeOnFail (see polling.module.ts).
-    const page = jobs
-      .filter((job) => job !== null)
-      .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-      .slice(values.skip, values.skip + values.limit);
-
-    const results = await Promise.all(
-      page.map(async (job) => ({
-        id: String(job.id),
-        status: await job.getState(),
-        taskType: job.data?.task?.type ?? null,
-        payload: job.data?.task?.payload ?? null,
-        userIntegrationId: job.data?.userIntegrationId ?? null,
-        integrationDomain: job.data?.integrationDomain ?? null,
-        priority: job.opts?.priority ?? null,
-        attemptsMade: job.attemptsMade,
-        createdAt: job.timestamp ? new Date(job.timestamp) : null,
-        processedAt: job.processedOn ? new Date(job.processedOn) : null,
-        finishedAt: job.finishedOn ? new Date(job.finishedOn) : null,
-        failedReason: job.failedReason ?? null,
-      })),
-    );
-
-    return {
-      query: { types, skip: values.skip, limit: values.limit },
-      total,
-      results,
-    };
   }
 
   /**
