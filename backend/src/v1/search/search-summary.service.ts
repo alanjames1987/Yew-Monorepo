@@ -47,6 +47,11 @@ export interface CitedSource {
   id: string;
   integrationDomain: string;
   title: string | null;
+  // The content's browsable source URL (content.source), same field the
+  // search results link to. Null/'#' when there's no real link (an
+  // "internal"-display integration like FTP) - the frontend opens the
+  // content sidebar instead, exactly as it does for internal results.
+  url: string | null;
   snippet: string;
   // The cross-encoder support score (absolute, ~[0,1]); above minConfidence.
   score: number;
@@ -268,6 +273,7 @@ export class SearchSummaryService {
             (content.content?.title as string | undefined) ??
             content.content?.subject ??
             null,
+          url: (content.content?.source as string | undefined) ?? null,
           snippet,
           score: result.relevanceScore,
         };

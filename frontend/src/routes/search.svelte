@@ -118,6 +118,7 @@
     id: string;
     integrationDomain: string;
     title: string | null;
+    url: string | null;
     snippet: string;
     score: number;
   }
@@ -780,7 +781,7 @@
    * remote file path) as its title. Never calls the MCP server - that's
    * for the agent only.
    */
-  async function openContentSidebar(result: SearchResult) {
+  async function openContentSidebar(result: { id: string; title: string }) {
     contentSidebarOpen = true;
     contentSidebarLoading = true;
     contentSidebarTitle = '';
@@ -1368,6 +1369,13 @@
                       </p>
                       <ol class="space-y-2">
                         {#each summarySources as source, i (source.id)}
+                          {@const srcDisplay =
+                            integrationCatalog[source.integrationDomain]
+                              ?.display ?? 'external'}
+                          {@const srcUrl =
+                            source.url && source.url !== '#'
+                              ? source.url
+                              : null}
                           <li class="flex gap-2 text-xs">
                             <span
                               class="text-muted-foreground shrink-0 font-mono"
@@ -1375,11 +1383,33 @@
                             >
                             <div class="min-w-0 flex-1">
                               <div class="flex items-center gap-2">
-                                <span
-                                  class="text-foreground truncate font-medium"
-                                >
-                                  {source.title || source.integrationDomain}
-                                </span>
+                                <!-- Same internal/external split as search
+                                     results: external opens the real URL,
+                                     internal (or no usable URL) opens the
+                                     content sidebar. -->
+                                {#if srcDisplay === 'external' && srcUrl}
+                                  <a
+                                    href={srcUrl}
+                                    target="_blank"
+                                    class="text-primary truncate font-medium hover:underline"
+                                  >
+                                    {source.title || source.integrationDomain}
+                                  </a>
+                                {:else}
+                                  <button
+                                    type="button"
+                                    onclick={() =>
+                                      openContentSidebar({
+                                        id: source.id,
+                                        title:
+                                          source.title ||
+                                          source.integrationDomain,
+                                      })}
+                                    class="text-primary cursor-pointer truncate text-left font-medium hover:underline"
+                                  >
+                                    {source.title || source.integrationDomain}
+                                  </button>
+                                {/if}
                                 <span
                                   class="text-muted-foreground shrink-0 tabular-nums"
                                   title="Support confidence"
