@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Button } from '$lib/components/ui/button';
@@ -109,15 +110,7 @@
   }
 
   function handlePageChange(newPage: number) {
-    const url = new URL(window.location.href);
-
-    if (newPage > 1) {
-      url.searchParams.set('page', newPage.toString());
-    } else {
-      url.searchParams.delete('page');
-    }
-
-    window.history.pushState({}, '', url);
+    updateRouteQuery({ page: newPage > 1 ? newPage : null });
 
     fetchConsents();
 
@@ -192,8 +185,7 @@
   // Lifecycle
 
   onMount(async () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const page = urlParams.get('page');
+    const page = getRouteParam('page');
 
     if (page) {
       const pageNum = parseInt(page, 10);
@@ -207,7 +199,7 @@
 </script>
 
 <div class="bg-background min-h-screen">
-  <div class="text-foreground mx-auto p-6">
+  <div class="text-foreground mx-auto max-w-4xl p-6">
     <!-- Header -->
     <header class="mb-8">
       <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
@@ -322,9 +314,9 @@
     <AlertDialog.Header>
       <AlertDialog.Title>Revoke Access?</AlertDialog.Title>
       <AlertDialog.Description>
-        Are you sure you want to revoke access for this app? This action
-        cannot be undone and will immediately invalidate every token issued
-        under this grant.
+        Are you sure you want to revoke access for this app? This action cannot
+        be undone and will immediately invalidate every token issued under this
+        grant.
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>

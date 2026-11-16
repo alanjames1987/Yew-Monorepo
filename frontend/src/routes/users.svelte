@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
   import { Plus, Pencil } from 'lucide-svelte';
 
@@ -78,6 +79,7 @@
 
   function handlePageChange(newPage: number) {
     currentPage = newPage;
+    updateRouteQuery({ page: newPage > 1 ? newPage : null });
     fetchUsers();
   }
 
@@ -199,6 +201,13 @@
   // lifecycle
 
   onMount(() => {
+    const page = getRouteParam('page');
+    if (page) {
+      const pageNum = parseInt(page, 10);
+      if (!isNaN(pageNum) && pageNum > 0) {
+        currentPage = pageNum;
+      }
+    }
     fetchUsers();
   });
 </script>

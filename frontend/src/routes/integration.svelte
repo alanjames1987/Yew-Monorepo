@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Button } from '$lib/components/ui/button';
@@ -113,15 +114,7 @@
    * handlePageChange - Updates URL and fetches new page
    */
   function handlePageChange(newPage: number) {
-    const url = new URL(window.location.href);
-
-    if (newPage > 1) {
-      url.searchParams.set('page', newPage.toString());
-    } else {
-      url.searchParams.delete('page');
-    }
-
-    window.history.pushState({}, '', url);
+    updateRouteQuery({ page: newPage > 1 ? newPage : null });
     fetchIntegrations();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -178,7 +171,7 @@
     }
 
     // Read page URL query parameter
-    const page = urlParams.get('page');
+    const page = getRouteParam('page');
 
     // Set page from URL if present
     if (page) {
@@ -195,7 +188,7 @@
 <Toaster />
 
 <div class="bg-background min-h-screen">
-  <div class="text-foreground mx-auto p-6">
+  <div class="text-foreground mx-auto max-w-4xl p-6">
     <!-- Header -->
     <header class="mb-8">
       <h1

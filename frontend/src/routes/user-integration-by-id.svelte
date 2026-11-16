@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
   import {
     ArrowLeft,
@@ -465,6 +466,7 @@
 
   function handlePageChange(newPage: number) {
     if (newPage < 1 || newPage > totalPages) return;
+    updateRouteQuery({ page: newPage > 1 ? newPage : null });
     fetchContent(newPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -775,8 +777,12 @@
       window.history.replaceState({}, '', `/#/user-integration/${id}`);
     }
 
+    const pageParam = getRouteParam('page');
+    const initialPage =
+      pageParam && parseInt(pageParam, 10) > 0 ? parseInt(pageParam, 10) : 1;
+
     await fetchUserIntegration(id);
-    await fetchContent(1);
+    await fetchContent(initialPage);
     await fetchAttachedConfig();
   });
 

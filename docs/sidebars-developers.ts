@@ -48,6 +48,7 @@ const sidebars: SidebarsConfig = {
         'frontend/component-library',
         'frontend/page-structure',
         'frontend/event-handling',
+        'frontend/url-state',
         'frontend/api-integration',
       ],
     },

@@ -1,0 +1,49 @@
+import { get } from 'svelte/store';
+import { querystring } from 'svelte-spa-router';
+
+// URL state helpers for this hash-router SPA.
+//
+// Route state (pagination, filters, search terms) always lives in the
+// CURRENT route's hash querystring - AFTER the hash - e.g.
+// #/search-query?page=2, never in the document's pre-hash query string
+// (/?page=2#/search-query). A page reload should always restore the same
+// view, so anything that changes what the user sees should be written here.
+// See docs: developer-docs/frontend/url-state.md.
+
+/**
+ * Read a query parameter from the current route's hash querystring
+ * (e.g. the "2" in #/search-query?page=2). Returns null if absent.
+ */
+export function getRouteParam(name: string): string | null {
+  return new URLSearchParams(get(querystring) ?? '').get(name);
+}
+
+/**
+ * Merge `updates` into the current route's hash querystring and update the
+ * URL in place via history.pushState (no reload). A null/undefined/'' value
+ * removes that param.
+ *
+ * Preserves the hash route path (so it works for parameterised routes like
+ * #/user-integration/:id too) and clears any stray pre-hash query string, so
+ * state always lives after the hash.
+ */
+export function updateRouteQuery(
+  updates: Record<string, string | number | null | undefined>,
+): void {
+  const params = new URLSearchParams(get(querystring) ?? '');
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === null || value === undefined || value === '') {
+      params.delete(key);
+    } else {
+      params.set(key, String(value));
+    }
+  }
+
+  const path = window.location.hash.replace(/^#/, '').split('?')[0] || '/';
+  const qs = params.toString();
+
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = qs ? `${path}?${qs}` : path;
+  window.history.pushState({}, '', url);
+}

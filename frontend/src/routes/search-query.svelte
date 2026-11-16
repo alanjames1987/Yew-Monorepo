@@ -5,6 +5,7 @@
   // paging through it. Backend: GET /v1/search-query. Ticket KSTHxuh5.
 
   import { onMount } from 'svelte';
+  import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -80,6 +81,7 @@
 
   function handlePageChange(newPage: number) {
     currentPage = newPage;
+    updateRouteQuery({ page: newPage > 1 ? newPage : null });
     fetchQueries();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -87,6 +89,13 @@
   // Lifecycle
 
   onMount(() => {
+    const page = getRouteParam('page');
+    if (page) {
+      const pageNum = parseInt(page, 10);
+      if (!isNaN(pageNum) && pageNum > 0) {
+        currentPage = pageNum;
+      }
+    }
     fetchQueries();
   });
 </script>
