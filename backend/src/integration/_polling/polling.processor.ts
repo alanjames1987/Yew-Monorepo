@@ -163,7 +163,7 @@ export class PollingProcessor {
     private readonly userIntegrationService: UserIntegrationService,
   ) {}
 
-  @Process({ name: 'run-integration-task', concurrency: 10 })
+  @Process({ name: 'run-integration-task', concurrency: 50 })
   async handleTask(job: Job) {
     const {
       userIntegrationId,

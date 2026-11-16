@@ -86,8 +86,12 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     BullModule.registerQueue({
       name: 'task-runner',
       limiter: {
-        // Global throttle to keep crawler throughput safe by default
-        max: 10,
+        // Global throttle. Raised 10 -> 50 alongside the processor concurrency
+        // (polling.processor.ts) to let high-volume backfills (e.g. the
+        // Jellyfin subtitles integration) drain faster. This is a blunt global
+        // lever shared by every integration - the real fix is per-user-integration
+        // concurrency (Trello 5oPpAOkv).
+        max: 50,
         duration: 1000,
       },
       defaultJobOptions: {
