@@ -13,7 +13,10 @@
     DialogTitle,
   } from '$lib/components/ui/dialog';
   import * as Pagination from '$lib/components/ui/pagination';
+  import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import * as Tooltip from '$lib/components/ui/tooltip';
   import { Toaster } from '$lib/components/ui/sonner';
+  import Pencil from '@lucide/svelte/icons/pencil';
 
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
 
@@ -44,6 +47,16 @@
   let isConfigModalOpen = $state(false);
   let configIntegration = $state<Integration | null>(null);
   let existingConfigId = $state<string | null>(null);
+
+  // Map of integrationDomain -> existing integration-config (id + configured),
+  // so the list can gate the Add button and swap Configure -> Reconfigure.
+  let configByDomain = $state<
+    Record<string, { id: string; configured: boolean }>
+  >({});
+
+  // Reconfigure confirmation (AlertDialog) state
+  let isReconfirmOpen = $state(false);
+  let reconfigureIntegration = $state<Integration | null>(null);
   let currentPage = $state(1);
   let totalPages = $state(1);
   let totalItems = $state(0);
@@ -78,7 +91,7 @@
 
     try {
       const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/integration-config?integrationDomain=${encodeURIComponent(
+        `${config.BACKEND_URL}/v1/integration-config?inIntegrationDomains[]=${encodeURIComponent(
           integration.domain,
         )}&limit=1`,
         { method: 'GET', headers: { 'Content-Type': 'application/json' } },
@@ -139,12 +152,36 @@
         description: `${configIntegration.name} configuration saved`,
       });
 
+      await fetchIntegrationConfigs();
       handleConfigCancel();
     } catch (error) {
       console.error('Failed to save integration config:', error);
       toast.error('Error', {
         description: 'Failed to save configuration. Please try again.',
       });
+    }
+  }
+
+  /**
+   * handleReconfigureClick - Opens the reconfigure confirmation dialog.
+   */
+  function handleReconfigureClick(integration: Integration) {
+    reconfigureIntegration = integration;
+    isReconfirmOpen = true;
+  }
+
+  /**
+   * handleReconfirm - Confirms reconfiguration: closes the warning and opens
+   * the edit modal.
+   */
+  function handleReconfirm() {
+    const integration = reconfigureIntegration;
+    isReconfirmOpen = false;
+    reconfigureIntegration = null;
+    // Defer opening the edit modal until the alert dialog has closed, so the
+    // two overlays don't fight over focus.
+    if (integration) {
+      setTimeout(() => handleConfigureClick(integration), 0);
     }
   }
 
@@ -244,6 +281,28 @@
     }
   }
 
+  /**
+   * fetchIntegrationConfigs - Loads the user's integration-type configs so the
+   * list can gate the Add button and show Configure vs Reconfigure.
+   */
+  async function fetchIntegrationConfigs() {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/integration-config?limit=100`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      const map: Record<string, { id: string; configured: boolean }> = {};
+      for (const row of data.results ?? []) {
+        map[row.integrationDomain] = { id: row.id, configured: row.configured };
+      }
+      configByDomain = map;
+    } catch (error) {
+      console.error('Failed to load integration configs:', error);
+    }
+  }
+
   // lifecycle
 
   onMount(async () => {
@@ -271,7 +330,7 @@
       }
     }
 
-    await fetchIntegrations();
+    await Promise.all([fetchIntegrations(), fetchIntegrationConfigs()]);
   });
 </script>
 
@@ -322,6 +381,9 @@
     {:else}
       <ul class="space-y-0">
         {#each integrations as integration (integration.domain)}
+          {@const hasConfigFlow =
+            !!integration.configFlow && integration.configFlow.length > 0}
+          {@const isConfigured = !!configByDomain[integration.domain]}
           <!-- Stacked below sm: so the Add button wraps under the
                integration details instead of being squeezed into the
                same row on narrow viewports - same fix as WW8V8lxx. See
@@ -357,18 +419,42 @@
             </div>
 
             <!-- Right: action buttons -->
-            <div class="flex flex-shrink-0 gap-2">
-              {#if integration.configFlow && integration.configFlow.length > 0}
+            <div class="flex flex-shrink-0 items-center gap-2">
+              {#if hasConfigFlow && !isConfigured}
+                <!-- Not configured yet: the integration can't be added until
+                     its credentials are configured, so hide "Add". -->
                 <Button
                   variant="outline"
                   onclick={() => handleConfigureClick(integration)}
                 >
                   Configure Integration
                 </Button>
+              {:else}
+                {#if hasConfigFlow && isConfigured}
+                  <Tooltip.Provider>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger>
+                        {#snippet child({ props })}
+                          <Button
+                            {...props}
+                            variant="outline"
+                            size="icon"
+                            class="h-9 w-9"
+                            aria-label="Reconfigure Integration"
+                            onclick={() => handleReconfigureClick(integration)}
+                          >
+                            <Pencil class="h-4 w-4" />
+                          </Button>
+                        {/snippet}
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>Reconfigure Integration</Tooltip.Content>
+                    </Tooltip.Root>
+                  </Tooltip.Provider>
+                {/if}
+                <Button onclick={() => handleAddClick(integration)}>
+                  Add Integration
+                </Button>
               {/if}
-              <Button onclick={() => handleAddClick(integration)}>
-                Add Integration
-              </Button>
             </div>
           </li>
         {/each}
@@ -461,3 +547,23 @@
     {/if}
   </DialogContent>
 </Dialog>
+
+<!-- Reconfigure confirmation -->
+<AlertDialog.Root bind:open={isReconfirmOpen}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Reconfigure this integration?</AlertDialog.Title>
+      <AlertDialog.Description>
+        Reconfiguring replaces this integration's credentials. Anyone using it
+        will be forced to re-authenticate before it can sync again. Are you sure
+        you want to continue?
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+      <AlertDialog.Action onclick={handleReconfirm}>
+        Yes - Reconfigure
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

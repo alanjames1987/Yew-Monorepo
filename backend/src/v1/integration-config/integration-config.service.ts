@@ -46,7 +46,8 @@ export interface IntegrationConfigUpdateOneInput {
 
 export interface IntegrationConfigReadManyInput extends BaseReadManyInput {
   userId: string;
-  integrationDomain?: string;
+  inIntegrationDomains?: string[];
+  ninIntegrationDomains?: string[];
 }
 
 // Service
@@ -166,10 +167,16 @@ export class IntegrationConfigService {
     const qb =
       this.integrationConfigRepository.createQueryBuilder('integration_config');
     qb.where('integration_config.user_id = :userId', { userId: values.userId });
-    if (values.integrationDomain) {
+    if (values.inIntegrationDomains?.length) {
       qb.andWhere(
-        'integration_config.integration_domain = :integrationDomain',
-        { integrationDomain: values.integrationDomain },
+        'integration_config.integration_domain IN (:...inIntegrationDomains)',
+        { inIntegrationDomains: values.inIntegrationDomains },
+      );
+    }
+    if (values.ninIntegrationDomains?.length) {
+      qb.andWhere(
+        'integration_config.integration_domain NOT IN (:...ninIntegrationDomains)',
+        { ninIntegrationDomains: values.ninIntegrationDomains },
       );
     }
     applyBaseReadManyFilters(qb, values);

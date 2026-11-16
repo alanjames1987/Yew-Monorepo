@@ -1,5 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsArray,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
@@ -51,14 +57,23 @@ export class IntegrationConfigReadManyQueryDTO extends BaseReadManyQueryDTO {
     Object.assign(this, value);
   }
 
-  @ApiProperty({
-    type: String,
-    required: false,
-    description: 'Filter to a single integration type (e.g. "gmail").',
-    example: 'gmail',
+  @ApiPropertyOptional({
+    description: 'Integration domains to include in the filtered results',
+    type: [String],
+    example: ['gmail'],
   })
   @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  public integrationDomain?: string;
+  @IsArray()
+  @IsString({ each: true })
+  public inIntegrationDomains?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Integration domains to exclude from the filtered results',
+    type: [String],
+    example: ['ftp'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  public ninIntegrationDomains?: string[];
 }
