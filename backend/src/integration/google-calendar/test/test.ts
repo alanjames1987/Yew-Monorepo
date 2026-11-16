@@ -163,6 +163,7 @@ describe('Google Calendar Integration', () => {
       const url = GoogleCalendarIntegration.generateAuthorizationUrl(
         'http://localhost:3000/v1/user-integration/oauth/google-calendar/callback',
         'state-123',
+        { clientId: 'test-client-id', clientSecret: 'test-client-secret' },
       );
 
       expect(url).toBe('https://accounts.google.com/auth');
@@ -174,6 +175,16 @@ describe('Google Calendar Integration', () => {
       });
     });
 
+    it('throws when the integration is not configured', () => {
+      expect(() =>
+        GoogleCalendarIntegration.generateAuthorizationUrl(
+          'http://localhost/callback',
+          'state-123',
+          {},
+        ),
+      ).toThrow('not configured');
+    });
+
     it('exchanges a code for tokens', async () => {
       mockGetToken.mockResolvedValue({
         tokens: { access_token: 'a', refresh_token: 'r' },
@@ -182,21 +193,20 @@ describe('Google Calendar Integration', () => {
       const tokens = await GoogleCalendarIntegration.exchangeCodeForTokens(
         'code-1',
         'http://localhost/callback',
+        { clientId: 'test-client-id', clientSecret: 'test-client-secret' },
       );
 
       expect(mockGetToken).toHaveBeenCalledWith('code-1');
       expect(tokens).toEqual({ access_token: 'a', refresh_token: 'r' });
     });
 
-    it('validates tokens into credentials', () => {
+    it('validates tokens into credentials (tokens only, no client creds)', () => {
       const validated = GoogleCalendarIntegration.validateTokens({
         access_token: 'a',
         refresh_token: 'r',
       });
 
       expect(validated).toEqual({
-        clientId: 'test-client-id',
-        clientSecret: 'test-client-secret',
         accessToken: 'a',
         refreshToken: 'r',
       });

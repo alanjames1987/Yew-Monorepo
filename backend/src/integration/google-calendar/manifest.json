@@ -18,6 +18,23 @@
       "openInNewTab": true
     }
   ],
+  "configFlow": [
+    {
+      "type": "text",
+      "name": "clientId",
+      "label": "Google OAuth Client ID",
+      "required": true,
+      "placeholder": "xxxxxxxx.apps.googleusercontent.com",
+      "helpText": "The Client ID from your own Google Cloud OAuth 2.0 credentials. You must configure this before connecting Google Calendar."
+    },
+    {
+      "type": "password",
+      "name": "clientSecret",
+      "label": "Google OAuth Client Secret",
+      "required": true,
+      "helpText": "The Client Secret from your own Google Cloud OAuth 2.0 credentials. Stored securely and never shown again after saving."
+    }
+  ],
   "credentials": {
     "clientId": {
       "type": "string",
