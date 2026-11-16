@@ -7,7 +7,7 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 describe('UserIntegrationController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie;
   let user;
@@ -38,7 +38,7 @@ describe('UserIntegrationController (e2e)', () => {
       await App.clearDatabase();
     });
 
-    it('(success) should return a single user integration', async () => {
+    it('(success) returns a single user integration', async () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
@@ -95,7 +95,7 @@ describe('UserIntegrationController (e2e)', () => {
         .expect(404);
     });
 
-    it('(error) should return 404 for a non-existent user integration', async () => {
+    it('(error) returns 404 for a non-existent user integration', async () => {
       await request(app.getHttpServer())
         .get(`/v1/user-integration/00000000-0000-0000-0000-000000000000`)
         .set('Cookie', cookie)

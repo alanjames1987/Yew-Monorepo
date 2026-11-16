@@ -20,7 +20,7 @@ import { MCP_CANONICAL_RESOURCE_URI } from '../src/v1/oauth-flow/oauth-flow.cons
 // against the MCP endpoint, refresh rotation + replay rejection, and
 // consent-revocation cascading to kill live tokens.
 describe('MCP OAuth flow (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let baseUrl: string;
 

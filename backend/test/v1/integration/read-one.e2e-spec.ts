@@ -7,7 +7,7 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 describe('IntegrationController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie;
 
@@ -36,7 +36,7 @@ describe('IntegrationController (e2e)', () => {
       await App.clearDatabase();
     });
 
-    it('(success) should return details for a specific integration', async () => {
+    it('(success) returns details for a specific integration', async () => {
       const response = await request(app.getHttpServer())
         .get('/v1/integration/hello-world')
         .set('Cookie', cookie)

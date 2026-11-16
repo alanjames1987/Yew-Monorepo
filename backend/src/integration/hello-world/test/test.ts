@@ -9,7 +9,7 @@ dotenv.config({
 });
 
 describe('Hello World Integration', () => {
-  it('should pass', async () => {
+  it('passes', async () => {
     expect(true).toBe(true);
   });
 });

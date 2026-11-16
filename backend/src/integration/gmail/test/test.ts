@@ -77,7 +77,7 @@ describe('Gmail Integration', () => {
     // }
   });
 
-  it('should download an email from Gmail', async () => {
+  it('downloads an email from Gmail', async () => {
     const payload = new GmailTaskPayload({
       // TODO: replace with another email ID at some point
       emailId: '1992adc00efd018a',

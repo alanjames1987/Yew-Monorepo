@@ -11,7 +11,7 @@ import {
 } from '../../util/user.mock';
 
 describe('UserSessionController (POST)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   const REPOSITORIES: any = {};
 

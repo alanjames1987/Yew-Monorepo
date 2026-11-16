@@ -15,7 +15,7 @@ import { CustomLoggerService } from '../../src/common/logger/logger.service';
 import { mcpLogs } from '../../src/mcp/mcp.log';
 
 describe('MCP usage audit logging (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let baseUrl: string;
   let logger: CustomLoggerService;

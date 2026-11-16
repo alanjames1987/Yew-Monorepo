@@ -7,7 +7,7 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 describe('UserIntegrationController updateOne (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let user: any;
@@ -57,7 +57,7 @@ describe('UserIntegrationController updateOne (e2e)', () => {
       await App.clearDatabase();
     });
 
-    it('(success) should update pollIntervalMinutes', async () => {
+    it('(success) updates pollIntervalMinutes', async () => {
       const response = await request(app.getHttpServer())
         .patch(`/v1/user-integration/${userIntegrationId}`)
         .set('Cookie', cookie)
@@ -72,7 +72,7 @@ describe('UserIntegrationController updateOne (e2e)', () => {
       expect(response.body.result.credentials).toBeUndefined();
     });
 
-    it('(success) should update config', async () => {
+    it('(success) updates config', async () => {
       const response = await request(app.getHttpServer())
         .patch(`/v1/user-integration/${userIntegrationId}`)
         .set('Cookie', cookie)
@@ -86,7 +86,7 @@ describe('UserIntegrationController updateOne (e2e)', () => {
       });
     });
 
-    it('(error) should return 404 for a non-existent user integration', async () => {
+    it('(error) returns 404 for a non-existent user integration', async () => {
       await request(app.getHttpServer())
         .patch('/v1/user-integration/00000000-0000-0000-0000-000000000000')
         .set('Cookie', cookie)
@@ -94,7 +94,7 @@ describe('UserIntegrationController updateOne (e2e)', () => {
         .expect(404);
     });
 
-    it('(error) should return 403 if not authenticated', async () => {
+    it('(error) returns 403 if not authenticated', async () => {
       await request(app.getHttpServer())
         .patch(`/v1/user-integration/${userIntegrationId}`)
         .send({ pollIntervalMinutes: 30 })

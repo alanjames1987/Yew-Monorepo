@@ -21,7 +21,7 @@ import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/emb
 // (.env.test doesn't set OPENSEARCH_HOST), so the two index calls are
 // stubbed and asserted on instead.
 describe('EmbeddingConfigController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let llm: FakeLlmServer;

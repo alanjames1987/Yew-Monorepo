@@ -63,7 +63,7 @@ describe('Crawler Integration', () => {
     jest.restoreAllMocks();
   });
 
-  it('should enqueue initial crawlPage task for start', async () => {
+  it('enqueues initial crawlPage task for start', async () => {
     const integration = makeIntegration(async () => new Set());
 
     const result = await integration.runTask(
@@ -76,7 +76,7 @@ describe('Crawler Integration', () => {
     expect(result.tasks?.[0].payload.url).toBe('https://yewsearch.com');
   });
 
-  it('should use canonical URL as output id with sorted query params', async () => {
+  it('uses canonical URL as output id with sorted query params', async () => {
     mockFetch({
       status: 200,
       contentType: 'text/html',
@@ -97,7 +97,7 @@ describe('Crawler Integration', () => {
     expect(result.output[0].id).toBe('https://yewsearch.com/page?a=1&b=2&z=9');
   });
 
-  it('should decode HTML entities in the extracted title', async () => {
+  it('decodes HTML entities in the extracted title', async () => {
     mockFetch({
       status: 200,
       contentType: 'text/html',
@@ -117,7 +117,7 @@ describe('Crawler Integration', () => {
     expect(result.output[0].content.title).toBe("Bob's Burgers & Fries");
   });
 
-  it('should not enqueue subdomain links', async () => {
+  it('does not enqueue subdomain links', async () => {
     mockFetch({
       status: 200,
       contentType: 'text/html',
@@ -148,7 +148,7 @@ describe('Crawler Integration', () => {
     expect(queued).toEqual(['https://yewsearch.com/c']);
   });
 
-  it('should skip fetch when URL was already crawled', async () => {
+  it('skips fetch when URL was already crawled', async () => {
     (global as any).fetch = jest.fn();
     const integration = makeIntegration(async () => {
       return new Set(['https://yewsearch.com/a']);
@@ -166,7 +166,7 @@ describe('Crawler Integration', () => {
     expect(result.tasks).toHaveLength(0);
   });
 
-  it('should return no work for direct cross-host task input', async () => {
+  it('returns no work for direct cross-host task input', async () => {
     (global as any).fetch = jest.fn();
     const integration = makeIntegration(async () => new Set());
 

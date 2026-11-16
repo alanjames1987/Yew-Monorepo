@@ -61,7 +61,7 @@ import {
 describe('Crawler update/delete reconciliation (e2e)', () => {
   const SEED_URL = 'https://crawler-test.example/page';
 
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let llm: FakeLlmServer;

@@ -41,7 +41,7 @@ describe('UserEntity (Postgres Integration)', () => {
     }
   });
 
-  it('should create, save, and retrieve a user correctly', async () => {
+  it('creates, saves, and retrieves a user correctly', async () => {
     const repo = dataSource.getRepository(UserEntity);
 
     const passwordRaw = 'mySuperSecretPassword123';
@@ -79,7 +79,7 @@ describe('UserEntity (Postgres Integration)', () => {
     expect(isValidPassword).toBe(true);
   });
 
-  it('should exclude password in toJSON()', async () => {
+  it('excludes password in toJSON()', async () => {
     const repo = dataSource.getRepository(UserEntity);
 
     const user = new UserEntity();

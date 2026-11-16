@@ -62,7 +62,7 @@ import {
  * other two e2e tests, without Bull in between.
  */
 describe('Gmail update/delete reconciliation (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let userId: string;

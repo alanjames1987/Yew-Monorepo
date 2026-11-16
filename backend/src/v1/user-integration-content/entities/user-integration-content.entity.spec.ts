@@ -73,7 +73,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     }
   });
 
-  it('should create, save, and retrieve a Gmail email content correctly', async () => {
+  it('creates, saves, and retrieves a Gmail email content correctly', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
     const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);
@@ -145,7 +145,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     expect(savedContent.deletedAt).toBeNull();
   });
 
-  it('should create, save, and retrieve a Slack message content correctly', async () => {
+  it('creates, saves, and retrieves a Slack message content correctly', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
     const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);
@@ -203,7 +203,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     expect(savedContent.contentSize).toBe(487);
   });
 
-  it('should create, save, and retrieve FTP file content correctly', async () => {
+  it('creates, saves, and retrieves FTP file content correctly', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
     const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);
@@ -259,7 +259,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     expect(savedContent.contentSize).toBe(45632);
   });
 
-  it('should reject content when userId does not match userIntegration owner', async () => {
+  it('rejects content when userId does not match userIntegration owner', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
     const contentRepo = dataSource.getRepository(UserIntegrationContentEntity);

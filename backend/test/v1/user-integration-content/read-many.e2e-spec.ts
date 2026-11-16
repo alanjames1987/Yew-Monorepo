@@ -7,7 +7,7 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 describe('UserIntegrationContentController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie;
   let user;
@@ -38,7 +38,7 @@ describe('UserIntegrationContentController (e2e)', () => {
       await App.clearDatabase();
     });
 
-    it('(success) should return a list of integration content for the user', async () => {
+    it('(success) returns a list of integration content for the user', async () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
@@ -117,7 +117,7 @@ describe('UserIntegrationContentController (e2e)', () => {
       expect(response.body.results).toEqual([]);
     });
 
-    it('(error) should return 403 if not authenticated', async () => {
+    it('(error) returns 403 if not authenticated', async () => {
       await request(app.getHttpServer())
         .get('/v1/user-integration-content')
         .expect(403);

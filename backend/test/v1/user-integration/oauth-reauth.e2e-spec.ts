@@ -7,7 +7,7 @@ import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 import { UserIntegrationSyncStatus } from '../../../src/v1/user-integration/entities/user-integration.entity';
 
 describe('UserIntegration OAuth Reauth (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let user;
   let cookie;
@@ -79,7 +79,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
     // needs GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET to build a URL string
     // locally via google.auth.OAuth2 - it never calls out to Google, so
     // the CI workflow's placeholder values are enough to satisfy it.
-    it('should successfully get reauth URL for REAUTH_REQUIRED integration', async () => {
+    it('successfully gets reauth URL for REAUTH_REQUIRED integration', async () => {
       // Mark integration as requiring reauth
       await options.REPOSITORIES.userIntegration.update(
         { id: userIntegrationId },
@@ -99,7 +99,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
 
     // Same as above - generateAuthorizationUrl() only needs
     // GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET set to any non-empty value.
-    it('should allow reauth URL even if not in REAUTH_REQUIRED status', async () => {
+    it('allows reauth URL even if not in REAUTH_REQUIRED status', async () => {
       // Integration is still ACTIVE (user might want to manually reauth)
       const response = await request(app.getHttpServer())
         .get(`/v1/user-integration/${userIntegrationId}/reauth-url`)
@@ -110,7 +110,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       expect(response.body.url).toContain('https://');
     });
 
-    it('should reject reauth URL for integration user does not own', async () => {
+    it('rejects reauth URL for integration user does not own', async () => {
       // Create another user
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create({
@@ -140,7 +140,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
         .expect(404); // Should not find it due to ownership filter
     });
 
-    it('should reject reauth URL for non-existent integration', async () => {
+    it('rejects reauth URL for non-existent integration', async () => {
       const fakeId = '00000000-0000-0000-0000-000000000000';
 
       await request(app.getHttpServer())
@@ -149,13 +149,13 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
         .expect(404);
     });
 
-    it('should reject reauth URL when not authenticated', async () => {
+    it('rejects reauth URL when not authenticated', async () => {
       await request(app.getHttpServer())
         .get(`/v1/user-integration/${userIntegrationId}/reauth-url`)
         .expect(403);
     });
 
-    it('should verify content relationships preserved after reauth status change', async () => {
+    it('verifies content relationships preserved after reauth status change', async () => {
       // Mark integration as requiring reauth
       await options.REPOSITORIES.userIntegration.update(
         { id: userIntegrationId },
@@ -185,7 +185,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       expect(contents[0].id).toBe(contentId);
     });
 
-    it('should update syncStatus back to ACTIVE when credentials updated', async () => {
+    it('updates syncStatus back to ACTIVE when credentials updated', async () => {
       // Mark integration as requiring reauth
       await options.REPOSITORIES.userIntegration.update(
         { id: userIntegrationId },
@@ -230,7 +230,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       expect(content.userIntegrationId).toBe(userIntegrationId);
     });
 
-    it('should list integration with REAUTH_REQUIRED status in readMany', async () => {
+    it('lists integration with REAUTH_REQUIRED status in readMany', async () => {
       // Mark integration as requiring reauth
       await options.REPOSITORIES.userIntegration.update(
         { id: userIntegrationId },
@@ -254,7 +254,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
     // silently stripped ?syncStatus=... before it reached the service,
     // even though UserIntegrationService.readMany's own filter logic for
     // it was already correct. Fixed by adding the field to the DTO.
-    it('should filter integrations by REAUTH_REQUIRED syncStatus', async () => {
+    it('filters integrations by REAUTH_REQUIRED syncStatus', async () => {
       // Create additional integrations with different statuses
       await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({

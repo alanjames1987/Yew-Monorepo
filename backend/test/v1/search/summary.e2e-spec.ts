@@ -23,7 +23,7 @@ import {
 // with a rag_config pointed at a local fake Anthropic API (see
 // test/util/fake-llm-server.ts), which always answers "OK".
 describe('SearchController summary (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let user: any;

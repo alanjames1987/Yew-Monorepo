@@ -68,7 +68,7 @@ import {
  * integrations in e2e tests.
  */
 describe('Google Calendar update/delete reconciliation (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let userId: string;

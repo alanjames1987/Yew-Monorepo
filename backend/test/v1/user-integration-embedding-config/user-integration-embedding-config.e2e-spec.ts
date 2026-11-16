@@ -47,7 +47,7 @@ async function waitFor(
 }
 
 describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let llm: FakeLlmServer;

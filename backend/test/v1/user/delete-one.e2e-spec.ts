@@ -10,7 +10,7 @@ import { OpenSearchContentService } from '../../../src/v1/user-integration-conte
 import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
 
 describe('UserController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let user;
   let cookie;

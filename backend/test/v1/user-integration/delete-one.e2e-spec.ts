@@ -10,7 +10,7 @@ import { OpenSearchContentService } from '../../../src/v1/user-integration-conte
 import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
 
 describe('UserIntegrationController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie;
   let user;
@@ -63,7 +63,7 @@ describe('UserIntegrationController (e2e)', () => {
       expect(true).toBe(true);
     });
 
-    it('(success) should soft-delete a user integration', async () => {
+    it('(success) soft-deletes a user integration', async () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
@@ -160,7 +160,7 @@ describe('UserIntegrationController (e2e)', () => {
       );
     });
 
-    it('(error) should return 404 for a non-existent user integration', async () => {
+    it('(error) returns 404 for a non-existent user integration', async () => {
       await request(app.getHttpServer())
         .delete(`/v1/user-integration/00000000-0000-0000-0000-000000000000`)
         .set('Cookie', cookie)

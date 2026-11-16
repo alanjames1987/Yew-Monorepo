@@ -42,7 +42,7 @@ describe('UserSessionEntity (Postgres Integration)', () => {
     }
   });
 
-  it('should create, save, and retrieve a user session correctly', async () => {
+  it('creates, saves, and retrieves a user session correctly', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const sessionRepo = dataSource.getRepository(UserSessionEntity);
 
@@ -79,7 +79,7 @@ describe('UserSessionEntity (Postgres Integration)', () => {
     expect(savedSession.updatedAt).toBeInstanceOf(Date);
   });
 
-  it('should enforce unique constraint on sessionId', async () => {
+  it('enforces unique constraint on sessionId', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const sessionRepo = dataSource.getRepository(UserSessionEntity);
 
@@ -108,7 +108,7 @@ describe('UserSessionEntity (Postgres Integration)', () => {
     await expect(sessionRepo.save(session2)).rejects.toThrow();
   });
 
-  it('should allow nullable ipAddress and userAgent', async () => {
+  it('allows nullable ipAddress and userAgent', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const sessionRepo = dataSource.getRepository(UserSessionEntity);
 
@@ -138,7 +138,7 @@ describe('UserSessionEntity (Postgres Integration)', () => {
     expect(savedSession.userAgent).toBeNull();
   });
 
-  it('should create multiple sessions for the same user', async () => {
+  it('creates multiple sessions for the same user', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const sessionRepo = dataSource.getRepository(UserSessionEntity);
 

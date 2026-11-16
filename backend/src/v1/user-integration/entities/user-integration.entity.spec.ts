@@ -42,7 +42,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     }
   });
 
-  it('should create, save, and retrieve a user integration correctly', async () => {
+  it('creates, saves, and retrieves a user integration correctly', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
 
@@ -89,7 +89,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     expect(savedUserIntegration.deletedAt).toBeNull();
   });
 
-  it('should exclude credentials in toJSON()', async () => {
+  it('excludes credentials in toJSON()', async () => {
     const userRepo = dataSource.getRepository(UserEntity);
     const userIntegrationRepo = dataSource.getRepository(UserIntegrationEntity);
 
@@ -125,7 +125,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     expect(plain.credentials).toBe('***REDACTED***');
   });
 
-  it('should allow multiple integrations of the same domain for one user', async () => {
+  it('allows multiple integrations of the same domain for one user', async () => {
     // Deliberately no uniqueness constraint on (userId, integrationDomain) - a
     // user can have several integrations of the same domain (e.g. multiple
     // crawlers pointed at different sites). See the comment on this

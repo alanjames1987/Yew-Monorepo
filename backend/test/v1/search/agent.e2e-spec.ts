@@ -24,7 +24,7 @@ import {
 // query, requestId), and whatever it streams back reaches the caller
 // byte-for-byte.
 describe('SearchController agent (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let user: any;

@@ -7,7 +7,7 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 describe('UserController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let user;
   let cookie;
@@ -75,7 +75,7 @@ describe('UserController (e2e)', () => {
       expect(response.body.result.email).toBe(userMock.user2.email);
     });
 
-    it('(error) should return 404 for a non-existent user', async () => {
+    it('(error) returns 404 for a non-existent user', async () => {
       await request(app.getHttpServer())
         .get(`/v1/user/00000000-0000-0000-0000-000000000000`)
         .set('Cookie', cookie)

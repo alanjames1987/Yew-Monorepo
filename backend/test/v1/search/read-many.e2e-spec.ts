@@ -11,7 +11,7 @@ import {
 } from '../../util/index-content-for-search';
 
 describe('SearchController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie;
   let user;

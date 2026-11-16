@@ -18,7 +18,7 @@ import {
 // config here points its baseUrl at a local fake provider, so the real
 // LangChain adapters run without calling a real API.
 describe('RagConfigController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let llm: FakeLlmServer;

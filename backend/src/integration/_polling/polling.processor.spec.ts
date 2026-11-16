@@ -41,7 +41,7 @@
  *    timeout, 404, 500).
  *
  * 4. describe('handleTask - reauth error handling')
- *    - 'should update syncStatus to REAUTH_REQUIRED on auth error': mocks
+ *    - 'updates syncStatus to REAUTH_REQUIRED on auth error': mocks
  *      getInstance() to return a fake integration whose runTask() rejects
  *      with an invalid_grant Error. Asserts handleTask(...) rejects (the
  *      TaskExecutionFailedError rethrow), AND that
@@ -179,19 +179,19 @@ describe('PollingProcessor', () => {
   });
 
   describe('isReauthRequiredError', () => {
-    it('should detect invalid_grant error in message', () => {
+    it('detects invalid_grant error in message', () => {
       const error = new Error('invalid_grant: token expired');
       const result = processor['isReauthRequiredError'](error);
       expect(result).toBe(true);
     });
 
-    it('should detect Token has been expired or revoked in message', () => {
+    it('detects Token has been expired or revoked in message', () => {
       const error = new Error('Token has been expired or revoked');
       const result = processor['isReauthRequiredError'](error);
       expect(result).toBe(true);
     });
 
-    it('should detect 401 error code', () => {
+    it('detects 401 error code', () => {
       const error: any = {
         code: 401,
         message: 'Unauthorized',
@@ -200,7 +200,7 @@ describe('PollingProcessor', () => {
       expect(result).toBe(true);
     });
 
-    it('should detect 401 status in response', () => {
+    it('detects 401 status in response', () => {
       const error: any = {
         message: 'Request failed',
         response: {
@@ -211,7 +211,7 @@ describe('PollingProcessor', () => {
       expect(result).toBe(true);
     });
 
-    it('should detect invalid_grant in response data', () => {
+    it('detects invalid_grant in response data', () => {
       const error: any = {
         message: 'OAuth error',
         response: {
@@ -224,13 +224,13 @@ describe('PollingProcessor', () => {
       expect(result).toBe(true);
     });
 
-    it('should return false for retryable non-auth errors', () => {
+    it('returns false for retryable non-auth errors', () => {
       const error = new Error('Network timeout');
       const result = processor['isReauthRequiredError'](error);
       expect(result).toBe(false);
     });
 
-    it('should return false for 404 errors', () => {
+    it('returns false for 404 errors', () => {
       const error: any = {
         code: 404,
         message: 'Not found',
@@ -239,7 +239,7 @@ describe('PollingProcessor', () => {
       expect(result).toBe(false);
     });
 
-    it('should return false for 500 errors', () => {
+    it('returns false for 500 errors', () => {
       const error: any = {
         response: {
           status: 500,
@@ -252,7 +252,7 @@ describe('PollingProcessor', () => {
   });
 
   describe('handleTask - reauth error handling', () => {
-    it('should update syncStatus to REAUTH_REQUIRED on auth error', async () => {
+    it('updates syncStatus to REAUTH_REQUIRED on auth error', async () => {
       const mockJob: Partial<Job> = {
         id: 'test-job-id',
         data: {
@@ -303,7 +303,7 @@ describe('PollingProcessor', () => {
       );
     });
 
-    it('should schedule retry for retryable non-auth errors and not update syncStatus', async () => {
+    it('schedules retry for retryable non-auth errors and does not update syncStatus', async () => {
       const mockJob: Partial<Job> = {
         id: 'test-job-id',
         data: {

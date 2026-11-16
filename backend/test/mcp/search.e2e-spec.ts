@@ -11,7 +11,7 @@ import { userMock, createUserAndSessionCookie } from '../util/user.mock';
 import { indexContentForSearch } from '../util/index-content-for-search';
 
 describe('MCP search tool (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let baseUrl: string;
 

@@ -10,7 +10,7 @@ import { App } from '../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../util/user.mock';
 
 describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let baseUrl: string;
 

@@ -7,7 +7,7 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 describe('UserIntegrationController (e2e)', () => {
-  let options: any;
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
   let user: any;
@@ -45,7 +45,7 @@ describe('UserIntegrationController (e2e)', () => {
       await App.clearDatabase();
     });
 
-    it('(success) should create a new user integration', async () => {
+    it('(success) creates a new user integration', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user-integration')
         .set('Cookie', cookie)
@@ -72,7 +72,7 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.result.credentials).toBeUndefined();
     });
 
-    it('(success) should allow multiple integrations of the same domain for one user', async () => {
+    it('(success) allows multiple integrations of the same domain for one user', async () => {
       // No uniqueness constraint on (userId, integrationDomain) - a user can
       // have several integrations of the same domain (e.g. multiple
       // crawlers pointed at different sites). See the comment on
@@ -103,7 +103,7 @@ describe('UserIntegrationController (e2e)', () => {
       );
     });
 
-    it('(error) should return 403 if not authenticated', async () => {
+    it('(error) returns 403 if not authenticated', async () => {
       await request(app.getHttpServer())
         .post('/v1/user-integration')
         .send({
