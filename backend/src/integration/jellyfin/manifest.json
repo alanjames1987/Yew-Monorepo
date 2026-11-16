@@ -1,0 +1,80 @@
+{
+  "manifest": "1.0.0",
+  "domain": "jellyfin",
+  "name": "Jellyfin Subtitles",
+  "version": "1.0.0",
+  "description": "Index the text subtitles from a Jellyfin media server so you can search your library by spoken dialogue.",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "Jellyfin Server URL",
+      "type": "url",
+      "required": true,
+      "placeholder": "https://jellyfin.example.com",
+      "helpText": "The base URL of your Jellyfin server, with no trailing path."
+    },
+    {
+      "name": "apiKey",
+      "label": "API Key",
+      "type": "password",
+      "required": true,
+      "helpText": "A Jellyfin API key (Dashboard > API Keys). A dashboard key sees the whole library, which is what indexing needs."
+    },
+    {
+      "name": "userId",
+      "label": "User ID",
+      "type": "text",
+      "required": false,
+      "helpText": "Optional. Only needed if you authenticate with a per-user access token instead of a dashboard API key; leave empty when using an API key."
+    },
+    {
+      "name": "itemTypes",
+      "label": "Item Types",
+      "type": "text",
+      "required": false,
+      "placeholder": "Movie,Episode",
+      "helpText": "Comma-separated Jellyfin item types to scan for subtitles. Defaults to Movie,Episode."
+    },
+    {
+      "name": "pageSize",
+      "label": "Page Size",
+      "type": "text",
+      "required": false,
+      "placeholder": "200",
+      "helpText": "How many library items to request per page. Defaults to 200."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Base URL of the Jellyfin server (no trailing path)"
+    },
+    "apiKey": {
+      "type": "string",
+      "required": true,
+      "description": "Jellyfin API key or user access token, sent via the Authorization: MediaBrowser header"
+    },
+    "userId": {
+      "type": "string",
+      "required": false,
+      "default": "",
+      "description": "Optional user id, only used to scope a per-user access token"
+    },
+    "itemTypes": {
+      "type": "string",
+      "required": false,
+      "default": "Movie,Episode",
+      "description": "Comma-separated Jellyfin item types to scan"
+    },
+    "pageSize": {
+      "type": "number",
+      "required": false,
+      "default": 200,
+      "description": "Library items requested per /Items page"
+    }
+  }
+}
