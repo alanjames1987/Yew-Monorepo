@@ -21,6 +21,11 @@ export interface Integration {
   author: string;
   manifest: string;
   controlFlow: any;
+  // Field schema driving the per-user integration-type config modal (Trello
+  // X3rgINAD), e.g. Gmail's Google OAuth clientId/clientSecret. Separate from
+  // controlFlow (the per-user-integration setup). Undefined for integrations
+  // that have no type-level config.
+  configFlow?: any;
   display: 'external' | 'internal';
 }
 
@@ -108,6 +113,7 @@ export class IntegrationService {
           author: integration.manifest.author,
           manifest: integration.manifest.manifest,
           controlFlow: integration.manifest.controlFlow,
+          configFlow: integration.manifest.configFlow,
           display: integration.manifest.display ?? 'external',
         }),
       );
@@ -229,6 +235,7 @@ export class IntegrationService {
         author: loadedIntegration.manifest.author,
         manifest: loadedIntegration.manifest.manifest,
         controlFlow: loadedIntegration.manifest.controlFlow,
+        configFlow: loadedIntegration.manifest.configFlow,
         display: loadedIntegration.manifest.display ?? 'external',
       };
 

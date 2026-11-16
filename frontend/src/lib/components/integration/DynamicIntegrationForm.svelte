@@ -11,9 +11,17 @@
     controlFlow: any[];
     onSubmit: (formData: Record<string, any>) => void;
     onCancel: () => void;
+    submitLabel?: string;
+    submittingLabel?: string;
   }
 
-  let { controlFlow, onSubmit, onCancel }: Props = $props();
+  let {
+    controlFlow,
+    onSubmit,
+    onCancel,
+    submitLabel = 'Add Integration',
+    submittingLabel = 'Adding...',
+  }: Props = $props();
 
   // Initialize formData with default values for all fields
   function initializeFormData(): Record<string, any> {
@@ -150,7 +158,7 @@
   <div class="mt-6 flex justify-end gap-2">
     <Button variant="outline" type="button" onclick={onCancel}>Cancel</Button>
     <Button type="submit" disabled={isSubmitting}>
-      {isSubmitting ? 'Adding...' : 'Add Integration'}
+      {isSubmitting ? submittingLabel : submitLabel}
     </Button>
   </div>
 </form>

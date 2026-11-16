@@ -14,11 +14,6 @@ import {
 } from '../../_base/main';
 import { gmailLogs } from './gmail.log';
 
-import {
-  GOOGLE_CLIENT_ID,
-  GOOGLE_CLIENT_SECRET,
-} from '../../../common/config/secrets';
-
 export type GmailTaskType =
   | 'start'
   | 'getEmailList'
@@ -121,18 +116,23 @@ export class GmailTaskResult extends BaseTaskResult {
 }
 
 export class GmailAuthCredentials extends BaseAuthCredentials {
-  clientId: string;
-  clientSecret: string;
+  // clientId/clientSecret are the app-level Google OAuth credentials. They now
+  // live in integration_config (per user, per domain - Trello X3rgINAD) and are
+  // injected at runtime as `__integrationConfig`, NOT stored here. Kept optional
+  // only for backward compatibility with pre-existing rows that still embed
+  // them; new connections store tokens only.
+  clientId?: string;
+  clientSecret?: string;
   accessToken: string;
   refreshToken: string;
 
-  constructor(credentials: GmailAuthCredentials) {
+  constructor(credentials: Partial<GmailAuthCredentials>) {
     super();
     const { clientId, clientSecret, accessToken, refreshToken } = credentials;
     this.clientId = clientId;
     this.clientSecret = clientSecret;
-    this.accessToken = accessToken;
-    this.refreshToken = refreshToken;
+    this.accessToken = accessToken as string;
+    this.refreshToken = refreshToken as string;
   }
 }
 
@@ -142,6 +142,10 @@ export class GmailIntegration extends BaseIntegration {
   // Read once at construction - refreshCredentials() replaces
   // this.credentials, which would drop __syncState
   private syncState: GmailSyncState;
+  // Read once at construction (same reason as syncState) - the per-user,
+  // per-domain integration config injected as __integrationConfig (Trello
+  // X3rgINAD), holding the Google OAuth clientId/clientSecret.
+  private integrationConfig: Record<string, any>;
 
   // ==========================================================================
   // OAuth Static Methods (for unified OAuth flow)
@@ -150,13 +154,20 @@ export class GmailIntegration extends BaseIntegration {
   /**
    * Generate OAuth authorization URL for Gmail
    */
-  static generateAuthorizationUrl(redirectUri: string, state: string): string {
-    const clientId = GOOGLE_CLIENT_ID;
-    const clientSecret = GOOGLE_CLIENT_SECRET;
+  static generateAuthorizationUrl(
+    redirectUri: string,
+    state: string,
+    integrationConfig?: Record<string, any>,
+  ): string {
+    // App-level Google OAuth credentials come from the user's integration_config
+    // (Trello X3rgINAD) - no environment fallback by design, so the user/company
+    // owns their own Google OAuth app and its TOS.
+    const clientId = integrationConfig?.clientId;
+    const clientSecret = integrationConfig?.clientSecret;
 
     if (!clientId || !clientSecret) {
       throw new Error(
-        'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables',
+        'Gmail is not configured: set your Google OAuth clientId and clientSecret in the integration configuration before connecting.',
       );
     }
 
@@ -186,13 +197,14 @@ export class GmailIntegration extends BaseIntegration {
   static async exchangeCodeForTokens(
     code: string,
     redirectUri: string,
+    integrationConfig?: Record<string, any>,
   ): Promise<Record<string, any>> {
-    const clientId = GOOGLE_CLIENT_ID;
-    const clientSecret = GOOGLE_CLIENT_SECRET;
+    const clientId = integrationConfig?.clientId;
+    const clientSecret = integrationConfig?.clientSecret;
 
     if (!clientId || !clientSecret) {
       throw new Error(
-        'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables',
+        'Gmail is not configured: set your Google OAuth clientId and clientSecret in the integration configuration before connecting.',
       );
     }
 
@@ -212,15 +224,6 @@ export class GmailIntegration extends BaseIntegration {
    * Validate and structure tokens into GmailAuthCredentials
    */
   static validateTokens(tokens: Record<string, any>): GmailAuthCredentials {
-    const clientId = GOOGLE_CLIENT_ID;
-    const clientSecret = GOOGLE_CLIENT_SECRET;
-
-    if (!clientId || !clientSecret) {
-      throw new Error(
-        'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in environment variables',
-      );
-    }
-
     // Validate required fields
     if (!tokens.access_token) {
       throw new Error('Missing access_token in OAuth response');
@@ -232,10 +235,9 @@ export class GmailIntegration extends BaseIntegration {
       );
     }
 
-    // Return structured credentials
+    // Store ONLY the per-user tokens. The app-level clientId/clientSecret live
+    // in integration_config now (Trello X3rgINAD), not in user_integration.
     return new GmailAuthCredentials({
-      clientId,
-      clientSecret,
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
     });
@@ -283,9 +285,13 @@ export class GmailIntegration extends BaseIntegration {
       });
     }
 
+    this.integrationConfig = (credentials as any).__integrationConfig || {};
+
     this.oAuth2Client = new google.auth.OAuth2(
-      this.getCredential('clientId') as string,
-      this.getCredential('clientSecret') as string,
+      (this.integrationConfig.clientId ||
+        this.getCredential('clientId')) as string,
+      (this.integrationConfig.clientSecret ||
+        this.getCredential('clientSecret')) as string,
     );
 
     this.gmailClient = google.gmail({
@@ -299,8 +305,10 @@ export class GmailIntegration extends BaseIntegration {
   public async initialize(): Promise<void> {
     const accessToken = this.getCredential('accessToken') as string;
     const refreshToken = this.getCredential('refreshToken') as string;
-    const clientId = this.getCredential('clientId') as string;
-    const clientSecret = this.getCredential('clientSecret') as string;
+    const clientId = (this.integrationConfig.clientId ||
+      this.getCredential('clientId')) as string;
+    const clientSecret = (this.integrationConfig.clientSecret ||
+      this.getCredential('clientSecret')) as string;
 
     if (this.logger) {
       this.logger.logWithContext(gmailLogs.initializeCalled, {
@@ -429,11 +437,15 @@ export class GmailIntegration extends BaseIntegration {
           });
         }
 
-        // Perform actual OAuth refresh with Google
-        const oauth2Client = new google.auth.OAuth2(
-          currentCreds.clientId,
-          currentCreds.clientSecret,
-        );
+        // Perform actual OAuth refresh with Google. The app-level client creds
+        // now come from integration_config (Trello X3rgINAD), captured at
+        // construction; fall back to any still embedded in the row for
+        // pre-existing connections.
+        const clientId =
+          this.integrationConfig.clientId || currentCreds.clientId;
+        const clientSecret =
+          this.integrationConfig.clientSecret || currentCreds.clientSecret;
+        const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
 
         if (this.logger) {
           this.logger.logWithContext(gmailLogs.oauth2ClientCreated, {
@@ -481,9 +493,9 @@ export class GmailIntegration extends BaseIntegration {
             );
           }
 
+          // Store ONLY tokens back to the row - client creds live in
+          // integration_config now (Trello X3rgINAD), not user_integration.
           return {
-            clientId: currentCreds.clientId,
-            clientSecret: currentCreds.clientSecret,
             accessToken: credentials.access_token,
             refreshToken:
               credentials.refresh_token || currentCreds.refreshToken,

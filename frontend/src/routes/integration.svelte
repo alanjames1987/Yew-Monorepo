@@ -28,6 +28,10 @@
     description: string;
     version: string;
     controlFlow: any[];
+    // Field schema for the per-user integration-type config modal (e.g. Gmail's
+    // Google OAuth clientId/clientSecret). Undefined for integrations with no
+    // type-level config.
+    configFlow?: any[];
   }
 
   // Component state
@@ -35,6 +39,11 @@
   let isLoading = $state(false);
   let isModalOpen = $state(false);
   let selectedIntegration = $state<Integration | null>(null);
+
+  // Configure Integration (per-user integration-type config) modal state
+  let isConfigModalOpen = $state(false);
+  let configIntegration = $state<Integration | null>(null);
+  let existingConfigId = $state<string | null>(null);
   let currentPage = $state(1);
   let totalPages = $state(1);
   let totalItems = $state(0);
@@ -56,6 +65,87 @@
   function handleAddClick(integration: Integration) {
     selectedIntegration = integration;
     isModalOpen = true;
+  }
+
+  /**
+   * handleConfigureClick - Opens the per-user integration-type config modal and
+   * loads any existing config so we know whether to create or update it.
+   */
+  async function handleConfigureClick(integration: Integration) {
+    configIntegration = integration;
+    existingConfigId = null;
+    isConfigModalOpen = true;
+
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/integration-config?integrationDomain=${encodeURIComponent(
+          integration.domain,
+        )}&limit=1`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (response.ok) {
+        const data = await response.json();
+        existingConfigId = data.results?.[0]?.id ?? null;
+      }
+    } catch (error) {
+      console.error('Failed to load integration config:', error);
+    }
+  }
+
+  /**
+   * handleConfigCancel - Closes the config modal and clears state
+   */
+  function handleConfigCancel() {
+    isConfigModalOpen = false;
+    configIntegration = null;
+    existingConfigId = null;
+  }
+
+  /**
+   * handleConfigSubmit - Creates or updates the per-user integration-type config
+   */
+  async function handleConfigSubmit(formData: Record<string, any>) {
+    if (!configIntegration) return;
+
+    try {
+      const credentials = { ...formData };
+
+      const response = existingConfigId
+        ? await authenticatedFetch(
+            `${config.BACKEND_URL}/v1/integration-config/${existingConfigId}`,
+            {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ credentials }),
+            },
+          )
+        : await authenticatedFetch(
+            `${config.BACKEND_URL}/v1/integration-config`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                integrationDomain: configIntegration.domain,
+                credentials,
+              }),
+            },
+          );
+
+      if (!response.ok) {
+        throw new Error('Failed to save configuration');
+      }
+
+      toast.success('Success', {
+        description: `${configIntegration.name} configuration saved`,
+      });
+
+      handleConfigCancel();
+    } catch (error) {
+      console.error('Failed to save integration config:', error);
+      toast.error('Error', {
+        description: 'Failed to save configuration. Please try again.',
+      });
+    }
   }
 
   /**
@@ -266,10 +356,20 @@
               </div>
             </div>
 
-            <!-- Right: Add button -->
-            <Button onclick={() => handleAddClick(integration)}>
-              Add Integration
-            </Button>
+            <!-- Right: action buttons -->
+            <div class="flex flex-shrink-0 gap-2">
+              {#if integration.configFlow && integration.configFlow.length > 0}
+                <Button
+                  variant="outline"
+                  onclick={() => handleConfigureClick(integration)}
+                >
+                  Configure Integration
+                </Button>
+              {/if}
+              <Button onclick={() => handleAddClick(integration)}>
+                Add Integration
+              </Button>
+            </div>
           </li>
         {/each}
       </ul>
@@ -315,7 +415,7 @@
   </div>
 </div>
 
-<!-- Configuration Modal -->
+<!-- Add Integration Modal (creates a user_integration) -->
 <Dialog bind:open={isModalOpen}>
   <DialogContent class="max-h-[80vh] max-w-2xl overflow-y-auto">
     {#if selectedIntegration}
@@ -331,6 +431,33 @@
         onSubmit={handleDynamicFormSubmit}
         onCancel={handleModalCancel}
       />
+    {/if}
+  </DialogContent>
+</Dialog>
+
+<!-- Configure Integration Modal (per-user integration-type config) -->
+<Dialog bind:open={isConfigModalOpen}>
+  <DialogContent class="max-h-[80vh] max-w-2xl overflow-y-auto">
+    {#if configIntegration}
+      <DialogHeader>
+        <DialogTitle>Configure {configIntegration.name}</DialogTitle>
+        <DialogDescription>
+          Enter your {configIntegration.name} credentials. These are required before
+          you can connect {configIntegration.name}.
+        </DialogDescription>
+      </DialogHeader>
+
+      {#if configIntegration.configFlow}
+        <DynamicIntegrationForm
+          controlFlow={configIntegration.configFlow}
+          onSubmit={handleConfigSubmit}
+          onCancel={handleConfigCancel}
+          submitLabel={existingConfigId
+            ? 'Update Configuration'
+            : 'Save Configuration'}
+          submittingLabel="Saving..."
+        />
+      {/if}
     {/if}
   </DialogContent>
 </Dialog>

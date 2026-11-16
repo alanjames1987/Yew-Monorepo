@@ -17,6 +17,11 @@ export interface IntegrationManifest {
   author: string;
   manifest: string;
   controlFlow: any;
+  // Field schema for the per-user integration-type config modal (Trello
+  // X3rgINAD) - e.g. Gmail's Google OAuth clientId/clientSecret. Separate from
+  // controlFlow (per-user-integration setup). Optional; most integrations have
+  // no type-level config.
+  configFlow?: any;
   // Declares how the integration authenticates. OAuth-based integrations
   // require an externally reachable redirect URL and cannot run in
   // OFFLINE_MODE. Defaults to "credentials" when omitted.

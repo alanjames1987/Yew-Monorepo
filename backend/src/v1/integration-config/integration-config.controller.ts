@@ -1,0 +1,161 @@
+import {
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { IntegrationConfigService } from './integration-config.service';
+
+import {
+  IntegrationConfigAlreadyExistsError,
+  IntegrationConfigNotFoundError,
+} from './integration-config.error';
+
+import {
+  IntegrationConfigCreateOneBodyDTO,
+  IntegrationConfigReadManyQueryDTO,
+  IntegrationConfigUpdateOneBodyDTO,
+} from './dto/request.dto';
+
+import {
+  IntegrationConfigCreateOneResponseDTO,
+  IntegrationConfigReadManyResponseDTO,
+  IntegrationConfigReadOneResponseDTO,
+  IntegrationConfigUpdateOneResponseDTO,
+} from './dto/response.dto';
+
+@ApiTags('Integration Config')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'integration-config',
+})
+export class IntegrationConfigController {
+  constructor(
+    private readonly integrationConfigService: IntegrationConfigService,
+  ) {}
+
+  @Post()
+  @ApiBody({ type: IntegrationConfigCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: IntegrationConfigCreateOneResponseDTO })
+  async createOne(
+    @Req() req: BaseRequest,
+    @Body() body: IntegrationConfigCreateOneBodyDTO,
+  ): Promise<IntegrationConfigCreateOneResponseDTO> {
+    try {
+      const result = await this.integrationConfigService.createOne({
+        userId: req.user.id,
+        integrationDomain: body.integrationDomain,
+        credentials: body.credentials,
+      });
+
+      return new IntegrationConfigCreateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof IntegrationConfigAlreadyExistsError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Get()
+  @ApiOkResponse({ type: IntegrationConfigReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: IntegrationConfigReadManyQueryDTO,
+  ): Promise<IntegrationConfigReadManyResponseDTO> {
+    const { total, results } = await this.integrationConfigService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new IntegrationConfigReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: IntegrationConfigReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<IntegrationConfigReadOneResponseDTO> {
+    try {
+      const result = await this.integrationConfigService.readOne(
+        req.user.id,
+        id,
+      );
+      return new IntegrationConfigReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof IntegrationConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @ApiBody({ type: IntegrationConfigUpdateOneBodyDTO })
+  @ApiOkResponse({ type: IntegrationConfigUpdateOneResponseDTO })
+  async updateOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+    @Body() body: IntegrationConfigUpdateOneBodyDTO,
+  ): Promise<IntegrationConfigUpdateOneResponseDTO> {
+    try {
+      const result = await this.integrationConfigService.updateOne({
+        userId: req.user.id,
+        id,
+        credentials: body.credentials,
+      });
+
+      return new IntegrationConfigUpdateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof IntegrationConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.integrationConfigService.deleteOne(req.user.id, id);
+    } catch (error) {
+      if (error instanceof IntegrationConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}

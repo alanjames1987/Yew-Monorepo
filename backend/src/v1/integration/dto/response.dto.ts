@@ -51,6 +51,15 @@ export class IntegrationResult {
   public controlFlow: any;
 
   @ApiProperty({
+    type: Object,
+    required: false,
+    description:
+      'Field schema for the per-user integration-type config modal (e.g. ' +
+      "Gmail's Google OAuth clientId/clientSecret). Separate from controlFlow.",
+  })
+  public configFlow?: any;
+
+  @ApiProperty({
     type: String,
     enum: ['external', 'internal'],
     example: 'external',

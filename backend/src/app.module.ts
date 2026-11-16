@@ -35,6 +35,7 @@ import { EmbeddingConfigModule } from './v1/embedding-config/embedding-config.mo
 import { UserIntegrationEmbeddingConfigModule } from './v1/user-integration-embedding-config/user-integration-embedding-config.module';
 import { RagConfigModule } from './v1/rag-config/rag-config.module';
 import { AgentConfigModule } from './v1/agent-config/agent-config.module';
+import { IntegrationConfigModule } from './v1/integration-config/integration-config.module';
 import { RerankConfigModule } from './v1/rerank-config/rerank-config.module';
 import { CitationConfigModule } from './v1/citation-config/citation-config.module';
 import { UserSettingModule } from './v1/user-setting/user-setting.module';
@@ -115,6 +116,7 @@ import { RootController } from './app.controller';
     UserIntegrationEmbeddingConfigModule,
     RagConfigModule,
     AgentConfigModule,
+    IntegrationConfigModule,
     RerankConfigModule,
     CitationConfigModule,
     UserSettingModule,

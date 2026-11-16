@@ -12,6 +12,7 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 import { UserIntegrationContentService } from '../user-integration-content/user-integration-content.service';
+import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import {
   OAUTH_REDIRECT_BASE_URL,
   FRONTEND_URL,
@@ -106,6 +107,7 @@ export class UserIntegrationService {
     private readonly contextService: ContextService,
     private readonly integrationLoaderService: IntegrationLoaderService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
+    private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
   /**
@@ -803,10 +805,21 @@ export class UserIntegrationService {
       expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
     };
 
+    // Resolve the user's per-integration-type config (Trello X3rgINAD) and pass
+    // it to the integration's static OAuth method. Gmail reads its Google OAuth
+    // clientId/clientSecret from here (and errors if unset); integrations still
+    // on the legacy env-based flow ignore the extra argument.
+    const integrationConfig =
+      await this.integrationConfigService.getCredentialsForInjection(
+        userId,
+        integrationDomain,
+      );
+
     // Generate and return authorization URL
     const authUrl = IntegrationClass.generateAuthorizationUrl(
       redirectUri,
       state,
+      integrationConfig,
     );
 
     return authUrl;
@@ -912,10 +925,21 @@ export class UserIntegrationService {
       // Build redirect URI (must match the one used in authorization)
       const redirectUri = `${OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`;
 
+      // Resolve the user's per-integration-type config (Trello X3rgINAD) so the
+      // integration's static token exchange can use it (Gmail reads its Google
+      // OAuth clientId/clientSecret from here; legacy env-based integrations
+      // ignore the extra argument).
+      const integrationConfig =
+        await this.integrationConfigService.getCredentialsForInjection(
+          session.oauth.userId,
+          integrationDomain,
+        );
+
       // Exchange code for tokens
       const rawTokens = await IntegrationClass.exchangeCodeForTokens(
         code,
         redirectUri,
+        integrationConfig,
       );
 
       // Validate and structure tokens

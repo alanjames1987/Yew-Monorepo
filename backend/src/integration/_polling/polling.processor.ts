@@ -149,6 +149,7 @@ import {
 
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
+import { IntegrationConfigService } from '../../v1/integration-config/integration-config.service';
 
 @Processor('task-runner')
 export class PollingProcessor {
@@ -161,12 +162,14 @@ export class PollingProcessor {
     private readonly pollingService: PollingService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly userIntegrationService: UserIntegrationService,
+    private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
   @Process({ name: 'run-integration-task', concurrency: 50 })
   async handleTask(job: Job) {
     const {
       userIntegrationId,
+      userId,
       integrationDomain,
       credentials,
       config,
@@ -217,10 +220,23 @@ export class PollingProcessor {
         userIntegrationId,
       );
 
+      // Resolve the per-user, per-integration-type config (Trello X3rgINAD)
+      // fresh on every task via the black-box service accessor - NOT snapshotted
+      // into jobData - so edits take effect immediately and a cache can later be
+      // added inside the service without touching this call site. Merged into
+      // the plugin's input bag as a reserved `__`-prefixed key, exactly like
+      // `__config`/`__syncState`.
+      const integrationConfig =
+        await this.integrationConfigService.getCredentialsForInjection(
+          userId,
+          integrationDomain,
+        );
+
       const integrationInputCredentials = {
         ...(credentials || {}),
         __config: config || {},
         __syncState: syncState || {},
+        __integrationConfig: integrationConfig || {},
       };
 
       // IntegrationLoaderService.getInstance() deliberately returns undefined

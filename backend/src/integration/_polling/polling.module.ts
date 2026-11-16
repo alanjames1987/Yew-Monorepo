@@ -67,6 +67,7 @@ import { IntegrationLoaderModule } from '../../common/integration-loader/integra
 import { UserIntegrationModule } from '../../v1/user-integration/user-integration.module';
 import { UserIntegrationContentModule } from '../../v1/user-integration-content/user-integration-content.module';
 import { UserIntegrationEmbeddingConfigModule } from '../../v1/user-integration-embedding-config/user-integration-embedding-config.module';
+import { IntegrationConfigModule } from '../../v1/integration-config/integration-config.module';
 import { CredentialModule } from '../../common/credential/credential.module';
 import { SearchModule } from '../../v1/search/search.module';
 
@@ -121,6 +122,7 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     UserIntegrationModule,
     UserIntegrationContentModule,
     UserIntegrationEmbeddingConfigModule,
+    IntegrationConfigModule,
     SearchModule,
   ],
   providers: [
