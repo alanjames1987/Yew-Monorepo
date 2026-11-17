@@ -286,7 +286,7 @@ describe('JellyfinIntegration', () => {
         }),
       );
 
-    it('emits the polling output contract with cleaned dialogue in the body', async () => {
+    it('emits cleaned dialogue in the body and timestamped cues in metadata', async () => {
       global.fetch = mockFetch({ subtitle: SRT_FIXTURE }) as any;
       const integration = makeIntegration();
 
@@ -317,6 +317,15 @@ describe('JellyfinIntegration', () => {
       // Series name is folded into searchableText even though it lives in title.
       expect(output.searchableText).toContain('Friends');
       expect(output.searchableText).toContain('General Kenobi');
+      // Timestamps are preserved as structured cues in metadata (NOT the body),
+      // so timing queries can be answered without polluting the embeddings.
+      expect(output.content.metadata.cues).toEqual([
+        { start: '00:00:01,000', end: '00:00:04,000', text: 'Hello there.' },
+        { start: '00:00:05,000', end: '00:00:08,000', text: 'General Kenobi.' },
+      ]);
+      // The timestamped cues must NOT leak into the embedded/searchable text.
+      expect(output.content.body).not.toContain('-->');
+      expect(output.searchableText).not.toContain('00:00:01');
     });
 
     it('produces no output for a permanent extraction failure', async () => {

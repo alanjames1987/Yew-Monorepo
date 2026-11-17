@@ -83,9 +83,22 @@ export class JellyfinTask extends BaseTask {
 }
 
 /**
+ * One timestamped subtitle cue, preserved so timing queries ("at what time is
+ * X said") can be answered. Timestamps are kept in their original SRT/VTT form.
+ * Stored in content.metadata (not the embedded body) so they never pollute the
+ * vectors or searchableText - see toContent.
+ */
+export interface SubtitleCue {
+  start: string; // e.g. "00:01:23,456" (SRT) or "00:01:23.456" (VTT)
+  end: string;
+  text: string;
+}
+
+/**
  * Raw fields fetched for a single subtitle track, before mapping into the
  * consistent BaseContent shape via toContent(). `text` is the cleaned,
- * timestamp-stripped dialogue - this is what gets indexed.
+ * timestamp-stripped dialogue (the embedded body); `cues` carries the same
+ * dialogue WITH timestamps, for retrieval.
  */
 export interface JellyfinRawSubtitle {
   itemId: string;
@@ -102,6 +115,7 @@ export interface JellyfinRawSubtitle {
   isHearingImpaired?: boolean;
   itemEtag?: string | null;
   text: string; // cleaned subtitle dialogue (no cue numbers/timestamps)
+  cues: SubtitleCue[]; // same dialogue, with original SRT/VTT timestamps
 }
 
 /**
@@ -335,6 +349,9 @@ export class JellyfinIntegration extends BaseIntegration {
         isForced: raw.isForced ?? false,
         isHearingImpaired: raw.isHearingImpaired ?? false,
         itemEtag: raw.itemEtag ?? null,
+        // Timestamped cues - stored for timing retrieval, kept out of body so
+        // they don't pollute the embeddings or searchableText.
+        cues: raw.cues ?? [],
       },
       identities: [], // no sender/recipient concept for a subtitle
     };
@@ -573,6 +590,7 @@ export class JellyfinIntegration extends BaseIntegration {
 
       const srt = await response.text();
       const text = this.cleanSubtitleText(srt);
+      const cues = this.parseSubtitleCues(srt);
 
       const raw: JellyfinRawSubtitle = {
         itemId: payload.itemId,
@@ -589,6 +607,7 @@ export class JellyfinIntegration extends BaseIntegration {
         isHearingImpaired: payload.isHearingImpaired ?? false,
         itemEtag: payload.itemEtag ?? null,
         text,
+        cues,
       };
 
       const content = this.toContent(raw);
@@ -802,6 +821,55 @@ export class JellyfinIntegration extends BaseIntegration {
       }
     }
     return kept.join('\n').trim();
+  }
+
+  /**
+   * Parse an SRT/VTT payload into structured, timestamped cues. Timestamps are
+   * kept in their original "HH:MM:SS,mmm" (SRT) / "HH:MM:SS.mmm" (VTT) form, and
+   * cue text is stripped of inline tags the same way cleanSubtitleText strips
+   * the body, so a cue's text matches a slice of the indexed dialogue. These go
+   * in metadata (not body) so timing is retrievable without polluting the
+   * embeddings - see toContent.
+   */
+  private parseSubtitleCues(raw: string): SubtitleCue[] {
+    if (!raw) {
+      return [];
+    }
+    const lines = raw.replace(/\r/g, '').split('\n');
+    const cues: SubtitleCue[] = [];
+    let i = 0;
+    while (i < lines.length) {
+      const arrowIndex = lines[i].indexOf('-->');
+      if (arrowIndex === -1) {
+        i++;
+        continue;
+      }
+      const start = lines[i].slice(0, arrowIndex).trim();
+      // VTT appends cue settings after the end time (e.g. "... align:start") -
+      // keep only the leading timestamp token.
+      const end = lines[i]
+        .slice(arrowIndex + 3)
+        .trim()
+        .split(/\s+/)[0];
+      i++;
+      const textLines: string[] = [];
+      while (i < lines.length && lines[i].trim() !== '') {
+        const cleaned = lines[i]
+          .trim()
+          .replace(/<[^>]+>/g, '')
+          .replace(/\{\\[^}]*\}/g, '')
+          .trim();
+        if (cleaned) {
+          textLines.push(cleaned);
+        }
+        i++;
+      }
+      const text = textLines.join(' ').trim();
+      if (start && end && text) {
+        cues.push({ start, end, text });
+      }
+    }
+    return cues;
   }
 
   private buildTitle(raw: JellyfinRawSubtitle): string {
