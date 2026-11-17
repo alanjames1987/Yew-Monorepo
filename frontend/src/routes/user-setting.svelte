@@ -58,7 +58,7 @@
     {
       field: 'defaultRagConfigId',
       endpoint: 'rag-config',
-      label: 'Summary (RAG)',
+      label: 'Summary',
       description: 'Model used to summarize search results.',
     },
     {

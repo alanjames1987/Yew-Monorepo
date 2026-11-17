@@ -61,7 +61,7 @@
     },
     {
       href: '/#/rag-config',
-      label: 'RAG Configs',
+      label: 'Summary Configs',
       icon: MessageSquareText,
     },
     {

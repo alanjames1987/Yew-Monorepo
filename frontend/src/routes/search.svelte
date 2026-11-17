@@ -1192,7 +1192,7 @@
                   value={selectedRagConfigId}
                   onValueChange={(v) => handleRagConfigChange(v)}
                 >
-                  <SelectTrigger class="w-56" aria-label="RAG config">
+                  <SelectTrigger class="w-56" aria-label="Summary config">
                     {ragConfigTriggerLabel()}
                   </SelectTrigger>
                   <SelectContent>
@@ -1355,7 +1355,7 @@
                 value={selectedRagConfigId}
                 onValueChange={(v) => handleRagConfigChange(v)}
               >
-                <SelectTrigger class="w-56" aria-label="RAG config">
+                <SelectTrigger class="w-56" aria-label="Summary config">
                   {ragConfigTriggerLabel()}
                 </SelectTrigger>
                 <SelectContent>
