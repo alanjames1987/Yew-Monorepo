@@ -586,7 +586,12 @@ export class GmailIntegration extends BaseIntegration {
     }
 
     if (task.type === 'start') {
-      if (this.syncState?.historyId) {
+      // Force re-sync skips incremental mode entirely: ignore the stored
+      // historyId and walk the whole mailbox. Note this alone is NOT enough -
+      // the full walk still filters out messages we already have, so
+      // handleGetEmailList ALSO honors forceRefetch to re-download them (see
+      // the contentExists call there). Both layers are required.
+      if (this.syncState?.historyId && !this.forceRefetch) {
         if (this.logger) {
           this.logger.logWithContext(gmailLogs.runTaskRoutedStartIncremental, {
             module: 'GmailIntegration',
@@ -752,8 +757,12 @@ export class GmailIntegration extends BaseIntegration {
         return m.id!;
       });
 
-      // Check which ones we already have
-      const existingIds = await this.contentExists(messageIds);
+      // Check which ones we already have - unless this is a force re-sync, in
+      // which case we deliberately treat nothing as "already have" so every
+      // message is re-downloaded and re-indexed from source.
+      const existingIds = this.forceRefetch
+        ? new Set<string>()
+        : await this.contentExists(messageIds);
 
       // Only create tasks for messages we don't have yet
       const newMessages = messages.filter((m) => {

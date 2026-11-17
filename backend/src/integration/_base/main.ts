@@ -161,6 +161,17 @@ export abstract class BaseIntegration {
   protected credentialService?: any; // CredentialService from common/credential
   protected userIntegrationId?: string;
   protected logger?: any; // CustomLoggerService from common/logger
+  // Run-scoped "re-pull everything, ignore what I already have" flag. Set
+  // only for a user-triggered force re-sync (see PollingProducer
+  // .createForcedPollTask); reaches every plugin via the reserved
+  // `credentials.__forceRefetch` bag key, exactly like `__syncState`/
+  // `__config`. Deliberately NEVER persisted to user_integration.sync_state -
+  // it lives only on the in-flight job, so a normal poll the next minute goes
+  // back to its usual skip logic instead of re-pulling forever. Each
+  // integration decides what "ignore what I already have" means for its own
+  // skip predicate (Jellyfin Etag, crawler refreshMode, Gmail historyId +
+  // existence filter, Calendar sync token).
+  protected forceRefetch: boolean = false;
 
   constructor(
     credentials: any,
@@ -198,6 +209,7 @@ export abstract class BaseIntegration {
     this.credentialService = credentialService;
     this.userIntegrationId = userIntegrationId;
     this.logger = logger;
+    this.forceRefetch = Boolean(credentials?.__forceRefetch);
   }
 
   /** Validate the provided credentials */

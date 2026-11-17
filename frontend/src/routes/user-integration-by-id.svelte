@@ -6,6 +6,7 @@
     ArrowLeft,
     AlertTriangle,
     RefreshCw,
+    DownloadCloud,
     Link2,
     ExternalLink,
     FileText,
@@ -41,6 +42,7 @@
     SheetHeader,
     SheetTitle,
   } from '$lib/components/ui/sheet';
+  import * as Tooltip from '$lib/components/ui/tooltip';
   import {
     PaginationContent,
     PaginationEllipsis,
@@ -232,6 +234,11 @@
   let isLoadingAttachedConfig = $state(true);
   let attachments = $state<AttachedEmbeddingConfig[]>([]);
   let isReindexing = $state(false);
+
+  // Force re-sync (re-pull everything from source). Gated behind a confirm
+  // dialog because it re-fetches every item and can run for a long time.
+  let isResyncing = $state(false);
+  let isResyncDialogOpen = $state(false);
 
   // Attach-config picker + confirm-warning state. Paginated client-side
   // over a single fetch (not server skip/limit, unlike the mirror
@@ -734,6 +741,33 @@
     }
   }
 
+  async function handleResync() {
+    if (!userIntegration || isResyncing) return;
+
+    isResyncing = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/resync/${userIntegration.id}`,
+        { method: 'POST' },
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to start resync');
+      }
+
+      toast.success('Resync started', {
+        description:
+          'Yew is re-pulling everything from the source. This runs in the background and may take a while.',
+      });
+    } catch (err) {
+      toast.error('Failed to start resync', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    } finally {
+      isResyncing = false;
+    }
+  }
+
   async function handleReauth() {
     if (!userIntegration || isFetchingReauth) return;
 
@@ -920,24 +954,54 @@
                 </Button>
               </h1>
             {/if}
-            <Select
-              type="single"
-              value={userIntegration.syncStatus}
-              onValueChange={handleSyncStatusChange}
-              disabled={isUpdatingSyncStatus}
-            >
-              <SelectTrigger
-                aria-label="Change sync status"
-                class="inline-flex h-auto w-auto items-center gap-1 rounded-full border-0 px-3 py-1 text-sm font-medium {statusBadge.classes}"
+            <div class="flex items-center gap-2">
+              <Select
+                type="single"
+                value={userIntegration.syncStatus}
+                onValueChange={handleSyncStatusChange}
+                disabled={isUpdatingSyncStatus}
               >
-                {statusBadge.icon}
-                {statusBadge.text}
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active" label="Active" />
-                <SelectItem value="paused" label="Paused" />
-              </SelectContent>
-            </Select>
+                <SelectTrigger
+                  aria-label="Change sync status"
+                  class="inline-flex h-auto w-auto items-center gap-1 rounded-full border-0 px-3 py-1 text-sm font-medium {statusBadge.classes}"
+                >
+                  {statusBadge.icon}
+                  {statusBadge.text}
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active" label="Active" />
+                  <SelectItem value="paused" label="Paused" />
+                </SelectContent>
+              </Select>
+              <Tooltip.Provider>
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="outline"
+                        size="sm"
+                        class="gap-2"
+                        disabled={isResyncing}
+                        onclick={() => (isResyncDialogOpen = true)}
+                      >
+                        <DownloadCloud
+                          class="h-4 w-4 {isResyncing ? 'animate-spin' : ''}"
+                        />
+                        {isResyncing ? 'Resyncing...' : 'Resync'}
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content class="max-w-xs">
+                    Re-pulls all data for this integration from its source,
+                    re-fetching every item even if Yew already has it (e.g. to
+                    pick up data a newer version of the integration now
+                    captures). Unlike Reindex, which only re-embeds what's
+                    already stored, this goes back out to the source.
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              </Tooltip.Provider>
+            </div>
           </div>
           <p class="text-muted-foreground">
             {manifest?.description || `Connected ${info.name} integration`}
@@ -1180,17 +1244,35 @@
                     <Link2 class="h-4 w-4" />
                     Attach Another
                   </Button>
-                  <Button
-                    onclick={handleReindex}
-                    disabled={isReindexing}
-                    variant="outline"
-                    class="gap-2"
-                  >
-                    <RefreshCw
-                      class="h-4 w-4 {isReindexing ? 'animate-spin' : ''}"
-                    />
-                    {isReindexing ? 'Reindexing...' : 'Reindex'}
-                  </Button>
+                  <Tooltip.Provider>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger>
+                        {#snippet child({ props })}
+                          <Button
+                            {...props}
+                            onclick={handleReindex}
+                            disabled={isReindexing}
+                            variant="outline"
+                            class="gap-2"
+                          >
+                            <RefreshCw
+                              class="h-4 w-4 {isReindexing
+                                ? 'animate-spin'
+                                : ''}"
+                            />
+                            {isReindexing ? 'Reindexing...' : 'Reindex'}
+                          </Button>
+                        {/snippet}
+                      </Tooltip.Trigger>
+                      <Tooltip.Content class="max-w-xs">
+                        Regenerates the search embeddings for this integration's
+                        content that's already stored in Yew. It does not
+                        re-fetch from the source - it re-embeds the existing
+                        data into the search index (e.g. after you attach or
+                        change an embedding config).
+                      </Tooltip.Content>
+                    </Tooltip.Root>
+                  </Tooltip.Provider>
                 </div>
               {:else}
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1490,6 +1572,26 @@
       </AlertDialog.Cancel>
       <AlertDialog.Action onclick={handleConfirmAttach} disabled={isAttaching}>
         {isAttaching ? 'Attaching...' : 'Attach'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>
+
+<!-- Force re-sync confirmation -->
+<AlertDialog.Root bind:open={isResyncDialogOpen}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Resync all data from source?</AlertDialog.Title>
+      <AlertDialog.Description>
+        Warning: This will resync all data from the source, re-fetching every
+        item even if Yew already has it. This can take a significant amount of
+        time and runs in the background.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+      <AlertDialog.Action onclick={handleResync} disabled={isResyncing}>
+        Resync
       </AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>

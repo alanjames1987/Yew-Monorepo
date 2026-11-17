@@ -357,6 +357,96 @@ export class PollingProducer implements OnModuleInit {
     );
   }
 
+  /**
+   * User-triggered force re-sync (Trello eIoT1kGG). Enqueues the same kind of
+   * `start` task as createInitialPollTask, but with forceRefetch set so every
+   * plugin in the resulting chain ignores its own "already have this" skip
+   * logic and re-pulls from source (see BaseIntegration.forceRefetch and each
+   * integration's skip predicate). forceRefetch rides on job.data and
+   * propagates to every follow-up task via the `...jobData` spread in
+   * enqueueFollowUpTasks, so the whole chain re-pulls - not just this first
+   * task. Reuses the exact jobData contract handleTask destructures, so there
+   * is a single source of truth for that shape.
+   *
+   * Unlike createInitialPollTask this takes the integration already loaded
+   * WITH credentials (the public readOne path redacts them) - the caller
+   * (resync controller) does the ownership check then loads via
+   * readOnePolling.
+   */
+  async createForcedPollTask(integration: UserIntegration): Promise<void> {
+    const context = {
+      module: 'PollingProducer',
+      method: 'createForcedPollTask',
+      ...this.contextService.getLoggingContext(),
+      integrationId: integration.id,
+      domain: integration.integrationDomain,
+    };
+
+    if (
+      !integration.credentials ||
+      Object.keys(integration.credentials).length === 0
+    ) {
+      this.logger.warnWithContext(
+        pollingLogs.taskCreationSkippedNoCreds.replace({
+          integrationId: integration.id,
+        }),
+        context,
+      );
+      return;
+    }
+
+    const initialTask = {
+      type: 'start',
+      payload: {},
+    };
+
+    // `-force` suffix keeps this jobId distinct from a normal `start` that may
+    // already be waiting/active for this integration, so Bull doesn't silently
+    // drop the forced run as a duplicate.
+    const jobId = this.generateJobId(
+      integration.integrationDomain,
+      integration.id,
+      initialTask,
+      true,
+    );
+
+    const job = await this.queue.add(
+      'run-integration-task',
+      {
+        userIntegrationId: integration.id,
+        userId: integration.userId,
+        integrationDomain: integration.integrationDomain,
+        credentials: integration.credentials,
+        config: integration.config,
+        syncState: integration.syncState,
+        pollIntervalMinutes: integration.pollIntervalMinutes,
+        task: initialTask,
+        currentPriority: 1,
+        retryCount: 0,
+        // The whole point - threaded into __forceRefetch by the processor and
+        // inherited by every follow-up task.
+        forceRefetch: true,
+      },
+      {
+        jobId,
+        priority: 1,
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 2000,
+        },
+      },
+    );
+
+    this.logger.logWithContext(
+      pollingLogs.taskCreationComplete.replace({
+        integrationId: integration.id,
+        jobId: job.id,
+      }),
+      { ...context, jobId: job.id, forceRefetch: true },
+    );
+  }
+
   async enqueueFollowUpTasks(jobData: any, tasks: BaseTask[]): Promise<void> {
     const context = {
       module: 'PollingProducer',
@@ -383,11 +473,16 @@ export class PollingProducer implements OnModuleInit {
       const currentPriority = jobData.currentPriority || 5;
       const nextPriority = Math.min(currentPriority + 1, 10); // Cap at 10
 
-      // Generate unique jobId to prevent duplicate tasks
+      // Generate unique jobId to prevent duplicate tasks. When this chain is
+      // a forced re-sync, carry the `-force` suffix down to every child task
+      // (jobData.forceRefetch rides along via the `...jobData` spread below)
+      // so a forced download/crawl task can't silently collide with the same
+      // task still in-flight from a normal poll and get dropped.
       const jobId = this.generateJobId(
         jobData.integrationDomain,
         jobData.userIntegrationId,
         task,
+        Boolean(jobData.forceRefetch),
       );
 
       const job = await this.queue.add(
@@ -456,18 +551,29 @@ export class PollingProducer implements OnModuleInit {
 
   /**
    * Generate a unique job ID for Bull deduplication
-   * Format: {domain}-{integrationId}-{taskType}-{payloadHash}
+   * Format: {domain}-{integrationId}-{taskType}-{payloadHash}[-force]
+   *
+   * A forced re-sync (forceRefetch) appends a stable `-force` suffix so its
+   * jobIds never collide with the equivalent NORMAL poll's jobIds - without
+   * it, a forced `start` (payload `{}`) would share the exact id of a normal
+   * `start` already waiting/active, and Bull's silent dedup would drop the
+   * forced job entirely (the `duplicated` handler deliberately leaves
+   * in-flight jobs alone). The suffix is intentionally stable rather than
+   * per-run: two force clicks while one is still running SHOULD dedup to a
+   * single re-pull, not stack two.
    */
   private generateJobId(
     integrationDomain: string,
     userIntegrationId: string,
     task: BaseTask,
+    forceRefetch = false,
   ): string {
     // Create a stable hash of the payload
     const payloadString = JSON.stringify(task.payload || {});
     const payloadHash = this.simpleHash(payloadString);
 
-    return `${integrationDomain}-${userIntegrationId}-${task.type}-${payloadHash}`;
+    const suffix = forceRefetch ? '-force' : '';
+    return `${integrationDomain}-${userIntegrationId}-${task.type}-${payloadHash}${suffix}`;
   }
 
   /**

@@ -53,6 +53,7 @@ import { OauthFlowModule } from './v1/oauth-flow/oauth-flow.module';
 // integration polling
 
 import { PollingModule } from './integration/_polling/polling.module';
+import { UserIntegrationResyncModule } from './v1/user-integration-resync/user-integration-resync.module';
 
 // MCP server
 
@@ -146,7 +147,12 @@ import { RootController } from './app.controller';
     // Background workers (polling scheduler + Bull consumers). Gated so a
     // local instance pointed at prod Redis (search/fusion tuning) can't pick
     // up and process production jobs - set RUN_WORKERS=false for that.
-    ...(process.env.RUN_WORKERS === 'false' ? [] : [PollingModule]),
+    // UserIntegrationResyncModule rides the same gate on purpose: it injects
+    // PollingProducer and its forced jobs are only useful when a worker is
+    // running to process them.
+    ...(process.env.RUN_WORKERS === 'false'
+      ? []
+      : [PollingModule, UserIntegrationResyncModule]),
 
     McpModule,
   ],

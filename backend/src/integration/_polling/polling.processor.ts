@@ -176,6 +176,7 @@ export class PollingProcessor {
       syncState,
       task,
       pollIntervalMinutes,
+      forceRefetch,
     } = job.data;
 
     // Early return if integrations are disabled (useful for development)
@@ -237,6 +238,13 @@ export class PollingProcessor {
         __config: config || {},
         __syncState: syncState || {},
         __integrationConfig: integrationConfig || {},
+        // Reserved, run-scoped flag for a user-triggered force re-sync. When
+        // set, the plugin bypasses its own "already have this" skip logic and
+        // re-pulls from source (see BaseIntegration.forceRefetch). Threaded
+        // through job.data (set by createForcedPollTask, propagated to every
+        // follow-up task by the `...jobData` spread in enqueueFollowUpTasks),
+        // so the WHOLE forced chain re-pulls, not just the first task.
+        __forceRefetch: forceRefetch || false,
       };
 
       // IntegrationLoaderService.getInstance() deliberately returns undefined

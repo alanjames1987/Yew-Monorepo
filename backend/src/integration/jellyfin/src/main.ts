@@ -767,6 +767,13 @@ export class JellyfinIntegration extends BaseIntegration {
     existingState: ContentState | undefined,
     candidate: { payload: JellyfinTaskPayload },
   ): boolean {
+    // Force re-sync: re-download every track regardless of stored Etag. This
+    // is the path that backfills data the ingest shape didn't capture before
+    // (e.g. subtitle cue timestamps added in Auz1hq17) - a normal poll skips
+    // these because the media item's Etag is unchanged.
+    if (this.forceRefetch) {
+      return true;
+    }
     if (!existingState) {
       return true;
     }

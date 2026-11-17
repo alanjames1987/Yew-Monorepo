@@ -137,6 +137,12 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     ContentReconciliationService,
     TaskMirrorService,
   ],
-  exports: [PollingService],
+  // PollingProducer is exported so the force re-sync endpoint
+  // (UserIntegrationResyncModule) can enqueue a forced `start` task through
+  // the one canonical producer, rather than duplicating the jobData contract.
+  // That resync module is co-gated with PollingModule in app.module.ts
+  // (both behind RUN_WORKERS) - there is no point offering a re-sync when no
+  // worker is running to process the queue it feeds.
+  exports: [PollingService, PollingProducer],
 })
 export class PollingModule {}

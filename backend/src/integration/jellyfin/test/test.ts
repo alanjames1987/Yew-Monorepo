@@ -25,10 +25,15 @@ const makeIntegration = (
   options: {
     states?: Map<string, ContentState>;
     knownIds?: Set<string>;
+    forceRefetch?: boolean;
   } = {},
 ) =>
   new JellyfinIntegration(
-    credentials(),
+    // __forceRefetch rides in on the credentials bag exactly as the polling
+    // processor injects it for a user-triggered force re-sync.
+    Object.assign(credentials(), {
+      __forceRefetch: options.forceRefetch ?? false,
+    }) as any,
     undefined, // contentExists
     undefined, // credentialService
     'user-integration-1',
@@ -237,6 +242,37 @@ describe('JellyfinIntegration', () => {
       expect(
         (result.tasks || []).filter((t) => t.type === 'downloadSubtitle'),
       ).toEqual([]);
+    });
+
+    it('re-downloads a track at the same Etag when forceRefetch is set', async () => {
+      global.fetch = mockFetch({ items: [episodeItem()], total: 1 }) as any;
+      const states = new Map<string, ContentState>([
+        [
+          'jellyfin:item1:src1:2',
+          {
+            externalId: 'jellyfin:item1:src1:2',
+            externalTimestamp: null,
+            createdAt: null,
+            content: { metadata: { itemEtag: 'etag-v1' } },
+          },
+        ],
+      ]);
+      // Same stored Etag as the live item - a normal poll skips this track
+      // (see the "skips a track already indexed at the same Etag" test). A
+      // force re-sync must re-download it anyway, which is how backfills of a
+      // newer ingest shape (e.g. subtitle cue timestamps) reach old content.
+      const integration = makeIntegration({ states, forceRefetch: true });
+
+      const result = await integration.runTask(
+        new JellyfinTask(
+          'listItems',
+          new JellyfinTaskPayload({ startIndex: 0 }),
+        ),
+      );
+
+      expect(
+        (result.tasks || []).filter((t) => t.type === 'downloadSubtitle'),
+      ).toHaveLength(1);
     });
 
     it('re-downloads a track when the item Etag changed', async () => {

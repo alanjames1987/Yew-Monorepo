@@ -586,7 +586,12 @@ export class GoogleCalendarIntegration extends BaseIntegration {
       ).toISOString();
       const { syncToken, windowEnd } = this.syncState;
 
-      if (syncToken && windowEnd) {
+      // Force re-sync ignores the stored sync token and re-walks the whole
+      // window via handleListEvents, which re-emits every event (it has no
+      // "already have this" filter of its own, so bypassing the token here is
+      // the only change calendar needs). ContentReconciliation then UPDATEs
+      // each same-id row and re-embeds it.
+      if (syncToken && windowEnd && !this.forceRefetch) {
         if (this.logger) {
           this.logger.logWithContext(
             googleCalendarLogs.runTaskRoutedStartIncremental,

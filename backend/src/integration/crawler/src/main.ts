@@ -1009,6 +1009,12 @@ export class CrawlerIntegration extends BaseIntegration {
       return true;
     }
 
+    // Force re-sync: re-fetch every URL this run reaches, ignoring
+    // refreshMode (new_only would otherwise skip every already-known page).
+    if (this.forceRefetch) {
+      return true;
+    }
+
     if (this.refreshMode === 'always') {
       return true;
     }

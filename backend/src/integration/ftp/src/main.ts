@@ -981,6 +981,12 @@ export class FtpIntegration extends BaseIntegration {
       return true;
     }
 
+    // Force re-sync: re-download every file this run lists, ignoring
+    // refreshMode and the stored change signal.
+    if (this.forceRefetch) {
+      return true;
+    }
+
     if (this.refreshMode === 'always') {
       return true;
     }
