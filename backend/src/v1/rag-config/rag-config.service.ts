@@ -17,6 +17,8 @@ import { validateChatModel } from '../../common/llm/build-chat-model';
 
 import { RagConfigEntity } from './entities/rag-config.entity';
 
+import { RagConfigHistoryService } from '../rag-config-history/rag-config-history.service';
+
 import {
   RagConfigNotFoundError,
   RagConfigValidationFailedError,
@@ -78,6 +80,7 @@ export class RagConfigService {
     private readonly ragConfigRepository: Repository<RagConfigEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly ragConfigHistoryService: RagConfigHistoryService,
   ) {}
 
   private toRagConfig(
@@ -163,6 +166,10 @@ export class RagConfigService {
     });
 
     const saved = await this.ragConfigRepository.save(entity);
+
+    // Snapshot the new config into the append-only history. Defensive inside
+    // the hook, so a history-write failure can't break the create.
+    await this.ragConfigHistoryService.recordSnapshot(saved);
 
     this.logger.logWithContext(
       ragConfigLogs.createOneComplete.replace({
@@ -257,6 +264,10 @@ export class RagConfigService {
     }
 
     const saved = await this.ragConfigRepository.save(entity);
+
+    // Snapshot the updated config into the append-only history. Defensive
+    // inside the hook, so a history-write failure can't break the update.
+    await this.ragConfigHistoryService.recordSnapshot(saved);
 
     this.logger.logWithContext(
       ragConfigLogs.updateOneComplete.replace({

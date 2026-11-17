@@ -1,0 +1,42 @@
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { RagConfigHistoryService } from './rag-config-history.service';
+
+import { RagConfigHistoryReadManyQueryDTO } from './dto/request.dto';
+
+import { RagConfigHistoryReadManyResponseDTO } from './dto/response.dto';
+
+@ApiTags('RAG Config History')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'rag-config-history',
+})
+export class RagConfigHistoryController {
+  constructor(
+    private readonly ragConfigHistoryService: RagConfigHistoryService,
+  ) {}
+
+  @Get()
+  @ApiOkResponse({ type: RagConfigHistoryReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: RagConfigHistoryReadManyQueryDTO,
+  ): Promise<RagConfigHistoryReadManyResponseDTO> {
+    const { total, results } = await this.ragConfigHistoryService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new RagConfigHistoryReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+}
