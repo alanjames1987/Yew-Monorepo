@@ -744,6 +744,10 @@
   async function handleResync() {
     if (!userIntegration || isResyncing) return;
 
+    // Close the confirm dialog immediately - the resync is fire-and-forget
+    // (a background job) and the toast below is the confirmation, so there's
+    // nothing to keep the modal open for.
+    isResyncDialogOpen = false;
     isResyncing = true;
     try {
       const response = await authenticatedFetch(
@@ -1590,9 +1594,7 @@
     </AlertDialog.Header>
     <AlertDialog.Footer>
       <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-      <AlertDialog.Action onclick={handleResync} disabled={isResyncing}>
-        Resync
-      </AlertDialog.Action>
+      <AlertDialog.Action onclick={handleResync}>Resync</AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>
