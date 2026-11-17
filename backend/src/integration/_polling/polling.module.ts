@@ -89,12 +89,13 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     BullModule.registerQueue({
       name: 'task-runner',
       limiter: {
-        // Global throttle. Raised 10 -> 50 alongside the processor concurrency
-        // (polling.processor.ts) to let high-volume backfills (e.g. the
-        // Jellyfin subtitles integration) drain faster. This is a blunt global
-        // lever shared by every integration - the real fix is per-user-integration
-        // concurrency (Trello 5oPpAOkv).
-        max: 50,
+        // Global throttle. Raised 10 -> 50 -> 100 alongside the processor
+        // concurrency (polling.processor.ts) to drain high-volume backfills
+        // fast once embedding was offloaded off the local GPU to DeepInfra (the
+        // GPU was the real cap before). This is a blunt global lever shared by
+        // every integration - the real fix is per-user-integration concurrency
+        // (Trello 5oPpAOkv).
+        max: 100,
         duration: 1000,
       },
       defaultJobOptions: {
