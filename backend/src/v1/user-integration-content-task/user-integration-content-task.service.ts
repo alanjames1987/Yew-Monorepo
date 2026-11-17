@@ -11,24 +11,24 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import {
-  TaskEntity,
-  TaskStatus,
-  TASK_LIVE_STATUSES,
-} from './entities/task.entity';
+  UserIntegrationContentTaskEntity,
+  UserIntegrationContentTaskStatus,
+  USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES,
+} from './entities/user-integration-content-task.entity';
 
-import { TaskNotFoundError } from './task.error';
+import { UserIntegrationContentTaskNotFoundError } from './user-integration-content-task.error';
 
-import { taskLogs } from './task.log';
+import { userIntegrationContentTaskLogs } from './user-integration-content-task.log';
 
 // Domain type
 
-export interface Task {
+export interface UserIntegrationContentTask {
   id: string;
   userId: string;
   userIntegrationId: string | null;
   integrationDomain: string;
   taskType: string;
-  status: TaskStatus;
+  status: UserIntegrationContentTaskStatus;
   payload: Record<string, any>;
   outputCount: number | null;
   followUpTaskCount: number | null;
@@ -41,7 +41,8 @@ export interface Task {
   updatedAt: Date;
 }
 
-export interface TaskReadManyInput extends BaseReadManyInput {
+export interface UserIntegrationContentTaskReadManyInput
+  extends BaseReadManyInput {
   userId: string;
   inStatuses?: string[];
   inIntegrationDomains?: string[];
@@ -51,7 +52,7 @@ export interface TaskReadManyInput extends BaseReadManyInput {
 // Normalized, pre-redacted input the mirror hands in for each lifecycle event.
 // Deliberately decoupled from Bull's Job type (TaskMirrorService does the
 // extraction/redaction) so this service never imports bull.
-export interface TaskSyncInput {
+export interface UserIntegrationContentTaskSyncInput {
   bullJobId: string;
   userId: string;
   userIntegrationId?: string | null;
@@ -64,18 +65,24 @@ export interface TaskSyncInput {
   error?: string;
 }
 
-const TERMINAL_STATUSES: TaskStatus[] = ['completed', 'failed', 'stalled'];
+const TERMINAL_STATUSES: UserIntegrationContentTaskStatus[] = [
+  'completed',
+  'failed',
+  'stalled',
+];
 
 @Injectable()
-export class TaskService {
+export class UserIntegrationContentTaskService {
   constructor(
-    @InjectRepository(TaskEntity)
-    private readonly taskRepository: Repository<TaskEntity>,
+    @InjectRepository(UserIntegrationContentTaskEntity)
+    private readonly taskRepository: Repository<UserIntegrationContentTaskEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
 
-  private toTask(entity: TaskEntity): Task {
+  private toTask(
+    entity: UserIntegrationContentTaskEntity,
+  ): UserIntegrationContentTask {
     return {
       id: entity.id,
       userId: entity.userId,
@@ -99,17 +106,19 @@ export class TaskService {
   // -- Read side (the API) -------------------------------------------------
 
   async readMany(
-    values: TaskReadManyInput,
-  ): Promise<{ total: number; results: Task[] }> {
+    values: UserIntegrationContentTaskReadManyInput,
+  ): Promise<{ total: number; results: UserIntegrationContentTask[] }> {
     const context = {
-      module: 'TaskService',
+      module: 'UserIntegrationContentTaskService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
       userId: values.userId,
     };
 
     this.logger.logWithContext(
-      taskLogs.readManyStarting.replace({ userId: values.userId }),
+      userIntegrationContentTaskLogs.readManyStarting.replace({
+        userId: values.userId,
+      }),
       context,
     );
 
@@ -141,27 +150,30 @@ export class TaskService {
     const [entities, total] = await qb.getManyAndCount();
 
     this.logger.logWithContext(
-      taskLogs.readManyComplete.replace({ total }),
+      userIntegrationContentTaskLogs.readManyComplete.replace({ total }),
       context,
     );
 
     return { total, results: entities.map((e) => this.toTask(e)) };
   }
 
-  async readOne(userId: string, id: string): Promise<Task> {
+  async readOne(
+    userId: string,
+    id: string,
+  ): Promise<UserIntegrationContentTask> {
     const entity = await this.taskRepository.findOne({ where: { id, userId } });
 
     if (!entity) {
       this.logger.errorWithContext(
-        taskLogs.readOneNotFoundError.replace({ id }),
+        userIntegrationContentTaskLogs.readOneNotFoundError.replace({ id }),
         '',
         {
-          module: 'TaskService',
+          module: 'UserIntegrationContentTaskService',
           method: 'readOne',
           ...this.contextService.getLoggingContext(),
         },
       );
-      throw new TaskNotFoundError(id);
+      throw new UserIntegrationContentTaskNotFoundError(id);
     }
 
     return this.toTask(entity);
@@ -169,23 +181,27 @@ export class TaskService {
 
   // -- Mirror side (written by TaskMirrorService off Bull events) ----------
 
-  async recordQueued(input: TaskSyncInput): Promise<void> {
+  async recordQueued(
+    input: UserIntegrationContentTaskSyncInput,
+  ): Promise<void> {
     await this.applyEvent('queued', input);
   }
 
-  async markActive(input: TaskSyncInput): Promise<void> {
+  async markActive(input: UserIntegrationContentTaskSyncInput): Promise<void> {
     await this.applyEvent('active', input);
   }
 
-  async markCompleted(input: TaskSyncInput): Promise<void> {
+  async markCompleted(
+    input: UserIntegrationContentTaskSyncInput,
+  ): Promise<void> {
     await this.applyEvent('completed', input);
   }
 
-  async markFailed(input: TaskSyncInput): Promise<void> {
+  async markFailed(input: UserIntegrationContentTaskSyncInput): Promise<void> {
     await this.applyEvent('failed', input);
   }
 
-  async markStalled(input: TaskSyncInput): Promise<void> {
+  async markStalled(input: UserIntegrationContentTaskSyncInput): Promise<void> {
     await this.applyEvent('stalled', input);
   }
 
@@ -196,11 +212,14 @@ export class TaskService {
   // `queued` event when an open row already exists is a dedup hit (the same task
   // re-enqueued while still pending) and is ignored, not duplicated.
   private async applyEvent(
-    status: TaskStatus,
-    input: TaskSyncInput,
+    status: UserIntegrationContentTaskStatus,
+    input: UserIntegrationContentTaskSyncInput,
   ): Promise<void> {
     const open = await this.taskRepository.findOne({
-      where: { bullJobId: input.bullJobId, status: In(TASK_LIVE_STATUSES) },
+      where: {
+        bullJobId: input.bullJobId,
+        status: In(USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES),
+      },
       order: { createdAt: 'DESC' },
     });
 
@@ -241,7 +260,9 @@ export class TaskService {
     await this.taskRepository.save(entity);
   }
 
-  private baseColumns(input: TaskSyncInput): Partial<TaskEntity> {
+  private baseColumns(
+    input: UserIntegrationContentTaskSyncInput,
+  ): Partial<UserIntegrationContentTaskEntity> {
     return {
       userId: input.userId,
       userIntegrationId: input.userIntegrationId ?? null,
@@ -267,9 +288,11 @@ export class TaskService {
     const count = result.affected ?? 0;
     if (count > 0) {
       this.logger.logWithContext(
-        taskLogs.reconcileStalledComplete.replace({ count }),
+        userIntegrationContentTaskLogs.reconcileStalledComplete.replace({
+          count,
+        }),
         {
-          module: 'TaskService',
+          module: 'UserIntegrationContentTaskService',
           method: 'reconcileStalled',
           ...this.contextService.getLoggingContext(),
         },

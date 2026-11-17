@@ -70,7 +70,7 @@ import { UserIntegrationEmbeddingConfigModule } from '../../v1/user-integration-
 import { IntegrationConfigModule } from '../../v1/integration-config/integration-config.module';
 import { CredentialModule } from '../../common/credential/credential.module';
 import { SearchModule } from '../../v1/search/search.module';
-import { TaskModule } from '../../v1/task/task.module';
+import { UserIntegrationContentTaskModule } from '../../v1/user-integration-content-task/user-integration-content-task.module';
 
 import { PollingScheduler } from './polling.scheduler';
 import { PollingProducer } from './polling.producer';
@@ -126,7 +126,7 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     UserIntegrationEmbeddingConfigModule,
     IntegrationConfigModule,
     SearchModule,
-    TaskModule,
+    UserIntegrationContentTaskModule,
   ],
   providers: [
     PollingScheduler,

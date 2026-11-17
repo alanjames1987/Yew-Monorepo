@@ -13,14 +13,15 @@ import {
 // `active` because its worker died before emitting a terminal event (Bull purges
 // finished jobs via removeOnComplete, so a missed terminal event can't be
 // re-derived from the queue - see task-mirror.service.ts).
-export type TaskStatus =
+export type UserIntegrationContentTaskStatus =
   | 'queued'
   | 'active'
   | 'completed'
   | 'failed'
   | 'stalled';
 
-export const TASK_LIVE_STATUSES: TaskStatus[] = ['queued', 'active'];
+export const USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES: UserIntegrationContentTaskStatus[] =
+  ['queued', 'active'];
 
 // A Postgres mirror of a Bull `task-runner` job (Trello dHtQD5aE / Sfpc5Ixk).
 // Bull/Redis holds the real task and purges it the instant it finishes; this
@@ -32,7 +33,7 @@ export const TASK_LIVE_STATUSES: TaskStatus[] = ['queued', 'active'];
 @Index(['userId', 'status'])
 @Index(['userId', 'createdAt'])
 @Index(['bullJobId'])
-export class TaskEntity {
+export class UserIntegrationContentTaskEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
@@ -52,12 +53,12 @@ export class TaskEntity {
 
   // Bull's content-derived job id, used to correlate lifecycle events back to
   // this row. Reused across cron cycles, so correlation always targets the
-  // latest NON-terminal row for a given bullJobId (see TaskService).
+  // latest NON-terminal row for a given bullJobId (see UserIntegrationContentTaskService).
   @Column({ type: 'varchar', length: 255, nullable: true })
   public bullJobId: string | null;
 
   @Column({ type: 'varchar', length: 32 })
-  public status: TaskStatus;
+  public status: UserIntegrationContentTaskStatus;
 
   // Redacted copy of the Bull job.data - credentials/config/syncState are
   // stripped before persisting (see TaskMirrorService.toInput). Display only.

@@ -5,7 +5,7 @@ import {
   BaseReadOneResponseDTO,
 } from '../../../common/dto/responses';
 
-export class TaskResult {
+export class UserIntegrationContentTaskResult {
   @ApiProperty({ type: String })
   public id: string;
 
@@ -62,22 +62,22 @@ export class TaskResult {
   public updatedAt: Date;
 }
 
-export class TaskReadOneResponseDTO extends BaseReadOneResponseDTO {
+export class UserIntegrationContentTaskReadOneResponseDTO extends BaseReadOneResponseDTO {
   constructor(value: any) {
     super(value);
     this.operation = 'userIntegrationContentTask.readOne';
   }
 
-  @ApiProperty({ type: TaskResult })
-  public result: TaskResult;
+  @ApiProperty({ type: UserIntegrationContentTaskResult })
+  public result: UserIntegrationContentTaskResult;
 }
 
-export class TaskReadManyResponseDTO extends BaseReadManyResponseDTO {
+export class UserIntegrationContentTaskReadManyResponseDTO extends BaseReadManyResponseDTO {
   constructor(value: any) {
     super(value);
     this.operation = 'userIntegrationContentTask.readMany';
   }
 
-  @ApiProperty({ type: [TaskResult] })
-  public results: TaskResult[];
+  @ApiProperty({ type: [UserIntegrationContentTaskResult] })
+  public results: UserIntegrationContentTaskResult[];
 }

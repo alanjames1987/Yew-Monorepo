@@ -6,9 +6,12 @@ import { Job, Queue } from 'bull';
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
-import { TaskService, TaskSyncInput } from '../../v1/task/task.service';
+import {
+  UserIntegrationContentTaskService,
+  UserIntegrationContentTaskSyncInput,
+} from '../../v1/user-integration-content-task/user-integration-content-task.service';
 
-import { taskLogs } from '../../v1/task/task.log';
+import { userIntegrationContentTaskLogs } from '../../v1/user-integration-content-task/user-integration-content-task.log';
 
 // Keys in a Bull job's data that hold secrets or runtime-injected blobs - never
 // persist these to the mirror table (see docs/skills integration contract).
@@ -22,7 +25,7 @@ const STALLED_AFTER_MS = 2 * 60 * 60 * 1000; // 2 hours
 const RECONCILE_INTERVAL_MS = 30 * 60 * 1000; // every 30 minutes
 
 /**
- * Mirrors the Bull `task-runner` lifecycle into Postgres (via TaskService) so
+ * Mirrors the Bull `task-runner` lifecycle into Postgres (via UserIntegrationContentTaskService) so
  * the task table is a durable, queryable copy of what the queue is doing. Pure
  * observer: it attaches queue listeners exactly like PollingProducer does and
  * never influences job execution - every write is wrapped so a mirror failure
@@ -34,7 +37,7 @@ const RECONCILE_INTERVAL_MS = 30 * 60 * 1000; // every 30 minutes
 export class TaskMirrorService implements OnModuleInit {
   constructor(
     @InjectQueue('task-runner') private readonly queue: Queue,
-    private readonly taskService: TaskService,
+    private readonly taskService: UserIntegrationContentTaskService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -90,7 +93,7 @@ export class TaskMirrorService implements OnModuleInit {
       await this.taskService.reconcileStalled(STALLED_AFTER_MS);
     } catch (error) {
       this.logger.errorWithContext(
-        taskLogs.mirrorError.replace({
+        userIntegrationContentTaskLogs.mirrorError.replace({
           jobId: 'reconcile',
           error: error instanceof Error ? error.message : String(error),
         }),
@@ -106,7 +109,7 @@ export class TaskMirrorService implements OnModuleInit {
 
   // Normalizes a Bull job into the service's input, stripping secret/injected
   // keys from the stored payload.
-  private toInput(job: Job): TaskSyncInput {
+  private toInput(job: Job): UserIntegrationContentTaskSyncInput {
     const data = job.data || {};
     const payload: Record<string, any> = { ...data };
     for (const key of REDACTED_KEYS) {
@@ -131,7 +134,7 @@ export class TaskMirrorService implements OnModuleInit {
       await fn();
     } catch (error) {
       this.logger.errorWithContext(
-        taskLogs.mirrorError.replace({
+        userIntegrationContentTaskLogs.mirrorError.replace({
           jobId: String(job.id),
           error: error instanceof Error ? error.message : String(error),
         }),

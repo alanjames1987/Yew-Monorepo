@@ -13,15 +13,15 @@ import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
 
-import { TaskService } from './task.service';
+import { UserIntegrationContentTaskService } from './user-integration-content-task.service';
 
-import { TaskNotFoundError } from './task.error';
+import { UserIntegrationContentTaskNotFoundError } from './user-integration-content-task.error';
 
-import { TaskReadManyQueryDTO } from './dto/request.dto';
+import { UserIntegrationContentTaskReadManyQueryDTO } from './dto/request.dto';
 
 import {
-  TaskReadManyResponseDTO,
-  TaskReadOneResponseDTO,
+  UserIntegrationContentTaskReadManyResponseDTO,
+  UserIntegrationContentTaskReadOneResponseDTO,
 } from './dto/response.dto';
 
 // Read-only. Tasks are written internally by TaskMirrorService off Bull events;
@@ -34,21 +34,23 @@ import {
   version: '1',
   path: 'user-integration-content-task',
 })
-export class TaskController {
-  constructor(private readonly taskService: TaskService) {}
+export class UserIntegrationContentTaskController {
+  constructor(
+    private readonly taskService: UserIntegrationContentTaskService,
+  ) {}
 
   @Get()
-  @ApiOkResponse({ type: TaskReadManyResponseDTO })
+  @ApiOkResponse({ type: UserIntegrationContentTaskReadManyResponseDTO })
   async readMany(
     @Req() req: BaseRequest,
-    @Query() query: TaskReadManyQueryDTO,
-  ): Promise<TaskReadManyResponseDTO> {
+    @Query() query: UserIntegrationContentTaskReadManyQueryDTO,
+  ): Promise<UserIntegrationContentTaskReadManyResponseDTO> {
     const { total, results } = await this.taskService.readMany({
       userId: req.user.id,
       ...query,
     });
 
-    return new TaskReadManyResponseDTO({
+    return new UserIntegrationContentTaskReadManyResponseDTO({
       query,
       pagination: { total },
       results,
@@ -56,16 +58,16 @@ export class TaskController {
   }
 
   @Get(':id')
-  @ApiOkResponse({ type: TaskReadOneResponseDTO })
+  @ApiOkResponse({ type: UserIntegrationContentTaskReadOneResponseDTO })
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
-  ): Promise<TaskReadOneResponseDTO> {
+  ): Promise<UserIntegrationContentTaskReadOneResponseDTO> {
     try {
       const result = await this.taskService.readOne(req.user.id, id);
-      return new TaskReadOneResponseDTO({ result });
+      return new UserIntegrationContentTaskReadOneResponseDTO({ result });
     } catch (error) {
-      if (error instanceof TaskNotFoundError) {
+      if (error instanceof UserIntegrationContentTaskNotFoundError) {
         throw new NotFoundException(error.message);
       }
       throw error;

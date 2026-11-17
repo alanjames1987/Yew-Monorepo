@@ -18,7 +18,7 @@ const TASK_STATUSES = [
   'stalled',
 ] as const;
 
-export class TaskReadManyQueryDTO extends BaseReadManyQueryDTO {
+export class UserIntegrationContentTaskReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
     super(value);
     Object.assign(this, value);
