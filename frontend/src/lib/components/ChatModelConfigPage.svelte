@@ -552,7 +552,7 @@
 
       {#if showMaxSteps}
         <div class="space-y-1.5">
-          <Label for="cm-max-steps">Max steps per run</Label>
+          <Label for="cm-max-steps">Max Steps Per Run</Label>
           <Input
             id="cm-max-steps"
             type="number"

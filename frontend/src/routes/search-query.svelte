@@ -227,7 +227,7 @@
         >
       </p>
       <div class="flex items-center gap-2">
-        <span class="text-muted-foreground text-sm">Items per page</span>
+        <span class="text-muted-foreground text-sm">Items Per Page</span>
         <Select
           type="single"
           value={String(itemsPerPage)}

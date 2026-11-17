@@ -503,7 +503,7 @@
       </div>
 
       <div class="space-y-1.5">
-        <Label for="cc-min-confidence">Minimum confidence (optional)</Label>
+        <Label for="cc-min-confidence">Minimum Confidence (optional)</Label>
         <Input
           id="cc-min-confidence"
           type="number"
