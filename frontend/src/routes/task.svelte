@@ -21,6 +21,12 @@
     SheetTitle,
   } from '$lib/components/ui/sheet';
   import * as Pagination from '$lib/components/ui/pagination';
+  import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+  } from '$lib/components/ui/select';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
 
@@ -62,7 +68,8 @@
   let currentPage = $state(1);
   let totalPages = $state(1);
   let totalItems = $state(0);
-  const itemsPerPage = 20;
+  let itemsPerPage = $state(25);
+  const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
 
   let selectedTask = $state<TaskResult | null>(null);
   let isDetailOpen = $state(false);
@@ -117,6 +124,15 @@
     fetchTasks();
   }
 
+  function setItemsPerPage(next: number) {
+    if (next === itemsPerPage) return;
+    itemsPerPage = next;
+    // Changing page size invalidates the current page offset - go back to 1.
+    currentPage = 1;
+    updateRouteQuery({ perPage: next === 25 ? null : next, page: null });
+    fetchTasks();
+  }
+
   function openDetail(task: TaskResult) {
     selectedTask = task;
     isDetailOpen = true;
@@ -152,6 +168,13 @@
     const f = getRouteParam('filter');
     if (f === 'history' || f === 'all') {
       filter = f;
+    }
+    const perPage = getRouteParam('perPage');
+    if (perPage) {
+      const perPageNum = parseInt(perPage, 10);
+      if (ITEMS_PER_PAGE_OPTIONS.includes(perPageNum)) {
+        itemsPerPage = perPageNum;
+      }
     }
     const page = getRouteParam('page');
     if (page) {
@@ -203,13 +226,30 @@
       </Button>
     </div>
 
-    <!-- Total -->
-    <p class="text-muted-foreground mb-3 text-sm">
-      Total:
-      <span class="text-foreground font-medium tabular-nums"
-        >{totalItems.toLocaleString()}</span
-      >
-    </p>
+    <!-- Total + items per page -->
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <p class="text-muted-foreground text-sm">
+        Total:
+        <span class="text-foreground font-medium tabular-nums"
+          >{totalItems.toLocaleString()}</span
+        >
+      </p>
+      <div class="flex items-center gap-2">
+        <span class="text-muted-foreground text-sm">Items per page</span>
+        <Select
+          type="single"
+          value={String(itemsPerPage)}
+          onValueChange={(v) => setItemsPerPage(Number(v))}
+        >
+          <SelectTrigger class="w-20">{itemsPerPage}</SelectTrigger>
+          <SelectContent>
+            {#each ITEMS_PER_PAGE_OPTIONS as n}
+              <SelectItem value={String(n)} label={String(n)} />
+            {/each}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
 
     <!-- Loading -->
     {#if isLoading}
