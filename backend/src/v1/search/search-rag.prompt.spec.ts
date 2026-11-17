@@ -1,25 +1,25 @@
 import {
-  SEARCH_SUMMARY_INSTRUCTIONS,
-  SEARCH_SUMMARY_MAX_CONTEXT_TOKENS,
-  SEARCH_SUMMARY_MAX_PASSAGE_TOKENS,
-  SummarySource,
-  buildSearchSummarySystemPrompt,
-  buildSearchSummaryUserPrompt,
+  SEARCH_RAG_INSTRUCTIONS,
+  SEARCH_RAG_MAX_CONTEXT_TOKENS,
+  SEARCH_RAG_MAX_PASSAGE_TOKENS,
+  RagSource,
+  buildSearchRagSystemPrompt,
+  buildSearchRagUserPrompt,
   estimateTokens,
-  searchSummaryStatus,
-} from './search-summary.prompt';
+  searchRagStatus,
+} from './search-rag.prompt';
 
-// ~4 chars/token - the documented estimate buildSearchSummaryUserPrompt uses
-// (see CHARS_PER_TOKEN in search-summary.prompt.ts).
+// ~4 chars/token - the documented estimate buildSearchRagUserPrompt uses
+// (see CHARS_PER_TOKEN in search-rag.prompt.ts).
 const CHARS_PER_TOKEN = 4;
-const MAX_PASSAGE_CHARS = SEARCH_SUMMARY_MAX_PASSAGE_TOKENS * CHARS_PER_TOKEN;
+const MAX_PASSAGE_CHARS = SEARCH_RAG_MAX_PASSAGE_TOKENS * CHARS_PER_TOKEN;
 
 function source(
   overrides: {
     content?: Record<string, any>;
     passage?: string | null;
   } = {},
-): SummarySource {
+): RagSource {
   return {
     content: {
       id: 'content-1',
@@ -36,33 +36,31 @@ function source(
   };
 }
 
-describe('buildSearchSummarySystemPrompt', () => {
+describe('buildSearchRagSystemPrompt', () => {
   it('puts the personality before the fixed instructions', () => {
-    expect(buildSearchSummarySystemPrompt('Be terse.')).toBe(
-      `Be terse.\n\n${SEARCH_SUMMARY_INSTRUCTIONS}`,
+    expect(buildSearchRagSystemPrompt('Be terse.')).toBe(
+      `Be terse.\n\n${SEARCH_RAG_INSTRUCTIONS}`,
     );
   });
 
   it('uses only the instructions with no personality', () => {
-    expect(buildSearchSummarySystemPrompt(null)).toBe(
-      SEARCH_SUMMARY_INSTRUCTIONS,
-    );
-    expect(buildSearchSummarySystemPrompt('   ')).toBe(
-      SEARCH_SUMMARY_INSTRUCTIONS,
-    );
+    expect(buildSearchRagSystemPrompt(null)).toBe(SEARCH_RAG_INSTRUCTIONS);
+    expect(buildSearchRagSystemPrompt('   ')).toBe(SEARCH_RAG_INSTRUCTIONS);
   });
 });
 
-describe('buildSearchSummaryUserPrompt', () => {
+describe('buildSearchRagUserPrompt', () => {
   it('numbers each source with its source and date, using the passage text', () => {
-    const { prompt, includedCount, droppedCount } =
-      buildSearchSummaryUserPrompt('plans', [
+    const { prompt, includedCount, droppedCount } = buildSearchRagUserPrompt(
+      'plans',
+      [
         source({ passage: 'First matched passage' }),
         source({
           content: { integrationDomain: 'slack', externalTimestamp: null },
           passage: 'Second matched passage',
         }),
-      ]);
+      ],
+    );
 
     expect(includedCount).toBe(2);
     expect(droppedCount).toBe(0);
@@ -74,7 +72,7 @@ describe('buildSearchSummaryUserPrompt', () => {
   });
 
   it('prefers the passage over searchableText', () => {
-    const { prompt } = buildSearchSummaryUserPrompt('plans', [
+    const { prompt } = buildSearchRagUserPrompt('plans', [
       source({
         content: { searchableText: 'Full document searchable text' },
         passage: 'Just the relevant passage',
@@ -86,7 +84,7 @@ describe('buildSearchSummaryUserPrompt', () => {
   });
 
   it('falls back to searchableText when there is no passage', () => {
-    const { prompt } = buildSearchSummaryUserPrompt('plans', [
+    const { prompt } = buildSearchRagUserPrompt('plans', [
       source({ passage: null }),
     ]);
 
@@ -94,7 +92,7 @@ describe('buildSearchSummaryUserPrompt', () => {
   });
 
   it('falls back to the content JSON when there is no passage or searchable text', () => {
-    const { prompt } = buildSearchSummaryUserPrompt('plans', [
+    const { prompt } = buildSearchRagUserPrompt('plans', [
       source({ content: { searchableText: null }, passage: null }),
     ]);
 
@@ -103,7 +101,7 @@ describe('buildSearchSummaryUserPrompt', () => {
 
   it('truncates a single long passage to the per-passage budget', () => {
     const long = 'a'.repeat(MAX_PASSAGE_CHARS + 500);
-    const { prompt } = buildSearchSummaryUserPrompt('plans', [
+    const { prompt } = buildSearchRagUserPrompt('plans', [
       source({ passage: long }),
     ]);
 
@@ -114,14 +112,15 @@ describe('buildSearchSummaryUserPrompt', () => {
   it('drops the lowest-ranked passages once the token budget is spent, reporting droppedCount', () => {
     const long = 'b'.repeat(MAX_PASSAGE_CHARS);
     const perBlockTokens = estimateTokens(long);
-    const count =
-      Math.ceil(SEARCH_SUMMARY_MAX_CONTEXT_TOKENS / perBlockTokens) + 3;
+    const count = Math.ceil(SEARCH_RAG_MAX_CONTEXT_TOKENS / perBlockTokens) + 3;
     const sources = Array.from({ length: count }, () =>
       source({ passage: long }),
     );
 
-    const { prompt, includedCount, droppedCount } =
-      buildSearchSummaryUserPrompt('plans', sources);
+    const { prompt, includedCount, droppedCount } = buildSearchRagUserPrompt(
+      'plans',
+      sources,
+    );
 
     expect(includedCount).toBeLessThan(count);
     expect(includedCount).toBeGreaterThan(0);
@@ -129,17 +128,15 @@ describe('buildSearchSummaryUserPrompt', () => {
     expect(prompt).toContain(`[${includedCount}]`);
     expect(prompt).not.toContain(`[${includedCount + 1}]`);
     expect(estimateTokens(prompt)).toBeLessThan(
-      SEARCH_SUMMARY_MAX_CONTEXT_TOKENS + perBlockTokens,
+      SEARCH_RAG_MAX_CONTEXT_TOKENS + perBlockTokens,
     );
   });
 });
 
-describe('searchSummaryStatus', () => {
+describe('searchRagStatus', () => {
   it('reads as "<outcome> from N results"', () => {
-    expect(searchSummaryStatus('processed', 12)).toBe(
-      'processed from 12 results',
-    );
-    expect(searchSummaryStatus('failed', 1)).toBe('failed from 1 result');
-    expect(searchSummaryStatus('skipped', 0)).toBe('skipped from 0 results');
+    expect(searchRagStatus('processed', 12)).toBe('processed from 12 results');
+    expect(searchRagStatus('failed', 1)).toBe('failed from 1 result');
+    expect(searchRagStatus('skipped', 0)).toBe('skipped from 0 results');
   });
 });

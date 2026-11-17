@@ -42,6 +42,16 @@ export class SearchQueryEntity {
   })
   public source: SearchQuerySource;
 
+  // The first (up to) 10 results this search returned, in rank order, kept so
+  // the results can be reprocessed or correlated later without re-running the
+  // search (ddB2QGJ2). Null for searches recorded before this was added.
+  // Each entry: { contentId, integrationDomain, rank }.
+  @Column({
+    type: 'jsonb',
+    nullable: true,
+  })
+  public topResults: Record<string, any>[] | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 

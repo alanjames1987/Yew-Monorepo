@@ -181,6 +181,25 @@ export class SearchTool {
       : undefined;
     const updatedAtToDate = updatedAtTo ? new Date(updatedAtTo) : undefined;
 
+    const query = new SearchReadManyQueryDTO({
+      q,
+      skip,
+      limit,
+      sortKey,
+      sortValue,
+      inIds,
+      ninIds,
+      inUserIntegrationIds,
+      ninUserIntegrationIds,
+      updatedAtFrom: updatedAtFromDate,
+      updatedAtTo: updatedAtToDate,
+      embeddingConfigId,
+    });
+
+    const { total, results } = await this.searchService.search(userId, query);
+
+    // Record the search after running it so we can keep the first 10 results
+    // in rank order on the row (ddB2QGJ2), same as the REST search path.
     await this.searchQueryService.createOne({
       userId,
       source: 'mcp',
@@ -198,24 +217,12 @@ export class SearchTool {
         updatedAtTo: updatedAtToDate,
         embeddingConfigId,
       },
+      topResults: results.slice(0, 10).map((result, index) => ({
+        contentId: result.id,
+        integrationDomain: result.integrationDomain,
+        rank: index,
+      })),
     });
-
-    const query = new SearchReadManyQueryDTO({
-      q,
-      skip,
-      limit,
-      sortKey,
-      sortValue,
-      inIds,
-      ninIds,
-      inUserIntegrationIds,
-      ninUserIntegrationIds,
-      updatedAtFrom: updatedAtFromDate,
-      updatedAtTo: updatedAtToDate,
-      embeddingConfigId,
-    });
-
-    const { total, results } = await this.searchService.search(userId, query);
 
     const items = results.map((result) => ({
       userIntegrationContentId: result.id,

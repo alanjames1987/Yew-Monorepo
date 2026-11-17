@@ -22,19 +22,19 @@ export const searchLogs = createLogs('searchLogs', {
     'OpenSearch search completed: returned $COUNT results',
   opensearchSearchFailed: 'OpenSearch search failed: $ERROR',
 
-  // GET /search/summary - see search-summary.service.ts
-  summaryStarting:
+  // GET /search/rag - see search-rag.service.ts
+  ragStarting:
     'Search summary initiated with RAG config $RAG_CONFIG_ID for query: $QUERY',
-  summarySkippedNoResults:
+  ragSkippedNoResults:
     'Search summary skipped for RAG config $RAG_CONFIG_ID: search returned 0 results',
-  summaryComplete:
+  ragComplete:
     'Search summary completed with RAG config $RAG_CONFIG_ID from $COUNT results',
   // The token budget dropped the lowest-ranked passages - visible, never
-  // silent (see buildSearchSummaryUserPrompt).
-  summaryContextTrimmed:
+  // silent (see buildSearchRagUserPrompt).
+  ragContextTrimmed:
     'Search summary context budget dropped $DROPPED of $TOTAL passages; summarizing top $COUNT',
-  summaryFailed: 'Search summary failed: $ERROR',
-  // Post-hoc citation scoring (GET /search/summary, citationConfigId) -
+  ragFailed: 'Search summary failed: $ERROR',
+  // Post-hoc citation scoring (GET /search/rag, citationConfigId) -
   // best-effort: a failure returns no sources, never fails the summary.
   citationComplete:
     'Citation scoring complete with config $CITATION_CONFIG_ID: $COUNT sources cited',

@@ -1,12 +1,12 @@
 import { buildChatModel } from '../../common/llm/build-chat-model';
 import { RagConfigNotFoundError } from '../rag-config/rag-config.error';
 
-import { SearchSummaryService } from './search-summary.service';
+import { SearchRagService } from './search-rag.service';
 import { searchLogs } from './search.log';
 import {
-  SEARCH_SUMMARY_MAX_PASSAGE_TOKENS,
-  buildSearchSummaryUserPrompt,
-} from './search-summary.prompt';
+  SEARCH_RAG_MAX_PASSAGE_TOKENS,
+  buildSearchRagUserPrompt,
+} from './search-rag.prompt';
 
 jest.mock('../../common/llm/build-chat-model', () => ({
   buildChatModel: jest.fn(),
@@ -52,18 +52,18 @@ function streamOf(...contents: unknown[]) {
   };
 }
 
-describe('SearchSummaryService', () => {
-  let searchService: { searchForSummary: jest.Mock };
+describe('SearchRagService', () => {
+  let searchService: { searchForRag: jest.Mock };
   let ragConfigService: { readOneWithCredentialsForUser: jest.Mock };
   let citationConfigService: { readOneWithCredentialsForUser: jest.Mock };
   let logger: { logWithContext: jest.Mock; errorWithContext: jest.Mock };
   let stream: jest.Mock;
   let onChunk: jest.Mock;
-  let service: SearchSummaryService;
+  let service: SearchRagService;
 
   beforeEach(() => {
     searchService = {
-      searchForSummary: jest
+      searchForRag: jest
         .fn()
         .mockResolvedValue({ total: 1, items: [summaryItem] }),
     };
@@ -78,7 +78,7 @@ describe('SearchSummaryService', () => {
     onChunk = jest.fn();
     (buildChatModel as jest.Mock).mockReset().mockResolvedValue({ stream });
 
-    service = new SearchSummaryService(
+    service = new SearchRagService(
       searchService as any,
       ragConfigService as any,
       logger as any,
@@ -101,7 +101,7 @@ describe('SearchSummaryService', () => {
 
     // The page's ragConfigId is stripped; the rest of the search input is
     // forwarded to the summary-specific retrieval.
-    expect(searchService.searchForSummary).toHaveBeenCalledWith('user-1', {
+    expect(searchService.searchForRag).toHaveBeenCalledWith('user-1', {
       q: 'plans',
       limit: 5,
     });
@@ -155,14 +155,12 @@ describe('SearchSummaryService', () => {
   });
 
   it('counts only the passages that fit in the prompt and logs the drop', async () => {
-    const long = 'x'.repeat(
-      SEARCH_SUMMARY_MAX_PASSAGE_TOKENS * CHARS_PER_TOKEN,
-    );
+    const long = 'x'.repeat(SEARCH_RAG_MAX_PASSAGE_TOKENS * CHARS_PER_TOKEN);
     const items = Array.from({ length: 20 }, (_, index) => ({
       content: { ...searchResult, id: `content-${index}` },
       passage: long,
     }));
-    searchService.searchForSummary.mockResolvedValue({ total: 20, items });
+    searchService.searchForRag.mockResolvedValue({ total: 20, items });
 
     const output = await service.summarize(
       'user-1',
@@ -170,14 +168,11 @@ describe('SearchSummaryService', () => {
       onChunk,
     );
 
-    const { includedCount } = buildSearchSummaryUserPrompt(
-      'plans',
-      items as any,
-    );
+    const { includedCount } = buildSearchRagUserPrompt('plans', items as any);
     expect(includedCount).toBeLessThan(20);
     expect(output.status).toBe(`processed from ${includedCount} results`);
     expect(logger.logWithContext).toHaveBeenCalledWith(
-      searchLogs.summaryContextTrimmed.replace({
+      searchLogs.ragContextTrimmed.replace({
         dropped: 20 - includedCount,
         total: 20,
         count: includedCount,
@@ -187,7 +182,7 @@ describe('SearchSummaryService', () => {
   });
 
   it('skips the model call when the search returns nothing', async () => {
-    searchService.searchForSummary.mockResolvedValue({ total: 0, items: [] });
+    searchService.searchForRag.mockResolvedValue({ total: 0, items: [] });
 
     const output = await service.summarize(
       'user-1',
@@ -218,7 +213,7 @@ describe('SearchSummaryService', () => {
     });
     expect(output.ragConfig).not.toHaveProperty('apiKey');
     expect(logger.errorWithContext).toHaveBeenCalledWith(
-      searchLogs.summaryFailed.replace({
+      searchLogs.ragFailed.replace({
         error:
           "Failed to summarize search results with RAG config 'rag-1': 401 invalid x-api-key",
       }),
@@ -239,6 +234,6 @@ describe('SearchSummaryService', () => {
         onChunk,
       ),
     ).rejects.toBeInstanceOf(RagConfigNotFoundError);
-    expect(searchService.searchForSummary).not.toHaveBeenCalled();
+    expect(searchService.searchForRag).not.toHaveBeenCalled();
   });
 });

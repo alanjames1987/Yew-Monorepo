@@ -62,7 +62,7 @@ export type AgentCompletionOutcome =
   | 'error';
 
 // Mirror of agent/src/types.ts CitedSource - the agent emits these on its
-// completion event, same shape as the summary endpoint's CitedSource.
+// completion event, same shape as the rag endpoint's CitedSource.
 export interface CitedSource {
   id: string;
   integrationDomain: string;

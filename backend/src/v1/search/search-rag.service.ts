@@ -18,19 +18,19 @@ import {
 import { UserIntegrationContent } from '../user-integration-content/user-integration-content.service';
 
 import { SearchReadManyInput, SearchService } from './search.service';
-import { RagSummaryFailedError } from './search.error';
+import { RagFailedError } from './search.error';
 import { searchLogs } from './search.log';
 import {
-  SEARCH_SUMMARY_MAX_TOKENS,
-  SEARCH_SUMMARY_TIMEOUT_MS,
-  buildSearchSummarySystemPrompt,
-  buildSearchSummaryUserPrompt,
-  searchSummaryStatus,
-} from './search-summary.prompt';
+  SEARCH_RAG_MAX_TOKENS,
+  SEARCH_RAG_TIMEOUT_MS,
+  buildSearchRagSystemPrompt,
+  buildSearchRagUserPrompt,
+  searchRagStatus,
+} from './search-rag.prompt';
 
 // Inputs
 
-export interface SearchSummaryInput extends SearchReadManyInput {
+export interface SearchRagInput extends SearchReadManyInput {
   ragConfigId: string;
   // Optional cross-encoder config for post-hoc source attribution. When set,
   // each source the summary was built from is scored against the generated
@@ -57,10 +57,10 @@ export interface CitedSource {
   score: number;
 }
 
-export interface SearchSummaryOutput {
+export interface SearchRagOutput {
   summary: string;
   // Human-readable, e.g. "processed from 12 results" - see
-  // searchSummaryStatus(). A failed or skipped summary is still a
+  // searchRagStatus(). A failed or skipped summary is still a
   // successful request; this is how the caller tells them apart.
   status: string;
   // apiKey removed
@@ -77,7 +77,7 @@ export interface SearchSummaryOutput {
 // frontend gets those from GET /search, called alongside this or first.
 
 @Injectable()
-export class SearchSummaryService {
+export class SearchRagService {
   constructor(
     private readonly searchService: SearchService,
     private readonly ragConfigService: RagConfigService,
@@ -88,12 +88,12 @@ export class SearchSummaryService {
 
   async summarize(
     userId: string,
-    input: SearchSummaryInput,
+    input: SearchRagInput,
     onChunk: (text: string) => void,
-  ): Promise<SearchSummaryOutput> {
+  ): Promise<SearchRagOutput> {
     const { ragConfigId, citationConfigId, ...searchInput } = input;
     const context = {
-      module: 'SearchSummaryService',
+      module: 'SearchRagService',
       method: 'summarize',
       ...this.contextService.getLoggingContext(),
       userId,
@@ -108,27 +108,27 @@ export class SearchSummaryService {
     const { apiKey, ...publicRagConfig } = ragConfig;
 
     this.logger.logWithContext(
-      searchLogs.summaryStarting.replace({ ragConfigId, query: input.q }),
+      searchLogs.ragStarting.replace({ ragConfigId, query: input.q }),
       context,
     );
 
     // Summary-specific retrieval: the top-K most-relevant results (fused +
     // reranked), each with its best-matching passage - not the whole UI
     // result page stuffed into the model. See
-    // SearchService.searchForSummary.
-    const { items } = await this.searchService.searchForSummary(
+    // SearchService.searchForRag.
+    const { items } = await this.searchService.searchForRag(
       userId,
       searchInput,
     );
 
     if (items.length === 0) {
       this.logger.logWithContext(
-        searchLogs.summarySkippedNoResults.replace({ ragConfigId }),
+        searchLogs.ragSkippedNoResults.replace({ ragConfigId }),
         context,
       );
       return {
         summary: '',
-        status: searchSummaryStatus('skipped', 0),
+        status: searchRagStatus('skipped', 0),
         ragConfig: publicRagConfig,
         sources: [],
       };
@@ -136,12 +136,14 @@ export class SearchSummaryService {
 
     // The token budget is a backstop that can still drop the lowest-ranked
     // passages, so the status counts what the model was actually given.
-    const { prompt, includedCount, droppedCount } =
-      buildSearchSummaryUserPrompt(input.q, items);
+    const { prompt, includedCount, droppedCount } = buildSearchRagUserPrompt(
+      input.q,
+      items,
+    );
 
     if (droppedCount > 0) {
       this.logger.logWithContext(
-        searchLogs.summaryContextTrimmed.replace({
+        searchLogs.ragContextTrimmed.replace({
           dropped: droppedCount,
           total: items.length,
           count: includedCount,
@@ -154,7 +156,7 @@ export class SearchSummaryService {
       const summary = await this.callModel(ragConfig, prompt, onChunk);
 
       this.logger.logWithContext(
-        searchLogs.summaryComplete.replace({
+        searchLogs.ragComplete.replace({
           ragConfigId,
           count: includedCount,
         }),
@@ -203,22 +205,22 @@ export class SearchSummaryService {
 
       return {
         summary,
-        status: searchSummaryStatus('processed', includedCount),
+        status: searchRagStatus('processed', includedCount),
         ragConfig: publicRagConfig,
         sources,
       };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      const failure = new RagSummaryFailedError(ragConfigId, reason);
+      const failure = new RagFailedError(ragConfigId, reason);
       this.logger.errorWithContext(
-        searchLogs.summaryFailed.replace({ error: failure.message }),
+        searchLogs.ragFailed.replace({ error: failure.message }),
         error instanceof Error ? error.stack || '' : String(error),
         context,
       );
 
       return {
         summary: '',
-        status: searchSummaryStatus('failed', includedCount),
+        status: searchRagStatus('failed', includedCount),
         ragConfig: publicRagConfig,
         sources: [],
       };
@@ -292,15 +294,15 @@ export class SearchSummaryService {
       ragConfig.provider,
       { apiKey: ragConfig.apiKey },
       { model: ragConfig.model, baseUrl: ragConfig.baseUrl },
-      { maxTokens: SEARCH_SUMMARY_MAX_TOKENS, maxRetries: 1 },
+      { maxTokens: SEARCH_RAG_MAX_TOKENS, maxRetries: 1 },
     );
 
     const stream = await model.stream(
       [
-        new SystemMessage(buildSearchSummarySystemPrompt(ragConfig.prompt)),
+        new SystemMessage(buildSearchRagSystemPrompt(ragConfig.prompt)),
         new HumanMessage(prompt),
       ],
-      { signal: AbortSignal.timeout(SEARCH_SUMMARY_TIMEOUT_MS) },
+      { signal: AbortSignal.timeout(SEARCH_RAG_TIMEOUT_MS) },
     );
 
     let full = '';

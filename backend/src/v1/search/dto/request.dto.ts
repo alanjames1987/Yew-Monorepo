@@ -78,10 +78,10 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   public embeddingConfigId?: string;
 
   // Optional reranker applied as the final stage over the fused candidates.
-  // Accepted on both /search and /search/summary (which extends this DTO);
-  // omit for no reranking. On /search/summary the config's topN also sets
+  // Accepted on both /search and /search/rag (which extends this DTO);
+  // omit for no reranking. On /search/rag the config's topN also sets
   // how many top passages the summary is built from (see
-  // SearchService.searchForSummary).
+  // SearchService.searchForRag).
   @ApiPropertyOptional({
     description:
       'Rerank config to apply as the final stage over the fused search results. Omit for no reranking.',
@@ -107,9 +107,9 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   public debug?: boolean;
 }
 
-// GET /search/summary - every GET /search parameter, plus the rag_config
+// GET /search/rag - every GET /search parameter, plus the rag_config
 // whose model writes the summary.
-export class SearchSummaryQueryDTO extends SearchReadManyQueryDTO {
+export class SearchRagQueryDTO extends SearchReadManyQueryDTO {
   constructor(value: any) {
     super(value);
     Object.assign(this, value);
@@ -133,6 +133,16 @@ export class SearchSummaryQueryDTO extends SearchReadManyQueryDTO {
   @IsOptional()
   @IsUUID('4')
   public citationConfigId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Id of the search_query this generation belongs to. When present, the rag output is recorded against it (rag_output).',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  public searchQueryId?: string;
 }
 
 // GET /search/agent - deliberately NOT extending SearchReadManyQueryDTO.
@@ -245,4 +255,14 @@ export class AgentSearchQueryDTO {
   @IsOptional()
   @IsUUID('4')
   public citationConfigId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Id of the search_query this generation belongs to. When present, the agent output is recorded against it (agent_output).',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  public searchQueryId?: string;
 }

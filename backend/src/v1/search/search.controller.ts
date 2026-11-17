@@ -16,7 +16,7 @@ import { BaseRequest } from '../../common/dto/requests';
 
 import { SearchService } from './search.service';
 import { SearchQueryService } from './search-query.service';
-import { SearchSummaryService } from './search-summary.service';
+import { SearchRagService } from './search-rag.service';
 import { SearchAgentService } from './search-agent.service';
 
 import { RagConfigNotFoundError } from '../rag-config/rag-config.error';
@@ -24,7 +24,7 @@ import { AgentConfigNotFoundError } from '../agent-config/agent-config.error';
 
 import {
   SearchReadManyQueryDTO,
-  SearchSummaryQueryDTO,
+  SearchRagQueryDTO,
   AgentSearchQueryDTO,
 } from './dto/request.dto';
 import { SearchReadManyResponseDTO } from './dto/response.dto';
@@ -38,7 +38,7 @@ export class SearchController {
   constructor(
     private readonly searchService: SearchService,
     private readonly searchQueryService: SearchQueryService,
-    private readonly searchSummaryService: SearchSummaryService,
+    private readonly searchRagService: SearchRagService,
     private readonly searchAgentService: SearchAgentService,
   ) {}
 
@@ -49,29 +49,6 @@ export class SearchController {
     @Req() req: BaseRequest,
     @Query() query: SearchReadManyQueryDTO,
   ): Promise<SearchReadManyResponseDTO> {
-    // Record the search query for analytics
-    await this.searchQueryService.createOne({
-      userId: req.user.id,
-      source: 'api',
-      query: {
-        q: query.q,
-        inIds: query.inIds,
-        ninIds: query.ninIds,
-        sortKey: query.sortKey,
-        sortValue: query.sortValue,
-        createdAtFrom: query.createdAtFrom,
-        createdAtTo: query.createdAtTo,
-        updatedAtFrom: query.updatedAtFrom,
-        updatedAtTo: query.updatedAtTo,
-        inUserIntegrationIds: query.inUserIntegrationIds,
-        ninUserIntegrationIds: query.ninUserIntegrationIds,
-        embeddingConfigId: query.embeddingConfigId,
-        skip: query.skip,
-        limit: query.limit,
-        debug: query.debug,
-      },
-    });
-
     const { total, results, debug } = await this.searchService.search(
       req.user.id,
       {
@@ -94,11 +71,44 @@ export class SearchController {
       },
     );
 
+    // Record the search query (analytics + history), now that we have the
+    // results so we can keep the first 10 in rank order on the row for later
+    // reprocessing/correlation (ddB2QGJ2). The returned row's id is handed back
+    // to the client so a follow-up rag/agent generation can link its output to
+    // this exact search (qlzkg7F8 / rag_output / agent_output).
+    const searchQuery = await this.searchQueryService.createOne({
+      userId: req.user.id,
+      source: 'api',
+      query: {
+        q: query.q,
+        inIds: query.inIds,
+        ninIds: query.ninIds,
+        sortKey: query.sortKey,
+        sortValue: query.sortValue,
+        createdAtFrom: query.createdAtFrom,
+        createdAtTo: query.createdAtTo,
+        updatedAtFrom: query.updatedAtFrom,
+        updatedAtTo: query.updatedAtTo,
+        inUserIntegrationIds: query.inUserIntegrationIds,
+        ninUserIntegrationIds: query.ninUserIntegrationIds,
+        embeddingConfigId: query.embeddingConfigId,
+        skip: query.skip,
+        limit: query.limit,
+        debug: query.debug,
+      },
+      topResults: results.slice(0, 10).map((result, index) => ({
+        contentId: result.id,
+        integrationDomain: result.integrationDomain,
+        rank: index,
+      })),
+    });
+
     return new SearchReadManyResponseDTO({
       query: query,
       pagination: { total },
       results: results,
       debug,
+      searchQueryId: searchQuery.id,
     });
   }
 
@@ -109,11 +119,11 @@ export class SearchController {
   // this alongside GET /search (or after it), which already records the
   // query. A skipped or failed summary still ends with a 'done' event;
   // see its status. Trello card UI3QRycB.
-  @Get('summary')
+  @Get('rag')
   @UseGuards(AuthorizationGuard)
-  async summary(
+  async rag(
     @Req() req: BaseRequest,
-    @Query() query: SearchSummaryQueryDTO,
+    @Query() query: SearchRagQueryDTO,
     @Res() res: Response,
   ): Promise<void> {
     res.status(200);
@@ -128,7 +138,7 @@ export class SearchController {
     };
 
     try {
-      const result = await this.searchSummaryService.summarize(
+      const result = await this.searchRagService.summarize(
         req.user.id,
         {
           ragConfigId: query.ragConfigId,
@@ -159,7 +169,7 @@ export class SearchController {
       const message =
         error instanceof RagConfigNotFoundError
           ? error.message
-          : 'search_summary_failed';
+          : 'search_rag_failed';
       res.write(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
     } finally {
       res.end();

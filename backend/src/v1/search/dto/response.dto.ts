@@ -29,6 +29,13 @@ export class SearchReadManyResponseDTO extends BaseReadManyResponseDTO {
   })
   public results: UserIntegrationContentResult[];
 
+  @ApiProperty({
+    type: String,
+    description:
+      'Id of the search_query row recorded for this search. Pass it to the rag/agent generation endpoints to link their output back to this search.',
+  })
+  public searchQueryId: string;
+
   // Only present when the request had debug=true - see
   // SearchReadManyInput.debug in search.service.ts.
   @ApiPropertyOptional({
@@ -39,7 +46,7 @@ export class SearchReadManyResponseDTO extends BaseReadManyResponseDTO {
   public debug?: SearchDebugInfo;
 }
 
-export class SearchSummaryResult {
+export class SearchRagResult {
   @ApiProperty({
     type: String,
     description:
@@ -62,12 +69,12 @@ export class SearchSummaryResult {
   public ragConfig: RagConfigResult;
 }
 
-export class SearchSummaryResponseDTO extends BaseReadOneResponseDTO {
+export class SearchRagResponseDTO extends BaseReadOneResponseDTO {
   constructor(value: any) {
     super(value);
-    this.operation = 'search.summary';
+    this.operation = 'search.rag';
   }
 
-  @ApiProperty({ type: SearchSummaryResult })
-  public result: SearchSummaryResult;
+  @ApiProperty({ type: SearchRagResult })
+  public result: SearchRagResult;
 }

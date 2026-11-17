@@ -24,7 +24,7 @@ import { SearchQueryController } from './search-query.controller';
 
 import { SearchService } from './search.service';
 import { SearchQueryService } from './search-query.service';
-import { SearchSummaryService } from './search-summary.service';
+import { SearchRagService } from './search-rag.service';
 import { SearchAgentService } from './search-agent.service';
 import { ContentChunkOpenSearchService } from './chunking/content-chunk-opensearch.service';
 import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.service';
@@ -43,7 +43,7 @@ import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.ser
   providers: [
     SearchService,
     SearchQueryService,
-    SearchSummaryService,
+    SearchRagService,
     SearchAgentService,
     ContentChunkOpenSearchService,
     ContentChunkIndexerService,

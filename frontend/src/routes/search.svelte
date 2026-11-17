@@ -82,6 +82,9 @@
       total: number;
     };
     results: ApiSearchResult[];
+    // Id of the search_query row recorded for this search - threaded into the
+    // rag/agent calls so their stored output links back to this search.
+    searchQueryId: string;
   }
 
   interface EmbeddingConfigOption {
@@ -192,7 +195,7 @@
   let isLoading = $state(false);
   let hasSearched = $state(false);
 
-  // Summary - a separate request to /v1/search/summary, fired alongside
+  // Summary - a separate request to /v1/search/rag, fired alongside
   // the main search rather than blocking on it, with its own independent
   // loading state (same skeleton-then-fill pattern as searchResults).
   let summaryText = $state<string | null>(null);
@@ -227,6 +230,10 @@
   let contentSidebarTitle = $state('');
   let contentSidebarBody = $state('');
   let contentSidebarError = $state('');
+
+  // Id of the search_query recorded for the current search, threaded into the
+  // rag/agent generation calls so their stored output links to this search.
+  let lastSearchQueryId = $state<string | null>(null);
 
   // Pagination state
   let currentPage = $state(1);
@@ -585,6 +592,7 @@
     totalResults = 0;
     totalPages = 1;
     currentPage = 1;
+    lastSearchQueryId = null;
 
     summaryText = null;
     summarySources = [];
@@ -677,7 +685,7 @@
   // core logic
 
   /**
-   * fetchSummary - A separate request to /v1/search/summary, built from
+   * fetchSummary - A separate request to /v1/search/rag, built from
    * the exact same filter params as the main search (see performSearch).
    * Independent loading state, fired alongside the main search rather
    * than blocking on it. Streams via SSE (type: 'chunk'/'done'/'error') -
@@ -702,11 +710,16 @@
 
     const skip = (currentPage - 1) * RESULTS_PER_PAGE;
 
-    const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/summary`);
+    const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/rag`);
     apiUrl.searchParams.set('q', searchQuery);
     apiUrl.searchParams.set('skip', skip.toString());
     apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
     apiUrl.searchParams.set('ragConfigId', selectedRagConfigId);
+
+    // Link the generated output back to the search that produced it.
+    if (lastSearchQueryId) {
+      apiUrl.searchParams.set('searchQueryId', lastSearchQueryId);
+    }
 
     if (selectedEmbeddingConfigId) {
       apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
@@ -780,6 +793,11 @@
     const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/agent`);
     apiUrl.searchParams.set('q', searchQuery);
     apiUrl.searchParams.set('agentConfigId', selectedAgentConfigId);
+
+    // Link the generated output back to the search that produced it.
+    if (lastSearchQueryId) {
+      apiUrl.searchParams.set('searchQueryId', lastSearchQueryId);
+    }
 
     if (selectedEmbeddingConfigId) {
       apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
@@ -966,6 +984,10 @@
       }
 
       const data: ApiSearchResponse = await response.json();
+
+      // Capture the recorded search_query id so the rag/agent generation
+      // calls can link their output back to this exact search.
+      lastSearchQueryId = data.searchQueryId ?? null;
 
       // Map API results to display format
       searchResults = data.results.map(mapApiResultToDisplay);

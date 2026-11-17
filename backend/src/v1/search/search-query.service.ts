@@ -13,6 +13,9 @@ export interface CreateSearchQueryInput {
   userId: string;
   query: Record<string, any>;
   source: SearchQuerySource;
+  // The first (up to) 10 results this search returned, in rank order. Optional
+  // - callers that record a query without having run a search omit it.
+  topResults?: Record<string, any>[];
 }
 
 export interface ReadManySearchQueryInput {
@@ -44,6 +47,7 @@ export class SearchQueryService {
       userId: values.userId,
       query: values.query,
       source: values.source,
+      topResults: values.topResults ?? null,
     });
 
     return await this.searchQueryRepository.save(searchQuery);

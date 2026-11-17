@@ -19,10 +19,10 @@ import {
   clearSearchIndices,
 } from '../../util/index-content-for-search';
 
-// GET /v1/search/summary runs the real OpenSearch search, then summarizes
+// GET /v1/search/rag runs the real OpenSearch search, then summarizes
 // with a rag_config pointed at a local fake Anthropic API (see
 // test/util/fake-llm-server.ts), which always answers "OK".
-describe('SearchController summary (e2e)', () => {
+describe('SearchController rag (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
@@ -79,13 +79,11 @@ describe('SearchController summary (e2e)', () => {
   }
 
   function summarize(query: Record<string, any>, as: string | null = cookie) {
-    const req = request(app.getHttpServer())
-      .get('/v1/search/summary')
-      .query(query);
+    const req = request(app.getHttpServer()).get('/v1/search/rag').query(query);
     return as ? req.set('Cookie', as) : req;
   }
 
-  // GET /v1/search/summary now streams SSE events ('chunk'/'done'/'error')
+  // GET /v1/search/rag now streams SSE events ('chunk'/'done'/'error')
   // instead of one JSON body - see Trello card UI3QRycB. This reassembles
   // the pieces a real client would: joined chunk text as the summary,
   // plus whatever the terminal event ('done' or 'error') carried.

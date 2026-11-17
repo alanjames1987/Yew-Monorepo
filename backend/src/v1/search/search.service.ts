@@ -28,9 +28,9 @@ import {
 
 import { searchLogs } from './search.log';
 import {
-  SEARCH_SUMMARY_DEFAULT_TOP_K,
-  SEARCH_SUMMARY_MAX_TOP_K,
-} from './search-summary.prompt';
+  SEARCH_RAG_DEFAULT_TOP_K,
+  SEARCH_RAG_MAX_TOP_K,
+} from './search-rag.prompt';
 
 // Fallback passage length (chars) when a candidate has no matching chunk in
 // the chunk index - the reranker gets a truncated slice of searchableText
@@ -1189,7 +1189,7 @@ export class SearchService {
   }
 
   /**
-   * Retrieval for the summary feature (GET /search/summary). GET /search
+   * Retrieval for the summary feature (GET /search/rag). GET /search
    * returns whole documents in page order; a summary instead wants only the
    * top few, most-relevant *passages*, so the model summarizes the best
    * material rather than a page of truncated documents stuffed in by rank.
@@ -1199,20 +1199,20 @@ export class SearchService {
    * the UI page: always from offset 0, capped to the top K. K is the
    * selected rerank_config's topN when one is given (topN is deliberately a
    * summary-stage knob - search() never applies it, pagination owns
-   * /search's count), else SEARCH_SUMMARY_DEFAULT_TOP_K, hard-capped at
-   * SEARCH_SUMMARY_MAX_TOP_K. Each returned result carries its best-matching
+   * /search's count), else SEARCH_RAG_DEFAULT_TOP_K, hard-capped at
+   * SEARCH_RAG_MAX_TOP_K. Each returned result carries its best-matching
    * chunk from the chunk index (the same passage the reranker scores on);
    * a result with no chunk match comes back with passage: null and the
    * caller falls back to its searchableText.
    */
-  async searchForSummary(
+  async searchForRag(
     userId: string,
     values: SearchReadManyInput,
   ): Promise<{
     total: number;
     items: { content: UserIntegrationContent; passage: string | null }[];
   }> {
-    let topK = SEARCH_SUMMARY_DEFAULT_TOP_K;
+    let topK = SEARCH_RAG_DEFAULT_TOP_K;
     if (values.rerankConfigId) {
       try {
         const rerankConfig =
@@ -1228,7 +1228,7 @@ export class SearchService {
         // then falls back to fusion order. Here we just keep the default K.
       }
     }
-    topK = Math.min(topK, SEARCH_SUMMARY_MAX_TOP_K);
+    topK = Math.min(topK, SEARCH_RAG_MAX_TOP_K);
 
     // search() applies the reranker over its candidateLimit window when a
     // rerankConfigId is present, so these K are the reranked best - not just
