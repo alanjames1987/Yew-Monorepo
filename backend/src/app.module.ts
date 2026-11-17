@@ -38,6 +38,7 @@ import { AgentConfigModule } from './v1/agent-config/agent-config.module';
 import { IntegrationConfigModule } from './v1/integration-config/integration-config.module';
 import { ApiKeyModule } from './v1/api-key/api-key.module';
 import { ApiKeyAuthModule } from './v1/api-key/api-key-auth.module';
+import { TaskModule } from './v1/task/task.module';
 import { RerankConfigModule } from './v1/rerank-config/rerank-config.module';
 import { CitationConfigModule } from './v1/citation-config/citation-config.module';
 import { UserSettingModule } from './v1/user-setting/user-setting.module';
@@ -125,6 +126,7 @@ import { RootController } from './app.controller';
     AgentConfigModule,
     IntegrationConfigModule,
     ApiKeyModule,
+    TaskModule,
     RerankConfigModule,
     CitationConfigModule,
     UserSettingModule,

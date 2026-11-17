@@ -5,6 +5,7 @@
     History,
     Puzzle,
     Settings,
+    ListChecks,
     Cpu,
     MessageSquareText,
     Bot,
@@ -83,6 +84,7 @@
   const integrationLinks = [
     { href: '/#/integration', label: 'Browse Integrations', icon: Puzzle },
     { href: '/#/user-integration', label: 'My Integrations', icon: Settings },
+    { href: '/#/task', label: 'Tasks', icon: ListChecks },
   ];
 
   const accountLinks = [

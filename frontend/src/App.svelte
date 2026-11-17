@@ -30,6 +30,7 @@
   import CitationConfig from './routes/citation-config.svelte';
   import UserSetting from './routes/user-setting.svelte';
   import ApiKey from './routes/api-key.svelte';
+  import Task from './routes/task.svelte';
   import SearchQueryHistory from './routes/search-query.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
 
@@ -56,6 +57,7 @@
     '/user': wrap({ component: User as any, conditions: [authGuard] }),
     '/users': wrap({ component: Users as any, conditions: [authGuard] }),
     '/api-key': wrap({ component: ApiKey as any, conditions: [authGuard] }),
+    '/task': wrap({ component: Task as any, conditions: [authGuard] }),
     '/user-integration': wrap({
       component: UserIntegration as any,
       conditions: [authGuard],
