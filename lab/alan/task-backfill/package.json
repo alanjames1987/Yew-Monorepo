@@ -1,0 +1,14 @@
+{
+  "name": "task-backfill",
+  "version": "1.0.0",
+  "description": "One-off: mirror the current Bull task-runner queue into the Postgres task table (idempotent).",
+  "main": "backfill.js",
+  "scripts": {
+    "backfill": "node backfill.js",
+    "backfill:dry": "node backfill.js --dry-run"
+  },
+  "dependencies": {
+    "bull": "^4.16.5",
+    "pg": "^8.11.3"
+  }
+}
