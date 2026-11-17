@@ -1,7 +1,7 @@
 # Task Backfill
 
 One-off script to mirror the tasks **currently** in the Bull `task-runner` queue
-into the Postgres `task` table. The live mirror (`TaskMirrorService`) only
+into the Postgres `user_integration_content_task` table. The live mirror (`TaskMirrorService`) only
 captures jobs that emit a Bull lifecycle event after it starts, so jobs already
 sitting in `waiting` at deploy time don't appear until they're picked up. This
 backfills that gap.

@@ -28,11 +28,11 @@ import {
 // there is no create/update/delete. The live view (queued/active) and the
 // history view (completed/failed/stalled) are the same list filtered by
 // inStatuses. Scoped to the authenticated user.
-@ApiTags('Task')
+@ApiTags('User Integration Content Task')
 @UseGuards(AuthorizationGuard)
 @Controller({
   version: '1',
-  path: 'task',
+  path: 'user-integration-content-task',
 })
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}

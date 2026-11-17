@@ -28,7 +28,7 @@ export const TASK_LIVE_STATUSES: TaskStatus[] = ['queued', 'active'];
 // and what ran historically, scoped per user, WITHOUT reading Redis - the same
 // relationship user_session has with its Redis session. Written only by
 // TaskMirrorService off Bull lifecycle events; the API is read-only.
-@Entity('task')
+@Entity('user_integration_content_task')
 @Index(['userId', 'status'])
 @Index(['userId', 'createdAt'])
 @Index(['bullJobId'])

@@ -65,7 +65,7 @@ export class TaskResult {
 export class TaskReadOneResponseDTO extends BaseReadOneResponseDTO {
   constructor(value: any) {
     super(value);
-    this.operation = 'task.readOne';
+    this.operation = 'userIntegrationContentTask.readOne';
   }
 
   @ApiProperty({ type: TaskResult })
@@ -75,7 +75,7 @@ export class TaskReadOneResponseDTO extends BaseReadOneResponseDTO {
 export class TaskReadManyResponseDTO extends BaseReadManyResponseDTO {
   constructor(value: any) {
     super(value);
-    this.operation = 'task.readMany';
+    this.operation = 'userIntegrationContentTask.readMany';
   }
 
   @ApiProperty({ type: [TaskResult] })

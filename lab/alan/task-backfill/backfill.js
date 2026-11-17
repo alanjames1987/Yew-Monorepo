@@ -98,12 +98,12 @@ async function main() {
         // this bullJobId already exists.
         const now = new Date();
         const result = await pg.query(
-          `INSERT INTO task
+          `INSERT INTO user_integration_content_task
              (user_id, user_integration_id, integration_domain, task_type,
               bull_job_id, status, payload, attempts_made, queued_at, started_at)
            SELECT $1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10
            WHERE NOT EXISTS (
-             SELECT 1 FROM task
+             SELECT 1 FROM user_integration_content_task
              WHERE bull_job_id = $5::varchar AND status IN ('queued', 'active')
            )`,
           [

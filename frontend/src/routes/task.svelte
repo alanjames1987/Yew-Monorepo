@@ -81,7 +81,7 @@
       }
 
       const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/task?${params.toString()}`,
+        `${config.BACKEND_URL}/v1/user-integration-content-task?${params.toString()}`,
         { method: 'GET', headers: { 'Content-Type': 'application/json' } },
       );
 

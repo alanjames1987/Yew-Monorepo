@@ -1,5 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, IsArray, IsIn } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+// A single query value (?inStatuses=active) arrives as a string, not an array,
+// so coerce it before @IsArray validates. Repeated params (?inStatuses=a&
+// inStatuses=b) already arrive as an array and pass through unchanged.
+const toArray = ({ value }: { value: unknown }) =>
+  value === undefined ? value : Array.isArray(value) ? value : [value];
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
@@ -25,6 +32,7 @@ export class TaskReadManyQueryDTO extends BaseReadManyQueryDTO {
     example: ['queued', 'active'],
   })
   @IsOptional()
+  @Transform(toArray)
   @IsArray()
   @IsIn(TASK_STATUSES, { each: true })
   public inStatuses?: string[];
@@ -35,6 +43,7 @@ export class TaskReadManyQueryDTO extends BaseReadManyQueryDTO {
     example: ['gmail', 'crawler'],
   })
   @IsOptional()
+  @Transform(toArray)
   @IsArray()
   @IsString({ each: true })
   public inIntegrationDomains?: string[];
@@ -45,6 +54,7 @@ export class TaskReadManyQueryDTO extends BaseReadManyQueryDTO {
     example: ['ftp'],
   })
   @IsOptional()
+  @Transform(toArray)
   @IsArray()
   @IsString({ each: true })
   public ninIntegrationDomains?: string[];
