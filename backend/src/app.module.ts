@@ -37,6 +37,7 @@ import { RagConfigModule } from './v1/rag-config/rag-config.module';
 import { AgentConfigModule } from './v1/agent-config/agent-config.module';
 import { IntegrationConfigModule } from './v1/integration-config/integration-config.module';
 import { ApiKeyModule } from './v1/api-key/api-key.module';
+import { ApiKeyAuthModule } from './v1/api-key/api-key-auth.module';
 import { RerankConfigModule } from './v1/rerank-config/rerank-config.module';
 import { CitationConfigModule } from './v1/citation-config/citation-config.module';
 import { UserSettingModule } from './v1/user-setting/user-setting.module';
@@ -105,6 +106,11 @@ import { RootController } from './app.controller';
     RedisModule,
     OpenSearchModule,
     HealthModule,
+
+    // Global: exports ApiKeyAuthService so the auth guards can resolve API keys
+    // in every context where they are instantiated. Registered before
+    // AuthorizationModule, which depends on it.
+    ApiKeyAuthModule,
 
     AuthorizationModule,
 

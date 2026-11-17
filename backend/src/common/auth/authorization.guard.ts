@@ -1,20 +1,16 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 
 // schemas
 
 import { UserService } from '../../v1/user/user.service';
 
-import { ApiKeyEntity } from '../../v1/api-key/entities/api-key.entity';
-import { hashApiKey } from '../../v1/api-key/api-key.hash';
+import { ApiKeyAuthService } from '../../v1/api-key/api-key-auth.service';
 
 @Injectable()
 export class AuthorizationGuard implements CanActivate {
   constructor(
     private readonly userService: UserService,
-    @InjectRepository(ApiKeyEntity)
-    private readonly apiKeyRepository: Repository<ApiKeyEntity>,
+    private readonly apiKeyAuthService: ApiKeyAuthService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -31,18 +27,14 @@ export class AuthorizationGuard implements CanActivate {
         return false;
       }
 
-      // Soft-deleted keys are excluded automatically, so a revoked key can
-      // never authenticate.
-      const apiKey = await this.apiKeyRepository.findOne({
-        where: { keyHash: hashApiKey(rawKey) },
-      });
-      if (!apiKey) {
+      const userId = await this.apiKeyAuthService.resolveUserId(rawKey);
+      if (!userId) {
         return false;
       }
 
       request.user = await this.userService.readOne({
         user: 'system',
-        id: apiKey.userId,
+        id: userId,
       });
 
       return true;

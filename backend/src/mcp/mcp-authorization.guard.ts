@@ -5,14 +5,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-
 import { UserService } from '../v1/user/user.service';
 import { OauthAccessTokenService } from '../v1/oauth-access-token/oauth-access-token.service';
 
-import { ApiKeyEntity } from '../v1/api-key/entities/api-key.entity';
-import { hashApiKey } from '../v1/api-key/api-key.hash';
+import { ApiKeyAuthService } from '../v1/api-key/api-key-auth.service';
 
 import { PROTECTED_RESOURCE_METADATA_URL } from '../v1/oauth-flow/oauth-flow.constants';
 
@@ -49,8 +45,7 @@ export class McpAuthorizationGuard implements CanActivate {
   constructor(
     private readonly oauthAccessTokenService: OauthAccessTokenService,
     private readonly userService: UserService,
-    @InjectRepository(ApiKeyEntity)
-    private readonly apiKeyRepository: Repository<ApiKeyEntity>,
+    private readonly apiKeyAuthService: ApiKeyAuthService,
     private readonly logger: CustomLoggerService,
   ) {}
 
@@ -74,7 +69,8 @@ export class McpAuthorizationGuard implements CanActivate {
         await this.oauthAccessTokenService.validateOne(bearerToken);
 
       const userId =
-        validation?.userId ?? (await this.resolveApiKeyUserId(bearerToken));
+        validation?.userId ??
+        (await this.apiKeyAuthService.resolveUserId(bearerToken));
 
       if (!userId) {
         this.unauthorized(request, response, 'invalid_token');
@@ -104,17 +100,6 @@ export class McpAuthorizationGuard implements CanActivate {
     request.user = user;
     this.logMcpRequest(request, user.id);
     return true;
-  }
-
-  // Resolves a raw API key to its owning userId via the indexed SHA-256 digest,
-  // or null if no live key matches (soft-deleted keys are excluded
-  // automatically). Shares hashApiKey with AuthorizationGuard so both sides
-  // hash identically.
-  private async resolveApiKeyUserId(rawKey: string): Promise<string | null> {
-    const apiKey = await this.apiKeyRepository.findOne({
-      where: { keyHash: hashApiKey(rawKey) },
-    });
-    return apiKey?.userId ?? null;
   }
 
   // Logs one audit line per authenticated MCP request: which user, which

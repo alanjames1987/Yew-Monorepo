@@ -1,19 +1,15 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthorizationGuard } from './authorization.guard';
 
 import { UserModule } from '../../v1/user/user.module';
 
-import { ApiKeyEntity } from '../../v1/api-key/entities/api-key.entity';
-
-// The guard owns its own ApiKeyEntity repository (rather than importing
-// ApiKeyModule) so that API-key auth adds no AuthorizationModule <-> ApiKeyModule
-// cycle. TypeOrmModule is re-exported so the repository resolves wherever the
-// guard is instantiated, exactly as UserModule is re-exported for UserService.
+// The guard also resolves API keys via ApiKeyAuthService, which comes from the
+// @Global ApiKeyAuthModule (not imported here) so it is available in every
+// context where the guard is instantiated.
 @Module({
-  imports: [UserModule, TypeOrmModule.forFeature([ApiKeyEntity])],
+  imports: [UserModule],
   providers: [AuthorizationGuard],
-  exports: [UserModule, TypeOrmModule],
+  exports: [UserModule],
 })
 export class AuthorizationModule {}
