@@ -417,7 +417,7 @@
                   onclick={() => setAsDefault(c)}
                 >
                   <Star class="h-4 w-4" />
-                  Set as default
+                  Set as Default
                 </Button>
               {/if}
             </Card.Content>

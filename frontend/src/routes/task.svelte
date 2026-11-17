@@ -318,7 +318,7 @@
 <Sheet bind:open={isDetailOpen}>
   <SheetContent class="w-full gap-0 overflow-y-auto sm:w-1/2 sm:max-w-none">
     <SheetHeader>
-      <SheetTitle>Task detail</SheetTitle>
+      <SheetTitle>Task Detail</SheetTitle>
     </SheetHeader>
 
     {#if selectedTask}
@@ -375,7 +375,7 @@
         {/if}
 
         <div>
-          <h3 class="mb-1 text-sm font-medium">Task payload</h3>
+          <h3 class="mb-1 text-sm font-medium">Task Payload</h3>
           <pre
             class="bg-background overflow-x-auto rounded-md border p-2 text-xs"><code
               >{JSON.stringify(selectedTask.payload, null, 2)}</code

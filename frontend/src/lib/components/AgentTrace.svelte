@@ -81,7 +81,7 @@
           <ChevronDownIcon
             class="size-3 transition-transform data-[state=open]:rotate-180"
           />
-          View full query
+          View Full Query
         </CollapsibleTrigger>
         <CollapsibleContent>
           <pre

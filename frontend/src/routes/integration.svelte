@@ -576,7 +576,7 @@
 <AlertDialog.Root bind:open={isReconfirmOpen}>
   <AlertDialog.Content>
     <AlertDialog.Header>
-      <AlertDialog.Title>Reconfigure this integration?</AlertDialog.Title>
+      <AlertDialog.Title>Reconfigure This Integration?</AlertDialog.Title>
       <AlertDialog.Description>
         Reconfiguring replaces this integration's credentials. Anyone using it
         will be forced to re-authenticate before it can sync again. Are you sure

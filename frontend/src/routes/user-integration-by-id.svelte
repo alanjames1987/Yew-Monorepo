@@ -8,6 +8,7 @@
     RefreshCw,
     Link2,
     ExternalLink,
+    FileText,
     Pencil,
     Check,
     X,
@@ -34,6 +35,12 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+  } from '$lib/components/ui/sheet';
   import {
     PaginationContent,
     PaginationEllipsis,
@@ -72,6 +79,9 @@
     description: string;
     version: string;
     author: string;
+    // 'external' = content.source is a browsable URL; 'internal' = no real URL,
+    // show the content in a sheet instead (sZYLN4YC).
+    display?: 'external' | 'internal';
   }
 
   interface UserIntegrationContent {
@@ -140,6 +150,22 @@
   let userIntegration = $state<UserIntegration | null>(null);
   let manifest = $state<IntegrationManifest | null>(null);
   let contentItems = $state<UserIntegrationContent[]>([]);
+
+  // Whether this integration's content has a browsable source. From the
+  // manifest's `display` field, same source of truth the search UI uses
+  // (sZYLN4YC): 'external' renders the source as a link; 'internal' content
+  // has no real URL, so it opens in a sheet instead of a dead link.
+  const isInternalDisplay = $derived(
+    (manifest?.display ?? 'external') === 'internal',
+  );
+
+  let contentSheetOpen = $state(false);
+  let contentSheetItem = $state<UserIntegrationContent | null>(null);
+
+  function openContentSheet(item: UserIntegrationContent) {
+    contentSheetItem = item;
+    contentSheetOpen = true;
+  }
 
   // Pagination states
   let currentPage = $state(1);
@@ -1232,7 +1258,19 @@
                   <h3 class="mb-1 text-lg font-semibold break-words">
                     {displayItem.title}
                   </h3>
-                  {#if displayItem.subtitle}
+                  {#if isInternalDisplay}
+                    <!-- Internal-display content has no browsable source, so
+                         open it in a sheet instead of a dead external link
+                         (sZYLN4YC, mirrors the search interface). -->
+                    <button
+                      type="button"
+                      onclick={() => openContentSheet(item)}
+                      class="text-muted-foreground mb-2 flex items-center gap-1 text-sm hover:underline"
+                    >
+                      <FileText class="h-3 w-3 flex-shrink-0" />
+                      <span>View Content</span>
+                    </button>
+                  {:else if displayItem.subtitle}
                     <!-- min-w-0 on the text span, not just break-words -
                          flex items default to min-width: auto, which
                          refuses to shrink below the text's unwrapped
@@ -1456,3 +1494,27 @@
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>
+
+<!-- Content sheet for internal-display items (sZYLN4YC): shows the content
+     body in place of navigating to a non-browsable source. -->
+<Sheet bind:open={contentSheetOpen}>
+  <SheetContent class="w-full gap-0 overflow-y-auto sm:w-1/2 sm:max-w-none">
+    <SheetHeader>
+      <SheetTitle>
+        {contentSheetItem?.content?.title ||
+          contentSheetItem?.externalId ||
+          'Content'}
+      </SheetTitle>
+    </SheetHeader>
+    {#if contentSheetItem}
+      <div class="p-4">
+        <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">
+          {contentSheetItem.content?.body ||
+            contentSheetItem.content?.summary ||
+            contentSheetItem.searchableText ||
+            'No content available'}
+        </p>
+      </div>
+    {/if}
+  </SheetContent>
+</Sheet>

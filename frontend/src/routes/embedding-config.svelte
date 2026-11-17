@@ -641,7 +641,7 @@
                     onclick={() => setAsDefault(c)}
                   >
                     <Star class="h-4 w-4" />
-                    Set as default
+                    Set as Default
                   </Button>
                 {/if}
               </div>
@@ -722,7 +722,7 @@
 
       <div class="grid grid-cols-2 gap-4">
         <div class="space-y-1.5">
-          <Label for="ec-chunk-size">Chunk size</Label>
+          <Label for="ec-chunk-size">Chunk Size</Label>
           <Input
             id="ec-chunk-size"
             type="number"
@@ -730,7 +730,7 @@
           />
         </div>
         <div class="space-y-1.5">
-          <Label for="ec-chunk-overlap">Chunk overlap</Label>
+          <Label for="ec-chunk-overlap">Chunk Overlap</Label>
           <Input
             id="ec-chunk-overlap"
             type="number"

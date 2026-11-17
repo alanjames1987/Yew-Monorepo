@@ -19,7 +19,7 @@
   {/if}
 
   <div class="mt-5 flex justify-center gap-2">
-    <Button variant="outline" onclick={onClose}>Skip for now</Button>
+    <Button variant="outline" onclick={onClose}>Skip for Now</Button>
     <Button onclick={onNext}>Let's go</Button>
   </div>
 </div>

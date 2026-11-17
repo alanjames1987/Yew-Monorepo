@@ -555,6 +555,10 @@
     currentPage = 1;
     hasSearched = true;
 
+    // A new search starts on the Summary tab, even if the user was last
+    // looking at the Agent tab (axedASbW).
+    activeAnswerTab = 'summary';
+
     // Trigger search
     performSearch();
   }
@@ -1133,7 +1137,7 @@
             {#if embeddingConfigs.length > 0}
               <div class="flex flex-col gap-1">
                 <Label class="text-muted-foreground text-xs font-normal"
-                  >Embedding model</Label
+                  >Embedding Model</Label
                 >
                 <Select
                   type="single"
@@ -1159,7 +1163,7 @@
             {#if ragConfigs.length > 0}
               <div class="flex flex-col gap-1">
                 <Label class="text-muted-foreground text-xs font-normal"
-                  >Summary model</Label
+                  >Summary Model</Label
                 >
                 <Select
                   type="single"
@@ -1299,7 +1303,7 @@
           {#if embeddingConfigs.length > 0}
             <div class="flex flex-col gap-1">
               <Label class="text-muted-foreground text-xs font-normal"
-                >Embedding model</Label
+                >Embedding Model</Label
               >
               <Select
                 type="single"
@@ -1322,7 +1326,7 @@
           {#if ragConfigs.length > 0}
             <div class="flex flex-col gap-1">
               <Label class="text-muted-foreground text-xs font-normal"
-                >Summary model</Label
+                >Summary Model</Label
               >
               <Select
                 type="single"
@@ -1478,7 +1482,7 @@
                   <div class="flex flex-wrap items-end gap-2">
                     <div class="flex flex-col gap-1">
                       <Label class="text-muted-foreground text-xs font-normal"
-                        >Agent model</Label
+                        >Agent Model</Label
                       >
                       <Select
                         type="single"

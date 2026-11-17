@@ -446,7 +446,7 @@
                   onclick={() => setAsDefault(c)}
                 >
                   <Star class="h-4 w-4" />
-                  Set as default
+                  Set as Default
                 </Button>
               {/if}
             </Card.Content>
@@ -544,7 +544,7 @@
       </div>
 
       <div class="space-y-1.5">
-        <Label for="rc-candidate-limit">Candidate window</Label>
+        <Label for="rc-candidate-limit">Candidate Window</Label>
         <Input
           id="rc-candidate-limit"
           type="number"
