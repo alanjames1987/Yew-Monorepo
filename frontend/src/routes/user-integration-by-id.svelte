@@ -1065,32 +1065,9 @@
 
           <TabsContent value="details">
             <Card class="p-6">
-              <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div class="space-y-1">
-                  <p class="text-muted-foreground text-sm">Last Sync</p>
-                  <p class="font-medium">
-                    {userIntegration.lastSyncAt
-                      ? formatTimestamp(userIntegration.lastSyncAt)
-                      : 'Never'}
-                  </p>
-                </div>
-                <div class="space-y-1">
-                  <p class="text-muted-foreground text-sm">Next Sync</p>
-                  <p class="font-medium">
-                    {formatNextSync(userIntegration)}
-                  </p>
-                </div>
-                <div class="space-y-1">
-                  <p class="text-muted-foreground text-sm">Status</p>
-                  <p class="font-medium">
-                    {statusBadge.icon}
-                    {statusBadge.text}
-                  </p>
-                </div>
-              </div>
-
-              <Separator class="my-4" />
-
+              <!-- Last Sync / Next Sync / Status intentionally omitted here -
+              they live on the "Sync Settings" tab (last/next check) and the
+              status dropdown in the header (0MHFxGls). -->
               <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div class="space-y-1">
                   <p class="text-muted-foreground text-sm">Total Items</p>
