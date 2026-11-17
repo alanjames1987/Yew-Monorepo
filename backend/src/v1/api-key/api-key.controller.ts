@@ -1,0 +1,144 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+
+import {
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { ApiKeyService } from './api-key.service';
+
+import { ApiKeyNotFoundError } from './api-key.error';
+
+import {
+  ApiKeyCreateOneBodyDTO,
+  ApiKeyReadManyQueryDTO,
+  ApiKeyUpdateOneBodyDTO,
+} from './dto/request.dto';
+
+import {
+  ApiKeyCreateOneResponseDTO,
+  ApiKeyReadManyResponseDTO,
+  ApiKeyReadOneResponseDTO,
+  ApiKeyUpdateOneResponseDTO,
+} from './dto/response.dto';
+
+@ApiTags('API Key')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'api-key',
+})
+export class ApiKeyController {
+  constructor(private readonly apiKeyService: ApiKeyService) {}
+
+  @Post()
+  @ApiBody({ type: ApiKeyCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: ApiKeyCreateOneResponseDTO })
+  async createOne(
+    @Req() req: BaseRequest,
+    @Body() body: ApiKeyCreateOneBodyDTO,
+  ): Promise<ApiKeyCreateOneResponseDTO> {
+    const result = await this.apiKeyService.createOne({
+      userId: req.user.id,
+      name: body.name,
+    });
+
+    return new ApiKeyCreateOneResponseDTO({ result });
+  }
+
+  @Get()
+  @ApiOkResponse({ type: ApiKeyReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: ApiKeyReadManyQueryDTO,
+  ): Promise<ApiKeyReadManyResponseDTO> {
+    const { total, results } = await this.apiKeyService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new ApiKeyReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: ApiKeyReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<ApiKeyReadOneResponseDTO> {
+    try {
+      const result = await this.apiKeyService.readOne(req.user.id, id);
+      return new ApiKeyReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof ApiKeyNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @ApiBody({ type: ApiKeyUpdateOneBodyDTO })
+  @ApiOkResponse({ type: ApiKeyUpdateOneResponseDTO })
+  async updateOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+    @Body() body: ApiKeyUpdateOneBodyDTO,
+  ): Promise<ApiKeyUpdateOneResponseDTO> {
+    try {
+      const result = await this.apiKeyService.updateOne({
+        userId: req.user.id,
+        id,
+        name: body.name,
+      });
+
+      return new ApiKeyUpdateOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof ApiKeyNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
+    try {
+      await this.apiKeyService.deleteOne(req.user.id, id);
+    } catch (error) {
+      if (error instanceof ApiKeyNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+}

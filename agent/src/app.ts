@@ -79,11 +79,16 @@ function pushVersionToLoki(): void {
 }
 
 function isValidBootstrapRequest(body: any): body is AgentBootstrapRequest {
+  // The run needs at least one credential to replay back into MCP: a session
+  // cookie OR an Authorization header (API key). Either alone is sufficient.
+  const hasCredential =
+    (typeof body?.cookie === "string" && body.cookie.length > 0) ||
+    (typeof body?.authorization === "string" && body.authorization.length > 0);
   return (
     body &&
     body.version === 1 &&
     typeof body.requestId === "string" &&
-    typeof body.cookie === "string" &&
+    hasCredential &&
     typeof body.query === "string" &&
     body.agentConfig &&
     typeof body.agentConfig.provider === "string" &&

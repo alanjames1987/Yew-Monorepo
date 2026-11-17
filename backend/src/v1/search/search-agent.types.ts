@@ -30,6 +30,10 @@ export interface AgentBootstrapRequest {
   version: 1;
   requestId: string;
   cookie: string;
+  // Full `Authorization` header value (e.g. `Bearer <apiKey>`) for an API-key
+  // caller; empty/absent for a session caller. The agent replays whichever of
+  // cookie/authorization is non-empty when calling back into MCP.
+  authorization?: string;
   agentConfig: AgentConfigPayload;
   citationConfig?: CitationConfigPayload;
   query: string;

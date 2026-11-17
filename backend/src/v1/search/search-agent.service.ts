@@ -13,6 +13,10 @@ export interface SearchAgentInput {
   userId: string;
   requestId: string;
   cookie: string;
+  // The full `Authorization` header value (e.g. `Bearer <apiKey>`) when the
+  // request was API-key authenticated; empty for a session/cookie caller. The
+  // agent replays whichever of cookie/authorization is non-empty.
+  authorization: string;
   agentConfigId: string;
   q: string;
   inIds?: string[];
@@ -81,6 +85,7 @@ export class SearchAgentService {
       version: 1,
       requestId: input.requestId,
       cookie: input.cookie,
+      authorization: input.authorization,
       agentConfig: {
         id: agentConfig.id,
         provider: agentConfig.provider,

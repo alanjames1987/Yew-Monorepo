@@ -13,6 +13,7 @@
     User,
     Users,
     KeyRound,
+    KeySquare,
     ShieldCheck,
     SlidersHorizontal,
     LogOut,
@@ -88,6 +89,7 @@
     { href: '/#/user-setting', label: 'Settings', icon: SlidersHorizontal },
     { href: '/#/user', label: 'Profile', icon: User },
     { href: '/#/user-session', label: 'Sessions', icon: KeyRound },
+    { href: '/#/api-key', label: 'API Keys', icon: KeySquare },
     { href: '/#/oauth-consent', label: 'OAuth Tokens', icon: ShieldCheck },
   ];
 

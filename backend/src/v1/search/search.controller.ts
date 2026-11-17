@@ -182,7 +182,12 @@ export class SearchController {
       upstream = await this.searchAgentService.run({
         userId: req.user.id,
         requestId: req.requestId,
+        // Forward whichever credential authenticated this request so the agent
+        // can replay it when it calls back into the MCP endpoint: a session
+        // cookie for a browser caller, or the `Authorization: Bearer <apiKey>`
+        // header for an API-key caller.
         cookie: req.headers.cookie || '',
+        authorization: req.headers.authorization || '',
         agentConfigId: query.agentConfigId,
         q: query.q,
         inIds: query.inIds,

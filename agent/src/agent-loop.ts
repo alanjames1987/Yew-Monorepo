@@ -164,6 +164,7 @@ export async function runAgent(
     agentConfig,
     citationConfig,
     cookie,
+    authorization,
     query,
     embeddingConfigId,
     inUserIntegrationIds,
@@ -171,7 +172,7 @@ export async function runAgent(
   } = request;
   const { onEvent, mcpServerUrl, watchdogTimeoutMs } = options;
   const watchdog = new Watchdog(watchdogTimeoutMs);
-  const mcp = new McpClient(mcpServerUrl, cookie);
+  const mcp = new McpClient(mcpServerUrl, cookie, authorization);
 
   let step = 0;
 

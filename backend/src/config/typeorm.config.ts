@@ -19,6 +19,7 @@ import { UserIntegrationEmbeddingConfigEntity } from '../v1/user-integration-emb
 import { RagConfigEntity } from '../v1/rag-config/entities/rag-config.entity';
 import { AgentConfigEntity } from '../v1/agent-config/entities/agent-config.entity';
 import { IntegrationConfigEntity } from '../v1/integration-config/entities/integration-config.entity';
+import { ApiKeyEntity } from '../v1/api-key/entities/api-key.entity';
 import { OauthClientEntity } from '../v1/oauth-client/entities/oauth-client.entity';
 import { OauthConsentEntity } from '../v1/oauth-consent/entities/oauth-consent.entity';
 import { OauthAccessTokenEntity } from '../v1/oauth-access-token/entities/oauth-access-token.entity';
@@ -71,6 +72,7 @@ export default new DataSource({
     RagConfigEntity,
     AgentConfigEntity,
     IntegrationConfigEntity,
+    ApiKeyEntity,
     OauthClientEntity,
     OauthConsentEntity,
     OauthAccessTokenEntity,

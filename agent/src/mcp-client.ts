@@ -1,4 +1,4 @@
-// One instance per run, scoped to exactly one user's forwarded cookie -
+// One instance per run, scoped to exactly one user's forwarded credential -
 // the agent is stateless between calls, so nothing here is reused across
 // requests. This is the ONLY way the agent is allowed to reach Yew's
 // data - no direct Postgres/OpenSearch access anywhere in this project.
@@ -10,6 +10,9 @@ export class McpClient {
   constructor(
     private readonly mcpServerUrl: string,
     private readonly cookie: string,
+    // Full `Authorization` header value (e.g. `Bearer <apiKey>`) when the run
+    // was API-key authenticated. Takes precedence over the cookie when set.
+    private readonly authorization?: string,
   ) {}
 
   // require(), not import - this project emits plain CommonJS, and a
@@ -30,10 +33,16 @@ export class McpClient {
     } = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
     /* eslint-enable @typescript-eslint/no-var-requires */
 
+    // Replay whichever credential authenticated the originating request: an
+    // API-key Authorization header when present, otherwise the session cookie.
+    const authHeaders: Record<string, string> = this.authorization
+      ? { Authorization: this.authorization }
+      : { Cookie: this.cookie };
+
     this.client = new Client({ name: "yew-agent", version: "0.0.1" });
     this.transport = new StreamableHTTPClientTransport(
       new URL(this.mcpServerUrl),
-      { requestInit: { headers: { Cookie: this.cookie } } },
+      { requestInit: { headers: authHeaders } },
     );
 
     await this.client.connect(this.transport);
