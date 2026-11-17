@@ -1528,7 +1528,6 @@
                     events={agentEvents}
                     {integrationCatalog}
                     onOpenContent={openContentSidebar}
-                    isRunning={isAgentRunning}
                   />
                 {/if}
               </div>
