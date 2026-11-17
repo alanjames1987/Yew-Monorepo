@@ -18,7 +18,7 @@ const recolored = raw
   .replace(/style="fill:#000000"/g, 'fill="currentColor"')
   .replace(/\swidth="[^"]*"/, "")
   .replace(/\sheight="[^"]*"/, "")
-  .replace(/<svg/, `<svg class="${className}"`);
+  .replace(/<svg/, `<svg class="${className}" aria-hidden="true"`);
 ---
 
 <Fragment set:html={recolored} />
