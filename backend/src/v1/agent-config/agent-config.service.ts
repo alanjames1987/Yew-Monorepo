@@ -17,6 +17,8 @@ import { validateChatModel } from '../../common/llm/build-chat-model';
 
 import { AgentConfigEntity } from './entities/agent-config.entity';
 
+import { AgentConfigHistoryService } from './agent-config-history.service';
+
 import {
   AgentConfigNotFoundError,
   AgentConfigValidationFailedError,
@@ -79,6 +81,7 @@ export class AgentConfigService {
   constructor(
     @InjectRepository(AgentConfigEntity)
     private readonly agentConfigRepository: Repository<AgentConfigEntity>,
+    private readonly agentConfigHistoryService: AgentConfigHistoryService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -168,6 +171,12 @@ export class AgentConfigService {
 
     const saved = await this.agentConfigRepository.save(entity);
 
+    const agentConfig = this.toAgentConfig(saved);
+
+    // Snapshot the newly-created config into agent_config_history. The
+    // history service swallows its own failures so this never breaks create.
+    await this.agentConfigHistoryService.recordSnapshot(agentConfig);
+
     this.logger.logWithContext(
       agentConfigLogs.createOneComplete.replace({
         id: saved.id,
@@ -177,7 +186,7 @@ export class AgentConfigService {
       context,
     );
 
-    return this.toAgentConfig(saved);
+    return agentConfig;
   }
 
   async readMany(
@@ -270,6 +279,12 @@ export class AgentConfigService {
 
     const saved = await this.agentConfigRepository.save(entity);
 
+    const agentConfig = this.toAgentConfig(saved);
+
+    // Snapshot the updated config into agent_config_history. The history
+    // service swallows its own failures so this never breaks update.
+    await this.agentConfigHistoryService.recordSnapshot(agentConfig);
+
     this.logger.logWithContext(
       agentConfigLogs.updateOneComplete.replace({
         id: saved.id,
@@ -278,7 +293,7 @@ export class AgentConfigService {
       context,
     );
 
-    return this.toAgentConfig(saved);
+    return agentConfig;
   }
 
   async deleteOne(userId: string, id: string): Promise<void> {

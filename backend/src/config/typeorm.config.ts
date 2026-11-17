@@ -17,7 +17,9 @@ import { UserIntegrationContentEntity } from '../v1/user-integration-content/ent
 import { EmbeddingConfigEntity } from '../v1/embedding-config/entities/embedding-config.entity';
 import { UserIntegrationEmbeddingConfigEntity } from '../v1/user-integration-embedding-config/entities/user-integration-embedding-config.entity';
 import { RagConfigEntity } from '../v1/rag-config/entities/rag-config.entity';
+import { RagConfigHistoryEntity } from '../v1/rag-config-history/entities/rag-config-history.entity';
 import { AgentConfigEntity } from '../v1/agent-config/entities/agent-config.entity';
+import { AgentConfigHistoryEntity } from '../v1/agent-config/entities/agent-config-history.entity';
 import { IntegrationConfigEntity } from '../v1/integration-config/entities/integration-config.entity';
 import { ApiKeyEntity } from '../v1/api-key/entities/api-key.entity';
 import { UserIntegrationContentTaskEntity } from '../v1/user-integration-content-task/entities/user-integration-content-task.entity';
@@ -71,7 +73,9 @@ export default new DataSource({
     EmbeddingConfigEntity,
     UserIntegrationEmbeddingConfigEntity,
     RagConfigEntity,
+    RagConfigHistoryEntity,
     AgentConfigEntity,
+    AgentConfigHistoryEntity,
     IntegrationConfigEntity,
     ApiKeyEntity,
     UserIntegrationContentTaskEntity,

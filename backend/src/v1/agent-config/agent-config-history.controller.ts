@@ -1,0 +1,41 @@
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+
+import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import { BaseRequest } from '../../common/dto/requests';
+
+import { AgentConfigHistoryService } from './agent-config-history.service';
+
+import { AgentConfigHistoryReadManyQueryDTO } from './dto/history-request.dto';
+import { AgentConfigHistoryReadManyResponseDTO } from './dto/history-response.dto';
+
+@ApiTags('Agent Config History')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'agent-config-history',
+})
+export class AgentConfigHistoryController {
+  constructor(
+    private readonly agentConfigHistoryService: AgentConfigHistoryService,
+  ) {}
+
+  @Get()
+  @ApiOkResponse({ type: AgentConfigHistoryReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: AgentConfigHistoryReadManyQueryDTO,
+  ): Promise<AgentConfigHistoryReadManyResponseDTO> {
+    const { total, results } = await this.agentConfigHistoryService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new AgentConfigHistoryReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
+  }
+}
