@@ -9,6 +9,8 @@ import { RagConfigModule } from '../rag-config/rag-config.module';
 import { AgentConfigModule } from '../agent-config/agent-config.module';
 import { RerankConfigModule } from '../rerank-config/rerank-config.module';
 import { CitationConfigModule } from '../citation-config/citation-config.module';
+import { RagOutputModule } from '../rag-output/rag-output.module';
+import { AgentOutputModule } from '../agent-output/agent-output.module';
 
 // entities
 
@@ -38,6 +40,8 @@ import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.ser
     AgentConfigModule,
     RerankConfigModule,
     CitationConfigModule,
+    RagOutputModule,
+    AgentOutputModule,
   ],
   controllers: [SearchController, SearchQueryController],
   providers: [
