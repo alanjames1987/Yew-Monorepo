@@ -20,6 +20,8 @@ import { RagConfigEntity } from '../v1/rag-config/entities/rag-config.entity';
 import { RagConfigHistoryEntity } from '../v1/rag-config-history/entities/rag-config-history.entity';
 import { AgentConfigEntity } from '../v1/agent-config/entities/agent-config.entity';
 import { AgentConfigHistoryEntity } from '../v1/agent-config/entities/agent-config-history.entity';
+import { RagOutputEntity } from '../v1/rag-output/entities/rag-output.entity';
+import { AgentOutputEntity } from '../v1/agent-output/entities/agent-output.entity';
 import { IntegrationConfigEntity } from '../v1/integration-config/entities/integration-config.entity';
 import { ApiKeyEntity } from '../v1/api-key/entities/api-key.entity';
 import { UserIntegrationContentTaskEntity } from '../v1/user-integration-content-task/entities/user-integration-content-task.entity';
@@ -76,6 +78,8 @@ export default new DataSource({
     RagConfigHistoryEntity,
     AgentConfigEntity,
     AgentConfigHistoryEntity,
+    RagOutputEntity,
+    AgentOutputEntity,
     IntegrationConfigEntity,
     ApiKeyEntity,
     UserIntegrationContentTaskEntity,

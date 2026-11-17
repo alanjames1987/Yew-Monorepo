@@ -44,6 +44,8 @@ import { CitationConfigModule } from './v1/citation-config/citation-config.modul
 import { UserSettingModule } from './v1/user-setting/user-setting.module';
 import { TutorialStatusModule } from './v1/tutorial-status/tutorial-status.module';
 import { SearchModule } from './v1/search/search.module';
+import { RagOutputModule } from './v1/rag-output/rag-output.module';
+import { AgentOutputModule } from './v1/agent-output/agent-output.module';
 import { OauthClientModule } from './v1/oauth-client/oauth-client.module';
 import { OauthConsentModule } from './v1/oauth-consent/oauth-consent.module';
 import { OauthAccessTokenModule } from './v1/oauth-access-token/oauth-access-token.module';
@@ -138,6 +140,8 @@ import { RootController } from './app.controller';
     UserSettingModule,
     TutorialStatusModule,
     SearchModule,
+    RagOutputModule,
+    AgentOutputModule,
     OauthClientModule,
     OauthConsentModule,
     OauthAccessTokenModule,
