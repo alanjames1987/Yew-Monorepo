@@ -206,7 +206,9 @@
     <!-- Total -->
     <p class="text-muted-foreground mb-3 text-sm">
       Total:
-      <span class="text-foreground font-medium tabular-nums">{totalItems}</span>
+      <span class="text-foreground font-medium tabular-nums"
+        >{totalItems.toLocaleString()}</span
+      >
     </p>
 
     <!-- Loading -->
