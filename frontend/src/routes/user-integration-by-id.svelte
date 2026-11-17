@@ -1383,6 +1383,7 @@
                     class="gap-1 px-2.5"
                     onclick={() => handlePageChange(currentPage - 1)}
                     disabled={currentPage === 1}
+                    aria-label="Go to previous page"
                   >
                     <span class="hidden sm:block">Previous</span>
                   </Button>
@@ -1410,6 +1411,7 @@
                     class="gap-1 px-2.5"
                     onclick={() => handlePageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
+                    aria-label="Go to next page"
                   >
                     <span class="hidden sm:block">Next</span>
                   </Button>

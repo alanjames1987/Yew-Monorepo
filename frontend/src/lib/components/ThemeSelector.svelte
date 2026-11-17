@@ -77,14 +77,17 @@
   <button
     bind:this={buttonRef}
     onclick={() => (isPopoutOpen = !isPopoutOpen)}
+    aria-label="Change theme"
+    aria-haspopup="menu"
+    aria-expanded={isPopoutOpen}
     class="border-border bg-background text-foreground hover:bg-accent flex h-10 w-10 items-center justify-center rounded-full border"
   >
     {#if $themeStore === 'light'}
-      <Sun size={18} />
+      <Sun size={18} aria-hidden="true" />
     {:else if $themeStore === 'dark'}
-      <Moon size={18} />
+      <Moon size={18} aria-hidden="true" />
     {:else}
-      <Monitor size={18} />
+      <Monitor size={18} aria-hidden="true" />
     {/if}
   </button>
 
@@ -96,7 +99,7 @@
           class="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm
             {$themeStore === value ? 'bg-primary text-primary-foreground' : ''}"
         >
-          <Icon size={16} />
+          <Icon size={16} aria-hidden="true" />
           <span>{label}</span>
         </button>
       {/each}

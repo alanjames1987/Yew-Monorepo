@@ -428,6 +428,7 @@
         size="icon"
         class="shrink-0"
         onclick={copyRevealedKey}
+        aria-label={hasCopied ? 'Copied' : 'Copy to clipboard'}
       >
         {#if hasCopied}
           <Check class="h-4 w-4" />

@@ -18,6 +18,8 @@
   const target = field.openInNewTab !== false ? '_blank' : '_self';
   const rel = field.openInNewTab !== false ? 'noopener noreferrer' : undefined;
 
+  const labelId = $derived(`${field.name}-label`);
+
   const href = $derived.by(() => {
     const entries = Object.entries(queryParams ?? {}).filter(
       ([, v]) => v !== undefined && v !== null && v !== '',
@@ -32,15 +34,16 @@
 </script>
 
 <div class="space-y-2">
-  <label class="text-sm font-medium">
+  <span id={labelId} class="text-sm font-medium">
     {field.label}
-  </label>
+  </span>
 
   <div class="flex justify-center">
     <a
       {href}
       {target}
       {rel}
+      aria-describedby={labelId}
       class="ring-offset-background focus-visible:ring-ring bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
     >
       {field.buttonText || 'Click here to authorize'}
