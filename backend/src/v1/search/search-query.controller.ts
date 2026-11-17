@@ -34,6 +34,8 @@ export class SearchQueryController {
       userId: req.user.id,
       skip: query.skip,
       limit: query.limit,
+      inSources: query.inSources,
+      ninSources: query.ninSources,
     });
 
     return new SearchQueryReadManyResponseDTO({
@@ -42,6 +44,7 @@ export class SearchQueryController {
       results: results.map((entity) => ({
         id: entity.id,
         query: entity.query,
+        source: entity.source,
         createdAt: entity.createdAt,
       })),
     });

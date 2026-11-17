@@ -2,19 +2,27 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { SearchQueryEntity } from './entities/search-query.entity';
+import {
+  SearchQueryEntity,
+  SearchQuerySource,
+} from './entities/search-query.entity';
 
 // Inputs
 
 export interface CreateSearchQueryInput {
   userId: string;
   query: Record<string, any>;
+  source: SearchQuerySource;
 }
 
 export interface ReadManySearchQueryInput {
   userId: string;
   skip?: number;
   limit?: number;
+  // Standard in*/nin* array filters on origin - include only / exclude these
+  // sources (api/mcp). Omitted = no constraint on source.
+  inSources?: SearchQuerySource[];
+  ninSources?: SearchQuerySource[];
 }
 
 // Service
@@ -35,6 +43,7 @@ export class SearchQueryService {
     const searchQuery = this.searchQueryRepository.create({
       userId: values.userId,
       query: values.query,
+      source: values.source,
     });
 
     return await this.searchQueryRepository.save(searchQuery);
@@ -47,12 +56,29 @@ export class SearchQueryService {
   async readMany(
     values: ReadManySearchQueryInput,
   ): Promise<{ total: number; results: SearchQueryEntity[] }> {
-    const [results, total] = await this.searchQueryRepository.findAndCount({
-      where: { userId: values.userId },
-      order: { createdAt: 'DESC' },
-      skip: values.skip ?? 0,
-      take: values.limit ?? 10,
-    });
+    // Query builder (not findAndCount's object `where`) so inSources and
+    // ninSources can both constrain the same `source` column at once.
+    const queryBuilder = this.searchQueryRepository
+      .createQueryBuilder('searchQuery')
+      .where('searchQuery.userId = :userId', { userId: values.userId });
+
+    if (values.inSources && values.inSources.length > 0) {
+      queryBuilder.andWhere('searchQuery.source IN (:...inSources)', {
+        inSources: values.inSources,
+      });
+    }
+
+    if (values.ninSources && values.ninSources.length > 0) {
+      queryBuilder.andWhere('searchQuery.source NOT IN (:...ninSources)', {
+        ninSources: values.ninSources,
+      });
+    }
+
+    const [results, total] = await queryBuilder
+      .orderBy('searchQuery.createdAt', 'DESC')
+      .skip(values.skip ?? 0)
+      .take(values.limit ?? 10)
+      .getManyAndCount();
 
     return { total, results };
   }

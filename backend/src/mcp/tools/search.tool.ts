@@ -183,6 +183,7 @@ export class SearchTool {
 
     await this.searchQueryService.createOne({
       userId,
+      source: 'mcp',
       query: {
         q,
         skip,
@@ -196,7 +197,6 @@ export class SearchTool {
         updatedAtFrom: updatedAtFromDate,
         updatedAtTo: updatedAtToDate,
         embeddingConfigId,
-        source: 'mcp',
       },
     });
 

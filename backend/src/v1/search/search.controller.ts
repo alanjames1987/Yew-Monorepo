@@ -52,6 +52,7 @@ export class SearchController {
     // Record the search query for analytics
     await this.searchQueryService.createOne({
       userId: req.user.id,
+      source: 'api',
       query: {
         q: query.q,
         inIds: query.inIds,
