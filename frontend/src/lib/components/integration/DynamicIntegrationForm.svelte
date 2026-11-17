@@ -13,6 +13,9 @@
     onCancel: () => void;
     submitLabel?: string;
     submittingLabel?: string;
+    // Extra query params appended to any `link` field's URL (used to thread the
+    // integration name through the OAuth authorize link).
+    linkQueryParams?: Record<string, string>;
   }
 
   let {
@@ -21,6 +24,7 @@
     onCancel,
     submitLabel = 'Add Integration',
     submittingLabel = 'Adding...',
+    linkQueryParams,
   }: Props = $props();
 
   // Initialize formData with default values for all fields
@@ -137,7 +141,7 @@
           error={errors[field.name]}
         />
       {:else if field.type === 'link'}
-        <LinkField {field} />
+        <LinkField {field} queryParams={linkQueryParams} />
       {:else if field.type === 'boolean'}
         <BooleanField
           {field}

@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   ConflictException,
   Controller,
   Delete,
@@ -36,6 +37,7 @@ import { UserIntegrationService } from './user-integration.service';
 import {
   UserIntegrationNotFoundError,
   UserIntegrationAlreadyExistsError,
+  UserIntegrationDomainNotFoundError,
 } from './user-integration.error';
 
 import {
@@ -87,6 +89,9 @@ export class UserIntegrationController {
         result,
       });
     } catch (error) {
+      if (error instanceof UserIntegrationDomainNotFoundError) {
+        throw new BadRequestException(error.message);
+      }
       if (error instanceof UserIntegrationAlreadyExistsError) {
         throw new ConflictException(error.message);
       }
@@ -255,17 +260,22 @@ export class UserIntegrationController {
   @Get('oauth/:integration/authorize')
   async authorize(
     @Param('integration') integration: string,
+    @Query('name') name: string,
     @Req() req: any,
     @Res() res: Response,
   ) {
     try {
       const userId = req.session.userId;
 
-      // Generate authorization URL
+      // Generate authorization URL. `name` (optional) is the user-supplied
+      // integration name captured in the Add dialog; it is threaded through the
+      // OAuth session so it can be applied when the integration is created in
+      // the callback (OAuth integrations aren't created via the POST API).
       const authUrl = await this.userIntegrationService.authorize(
         integration,
         userId,
         req.session,
+        name,
       );
 
       // return res.send(authUrl);

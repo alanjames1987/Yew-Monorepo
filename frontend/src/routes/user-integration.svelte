@@ -476,7 +476,7 @@
             <!-- Warning Banner for reauth_required -->
             {#if integration.syncStatus === 'reauth_required'}
               <div
-                class="flex items-start gap-3 bg-yellow-50 px-6 py-3 text-yellow-800 dark:bg-yellow-950/20 dark:text-yellow-200"
+                class="flex items-start gap-3 bg-yellow-50 py-3 text-yellow-800 dark:bg-yellow-950/20 dark:text-yellow-200"
               >
                 <AlertTriangle class="mt-0.5 h-5 w-5 flex-shrink-0" />
                 <div class="flex-1">
@@ -497,7 +497,7 @@
                  integration details instead of being squeezed into the
                  same row on narrow viewports. See Trello card WW8V8lxx. -->
             <div
-              class="hover:bg-accent/50 flex flex-col gap-4 px-6 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
+              class="hover:bg-accent/50 flex flex-col gap-4 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
             >
               <!-- Left: Integration info -->
               <div class="flex items-center gap-4">

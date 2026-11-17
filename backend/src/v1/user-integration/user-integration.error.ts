@@ -5,6 +5,16 @@ export class UserIntegrationNotFoundError extends Error {
   }
 }
 
+// Thrown when creating a user-integration for an integrationDomain that isn't a
+// registered integration plugin (khjI4t4g). The OAuth create path validates the
+// domain via the loaded manifest; this covers the direct POST create path.
+export class UserIntegrationDomainNotFoundError extends Error {
+  constructor(public integrationDomain: string) {
+    super(`Integration domain '${integrationDomain}' is not registered`);
+    this.name = 'userIntegration.domainNotFound';
+  }
+}
+
 export class UserIntegrationAlreadyExistsError extends Error {
   constructor(
     public userId: string,

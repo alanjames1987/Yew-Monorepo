@@ -7,6 +7,6 @@
   title="RAG Configs"
   itemTitle="RAG Config"
   noun="RAG config"
-  description="Models that turn search results into answers. Choosing which config answers a search comes later."
+  description="Models that turn search results into answers."
   promptPlaceholder="A personality for answers, e.g. Answer briefly and say which document each fact came from."
 />

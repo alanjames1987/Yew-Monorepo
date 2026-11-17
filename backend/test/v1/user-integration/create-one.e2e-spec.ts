@@ -113,5 +113,17 @@ describe('UserIntegrationController (e2e)', () => {
         })
         .expect(403);
     });
+
+    it('(error) returns 400 for an unregistered integration domain', async () => {
+      await request(app.getHttpServer())
+        .post('/v1/user-integration')
+        .set('Cookie', cookie)
+        .send({
+          userId: user.id,
+          integrationDomain: 'not-a-real-integration',
+          credentials: mockData.integration.credentials,
+        })
+        .expect(400);
+    });
   });
 });

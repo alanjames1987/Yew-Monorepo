@@ -6,7 +6,7 @@
 
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Pencil, Plus, Trash2 } from 'lucide-svelte';
+  import { Pencil, Plus, Trash2, Star } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
@@ -18,6 +18,7 @@
   import * as Card from '$lib/components/ui/card';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import * as Tooltip from '$lib/components/ui/tooltip';
   import {
     Select,
     SelectContent,
@@ -84,6 +85,15 @@
 
   let configs = $state<ChatModelConfigResult[]>([]);
   let isLoading = $state(false);
+
+  // The user's default config of this type (from /v1/user-setting). The field
+  // name is derived from `resource`, e.g. 'rag-config' -> 'defaultRagConfigId'.
+  const settingField = $derived(
+    `default${resource
+      .replace(/-config$/, '')
+      .replace(/^(\w)/, (m) => m.toUpperCase())}ConfigId`,
+  );
+  let defaultConfigId = $state<string | null>(null);
 
   // Form dialog state - shared by create and edit. editingId is null
   // when creating.
@@ -156,6 +166,47 @@
       });
     } finally {
       isLoading = false;
+    }
+  }
+
+  // Default (user-setting) handlers
+
+  async function fetchUserSetting() {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-setting`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      defaultConfigId = data.result?.[settingField] ?? null;
+    } catch (error) {
+      console.error('Failed to load user setting:', error);
+    }
+  }
+
+  async function setAsDefault(c: ChatModelConfigResult) {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-setting`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [settingField]: c.id }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error('Failed to set default');
+      }
+      defaultConfigId = c.id;
+      toast.success('Default updated', {
+        description: `"${displayName(c)}" is now your default ${noun}.`,
+      });
+    } catch (error) {
+      console.error(`Failed to set default ${noun}:`, error);
+      toast.error('Error', {
+        description: 'Failed to set the default. Please try again.',
+      });
     }
   }
 
@@ -274,6 +325,7 @@
 
   onMount(() => {
     fetchConfigs();
+    fetchUserSetting();
   });
 </script>
 
@@ -319,7 +371,32 @@
           <Card.Root>
             <Card.Header>
               <div class="flex items-center justify-between gap-2">
-                <Card.Title class="text-lg">{displayName(c)}</Card.Title>
+                <Card.Title class="flex items-center gap-2 text-lg">
+                  {displayName(c)}
+                  {#if c.id === defaultConfigId}
+                    <Tooltip.Provider>
+                      <Tooltip.Root>
+                        <Tooltip.Trigger>
+                          {#snippet child({ props })}
+                            <span
+                              {...props}
+                              class="inline-flex"
+                              aria-label={`Default ${noun}`}
+                            >
+                              <Star
+                                class="h-4 w-4 fill-yellow-400 text-yellow-500"
+                              />
+                            </span>
+                          {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content class="max-w-xs">
+                          This is your default {noun}. It will be used by
+                          default unless changed in advanced settings.
+                        </Tooltip.Content>
+                      </Tooltip.Root>
+                    </Tooltip.Provider>
+                  {/if}
+                </Card.Title>
                 <div class="flex items-center gap-1">
                   <Button
                     size="icon"
@@ -369,6 +446,17 @@
                   <span class="text-foreground font-medium">Prompt:</span>
                   {c.prompt}
                 </p>
+              {/if}
+              {#if c.id !== defaultConfigId}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="gap-2"
+                  onclick={() => setAsDefault(c)}
+                >
+                  <Star class="h-4 w-4" />
+                  Set as default
+                </Button>
               {/if}
             </Card.Content>
           </Card.Root>

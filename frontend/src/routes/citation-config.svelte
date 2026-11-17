@@ -8,7 +8,8 @@
 
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Pencil, Plus, Trash2 } from 'lucide-svelte';
+  import { Pencil, Plus, Trash2, Star } from 'lucide-svelte';
+  import * as Tooltip from '$lib/components/ui/tooltip';
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
@@ -53,6 +54,9 @@
 
   let configs = $state<CitationConfigResult[]>([]);
   let isLoading = $state(false);
+
+  // The user's default citation config (from /v1/user-setting).
+  let defaultConfigId = $state<string | null>(null);
 
   // Form dialog state - shared by create and edit. editingId is null
   // when creating.
@@ -122,6 +126,47 @@
       });
     } finally {
       isLoading = false;
+    }
+  }
+
+  // Default (user-setting) handlers
+
+  async function fetchUserSetting() {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-setting`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      defaultConfigId = data.result?.defaultCitationConfigId ?? null;
+    } catch (error) {
+      console.error('Failed to load user setting:', error);
+    }
+  }
+
+  async function setAsDefault(c: CitationConfigResult) {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-setting`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ defaultCitationConfigId: c.id }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error('Failed to set default');
+      }
+      defaultConfigId = c.id;
+      toast.success('Default updated', {
+        description: `"${displayName(c)}" is now your default citation config.`,
+      });
+    } catch (error) {
+      console.error('Failed to set default citation config:', error);
+      toast.error('Error', {
+        description: 'Failed to set the default. Please try again.',
+      });
     }
   }
 
@@ -244,6 +289,7 @@
 
   onMount(() => {
     fetchConfigs();
+    fetchUserSetting();
   });
 </script>
 
@@ -259,7 +305,7 @@
         </h1>
         <p class="text-muted-foreground mt-2">
           Cross-encoders that decide which sources are cited in a summary by
-          scoring how well each supports it. Wiring one into search comes later.
+          scoring how well each supports it.
         </p>
       </div>
       <Button onclick={openCreate} class="shrink-0 gap-2">
@@ -292,7 +338,33 @@
           <Card.Root>
             <Card.Header>
               <div class="flex items-center justify-between gap-2">
-                <Card.Title class="text-lg">{displayName(c)}</Card.Title>
+                <Card.Title class="flex items-center gap-2 text-lg">
+                  {displayName(c)}
+                  {#if c.id === defaultConfigId}
+                    <Tooltip.Provider>
+                      <Tooltip.Root>
+                        <Tooltip.Trigger>
+                          {#snippet child({ props })}
+                            <span
+                              {...props}
+                              class="inline-flex"
+                              aria-label="Default citation config"
+                            >
+                              <Star
+                                class="h-4 w-4 fill-yellow-400 text-yellow-500"
+                              />
+                            </span>
+                          {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content class="max-w-xs">
+                          This is your default citation config. It will be used
+                          in search by default unless changed in advanced
+                          settings.
+                        </Tooltip.Content>
+                      </Tooltip.Root>
+                    </Tooltip.Provider>
+                  {/if}
+                </Card.Title>
                 <div class="flex items-center gap-1">
                   <Button
                     size="icon"
@@ -327,7 +399,9 @@
                   {c.baseUrl || 'Provider default'}
                 </div>
                 <div>
-                  <span class="text-foreground font-medium">Min confidence:</span>
+                  <span class="text-foreground font-medium"
+                    >Min confidence:</span
+                  >
                   {c.minConfidence ?? '-'}
                 </div>
                 <div>
@@ -335,6 +409,17 @@
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
               </div>
+              {#if c.id !== defaultConfigId}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="gap-2"
+                  onclick={() => setAsDefault(c)}
+                >
+                  <Star class="h-4 w-4" />
+                  Set as default
+                </Button>
+              {/if}
             </Card.Content>
           </Card.Root>
         {/each}

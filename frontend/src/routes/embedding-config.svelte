@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Pencil, Check, X, Plus, Trash2, Link2 } from 'lucide-svelte';
+  import { Pencil, Check, X, Plus, Trash2, Link2, Star } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
@@ -14,6 +14,7 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import * as Pagination from '$lib/components/ui/pagination';
+  import * as Tooltip from '$lib/components/ui/tooltip';
   import {
     Select,
     SelectContent,
@@ -66,6 +67,10 @@
 
   let configs = $state<EmbeddingConfigResult[]>([]);
   let isLoading = $state(false);
+
+  // The user's default embedding config (from /v1/user-setting), indicated with
+  // a star and settable per config.
+  let defaultConfigId = $state<string | null>(null);
 
   // Rename state - one config editable at a time
   let editingId = $state<string | null>(null);
@@ -161,6 +166,47 @@
       });
     } finally {
       isLoading = false;
+    }
+  }
+
+  // Default (user-setting) handlers
+
+  async function fetchUserSetting() {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-setting`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      defaultConfigId = data.result?.defaultEmbeddingConfigId ?? null;
+    } catch (error) {
+      console.error('Failed to load user setting:', error);
+    }
+  }
+
+  async function setAsDefault(c: EmbeddingConfigResult) {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-setting`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ defaultEmbeddingConfigId: c.id }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error('Failed to set default');
+      }
+      defaultConfigId = c.id;
+      toast.success('Default updated', {
+        description: `"${displayName(c)}" is now your default embedding config.`,
+      });
+    } catch (error) {
+      console.error('Failed to set default embedding config:', error);
+      toast.error('Error', {
+        description: 'Failed to set the default. Please try again.',
+      });
     }
   }
 
@@ -420,6 +466,7 @@
 
   onMount(() => {
     fetchConfigs();
+    fetchUserSetting();
   });
 </script>
 
@@ -514,6 +561,30 @@
                     >
                       <Pencil class="h-3.5 w-3.5" />
                     </Button>
+                    {#if c.id === defaultConfigId}
+                      <Tooltip.Provider>
+                        <Tooltip.Root>
+                          <Tooltip.Trigger>
+                            {#snippet child({ props })}
+                              <span
+                                {...props}
+                                class="inline-flex"
+                                aria-label="Default embedding config"
+                              >
+                                <Star
+                                  class="h-4 w-4 fill-yellow-400 text-yellow-500"
+                                />
+                              </span>
+                            {/snippet}
+                          </Tooltip.Trigger>
+                          <Tooltip.Content class="max-w-xs">
+                            This is your default embedding config. It will be
+                            used in search by default unless changed in advanced
+                            settings.
+                          </Tooltip.Content>
+                        </Tooltip.Root>
+                      </Tooltip.Provider>
+                    {/if}
                   </Card.Title>
                   <Button
                     size="icon"
@@ -552,15 +623,28 @@
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                class="mt-4 gap-2"
-                onclick={() => handleOpenIntegrationPicker(c)}
-              >
-                <Link2 class="h-4 w-4" />
-                Attach Integrations
-              </Button>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="gap-2"
+                  onclick={() => handleOpenIntegrationPicker(c)}
+                >
+                  <Link2 class="h-4 w-4" />
+                  Attach Integrations
+                </Button>
+                {#if c.id !== defaultConfigId}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="gap-2"
+                    onclick={() => setAsDefault(c)}
+                  >
+                    <Star class="h-4 w-4" />
+                    Set as default
+                  </Button>
+                {/if}
+              </div>
             </Card.Content>
           </Card.Root>
         {/each}

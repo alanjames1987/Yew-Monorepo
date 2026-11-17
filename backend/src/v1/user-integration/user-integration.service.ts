@@ -23,7 +23,10 @@ import {
   UserIntegrationSyncStatus,
 } from './entities/user-integration.entity';
 
-import { UserIntegrationNotFoundError } from './user-integration.error';
+import {
+  UserIntegrationNotFoundError,
+  UserIntegrationDomainNotFoundError,
+} from './user-integration.error';
 
 import { userIntegrationLogs } from './user-integration.log';
 
@@ -185,6 +188,13 @@ export class UserIntegrationService {
       }),
       context,
     );
+
+    // Reject creation for an integrationDomain that isn't a registered
+    // integration plugin (khjI4t4g). The OAuth create path already validates
+    // the domain via the loaded manifest; this covers the direct POST path.
+    if (!this.integrationLoaderService.get(values.integrationDomain)) {
+      throw new UserIntegrationDomainNotFoundError(values.integrationDomain);
+    }
 
     try {
       const now = new Date();
@@ -770,6 +780,7 @@ export class UserIntegrationService {
     integrationDomain: string,
     userId: string,
     session: any,
+    name?: string,
   ): Promise<string> {
     // Load integration class
     const integrationData =
@@ -802,6 +813,9 @@ export class UserIntegrationService {
       state,
       integration: integrationDomain,
       userId,
+      // Optional user-supplied name, applied to the new integration in the
+      // callback (see createOne below).
+      name: name || null,
       expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
     };
 
@@ -986,6 +1000,9 @@ export class UserIntegrationService {
           userId: session.oauth.userId,
           integrationDomain: manifest.domain,
           credentials,
+          // Optional name captured in the Add dialog and threaded through the
+          // OAuth session (undefined when not provided).
+          name: session.oauth.name || undefined,
         });
 
         // Clear OAuth session data

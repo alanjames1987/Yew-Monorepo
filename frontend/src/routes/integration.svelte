@@ -4,6 +4,7 @@
   import { toast } from 'svelte-sonner';
 
   import { Button } from '$lib/components/ui/button';
+  import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import {
     Dialog,
@@ -42,6 +43,10 @@
   let isLoading = $state(false);
   let isModalOpen = $state(false);
   let selectedIntegration = $state<Integration | null>(null);
+  // Optional user-supplied name for the integration being created. Flows to the
+  // POST body for credential integrations, and to the OAuth authorize link
+  // (as ?name=) for OAuth integrations.
+  let newIntegrationName = $state('');
 
   // Configure Integration (per-user integration-type config) modal state
   let isConfigModalOpen = $state(false);
@@ -70,6 +75,7 @@
   function handleModalCancel() {
     isModalOpen = false;
     selectedIntegration = null;
+    newIntegrationName = '';
   }
 
   /**
@@ -77,6 +83,7 @@
    */
   function handleAddClick(integration: Integration) {
     selectedIntegration = integration;
+    newIntegrationName = '';
     isModalOpen = true;
   }
 
@@ -211,6 +218,9 @@
           body: JSON.stringify({
             integrationDomain: selectedIntegration.domain,
             credentials,
+            ...(newIntegrationName.trim()
+              ? { name: newIntegrationName.trim() }
+              : {}),
             ...(Number.isFinite(parsedPollInterval)
               ? { pollIntervalMinutes: parsedPollInterval }
               : {}),
@@ -512,10 +522,24 @@
         </DialogDescription>
       </DialogHeader>
 
+      <div class="mb-4 space-y-2">
+        <label class="text-sm font-medium" for="integration-name">Name</label>
+        <Input
+          id="integration-name"
+          bind:value={newIntegrationName}
+          placeholder="Optional name for this integration"
+        />
+        <p class="text-muted-foreground text-xs">
+          A label to help you identify this integration. Leave blank to use a
+          default.
+        </p>
+      </div>
+
       <DynamicIntegrationForm
         controlFlow={selectedIntegration.controlFlow}
         onSubmit={handleDynamicFormSubmit}
         onCancel={handleModalCancel}
+        linkQueryParams={{ name: newIntegrationName.trim() }}
       />
     {/if}
   </DialogContent>
