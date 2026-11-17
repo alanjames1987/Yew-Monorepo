@@ -306,6 +306,44 @@ export class UserReadOneResponseDTO extends BaseReadOneResponseDTO {
 - Deprecate first, remove later (if ever)
 - Breaking changes: once per year maximum, team decision only
 
+## Frontend / UI Text
+
+### Buttons Are Always Title Case
+
+Every button label is written in **Title Case**, regardless of its content - no exceptions. This keeps the interface consistent and intentional.
+
+Dropdown options, tabs, menu items, dialog titles, and short field/section labels should also be Title Case where it reads naturally. Longer, sentence-like copy is covered by the exclusions below.
+
+**Title Case** means: capitalize the first word, the last word, and every major word; keep _minor_ words lowercase unless they are first or last. Minor words are articles (`a`, `an`, `the`), coordinating conjunctions (`and`, `but`, `or`, `nor`, `for`, `so`, `yet`), and short prepositions (`as`, `at`, `by`, `for`, `in`, `of`, `off`, `on`, `to`, `up`, `via`, `with`).
+
+```
+// Bad
+Set as default        (sentence case)
+Set As Default        (minor word "as" should stay lowercase)
+
+// Good
+Set as Default
+View Full Query
+Ask an Agent
+Back to User Integrations
+```
+
+### Do Not Title Case Everything Else
+
+Sentence-like and data-driven UI text stays in sentence case or is left as-is. This is NOT button/label text:
+
+- Sentences and descriptions (help text, body copy)
+- Empty-state messages (`No tasks yet`)
+- Input placeholders
+- Toast / notification messages
+- Data-driven values (model names, provider names, config names, user-entered text)
+
+```
+// Good - sentence case, not a button or label
+No queued or running tasks
+Failed to load tasks. Please try again.
+```
+
 ## Architecture Principles
 
 ### Self-Hosted Only

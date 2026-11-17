@@ -20,6 +20,6 @@
 
   <div class="mt-5 flex justify-center gap-2">
     <Button variant="outline" onclick={onClose}>Skip for Now</Button>
-    <Button onclick={onNext}>Let's go</Button>
+    <Button onclick={onNext}>Let's Go</Button>
   </div>
 </div>
