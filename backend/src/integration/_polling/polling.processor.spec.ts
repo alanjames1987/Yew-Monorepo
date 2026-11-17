@@ -93,6 +93,7 @@ import { CredentialService } from '../../common/credential/credential.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
+import { IntegrationConfigService } from '../../v1/integration-config/integration-config.service';
 
 import { PollingProducer } from './polling.producer';
 import { PollingService } from './polling.service';
@@ -165,6 +166,17 @@ describe('PollingProcessor', () => {
           provide: UserIntegrationService,
           useValue: {
             updateOne: jest.fn(),
+          },
+        },
+        {
+          // 9th constructor dependency, added when per-user integration
+          // config was introduced (X3rgINAD). handleTask resolves it fresh
+          // each run via getCredentialsForInjection and merges the result
+          // into the plugin's __integrationConfig bag; an empty object is a
+          // fine default for these tests.
+          provide: IntegrationConfigService,
+          useValue: {
+            getCredentialsForInjection: jest.fn().mockResolvedValue({}),
           },
         },
       ],
@@ -447,6 +459,12 @@ describe('PollingProcessor', () => {
         refreshToken: 'r',
         __config: { maxFutureDays: 30 },
         __syncState: { syncToken: 'tok-1' },
+        // Also injected into the same bag: per-user integration config
+        // (X3rgINAD, empty from the mocked getCredentialsForInjection) and
+        // the run-scoped force re-sync flag (eIoT1kGG, false for a normal
+        // poll).
+        __integrationConfig: {},
+        __forceRefetch: false,
       });
     });
 

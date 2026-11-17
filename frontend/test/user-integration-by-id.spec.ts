@@ -86,6 +86,11 @@ test('attaches an embedding config through the UI', async ({ page }) => {
 
   await page.goto(`/#/user-integration/${id}`);
 
+  // The embedding-config attach UI lives under the "Search & Embeddings"
+  // tab, which is not the default tab and whose content isn't mounted until
+  // selected - switch to it before the attach controls exist in the DOM.
+  await page.getByRole('tab', { name: 'Search & Embeddings' }).click();
+
   // With nothing attached yet the open button carries this label.
   await page.getByRole('button', { name: 'Attach Embedding Config' }).click();
 
