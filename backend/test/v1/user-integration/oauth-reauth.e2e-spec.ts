@@ -5,6 +5,7 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 import { UserIntegrationSyncStatus } from '../../../src/v1/user-integration/entities/user-integration.entity';
+import { IntegrationConfigEntity } from '../../../src/v1/integration-config/entities/integration-config.entity';
 
 describe('UserIntegration OAuth Reauth (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
@@ -53,6 +54,24 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       );
       userIntegrationId = integration.id;
 
+      // Gmail's OAuth clientId/clientSecret now come from the user's
+      // integration_config row (X3rgINAD) - there is no environment fallback
+      // anymore, and generateAuthorizationUrl() throws without them. Seed one
+      // so the reauth-url endpoint can actually build a URL.
+      const integrationConfigRepository = options.dataSource.getRepository(
+        IntegrationConfigEntity,
+      );
+      await integrationConfigRepository.save(
+        integrationConfigRepository.create({
+          userId: user.id,
+          integrationDomain: 'gmail',
+          credentials: {
+            clientId: 'test-google-client-id',
+            clientSecret: 'test-google-client-secret',
+          },
+        }),
+      );
+
       // Create some content linked to this integration
       const content = await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({
@@ -75,10 +94,10 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       await App.clearDatabase();
     });
 
-    // generateAuthorizationUrl() (src/integration/gmail/src/main.ts) only
-    // needs GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET to build a URL string
-    // locally via google.auth.OAuth2 - it never calls out to Google, so
-    // the CI workflow's placeholder values are enough to satisfy it.
+    // generateAuthorizationUrl() (src/integration/gmail/src/main.ts) builds a
+    // URL string locally via google.auth.OAuth2 - it never calls out to
+    // Google - but it now reads clientId/clientSecret from the user's
+    // integration_config (seeded in beforeEach above), not from env.
     it('successfully gets reauth URL for REAUTH_REQUIRED integration', async () => {
       // Mark integration as requiring reauth
       await options.REPOSITORIES.userIntegration.update(
@@ -97,8 +116,8 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       expect(response.body.url).toContain('oauth');
     });
 
-    // Same as above - generateAuthorizationUrl() only needs
-    // GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET set to any non-empty value.
+    // Same as above - generateAuthorizationUrl() builds the URL from the
+    // integration_config clientId/clientSecret seeded in beforeEach.
     it('allows reauth URL even if not in REAUTH_REQUIRED status', async () => {
       // Integration is still ACTIVE (user might want to manually reauth)
       const response = await request(app.getHttpServer())
@@ -245,7 +264,9 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
 
       expect(response.body.pagination.total).toBe(1);
       expect(response.body.results[0].id).toBe(userIntegrationId);
-      expect(response.body.results[0].syncStatus).toBe('REAUTH_REQUIRED');
+      expect(response.body.results[0].syncStatus).toBe(
+        UserIntegrationSyncStatus.REAUTH_REQUIRED,
+      );
     });
 
     // Was failing with count 3 instead of 1 - not test data bleed as
@@ -289,13 +310,15 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       // Filter by REAUTH_REQUIRED status
       const response = await request(app.getHttpServer())
         .get('/v1/user-integration')
-        .query({ syncStatus: 'REAUTH_REQUIRED' })
+        .query({ syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED })
         .set('Cookie', cookie)
         .expect(200);
 
       expect(response.body.pagination.total).toBe(1);
       expect(response.body.results[0].integrationDomain).toBe('gmail');
-      expect(response.body.results[0].syncStatus).toBe('REAUTH_REQUIRED');
+      expect(response.body.results[0].syncStatus).toBe(
+        UserIntegrationSyncStatus.REAUTH_REQUIRED,
+      );
     });
   });
 });
