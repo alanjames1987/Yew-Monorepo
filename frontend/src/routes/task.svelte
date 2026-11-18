@@ -71,6 +71,12 @@
   let itemsPerPage = $state(25);
   const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
 
+  // Integration filter: multi-select of the user's own integrations. The option
+  // label is the integration's friendly name; its value is the user_integration
+  // id, passed to the task API as inUserIntegrationIds.
+  let integrationOptions = $state<{ id: string; label: string }[]>([]);
+  let selectedIntegrationIds = $state<string[]>([]);
+
   let selectedTask = $state<TaskResult | null>(null);
   let isDetailOpen = $state(false);
 
@@ -85,6 +91,9 @@
       params.set('limit', String(itemsPerPage));
       for (const status of STATUSES_BY_FILTER[filter]) {
         params.append('inStatuses', status);
+      }
+      for (const id of selectedIntegrationIds) {
+        params.append('inUserIntegrationIds', id);
       }
 
       const response = await authenticatedFetch(
@@ -108,6 +117,63 @@
     } finally {
       isLoading = false;
     }
+  }
+
+  // Load the user's integrations for the filter dropdown. Label = the
+  // integration's custom name, else the catalog/manifest name, else the domain
+  // (mirrors the My Integrations list). Value kept is the user_integration id.
+  async function fetchIntegrationOptions() {
+    try {
+      const uiResponse = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration?limit=200`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!uiResponse.ok) return;
+      const uiData = await uiResponse.json();
+      const userIntegrations: Array<{
+        id: string;
+        name: string | null;
+        integrationDomain: string;
+      }> = uiData.results || [];
+
+      const domains = [
+        ...new Set(userIntegrations.map((u) => u.integrationDomain)),
+      ];
+      const nameByDomain: Record<string, string> = {};
+      if (domains.length > 0) {
+        const query = domains
+          .map((d) => `inDomains[]=${encodeURIComponent(d)}`)
+          .join('&');
+        const manifestResponse = await authenticatedFetch(
+          `${config.BACKEND_URL}/v1/integration?${query}`,
+          { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+        );
+        if (manifestResponse.ok) {
+          const manifestData = await manifestResponse.json();
+          for (const m of manifestData.results || []) {
+            nameByDomain[m.domain] = m.name;
+          }
+        }
+      }
+
+      integrationOptions = userIntegrations.map((u) => ({
+        id: u.id,
+        label:
+          u.name || nameByDomain[u.integrationDomain] || u.integrationDomain,
+      }));
+    } catch (error) {
+      console.error('Failed to load integration filter options:', error);
+    }
+  }
+
+  function setIntegrationFilter(ids: string[]) {
+    selectedIntegrationIds = ids;
+    currentPage = 1;
+    updateRouteQuery({
+      integrations: ids.length ? ids.join(',') : null,
+      page: null,
+    });
+    fetchTasks();
   }
 
   function setFilter(next: Filter) {
@@ -183,6 +249,11 @@
         currentPage = pageNum;
       }
     }
+    const integrations = getRouteParam('integrations');
+    if (integrations) {
+      selectedIntegrationIds = integrations.split(',').filter(Boolean);
+    }
+    fetchIntegrationOptions();
     fetchTasks();
   });
 </script>
@@ -202,7 +273,7 @@
     </header>
 
     <!-- Filter -->
-    <div class="mb-4 flex gap-2">
+    <div class="mb-4 flex flex-wrap items-center gap-2">
       <Button
         variant={filter === 'active' ? 'default' : 'outline'}
         size="sm"
@@ -224,6 +295,37 @@
       >
         All
       </Button>
+
+      <!-- Integration filter: multi-select of the user's integrations, keyed by
+           user_integration id (-> inUserIntegrationIds). -->
+      <div class="ml-auto flex items-center gap-2">
+        <span class="text-muted-foreground text-sm">Integration</span>
+        <Select
+          type="multiple"
+          value={selectedIntegrationIds}
+          onValueChange={(v) => setIntegrationFilter(v)}
+        >
+          <SelectTrigger class="w-56">
+            {selectedIntegrationIds.length === 0
+              ? 'All integrations'
+              : `${selectedIntegrationIds.length} selected`}
+          </SelectTrigger>
+          <SelectContent>
+            {#each integrationOptions as opt (opt.id)}
+              <SelectItem value={opt.id} label={opt.label} />
+            {/each}
+          </SelectContent>
+        </Select>
+        {#if selectedIntegrationIds.length > 0}
+          <Button
+            variant="ghost"
+            size="sm"
+            onclick={() => setIntegrationFilter([])}
+          >
+            Clear
+          </Button>
+        {/if}
+      </div>
     </div>
 
     <!-- Total + items per page -->

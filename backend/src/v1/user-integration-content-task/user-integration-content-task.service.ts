@@ -47,6 +47,7 @@ export interface UserIntegrationContentTaskReadManyInput
   inStatuses?: string[];
   inIntegrationDomains?: string[];
   ninIntegrationDomains?: string[];
+  inUserIntegrationIds?: string[];
 }
 
 // Normalized, pre-redacted input the mirror hands in for each lifecycle event.
@@ -133,6 +134,11 @@ export class UserIntegrationContentTaskService {
     if (values.inIntegrationDomains?.length) {
       qb.andWhere('task.integration_domain IN (:...inIntegrationDomains)', {
         inIntegrationDomains: values.inIntegrationDomains,
+      });
+    }
+    if (values.inUserIntegrationIds?.length) {
+      qb.andWhere('task.user_integration_id IN (:...inUserIntegrationIds)', {
+        inUserIntegrationIds: values.inUserIntegrationIds,
       });
     }
     if (values.ninIntegrationDomains?.length) {

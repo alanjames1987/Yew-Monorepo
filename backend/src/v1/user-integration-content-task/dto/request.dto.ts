@@ -58,4 +58,16 @@ export class UserIntegrationContentTaskReadManyQueryDTO extends BaseReadManyQuer
   @IsArray()
   @IsString({ each: true })
   public ninIntegrationDomains?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Specific user-integration ids to include (filter tasks to these integrations).',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsString({ each: true })
+  public inUserIntegrationIds?: string[];
 }
