@@ -260,26 +260,25 @@
       <!-- Table -->
     {:else}
       <div class="rounded-md border">
-        <Table>
+        <!-- table-fixed so Query gets all the leftover width (and truncates a
+             long query to one line) while Time/Source are sized to their
+             content - otherwise auto-layout dumps the slack into Time, leaving
+             Query cramped next to a huge empty Time column (xAxS9rGi). -->
+        <Table class="table-fixed">
           <TableHeader>
             <TableRow>
               <TableHead>Query</TableHead>
-              <TableHead>Time</TableHead>
-              <TableHead>Source</TableHead>
+              <TableHead class="w-48">Time</TableHead>
+              <TableHead class="w-28">Source</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {#each queries as item (item.id)}
               <TableRow class="cursor-pointer" onclick={() => openDetail(item)}>
-                <!-- max-w-0 + truncate: the Query column takes the leftover
-                     width and ellipsizes a long query to one line, instead of
-                     widening the table and scrolling Time/Source off-screen
-                     (xAxS9rGi). Full text is in the detail sheet on click and
-                     the hover title. -->
-                <TableCell
-                  class="max-w-0 truncate font-medium"
-                  title={queryText(item)}
-                >
+                <!-- Query fills the remaining width (table-fixed above) and
+                     ellipsizes a long query to one line. Full text is in the
+                     detail sheet on click and the hover title (xAxS9rGi). -->
+                <TableCell class="truncate font-medium" title={queryText(item)}>
                   {queryText(item)}
                 </TableCell>
                 <TableCell class="text-muted-foreground whitespace-nowrap text-xs">
