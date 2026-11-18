@@ -148,6 +148,78 @@ describe('Crawler Integration', () => {
     expect(queued).toEqual(['https://yewsearch.com/c']);
   });
 
+  const crawlLinks = async (links: string[]) => {
+    mockFetch({
+      status: 200,
+      contentType: 'text/html',
+      body: `<html><body>${links
+        .map((href) => `<a href="${href}">x</a>`)
+        .join('')}</body></html>`,
+      url: 'https://yewsearch.com',
+    });
+    const result = await makeIntegration(async () => new Set()).runTask(
+      new CrawlerTask('crawlPage', {
+        url: 'https://yewsearch.com',
+        depth: 0,
+      } as any),
+    );
+    return result.tasks || [];
+  };
+
+  it('decodes HTML entities in extracted hrefs (dYqHazND)', async () => {
+    const tasks = await crawlLinks([
+      '/index.php?title=Foo&amp;section=2',
+      '/page?a=1&#38;b=2',
+    ]);
+    const queued = tasks.map((t) => t.payload.url).sort();
+    expect(queued).toEqual([
+      'https://yewsearch.com/index.php?section=2&title=Foo',
+      'https://yewsearch.com/page?a=1&b=2',
+    ]);
+    expect(queued.join(' ')).not.toContain('amp');
+  });
+
+  it('gives the same URL an identical follow-up payload regardless of referrer (ajoKcXCf)', async () => {
+    const [fromA] = await crawlLinks(['/shared']);
+    mockFetch({
+      status: 200,
+      contentType: 'text/html',
+      body: '<a href="/shared">x</a>',
+      url: 'https://yewsearch.com/other',
+    });
+    const fromB = (
+      await makeIntegration(async () => new Set()).runTask(
+        new CrawlerTask('crawlPage', {
+          url: 'https://yewsearch.com/other',
+          depth: 0,
+        } as any),
+      )
+    ).tasks![0];
+    expect(JSON.stringify(fromA.payload)).toEqual(
+      JSON.stringify(fromB.payload),
+    );
+    expect(fromA.payload.discoveredFrom).toBeNull();
+  });
+
+  it('skips non-content MediaWiki URLs but keeps articles (nsO3KdNa)', async () => {
+    const tasks = await crawlLinks([
+      '/wiki/Special:Random',
+      '/wiki/Special%3ARecentChangesLinked/Foo',
+      '/index.php?title=Special:UserLogin&amp;returnto=Foo',
+      '/index.php?title=Foo&amp;action=history',
+      '/index.php?title=Foo&amp;oldid=61',
+      '/index.php?title=Foo&amp;diff=826&amp;oldid=61',
+      '/index.php?curid=11',
+      '/api.php?action=help&amp;modules=query',
+      '/wiki/Cynthia_Breazeal',
+      '/index.php?title=Jesse_Gray',
+    ]);
+    expect(tasks.map((t) => t.payload.url).sort()).toEqual([
+      'https://yewsearch.com/index.php?title=Jesse_Gray',
+      'https://yewsearch.com/wiki/Cynthia_Breazeal',
+    ]);
+  });
+
   it('skips fetch when URL was already crawled', async () => {
     (global as any).fetch = jest.fn();
     const integration = makeIntegration(async () => {

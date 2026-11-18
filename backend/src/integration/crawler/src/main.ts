@@ -149,6 +149,37 @@ function decodeHtmlEntities(text: string): string {
   });
 }
 
+// URLs that are never page content, mostly MediaWiki machinery (nsO3KdNa).
+// Following them makes the crawl endless: Special:Random redirects to a
+// different page on every fetch (so it is never marked as seen) and is
+// linked from every page's sidebar, and revision/diff/action URLs give
+// every article an effectively endless set of variants.
+const NON_CONTENT_QUERY_PARAMS = [
+  'action',
+  'oldid',
+  'diff',
+  'curid',
+  'printable',
+  'veaction',
+  'returnto',
+  'returntoquery',
+];
+
+function isNonContentUrl(url: URL): boolean {
+  let pathname = url.pathname;
+  try {
+    pathname = decodeURIComponent(pathname);
+  } catch {
+    // Malformed escape - check the raw path.
+  }
+
+  if (/(^|\/)api\.php$/i.test(pathname)) return true;
+  if (/(^|\/)Special:/i.test(pathname)) return true;
+  if (/^Special:/i.test(url.searchParams.get('title') || '')) return true;
+
+  return NON_CONTENT_QUERY_PARAMS.some((param) => url.searchParams.has(param));
+}
+
 export class CrawlerIntegration extends BaseIntegration {
   private refreshMode: 'new_only' | 'stale_only' | 'always';
   private refreshIntervalMinutes: number;
@@ -835,6 +866,10 @@ export class CrawlerIntegration extends BaseIntegration {
         continue;
       }
 
+      if (isNonContentUrl(resolved)) {
+        continue;
+      }
+
       candidates.add(this.normalizeUrl(resolved.toString()));
     }
 
@@ -852,10 +887,14 @@ export class CrawlerIntegration extends BaseIntegration {
       tasks.push(
         new CrawlerTask(
           'crawlPage',
+          // No discoveredFrom: the polling producer's job id is a hash of
+          // the payload, so carrying the referring page made the same URL a
+          // "new" task for every page that linked to it, defeating the
+          // live-task dedup (ajoKcXCf). With { url, depth } only, concurrent
+          // discoveries of a URL collapse onto one queued job.
           new CrawlerTaskPayload({
             url: candidate,
             depth: depth + 1,
-            discoveredFrom: canonicalUrl,
           }),
         ),
       );
@@ -962,7 +1001,11 @@ export class CrawlerIntegration extends BaseIntegration {
     while (match) {
       const href = match[1] || match[2] || match[3];
       if (href) {
-        links.push(href.trim());
+        // hrefs are HTML attribute values, so `&amp;` in the markup means a
+        // literal `&` in the URL. Without decoding, `?a=1&amp;b=2` resolves
+        // to a junk `?a=1&amp%3Bb=2` URL - a distinct, broken page that
+        // often links to more junk (dYqHazND).
+        links.push(decodeHtmlEntities(href.trim()));
       }
 
       match = regex.exec(html);
