@@ -271,13 +271,21 @@
           <TableBody>
             {#each queries as item (item.id)}
               <TableRow class="cursor-pointer" onclick={() => openDetail(item)}>
-                <TableCell class="font-medium break-words">
+                <!-- max-w-0 + truncate: the Query column takes the leftover
+                     width and ellipsizes a long query to one line, instead of
+                     widening the table and scrolling Time/Source off-screen
+                     (xAxS9rGi). Full text is in the detail sheet on click and
+                     the hover title. -->
+                <TableCell
+                  class="max-w-0 truncate font-medium"
+                  title={queryText(item)}
+                >
                   {queryText(item)}
                 </TableCell>
-                <TableCell class="text-muted-foreground text-xs">
+                <TableCell class="text-muted-foreground whitespace-nowrap text-xs">
                   {formatTime(item.createdAt)}
                 </TableCell>
-                <TableCell>
+                <TableCell class="whitespace-nowrap">
                   <span
                     class={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium uppercase ${sourceClass(item.source)}`}
                   >

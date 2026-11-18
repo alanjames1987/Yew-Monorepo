@@ -20,6 +20,7 @@
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import { getIntegrationStatusBadge } from '$lib/integration-status';
 
   // Types
 
@@ -472,6 +473,9 @@
     {:else}
       <ul class="space-y-0">
         {#each integrations as integration (integration.id)}
+          {@const statusBadge = getIntegrationStatusBadge(
+            integration.syncStatus,
+          )}
           <li class="border-border border-b">
             <!-- Warning Banner for reauth_required -->
             {#if integration.syncStatus === 'reauth_required'}
@@ -559,6 +563,12 @@
                         <Pencil class="h-3.5 w-3.5" />
                       </Button>
                     {/if}
+                    <span
+                      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium {statusBadge.classes}"
+                    >
+                      {statusBadge.icon}
+                      {statusBadge.text}
+                    </span>
                     {#if integration.syncStatus === 'reauth_required'}
                       <span
                         class="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200"
@@ -573,10 +583,6 @@
                   </p>
                   <div class="text-muted-foreground flex gap-2 text-xs">
                     <span>Version {integration.version}</span>
-                    <span>•</span>
-                    <span class="capitalize">
-                      {integration.syncStatus.replace('_', ' ')}
-                    </span>
                   </div>
                 </div>
               </div>

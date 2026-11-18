@@ -52,6 +52,7 @@
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
+  import { getIntegrationStatusBadge } from '$lib/integration-status';
 
   // Shared warning shown before ANY attach action, from either direction
   // (this page, or the embedding-config page's mirror "Attach
@@ -414,47 +415,6 @@
     if (u.syncStatus === 'paused') return 'Paused';
     if (u.syncStatus === 'reauth_required') return 'Needs re-authentication';
     return u.nextSyncAt ? formatRelativeTime(u.nextSyncAt) : 'Not scheduled';
-  }
-
-  // Badge is driven by sync_status (the real polling health) now that the
-  // separate connection `status` field is gone.
-  function getStatusBadge(syncStatus: string) {
-    switch (syncStatus.toLowerCase()) {
-      case 'active':
-        return {
-          text: 'Active',
-          classes:
-            'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-          icon: '✓',
-        };
-      case 'error':
-        return {
-          text: 'Error',
-          classes: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
-          icon: '✗',
-        };
-      case 'paused':
-        return {
-          text: 'Paused',
-          classes:
-            'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
-          icon: '⏸',
-        };
-      case 'reauth_required':
-        return {
-          text: 'Needs re-auth',
-          classes:
-            'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-          icon: '⚠',
-        };
-      default:
-        return {
-          text: syncStatus,
-          classes:
-            'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
-          icon: '●',
-        };
-    }
   }
 
   /**
@@ -967,7 +927,7 @@
         <Skeleton class="mb-6 h-6 w-48" />
         <Skeleton class="mb-6 h-48 w-full" />
       {:else if userIntegration}
-        {@const statusBadge = getStatusBadge(userIntegration.syncStatus)}
+        {@const statusBadge = getIntegrationStatusBadge(userIntegration.syncStatus)}
         {@const info = INTEGRATION_INFO[userIntegration.integrationDomain] || {
           icon: '📄',
           name: userIntegration.integrationDomain,
