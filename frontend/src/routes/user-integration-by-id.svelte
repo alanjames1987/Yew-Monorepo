@@ -13,6 +13,7 @@
     Pencil,
     Check,
     X,
+    Settings,
   } from 'lucide-svelte';
 
   import { Card } from '$lib/components/ui/card';
@@ -50,6 +51,7 @@
   import * as Pagination from '$lib/components/ui/pagination';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
 
   // Shared warning shown before ANY attach action, from either direction
   // (this page, or the embedding-config page's mirror "Attach
@@ -84,6 +86,9 @@
     // 'external' = content.source is a browsable URL; 'internal' = no real URL,
     // show the content in a sheet instead (sZYLN4YC).
     display?: 'external' | 'internal';
+    // The manifest's setup field definitions, reused to render the reconfigure
+    // form (5ts2akbI). Same shape the create flow consumes.
+    controlFlow?: any[];
   }
 
   interface UserIntegrationContent {
@@ -239,6 +244,78 @@
   // dialog because it re-fetches every item and can run for a long time.
   let isResyncing = $state(false);
   let isResyncDialogOpen = $state(false);
+
+  // Reconfigure (edit the user-integration's settings) via the manifest-driven
+  // setup form (5ts2akbI). editFormKey forces a fresh form mount each open so a
+  // previous submit's state (and the form's internal isSubmitting) doesn't
+  // carry over.
+  let isEditSettingsOpen = $state(false);
+  let editFormKey = $state(0);
+
+  function openEditSettings() {
+    editFormKey += 1;
+    isEditSettingsOpen = true;
+  }
+
+  // Submit a settings edit. Only non-empty fields are sent: a blank field means
+  // "keep the current value", which the backend honours by merging and ignoring
+  // empties - so secrets (e.g. an API key) the user leaves blank are preserved
+  // and never need to round-trip to the browser.
+  async function handleEditSettingsSubmit(formData: Record<string, any>) {
+    if (!userIntegration) return;
+    const credentials: Record<string, any> = {};
+    let pollIntervalMinutes: number | undefined;
+    for (const [key, value] of Object.entries(formData)) {
+      if (value === '' || value === null || value === undefined) continue;
+      // pollIntervalMinutes is a first-class column, not a credential - mirror
+      // the create flow and lift it out of the credentials bag.
+      if (key === 'pollIntervalMinutes') {
+        const parsed = Number(value);
+        if (!Number.isNaN(parsed)) pollIntervalMinutes = parsed;
+        continue;
+      }
+      credentials[key] = value;
+    }
+
+    const body: Record<string, any> = {};
+    if (Object.keys(credentials).length > 0) body.credentials = credentials;
+    if (pollIntervalMinutes !== undefined)
+      body.pollIntervalMinutes = pollIntervalMinutes;
+
+    if (Object.keys(body).length === 0) {
+      toast.info('Nothing to update', {
+        description: 'Fill in a field to change its value.',
+      });
+      isEditSettingsOpen = false;
+      return;
+    }
+
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/${userIntegration.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!response.ok) throw new Error('Failed to update settings');
+      const data = await response.json();
+      // Reflect any non-secret fields the backend echoes back (e.g.
+      // pollIntervalMinutes, config, name). Credentials stay redacted.
+      if (data.result) {
+        userIntegration = { ...userIntegration, ...data.result };
+      }
+      isEditSettingsOpen = false;
+      toast.success('Settings updated', {
+        description: 'Your changes have been saved.',
+      });
+    } catch (err) {
+      toast.error('Failed to update settings', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    }
+  }
 
   // Attach-config picker + confirm-warning state. Paginated client-side
   // over a single fetch (not server skip/limit, unlike the mirror
@@ -1005,6 +1082,29 @@
                   </Tooltip.Content>
                 </Tooltip.Root>
               </Tooltip.Provider>
+              <Tooltip.Provider>
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="outline"
+                        size="sm"
+                        class="gap-2"
+                        onclick={openEditSettings}
+                      >
+                        <Settings class="h-4 w-4" />
+                        Edit Settings
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content class="max-w-xs">
+                    Edit this integration's connection settings (the same fields
+                    used when you set it up). Leave a field blank to keep its
+                    current value.
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              </Tooltip.Provider>
             </div>
           </div>
           <p class="text-muted-foreground">
@@ -1577,6 +1677,43 @@
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>
+
+<!-- Reconfigure settings: reuses the manifest-driven setup form (5ts2akbI).
+     Blank fields are left out of the PATCH, so the backend keeps their current
+     value (merge + ignore-empty) and secrets never round-trip to the browser. -->
+<Dialog.Root bind:open={isEditSettingsOpen}>
+  <Dialog.Content class="sm:max-w-lg">
+    <Dialog.Header>
+      <Dialog.Title>Edit Settings</Dialog.Title>
+      <Dialog.Description>
+        Update this integration's settings. Leave a field blank to keep its
+        current value — only the fields you fill in will change.
+      </Dialog.Description>
+    </Dialog.Header>
+    {#if isLoadingManifest}
+      <div class="space-y-3 py-2">
+        <Skeleton class="h-10 w-full" />
+        <Skeleton class="h-10 w-full" />
+        <Skeleton class="h-10 w-full" />
+      </div>
+    {:else if manifest?.controlFlow && manifest.controlFlow.length > 0}
+      {#key editFormKey}
+        <DynamicIntegrationForm
+          controlFlow={manifest.controlFlow}
+          onSubmit={handleEditSettingsSubmit}
+          onCancel={() => (isEditSettingsOpen = false)}
+          submitLabel="Update Settings"
+          submittingLabel="Updating..."
+          requireFields={false}
+        />
+      {/key}
+    {:else}
+      <p class="text-muted-foreground py-4 text-sm">
+        This integration has no editable settings.
+      </p>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>
 
 <!-- Content sheet for internal-display items (sZYLN4YC): shows the content
      body in place of navigating to a non-browsable source. -->

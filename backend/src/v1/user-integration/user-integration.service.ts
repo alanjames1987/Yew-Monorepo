@@ -613,7 +613,20 @@ export class UserIntegrationService {
       let effectivePollInterval = values.pollIntervalMinutes;
       if (values.credentials !== undefined) {
         const extracted = this.extractPollIntervalMinutes(values.credentials);
-        entity.credentials = extracted.credentials;
+        // PATCH semantics: merge the provided credential fields into the
+        // existing ones rather than replacing wholesale. Empty/undefined/null
+        // values are ignored so a blank field (e.g. a secret the user left
+        // untouched in a reconfigure form) keeps its current value instead of
+        // wiping it. Reconfigure UI relies on this (Trello 5ts2akbI).
+        const mergedCredentials: Record<string, any> = {
+          ...(entity.credentials || {}),
+        };
+        for (const [key, value] of Object.entries(extracted.credentials)) {
+          if (value !== undefined && value !== null && value !== '') {
+            mergedCredentials[key] = value;
+          }
+        }
+        entity.credentials = mergedCredentials;
         if (
           effectivePollInterval === undefined &&
           extracted.pollIntervalMinutes !== undefined

@@ -16,6 +16,10 @@
     // Extra query params appended to any `link` field's URL (used to thread the
     // integration name through the OAuth authorize link).
     linkQueryParams?: Record<string, string>;
+    // When false, `required` fields are not enforced. Used by the reconfigure
+    // flow, where a blank field means "keep the current value" (the backend
+    // merges and ignores empty fields) rather than "missing input".
+    requireFields?: boolean;
   }
 
   let {
@@ -25,6 +29,7 @@
     submitLabel = 'Add Integration',
     submittingLabel = 'Adding...',
     linkQueryParams,
+    requireFields = true,
   }: Props = $props();
 
   // Initialize formData with default values for all fields
@@ -58,8 +63,9 @@
     // Boolean fields are never "missing" - false is a valid, deliberate value.
     if (field.type === 'boolean') return null;
 
-    // Required validation
-    if (field.required && !value) {
+    // Required validation (skipped in edit/reconfigure mode, where blank means
+    // "keep current value").
+    if (requireFields && field.required && !value) {
       return field.errorMessage || `${field.label} is required`;
     }
 
