@@ -53,6 +53,14 @@
       "required": false,
       "placeholder": "2",
       "helpText": "CPU threads used per image-subtitle (DVD/Blu-ray) OCR job. Image subtitles are OCR'd on the server and this is CPU-heavy, so a low value leaves CPU for other services. Defaults to 2."
+    },
+    {
+      "name": "indexImageSubtitles",
+      "label": "Index Image Subtitles",
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "helpText": "OCR and index image-based subtitles (DVD/Blu-ray: DVDSUB, PGS). This runs OCR on the server and is CPU-heavy. Turn off to index only text subtitles."
     }
   ],
   "credentials": {
@@ -89,6 +97,12 @@
       "required": false,
       "default": 2,
       "description": "CPU threads per image-subtitle OCR job (RAYON_NUM_THREADS/OMP_THREAD_LIMIT); kept low so OCR doesn't peg every core"
+    },
+    "indexImageSubtitles": {
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "description": "When false, image-based subtitle tracks are skipped (not OCR'd/indexed); text subtitles are unaffected"
     }
   }
 }

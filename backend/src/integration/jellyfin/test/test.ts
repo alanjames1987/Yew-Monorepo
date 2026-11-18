@@ -26,14 +26,21 @@ const makeIntegration = (
     states?: Map<string, ContentState>;
     knownIds?: Set<string>;
     forceRefetch?: boolean;
+    indexImageSubtitles?: boolean;
   } = {},
 ) =>
   new JellyfinIntegration(
     // __forceRefetch rides in on the credentials bag exactly as the polling
     // processor injects it for a user-triggered force re-sync.
-    Object.assign(credentials(), {
-      __forceRefetch: options.forceRefetch ?? false,
-    }) as any,
+    Object.assign(
+      credentials(),
+      {
+        __forceRefetch: options.forceRefetch ?? false,
+      },
+      options.indexImageSubtitles !== undefined
+        ? { indexImageSubtitles: options.indexImageSubtitles }
+        : {},
+    ) as any,
     undefined, // contentExists
     undefined, // credentialService
     'user-integration-1',
@@ -196,6 +203,24 @@ describe('JellyfinIntegration', () => {
           isImage: true,
         }),
       );
+    });
+
+    it('skips image subtitle tracks when indexImageSubtitles is false (text only)', async () => {
+      global.fetch = mockFetch({ items: [episodeItem()], total: 1 }) as any;
+      const integration = makeIntegration({ indexImageSubtitles: false });
+
+      const result = await integration.runTask(
+        new JellyfinTask('start', new JellyfinTaskPayload({})),
+      );
+
+      const downloads = (result.tasks || []).filter(
+        (t) => t.type === 'downloadSubtitle',
+      );
+      // Only the text (subrip) track is enqueued; the image (PGS) track is skipped.
+      expect(downloads).toHaveLength(1);
+      expect(downloads[0].payload.streamIndex).toBe(2);
+      expect(downloads[0].payload.isImage).toBe(false);
+      expect(downloads.find((t) => t.payload.isImage)).toBeUndefined();
     });
 
     it('enqueues a next-page task when more items remain', async () => {

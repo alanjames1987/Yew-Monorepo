@@ -184,6 +184,9 @@ export class JellyfinAuthCredentials extends BaseAuthCredentials {
   itemTypes: string; // Comma-separated BaseItem types to scan
   pageSize: number; // Items per /Items page
   ocrThreads: number; // CPU threads per image-subtitle OCR job
+  // NOTE: indexImageSubtitles (a boolean) is intentionally NOT a field here -
+  // BaseAuthCredentials' string index signature only permits string|number, so
+  // the boolean is read straight off the raw credentials in the integration.
 
   constructor(credentials: any) {
     super();
@@ -207,6 +210,17 @@ function normalizeOcrThreads(value: any): number {
   return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 2;
 }
 
+// Whether to OCR + index image-based subtitle tracks (DVDSUB/PGS). Defaults ON
+// (preserving existing behavior); only an explicit false disables it. When off,
+// image tracks are left un-indexed but NOT deleted (see handleListItems) -
+// text subtitles are unaffected. Config value: manifest `indexImageSubtitles`.
+function normalizeIndexImageSubtitles(value: any): boolean {
+  if (value === false || value === 'false' || value === 0 || value === '0') {
+    return false;
+  }
+  return true;
+}
+
 // =============================================================================
 // Integration Implementation
 // =============================================================================
@@ -218,6 +232,7 @@ export class JellyfinIntegration extends BaseIntegration {
   private itemTypes: string;
   private pageSize: number;
   private ocrThreads: number;
+  private indexImageSubtitles: boolean;
 
   constructor(
     credentials: JellyfinAuthCredentials,
@@ -250,6 +265,11 @@ export class JellyfinIntegration extends BaseIntegration {
         ? Math.floor(parsedPageSize)
         : 200;
     this.ocrThreads = normalizeOcrThreads(credentials.ocrThreads);
+    // Read the boolean straight off the raw credentials (it isn't on the
+    // string|number-typed JellyfinAuthCredentials - see the note there).
+    this.indexImageSubtitles = normalizeIndexImageSubtitles(
+      (credentials as any).indexImageSubtitles,
+    );
   }
 
   /**
@@ -476,6 +496,13 @@ export class JellyfinIntegration extends BaseIntegration {
       let downloadCount = 0;
       for (const candidate of candidates) {
         if (!this.shouldDownload(existingStates.get(candidate.id), candidate)) {
+          continue;
+        }
+        // Image-subtitle OCR is opt-out (manifest `indexImageSubtitles`). When
+        // off, skip enqueuing image tracks (no fetch/OCR). They're still kept as
+        // candidates above, so delete-detection counts them as present and
+        // already-indexed image subs are NOT removed - this only stops new ones.
+        if (candidate.payload.isImage && !this.indexImageSubtitles) {
           continue;
         }
         tasks.push(new JellyfinTask('downloadSubtitle', candidate.payload));
