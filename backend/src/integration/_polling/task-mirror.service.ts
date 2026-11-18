@@ -17,12 +17,14 @@ import { userIntegrationContentTaskLogs } from '../../v1/user-integration-conten
 // persist these to the mirror table (see docs/skills integration contract).
 const REDACTED_KEYS = ['credentials', 'config', 'syncState'];
 
-// An `active` mirror row older than this with no terminal event is treated as a
-// crash orphan (its worker died). Generous because a single task is short-lived
-// (the agent/processor watchdogs are seconds-to-minutes), so hours of `active`
-// means the terminal event was lost, not that the task is legitimately running.
-const STALLED_AFTER_MS = 2 * 60 * 60 * 1000; // 2 hours
-const RECONCILE_INTERVAL_MS = 30 * 60 * 1000; // every 30 minutes
+// The reconcile sweep compares the live ledger rows against the jobs the broker
+// still owns and retires any live row the broker no longer has - the durable fix
+// for lost lifecycle events (a container recreate drops the 'completed' event),
+// and the guard that stops a phantom live row from poison-pilling the producer's
+// de-dup. The grace window protects a just-reserved 'queued' row from being swept
+// before its broker job is observable (the producer inserts the row, then enqueues).
+const RECONCILE_INTERVAL_MS = 10 * 60 * 1000; // every 10 minutes
+const RECONCILE_GRACE_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
  * Mirrors the Bull `task-runner` lifecycle into Postgres (via UserIntegrationContentTaskService) so
@@ -87,10 +89,24 @@ export class TaskMirrorService implements OnModuleInit {
     });
   }
 
-  @Interval('task-mirror-reconcile-stalled', RECONCILE_INTERVAL_MS)
-  async reconcileStalled(): Promise<void> {
+  @Interval('task-mirror-reconcile', RECONCILE_INTERVAL_MS)
+  async reconcile(): Promise<void> {
     try {
-      await this.taskService.reconcileStalled(STALLED_AFTER_MS);
+      // The job ids the broker still owns. Anything live in the ledger but not
+      // here (older than the grace window) is an orphan and gets retired.
+      const jobs = await this.queue.getJobs([
+        'waiting',
+        'active',
+        'delayed',
+        'paused',
+      ]);
+      const liveBullJobIds = jobs
+        .filter((job): job is Job => Boolean(job && job.id != null))
+        .map((job) => String(job.id));
+      await this.taskService.reconcileOrphanedLiveTasks(
+        liveBullJobIds,
+        RECONCILE_GRACE_MS,
+      );
     } catch (error) {
       this.logger.errorWithContext(
         userIntegrationContentTaskLogs.mirrorError.replace({
@@ -100,7 +116,7 @@ export class TaskMirrorService implements OnModuleInit {
         error instanceof Error ? error.stack || '' : '',
         {
           module: 'TaskMirrorService',
-          method: 'reconcileStalled',
+          method: 'reconcile',
           ...this.contextService.getLoggingContext(),
         },
       );

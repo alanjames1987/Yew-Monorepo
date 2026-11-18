@@ -205,6 +205,43 @@ export class UserIntegrationContentTaskService {
     await this.applyEvent('stalled', input);
   }
 
+  /**
+   * Producer-owned creation + de-duplication (Trello cbm9FjM0). Inserts a fresh
+   * `queued` row and returns whether it was created:
+   *   - true  -> this is a new live task; the caller should enqueue it.
+   *   - false -> a live ('queued'/'active') task with the same bull_job_id
+   *              already exists (the partial unique index UQ_task_live_bull_job_id
+   *              rejected the insert) -> the caller should SKIP the enqueue.
+   *
+   * This moves de-dup out of the broker (Bull's jobId collision) and into
+   * Postgres, so it survives a future move to RabbitMQ. The uniqueness is
+   * enforced atomically by the DB, so two concurrent producers racing the same
+   * task can't both win.
+   */
+  async createQueued(
+    input: UserIntegrationContentTaskSyncInput,
+  ): Promise<boolean> {
+    try {
+      await this.taskRepository.insert(
+        this.taskRepository.create({
+          ...this.baseColumns(input),
+          status: 'queued',
+          queuedAt: new Date(),
+        }),
+      );
+      return true;
+    } catch (error) {
+      const code =
+        (error as any)?.driverError?.code ?? (error as any)?.code ?? null;
+      // 23505 = unique_violation: a live row for this bull_job_id already
+      // exists. That's the de-dup hit - not an error, just "already queued".
+      if (code === '23505') {
+        return false;
+      }
+      throw error;
+    }
+  }
+
   // Correlates a lifecycle event to the latest non-terminal row for the same
   // bullJobId (Bull guarantees at most one in-flight job per content-derived id)
   // and advances it. Resilient to a missed earlier event: a terminal/active
@@ -279,6 +316,60 @@ export class UserIntegrationContentTaskService {
   // NOT `queued`, which can legitimately sit for a long time behind a deep
   // backlog. Since Bull purges finished jobs, these rows can't be re-derived, so
   // this is the only way they ever leave the live view.
+  /**
+   * Broker-comparison reconcile (Trello cbm9FjM0). Given the set of job ids the
+   * broker still owns, mark any LIVE ('queued'/'active') ledger row whose
+   * bull_job_id is NOT among them as `stalled` (terminal). This is what keeps
+   * the ledger honest when a lifecycle event is lost (e.g. a container recreate
+   * drops the 'completed' event), and - critically now that the producer de-dups
+   * on a partial unique index - it stops a phantom live row from becoming a
+   * poison pill that permanently blocks re-enqueuing a real task.
+   *
+   * A graceMs window protects a just-reserved row from being swept before its
+   * broker job is visible. An empty liveBullJobIds means the broker holds
+   * nothing, so every live-but-old row is an orphan.
+   */
+  async reconcileOrphanedLiveTasks(
+    liveBullJobIds: string[],
+    graceMs: number,
+  ): Promise<number> {
+    const cutoff = new Date(Date.now() - graceMs);
+    const qb = this.taskRepository
+      .createQueryBuilder()
+      .update()
+      .set({
+        status: 'stalled',
+        finishedAt: () => 'now()',
+        updatedAt: () => 'now()',
+      })
+      .where('status IN (:...live)', {
+        live: USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES,
+      })
+      .andWhere('updated_at < :cutoff', { cutoff });
+
+    if (liveBullJobIds.length > 0) {
+      qb.andWhere('(bull_job_id IS NULL OR bull_job_id NOT IN (:...liveIds))', {
+        liveIds: liveBullJobIds,
+      });
+    }
+
+    const result = await qb.execute();
+    const count = result.affected ?? 0;
+    if (count > 0) {
+      this.logger.logWithContext(
+        userIntegrationContentTaskLogs.reconcileStalledComplete.replace({
+          count,
+        }),
+        {
+          module: 'UserIntegrationContentTaskService',
+          method: 'reconcileOrphanedLiveTasks',
+          ...this.contextService.getLoggingContext(),
+        },
+      );
+    }
+    return count;
+  }
+
   async reconcileStalled(olderThanMs: number): Promise<number> {
     const cutoff = new Date(Date.now() - olderThanMs);
     const result = await this.taskRepository.update(

@@ -112,9 +112,17 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { UserIntegration } from '../../v1/user-integration/user-integration.service';
+import {
+  UserIntegrationContentTaskService,
+  UserIntegrationContentTaskSyncInput,
+} from '../../v1/user-integration-content-task/user-integration-content-task.service';
 import { BaseTask } from '../_base/main';
 import { pollingLogs } from './polling.log';
 import { UnknownIntegrationDomainError } from './polling.error';
+
+// Job-data keys that hold secrets / runtime-injected blobs - never persist them
+// to the task ledger (mirrors TaskMirrorService's redaction).
+const REDACTED_TASK_PAYLOAD_KEYS = ['credentials', 'config', 'syncState'];
 
 @Injectable()
 export class PollingProducer implements OnModuleInit {
@@ -122,7 +130,49 @@ export class PollingProducer implements OnModuleInit {
     @InjectQueue('task-runner') private queue: Queue,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly taskService: UserIntegrationContentTaskService,
   ) {}
+
+  /**
+   * Producer-owned create + de-dup. Writes the `queued` ledger row FIRST; the
+   * DB's partial unique index decides whether this is a new task (enqueue) or a
+   * duplicate of one already live (skip). Returns true to enqueue, false to skip.
+   * Fails OPEN: if the ledger write errors unexpectedly (not a dup), we still
+   * enqueue so a DB hiccup can't halt polling - Bull's jobId dedup is the backstop.
+   */
+  private async reserveQueuedTask(
+    jobData: any,
+    jobId: string,
+  ): Promise<boolean> {
+    const payload: Record<string, any> = { ...jobData };
+    for (const key of REDACTED_TASK_PAYLOAD_KEYS) {
+      delete payload[key];
+    }
+    const input: UserIntegrationContentTaskSyncInput = {
+      bullJobId: jobId,
+      userId: jobData.userId,
+      userIntegrationId: jobData.userIntegrationId ?? null,
+      integrationDomain: jobData.integrationDomain ?? 'unknown',
+      taskType: jobData.task?.type ?? 'unknown',
+      attemptsMade: 0,
+      payload,
+    };
+    try {
+      return await this.taskService.createQueued(input);
+    } catch (error) {
+      this.logger.errorWithContext(
+        `Task ledger reserve failed for ${jobId}; proceeding with enqueue (fail-open): ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack || '' : String(error),
+        {
+          module: 'PollingProducer',
+          method: 'reserveQueuedTask',
+          ...this.contextService.getLoggingContext(),
+          jobId,
+        },
+      );
+      return true;
+    }
+  }
 
   /**
    * These listen at the Bull/Redis level, not the task level - a job-level
@@ -319,34 +369,41 @@ export class PollingProducer implements OnModuleInit {
       initialTask,
     );
 
-    const job = await this.queue.add(
-      'run-integration-task',
-      {
-        userIntegrationId: integration.id,
-        userId: integration.userId,
-        integrationDomain: integration.integrationDomain,
-        credentials: integration.credentials,
-        config: integration.config,
-        syncState: integration.syncState,
-        pollIntervalMinutes: integration.pollIntervalMinutes,
-        task: initialTask,
-        currentPriority: 1, // Track priority for gradual degradation
-        retryCount: 0,
+    const jobData = {
+      userIntegrationId: integration.id,
+      userId: integration.userId,
+      integrationDomain: integration.integrationDomain,
+      credentials: integration.credentials,
+      config: integration.config,
+      syncState: integration.syncState,
+      pollIntervalMinutes: integration.pollIntervalMinutes,
+      task: initialTask,
+      currentPriority: 1, // Track priority for gradual degradation
+      retryCount: 0,
+    };
+
+    // Producer-owned de-dup: reserve the ledger row first. If a live 'start'
+    // already exists for this integration, skip the enqueue entirely (this is
+    // the DB-enforced replacement for relying on Bull's jobId collision).
+    if (!(await this.reserveQueuedTask(jobData, jobId))) {
+      this.logger.logWithContext(
+        `Skipped enqueue - a live '${initialTask.type}' task already exists for integration ${integration.id} (deduped)`,
+        { ...context, jobId },
+      );
+      return;
+    }
+
+    const job = await this.queue.add('run-integration-task', jobData, {
+      // jobId kept as a secondary backstop (and for the duplicated/cleanup
+      // self-heal), but the authoritative de-dup is now the ledger reserve above.
+      jobId,
+      priority: 1, // HIGHEST PRIORITY - fresh sync tasks go first
+      attempts: 3,
+      backoff: {
+        type: 'exponential',
+        delay: 2000,
       },
-      {
-        // Same content-derived jobId scheme as follow-up tasks (see
-        // generateJobId) - Bull will reject a new 'start' task for this
-        // integration while a prior one is still queued/running, until it
-        // completes and its jobId is freed (see polling.module.ts cleanup).
-        jobId,
-        priority: 1, // HIGHEST PRIORITY - fresh sync tasks go first
-        attempts: 3,
-        backoff: {
-          type: 'exponential',
-          delay: 2000,
-        },
-      },
-    );
+    });
 
     this.logger.logWithContext(
       pollingLogs.taskCreationComplete.replace({
@@ -410,33 +467,42 @@ export class PollingProducer implements OnModuleInit {
       true,
     );
 
-    const job = await this.queue.add(
-      'run-integration-task',
-      {
-        userIntegrationId: integration.id,
-        userId: integration.userId,
-        integrationDomain: integration.integrationDomain,
-        credentials: integration.credentials,
-        config: integration.config,
-        syncState: integration.syncState,
-        pollIntervalMinutes: integration.pollIntervalMinutes,
-        task: initialTask,
-        currentPriority: 1,
-        retryCount: 0,
-        // The whole point - threaded into __forceRefetch by the processor and
-        // inherited by every follow-up task.
-        forceRefetch: true,
+    const jobData = {
+      userIntegrationId: integration.id,
+      userId: integration.userId,
+      integrationDomain: integration.integrationDomain,
+      credentials: integration.credentials,
+      config: integration.config,
+      syncState: integration.syncState,
+      pollIntervalMinutes: integration.pollIntervalMinutes,
+      task: initialTask,
+      currentPriority: 1,
+      retryCount: 0,
+      // The whole point - threaded into __forceRefetch by the processor and
+      // inherited by every follow-up task.
+      forceRefetch: true,
+    };
+
+    // De-dup is on the `-force` jobId, so two force clicks while one is still
+    // running collapse to one re-pull, but a force run is never blocked by a
+    // normal 'start' (different key).
+    if (!(await this.reserveQueuedTask(jobData, jobId))) {
+      this.logger.logWithContext(
+        `Skipped enqueue - a live forced '${initialTask.type}' task already exists for integration ${integration.id} (deduped)`,
+        { ...context, jobId, forceRefetch: true },
+      );
+      return;
+    }
+
+    const job = await this.queue.add('run-integration-task', jobData, {
+      jobId,
+      priority: 1,
+      attempts: 3,
+      backoff: {
+        type: 'exponential',
+        delay: 2000,
       },
-      {
-        jobId,
-        priority: 1,
-        attempts: 3,
-        backoff: {
-          type: 'exponential',
-          delay: 2000,
-        },
-      },
-    );
+    });
 
     this.logger.logWithContext(
       pollingLogs.taskCreationComplete.replace({
@@ -485,24 +551,32 @@ export class PollingProducer implements OnModuleInit {
         Boolean(jobData.forceRefetch),
       );
 
-      const job = await this.queue.add(
-        'run-integration-task',
-        {
-          ...jobData,
-          task,
-          currentPriority: nextPriority,
-          retryCount: 0,
+      const childJobData = {
+        ...jobData,
+        task,
+        currentPriority: nextPriority,
+        retryCount: 0,
+      };
+
+      // Producer-owned de-dup: skip this follow-up if an identical one is
+      // already live for this integration (DB-enforced, broker-agnostic).
+      if (!(await this.reserveQueuedTask(childJobData, jobId))) {
+        this.logger.logWithContext(
+          `Skipped follow-up enqueue - a live '${task.type}' task already exists for integration ${jobData.userIntegrationId} (deduped)`,
+          { ...context, jobId },
+        );
+        continue;
+      }
+
+      const job = await this.queue.add('run-integration-task', childJobData, {
+        jobId, // secondary backstop; the ledger reserve above is authoritative
+        priority: nextPriority,
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 2000,
         },
-        {
-          jobId, // Deduplication - Bull will reject if this jobId already exists
-          priority: nextPriority,
-          attempts: 3,
-          backoff: {
-            type: 'exponential',
-            delay: 2000,
-          },
-        },
-      );
+      });
 
       jobIds.push(job.id);
     }
