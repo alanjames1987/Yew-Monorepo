@@ -58,7 +58,8 @@ const makeIntegration = (
   );
 
 // A Jellyfin /Items episode with one text (SRT) subtitle and one image (PGS)
-// subtitle track. The image track must never be enqueued.
+// subtitle track. Both are enqueued now - the text track is downloaded as
+// SRT, the image track is OCR'd to text (flagged isImage on its payload).
 const episodeItem = (overrides: Record<string, any> = {}) => ({
   Id: 'item1',
   Name: 'The One With The Test',
@@ -159,7 +160,7 @@ describe('JellyfinIntegration', () => {
   });
 
   describe('listItems', () => {
-    it('enqueues a download only for the text subtitle track, skipping image tracks', async () => {
+    it('enqueues downloads for both text and image subtitle tracks (image flagged isImage)', async () => {
       global.fetch = mockFetch({ items: [episodeItem()], total: 1 }) as any;
       const integration = makeIntegration();
 
@@ -171,14 +172,32 @@ describe('JellyfinIntegration', () => {
       const downloads = (result.tasks || []).filter(
         (t) => t.type === 'downloadSubtitle',
       );
-      expect(downloads).toHaveLength(1);
-      expect(downloads[0].payload).toEqual(
+      expect(downloads).toHaveLength(2);
+
+      // Text track (subrip) - downloaded as SRT.
+      const textDownload = downloads.find(
+        (t) => t.payload.streamIndex === 2,
+      );
+      expect(textDownload?.payload).toEqual(
         expect.objectContaining({
           itemId: 'item1',
           mediaSourceId: 'src1',
           streamIndex: 2,
           language: 'eng',
           seriesName: 'Friends',
+          isImage: false,
+        }),
+      );
+
+      // Image track (PGS) - OCR'd to text, flagged isImage.
+      const imageDownload = downloads.find(
+        (t) => t.payload.streamIndex === 3,
+      );
+      expect(imageDownload?.payload).toEqual(
+        expect.objectContaining({
+          streamIndex: 3,
+          language: 'eng',
+          isImage: true,
         }),
       );
     });
@@ -217,13 +236,24 @@ describe('JellyfinIntegration', () => {
       ).toEqual([]);
     });
 
-    it('skips a track already indexed at the same Etag (incremental)', async () => {
+    it('skips tracks already indexed at the same Etag (incremental)', async () => {
       global.fetch = mockFetch({ items: [episodeItem()], total: 1 }) as any;
+      // Both tracks (text index 2 + image index 3) already indexed at the
+      // current Etag - an unchanged poll re-downloads neither.
       const states = new Map<string, ContentState>([
         [
           'jellyfin:item1:src1:2',
           {
             externalId: 'jellyfin:item1:src1:2',
+            externalTimestamp: null,
+            createdAt: null,
+            content: { metadata: { itemEtag: 'etag-v1' } },
+          },
+        ],
+        [
+          'jellyfin:item1:src1:3',
+          {
+            externalId: 'jellyfin:item1:src1:3',
             externalTimestamp: null,
             createdAt: null,
             content: { metadata: { itemEtag: 'etag-v1' } },
@@ -244,7 +274,7 @@ describe('JellyfinIntegration', () => {
       ).toEqual([]);
     });
 
-    it('re-downloads a track at the same Etag when forceRefetch is set', async () => {
+    it('re-downloads tracks at the same Etag when forceRefetch is set', async () => {
       global.fetch = mockFetch({ items: [episodeItem()], total: 1 }) as any;
       const states = new Map<string, ContentState>([
         [
@@ -256,10 +286,19 @@ describe('JellyfinIntegration', () => {
             content: { metadata: { itemEtag: 'etag-v1' } },
           },
         ],
+        [
+          'jellyfin:item1:src1:3',
+          {
+            externalId: 'jellyfin:item1:src1:3',
+            externalTimestamp: null,
+            createdAt: null,
+            content: { metadata: { itemEtag: 'etag-v1' } },
+          },
+        ],
       ]);
-      // Same stored Etag as the live item - a normal poll skips this track
-      // (see the "skips a track already indexed at the same Etag" test). A
-      // force re-sync must re-download it anyway, which is how backfills of a
+      // Same stored Etag as the live item - a normal poll skips both tracks
+      // (see the "skips tracks already indexed at the same Etag" test). A
+      // force re-sync must re-download them anyway, which is how backfills of a
       // newer ingest shape (e.g. subtitle cue timestamps) reach old content.
       const integration = makeIntegration({ states, forceRefetch: true });
 
@@ -272,16 +311,25 @@ describe('JellyfinIntegration', () => {
 
       expect(
         (result.tasks || []).filter((t) => t.type === 'downloadSubtitle'),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
     });
 
-    it('re-downloads a track when the item Etag changed', async () => {
+    it('re-downloads tracks when the item Etag changed', async () => {
       global.fetch = mockFetch({ items: [episodeItem()], total: 1 }) as any;
       const states = new Map<string, ContentState>([
         [
           'jellyfin:item1:src1:2',
           {
             externalId: 'jellyfin:item1:src1:2',
+            externalTimestamp: null,
+            createdAt: null,
+            content: { metadata: { itemEtag: 'etag-OLD' } },
+          },
+        ],
+        [
+          'jellyfin:item1:src1:3',
+          {
+            externalId: 'jellyfin:item1:src1:3',
             externalTimestamp: null,
             createdAt: null,
             content: { metadata: { itemEtag: 'etag-OLD' } },
@@ -299,7 +347,7 @@ describe('JellyfinIntegration', () => {
 
       expect(
         (result.tasks || []).filter((t) => t.type === 'downloadSubtitle'),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
     });
   });
 

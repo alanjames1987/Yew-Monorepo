@@ -1,7 +1,30 @@
+# --- OCR tool builder: compile subtile-ocr (Rust) for image-subtitle OCR ---
+# Built in its own stage (bookworm, to match node:20-slim's base ABI) so the
+# Rust toolchain never lands in the runtime image - only the binary is copied
+# over. Used by the Jellyfin integration to OCR image subtitle tracks
+# (DVDSUB/VobSub, PGS); see backend/src/integration/jellyfin/image-subtitle-ocr.ts.
+FROM rust:1-slim-bookworm AS ocr-builder
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      clang pkg-config libtesseract-dev libleptonica-dev \
+  && rm -rf /var/lib/apt/lists/*
+RUN cargo install subtile-ocr --root /usr/local
+
 FROM node:20-slim
 
 # Root working directory
 WORKDIR /app
+
+# Image-subtitle OCR runtime: mkvextract (pull the bitmap sub track out of the
+# MKV Jellyfin serves), Tesseract + ALL language data (we OCR every subtitle
+# language, matching how we index every text subtitle), and the subtile-ocr
+# binary built above. Only image-subtitle tracks ever invoke these - a
+# text-only deployment never touches them. The tesseract-ocr-all image-size
+# cost is accepted for now; revisit when integrations/their deps load
+# dynamically (Home Assistant style).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      mkvtoolnix tesseract-ocr tesseract-ocr-all \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=ocr-builder /usr/local/bin/subtile-ocr /usr/local/bin/subtile-ocr
 
 # Enable pnpm via corepack
 RUN corepack enable && corepack prepare pnpm@10 --activate

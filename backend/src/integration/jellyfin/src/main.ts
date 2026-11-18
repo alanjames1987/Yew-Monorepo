@@ -11,6 +11,7 @@ import {
   KnownExternalIdsReader,
 } from '../../_base/main';
 import { jellyfinLogs } from './jellyfin.log';
+import { imageSubtitleToSrt } from './image-subtitle-ocr';
 
 // =============================================================================
 // Type Definitions
@@ -49,6 +50,10 @@ export class JellyfinTaskPayload {
   isForced?: boolean;
   isHearingImpaired?: boolean;
   itemEtag?: string | null;
+  // True for image-based tracks (DVDSUB/VobSub, PGS): fetched as a bitmap
+  // stream and OCR'd to text, rather than downloaded as SRT. See
+  // handleDownloadSubtitle + image-subtitle-ocr.ts.
+  isImage?: boolean;
 
   constructor(config: Partial<JellyfinTaskPayload> = {}) {
     this.startIndex = config.startIndex ?? 0;
@@ -65,6 +70,7 @@ export class JellyfinTaskPayload {
     this.isForced = config.isForced ?? false;
     this.isHearingImpaired = config.isHearingImpaired ?? false;
     this.itemEtag = config.itemEtag ?? null;
+    this.isImage = config.isImage ?? false;
   }
 }
 
@@ -558,10 +564,13 @@ export class JellyfinIntegration extends BaseIntegration {
     }
 
     try {
+      // Image tracks are fetched as a bitmap stream (Jellyfin's `.sup`
+      // endpoint, actually an MKV); text tracks are fetched as SRT.
       const streamUrl = this.buildSubtitleStreamUrl(
         payload.itemId,
         payload.mediaSourceId,
         payload.streamIndex,
+        payload.isImage ? 'sup' : 'srt',
       );
       const response = await fetch(streamUrl, { headers: this.authHeaders() });
       if (!response.ok) {
@@ -588,7 +597,16 @@ export class JellyfinIntegration extends BaseIntegration {
         return new JellyfinTaskResult({ output, tasks });
       }
 
-      const srt = await response.text();
+      // Text subs are already SRT; image subs are OCR'd to SRT here. Either
+      // path yields SRT, so the downstream cue parsing is identical - timing
+      // comes from the subtitle's own timestamps, and for image tracks the
+      // dialogue text comes from Tesseract.
+      const srt = payload.isImage
+        ? await imageSubtitleToSrt(
+            Buffer.from(await response.arrayBuffer()),
+            payload.language,
+          )
+        : await response.text();
       const text = this.cleanSubtitleText(srt);
       const cues = this.parseSubtitleCues(srt);
 
@@ -667,9 +685,11 @@ export class JellyfinIntegration extends BaseIntegration {
   // =============================================================================
 
   /**
-   * Flatten a page of items into one candidate per text subtitle track.
-   * Image-based tracks (PGS, VobSub, DVDSUB) are skipped entirely - there is
-   * no OCR in Jellyfin's subtitle pipeline, so they can't be read as text.
+   * Flatten a page of items into one candidate per readable subtitle track:
+   * text tracks (SRT) are downloaded directly, and image tracks (DVDSUB/VobSub,
+   * PGS) are OCR'd to text at download time (see handleDownloadSubtitle +
+   * image-subtitle-ocr.ts). Tracks in formats we can read neither way are
+   * skipped.
    */
   private collectSubtitleCandidates(items: any[]): Array<{
     id: string;
@@ -698,7 +718,9 @@ export class JellyfinIntegration extends BaseIntegration {
           : [];
 
         for (const stream of streams) {
-          if (!this.isTextSubtitleStream(stream)) {
+          const isText = this.isTextSubtitleStream(stream);
+          const isImage = !isText && this.isImageSubtitleStream(stream);
+          if (!isText && !isImage) {
             continue;
           }
           const id = this.buildSubtitleId(itemId, mediaSourceId, stream.Index);
@@ -719,6 +741,7 @@ export class JellyfinIntegration extends BaseIntegration {
               isForced: Boolean(stream?.IsForced),
               isHearingImpaired: Boolean(stream?.IsHearingImpaired),
               itemEtag: item?.Etag ?? null,
+              isImage,
             }),
           });
         }
@@ -754,6 +777,28 @@ export class JellyfinIntegration extends BaseIntegration {
       'dvbteletext',
     ];
     return textCodecs.includes(codec);
+  }
+
+  /**
+   * Image/bitmap subtitle tracks we can OCR to text (DVDSUB/VobSub, PGS).
+   * These carry no text - the pixels are rasterized subtitles - so they're
+   * fetched as a bitmap stream and run through OCR (see handleDownloadSubtitle
+   * + image-subtitle-ocr.ts). Any other non-text subtitle codec is left out.
+   */
+  private isImageSubtitleStream(stream: any): boolean {
+    if (!stream || stream.Type !== 'Subtitle') {
+      return false;
+    }
+    const codec = String(stream.Codec || '').toLowerCase();
+    const imageCodecs = [
+      'dvd_subtitle',
+      'dvdsub',
+      'vobsub',
+      'hdmv_pgs_subtitle',
+      'pgssub',
+      'pgs',
+    ];
+    return imageCodecs.includes(codec);
   }
 
   /**
@@ -951,10 +996,11 @@ export class JellyfinIntegration extends BaseIntegration {
     itemId: string,
     mediaSourceId: string,
     streamIndex: number,
+    format = 'srt',
   ): string {
     return `${this.baseUrl}/Videos/${encodeURIComponent(
       itemId,
-    )}/${encodeURIComponent(mediaSourceId)}/Subtitles/${streamIndex}/Stream.srt`;
+    )}/${encodeURIComponent(mediaSourceId)}/Subtitles/${streamIndex}/Stream.${format}`;
   }
 
   /**
