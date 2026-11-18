@@ -171,7 +171,7 @@
     selectedIntegrationIds = ids;
     currentPage = 1;
     updateRouteQuery({
-      integrations: ids.length ? ids.join(',') : null,
+      inUserIntegrationIds: ids.length ? ids.join(',') : null,
       page: null,
     });
     fetchTasks();
@@ -250,7 +250,7 @@
         currentPage = pageNum;
       }
     }
-    const integrations = getRouteParam('integrations');
+    const integrations = getRouteParam('inUserIntegrationIds');
     if (integrations) {
       selectedIntegrationIds = integrations.split(',').filter(Boolean);
     }
