@@ -614,13 +614,46 @@ export class JellyfinIntegration extends BaseIntegration {
       // path yields SRT, so the downstream cue parsing is identical - timing
       // comes from the subtitle's own timestamps, and for image tracks the
       // dialogue text comes from Tesseract.
-      const srt = payload.isImage
-        ? await imageSubtitleToSrt(
+      let srt: string;
+      if (payload.isImage) {
+        try {
+          srt = await imageSubtitleToSrt(
             Buffer.from(await response.arrayBuffer()),
             payload.language,
             this.ocrThreads,
-          )
-        : await response.text();
+          );
+        } catch (ocrError) {
+          // A single unreadable/unsupported image track must NOT fail the whole
+          // sync - rethrowing here would flip the integration to `error` (and
+          // retry-storm the rest of the library). Log it and skip this one
+          // track: return no output so the task completes cleanly and polling
+          // moves on to the next track.
+          if (this.logger) {
+            this.logger.warnWithContext(
+              jellyfinLogs.imageSubtitleSkipped.replace({
+                subtitleId: id,
+                error:
+                  ocrError instanceof Error
+                    ? ocrError.message
+                    : String(ocrError),
+              }),
+              {
+                module: 'JellyfinIntegration',
+                method: 'handleDownloadSubtitle',
+                userIntegrationId: this.userIntegrationId,
+                subtitleId: id,
+                errorMessage:
+                  ocrError instanceof Error
+                    ? ocrError.message
+                    : String(ocrError),
+              },
+            );
+          }
+          return new JellyfinTaskResult({ output, tasks });
+        }
+      } else {
+        srt = await response.text();
+      }
       const text = this.cleanSubtitleText(srt);
       const cues = this.parseSubtitleCues(srt);
 

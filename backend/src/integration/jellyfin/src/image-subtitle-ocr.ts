@@ -39,16 +39,41 @@ function tesseractLanguage(language: string | null | undefined): string {
   return LANGUAGE_ALIASES[code] || code;
 }
 
+// Image subtitle containers we can turn into a VobSub (idx/sub) for OCR.
+// Detected by magic bytes rather than the codec hint, because Jellyfin's
+// `.sup` endpoint hands back a different container per format:
+//   - DVDSUB (dvd_subtitle) comes back as an MKV wrapping the bitmap stream
+//     (Matroska EBML magic 1A 45 DF A3) - mkvextract reads it directly.
+//   - PGS (hdmv_pgs_subtitle) comes back as a raw PGS `.sup` bitstream
+//     (magic "PG" = 50 47), which is NOT Matroska; we transcode it to a
+//     dvdsub-in-MKV with ffmpeg first so the same mkvextract path applies.
+const MATROSKA_MAGIC = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
+const PGS_MAGIC = Buffer.from([0x50, 0x47]); // "PG"
+
+type ImageSubtitleFormat = 'matroska' | 'pgs' | 'unknown';
+
+function detectImageSubtitleFormat(buffer: Buffer): ImageSubtitleFormat {
+  if (buffer.length >= 4 && buffer.subarray(0, 4).equals(MATROSKA_MAGIC)) {
+    return 'matroska';
+  }
+  if (buffer.length >= 2 && buffer.subarray(0, 2).equals(PGS_MAGIC)) {
+    return 'pgs';
+  }
+  return 'unknown';
+}
+
 /**
  * OCR an image-based subtitle track (DVDSUB/VobSub, PGS) into SRT text.
  *
  * `subtitleStream` is the bitmap subtitle exactly as Jellyfin's `.sup`
- * endpoint returns it - an MKV wrapping a dvd_subtitle / PGS stream. We
- * extract the VobSub idx/sub with `mkvextract`, then OCR it with `subtile-ocr`
- * (which drives Tesseract). Timing comes from the subtitle's own timestamps,
- * so cue timing stays exact regardless of OCR text accuracy. Both binaries are
- * provided by the container image (see the backend Dockerfile) - this is only
- * ever reached for image tracks, so a text-only deployment never needs them.
+ * endpoint returns it. DVDSUB arrives MKV-wrapped and is read directly; PGS
+ * arrives as a raw `.sup` bitstream and is first transcoded to a dvdsub-in-MKV
+ * with ffmpeg (see detectImageSubtitleFormat). Either way we then extract the
+ * VobSub idx/sub with `mkvextract` and OCR it with `subtile-ocr` (which drives
+ * Tesseract). ffmpeg/mkvextract/subtile-ocr are provided by the container image
+ * (see the backend Dockerfile) - this is only ever reached for image tracks, so
+ * a text-only deployment never needs them. An unrecognised container throws, and
+ * the caller treats a single failed track as skippable (see handleDownloadSubtitle).
  *
  * Returns SRT text in the same shape the text-subtitle path produces, so the
  * caller feeds it straight into cleanSubtitleText()/parseSubtitleCues().
@@ -66,7 +91,7 @@ export async function imageSubtitleToSrt(
   threads: number = 2,
 ): Promise<string> {
   const directory = await fs.mkdtemp(join(tmpdir(), 'jellyfin-subocr-'));
-  const inputPath = join(directory, 'track.mkv');
+  const mkvPath = join(directory, 'track.mkv');
   const base = join(directory, 'track');
   const srtPath = join(directory, 'track.srt');
   // Clamp to a sane floor of 1; a non-finite/<=0 value falls back to 1 thread.
@@ -86,12 +111,52 @@ export async function imageSubtitleToSrt(
   };
 
   try {
-    await fs.writeFile(inputPath, subtitleStream);
+    const format = detectImageSubtitleFormat(subtitleStream);
+    if (format === 'matroska') {
+      // DVDSUB arrives already MKV-wrapped - mkvextract reads it as-is.
+      await fs.writeFile(mkvPath, subtitleStream);
+    } else if (format === 'pgs') {
+      // Normalise raw PGS into a dvdsub-in-MKV so the VobSub path below is
+      // identical to DVDSUB. ffmpeg transcodes the bitmap; PGS is full-colour
+      // and dvdsub is 4-colour, but high-contrast subtitle text still OCRs.
+      //
+      // -copyts is ESSENTIAL: without it ffmpeg rebases the output timeline to
+      // zero, so a track that starts partway into the film (e.g. first cue at
+      // 108s) would OCR as starting at 00:00:00 - every cue START time shifted
+      // earlier by the stream's start offset. Cue start times are the useful
+      // signal (finding where a quote is said), so they must stay absolute.
+      // (dvdsub drops per-cue durations, so cue END times are approximate - we
+      // don't rely on them.)
+      const supPath = join(directory, 'track.sup');
+      await fs.writeFile(supPath, subtitleStream);
+      await execFileAsync(
+        'ffmpeg',
+        [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-y',
+          '-copyts',
+          '-i',
+          supPath,
+          '-c:s',
+          'dvdsub',
+          mkvPath,
+        ],
+        execOptions,
+      );
+    } else {
+      throw new Error(
+        `Unsupported image subtitle container (first bytes: ${subtitleStream
+          .subarray(0, 4)
+          .toString('hex')})`,
+      );
+    }
 
     // Extract the (single) subtitle track as VobSub idx/sub.
     await execFileAsync(
       'mkvextract',
-      ['tracks', inputPath, `0:${base}`],
+      ['tracks', mkvPath, `0:${base}`],
       execOptions,
     );
 
