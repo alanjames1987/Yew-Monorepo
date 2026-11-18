@@ -74,6 +74,11 @@
     lastSyncAt: string | null;
     nextSyncAt: string | null;
     pollIntervalMinutes: number;
+    // Declared, non-secret credential values (m63qIzLZ) - prefill source for
+    // Edit Settings. Secrets are never included.
+    settings?: Record<string, any>;
+    // Redacted fields (password / "redacted": true) that hold a saved value.
+    redactedSettings?: string[];
     createdAt: string;
     updatedAt: string;
   }
@@ -258,16 +263,48 @@
     isEditSettingsOpen = true;
   }
 
-  // Submit a settings edit. Only non-empty fields are sent: a blank field means
-  // "keep the current value", which the backend honours by merging and ignoring
-  // empties - so secrets (e.g. an API key) the user leaves blank are preserved
-  // and never need to round-trip to the browser.
+  // Saved values the form starts from (kK9f4XWp). pollIntervalMinutes is a
+  // first-class column, not a credential, so it's merged in for manifests
+  // that expose it as a field.
+  const editInitialValues = $derived<Record<string, any>>({
+    ...(userIntegration?.settings ?? {}),
+    ...(userIntegration
+      ? { pollIntervalMinutes: userIntegration.pollIntervalMinutes }
+      : {}),
+  });
+
+  function sameValue(a: unknown, b: unknown): boolean {
+    if (typeof a === 'boolean' || typeof b === 'boolean') {
+      return String(a) === String(b);
+    }
+    return String(a ?? '') === String(b ?? '');
+  }
+
+  // Submit a settings edit. Only fields that differ from the saved values are
+  // sent, so an untouched field (including a boolean showing its saved state)
+  // is never rewritten. A blank field is never sent: for a redacted field it
+  // means "keep the current secret" (the backend merges and ignores empties),
+  // so secrets never need to round-trip to the browser.
   async function handleEditSettingsSubmit(formData: Record<string, any>) {
     if (!userIntegration) return;
     const credentials: Record<string, any> = {};
     let pollIntervalMinutes: number | undefined;
+    const booleanFields = new Set(
+      (manifest?.controlFlow ?? [])
+        .filter((field: any) => field?.type === 'boolean')
+        .map((field: any) => field.name),
+    );
     for (const [key, value] of Object.entries(formData)) {
       if (value === '' || value === null || value === undefined) continue;
+      const saved = editInitialValues[key];
+      if (saved === undefined && booleanFields.has(key)) {
+        // Never saved: the form showed the manifest default, so only send
+        // it if the user moved it off that default.
+        const field = manifest?.controlFlow?.find((f: any) => f.name === key);
+        if (sameValue(value, field?.default ?? false)) continue;
+      } else if (sameValue(value, saved)) {
+        continue;
+      }
       // pollIntervalMinutes is a first-class column, not a credential - mirror
       // the create flow and lift it out of the credentials bag.
       if (key === 'pollIntervalMinutes') {
@@ -285,7 +322,7 @@
 
     if (Object.keys(body).length === 0) {
       toast.info('Nothing to update', {
-        description: 'Fill in a field to change its value.',
+        description: 'No settings were changed.',
       });
       isEditSettingsOpen = false;
       return;
@@ -927,7 +964,9 @@
         <Skeleton class="mb-6 h-6 w-48" />
         <Skeleton class="mb-6 h-48 w-full" />
       {:else if userIntegration}
-        {@const statusBadge = getIntegrationStatusBadge(userIntegration.syncStatus)}
+        {@const statusBadge = getIntegrationStatusBadge(
+          userIntegration.syncStatus,
+        )}
         {@const info = INTEGRATION_INFO[userIntegration.integrationDomain] || {
           icon: '📄',
           name: userIntegration.integrationDomain,
@@ -1646,8 +1685,9 @@
     <Dialog.Header>
       <Dialog.Title>Edit Settings</Dialog.Title>
       <Dialog.Description>
-        Update this integration's settings. Leave a field blank to keep its
-        current value — only the fields you fill in will change.
+        Update this integration's settings. Saved secrets aren't shown — leave
+        them blank to keep their current value. Only fields you change are
+        saved.
       </Dialog.Description>
     </Dialog.Header>
     {#if isLoadingManifest}
@@ -1660,6 +1700,8 @@
       {#key editFormKey}
         <DynamicIntegrationForm
           controlFlow={manifest.controlFlow}
+          initialValues={editInitialValues}
+          redactedFields={userIntegration?.redactedSettings ?? []}
           onSubmit={handleEditSettingsSubmit}
           onCancel={() => (isEditSettingsOpen = false)}
           submitLabel="Update Settings"

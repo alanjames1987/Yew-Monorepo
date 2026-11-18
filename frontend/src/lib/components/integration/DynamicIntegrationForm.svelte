@@ -20,6 +20,12 @@
     // flow, where a blank field means "keep the current value" (the backend
     // merges and ignores empty fields) rather than "missing input".
     requireFields?: boolean;
+    // Saved values to prefill (reconfigure flow, kK9f4XWp) - the API's
+    // `settings`: declared, non-secret credential values only.
+    initialValues?: Record<string, any>;
+    // Redacted fields (password / "redacted": true) that hold a saved value.
+    // Never prefilled; shown as "saved - leave blank to keep".
+    redactedFields?: string[];
   }
 
   let {
@@ -30,7 +36,32 @@
     submittingLabel = 'Adding...',
     linkQueryParams,
     requireFields = true,
+    initialValues = {},
+    redactedFields = [],
   }: Props = $props();
+
+  function initialBoolean(field: any): boolean {
+    const saved = initialValues[field.name];
+    if (typeof saved === 'boolean') return saved;
+    if (saved === 'true') return true;
+    if (saved === 'false') return false;
+    return field.default ?? false;
+  }
+
+  function initialText(field: any): string {
+    const saved = initialValues[field.name];
+    return saved === undefined || saved === null ? '' : String(saved);
+  }
+
+  // Redacted fields with a saved value get a placeholder saying so, since
+  // the value itself is never sent to the browser.
+  function displayField(field: any): any {
+    if (!redactedFields.includes(field.name)) return field;
+    return {
+      ...field,
+      placeholder: 'Saved - leave blank to keep the current value',
+    };
+  }
 
   // Initialize formData with default values for all fields
   function initializeFormData(): Record<string, any> {
@@ -39,10 +70,10 @@
       // Skip display-only fields like 'link'
       if (field.type === 'link') continue;
       if (field.type === 'boolean') {
-        data[field.name] = field.default ?? false;
+        data[field.name] = initialBoolean(field);
         continue;
       }
-      data[field.name] = '';
+      data[field.name] = initialText(field);
     }
     return data;
   }
@@ -124,7 +155,7 @@
     {#if shouldShowField(field, formData)}
       {#if field.type === 'text'}
         <TextField
-          {field}
+          field={displayField(field)}
           bind:value={formData[field.name]}
           error={errors[field.name]}
         />
@@ -142,7 +173,7 @@
         />
       {:else if field.type === 'password'}
         <PasswordField
-          {field}
+          field={displayField(field)}
           bind:value={formData[field.name]}
           error={errors[field.name]}
         />
