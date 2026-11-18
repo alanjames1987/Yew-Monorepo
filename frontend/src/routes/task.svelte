@@ -125,7 +125,8 @@
   async function fetchIntegrationOptions() {
     try {
       const uiResponse = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/user-integration?limit=200`,
+        // Max page size is 100; fine until someone has >100 integrations.
+        `${config.BACKEND_URL}/v1/user-integration?limit=100`,
         { method: 'GET', headers: { 'Content-Type': 'application/json' } },
       );
       if (!uiResponse.ok) return;
