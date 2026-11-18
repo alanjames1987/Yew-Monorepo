@@ -75,6 +75,36 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.result.pollIntervalMinutes).toBeDefined();
     });
 
+    it('(success) exposes only declared, non-secret credential values as settings (m63qIzLZ)', async () => {
+      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationDomain: 'hello-world',
+          credentials: {
+            username: 'alan',
+            email: 'alan@example.com',
+            api_key: 'super-secret',
+            // Not declared in the manifest's controlFlow - must never leak.
+            accessToken: 'oauth-token',
+          },
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get(`/v1/user-integration/${userIntegration.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.result.credentials).not.toBeDefined();
+      expect(response.body.result.settings).toEqual({
+        username: 'alan',
+        email: 'alan@example.com',
+      });
+      expect(response.body.result.redactedSettings).toEqual(['api_key']);
+      expect(JSON.stringify(response.body)).not.toContain('super-secret');
+      expect(JSON.stringify(response.body)).not.toContain('oauth-token');
+    });
+
     it("(error) should return 404 if trying to access another user's integration", async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),

@@ -25,7 +25,7 @@ const FIELD_TYPES = {
   },
 
   password: {
-    description: "Password input (hidden text)",
+    description: "Password input (hidden text). Always redacted: its stored value is never returned by the API (see CREDENTIAL VISIBILITY below).",
     example: {
       type: "password",
       label: "Password",
@@ -228,6 +228,34 @@ const FIELD_TYPES = {
       maxSize: 5242880  // 5MB in bytes
     }
   }
+};
+
+// ----------------------------------------------------------------------------
+// CREDENTIAL VISIBILITY - the `redacted` field property (m63qIzLZ)
+// ----------------------------------------------------------------------------
+//
+// Every controlFlow value is stored in the user-integration's `credentials`.
+// When the API returns a user-integration (GET / PATCH responses), it exposes
+// stored values as `settings` so the Edit Settings form can prefill them.
+// This is FAIL CLOSED - a value is returned only when ALL of these hold:
+//
+//   1. The key is declared as a controlFlow field (by `name`). Keys that are
+//      not declared - OAuth access/refresh tokens written by the OAuth flow,
+//      internal keys - are never returned. `link` fields store nothing.
+//   2. The field is not `type: "password"` (always redacted).
+//   3. The field does not set `redacted: true`.
+//
+// Redacted fields that hold a value are listed by name in `redactedSettings`
+// (the value itself is never sent), so the UI can show "set - leave blank to
+// keep". Forgetting `redacted` on a password field is safe; forgetting it on a
+// sensitive NON-password field is not - mark those explicitly:
+
+const REDACTED_FIELD_EXAMPLE = {
+  type: "text",
+  name: "privateFeedUrl",
+  label: "Private Feed URL",
+  helpText: "Contains an access token in the query string",
+  redacted: true  // Never returned by the API, even though it's a text field
 };
 
 // ============================================================================

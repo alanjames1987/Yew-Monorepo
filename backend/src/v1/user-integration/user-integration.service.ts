@@ -11,6 +11,7 @@ import {
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import { getCredentialVisibility } from './credential-visibility';
 import { UserIntegrationContentService } from '../user-integration-content/user-integration-content.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import {
@@ -38,6 +39,11 @@ export interface UserIntegration {
   integrationDomain: string;
   name: string | null;
   credentials?: Record<string, any>; // Optional, only included when needed by polling system
+  // Public view of credentials (m63qIzLZ): declared, non-secret values only.
+  // Present whenever full credentials are NOT included.
+  settings?: Record<string, any>;
+  // Redacted fields (password / "redacted": true) that hold a value.
+  redactedSettings?: string[];
   config: Record<string, any>;
   lastSyncAt: Date | null;
   nextSyncAt: Date | null;
@@ -140,6 +146,13 @@ export class UserIntegrationService {
 
     if (options?.includeCredentials) {
       domainObject.credentials = entity.credentials;
+    } else {
+      const visibility = getCredentialVisibility(
+        this.integrationLoaderService.getControlFlow(entity.integrationDomain),
+        entity.credentials,
+      );
+      domainObject.settings = visibility.settings;
+      domainObject.redactedSettings = visibility.redactedSettings;
     }
 
     return domainObject;

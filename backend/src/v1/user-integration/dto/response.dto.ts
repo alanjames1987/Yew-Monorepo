@@ -48,6 +48,22 @@ export class UserIntegrationResult {
   public config: Record<string, any>;
 
   @ApiProperty({
+    type: Object,
+    example: { serverUrl: 'https://jellyfin.example.com', ocrThreads: '2' },
+    description:
+      'Stored credential values that are safe to show, for prefilling the settings form. Fail closed: only fields declared in the integration manifest\'s controlFlow that are not type "password" and not marked "redacted": true. Undeclared keys (e.g. OAuth tokens) are never returned. Change values via PATCH `credentials`.',
+  })
+  public settings: Record<string, any>;
+
+  @ApiProperty({
+    type: [String],
+    example: ['apiKey'],
+    description:
+      'Names of redacted fields (password or "redacted": true) that currently hold a value. Values are never returned.',
+  })
+  public redactedSettings: string[];
+
+  @ApiProperty({
     type: Date,
     nullable: true,
     example: '2025-01-01T00:00:00.000Z',

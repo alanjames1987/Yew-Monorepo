@@ -402,6 +402,15 @@ export class IntegrationLoaderService implements OnModuleInit {
   }
 
   /**
+   * Returns an integration's manifest controlFlow without logging - used on
+   * hot read paths (every user-integration response) to decide which stored
+   * credential values are safe to expose. Undefined for an unknown domain.
+   */
+  getControlFlow(name: string): unknown {
+    return this.integrations[name]?.manifest?.controlFlow;
+  }
+
+  /**
    * Returns a single integration by name.
    */
   get(name: string): Integration | undefined {
