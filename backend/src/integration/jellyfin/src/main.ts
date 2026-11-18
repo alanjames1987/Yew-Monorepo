@@ -627,25 +627,44 @@ export class JellyfinIntegration extends BaseIntegration {
           // sync - rethrowing here would flip the integration to `error` (and
           // retry-storm the rest of the library). Log it and skip this one
           // track: return no output so the task completes cleanly and polling
-          // moves on to the next track.
+          // moves on to the next track. Name the actual item/track (not just the
+          // opaque id or subtile-ocr's temp path) so the failing file is findable.
           if (this.logger) {
+            const errorMessage =
+              ocrError instanceof Error ? ocrError.message : String(ocrError);
+            const itemLabel =
+              [
+                payload.seriesName,
+                this.formatEpisodeCode(
+                  payload.seasonNumber,
+                  payload.episodeNumber,
+                ),
+                payload.itemName,
+              ]
+                .filter(Boolean)
+                .join(' - ') ||
+              payload.itemName ||
+              payload.itemId ||
+              'unknown';
             this.logger.warnWithContext(
               jellyfinLogs.imageSubtitleSkipped.replace({
+                item: itemLabel,
+                language: payload.language || 'unknown',
+                codec: payload.codec || 'unknown',
+                streamIndex: String(payload.streamIndex),
                 subtitleId: id,
-                error:
-                  ocrError instanceof Error
-                    ? ocrError.message
-                    : String(ocrError),
+                error: errorMessage,
               }),
               {
                 module: 'JellyfinIntegration',
                 method: 'handleDownloadSubtitle',
                 userIntegrationId: this.userIntegrationId,
                 subtitleId: id,
-                errorMessage:
-                  ocrError instanceof Error
-                    ? ocrError.message
-                    : String(ocrError),
+                item: itemLabel,
+                language: payload.language || null,
+                codec: payload.codec || null,
+                streamIndex: payload.streamIndex,
+                errorMessage,
               },
             );
           }

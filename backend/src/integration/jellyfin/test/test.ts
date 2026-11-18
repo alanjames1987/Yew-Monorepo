@@ -175,9 +175,7 @@ describe('JellyfinIntegration', () => {
       expect(downloads).toHaveLength(2);
 
       // Text track (subrip) - downloaded as SRT.
-      const textDownload = downloads.find(
-        (t) => t.payload.streamIndex === 2,
-      );
+      const textDownload = downloads.find((t) => t.payload.streamIndex === 2);
       expect(textDownload?.payload).toEqual(
         expect.objectContaining({
           itemId: 'item1',
@@ -190,9 +188,7 @@ describe('JellyfinIntegration', () => {
       );
 
       // Image track (PGS) - OCR'd to text, flagged isImage.
-      const imageDownload = downloads.find(
-        (t) => t.payload.streamIndex === 3,
-      );
+      const imageDownload = downloads.find((t) => t.payload.streamIndex === 3);
       expect(imageDownload?.payload).toEqual(
         expect.objectContaining({
           streamIndex: 3,

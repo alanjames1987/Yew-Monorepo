@@ -17,5 +17,5 @@ export const jellyfinLogs = createLogs('jellyfinLogs', {
     'Subtitle extraction returned HTTP $STATUS for $SUBTITLE_ID',
   errorDownloadingSubtitle: 'Error downloading subtitle with error: $ERROR',
   imageSubtitleSkipped:
-    'Skipped image subtitle $SUBTITLE_ID - OCR failed (track is unreadable/unsupported), continuing sync: $ERROR',
+    'Skipped image subtitle - OCR/convert failed for "$ITEM" (language=$LANGUAGE, codec=$CODEC, track=$STREAM_INDEX, id=$SUBTITLE_ID), continuing sync: $ERROR',
 });
