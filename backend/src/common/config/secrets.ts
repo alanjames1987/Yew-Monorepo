@@ -12,6 +12,16 @@ let FRONTEND_URL: string = '';
 
 let INTEGRATIONS_ENABLED: boolean = true; // Default to true for production
 
+// How many integration tasks the task-runner processes at once (and the
+// matching per-second rate limit) - see polling.processor.ts (@Process
+// concurrency) and polling.module.ts (queue limiter). The heavy case is
+// image-subtitle OCR (Jellyfin), which is CPU-bound and can peg every core, so
+// keeping this low leaves CPU for co-located services (e.g. Jellyfin's own
+// transcoding) and the live API. Env-driven so it can be tuned without a code
+// change. Default 10; raise it only when backfill work is light (plain
+// HTTP/IMAP) or the box has spare cores.
+let TASK_RUNNER_CONCURRENCY: number = 10;
+
 // When true, integrations whose manifest declares `authType: "oauth"` are
 // excluded from loading entirely (no external auth redirect is reachable
 // when running fully offline). See docs/docs/integration/writing-integrations.md.
@@ -109,6 +119,12 @@ try {
 
   INTEGRATIONS_ENABLED = secrets.INTEGRATIONS_ENABLED?.toLowerCase() === 'true';
 
+  {
+    const parsed = Number(secrets.TASK_RUNNER_CONCURRENCY);
+    TASK_RUNNER_CONCURRENCY =
+      Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 10;
+  }
+
   OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
 
   HEADLESS_CRAWLER_URL = secrets.HEADLESS_CRAWLER_URL;
@@ -162,6 +178,12 @@ try {
 
   INTEGRATIONS_ENABLED =
     process.env.INTEGRATIONS_ENABLED?.toLowerCase() !== 'false';
+
+  {
+    const parsed = Number(process.env.TASK_RUNNER_CONCURRENCY);
+    TASK_RUNNER_CONCURRENCY =
+      Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 10;
+  }
 
   OFFLINE_MODE = process.env.OFFLINE_MODE?.toLowerCase() === 'true';
 
@@ -222,6 +244,7 @@ export {
   BACKEND_URL,
   FRONTEND_URL,
   INTEGRATIONS_ENABLED,
+  TASK_RUNNER_CONCURRENCY,
   OFFLINE_MODE,
   HEADLESS_CRAWLER_URL,
   AGENT_SERVICE_URL,

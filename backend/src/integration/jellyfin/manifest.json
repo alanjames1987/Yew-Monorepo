@@ -45,6 +45,14 @@
       "required": false,
       "placeholder": "200",
       "helpText": "How many library items to request per page. Defaults to 200."
+    },
+    {
+      "name": "ocrThreads",
+      "label": "OCR Threads",
+      "type": "text",
+      "required": false,
+      "placeholder": "2",
+      "helpText": "CPU threads used per image-subtitle (DVD/Blu-ray) OCR job. Image subtitles are OCR'd on the server and this is CPU-heavy, so a low value leaves CPU for other services. Defaults to 2."
     }
   ],
   "credentials": {
@@ -75,6 +83,12 @@
       "required": false,
       "default": 200,
       "description": "Library items requested per /Items page"
+    },
+    "ocrThreads": {
+      "type": "number",
+      "required": false,
+      "default": 2,
+      "description": "CPU threads per image-subtitle OCR job (RAYON_NUM_THREADS/OMP_THREAD_LIMIT); kept low so OCR doesn't peg every core"
     }
   }
 }

@@ -79,7 +79,10 @@ import { PollingService } from './polling.service';
 import { ContentReconciliationService } from './content-reconciliation.service';
 import { TaskMirrorService } from './task-mirror.service';
 
-import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
+import {
+  REDIS_CONNECTION_URL,
+  TASK_RUNNER_CONCURRENCY,
+} from '../../common/config/secrets';
 
 @Module({
   imports: [
@@ -89,13 +92,16 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     BullModule.registerQueue({
       name: 'task-runner',
       limiter: {
-        // Global throttle. Raised 10 -> 50 -> 100 alongside the processor
-        // concurrency (polling.processor.ts) to drain high-volume backfills
-        // fast once embedding was offloaded off the local GPU to DeepInfra (the
-        // GPU was the real cap before). This is a blunt global lever shared by
+        // Global throttle, kept in lockstep with the processor concurrency
+        // (polling.processor.ts) via the same env var so the two can't drift.
+        // History: raised 10 -> 50 -> 100 to drain high-volume backfills fast
+        // once embedding moved off the local GPU to DeepInfra, then made
+        // env-driven (default 10) after an unthrottled Jellyfin image-subtitle
+        // OCR backfill pegged every core and starved co-located Jellyfin
+        // transcoding + the live API. This is a blunt global lever shared by
         // every integration - the real fix is per-user-integration concurrency
         // (Trello 5oPpAOkv).
-        max: 100,
+        max: TASK_RUNNER_CONCURRENCY,
         duration: 1000,
       },
       defaultJobOptions: {

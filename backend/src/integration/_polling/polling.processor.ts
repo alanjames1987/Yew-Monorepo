@@ -27,7 +27,7 @@
  * STEP BY STEP
  * ============================================================================
  *
- * 1. handleTask(job: Job) - @Process({ name: 'run-integration-task', concurrency: 10 })
+ * 1. handleTask(job: Job) - @Process({ name: 'run-integration-task', concurrency: TASK_RUNNER_CONCURRENCY })
  *    job.data is the exact jobData object PollingProducer built (see that
  *    file's createInitialPollTask/enqueueFollowUpTasks/enqueueRetryTask).
  *    Destructures: { userIntegrationId, integrationDomain, credentials,
@@ -133,7 +133,10 @@ import { Job } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
-import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
+import {
+  INTEGRATIONS_ENABLED,
+  TASK_RUNNER_CONCURRENCY,
+} from '../../common/config/secrets';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 import { CredentialService } from '../../common/credential/credential.service';
 
@@ -165,7 +168,15 @@ export class PollingProcessor {
     private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
-  @Process({ name: 'run-integration-task', concurrency: 100 })
+  // Concurrency is env-driven (TASK_RUNNER_CONCURRENCY, default 10) so it can
+  // be tuned without a code change - the decorator argument is read once at
+  // class-definition time, which is after secrets.ts has parsed the env. Kept
+  // low by default because image-subtitle OCR (Jellyfin) is CPU-bound and can
+  // peg every core; see secrets.ts for the rationale.
+  @Process({
+    name: 'run-integration-task',
+    concurrency: TASK_RUNNER_CONCURRENCY,
+  })
   async handleTask(job: Job) {
     const {
       userIntegrationId,

@@ -183,6 +183,7 @@ export class JellyfinAuthCredentials extends BaseAuthCredentials {
   userId: string; // Optional - only needed to scope a user access token
   itemTypes: string; // Comma-separated BaseItem types to scan
   pageSize: number; // Items per /Items page
+  ocrThreads: number; // CPU threads per image-subtitle OCR job
 
   constructor(credentials: any) {
     super();
@@ -193,7 +194,17 @@ export class JellyfinAuthCredentials extends BaseAuthCredentials {
     this.pageSize = Number.isFinite(Number(credentials.pageSize))
       ? Number(credentials.pageSize)
       : 200;
+    this.ocrThreads = normalizeOcrThreads(credentials.ocrThreads);
   }
+}
+
+// Threads an image-subtitle OCR job may use. Image-subtitle OCR is CPU-bound
+// and pegs every core if left uncapped, so this is kept low by default to leave
+// CPU for co-located services (e.g. Jellyfin transcoding) and the live API. A
+// non-finite/<1 value falls back to the default of 2; see image-subtitle-ocr.ts.
+function normalizeOcrThreads(value: any): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 2;
 }
 
 // =============================================================================
@@ -206,6 +217,7 @@ export class JellyfinIntegration extends BaseIntegration {
   private userId: string;
   private itemTypes: string;
   private pageSize: number;
+  private ocrThreads: number;
 
   constructor(
     credentials: JellyfinAuthCredentials,
@@ -237,6 +249,7 @@ export class JellyfinIntegration extends BaseIntegration {
       Number.isFinite(parsedPageSize) && parsedPageSize > 0
         ? Math.floor(parsedPageSize)
         : 200;
+    this.ocrThreads = normalizeOcrThreads(credentials.ocrThreads);
   }
 
   /**
@@ -605,6 +618,7 @@ export class JellyfinIntegration extends BaseIntegration {
         ? await imageSubtitleToSrt(
             Buffer.from(await response.arrayBuffer()),
             payload.language,
+            this.ocrThreads,
           )
         : await response.text();
       const text = this.cleanSubtitleText(srt);

@@ -52,17 +52,38 @@ function tesseractLanguage(language: string | null | undefined): string {
  *
  * Returns SRT text in the same shape the text-subtitle path produces, so the
  * caller feeds it straight into cleanSubtitleText()/parseSubtitleCues().
+ *
+ * `threads` caps the CPU this single OCR job uses. subtile-ocr has no thread
+ * flag, so the cap is applied via the two env vars its stack honours:
+ * RAYON_NUM_THREADS (subtile-ocr's own Rust parallelism) and OMP_THREAD_LIMIT
+ * (Tesseract's internal OpenMP). Left uncapped, one OCR saturates every core;
+ * capping it leaves CPU for co-located services (e.g. Jellyfin transcoding) and
+ * the live API. It's a per-user-integration config value (manifest `ocrThreads`).
  */
 export async function imageSubtitleToSrt(
   subtitleStream: Buffer,
   language: string | null | undefined,
+  threads: number = 2,
 ): Promise<string> {
   const directory = await fs.mkdtemp(join(tmpdir(), 'jellyfin-subocr-'));
   const inputPath = join(directory, 'track.mkv');
   const base = join(directory, 'track');
   const srtPath = join(directory, 'track.srt');
+  // Clamp to a sane floor of 1; a non-finite/<=0 value falls back to 1 thread.
+  const threadCount =
+    Number.isFinite(threads) && threads >= 1 ? Math.floor(threads) : 1;
   // OCR of a full track is minutes of work; give it room but don't hang forever.
+  // The thread cap only applies to subtile-ocr (the CPU-heavy OCR step);
+  // mkvextract is a quick demux and isn't parallel.
   const execOptions = { timeout: 15 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 };
+  const ocrExecOptions = {
+    ...execOptions,
+    env: {
+      ...process.env,
+      RAYON_NUM_THREADS: String(threadCount),
+      OMP_THREAD_LIMIT: String(threadCount),
+    },
+  };
 
   try {
     await fs.writeFile(inputPath, subtitleStream);
@@ -74,11 +95,11 @@ export async function imageSubtitleToSrt(
       execOptions,
     );
 
-    // OCR the VobSub to SRT in the track's own language.
+    // OCR the VobSub to SRT in the track's own language (thread-capped).
     await execFileAsync(
       'subtile-ocr',
       ['-l', tesseractLanguage(language), `${base}.idx`, '-o', srtPath],
-      execOptions,
+      ocrExecOptions,
     );
 
     return await fs.readFile(srtPath, 'utf-8');

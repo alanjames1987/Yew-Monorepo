@@ -100,9 +100,9 @@ import { RootController } from './app.controller';
       synchronize: false,
       logging: false,
       namingStrategy: new SnakeNamingStrategy(),
-      // node-postgres pool. Default is 10; raised to 30 so the higher polling
-      // concurrency (processor concurrency 100, draining the backfill with
-      // embedding offloaded to DeepInfra) doesn't bottleneck on DB connections.
+      // node-postgres pool. Default is 10; raised to 30 so the polling
+      // concurrency (task-runner, env-driven via TASK_RUNNER_CONCURRENCY,
+      // default 10) doesn't bottleneck on DB connections even if it's tuned up.
       // Prod Postgres max_connections is 100, so this leaves ample headroom.
       extra: { max: 30 },
     }),
