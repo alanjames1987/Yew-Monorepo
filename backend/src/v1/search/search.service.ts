@@ -991,16 +991,22 @@ export class SearchService {
           weight: TEXT_ENGINE_WEIGHT,
         });
         for (const result of filteredResults) {
-          // Don't overwrite an id already populated by an earlier engine
-          // in DEFAULT_SEARCH_ENGINES - searchOpenSearchChunks() (and
-          // vector hydration below) both go through toContent(), which
-          // always sets snippet: '' (no highlight computed there), while
-          // searchOpenSearch() computes a real one. Since both engines
-          // now always run together, a document matching both would
-          // otherwise have its real snippet clobbered by whichever
-          // engine's loop iteration happens to run last.
-          if (!contentById.has(result.id)) {
+          // Keep the first engine's entry, but let a later engine fill in
+          // a missing snippet. Both text engines compute one now
+          // (searchOpenSearch() on the whole document, searchOpenSearchChunks()
+          // on the matching chunk), but either can come back empty - e.g.
+          // the whole-document highlighter has nothing to mark when only
+          // the chunk engine's phrase/bigram match found the document.
+          // Vector hydration below still goes through toContent() with
+          // snippet: '' and never overwrites.
+          const existing = contentById.get(result.id);
+          if (!existing) {
             contentById.set(result.id, result);
+          } else if (!existing.snippet && result.snippet) {
+            contentById.set(result.id, {
+              ...existing,
+              snippet: result.snippet,
+            });
           }
         }
       }
@@ -1628,6 +1634,18 @@ export class SearchService {
             },
           },
           collapse: { field: 'contentId' },
+          // Best fragment of the matching chunk, exported as `snippet`.
+          // Without this a document found only by this engine came back
+          // with snippet: '' (toContent() computes none), so callers that
+          // only see snippets - notably the agent - had no evidence the
+          // match was real. With collapse, highlighting runs on each
+          // contentId's top-scoring chunk, i.e. the chunk that matched.
+          highlight: {
+            number_of_fragments: 1,
+            fragment_size: 200,
+            no_match_size: 0,
+            fields: { chunkText: {} },
+          },
         },
       };
 
@@ -1642,10 +1660,13 @@ export class SearchService {
 
       const contentIds: string[] = [];
       const scores: Record<string, number> = {};
+      const snippets: Record<string, string> = {};
       for (const hit of response.hits.hits) {
         const contentId = (hit._source as Record<string, any>).contentId;
         contentIds.push(contentId);
         scores[contentId] = hit._score ?? 0;
+        const highlight = hit.highlight as Record<string, string[]> | undefined;
+        snippets[contentId] = highlight?.chunkText?.[0] ?? '';
       }
 
       const entities =
@@ -1654,8 +1675,11 @@ export class SearchService {
               where: { id: In(contentIds), userId },
             })
           : [];
-      const contentById = new Map(
-        entities.map((entity) => [entity.id, this.toContent(entity)]),
+      const contentById = new Map<string, UserIntegrationContent>(
+        entities.map((entity) => [
+          entity.id,
+          { ...this.toContent(entity), snippet: snippets[entity.id] ?? '' },
+        ]),
       );
       const results = contentIds
         .map((id) => contentById.get(id))
