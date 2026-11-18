@@ -1098,7 +1098,7 @@
                       </Button>
                     {/snippet}
                   </Tooltip.Trigger>
-                  <Tooltip.Content class="max-w-xs">
+                  <Tooltip.Content side="bottom" class="max-w-xs">
                     Edit this integration's connection settings (the same fields
                     used when you set it up). Leave a field blank to keep its
                     current value.
