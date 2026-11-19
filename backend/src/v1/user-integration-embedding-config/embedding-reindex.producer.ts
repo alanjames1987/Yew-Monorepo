@@ -1,11 +1,15 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bull';
-import { Job, Queue } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
-// The on-ramp to the 'embedding-reindex' Bull queue - mirrors
+import {
+  EmbeddingReindexJob,
+  EmbeddingReindexQueue,
+} from './embedding-reindex.queue';
+
+// The on-ramp to the 'embedding-reindex' queue (Hatchet, via
+// EmbeddingReindexQueue - Trello UVNgEs2U; was Bull) - mirrors
 // PollingProducer's role for 'task-runner', scaled down to this queue's
 // much simpler usage pattern (one reindex kicked off occasionally per
 // attach/manual-reindex action, not a continuous high-volume stream), so
@@ -16,27 +20,21 @@ import { ContextService } from '../../common/context/context.service';
 @Injectable()
 export class EmbeddingReindexProducer implements OnModuleInit {
   constructor(
-    @InjectQueue('embedding-reindex') private readonly queue: Queue,
+    private readonly queue: EmbeddingReindexQueue,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
 
-  async onModuleInit(): Promise<void> {
+  // Logs failed pages. (Under Bull this also logged queue/Redis 'error'
+  // events; Hatchet connection errors are logged by the SDK itself.)
+  onModuleInit(): void {
     const context = {
       module: 'EmbeddingReindexProducer',
       method: 'onModuleInit',
       ...this.contextService.getLoggingContext(),
     };
 
-    this.queue.on('error', (error: Error) => {
-      this.logger.errorWithContext(
-        `Embedding reindex queue error: ${error.message}`,
-        error.stack || '',
-        context,
-      );
-    });
-
-    this.queue.on('failed', (job: Job, error: Error) => {
+    this.queue.on('failed', (job: EmbeddingReindexJob, error: Error) => {
       this.logger.errorWithContext(
         `Embedding reindex job ${job.id} failed (userIntegrationId=${job.data?.userIntegrationId}): ${error.message}`,
         error.stack || '',
@@ -72,18 +70,14 @@ export class EmbeddingReindexProducer implements OnModuleInit {
 
     const jobId = this.generateJobId(userIntegrationId, skip);
 
-    const job = await this.queue.add(
-      'reindex-page',
-      { userIntegrationId, skip },
-      {
-        jobId,
-        removeOnComplete: true,
-        removeOnFail: true,
-      },
-    );
+    // Skipped (queued=false) when this exact page is already queued or
+    // running - the same dedup Bull's jobId gave us.
+    const job = await this.queue.add({ userIntegrationId, skip }, jobId);
 
     this.logger.debugWithContext(
-      `Enqueued embedding reindex page (userIntegrationId=${userIntegrationId}, skip=${skip}, jobId=${job.id})`,
+      job.queued
+        ? `Enqueued embedding reindex page (userIntegrationId=${userIntegrationId}, skip=${skip}, jobId=${job.id})`
+        : `Skipped embedding reindex page - already queued or running (jobId=${job.id})`,
       context,
     );
   }

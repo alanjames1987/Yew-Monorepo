@@ -1,30 +1,37 @@
-import { Process, Processor } from '@nestjs/bull';
-import { Job } from 'bull';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { EmbeddingIndexerService } from './embedding-indexer.service';
 import { EmbeddingReindexProducer } from './embedding-reindex.producer';
+import {
+  EmbeddingReindexJob,
+  EmbeddingReindexQueue,
+} from './embedding-reindex.queue';
 
 const PAGE_SIZE = 50;
 
-@Processor('embedding-reindex')
-export class EmbeddingReindexProcessor {
+@Injectable()
+export class EmbeddingReindexProcessor implements OnModuleInit {
   constructor(
     private readonly embeddingIndexerService: EmbeddingIndexerService,
     private readonly embeddingReindexProducer: EmbeddingReindexProducer,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly queue: EmbeddingReindexQueue,
   ) {}
 
-  // Low concurrency deliberately - each job calls out to a real embedding
-  // provider (in practice, the homelab's Ollama on one GPU), so this
-  // shouldn't compete heavily with other GPU-bound work the way
-  // 'task-runner's higher concurrency (plain HTTP/IMAP calls, no GPU) can.
-  @Process({ name: 'reindex-page', concurrency: 2 })
+  // Registers this as the reindex worker's handler (concurrency: the queue's
+  // 2 worker slots).
+  onModuleInit(): void {
+    this.queue.process((job) => this.handleReindexPage(job));
+  }
+
+  // Low concurrency deliberately (2 slots, see EmbeddingReindexQueue) -
+  // each job calls out to a real embedding provider.
   async handleReindexPage(
-    job: Job,
+    job: EmbeddingReindexJob,
   ): Promise<{ processedInPage: number; done: boolean }> {
     const { userIntegrationId, skip } = job.data;
 

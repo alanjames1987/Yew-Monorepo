@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { Job } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -7,9 +6,13 @@ import { ContextService } from '../../common/context/context.service';
 import { EmbeddingReindexProcessor } from './embedding-reindex.processor';
 import { EmbeddingIndexerService } from './embedding-indexer.service';
 import { EmbeddingReindexProducer } from './embedding-reindex.producer';
+import {
+  EmbeddingReindexJob,
+  EmbeddingReindexQueue,
+} from './embedding-reindex.queue';
 
-function buildJob(data: Record<string, any>): Job {
-  return { id: 'job-1', data } as Job;
+function buildJob(data: Record<string, any>): EmbeddingReindexJob {
+  return { id: 'job-1', data } as EmbeddingReindexJob;
 }
 
 describe('EmbeddingReindexProcessor', () => {
@@ -28,6 +31,10 @@ describe('EmbeddingReindexProcessor', () => {
         {
           provide: EmbeddingReindexProducer,
           useValue: { enqueuePage: jest.fn() },
+        },
+        {
+          provide: EmbeddingReindexQueue,
+          useValue: { process: jest.fn() },
         },
         {
           provide: CustomLoggerService,

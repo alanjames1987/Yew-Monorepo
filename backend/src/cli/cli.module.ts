@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BullModule } from '@nestjs/bull';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 import { UserCreateCommand } from '../v1/user/commands/user-create';
@@ -33,7 +32,6 @@ import {
   POSTGRES_PASSWORD,
   POSTGRES_DB,
   NODE_ENV,
-  REDIS_CONNECTION_URL,
 } from '../common/config/secrets';
 
 @Module({
@@ -69,18 +67,6 @@ import {
 
     // Import integration loader for UserIntegrationService
     IntegrationLoaderModule,
-
-    // UserIntegrationService injects the shared 'task-runner' Bull queue
-    // (@InjectQueue('task-runner')) even though CLI commands never enqueue
-    // jobs through it - the DI token still has to exist in this module's
-    // context or Nest fails to resolve UserIntegrationService entirely, with
-    // the underlying error swallowed by nest-commander's disabled logger
-    // (see docs/docs/backend/cli/writing-commands.md troubleshooting notes).
-    // Same registration as PollingModule/UserIntegrationModule.
-    BullModule.forRoot({
-      redis: REDIS_CONNECTION_URL,
-    }),
-    BullModule.registerQueue({ name: 'task-runner' }),
   ],
   providers: [
     // Services

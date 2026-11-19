@@ -15,16 +15,19 @@ import {
 import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
 import { UserIntegrationContentService } from '../../../src/v1/user-integration-content/user-integration-content.service';
 import { EmbeddingReindexProducer } from '../../../src/v1/user-integration-embedding-config/embedding-reindex.producer';
+import { EmbeddingReindexQueue } from '../../../src/v1/user-integration-embedding-config/embedding-reindex.queue';
 
 // Creating an embedding config calls embedQuery("ok") and provisions an
 // index (fake OpenAI provider, see test/util/fake-llm-server.ts) - same
 // setup as embedding-config.e2e-spec.ts. No real OpenSearch in this
 // environment, so index calls are stubbed and asserted on instead.
 //
-// Reindexing is now queued (EmbeddingReindexProducer/EmbeddingReindexProcessor
-// via the real 'embedding-reindex' Bull queue, processed in-process since
-// there's no separate worker process) rather than run synchronously inline
-// in the request - see plans/ for the reasoning. Most tests here assert
+// Reindexing is queued (EmbeddingReindexProducer -> EmbeddingReindexQueue,
+// Hatchet since UVNgEs2U) rather than run synchronously inline in the
+// request - see plans/ for the reasoning. There is no Hatchet engine in CI,
+// so the queue's add() is replaced with one that runs the real registered
+// handler (EmbeddingReindexProcessor) in-process - the producer, processor,
+// page chaining and indexer are all real. Most tests here assert
 // the enqueue happened (fast, synchronous from the request's point of
 // view); the last test seeds real content and waits for the queued job to
 // actually process it, proving the paginated path genuinely runs end to
@@ -75,6 +78,18 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
 
     const producer = app.get(EmbeddingReindexProducer);
     enqueueReindex = jest.spyOn(producer, 'enqueueReindex');
+
+    // In-process stand-in for the Hatchet engine (see the note at the top).
+    const queue = app.get(EmbeddingReindexQueue);
+    jest
+      .spyOn(queue, 'add')
+      .mockImplementation(async (data: any, jobId: string) => {
+        const handler = (queue as any).handler;
+        setImmediate(() => {
+          handler?.({ id: jobId, data }).catch(() => undefined);
+        });
+        return { id: jobId, queued: true };
+      });
 
     await App.clearDatabase();
   });

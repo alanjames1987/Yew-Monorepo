@@ -1,6 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BullModule } from '@nestjs/bull';
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { UserIntegrationModule } from '../user-integration/user-integration.module';
@@ -15,6 +14,7 @@ import { UserIntegrationEmbeddingConfigService } from './user-integration-embedd
 import { EmbeddingIndexerService } from './embedding-indexer.service';
 import { EmbeddingReindexProducer } from './embedding-reindex.producer';
 import { EmbeddingReindexProcessor } from './embedding-reindex.processor';
+import { EmbeddingReindexQueue } from './embedding-reindex.queue';
 
 // Depends on EmbeddingConfigModule (ownership checks + credentials for
 // building a LangChain adapter; ES index access for the indexer) -
@@ -28,20 +28,18 @@ import { EmbeddingReindexProcessor } from './embedding-reindex.processor';
     UserIntegrationModule,
     UserIntegrationContentModule,
     EmbeddingConfigModule,
-    // Same queue connection PollingModule registers (BullModule.forRoot is
-    // called once there) - same pattern UserIntegrationModule already uses
-    // for 'task-runner'. A dedicated queue, not a job type tacked onto
-    // 'task-runner', so a big reindex doesn't compete with that queue's
-    // global 10 jobs/sec throttle for real integration syncs.
-    BullModule.registerQueue({ name: 'embedding-reindex' }),
   ],
   controllers: [UserIntegrationEmbeddingConfigController],
   providers: [
     UserIntegrationEmbeddingConfigService,
     EmbeddingIndexerService,
+    // A dedicated Hatchet task, not a job type on 'task-runner', so a big
+    // reindex doesn't compete with real integration syncs for their slots.
+    EmbeddingReindexQueue,
     EmbeddingReindexProducer,
-    // Bull consumer - gated off (with the poller) when RUN_WORKERS=false so a
-    // local instance on prod Redis won't process production reindex jobs.
+    // Consumer - gated off (with the poller) when RUN_WORKERS=false so a
+    // local instance pointed at prod won't process production reindex jobs.
+    // Without it no handler is registered and no worker starts.
     ...(process.env.RUN_WORKERS === 'false' ? [] : [EmbeddingReindexProcessor]),
   ],
   exports: [

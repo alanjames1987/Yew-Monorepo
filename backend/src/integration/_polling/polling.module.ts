@@ -1,4 +1,9 @@
 /**
+ * NOTE (Epic Ur41rC5J): Bull is gone - the task-runner queue is Hatchet
+ * (TaskRunnerService, Phase 1) and the last BullModule.forRoot was removed
+ * with embedding-reindex (UVNgEs2U). The Bull detail below is historical
+ * until the docs pass.
+ *
  * ============================================================================
  * OVERVIEW
  * ============================================================================
@@ -61,7 +66,6 @@
  */
 
 import { Module } from '@nestjs/common';
-import { BullModule } from '@nestjs/bull';
 
 import { IntegrationLoaderModule } from '../../common/integration-loader/integration-loader.module';
 import { UserIntegrationModule } from '../../v1/user-integration/user-integration.module';
@@ -84,12 +88,6 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 
 @Module({
   imports: [
-    // Bull's Redis connection is still needed by the 'embedding-reindex' queue
-    // (UserIntegrationEmbeddingConfigModule). The 'task-runner' queue moved to
-    // Hatchet (TaskRunnerService) in Epic Ur41rC5J, Phase 1.
-    BullModule.forRoot({
-      redis: REDIS_CONNECTION_URL,
-    }),
     CredentialModule.forRoot(REDIS_CONNECTION_URL),
     IntegrationLoaderModule,
     UserIntegrationModule,
