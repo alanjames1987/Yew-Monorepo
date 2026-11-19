@@ -3,6 +3,7 @@ import {
   ConflictException,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -99,7 +100,12 @@ export class UserController {
     }
   }
 
+  // Accounts are created by a logged-in user (the /users page); the very
+  // first one goes through POST /bootstrap, which refuses once any user
+  // exists. This route had no guard at all until 2026-11-19 - anyone could
+  // create an account (Trello 5QC2s7Lu).
   @Post()
+  @UseGuards(AuthorizationGuard)
   @ApiBody({ type: UserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserCreateOneResponseDTO })
   async createOne(
@@ -240,6 +246,12 @@ export class UserController {
     @Req() req: BaseRequest,
     @Param('id') id: string,
   ): Promise<void> {
+    // You can only delete your own account. Deleting other users needs an
+    // admin role, which doesn't exist until the V2 permissions work - until
+    // then any user could delete any other (Trello 5QC2s7Lu).
+    if (req.user?.id !== id) {
+      throw new ForbiddenException('You can only delete your own account');
+    }
     try {
       await this.userService.deleteOne({
         user: req.user,

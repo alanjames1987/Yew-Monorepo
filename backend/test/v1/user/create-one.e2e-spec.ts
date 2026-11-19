@@ -4,12 +4,17 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
+import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+
 describe('UserController (e2e)', () => {
+  let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let REPOSITORIES: any = {};
+  // Creating a user requires a logged-in user (Trello 5QC2s7Lu).
+  let cookie: string;
 
   beforeAll(async () => {
-    const options = await App.init();
+    options = await App.init();
     app = options.app;
     REPOSITORIES = options.REPOSITORIES;
     await App.clearDatabase();
@@ -35,13 +40,39 @@ describe('UserController (e2e)', () => {
       },
     };
 
+    beforeEach(async () => {
+      const values = await createUserAndSessionCookie({
+        options: options,
+        user: userMock.user2,
+      });
+      cookie = values.cookie;
+    });
+
     afterEach(async () => {
       await App.clearDatabase();
+    });
+
+    it('(error) throws 403 when not authenticated, and creates nothing', async () => {
+      await request(app.getHttpServer())
+        .post('/v1/user')
+        .send({
+          name: mockData.user.name,
+          email: mockData.user.email,
+          password: mockData.user.password,
+        })
+        .expect(403);
+
+      const created = await REPOSITORIES.user.findOne({
+        where: { email: mockData.user.email },
+        withDeleted: true,
+      });
+      expect(created).toBeNull();
     });
 
     it('(success) valid values', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user')
+        .set('Cookie', cookie)
         .send({
           name: mockData.user.name,
           email: mockData.user.email,
@@ -68,6 +99,7 @@ describe('UserController (e2e)', () => {
     it('(error) invalid email', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user')
+        .set('Cookie', cookie)
         .send({
           name: mockData.user.name,
           email: 'testtest.com',
@@ -83,6 +115,7 @@ describe('UserController (e2e)', () => {
     it('(error) invalid password', async () => {
       const response = await request(app.getHttpServer())
         .post('/v1/user')
+        .set('Cookie', cookie)
         .send({
           name: mockData.user.name,
           email: mockData.user.email,
@@ -104,6 +137,7 @@ describe('UserController (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .post('/v1/user')
+        .set('Cookie', cookie)
         .send({
           name: mockData.userDuplicate.name,
           email: mockData.userDuplicate.email,

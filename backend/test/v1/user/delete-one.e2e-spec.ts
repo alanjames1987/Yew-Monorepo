@@ -131,7 +131,10 @@ describe('UserController (e2e)', () => {
       expect(contentAfterDelete.deletedAt).toBeInstanceOf(Date);
     });
 
-    it('(success) can delete another user - no roles/admin concept yet', async () => {
+    it("(error) throws 403 deleting another user's account, and deletes nothing", async () => {
+      // No admin role yet (V2 permissions), so you can only delete your own
+      // account - previously any user could delete any other (Trello
+      // 5QC2s7Lu).
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -139,15 +142,14 @@ describe('UserController (e2e)', () => {
       await request(app.getHttpServer())
         .delete(`/v1/user/${user2.id}`)
         .set('Cookie', cookie)
-        .expect(204);
+        .expect(403);
 
       const record = await options.REPOSITORIES.user.findOne({
         where: { id: user2.id },
         withDeleted: true,
       });
       expect(record).not.toBeNull();
-      expect(record.deletedAt).toBeDefined();
-      expect(record.deletedAt).not.toBeNull();
+      expect(record.deletedAt).toBeNull();
     });
   });
 });

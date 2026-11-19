@@ -221,8 +221,9 @@
       <div>
         <h1 class="text-3xl font-bold tracking-tight md:text-4xl">Users</h1>
         <p class="text-muted-foreground mt-2">
-          Every account on this instance. No permissions yet - any user can
-          create, edit, or delete any other.
+          Every account on this instance. No roles yet - any signed-in user
+          can add accounts and edit names, but only you can delete your own
+          account.
         </p>
       </div>
       <Button onclick={() => (isCreateOpen = true)} class="shrink-0 gap-2">
