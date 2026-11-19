@@ -1,4 +1,11 @@
 /**
+ * NOTE (Epic Ur41rC5J, Phase 4): this is now the API side of polling only -
+ * scheduling, enqueueing, result ingest and the task ledger. Running
+ * integration tasks (PollingProcessor, BackendClient, ResultSubmitter,
+ * TaskEventForwarder) lives in IntegrationWorkerModule, which the
+ * integration worker - or the default all-in-one process - loads (see
+ * PURPOSE in common/config/secrets.ts).
+ *
  * NOTE (Epic Ur41rC5J): Bull is gone - the task-runner queue is Hatchet
  * (TaskRunnerService, Phase 1) and the last BullModule.forRoot was removed
  * with embedding-reindex (UVNgEs2U). The Bull detail below is historical
@@ -78,14 +85,12 @@ import { UserIntegrationContentTaskModule } from '../../v1/user-integration-cont
 
 import { PollingScheduler } from './polling.scheduler';
 import { PollingProducer } from './polling.producer';
-import { PollingProcessor } from './polling.processor';
 import { PollingService } from './polling.service';
 import { ContentReconciliationService } from './content-reconciliation.service';
 import { TaskMirrorService } from './task-mirror.service';
 import { TaskRunnerService } from './task-runner.service';
 import { TaskResultService } from './task-result.service';
 import { ResultIngestQueue } from './result-ingest.queue';
-import { BackendClient } from './backend-client';
 
 import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 
@@ -104,10 +109,8 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     TaskRunnerService,
     TaskResultService,
     ResultIngestQueue,
-    BackendClient,
     PollingScheduler,
     PollingProducer,
-    PollingProcessor,
     PollingService,
     ContentReconciliationService,
     TaskMirrorService,
@@ -118,6 +121,13 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
   // That resync module is co-gated with PollingModule in app.module.ts
   // (both behind RUN_WORKERS) - there is no point offering a re-sync when no
   // worker is running to process the queue it feeds.
-  exports: [PollingService, PollingProducer],
+  // TaskRunnerService + ResultIngestQueue: for the internal worker API's
+  // task-event and results endpoints (InternalWorkerModule).
+  exports: [
+    PollingService,
+    PollingProducer,
+    TaskRunnerService,
+    ResultIngestQueue,
+  ],
 })
 export class PollingModule {}

@@ -98,7 +98,7 @@ import { PollingProducer } from './polling.producer';
 import { PollingService } from './polling.service';
 import { PollingProcessor } from './polling.processor';
 import { TaskRunnerService } from './task-runner.service';
-import { ResultIngestQueue } from './result-ingest.queue';
+import { ResultSubmitter } from './result-submitter';
 import { TaskResultService } from './task-result.service';
 import { BackendClient } from './backend-client';
 import { UserIntegrationContentLookup } from './content-lookup';
@@ -200,7 +200,7 @@ describe('PollingProcessor', () => {
         // lastSyncAt still checks the real behaviour, unchanged.
         TaskResultService,
         {
-          provide: ResultIngestQueue,
+          provide: ResultSubmitter,
           useFactory: (taskResultService: TaskResultService) => ({
             submit: async (message: any) => {
               await taskResultService.applyResult(

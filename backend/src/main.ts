@@ -84,17 +84,20 @@ import {
   SESSION_DOMAIN,
   HTTP_PORT,
   CORS_ORIGINS,
+  PURPOSE,
 } from './common/config/secrets';
 
 // modules
 
 import { AppModule } from './app.module';
+import { IntegrationWorkerModule } from './integration/_polling/integration-worker.module';
+import { applyInternalWorkerBodyLimits } from './v1/internal-worker/internal-worker.http';
 
 // MCP server
 
 import { mcpStrategy } from './mcp/mcp.strategy';
 
-async function bootstrap() {
+async function bootstrapApi() {
   // Migrations (Postgres and OpenSearch) run as their own step before
   // this process ever starts - see the Dockerfile CMD - not in-process
   // here. Matches how n8n/Nextcloud run migrations unconditionally at
@@ -234,6 +237,9 @@ async function bootstrap() {
 
   app.disable('x-powered-by');
 
+  // Large-body parser for the internal worker API's results route.
+  applyInternalWorkerBodyLimits(app);
+
   app.enableVersioning({
     type: VersioningType.URI,
   });
@@ -306,4 +312,49 @@ async function bootstrap() {
   process.on('SIGINT', shutdown);
 }
 
-bootstrap();
+/**
+ * PURPOSE=integration (Epic Ur41rC5J, Phase 4): only the integration task
+ * worker. No HTTP server, and IntegrationWorkerModule loads no database,
+ * OpenSearch or Redis module - backend data comes from the internal worker
+ * API at BACKEND_INTERNAL_URL. Migrations are skipped for this purpose (see
+ * the Dockerfile CMD).
+ */
+async function bootstrapIntegrationWorker() {
+  const app = await NestFactory.createApplicationContext(
+    IntegrationWorkerModule,
+  );
+
+  app
+    .get(CustomLoggerService)
+    .logServiceVersion(process.env.APP_VERSION || 'unknown');
+
+  app.enableShutdownHooks();
+
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    // Stops the Hatchet worker (TaskRunnerService.onModuleDestroy).
+    await app.close();
+
+    if (sdk) {
+      await sdk
+        .shutdown()
+        .catch((error) =>
+          console.error('Error shutting down OpenTelemetry SDK', error),
+        );
+    }
+
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
+
+if (PURPOSE === 'integration') {
+  bootstrapIntegrationWorker();
+} else {
+  bootstrapApi();
+}

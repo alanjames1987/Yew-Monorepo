@@ -141,7 +141,7 @@ import {
   TaskRunnerService,
 } from './task-runner.service';
 import { BackendClient } from './backend-client';
-import { ResultIngestQueue } from './result-ingest.queue';
+import { ResultSubmitter } from './result-submitter';
 import { pollingLogs } from './polling.log';
 import {
   TaskExecutionFailedError,
@@ -158,7 +158,7 @@ export class PollingProcessor implements OnModuleInit {
     // 4): no backend services or repositories are injected here any more.
     private readonly backendClient: BackendClient,
     private readonly taskRunner: TaskRunnerService,
-    private readonly resultIngest: ResultIngestQueue,
+    private readonly resultSubmitter: ResultSubmitter,
   ) {}
 
   // Registers this as the task-runner worker's handler. Concurrency is the
@@ -310,7 +310,7 @@ export class PollingProcessor implements OnModuleInit {
       // the same steps, in the same order, this processor used to run inline.
       // Follow-ups are enqueued by the ingest, so a child task can never
       // start before its parent's result is applied.
-      await this.resultIngest.submit({
+      await this.resultSubmitter.submit({
         jobId: job.id,
         taskType: task.type,
         jobData: job.data,

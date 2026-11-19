@@ -4,9 +4,15 @@ import {
   IsIn,
   IsNotEmpty,
   IsObject,
+  IsOptional,
   IsString,
   IsUUID,
 } from 'class-validator';
+
+import {
+  TASK_EVENTS,
+  TaskEvent,
+} from '../../../integration/_polling/task-event';
 
 import { UserIntegrationSyncStatus } from '../../user-integration/entities/user-integration.entity';
 
@@ -55,6 +61,24 @@ export class WorkerOAuthLockDTO extends WorkerUserIntegrationDTO {
   @IsString()
   @IsNotEmpty()
   public lockValue: string;
+}
+
+// A task lifecycle event forwarded by an integration worker. `job` is the
+// task-runner job ({ id, data, attemptsMade }) with secrets already stripped.
+export class WorkerTaskEventDTO {
+  @IsIn([...TASK_EVENTS])
+  public event: TaskEvent;
+
+  @IsObject()
+  public job: { id: string; data: Record<string, any>; attemptsMade: number };
+
+  @IsOptional()
+  @IsObject()
+  public result?: Record<string, any>;
+
+  @IsOptional()
+  @IsString()
+  public error?: string;
 }
 
 export class WorkerOAuthCompleteDTO extends WorkerOAuthLockDTO {

@@ -79,4 +79,8 @@ EXPOSE 8443
 # replaces this shell with node directly, so node becomes (or is
 # directly reachable as) PID 1 and receives the signal itself. Trello
 # card gOaIaVmj.
-CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-opensearch:run:prod) && exec node --enable-source-maps dist/main"]
+#
+# PURPOSE=integration (the integration task worker, Epic Ur41rC5J Phase 4)
+# has no database or OpenSearch access by design, so it never runs
+# migrations - the API container (PURPOSE=api or unset) owns them.
+CMD ["sh", "-c", "[ \"$SKIP_MIGRATIONS\" = \"true\" ] || [ \"$PURPOSE\" = \"integration\" ] || (pnpm run migration-pg:run:prod && pnpm run migration-opensearch:run:prod) && exec node --enable-source-maps dist/main"]

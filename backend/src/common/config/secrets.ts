@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 let NODE_ENV: string = '';
 let SERVICE_NAME: string = '';
 let HOSTNAME: string = '';
@@ -277,6 +279,32 @@ try {
 }
 
 // Construct Redis connection URL
+// What this process runs (Epic Ur41rC5J, Phase 4). One image, three ways:
+//   unset         - everything in one container (the default; a homelab
+//                   user deploys just this)
+//   'api'         - HTTP API + scheduling + result ingest; runs no
+//                   integration code
+//   'integration' - only the integration task worker: no HTTP server, no
+//                   database/OpenSearch/Redis connections; reaches backend
+//                   data solely through the internal worker API
+// Read from the process environment (deployment shape, not a secret).
+export type Purpose = '' | 'api' | 'integration';
+const PURPOSE_VALUES: Purpose[] = ['', 'api', 'integration'];
+const rawPurpose = (process.env.PURPOSE || '').trim().toLowerCase();
+if (!PURPOSE_VALUES.includes(rawPurpose as Purpose)) {
+  throw new Error(
+    `Invalid PURPOSE "${process.env.PURPOSE}" - expected "api", "integration" or unset`,
+  );
+}
+const PURPOSE = rawPurpose as Purpose;
+
+// Single-container mode needs no setup: the API and the worker share this
+// process, so a random per-boot token secures their localhost calls. Split
+// deployments must set WORKER_API_TOKEN on both containers.
+if (!WORKER_API_TOKEN && PURPOSE === '') {
+  WORKER_API_TOKEN = randomBytes(32).toString('hex');
+}
+
 if (REDIS_HOST && REDIS_PORT) {
   const passwordPart = REDIS_PASSWORD ? `:${REDIS_PASSWORD}@` : '';
   const dbPart = REDIS_DB ? `/${REDIS_DB}` : '';
@@ -296,6 +324,7 @@ export {
   CRAWLER_BROWSER_SESSIONS,
   WORKER_API_TOKEN,
   BACKEND_INTERNAL_URL,
+  PURPOSE,
   TASK_RUNNER_MAX_OCR_RUNS,
   OFFLINE_MODE,
   HEADLESS_CRAWLER_URL,

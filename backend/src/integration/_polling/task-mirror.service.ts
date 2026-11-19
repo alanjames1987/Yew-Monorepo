@@ -12,12 +12,9 @@ import {
 import { userIntegrationContentTaskLogs } from '../../v1/user-integration-content-task/user-integration-content-task.log';
 
 import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
+import { redactJobData } from './task-event';
 
 type Job = TaskRunnerJob;
-
-// Keys in a task-runner job's data that hold secrets or runtime-injected blobs - never
-// persist these to the mirror table (see docs/skills integration contract).
-const REDACTED_KEYS = ['credentials', 'config', 'syncState'];
 
 // The reconcile sweep compares the live ledger rows against the jobs the broker
 // still owns and retires any live row the broker no longer has - the durable fix
@@ -114,10 +111,8 @@ export class TaskMirrorService implements OnModuleInit {
   // keys from the stored payload.
   private toInput(job: Job): UserIntegrationContentTaskSyncInput {
     const data = job.data || {};
-    const payload: Record<string, any> = { ...data };
-    for (const key of REDACTED_KEYS) {
-      delete payload[key];
-    }
+    // Secrets/injected blobs never reach the ledger (see task-event.ts).
+    const payload = redactJobData(data);
 
     return {
       bullJobId: String(job.id),

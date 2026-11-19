@@ -57,6 +57,7 @@ import { OauthFlowModule } from './v1/oauth-flow/oauth-flow.module';
 import { PollingModule } from './integration/_polling/polling.module';
 import { UserIntegrationResyncModule } from './v1/user-integration-resync/user-integration-resync.module';
 import { InternalWorkerModule } from './v1/internal-worker/internal-worker.module';
+import { IntegrationWorkerModule } from './integration/_polling/integration-worker.module';
 
 // MCP server
 
@@ -69,6 +70,7 @@ import {
   POSTGRES_PASSWORD,
   POSTGRES_DB,
   NODE_ENV,
+  PURPOSE,
 } from './common/config/secrets';
 
 // app controllers
@@ -149,19 +151,29 @@ import { RootController } from './app.controller';
     OauthRefreshTokenModule,
     OauthFlowModule,
 
-    // Internal worker API (Epic Ur41rC5J) - always loaded: workers in other
-    // processes call it, even when this process runs no workers.
-    InternalWorkerModule,
-
-    // Background workers (polling scheduler + Bull consumers). Gated so a
-    // local instance pointed at prod Redis (search/fusion tuning) can't pick
-    // up and process production jobs - set RUN_WORKERS=false for that.
-    // UserIntegrationResyncModule rides the same gate on purpose: it injects
-    // PollingProducer and its forced jobs are only useful when a worker is
-    // running to process them.
+    // Background work (Epic Ur41rC5J, Phase 4). Two independent switches:
+    //
+    // RUN_WORKERS=false - no background work at all (no scheduler, no
+    //   result ingest, no task worker), so a local instance pointed at prod
+    //   (search/fusion tuning) can't touch production jobs.
+    //
+    // PURPOSE (common/config/secrets.ts) - what this process runs:
+    //   unset         API side + the integration worker, in one process
+    //   'api'         API side only: scheduling, enqueueing, result ingest,
+    //                 task ledger, and the internal worker API that
+    //                 integration workers call
+    //   'integration' never reaches AppModule - main.ts boots
+    //                 IntegrationWorkerModule alone
+    //
+    // UserIntegrationResyncModule injects PollingProducer, so it rides along.
     ...(process.env.RUN_WORKERS === 'false'
       ? []
-      : [PollingModule, UserIntegrationResyncModule]),
+      : [
+          PollingModule,
+          UserIntegrationResyncModule,
+          InternalWorkerModule,
+          ...(PURPOSE === '' ? [IntegrationWorkerModule] : []),
+        ]),
 
     McpModule,
   ],

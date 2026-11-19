@@ -13,6 +13,12 @@ import { IntegrationConfigService } from '../../v1/integration-config/integratio
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { InternalWorkerController } from '../../v1/internal-worker/internal-worker.controller';
+import { applyInternalWorkerBodyLimits } from '../../v1/internal-worker/internal-worker.http';
+import { EventEmitter } from 'node:events';
+
+import { TaskRunnerService } from './task-runner.service';
+import { ResultIngestQueue } from './result-ingest.queue';
+import { TaskEventForwarder } from './task-event-forwarder';
 
 import { BackendClient, BackendClientError } from './backend-client';
 
@@ -54,6 +60,9 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     isRefreshLocked: jest.fn(),
     readCredentials: jest.fn(),
   };
+  // The API's TaskRunnerService, as TaskMirrorService listens to it.
+  const apiTaskRunner = new EventEmitter();
+  const resultIngest = { apply: jest.fn().mockResolvedValue(undefined) };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -74,6 +83,8 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
           provide: ContextService,
           useValue: { getLoggingContext: () => ({}) },
         },
+        { provide: TaskRunnerService, useValue: apiTaskRunner },
+        { provide: ResultIngestQueue, useValue: resultIngest },
       ],
     }).compile();
 
@@ -84,6 +95,7 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
       req.start = new Date();
       next();
     });
+    applyInternalWorkerBodyLimits(app);
     app.enableVersioning({ type: VersioningType.URI });
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, transform: true }),
@@ -177,6 +189,95 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     const states = await lookup.readStates(ids);
     expect(states.size).toBe(5000);
     expect(contentService.readMany.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('task events: worker forwarder -> API task runner, in order, no secrets', async () => {
+    const workerTaskRunner = new EventEmitter();
+    const forwarder = new TaskEventForwarder(
+      workerTaskRunner as any,
+      client,
+      { warnWithContext: jest.fn() } as any,
+      { getLoggingContext: () => ({}) } as any,
+    );
+    forwarder.onModuleInit();
+    const received: any[] = [];
+    const listener = (event: string) => (job: any, extra?: any) =>
+      received.push({ event, job, extra });
+    for (const event of ['waiting', 'active', 'completed', 'failed']) {
+      apiTaskRunner.on(event, listener(event));
+    }
+    const job = {
+      id: 'job-1',
+      data: { userIntegrationId: UI_ID, credentials: { token: 'secret' } },
+      attemptsMade: 1,
+    };
+
+    workerTaskRunner.emit('active', job);
+    workerTaskRunner.emit('completed', job, { outputCount: 2 });
+    await forwarder.flush();
+
+    expect(received).toEqual([
+      {
+        event: 'active',
+        job: {
+          id: 'job-1',
+          data: { userIntegrationId: UI_ID },
+          attemptsMade: 1,
+        },
+        extra: undefined,
+      },
+      {
+        event: 'completed',
+        job: {
+          id: 'job-1',
+          data: { userIntegrationId: UI_ID },
+          attemptsMade: 1,
+        },
+        extra: { outputCount: 2 },
+      },
+    ]);
+    apiTaskRunner.removeAllListeners();
+  });
+
+  it('results: a result far over 100kb is accepted and applied', async () => {
+    // ~5 MB - over the ingest queue's 3 MB cap, which is exactly when the
+    // worker falls back to this route.
+    const message = {
+      jobId: 'job-9',
+      taskType: 'crawlPage',
+      jobData: { userId: USER_ID },
+      userIntegrationId: UI_ID,
+      integrationVersion: '1.0.0',
+      pollIntervalMinutes: 15,
+      output: [{ id: 'a', searchableText: 'x'.repeat(5 * 1024 * 1024) }],
+      syncState: null,
+      tasks: [],
+    };
+
+    await client.applyResult(message);
+
+    expect(resultIngest.apply).toHaveBeenCalledTimes(1);
+    expect(
+      resultIngest.apply.mock.calls[0][0].output[0].searchableText,
+    ).toHaveLength(5 * 1024 * 1024);
+  });
+
+  it('other routes keep the 100kb default body limit', async () => {
+    const response = await fetch(
+      `${mockBaseUrl}/v1/internal/worker/content/known-external-ids`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-yew-worker-token': 'roundtrip-secret',
+        },
+        body: JSON.stringify({
+          userIntegrationId: UI_ID,
+          prefix: 'x'.repeat(200 * 1024),
+        }),
+      },
+    );
+    expect(response.status).toBe(413);
   });
 
   it('integration config and sync status', async () => {

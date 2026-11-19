@@ -11,6 +11,8 @@ import {
   ContentStateReader,
   KnownExternalIdsReader,
 } from '../_base/main';
+import type { TaskResultMessage } from './task-result.service';
+import type { TaskEventMessage } from './task-event';
 
 /**
  * The worker's only way to read from or write to the backend outside the
@@ -144,6 +146,20 @@ export class BackendClient {
       { userId, integrationDomain },
     );
     return config || {};
+  }
+
+  /**
+   * Applies a task result synchronously in the backend - the fallback when
+   * the result is too large for the ingest queue or enqueueing failed
+   * (ResultSubmitter). The route accepts large bodies (see main.ts).
+   */
+  async applyResult(message: TaskResultMessage): Promise<void> {
+    await this.post('results', message as unknown as Record<string, any>);
+  }
+
+  /** Forwards a task lifecycle event to the task ledger (TaskEventForwarder). */
+  async sendTaskEvent(message: TaskEventMessage): Promise<void> {
+    await this.post('task-event', message as unknown as Record<string, any>);
   }
 
   async setSyncStatus(

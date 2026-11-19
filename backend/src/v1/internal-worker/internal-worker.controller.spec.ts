@@ -84,6 +84,8 @@ describe('InternalWorkerController', () => {
       isRefreshLocked: jest.fn(),
       readCredentials: jest.fn().mockResolvedValue({ at: 'fresh' }),
     };
+    const taskRunner = { emit: jest.fn() };
+    const resultIngest = { apply: jest.fn().mockResolvedValue(undefined) };
     const controller = new InternalWorkerController(
       contentService as any,
       integrationConfigService as any,
@@ -91,9 +93,13 @@ describe('InternalWorkerController', () => {
       credentialService as any,
       { logWithContext: jest.fn() } as any,
       { getLoggingContext: () => ({}) } as any,
+      taskRunner as any,
+      resultIngest as any,
     );
     return {
       controller,
+      taskRunner,
+      resultIngest,
       contentService,
       integrationConfigService,
       userIntegrationService,
@@ -206,5 +212,56 @@ describe('InternalWorkerController', () => {
     await expect(
       controller.oauthStatus({ userIntegrationId: 'ui-1' }),
     ).resolves.toEqual({ locked: false, credentials: { at: 'fresh' } });
+  });
+
+  it('task-event re-emits on the task runner for the ledger', () => {
+    const { controller, taskRunner } = build();
+    const job = { id: 'job-1', data: { a: 1 }, attemptsMade: 2 };
+
+    controller.taskEvent({ event: 'active', job });
+    controller.taskEvent({
+      event: 'completed',
+      job,
+      result: { outputCount: 3 },
+    });
+    controller.taskEvent({ event: 'failed', job, error: 'boom' });
+
+    expect(taskRunner.emit).toHaveBeenNthCalledWith(1, 'active', job);
+    expect(taskRunner.emit).toHaveBeenNthCalledWith(2, 'completed', job, {
+      outputCount: 3,
+    });
+    expect(taskRunner.emit.mock.calls[2][0]).toBe('failed');
+    expect(taskRunner.emit.mock.calls[2][2]).toEqual(new Error('boom'));
+  });
+
+  it('results applies the message with its jobId as logging context', async () => {
+    const { controller, resultIngest } = build();
+    const { ContextService } = jest.requireActual(
+      '../../common/context/context.service',
+    );
+    let seen: any;
+    resultIngest.apply.mockImplementation(async () => {
+      seen = new ContextService().getLoggingContext();
+    });
+    const message = {
+      jobId: 'job-7',
+      userIntegrationId: 'ui-1',
+      jobData: { userId: 'user-1' },
+      output: [],
+    };
+
+    await expect(controller.results(message)).resolves.toEqual({
+      applied: true,
+    });
+    expect(resultIngest.apply).toHaveBeenCalledWith(message);
+    expect(seen).toMatchObject({ jobId: 'job-7', userId: 'user-1' });
+  });
+
+  it('results rejects a malformed body', async () => {
+    const { controller, resultIngest } = build();
+    await expect(controller.results({ jobId: 'x' })).rejects.toThrow(
+      /requires jobId/,
+    );
+    expect(resultIngest.apply).not.toHaveBeenCalled();
   });
 });
