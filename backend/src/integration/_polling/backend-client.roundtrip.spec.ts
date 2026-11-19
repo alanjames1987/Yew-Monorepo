@@ -143,6 +143,42 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     });
   });
 
+  it('large id lists (a Jellyfin page) stay under the default body limit', async () => {
+    // ~5000 ids of ~70 chars is ~375kb of JSON - over Express's 100kb
+    // default, which returned HTTP 413 in prod before batching.
+    const ids = Array.from(
+      { length: 5000 },
+      (_, i) =>
+        `jellyfin:7ca80c48-6226-49a9-8877-cd1d62310377:item-${i}:subtitle-3`,
+    );
+    contentService.readMany.mockImplementation(async ({ inExternalIds }) => ({
+      results: inExternalIds
+        .filter((id: string) => id.endsWith('7:subtitle-3'))
+        .map((externalId: string) => ({ externalId })),
+    }));
+    contentService.readLatestByExternalIds.mockImplementation(
+      async ({ externalIds }) =>
+        new Map(
+          externalIds.map((id: string) => [
+            id,
+            {
+              externalTimestamp: null,
+              createdAt: null,
+              content: {},
+              searchableText: '',
+            },
+          ]),
+        ),
+    );
+    const lookup = client.contentLookupFor(UI_ID);
+
+    const found = await lookup.exists(ids);
+    expect(found.size).toBe(500);
+    const states = await lookup.readStates(ids);
+    expect(states.size).toBe(5000);
+    expect(contentService.readMany.mock.calls.length).toBeGreaterThan(1);
+  });
+
   it('integration config and sync status', async () => {
     integrationConfigService.getCredentialsForInjection.mockResolvedValue({
       clientId: 'c',

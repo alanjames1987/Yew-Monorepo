@@ -31,6 +31,32 @@ const TOKEN_HEADER = 'x-yew-worker-token';
 const OAUTH_WAIT_INTERVAL_MS = 500;
 const OAUTH_WAIT_ATTEMPTS = 60; // 30s, same as CredentialService
 
+// Express's default JSON body limit is 100kb; a Jellyfin page of ~1000 ids
+// exceeded it (HTTP 413). Id lists are sent in batches kept well under it.
+const MAX_ID_BATCH_BYTES = 64 * 1024;
+
+/** Splits ids into batches whose JSON stays under maxBytes each. */
+export function batchIds(
+  ids: string[],
+  maxBytes = MAX_ID_BATCH_BYTES,
+): string[][] {
+  const batches: string[][] = [];
+  let current: string[] = [];
+  let size = 0;
+  for (const id of ids) {
+    const idBytes = Buffer.byteLength(JSON.stringify(id)) + 1;
+    if (current.length > 0 && size + idBytes > maxBytes) {
+      batches.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(id);
+    size += idBytes;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
+
 export type WorkerSyncStatus = 'reauth_required' | 'error';
 
 export class BackendClientError extends Error {}
@@ -70,27 +96,32 @@ export class BackendClient {
   } {
     return {
       exists: async (externalIds) => {
-        if (externalIds.length === 0) return new Set();
-        const { externalIds: found } = await this.post<{
-          externalIds: string[];
-        }>('content/exists', { userIntegrationId, externalIds });
-        return new Set(found);
+        const found = new Set<string>();
+        for (const batch of batchIds(externalIds)) {
+          const response = await this.post<{ externalIds: string[] }>(
+            'content/exists',
+            { userIntegrationId, externalIds: batch },
+          );
+          response.externalIds.forEach((id) => found.add(id));
+        }
+        return found;
       },
       readStates: async (externalIds) => {
         const states = new Map<string, ContentState>();
-        if (externalIds.length === 0) return states;
-        const response = await this.post<{ states: any[] }>('content/states', {
-          userIntegrationId,
-          externalIds,
-        });
-        for (const state of response.states) {
-          states.set(state.externalId, {
-            externalId: state.externalId,
-            externalTimestamp: toDate(state.externalTimestamp),
-            createdAt: toDate(state.createdAt),
-            content: state.content,
-            searchableText: state.searchableText,
-          });
+        for (const batch of batchIds(externalIds)) {
+          const response = await this.post<{ states: any[] }>(
+            'content/states',
+            { userIntegrationId, externalIds: batch },
+          );
+          for (const state of response.states) {
+            states.set(state.externalId, {
+              externalId: state.externalId,
+              externalTimestamp: toDate(state.externalTimestamp),
+              createdAt: toDate(state.createdAt),
+              content: state.content,
+              searchableText: state.searchableText,
+            });
+          }
         }
         return states;
       },

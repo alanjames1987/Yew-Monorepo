@@ -1,4 +1,4 @@
-import { BackendClient, BackendClientError } from './backend-client';
+import { BackendClient, BackendClientError, batchIds } from './backend-client';
 
 // BackendClient (Epic Ur41rC5J, Phase 3 step 4): the worker's route to
 // backend data over the internal worker API. global.fetch is mocked.
@@ -57,6 +57,17 @@ describe('BackendClient', () => {
         'x-yew-worker-token': 'worker-secret',
       },
     });
+  });
+
+  it('batchIds keeps each batch under the byte budget and preserves order', () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `id-${i}`);
+    const batches = batchIds(ids, 100);
+    expect(batches.flat()).toEqual(ids);
+    expect(batches.length).toBeGreaterThan(1);
+    for (const batch of batches) {
+      expect(JSON.stringify(batch).length).toBeLessThanOrEqual(101);
+    }
+    expect(batchIds([])).toEqual([]);
   });
 
   it('skips the call for an empty id list', async () => {
