@@ -86,7 +86,10 @@ describe('UserController (e2e)', () => {
         .expect(403);
     });
 
-    it('(success) can update another user - no roles/admin concept yet', async () => {
+    it("(error) throws 403 updating another user's account, and changes nothing", async () => {
+      // No admin role yet (V2 permissions), so you can only update your own
+      // account - previously any user could rename any other (Trello
+      // eS1nINEN).
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -95,12 +98,12 @@ describe('UserController (e2e)', () => {
         .patch(`/v1/user/${user2.id}`)
         .set('Cookie', cookie)
         .send({ name: 'updated by another user' })
-        .expect(200);
+        .expect(403);
 
       const record = await options.REPOSITORIES.user.findOne({
         where: { id: user2.id },
       });
-      expect(record.name).toBe('updated by another user');
+      expect(record.name).toBe(userMock.user2.name);
     });
   });
 });

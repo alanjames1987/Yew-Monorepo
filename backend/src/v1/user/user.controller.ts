@@ -215,6 +215,12 @@ export class UserController {
     @Param('id') id: string,
     @Body() body: UserUpdateOneBodyDTO,
   ): Promise<UserUpdateOneResponseDTO> {
+    // You can only update your own account until an admin role exists (V2
+    // permissions) - previously any user could rename any other (Trello
+    // eS1nINEN).
+    if (req.user?.id !== id) {
+      throw new ForbiddenException('You can only update your own account');
+    }
     try {
       const result = await this.userService.updateOne({
         user: req.user,

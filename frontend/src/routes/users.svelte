@@ -28,6 +28,9 @@
   // State
 
   let users = $state<UserResult[]>([]);
+  // The signed-in user's id: you can only edit your own account until an
+  // admin role exists (Trello eS1nINEN).
+  let currentUserId = $state<string | null>(null);
   let isLoading = $state(false);
   let currentPage = $state(1);
   let totalPages = $state(1);
@@ -53,6 +56,15 @@
   async function fetchUsers() {
     isLoading = true;
     try {
+      if (currentUserId === null) {
+        const meResponse = await authenticatedFetch(
+          `${config.BACKEND_URL}/v1/user/me`,
+          { method: 'GET' },
+        );
+        if (meResponse.ok) {
+          currentUserId = (await meResponse.json()).result?.id ?? null;
+        }
+      }
       const skip = (currentPage - 1) * itemsPerPage;
       const response = await authenticatedFetch(
         `${config.BACKEND_URL}/v1/user?skip=${skip}&limit=${itemsPerPage}`,
@@ -221,9 +233,8 @@
       <div>
         <h1 class="text-3xl font-bold tracking-tight md:text-4xl">Users</h1>
         <p class="text-muted-foreground mt-2">
-          Every account on this instance. No roles yet - any signed-in user
-          can add accounts and edit names, but only you can delete your own
-          account.
+          Every account on this instance. No roles yet - any signed-in user can
+          add accounts, and you can only edit or delete your own.
         </p>
       </div>
       <Button onclick={() => (isCreateOpen = true)} class="shrink-0 gap-2">
@@ -272,15 +283,17 @@
                 </p>
               </div>
 
-              <Button
-                variant="outline"
-                size="sm"
-                class="gap-2"
-                onclick={() => startEdit(user)}
-              >
-                <Pencil class="h-4 w-4" />
-                Edit
-              </Button>
+              {#if user.id === currentUserId}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="gap-2"
+                  onclick={() => startEdit(user)}
+                >
+                  <Pencil class="h-4 w-4" />
+                  Edit
+                </Button>
+              {/if}
             </div>
           </li>
         {/each}
