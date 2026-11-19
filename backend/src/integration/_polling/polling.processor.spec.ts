@@ -388,6 +388,41 @@ describe('PollingProcessor', () => {
         }));
     };
 
+    // Queue contract (Epic Ur41rC5J, Phase 0): the job result the task
+    // mirror records, and follow-ups handed to the producer with the
+    // parent job's data.
+    it('returns output/follow-up counts and hands follow-ups to the producer', async () => {
+      const tasks = [
+        { type: 'crawlPage', payload: { url: 'https://example.com/a' } },
+        { type: 'crawlPage', payload: { url: 'https://example.com/b' } },
+      ];
+      mockRunTask({
+        output: [{ id: '1', content: {}, searchableText: '' }],
+        tasks,
+      });
+      const job = buildJob();
+      const producer = processor['pollingProducer'] as any;
+
+      const result = await processor.handleTask(job as Job);
+
+      expect(result).toEqual({ outputCount: 1, followUpTaskCount: 2 });
+      expect(producer.enqueueFollowUpTasks).toHaveBeenCalledWith(
+        job.data,
+        tasks,
+      );
+      expect(pollingService.saveOutput).toHaveBeenCalled();
+    });
+
+    it('returns zero counts and enqueues nothing for a terminal empty task', async () => {
+      mockRunTask({ output: [], tasks: [] });
+      const producer = processor['pollingProducer'] as any;
+
+      const result = await processor.handleTask(buildJob() as Job);
+
+      expect(result).toEqual({ outputCount: 0, followUpTaskCount: 0 });
+      expect(producer.enqueueFollowUpTasks).not.toHaveBeenCalled();
+    });
+
     it('updates lastSyncAt when a terminal task finds no new output', async () => {
       mockRunTask({ output: [], tasks: [] });
 
