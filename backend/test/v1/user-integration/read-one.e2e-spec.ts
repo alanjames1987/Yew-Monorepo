@@ -66,7 +66,8 @@ describe('UserIntegrationController (e2e)', () => {
 
       expect(response.body.result.userId).toBe(user.id);
       expect(response.body.result.integrationDomain).toBe('hello-world');
-      expect(response.body.result.credentials).not.toBeDefined();
+      expect(response.body.result.credentials).toEqual({});
+      expect(response.body.result.redacted).toEqual([]);
       expect(response.body.result.config).toBeDefined();
       expect(response.body.result.lastSyncAt).toBeDefined();
       expect(response.body.result.nextSyncAt).toBeDefined();
@@ -75,7 +76,7 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.result.pollIntervalMinutes).toBeDefined();
     });
 
-    it('(success) exposes only declared, non-secret credential values as settings (m63qIzLZ)', async () => {
+    it('(success) returns declared credentials with secrets redacted (m63qIzLZ)', async () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user.id,
@@ -95,12 +96,11 @@ describe('UserIntegrationController (e2e)', () => {
         .set('Cookie', cookie)
         .expect(200);
 
-      expect(response.body.result.credentials).not.toBeDefined();
-      expect(response.body.result.settings).toEqual({
+      expect(response.body.result.credentials).toEqual({
         username: 'alan',
         email: 'alan@example.com',
       });
-      expect(response.body.result.redactedSettings).toEqual(['api_key']);
+      expect(response.body.result.redacted).toEqual(['api_key']);
       expect(JSON.stringify(response.body)).not.toContain('super-secret');
       expect(JSON.stringify(response.body)).not.toContain('oauth-token');
     });

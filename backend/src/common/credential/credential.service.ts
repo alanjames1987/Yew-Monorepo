@@ -125,9 +125,13 @@ export class CredentialService {
               context,
             );
 
-            const integration = await this.userIntegrationService.readOne({
-              id: userIntegrationId,
-            });
+            // readOnePolling, not readOne: readOne returns the public view
+            // (secrets redacted, OAuth tokens omitted), never the real
+            // credentials an integration needs.
+            const integration =
+              await this.userIntegrationService.readOnePolling(
+                userIntegrationId,
+              );
 
             return integration.credentials;
           }

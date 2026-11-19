@@ -21,7 +21,7 @@
     // merges and ignores empty fields) rather than "missing input".
     requireFields?: boolean;
     // Saved values to prefill (reconfigure flow, kK9f4XWp) - the API's
-    // `settings`: declared, non-secret credential values only.
+    // `credentials` minus its redacted keys.
     initialValues?: Record<string, any>;
     // Redacted fields (password / "redacted": true) that hold a saved value.
     // Never prefilled; shown as "saved - leave blank to keep".

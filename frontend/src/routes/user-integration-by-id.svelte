@@ -74,11 +74,11 @@
     lastSyncAt: string | null;
     nextSyncAt: string | null;
     pollIntervalMinutes: number;
-    // Declared, non-secret credential values (m63qIzLZ) - prefill source for
-    // Edit Settings. Secrets are never included.
-    settings?: Record<string, any>;
+    // Manifest-declared, non-redacted credential values (m63qIzLZ) - prefill
+    // source for Edit Settings. Redacted fields are never included.
+    credentials?: Record<string, any>;
     // Redacted fields (password / "redacted": true) that hold a saved value.
-    redactedSettings?: string[];
+    redacted?: string[];
     createdAt: string;
     updatedAt: string;
   }
@@ -267,7 +267,7 @@
   // first-class column, not a credential, so it's merged in for manifests
   // that expose it as a field.
   const editInitialValues = $derived<Record<string, any>>({
-    ...(userIntegration?.settings ?? {}),
+    ...(userIntegration?.credentials ?? {}),
     ...(userIntegration
       ? { pollIntervalMinutes: userIntegration.pollIntervalMinutes }
       : {}),
@@ -1701,7 +1701,7 @@
         <DynamicIntegrationForm
           controlFlow={manifest.controlFlow}
           initialValues={editInitialValues}
-          redactedFields={userIntegration?.redactedSettings ?? []}
+          redactedFields={userIntegration?.redacted ?? []}
           onSubmit={handleEditSettingsSubmit}
           onCancel={() => (isEditSettingsOpen = false)}
           submitLabel="Update Settings"

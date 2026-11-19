@@ -16,25 +16,35 @@ describe('getCredentialVisibility (m63qIzLZ)', () => {
       indexImageSubtitles: false,
       ocrThreads: '1',
     });
-    expect(result.settings).toEqual({
-      serverUrl: 'https://jf.example.com',
-      indexImageSubtitles: false,
-      ocrThreads: '1',
+    expect(result).toEqual({
+      credentials: {
+        serverUrl: 'https://jf.example.com',
+        indexImageSubtitles: false,
+        ocrThreads: '1',
+      },
+      redacted: [],
     });
   });
 
-  it('never returns password or redacted values, only their names when set', () => {
+  it('omits password and redacted fields from credentials and lists them', () => {
     const result = getCredentialVisibility(controlFlow, {
+      serverUrl: 'https://jf.example.com',
       apiKey: 'secret',
       privateFeedUrl: 'https://x/?token=abc',
     });
-    expect(result.settings).toEqual({});
-    expect(result.redactedSettings).toEqual(['apiKey', 'privateFeedUrl']);
+    expect(result.credentials).toEqual({
+      serverUrl: 'https://jf.example.com',
+    });
+    expect(result.redacted).toEqual(['apiKey', 'privateFeedUrl']);
+    expect(JSON.stringify(result)).not.toContain('secret');
+    expect(JSON.stringify(result)).not.toContain('token=abc');
   });
 
-  it('does not report an empty redacted field as set', () => {
-    const result = getCredentialVisibility(controlFlow, { apiKey: '' });
-    expect(result.redactedSettings).toEqual([]);
+  it('omits an empty redacted field entirely', () => {
+    expect(getCredentialVisibility(controlFlow, { apiKey: '' })).toEqual({
+      credentials: {},
+      redacted: [],
+    });
   });
 
   it('fails closed on keys not declared in controlFlow (e.g. OAuth tokens)', () => {
@@ -43,17 +53,17 @@ describe('getCredentialVisibility (m63qIzLZ)', () => {
       refreshToken: 'ref',
       oauth_link: 'x',
     });
-    expect(result).toEqual({ settings: {}, redactedSettings: [] });
+    expect(result).toEqual({ credentials: {}, redacted: [] });
   });
 
   it('returns nothing without a controlFlow array or credentials', () => {
     expect(getCredentialVisibility(undefined, { a: 1 })).toEqual({
-      settings: {},
-      redactedSettings: [],
+      credentials: {},
+      redacted: [],
     });
     expect(getCredentialVisibility(controlFlow, null)).toEqual({
-      settings: {},
-      redactedSettings: [],
+      credentials: {},
+      redacted: [],
     });
   });
 });

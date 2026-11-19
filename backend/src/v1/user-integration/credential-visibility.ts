@@ -7,16 +7,19 @@
  * Calendar flows write into credentials), internal keys, and secrets - is
  * never returned. A forgotten flag can only hide a value, never leak one.
  *
- * Redacted fields that have a stored value are reported by name only, so
- * the UI can show "set - leave blank to keep" without seeing the secret.
+ * Redacted fields are left out of `credentials` entirely and listed by name
+ * in `redacted` (only when they hold a value), so the UI can mark them
+ * ("saved - leave blank to keep") without seeing the secret. No placeholder
+ * value: nothing in `credentials` is ever anything but a real stored value,
+ * and a key that isn't sent back on PATCH simply means "unchanged".
  * Field rules are documented in backend/src/integration/_base/LANGUAGE.md.
  */
 
 export interface CredentialVisibility {
-  // Declared, non-secret credential values, keyed by field name.
-  settings: Record<string, any>;
+  // Declared, non-redacted credential values keyed by field name.
+  credentials: Record<string, any>;
   // Names of redacted fields that currently hold a value.
-  redactedSettings: string[];
+  redacted: string[];
 }
 
 // Display-only field types that never correspond to a stored value.
@@ -34,11 +37,11 @@ export function getCredentialVisibility(
   controlFlow: unknown,
   credentials: Record<string, any> | null | undefined,
 ): CredentialVisibility {
-  const settings: Record<string, any> = {};
-  const redactedSettings: string[] = [];
+  const visible: Record<string, any> = {};
+  const redacted: string[] = [];
 
   if (!Array.isArray(controlFlow) || !credentials) {
-    return { settings, redactedSettings };
+    return { credentials: visible, redacted };
   }
 
   for (const field of controlFlow) {
@@ -52,11 +55,11 @@ export function getCredentialVisibility(
 
     const value = credentials[name];
     if (isRedactedField(field as Record<string, any>)) {
-      if (hasValue(value)) redactedSettings.push(name);
+      if (hasValue(value)) redacted.push(name);
       continue;
     }
-    settings[name] = value;
+    visible[name] = value;
   }
 
-  return { settings, redactedSettings };
+  return { credentials: visible, redacted };
 }

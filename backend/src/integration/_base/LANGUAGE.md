@@ -235,19 +235,21 @@ const FIELD_TYPES = {
 // ----------------------------------------------------------------------------
 //
 // Every controlFlow value is stored in the user-integration's `credentials`.
-// When the API returns a user-integration (GET / PATCH responses), it exposes
-// stored values as `settings` so the Edit Settings form can prefill them.
-// This is FAIL CLOSED - a value is returned only when ALL of these hold:
+// When the API returns a user-integration (GET / PATCH responses), it returns
+// `credentials` so the Edit Settings form can prefill them. This is FAIL
+// CLOSED - a key is included only when it is declared as a controlFlow field
+// (by `name`). Keys that are not declared - OAuth access/refresh tokens
+// written by the OAuth flow, internal keys - are never returned. `link`
+// fields store nothing.
 //
-//   1. The key is declared as a controlFlow field (by `name`). Keys that are
-//      not declared - OAuth access/refresh tokens written by the OAuth flow,
-//      internal keys - are never returned. `link` fields store nothing.
-//   2. The field is not `type: "password"` (always redacted).
-//   3. The field does not set `redacted: true`.
+// A declared field is REDACTED when it is `type: "password"` (always) or sets
+// `redacted: true`. A redacted field is never included in `credentials`;
+// if it holds a value, its name is listed in the response's `redacted`
+// array instead, so the UI can mark it ("saved - leave blank to keep").
+// There is no placeholder value - every value in `credentials` is real, and
+// a key a client doesn't send back on PATCH just means "unchanged".
 //
-// Redacted fields that hold a value are listed by name in `redactedSettings`
-// (the value itself is never sent), so the UI can show "set - leave blank to
-// keep". Forgetting `redacted` on a password field is safe; forgetting it on a
+// Forgetting `redacted` on a password field is safe; forgetting it on a
 // sensitive NON-password field is not - mark those explicitly:
 
 const REDACTED_FIELD_EXAMPLE = {

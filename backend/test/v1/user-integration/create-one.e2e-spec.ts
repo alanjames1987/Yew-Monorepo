@@ -68,8 +68,10 @@ describe('UserIntegrationController (e2e)', () => {
         mockData.integration.integrationDomain,
       );
 
-      // credentials should not be returned
-      expect(response.body.result.credentials).toBeUndefined();
+      // Only manifest-declared credential fields are returned (m63qIzLZ) -
+      // gmail declares none, so its stored token never comes back.
+      expect(response.body.result.credentials).toEqual({});
+      expect(JSON.stringify(response.body)).not.toContain('fake-token');
     });
 
     it('(success) allows multiple integrations of the same domain for one user', async () => {

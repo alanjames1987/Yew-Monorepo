@@ -68,8 +68,35 @@ describe('UserIntegrationController updateOne (e2e)', () => {
       expect(response.body.result.id).toBe(userIntegrationId);
       expect(response.body.result.pollIntervalMinutes).toBe(30);
 
-      // credentials should not be returned
-      expect(response.body.result.credentials).toBeUndefined();
+      // Only manifest-declared credential fields are returned (m63qIzLZ) -
+      // gmail declares none, so its stored token never comes back.
+      expect(response.body.result.credentials).toEqual({});
+      expect(JSON.stringify(response.body)).not.toContain('fake-token');
+    });
+
+    it('(success) a redacted field omitted from PATCH keeps its stored secret (m63qIzLZ)', async () => {
+      const saved = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationDomain: 'hello-world',
+          credentials: { username: 'alan', api_key: 'super-secret' },
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .patch(`/v1/user-integration/${saved.id}`)
+        .set('Cookie', cookie)
+        .send({ credentials: { username: 'alan2' } })
+        .expect(200);
+
+      expect(response.body.result.credentials).toEqual({ username: 'alan2' });
+      expect(response.body.result.redacted).toEqual(['api_key']);
+      expect(JSON.stringify(response.body)).not.toContain('super-secret');
+      const stored = await options.REPOSITORIES.userIntegration.findOneOrFail({
+        where: { id: saved.id },
+      });
+      expect(stored.credentials.api_key).toBe('super-secret');
+      expect(stored.credentials.username).toBe('alan2');
     });
 
     it('(success) updates config', async () => {

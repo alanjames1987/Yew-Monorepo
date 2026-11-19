@@ -38,12 +38,13 @@ export interface UserIntegration {
   userId: string;
   integrationDomain: string;
   name: string | null;
-  credentials?: Record<string, any>; // Optional, only included when needed by polling system
-  // Public view of credentials (m63qIzLZ): declared, non-secret values only.
-  // Present whenever full credentials are NOT included.
-  settings?: Record<string, any>;
-  // Redacted fields (password / "redacted": true) that hold a value.
-  redactedSettings?: string[];
+  // Full credentials on the internal/polling path (includeCredentials).
+  // Otherwise the public view (m63qIzLZ): declared, non-redacted fields only
+  // - never pass this view to an integration.
+  credentials?: Record<string, any>;
+  // Public path only: redacted fields (password / "redacted": true) that
+  // hold a value.
+  redacted?: string[];
   config: Record<string, any>;
   lastSyncAt: Date | null;
   nextSyncAt: Date | null;
@@ -151,8 +152,8 @@ export class UserIntegrationService {
         this.integrationLoaderService.getControlFlow(entity.integrationDomain),
         entity.credentials,
       );
-      domainObject.settings = visibility.settings;
-      domainObject.redactedSettings = visibility.redactedSettings;
+      domainObject.credentials = visibility.credentials;
+      domainObject.redacted = visibility.redacted;
     }
 
     return domainObject;
