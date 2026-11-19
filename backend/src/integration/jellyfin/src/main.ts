@@ -505,10 +505,20 @@ export class JellyfinIntegration extends BaseIntegration {
         }
       }
 
-      // Enqueue a download for each new or changed track.
+      // Enqueue a download for each new or changed track. Each queued
+      // download logs why (new / changed / forced); skipped tracks are
+      // counted in the page summary - so the logs show exactly which tracks
+      // a sync re-fetched (and re-OCR'd) and which it left alone.
       let downloadCount = 0;
+      let unchangedCount = 0;
+      let imageDisabledCount = 0;
       for (const candidate of candidates) {
-        if (!this.shouldDownload(existingStates.get(candidate.id), candidate)) {
+        const reason = this.downloadReason(
+          existingStates.get(candidate.id),
+          candidate,
+        );
+        if (!reason) {
+          unchangedCount++;
           continue;
         }
         // Image-subtitle OCR is opt-out (manifest `indexImageSubtitles`). When
@@ -516,10 +526,24 @@ export class JellyfinIntegration extends BaseIntegration {
         // candidates above, so delete-detection counts them as present and
         // already-indexed image subs are NOT removed - this only stops new ones.
         if (candidate.payload.isImage && !this.indexImageSubtitles) {
+          imageDisabledCount++;
           continue;
         }
         tasks.push(new JellyfinTask('downloadSubtitle', candidate.payload));
         downloadCount++;
+        this.logger?.logWithContext(
+          jellyfinLogs.downloadQueued.replace({
+            subtitleId: candidate.id,
+            reason: candidate.payload.isImage ? `${reason}, image/OCR` : reason,
+          }),
+          {
+            module: 'JellyfinIntegration',
+            method: 'handleListItems',
+            userIntegrationId: this.userIntegrationId,
+            subtitleId: candidate.id,
+            reason,
+          },
+        );
       }
 
       // Enqueue the next page if the library extends beyond this one.
@@ -548,6 +572,8 @@ export class JellyfinIntegration extends BaseIntegration {
             total,
             downloadCount,
             deleteCount,
+            unchangedCount,
+            imageDisabledCount,
             hasNext,
           }),
           {
@@ -735,6 +761,15 @@ export class JellyfinIntegration extends BaseIntegration {
       payload.streamIndex === undefined ||
       payload.streamIndex === null
     ) {
+      this.logger?.warnWithContext(
+        jellyfinLogs.downloadSubtitleInvalidPayload,
+        {
+          module: 'JellyfinIntegration',
+          method: 'handleDownloadSubtitle',
+          userIntegrationId: this.userIntegrationId,
+          itemId: payload.itemId,
+        },
+      );
       return new JellyfinTaskResult({ output, tasks });
     }
 
@@ -1054,19 +1089,20 @@ export class JellyfinIntegration extends BaseIntegration {
    * indexed track is left alone so a daily poll never re-runs ffmpeg
    * needlessly.
    */
-  private shouldDownload(
+  /** Why a track should be (re-)downloaded, or null to skip it as unchanged. */
+  private downloadReason(
     existingState: ContentState | undefined,
     candidate: { payload: JellyfinTaskPayload },
-  ): boolean {
+  ): 'forced' | 'new' | 'changed' | null {
     // Force re-sync: re-download every track regardless of stored Etag. This
     // is the path that backfills data the ingest shape didn't capture before
     // (e.g. subtitle cue timestamps added in Auz1hq17) - a normal poll skips
     // these because the media item's Etag is unchanged.
     if (this.forceRefetch) {
-      return true;
+      return 'forced';
     }
     if (!existingState) {
-      return true;
+      return 'new';
     }
     const storedEtag =
       typeof existingState.content?.metadata?.itemEtag === 'string'
@@ -1074,9 +1110,9 @@ export class JellyfinIntegration extends BaseIntegration {
         : null;
     const currentEtag = candidate.payload.itemEtag ?? null;
     if (currentEtag && storedEtag && currentEtag !== storedEtag) {
-      return true;
+      return 'changed';
     }
-    return false;
+    return null;
   }
 
   /**

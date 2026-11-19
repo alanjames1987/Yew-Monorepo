@@ -178,16 +178,23 @@ export class TaskRunnerService
       attemptsMade: ctx.retryCount(),
     };
 
-    this.emit('active', job);
-    try {
-      const result = await this.handler(job);
-      this.emit('completed', job, result);
-      // Hatchet task output must be an object.
-      return result ?? {};
-    } catch (error) {
-      this.emit('failed', job, error);
-      throw error;
-    }
+    const handler = this.handler;
+    // Every log line this task causes carries its jobId (see ContextService).
+    return ContextService.runBackgroundJob(
+      { jobId: job.id, runId: ctx.workflowRunId?.(), userId: input?.userId },
+      async () => {
+        this.emit('active', job);
+        try {
+          const result = await handler(job);
+          this.emit('completed', job, result);
+          // Hatchet task output must be an object.
+          return result ?? {};
+        } catch (error) {
+          this.emit('failed', job, error);
+          throw error;
+        }
+      },
+    );
   }
 
   /** Register the handler the worker runs for every task. */

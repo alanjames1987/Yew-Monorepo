@@ -3,6 +3,7 @@ import {
   Priority,
 } from '@hatchet-dev/typescript-sdk/v1';
 
+import { ContextService } from '../../common/context/context.service';
 import {
   RESOURCE_KEY_EXPRESSION,
   TaskRunnerService,
@@ -221,6 +222,24 @@ describe('TaskRunnerService', () => {
       expect.objectContaining({ id: 'j1' }),
       expect.any(Error),
     );
+  });
+
+  it('run: the handler runs inside a logging context carrying the jobId', async () => {
+    const service = buildService();
+    let seen: any;
+    service.process(async () => {
+      seen = new ContextService().getLoggingContext();
+      return {};
+    });
+    await service.add({}, { jobId: 'x' });
+
+    await taskOptions.fn({ userId: 'user-1' }, ctx({ yewJobId: 'j1' }));
+
+    expect(seen).toMatchObject({
+      jobId: 'j1',
+      requestId: 'hatchet-run-1',
+      userId: 'user-1',
+    });
   });
 
   it('run: falls back to the Hatchet run id when metadata has no Yew job id', async () => {

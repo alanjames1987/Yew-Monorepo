@@ -138,6 +138,20 @@ export class ContentReconciliationService {
         externalIds,
       });
 
+    // One line per output: what happened to it (created / updated /
+    // unchanged / deleted / delete-noop / duplicate-skipped) and which content
+    // row it maps to. With the jobId in the logging context this ties any
+    // external id (URL, subtitle id, message id) to its task and content row.
+    const logOutcome = (
+      externalId: string,
+      outcome: string,
+      contentId?: string,
+    ) =>
+      this.logger.logWithContext(
+        `Output ${externalId} -> ${outcome}${contentId ? ` (content ${contentId})` : ''}`,
+        { ...context, externalId, outcome, contentId },
+      );
+
     let savedCount = 0;
     for (const output of outputsWithIds) {
       const externalId = (output as any).id;
@@ -146,9 +160,11 @@ export class ContentReconciliationService {
       if ((output as any).deleted === true) {
         if (!latest) {
           // Already gone, or never existed - not an error either way.
+          logOutcome(externalId, 'delete-noop');
           continue;
         }
         await this.handleDelete(latest, context);
+        logOutcome(externalId, 'deleted', latest.id);
         continue;
       }
 
@@ -161,6 +177,13 @@ export class ContentReconciliationService {
       );
       if (saved) {
         savedCount++;
+        logOutcome(externalId, latest ? 'updated' : 'created', saved.id);
+      } else {
+        logOutcome(
+          externalId,
+          latest ? 'unchanged' : 'duplicate-skipped',
+          latest?.id,
+        );
       }
     }
 

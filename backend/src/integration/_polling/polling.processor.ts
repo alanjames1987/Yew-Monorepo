@@ -138,8 +138,8 @@ import { CredentialService } from '../../common/credential/credential.service';
 
 import { PollingProducer } from './polling.producer';
 import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
+import { ResultIngestQueue } from './result-ingest.queue';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
-import { PollingService } from './polling.service';
 import { UserIntegrationContentLookup } from './content-lookup';
 import { pollingLogs } from './polling.log';
 import {
@@ -159,11 +159,11 @@ export class PollingProcessor implements OnModuleInit {
     private readonly integrationLoaderService: IntegrationLoaderService,
     private readonly credentialService: CredentialService,
     private readonly pollingProducer: PollingProducer,
-    private readonly pollingService: PollingService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly userIntegrationService: UserIntegrationService,
     private readonly integrationConfigService: IntegrationConfigService,
     private readonly taskRunner: TaskRunnerService,
+    private readonly resultIngest: ResultIngestQueue,
   ) {}
 
   // Registers this as the task-runner worker's handler. Concurrency is the
@@ -309,42 +309,23 @@ export class PollingProcessor implements OnModuleInit {
         context,
       );
 
-      // Save output to database
-      if (result.output.length > 0) {
-        await this.pollingService.saveOutput(
-          userIntegrationId,
-          integrationVersion,
-          result.output,
-        );
-      }
-
-      // Save sync state (e.g. a sync token) only after the output it covers
-      // is saved - a crash in between re-fetches data rather than skipping it
-      if (result.syncState) {
-        await this.pollingService.updateSyncState(
-          userIntegrationId,
-          result.syncState,
-        );
-      }
-
-      // Enqueue follow-up tasks
-      if (result.tasks && result.tasks.length > 0) {
-        await this.pollingProducer.enqueueFollowUpTasks(job.data, result.tasks);
-      }
-
-      // Update lastSyncAt (and nextSyncAt, for display) once this branch of
-      // the task chain is done - either it produced output, or it's a
-      // terminal task with no more follow-ups queued (genuinely caught up,
-      // nothing new found). Only gating on output>0 left a fully-synced
-      // integration with no new content permanently "due", since nothing
-      // ever marked it synced.
-      const isTerminalTask = !result.tasks || result.tasks.length === 0;
-      if (result.output.length > 0 || isTerminalTask) {
-        await this.pollingService.updateLastSyncAt(
-          userIntegrationId,
-          pollIntervalMinutes,
-        );
-      }
+      // Hand the result to the backend through the result channel (Epic
+      // Ur41rC5J, Phase 3). TaskResultService.applyResult saves the output,
+      // then syncState, then enqueues follow-ups, then updates lastSyncAt -
+      // the same steps, in the same order, this processor used to run inline.
+      // Follow-ups are enqueued by the ingest, so a child task can never
+      // start before its parent's result is applied.
+      await this.resultIngest.submit({
+        jobId: job.id,
+        taskType: task.type,
+        jobData: job.data,
+        userIntegrationId,
+        integrationVersion,
+        pollIntervalMinutes,
+        output: result.output,
+        syncState: result.syncState ?? null,
+        tasks: result.tasks ?? [],
+      });
 
       return {
         outputCount: result.output.length,

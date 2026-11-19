@@ -46,6 +46,7 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
    * @param context - Additional context (module, requestId, userId, etc.)
    */
   logWithContext(message: string | LogBase, context: LogContext) {
+    context = this.withAmbientContext(context);
     if (!LOGGING_ENABLED) {
       return;
     }
@@ -77,6 +78,7 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
     trace: string,
     context: LogContext,
   ) {
+    context = this.withAmbientContext(context);
     if (!LOGGING_ENABLED) {
       return;
     }
@@ -103,6 +105,7 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
    * @param context - Additional context (module, requestId, userId, etc.)
    */
   warnWithContext(message: string | LogBase, context: LogContext) {
+    context = this.withAmbientContext(context);
     if (!LOGGING_ENABLED) {
       return;
     }
@@ -129,6 +132,7 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
    * @param context - Additional context (module, requestId, userId, etc.)
    */
   debugWithContext(message: string | LogBase, context: LogContext) {
+    context = this.withAmbientContext(context);
     if (!LOGGING_ENABLED) {
       return;
     }
@@ -212,6 +216,23 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
    * @param context - The context object
    * @returns Formatted message with context appended
    */
+  /**
+   * Adds the ambient logging context (requestId, userId, jobId of the
+   * current request or background job - see ContextService) to every log
+   * line, so lines from code that never asks for it (integration plugins)
+   * can still be tied to the job that caused them. Explicit fields win.
+   */
+  private withAmbientContext(context: LogContext): LogContext {
+    const ambient = ContextService.currentLoggingContext();
+    const merged: Record<string, any> = { ...context };
+    for (const [key, value] of Object.entries(ambient)) {
+      if (value !== undefined && merged[key] === undefined) {
+        merged[key] = value;
+      }
+    }
+    return merged as LogContext;
+  }
+
   private formatMessageWithContext(
     message: string,
     context: LogContext,

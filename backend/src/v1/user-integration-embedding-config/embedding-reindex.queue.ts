@@ -124,12 +124,19 @@ export class EmbeddingReindexQueue
       id: metadata[REINDEX_JOB_ID_KEY] ?? ctx.workflowRunId(),
       data: input,
     };
-    try {
-      return (await this.handler(job)) ?? {};
-    } catch (error) {
-      this.emit('failed', job, error);
-      throw error;
-    }
+    const handler = this.handler;
+    // Every log line this page causes carries its jobId (see ContextService).
+    return ContextService.runBackgroundJob(
+      { jobId: job.id, runId: ctx.workflowRunId?.() },
+      async () => {
+        try {
+          return (await handler(job)) ?? {};
+        } catch (error) {
+          this.emit('failed', job, error);
+          throw error;
+        }
+      },
+    );
   }
 
   process(handler: EmbeddingReindexHandler): void {

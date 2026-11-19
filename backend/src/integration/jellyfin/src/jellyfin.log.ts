@@ -8,7 +8,10 @@ export const jellyfinLogs = createLogs('jellyfinLogs', {
   runTaskUnknownType: 'Run task received unknown type: $TASK_TYPE',
   listItemsStarted: 'Listing items at offset $START_INDEX (page size $LIMIT)',
   listItemsPageComplete:
-    'Fetched $ITEM_COUNT items at offset $START_INDEX of $TOTAL; enqueued $DOWNLOAD_COUNT subtitle downloads, $DELETE_COUNT deletes, next-page=$HAS_NEXT',
+    'Fetched $ITEM_COUNT items at offset $START_INDEX of $TOTAL; enqueued $DOWNLOAD_COUNT subtitle downloads, $DELETE_COUNT deletes, skipped $UNCHANGED_COUNT unchanged + $IMAGE_DISABLED_COUNT image tracks (OCR off), next-page=$HAS_NEXT',
+  downloadQueued: 'Queued subtitle download $SUBTITLE_ID ($REASON)',
+  downloadSubtitleInvalidPayload:
+    'Skipped subtitle download - task payload is missing itemId/mediaSourceId/streamIndex',
   errorListingItems: 'Error listing items with error: $ERROR',
   detectRemovedItemsComplete:
     'Removed-item check: $CURRENT_COUNT video items in Jellyfin, $KNOWN_COUNT known in Yew, $REMOVED_COUNT removed ($DELETE_COUNT subtitle deletes)',

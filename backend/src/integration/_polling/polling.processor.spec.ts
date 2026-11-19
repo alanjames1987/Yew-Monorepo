@@ -98,6 +98,8 @@ import { PollingProducer } from './polling.producer';
 import { PollingService } from './polling.service';
 import { PollingProcessor } from './polling.processor';
 import { TaskRunnerService } from './task-runner.service';
+import { ResultIngestQueue } from './result-ingest.queue';
+import { TaskResultService } from './task-result.service';
 
 // Mock the INTEGRATIONS_ENABLED constant
 jest.mock('../../common/config/secrets', () => ({
@@ -143,6 +145,24 @@ describe('PollingProcessor', () => {
         {
           provide: TaskRunnerService,
           useValue: { process: jest.fn() },
+        },
+        // Phase 3: the processor hands results to the result channel. This
+        // stand-in delivers each message straight into the REAL
+        // TaskResultService (after a JSON round-trip, like the real queue),
+        // so every assertion below about saving, syncState, follow-ups and
+        // lastSyncAt still checks the real behaviour, unchanged.
+        TaskResultService,
+        {
+          provide: ResultIngestQueue,
+          useFactory: (taskResultService: TaskResultService) => ({
+            submit: async (message: any) => {
+              await taskResultService.applyResult(
+                JSON.parse(JSON.stringify(message)),
+              );
+              return 'queued';
+            },
+          }),
+          inject: [TaskResultService],
         },
         {
           provide: PollingProducer,
