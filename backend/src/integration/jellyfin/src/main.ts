@@ -27,7 +27,18 @@ import { imageSubtitleToSrt } from './image-subtitle-ocr';
  * the per-track subtitle extraction (a cheap ffmpeg text conversion on the
  * Jellyfin side) is spread across many small Bull jobs.
  */
-export type JellyfinTaskType = 'start' | 'listItems' | 'downloadSubtitle';
+export type JellyfinTaskType =
+  | 'start'
+  | 'listItems'
+  | 'downloadSubtitle'
+  | 'detectRemovedItems';
+
+// detectRemovedItems (XDOa1gnW): abort without deleting if more than this
+// share of the items Yew knows about would disappear in one run - a NAS
+// share offline or a half-loaded library must never wipe the index.
+const MAX_REMOVED_ITEM_FRACTION = 0.1;
+// /Items page size for the id-only listing the removed-item check uses.
+const ITEM_ID_PAGE_SIZE = 1000;
 
 /**
  * Task payload - data needed to run a task.
@@ -345,6 +356,8 @@ export class JellyfinIntegration extends BaseIntegration {
       return await this.handleListItems(task);
     } else if (task.type === 'downloadSubtitle') {
       return await this.handleDownloadSubtitle(task);
+    } else if (task.type === 'detectRemovedItems') {
+      return await this.handleDetectRemovedItems();
     }
 
     if (this.logger) {
@@ -518,6 +531,13 @@ export class JellyfinIntegration extends BaseIntegration {
             new JellyfinTaskPayload({ startIndex: startIndex + items.length }),
           ),
         );
+      } else {
+        // Last page of a complete listing (a failed page throws above and
+        // never gets here): check for whole items removed from Jellyfin
+        // (XDOa1gnW). Per-track removal on present items is handled above.
+        tasks.push(
+          new JellyfinTask('detectRemovedItems', new JellyfinTaskPayload()),
+        );
       }
 
       if (this.logger) {
@@ -564,6 +584,139 @@ export class JellyfinIntegration extends BaseIntegration {
     }
 
     return new JellyfinTaskResult({ output, tasks });
+  }
+
+  /**
+   * Whole-item removal (XDOa1gnW): runs once per sync, after the last
+   * listItems page. Compares every video item still in Jellyfin with every
+   * item Yew holds subtitles for, and emits deletes for all subtitle ids of
+   * items that are gone. The pipeline then soft-deletes them and removes
+   * them from OpenSearch.
+   *
+   * Compares against ALL video items (MediaTypes=Video), not just the
+   * configured itemTypes: Yew's ids don't record an item's type, and an item
+   * whose type was removed from the settings is still in Jellyfin - so
+   * changing settings never deletes content.
+   *
+   * Fails safe - nothing is deleted when the listing errors, returns no
+   * items, or would remove more than MAX_REMOVED_ITEM_FRACTION of the known
+   * items in one run.
+   */
+  private async handleDetectRemovedItems(): Promise<JellyfinTaskResult> {
+    const context = {
+      module: 'JellyfinIntegration',
+      method: 'handleDetectRemovedItems',
+      userIntegrationId: this.userIntegrationId,
+    };
+
+    let currentItemIds: Set<string>;
+    try {
+      currentItemIds = await this.fetchAllVideoItemIds();
+    } catch (error) {
+      this.logger?.errorWithContext(
+        jellyfinLogs.errorDetectingRemovedItems.replace({
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
+      return new JellyfinTaskResult({ output: [], tasks: [] });
+    }
+
+    if (currentItemIds.size === 0) {
+      this.logger?.warnWithContext(
+        jellyfinLogs.detectRemovedItemsSkippedEmpty,
+        context,
+      );
+      return new JellyfinTaskResult({ output: [], tasks: [] });
+    }
+
+    // Known subtitle ids are `jellyfin:<itemId>:<mediaSourceId>:<stream>`.
+    const knownIdsByItem = new Map<string, string[]>();
+    for (const id of await this.getKnownExternalIds('jellyfin:')) {
+      const itemId = id.split(':')[1];
+      if (!itemId) continue;
+      const ids = knownIdsByItem.get(itemId) ?? [];
+      ids.push(id);
+      knownIdsByItem.set(itemId, ids);
+    }
+
+    const removedItemIds = Array.from(knownIdsByItem.keys()).filter(
+      (itemId) => !currentItemIds.has(itemId),
+    );
+
+    if (
+      knownIdsByItem.size > 0 &&
+      removedItemIds.length / knownIdsByItem.size > MAX_REMOVED_ITEM_FRACTION
+    ) {
+      this.logger?.warnWithContext(
+        jellyfinLogs.detectRemovedItemsGuardTripped.replace({
+          removedCount: removedItemIds.length,
+          knownCount: knownIdsByItem.size,
+          percent: Math.round(
+            (removedItemIds.length / knownIdsByItem.size) * 100,
+          ),
+          limit: Math.round(MAX_REMOVED_ITEM_FRACTION * 100),
+        }),
+        context,
+      );
+      return new JellyfinTaskResult({ output: [], tasks: [] });
+    }
+
+    const output: JellyfinTaskOutput[] = [];
+    for (const itemId of removedItemIds) {
+      for (const id of knownIdsByItem.get(itemId) ?? []) {
+        output.push(new JellyfinTaskOutput({ code: 200, id, deleted: true }));
+      }
+    }
+
+    this.logger?.logWithContext(
+      jellyfinLogs.detectRemovedItemsComplete.replace({
+        currentCount: currentItemIds.size,
+        knownCount: knownIdsByItem.size,
+        removedCount: removedItemIds.length,
+        deleteCount: output.length,
+      }),
+      { ...context, removedCount: removedItemIds.length },
+    );
+
+    return new JellyfinTaskResult({ output, tasks: [] });
+  }
+
+  /** Every video item id in the library, via paged id-only /Items calls. */
+  private async fetchAllVideoItemIds(): Promise<Set<string>> {
+    const ids = new Set<string>();
+    for (let startIndex = 0; ; startIndex += ITEM_ID_PAGE_SIZE) {
+      const params = new URLSearchParams({
+        Recursive: 'true',
+        MediaTypes: 'Video',
+        StartIndex: String(startIndex),
+        Limit: String(ITEM_ID_PAGE_SIZE),
+        EnableTotalRecordCount: 'true',
+        EnableImages: 'false',
+        EnableUserData: 'false',
+        SortBy: 'Id',
+        SortOrder: 'Ascending',
+      });
+      if (this.userId) {
+        params.set('userId', this.userId);
+      }
+      const response = await fetch(`${this.baseUrl}/Items?${params}`, {
+        headers: this.authHeaders(),
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const data: any = await response.json();
+      const items: any[] = Array.isArray(data?.Items) ? data.Items : [];
+      for (const item of items) {
+        if (item?.Id) ids.add(String(item.Id));
+      }
+      const total = Number(data?.TotalRecordCount ?? 0);
+      if (items.length === 0 || startIndex + items.length >= total) {
+        return ids;
+      }
+    }
   }
 
   /**

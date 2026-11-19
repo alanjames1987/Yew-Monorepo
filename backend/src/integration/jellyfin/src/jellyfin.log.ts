@@ -10,6 +10,14 @@ export const jellyfinLogs = createLogs('jellyfinLogs', {
   listItemsPageComplete:
     'Fetched $ITEM_COUNT items at offset $START_INDEX of $TOTAL; enqueued $DOWNLOAD_COUNT subtitle downloads, $DELETE_COUNT deletes, next-page=$HAS_NEXT',
   errorListingItems: 'Error listing items with error: $ERROR',
+  detectRemovedItemsComplete:
+    'Removed-item check: $CURRENT_COUNT video items in Jellyfin, $KNOWN_COUNT known in Yew, $REMOVED_COUNT removed ($DELETE_COUNT subtitle deletes)',
+  detectRemovedItemsSkippedEmpty:
+    'Removed-item check skipped: Jellyfin returned no video items (server or library unavailable?) - nothing deleted',
+  detectRemovedItemsGuardTripped:
+    'Removed-item check aborted: $REMOVED_COUNT of $KNOWN_COUNT known items ($PERCENT%) would be removed, above the $LIMIT% safety limit - nothing deleted',
+  errorDetectingRemovedItems:
+    'Removed-item check failed with error: $ERROR - nothing deleted',
   downloadSubtitleStarted: 'Downloading subtitle $SUBTITLE_ID',
   downloadedSubtitle:
     'Downloaded subtitle $SUBTITLE_ID ($CHAR_COUNT characters)',
