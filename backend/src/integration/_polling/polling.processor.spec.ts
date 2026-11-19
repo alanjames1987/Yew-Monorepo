@@ -55,7 +55,7 @@
  *      called, and updateOne was NOT called.
  *
  * 5. describe('handleTask - lastSyncAt update on success')
- *    - buildJob(): Partial<Job> - shared fixture, job.data = {
+ *    - buildJob(): any - shared fixture, job.data = {
  *      userIntegrationId: 'integration-123', userId: 'user-456',
  *      integrationDomain: 'crawler', credentials: { seedUrl: '...' }, task:
  *      { type: 'start', payload: {} }, pollIntervalMinutes: 5 }.
@@ -84,7 +84,6 @@
  */
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { Job } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -98,6 +97,7 @@ import { IntegrationConfigService } from '../../v1/integration-config/integratio
 import { PollingProducer } from './polling.producer';
 import { PollingService } from './polling.service';
 import { PollingProcessor } from './polling.processor';
+import { TaskRunnerService } from './task-runner.service';
 
 // Mock the INTEGRATIONS_ENABLED constant
 jest.mock('../../common/config/secrets', () => ({
@@ -139,6 +139,10 @@ describe('PollingProcessor', () => {
         {
           provide: CredentialService,
           useValue: {},
+        },
+        {
+          provide: TaskRunnerService,
+          useValue: { process: jest.fn() },
         },
         {
           provide: PollingProducer,
@@ -265,7 +269,7 @@ describe('PollingProcessor', () => {
 
   describe('handleTask - reauth error handling', () => {
     it('updates syncStatus to REAUTH_REQUIRED on auth error', async () => {
-      const mockJob: Partial<Job> = {
+      const mockJob: any = {
         id: 'test-job-id',
         data: {
           userIntegrationId: 'integration-123',
@@ -298,7 +302,7 @@ describe('PollingProcessor', () => {
       } as any);
 
       // Execute and expect it to throw
-      await expect(processor.handleTask(mockJob as Job)).rejects.toThrow();
+      await expect(processor.handleTask(mockJob as any)).rejects.toThrow();
 
       // Verify that updateOne was called with REAUTH_REQUIRED
       expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
@@ -316,7 +320,7 @@ describe('PollingProcessor', () => {
     });
 
     it('schedules retry for retryable non-auth errors and does not update syncStatus', async () => {
-      const mockJob: Partial<Job> = {
+      const mockJob: any = {
         id: 'test-job-id',
         data: {
           userIntegrationId: 'integration-123',
@@ -348,7 +352,7 @@ describe('PollingProcessor', () => {
       producer.enqueueRetryTask = jest.fn().mockResolvedValue(undefined);
 
       // Execute and expect retry scheduling instead of throw
-      const result = await processor.handleTask(mockJob as Job);
+      const result = await processor.handleTask(mockJob as any);
 
       expect(result).toEqual(
         expect.objectContaining({
@@ -363,7 +367,7 @@ describe('PollingProcessor', () => {
   });
 
   describe('handleTask - lastSyncAt update on success', () => {
-    const buildJob = (): Partial<Job> => ({
+    const buildJob = (): any => ({
       id: 'test-job-id',
       data: {
         userIntegrationId: 'integration-123',
@@ -403,7 +407,7 @@ describe('PollingProcessor', () => {
       const job = buildJob();
       const producer = processor['pollingProducer'] as any;
 
-      const result = await processor.handleTask(job as Job);
+      const result = await processor.handleTask(job as any);
 
       expect(result).toEqual({ outputCount: 1, followUpTaskCount: 2 });
       expect(producer.enqueueFollowUpTasks).toHaveBeenCalledWith(
@@ -417,7 +421,7 @@ describe('PollingProcessor', () => {
       mockRunTask({ output: [], tasks: [] });
       const producer = processor['pollingProducer'] as any;
 
-      const result = await processor.handleTask(buildJob() as Job);
+      const result = await processor.handleTask(buildJob() as any);
 
       expect(result).toEqual({ outputCount: 0, followUpTaskCount: 0 });
       expect(producer.enqueueFollowUpTasks).not.toHaveBeenCalled();
@@ -426,7 +430,7 @@ describe('PollingProcessor', () => {
     it('updates lastSyncAt when a terminal task finds no new output', async () => {
       mockRunTask({ output: [], tasks: [] });
 
-      await processor.handleTask(buildJob() as Job);
+      await processor.handleTask(buildJob() as any);
 
       expect(pollingService.updateLastSyncAt).toHaveBeenCalledWith(
         'integration-123',
@@ -437,7 +441,7 @@ describe('PollingProcessor', () => {
     it('does not update lastSyncAt when the chain still has follow-up tasks queued', async () => {
       mockRunTask({ output: [], tasks: [{ type: 'crawlPage', payload: {} }] });
 
-      await processor.handleTask(buildJob() as Job);
+      await processor.handleTask(buildJob() as any);
 
       expect(pollingService.updateLastSyncAt).not.toHaveBeenCalled();
     });
@@ -448,7 +452,7 @@ describe('PollingProcessor', () => {
         tasks: [{ type: 'crawlPage', payload: {} }],
       });
 
-      await processor.handleTask(buildJob() as Job);
+      await processor.handleTask(buildJob() as any);
 
       expect(pollingService.updateLastSyncAt).toHaveBeenCalledWith(
         'integration-123',
@@ -457,7 +461,7 @@ describe('PollingProcessor', () => {
     });
   });
   describe('handleTask - syncState', () => {
-    const buildJob = (syncState?: Record<string, any>): Partial<Job> => ({
+    const buildJob = (syncState?: Record<string, any>): any => ({
       id: 'test-job-id',
       data: {
         userIntegrationId: 'integration-123',
@@ -488,7 +492,7 @@ describe('PollingProcessor', () => {
     it('passes the job syncState into the integration as __syncState', async () => {
       const integrationLoaderService = mockRunTask({ output: [], tasks: [] });
 
-      await processor.handleTask(buildJob({ syncToken: 'tok-1' }) as Job);
+      await processor.handleTask(buildJob({ syncToken: 'tok-1' }) as any);
 
       expect(integrationLoaderService.getInstance.mock.calls[0][1]).toEqual({
         refreshToken: 'r',
@@ -506,7 +510,7 @@ describe('PollingProcessor', () => {
     it('defaults __syncState to an empty object', async () => {
       const integrationLoaderService = mockRunTask({ output: [], tasks: [] });
 
-      await processor.handleTask(buildJob() as Job);
+      await processor.handleTask(buildJob() as any);
 
       expect(
         integrationLoaderService.getInstance.mock.calls[0][1].__syncState,
@@ -529,7 +533,7 @@ describe('PollingProcessor', () => {
         syncState: { syncToken: 'tok-2' },
       });
 
-      await processor.handleTask(buildJob() as Job);
+      await processor.handleTask(buildJob() as any);
 
       expect(pollingService.updateSyncState).toHaveBeenCalledWith(
         'integration-123',
@@ -541,7 +545,7 @@ describe('PollingProcessor', () => {
     it('does not touch syncState when the result has none', async () => {
       mockRunTask({ output: [], tasks: [] });
 
-      await processor.handleTask(buildJob() as Job);
+      await processor.handleTask(buildJob() as any);
 
       expect(pollingService.updateSyncState).not.toHaveBeenCalled();
     });

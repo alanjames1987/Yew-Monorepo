@@ -128,19 +128,16 @@
  *     'timeout' / 'connection reset' / 'temporary failure'.
  */
 
-import { Process, Processor } from '@nestjs/bull';
-import { Job } from 'bull';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
-import {
-  INTEGRATIONS_ENABLED,
-  TASK_RUNNER_CONCURRENCY,
-} from '../../common/config/secrets';
+import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 import { CredentialService } from '../../common/credential/credential.service';
 
 import { PollingProducer } from './polling.producer';
+import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 import { PollingService } from './polling.service';
 import { UserIntegrationContentLookup } from './content-lookup';
@@ -154,8 +151,8 @@ import { UserIntegrationService } from '../../v1/user-integration/user-integrati
 import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
 import { IntegrationConfigService } from '../../v1/integration-config/integration-config.service';
 
-@Processor('task-runner')
-export class PollingProcessor {
+@Injectable()
+export class PollingProcessor implements OnModuleInit {
   constructor(
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
@@ -166,18 +163,17 @@ export class PollingProcessor {
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly userIntegrationService: UserIntegrationService,
     private readonly integrationConfigService: IntegrationConfigService,
+    private readonly taskRunner: TaskRunnerService,
   ) {}
 
-  // Concurrency is env-driven (TASK_RUNNER_CONCURRENCY, default 10) so it can
-  // be tuned without a code change - the decorator argument is read once at
-  // class-definition time, which is after secrets.ts has parsed the env. Kept
-  // low by default because image-subtitle OCR (Jellyfin) is CPU-bound and can
-  // peg every core; see secrets.ts for the rationale.
-  @Process({
-    name: 'run-integration-task',
-    concurrency: TASK_RUNNER_CONCURRENCY,
-  })
-  async handleTask(job: Job) {
+  // Registers this as the task-runner worker's handler. Concurrency is the
+  // worker's slot count (TASK_RUNNER_CONCURRENCY, see TaskRunnerService) -
+  // kept low by default because image-subtitle OCR (Jellyfin) is CPU-bound.
+  onModuleInit(): void {
+    this.taskRunner.process((job) => this.handleTask(job));
+  }
+
+  async handleTask(job: TaskRunnerJob) {
     const {
       userIntegrationId,
       userId,

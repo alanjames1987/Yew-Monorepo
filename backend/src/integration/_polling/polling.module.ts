@@ -78,53 +78,17 @@ import { PollingProcessor } from './polling.processor';
 import { PollingService } from './polling.service';
 import { ContentReconciliationService } from './content-reconciliation.service';
 import { TaskMirrorService } from './task-mirror.service';
+import { TaskRunnerService } from './task-runner.service';
 
-import {
-  REDIS_CONNECTION_URL,
-  TASK_RUNNER_CONCURRENCY,
-} from '../../common/config/secrets';
+import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 
 @Module({
   imports: [
+    // Bull's Redis connection is still needed by the 'embedding-reindex' queue
+    // (UserIntegrationEmbeddingConfigModule). The 'task-runner' queue moved to
+    // Hatchet (TaskRunnerService) in Epic Ur41rC5J, Phase 1.
     BullModule.forRoot({
       redis: REDIS_CONNECTION_URL,
-    }),
-    BullModule.registerQueue({
-      name: 'task-runner',
-      limiter: {
-        // Global throttle, kept in lockstep with the processor concurrency
-        // (polling.processor.ts) via the same env var so the two can't drift.
-        // History: raised 10 -> 50 -> 100 to drain high-volume backfills fast
-        // once embedding moved off the local GPU to DeepInfra, then made
-        // env-driven (default 10) after an unthrottled Jellyfin image-subtitle
-        // OCR backfill pegged every core and starved co-located Jellyfin
-        // transcoding + the live API. This is a blunt global lever shared by
-        // every integration - the real fix is per-user-integration concurrency
-        // (Trello 5oPpAOkv).
-        max: TASK_RUNNER_CONCURRENCY,
-        duration: 1000,
-      },
-      defaultJobOptions: {
-        // Priority levels (gradual degradation):
-        // 1 = 'start' tasks from cron (highest)
-        // 2 = First generation (email list page 1, downloads from fresh sync)
-        // 3 = Second generation (page 2, or downloads from page 1)
-        // 4 = Third generation
-        // 5+ = Deeper generations
-        // 10 = Maximum (lowest priority, deep backfill tasks)
-        priority: 10,
-        // Jobs use content-derived, permanent jobIds for dedup (see
-        // PollingProducer.generateJobId) - without cleanup, a completed or
-        // failed job's ID is "used up" forever, silently blocking any future
-        // re-run of that exact task (re-crawling a page, re-downloading a
-        // file, etc.), no matter what refreshMode says. Always remove on
-        // both complete and fail, in every environment - failure detail
-        // belongs in the logs (see PollingProcessor's error logging), not
-        // in leftover Redis job records, which just accumulate forever
-        // since nothing else sweeps the queue.
-        removeOnComplete: true,
-        removeOnFail: true,
-      },
     }),
     CredentialModule.forRoot(REDIS_CONNECTION_URL),
     IntegrationLoaderModule,
@@ -136,6 +100,7 @@ import {
     UserIntegrationContentTaskModule,
   ],
   providers: [
+    TaskRunnerService,
     PollingScheduler,
     PollingProducer,
     PollingProcessor,

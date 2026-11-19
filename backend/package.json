@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@dubdubdublabs/gmailer": "^1.2.0",
+    "@hatchet-dev/typescript-sdk": "1.46.0",
     "@inquirer/prompts": "^7.10.0",
     "@langchain/anthropic": "1.5.2",
     "@langchain/core": "^1.2.3",

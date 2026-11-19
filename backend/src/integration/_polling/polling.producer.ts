@@ -1,4 +1,8 @@
 /**
+ * NOTE (Epic Ur41rC5J, Phase 1): the queue is now Hatchet via
+ * TaskRunnerService; the Bull-specific detail below is historical until the
+ * docs pass.
+ *
  * ============================================================================
  * OVERVIEW
  * ============================================================================
@@ -105,8 +109,6 @@
  */
 
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bull';
-import { Job, JobCounts, Queue } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -119,6 +121,7 @@ import {
 import { BaseTask } from '../_base/main';
 import { pollingLogs } from './polling.log';
 import { UnknownIntegrationDomainError } from './polling.error';
+import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
 
 // Job-data keys that hold secrets / runtime-injected blobs - never persist them
 // to the task ledger (mirrors TaskMirrorService's redaction).
@@ -127,7 +130,7 @@ const REDACTED_TASK_PAYLOAD_KEYS = ['credentials', 'config', 'syncState'];
 @Injectable()
 export class PollingProducer implements OnModuleInit {
   constructor(
-    @InjectQueue('task-runner') private queue: Queue,
+    private readonly taskRunner: TaskRunnerService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly taskService: UserIntegrationContentTaskService,
@@ -138,7 +141,8 @@ export class PollingProducer implements OnModuleInit {
    * DB's partial unique index decides whether this is a new task (enqueue) or a
    * duplicate of one already live (skip). Returns true to enqueue, false to skip.
    * Fails OPEN: if the ledger write errors unexpectedly (not a dup), we still
-   * enqueue so a DB hiccup can't halt polling - Bull's jobId dedup is the backstop.
+   * enqueue so a DB hiccup can't halt polling (there is no broker-side dedup
+   * backstop under Hatchet, so a fail-open can enqueue a duplicate).
    */
   private async reserveQueuedTask(
     jobData: any,
@@ -175,143 +179,49 @@ export class PollingProducer implements OnModuleInit {
   }
 
   /**
-   * These listen at the Bull/Redis level, not the task level - a job-level
-   * try/catch (in the scheduler or processor) only ever sees errors thrown
-   * by OUR code. A dropped Redis connection, a worker process that dies
-   * mid-task, or a job that silently stalls would otherwise never appear in
-   * any of our logs at all.
+   * Logs failed task attempts. Under Bull this also logged queue/Redis
+   * errors and stalled jobs, ran the 'duplicated' jobId self-heal and a
+   * startup cleanup sweep; Hatchet has no reused job ids, no stalled state
+   * (a dead worker's task is re-run elsewhere) and manages its own retention,
+   * so only the failed-attempt log remains.
    */
-  async onModuleInit(): Promise<void> {
+  onModuleInit(): void {
     const context = {
       module: 'PollingProducer',
       method: 'onModuleInit',
       ...this.contextService.getLoggingContext(),
     };
 
-    this.queue.on('error', (error: Error) => {
-      this.logger.errorWithContext(
-        pollingLogs.queueError.replace({ error: error.message }),
-        error.stack || '',
-        context,
-      );
-    });
-
-    this.queue.on('failed', (job: Job, error: Error) => {
+    this.taskRunner.on('failed', (job: TaskRunnerJob, error: Error) => {
       this.logger.errorWithContext(
         pollingLogs.jobFailed.replace({
           jobId: job.id,
           taskType: job.data?.task?.type || 'unknown',
           integrationId: job.data?.userIntegrationId || 'unknown',
-          error: error.message,
+          error: error?.message,
         }),
-        error.stack || '',
+        error?.stack || '',
         { ...context, jobId: job.id },
       );
     });
-
-    this.queue.on('stalled', (job: Job) => {
-      this.logger.warnWithContext(
-        pollingLogs.jobStalled.replace({
-          jobId: job.id,
-          integrationId: job.data?.userIntegrationId || 'unknown',
-        }),
-        { ...context, jobId: job.id },
-      );
-    });
-
-    // Bull silently no-ops queue.add() when the custom jobId we pass already
-    // exists in Redis (see addJob-6.lua) - no error, no new job, it just
-    // hands back the existing job's id. Content-derived jobIds (see
-    // generateJobId below) are permanent and reused every time the same
-    // task would recur (e.g. every cron cycle for a 'start' task), so if
-    // removeOnComplete/removeOnFail ever fail to actually free a finished
-    // job's id - a misconfiguration, a bad deploy, whatever - that id is
-    // stuck forever and this integration silently stops syncing, with
-    // nothing in the logs to say so. This is exactly what happened in
-    // production on 2026-07-07. React to the 'duplicated' event Bull emits
-    // on every such collision and self-heal: if the job blocking the id has
-    // already reached a terminal state, remove it so the next attempt (next
-    // cron tick) succeeds instead of colliding again.
-    this.queue.on('duplicated', async (jobId: string) => {
-      const job = await this.queue.getJob(jobId);
-      if (!job) {
-        return;
-      }
-
-      const state = await job.getState();
-      if (state !== 'completed' && state !== 'failed') {
-        // A genuine, working dedup hit (e.g. the same download task queued
-        // twice while the first is still waiting/active) - expected and
-        // desired, leave it alone.
-        return;
-      }
-
-      await job.remove();
-      this.logger.warnWithContext(
-        pollingLogs.duplicateJobCollisionFreed.replace({ jobId, state }),
-        { ...context, jobId },
-      );
-    });
-
-    // Belt-and-suspenders for the same failure mode: even without a
-    // collision ever occurring (e.g. an integration nobody's actively
-    // re-polling), a stuck finished job should never survive a restart.
-    // grace=0 removes anything currently sitting there, since nothing
-    // should still legitimately be "freshly completed" at the moment the
-    // app boots.
-    try {
-      await this.cleanFinishedJobs(0, 'startup');
-    } catch (error) {
-      this.logger.errorWithContext(
-        pollingLogs.queueError.replace({
-          error: error instanceof Error ? error.message : String(error),
-        }),
-        error instanceof Error ? error.stack || '' : String(error),
-        context,
-      );
-    }
   }
 
-  /** Live snapshot of what's actually sitting in Redis right now. */
-  async getQueueCounts(): Promise<JobCounts> {
-    return this.queue.getJobCounts();
+  /** Live snapshot of queued/running tasks. */
+  async getQueueCounts(): Promise<{ waiting: number; active: number }> {
+    return this.taskRunner.getJobCounts();
   }
 
   /**
-   * Force-removes completed/failed jobs older than graceMs, independent of
-   * removeOnComplete/removeOnFail. Called once at startup (grace=0) and on
-   * a recurring cron (see PollingScheduler) as a backstop that doesn't rely
-   * on the 'duplicated' collision handler above ever firing.
+   * Kept for PollingScheduler's cleanup cron. Under Bull this force-removed
+   * finished jobs so their permanent jobIds could be reused; Hatchet manages
+   * run retention itself and never blocks a new run on an old one's id, so
+   * there is nothing to clean.
    */
   async cleanFinishedJobs(
-    graceMs: number,
-    reason: string,
+    _graceMs: number,
+    _reason: string,
   ): Promise<{ completedRemoved: number; failedRemoved: number }> {
-    const context = {
-      module: 'PollingProducer',
-      method: 'cleanFinishedJobs',
-      ...this.contextService.getLoggingContext(),
-    };
-
-    const [completedRemoved, failedRemoved] = await Promise.all([
-      this.queue.clean(graceMs, 'completed'),
-      this.queue.clean(graceMs, 'failed'),
-    ]);
-
-    this.logger.logWithContext(
-      pollingLogs.queueCleanupSweepComplete.replace({
-        reason,
-        completedRemoved: completedRemoved.length,
-        failedRemoved: failedRemoved.length,
-        graceMs,
-      }),
-      context,
-    );
-
-    return {
-      completedRemoved: completedRemoved.length,
-      failedRemoved: failedRemoved.length,
-    };
+    return { completedRemoved: 0, failedRemoved: 0 };
   }
 
   async createInitialPollTask(integration: UserIntegration): Promise<void> {
@@ -393,16 +303,11 @@ export class PollingProducer implements OnModuleInit {
       return;
     }
 
-    const job = await this.queue.add('run-integration-task', jobData, {
-      // jobId kept as a secondary backstop (and for the duplicated/cleanup
-      // self-heal), but the authoritative de-dup is now the ledger reserve above.
+    // Retries/backoff (3 attempts, exponential 2s) are set on the task
+    // itself in TaskRunnerService.
+    const job = await this.taskRunner.add(jobData, {
       jobId,
       priority: 1, // HIGHEST PRIORITY - fresh sync tasks go first
-      attempts: 3,
-      backoff: {
-        type: 'exponential',
-        delay: 2000,
-      },
     });
 
     this.logger.logWithContext(
@@ -494,14 +399,9 @@ export class PollingProducer implements OnModuleInit {
       return;
     }
 
-    const job = await this.queue.add('run-integration-task', jobData, {
+    const job = await this.taskRunner.add(jobData, {
       jobId,
       priority: 1,
-      attempts: 3,
-      backoff: {
-        type: 'exponential',
-        delay: 2000,
-      },
     });
 
     this.logger.logWithContext(
@@ -568,14 +468,9 @@ export class PollingProducer implements OnModuleInit {
         continue;
       }
 
-      const job = await this.queue.add('run-integration-task', childJobData, {
-        jobId, // secondary backstop; the ledger reserve above is authoritative
+      const job = await this.taskRunner.add(childJobData, {
+        jobId,
         priority: nextPriority,
-        attempts: 3,
-        backoff: {
-          type: 'exponential',
-          delay: 2000,
-        },
       });
 
       jobIds.push(job.id);
@@ -604,16 +499,15 @@ export class PollingProducer implements OnModuleInit {
 
     const nextRetryCount = Number(jobData.retryCount || 0) + 1;
 
-    await this.queue.add(
-      'run-integration-task',
+    // No jobId: a retry gets a fresh random id, as it got a fresh Bull id.
+    await this.taskRunner.add(
       {
         ...jobData,
         retryCount: nextRetryCount,
       },
       {
         priority: Number(jobData.currentPriority || 5),
-        attempts: 1,
-        delay: Math.max(0, delayMs),
+        delayMs: Math.max(0, delayMs),
       },
     );
 
@@ -624,7 +518,7 @@ export class PollingProducer implements OnModuleInit {
   }
 
   /**
-   * Generate a unique job ID for Bull deduplication
+   * Generate a stable job ID for producer-side deduplication (the task ledger)
    * Format: {domain}-{integrationId}-{taskType}-{payloadHash}[-force]
    *
    * A forced re-sync (forceRefetch) appends a stable `-force` suffix so its

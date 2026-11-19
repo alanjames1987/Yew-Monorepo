@@ -1,8 +1,10 @@
 import { TaskMirrorService } from './task-mirror.service';
 
-// Characterization tests for TaskMirrorService (Epic Ur41rC5J, Phase 0):
-// how queue lifecycle events become task-ledger writes, and how the
-// reconcile sweep finds the broker's live job ids. Fake queue; no Redis.
+// Characterization tests for TaskMirrorService (Epic Ur41rC5J): how queue
+// lifecycle events become task-ledger writes, and how the reconcile sweep
+// finds the broker's live job ids. Written against Bull in Phase 0, adapted
+// to TaskRunnerService (Hatchet) in Phase 1: 'waiting' now carries the job
+// instead of an id, and live ids come from getLiveJobIds(). No broker needed.
 
 function buildMirror() {
   const handlers: Record<string, (...args: any[]) => any> = {};
@@ -10,8 +12,7 @@ function buildMirror() {
     on: jest.fn((event: string, handler: (...args: any[]) => any) => {
       handlers[event] = handler;
     }),
-    getJob: jest.fn(),
-    getJobs: jest.fn(),
+    getLiveJobIds: jest.fn(),
   };
   const taskService = {
     recordQueued: jest.fn().mockResolvedValue(undefined),
@@ -66,34 +67,25 @@ const expectedInput = {
 };
 
 describe('TaskMirrorService', () => {
-  it('listens for exactly the five lifecycle events', () => {
+  // BEHAVIOUR CHANGE (Phase 1): no 'stalled' event. Hatchet re-runs a dead
+  // worker's task elsewhere (which emits 'active' again); rows the broker no
+  // longer owns are still retired to 'stalled' by the reconcile sweep.
+  it('listens for the four lifecycle events', () => {
     const { handlers } = buildMirror();
     expect(Object.keys(handlers).sort()).toEqual([
       'active',
       'completed',
       'failed',
-      'stalled',
       'waiting',
     ]);
   });
 
-  it('waiting: looks the job up by id and records it as queued', async () => {
-    const { queue, taskService, handlers } = buildMirror();
-    queue.getJob.mockResolvedValue(job);
+  it('waiting: records the job as queued', async () => {
+    const { taskService, handlers } = buildMirror();
 
-    await handlers.waiting('42');
+    await handlers.waiting(job);
 
-    expect(queue.getJob).toHaveBeenCalledWith('42');
     expect(taskService.recordQueued).toHaveBeenCalledWith(expectedInput);
-  });
-
-  it('waiting: does nothing if the job is already gone', async () => {
-    const { queue, taskService, handlers } = buildMirror();
-    queue.getJob.mockResolvedValue(null);
-
-    await handlers.waiting('42');
-
-    expect(taskService.recordQueued).not.toHaveBeenCalled();
   });
 
   it('active: marks the task active', async () => {
@@ -121,12 +113,6 @@ describe('TaskMirrorService', () => {
     });
   });
 
-  it('stalled: marks the task stalled', async () => {
-    const { taskService, handlers } = buildMirror();
-    await handlers.stalled(job);
-    expect(taskService.markStalled).toHaveBeenCalledWith(expectedInput);
-  });
-
   it('a ledger write failure is logged, never thrown into the queue', async () => {
     const { taskService, logger, handlers } = buildMirror();
     taskService.markActive.mockRejectedValue(new Error('db down'));
@@ -137,16 +123,11 @@ describe('TaskMirrorService', () => {
 
   it('reconcile: sends the live job ids (as strings) with a 5 minute grace window', async () => {
     const { mirror, queue, taskService } = buildMirror();
-    queue.getJobs.mockResolvedValue([{ id: 7 }, null, { id: 'abc' }]);
+    queue.getLiveJobIds.mockResolvedValue(['7', 'abc']);
 
     await mirror.reconcile();
 
-    expect(queue.getJobs).toHaveBeenCalledWith([
-      'waiting',
-      'active',
-      'delayed',
-      'paused',
-    ]);
+    expect(queue.getLiveJobIds).toHaveBeenCalled();
     expect(taskService.reconcileOrphanedLiveTasks).toHaveBeenCalledWith(
       ['7', 'abc'],
       5 * 60 * 1000,
@@ -155,7 +136,7 @@ describe('TaskMirrorService', () => {
 
   it('reconcile: a broker failure is logged and the sweep is skipped', async () => {
     const { mirror, queue, taskService, logger } = buildMirror();
-    queue.getJobs.mockRejectedValue(new Error('redis down'));
+    queue.getLiveJobIds.mockRejectedValue(new Error('broker down'));
 
     await expect(mirror.reconcile()).resolves.toBeUndefined();
     expect(taskService.reconcileOrphanedLiveTasks).not.toHaveBeenCalled();

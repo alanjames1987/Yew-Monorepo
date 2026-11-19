@@ -1,7 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bull';
 import { Interval } from '@nestjs/schedule';
-import { Job, Queue } from 'bull';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -13,7 +11,11 @@ import {
 
 import { userIntegrationContentTaskLogs } from '../../v1/user-integration-content-task/user-integration-content-task.log';
 
-// Keys in a Bull job's data that hold secrets or runtime-injected blobs - never
+import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
+
+type Job = TaskRunnerJob;
+
+// Keys in a task-runner job's data that hold secrets or runtime-injected blobs - never
 // persist these to the mirror table (see docs/skills integration contract).
 const REDACTED_KEYS = ['credentials', 'config', 'syncState'];
 
@@ -27,7 +29,8 @@ const RECONCILE_INTERVAL_MS = 10 * 60 * 1000; // every 10 minutes
 const RECONCILE_GRACE_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Mirrors the Bull `task-runner` lifecycle into Postgres (via UserIntegrationContentTaskService) so
+ * Mirrors the `task-runner` lifecycle (Hatchet, via TaskRunnerService's
+ * events) into Postgres (via UserIntegrationContentTaskService) so
  * the task table is a durable, queryable copy of what the queue is doing. Pure
  * observer: it attaches queue listeners exactly like PollingProducer does and
  * never influences job execution - every write is wrapped so a mirror failure
@@ -38,23 +41,21 @@ const RECONCILE_GRACE_MS = 5 * 60 * 1000; // 5 minutes
 @Injectable()
 export class TaskMirrorService implements OnModuleInit {
   constructor(
-    @InjectQueue('task-runner') private readonly queue: Queue,
+    private readonly queue: TaskRunnerService,
     private readonly taskService: UserIntegrationContentTaskService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
 
   onModuleInit(): void {
-    // `waiting` passes only the jobId, so fetch the job to read its data. The
-    // others pass the full job. Each handler is self-contained and swallowed by
-    // safeWrite so a DB hiccup never propagates into the queue.
-    this.queue.on('waiting', async (jobId: string) => {
-      const job = await this.queue.getJob(jobId);
-      if (job) {
-        await this.safeWrite(job, () =>
-          this.taskService.recordQueued(this.toInput(job)),
-        );
-      }
+    // Every event passes the full job. Each handler is self-contained and
+    // swallowed by safeWrite so a DB hiccup never propagates into the queue.
+    // There is no 'stalled' event under Hatchet: a dead worker's task is
+    // re-run elsewhere and emits 'active' again.
+    this.queue.on('waiting', async (job: Job) => {
+      await this.safeWrite(job, () =>
+        this.taskService.recordQueued(this.toInput(job)),
+      );
     });
 
     this.queue.on('active', async (job: Job) => {
@@ -81,12 +82,6 @@ export class TaskMirrorService implements OnModuleInit {
         }),
       );
     });
-
-    this.queue.on('stalled', async (job: Job) => {
-      await this.safeWrite(job, () =>
-        this.taskService.markStalled(this.toInput(job)),
-      );
-    });
   }
 
   @Interval('task-mirror-reconcile', RECONCILE_INTERVAL_MS)
@@ -94,15 +89,7 @@ export class TaskMirrorService implements OnModuleInit {
     try {
       // The job ids the broker still owns. Anything live in the ledger but not
       // here (older than the grace window) is an orphan and gets retired.
-      const jobs = await this.queue.getJobs([
-        'waiting',
-        'active',
-        'delayed',
-        'paused',
-      ]);
-      const liveBullJobIds = jobs
-        .filter((job): job is Job => Boolean(job && job.id != null))
-        .map((job) => String(job.id));
+      const liveBullJobIds = await this.queue.getLiveJobIds();
       await this.taskService.reconcileOrphanedLiveTasks(
         liveBullJobIds,
         RECONCILE_GRACE_MS,
@@ -123,7 +110,7 @@ export class TaskMirrorService implements OnModuleInit {
     }
   }
 
-  // Normalizes a Bull job into the service's input, stripping secret/injected
+  // Normalizes a task-runner job into the service's input, stripping secret/injected
   // keys from the stored payload.
   private toInput(job: Job): UserIntegrationContentTaskSyncInput {
     const data = job.data || {};

@@ -1,23 +1,23 @@
 import { PollingProducer } from './polling.producer';
 
-// Characterization tests for PollingProducer (Epic Ur41rC5J, Phase 0).
-// They pin today's exact queue contract - job name, data, ids, priority,
-// retries, ledger reservation - so replacing Bull can be checked for
-// "no behaviour change". Uses a fake queue; no Redis.
+// Characterization tests for PollingProducer (Epic Ur41rC5J). Written in
+// Phase 0 against Bull to pin the queue contract - job data, ids, priority,
+// retries, ledger reservation - then adapted in Phase 1 to the Hatchet-backed
+// TaskRunnerService. Only the fake changed shape (add(data, opts) instead of
+// add(name, data, opts)); every behavioural assertion is the same unless a
+// comment says otherwise. No Hatchet or Redis needed.
 
 function buildProducer() {
   const handlers: Record<string, (...args: any[]) => any> = {};
   let nextId = 1;
   const queue = {
-    add: jest.fn(async (_name: string, _data: any, opts: any = {}) => ({
+    add: jest.fn(async (_data: any, opts: any = {}) => ({
       id: opts.jobId ?? String(nextId++),
     })),
     on: jest.fn((event: string, handler: (...args: any[]) => any) => {
       handlers[event] = handler;
     }),
-    getJob: jest.fn(),
     getJobCounts: jest.fn(),
-    clean: jest.fn(async () => []),
   };
   const logger = {
     logWithContext: jest.fn(),
@@ -49,10 +49,9 @@ const integration = {
 // simpleHash(JSON.stringify({})) as computed by today's code.
 const START_ID = 'crawler-ui-1-start-31e';
 
-const RETRY_OPTS = {
-  attempts: 3,
-  backoff: { type: 'exponential', delay: 2000 },
-};
+// Phase 1: attempts/backoff (3 attempts, exponential 2s) moved from each
+// add() call to the Hatchet task definition (TaskRunnerService), so add()
+// options carry only the job id, priority and delay.
 
 describe('PollingProducer', () => {
   describe('createInitialPollTask', () => {
@@ -81,7 +80,6 @@ describe('PollingProducer', () => {
       });
       expect(queue.add).toHaveBeenCalledTimes(1);
       expect(queue.add).toHaveBeenCalledWith(
-        'run-integration-task',
         {
           userIntegrationId: 'ui-1',
           userId: 'user-1',
@@ -94,7 +92,7 @@ describe('PollingProducer', () => {
           currentPriority: 1,
           retryCount: 0,
         },
-        { jobId: START_ID, priority: 1, ...RETRY_OPTS },
+        { jobId: START_ID, priority: 1 },
       );
       expect(taskService.createQueued.mock.invocationCallOrder[0]).toBeLessThan(
         queue.add.mock.invocationCallOrder[0],
@@ -143,7 +141,6 @@ describe('PollingProducer', () => {
         }),
       );
       expect(queue.add).toHaveBeenCalledWith(
-        'run-integration-task',
         expect.objectContaining({
           task: { type: 'start', payload: {} },
           currentPriority: 1,
@@ -151,7 +148,7 @@ describe('PollingProducer', () => {
           forceRefetch: true,
           credentials: integration.credentials,
         }),
-        { jobId: `${START_ID}-force`, priority: 1, ...RETRY_OPTS },
+        { jobId: `${START_ID}-force`, priority: 1 },
       );
     });
 
@@ -190,14 +187,13 @@ describe('PollingProducer', () => {
         expect.objectContaining({ bullJobId: jobId, taskType: 'crawlPage' }),
       );
       expect(queue.add).toHaveBeenCalledWith(
-        'run-integration-task',
         {
           ...parent,
           task: crawlTask,
           currentPriority: 2,
           retryCount: 0,
         },
-        { jobId, priority: 2, ...RETRY_OPTS },
+        { jobId, priority: 2 },
       );
     });
 
@@ -212,8 +208,8 @@ describe('PollingProducer', () => {
         [crawlTask as any],
       );
 
-      expect(queue.add.mock.calls[0][2].priority).toBe(10);
-      expect(queue.add.mock.calls[1][2].priority).toBe(6);
+      expect(queue.add.mock.calls[0][1].priority).toBe(10);
+      expect(queue.add.mock.calls[1][1].priority).toBe(6);
     });
 
     it('carries the -force suffix down a forced chain', async () => {
@@ -223,10 +219,10 @@ describe('PollingProducer', () => {
         crawlTask as any,
       ]);
 
-      expect(queue.add.mock.calls[0][2].jobId).toBe(
+      expect(queue.add.mock.calls[0][1].jobId).toBe(
         'crawler-ui-1-crawlPage-m2zlaw-force',
       );
-      expect(queue.add.mock.calls[0][1].forceRefetch).toBe(true);
+      expect(queue.add.mock.calls[0][0].forceRefetch).toBe(true);
     });
 
     it('skips only the deduped task and still enqueues the rest', async () => {
@@ -242,7 +238,7 @@ describe('PollingProducer', () => {
       ]);
 
       expect(queue.add).toHaveBeenCalledTimes(1);
-      expect(queue.add.mock.calls[0][1].task).toEqual(other);
+      expect(queue.add.mock.calls[0][0].task).toEqual(other);
     });
 
     it('gives the same task the same job id and a different payload a different one', async () => {
@@ -253,7 +249,7 @@ describe('PollingProducer', () => {
       await producer.enqueueFollowUpTasks(parent, [crawlTask as any]);
       await producer.enqueueFollowUpTasks(parent, [other as any]);
 
-      const ids = queue.add.mock.calls.map((call) => call[2].jobId);
+      const ids = queue.add.mock.calls.map((call) => call[1].jobId);
       expect(ids[0]).toBe(ids[1]);
       expect(ids[2]).not.toBe(ids[0]);
     });
@@ -273,9 +269,10 @@ describe('PollingProducer', () => {
 
       expect(taskService.createQueued).not.toHaveBeenCalled();
       expect(queue.add).toHaveBeenCalledWith(
-        'run-integration-task',
         { ...jobData, retryCount: 2 },
-        { priority: 4, attempts: 1, delay: 4000 },
+        // BEHAVIOUR CHANGE (Phase 1): was attempts: 1. Retries are now a
+        // task-level setting, so a retry run also gets 3 attempts.
+        { priority: 4, delayMs: 4000 },
       );
     });
 
@@ -284,11 +281,10 @@ describe('PollingProducer', () => {
 
       await producer.enqueueRetryTask({ userIntegrationId: 'ui-1' }, -50);
 
-      expect(queue.add.mock.calls[0][1].retryCount).toBe(1);
-      expect(queue.add.mock.calls[0][2]).toEqual({
+      expect(queue.add.mock.calls[0][0].retryCount).toBe(1);
+      expect(queue.add.mock.calls[0][1]).toEqual({
         priority: 5,
-        attempts: 1,
-        delay: 0,
+        delayMs: 0,
       });
     });
   });
@@ -304,61 +300,30 @@ describe('PollingProducer', () => {
       });
     });
 
-    it('cleanFinishedJobs removes completed and failed jobs older than the grace period', async () => {
-      const { producer, queue } = buildProducer();
-      queue.clean
-        .mockResolvedValueOnce(['a', 'b'] as any)
-        .mockResolvedValueOnce(['c'] as any);
+    // BEHAVIOUR CHANGE (Phase 1): Hatchet manages run retention and never
+    // blocks a new run on an old run's id, so the Bull cleanup sweep, the
+    // startup clean and the 'duplicated' self-heal are gone. cleanFinishedJobs
+    // stays (the scheduler cron calls it) as a no-op.
+    it('cleanFinishedJobs is a no-op', async () => {
+      const { producer } = buildProducer();
 
-      const result = await producer.cleanFinishedJobs(1000, 'test');
-
-      expect(queue.clean).toHaveBeenCalledWith(1000, 'completed');
-      expect(queue.clean).toHaveBeenCalledWith(1000, 'failed');
-      expect(result).toEqual({ completedRemoved: 2, failedRemoved: 1 });
+      await expect(producer.cleanFinishedJobs(1000, 'test')).resolves.toEqual({
+        completedRemoved: 0,
+        failedRemoved: 0,
+      });
     });
 
-    it('onModuleInit registers error/failed/stalled/duplicated listeners and cleans with grace 0', async () => {
-      const { producer, queue, handlers } = buildProducer();
+    it('onModuleInit only listens for failed attempts (for logging)', () => {
+      const { producer, handlers, logger } = buildProducer();
 
-      await producer.onModuleInit();
+      producer.onModuleInit();
 
-      expect(Object.keys(handlers).sort()).toEqual([
-        'duplicated',
-        'error',
-        'failed',
-        'stalled',
-      ]);
-      expect(queue.clean).toHaveBeenCalledWith(0, 'completed');
-      expect(queue.clean).toHaveBeenCalledWith(0, 'failed');
-    });
-
-    it('duplicated self-heal removes a finished job blocking the id', async () => {
-      const { producer, queue, handlers } = buildProducer();
-      await producer.onModuleInit();
-      const job = {
-        getState: jest.fn().mockResolvedValue('completed'),
-        remove: jest.fn(),
-      };
-      queue.getJob.mockResolvedValue(job);
-
-      await handlers.duplicated('some-id');
-
-      expect(queue.getJob).toHaveBeenCalledWith('some-id');
-      expect(job.remove).toHaveBeenCalled();
-    });
-
-    it('duplicated self-heal leaves a live (waiting/active) job alone', async () => {
-      const { producer, queue, handlers } = buildProducer();
-      await producer.onModuleInit();
-      const job = {
-        getState: jest.fn().mockResolvedValue('waiting'),
-        remove: jest.fn(),
-      };
-      queue.getJob.mockResolvedValue(job);
-
-      await handlers.duplicated('some-id');
-
-      expect(job.remove).not.toHaveBeenCalled();
+      expect(Object.keys(handlers)).toEqual(['failed']);
+      handlers.failed(
+        { id: 'j1', data: { userIntegrationId: 'ui-1', task: { type: 'x' } } },
+        new Error('boom'),
+      );
+      expect(logger.errorWithContext).toHaveBeenCalled();
     });
   });
 });
