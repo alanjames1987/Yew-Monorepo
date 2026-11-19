@@ -93,10 +93,12 @@ export class OpenSearchContentService {
    * the row itself was soft-deleted (an integration reported the item as
    * deleted). A missing document is fine (never indexed, or a previous
    * delete already got this far) - same tolerance as
-   * EmbeddingOpenSearchService.deleteIndex. `ignore: 404` is a single
-   * status code, not an array - a transport-option quirk of this client
-   * generation, unlike the Elasticsearch 8.x client's `{ignore: [404]}`
-   * second argument.
+   * EmbeddingOpenSearchService.deleteIndex. `ignore: [404]` is a
+   * transport option, so it goes in the client's SECOND argument. Passed in
+   * the request params (as it was from the 2026-11-02 OpenSearch switch until
+   * this fix), the client sends it to the server as a query parameter and
+   * OpenSearch rejects every delete with "unrecognized parameter: [ignore]"
+   * - which left soft-deleted content searchable (XDOa1gnW findings).
    */
   async deleteOne(contentId: string): Promise<void> {
     const context = {
@@ -112,11 +114,10 @@ export class OpenSearchContentService {
     );
 
     try {
-      await this.client.delete({
-        index: USER_INTEGRATION_CONTENT_INDEX,
-        id: contentId,
-        ignore: 404,
-      } as any);
+      await this.client.delete(
+        { index: USER_INTEGRATION_CONTENT_INDEX, id: contentId },
+        { ignore: [404] },
+      );
 
       this.logger.logWithContext(
         opensearchContentLogs.deleteOneComplete.replace({ id: contentId }),
