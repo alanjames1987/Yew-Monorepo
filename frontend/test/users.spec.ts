@@ -54,16 +54,22 @@ test('creates a user through the UI', async ({ page }) => {
   await expect(page.getByText('created-via-ui@example.com')).toBeVisible();
 });
 
-test('updates a user through the UI', async ({ page }) => {
+test('updates your own user through the UI', async ({ page }) => {
   await seedAndLogin(db, page);
-  await seedUser(db, 'edit-target@example.com');
+  await seedUser(db, 'someone-else@example.com');
   await page.goto('/#/users');
 
-  // Open the edit dialog from that user's row (scope by email so the correct
-  // Edit button is clicked - the logged-in user has one too).
-  await expect(page.getByText('edit-target@example.com')).toBeVisible();
+  // Only your own row has an Edit button - updating another user is
+  // forbidden until an admin role exists (Trello eS1nINEN).
+  await expect(page.getByText('someone-else@example.com')).toBeVisible();
+  await expect(
+    page
+      .locator('li', { hasText: 'someone-else@example.com' })
+      .getByRole('button', { name: 'Edit' }),
+  ).toHaveCount(0);
+
   await page
-    .locator('li', { hasText: 'edit-target@example.com' })
+    .locator('li', { hasText: 'playwright@example.com' })
     .getByRole('button', { name: 'Edit' })
     .click();
 
