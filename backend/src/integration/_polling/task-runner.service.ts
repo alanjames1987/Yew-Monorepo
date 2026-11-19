@@ -68,25 +68,55 @@ const LIST_PAGE_SIZE = 1000;
 // 1. Per user-integration, round robin: each user-integration is its own
 //    group. When a slot frees up the engine takes the next task from the next
 //    group in rotation, so a huge backlog in one integration (a crawler) can't
-//    starve another (Jellyfin). At most TASK_RUNNER_MAX_RUNS_PER_INTEGRATION
-//    run at once per integration.
-// 2. Per shared resource: crawler tasks share the headless browser
-//    (CRAWLER_BROWSER_SESSIONS, = headless-crawler's CONCURRENT), image-
-//    subtitle OCR shares the CPU (TASK_RUNNER_MAX_OCR_RUNS), everything else
-//    is uncapped here. `has()` guards fields only some payloads carry.
+//    starve another (Jellyfin). At most `limits.perIntegration` run at once
+//    per integration.
+// 2. Per shared resource: crawler tasks share the headless browser pool
+//    (`limits.crawlerBrowser` = the pool's total sessions), image-subtitle
+//    OCR shares CPU (`limits.ocr`), everything else is uncapped here.
+//
+// Phase 5: the limits travel IN THE TASK INPUT (`input.limits`, stamped by
+// add() from the enqueuing process's config - normally the backend's), and
+// the expressions read them from there. A task definition is registered by
+// every worker, and the last registration wins - with several workers whose
+// env differs, limits baked into the definition would flip-flop. Read from
+// the input they have one source. The constants after `:` are only the
+// fallback for tasks queued before limits were stamped.
+// `has()` guards fields only some payloads carry.
 const IS_OCR_TASK =
   'has(input.task.payload) && has(input.task.payload.isImage) && input.task.payload.isImage == true';
 const IS_CRAWLER_TASK = "input.integrationDomain == 'crawler'";
 export const RESOURCE_KEY_EXPRESSION = `${IS_CRAWLER_TASK} ? 'crawler-browser' : (${IS_OCR_TASK} ? 'ocr' : 'general')`;
 const UNCAPPED = 1000;
+
+export interface TaskLimits {
+  perIntegration: number;
+  crawlerBrowser: number;
+  ocr: number;
+}
+
+/** This process's configured limits - stamped onto tasks it enqueues. */
+export function taskLimits(): TaskLimits {
+  return {
+    perIntegration: TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
+    crawlerBrowser: CRAWLER_BROWSER_SESSIONS,
+    ocr: TASK_RUNNER_MAX_OCR_RUNS,
+  };
+}
+
+function limitFromInput(key: keyof TaskLimits, fallback: number): string {
+  return `(has(input.limits) && has(input.limits.${key}) ? input.limits.${key} : ${fallback})`;
+}
+export function perIntegrationMaxRunsExpression(): string {
+  return limitFromInput('perIntegration', TASK_RUNNER_MAX_RUNS_PER_INTEGRATION);
+}
 export function resourceMaxRunsExpression(): string {
-  return `${IS_CRAWLER_TASK} ? ${CRAWLER_BROWSER_SESSIONS} : (${IS_OCR_TASK} ? ${TASK_RUNNER_MAX_OCR_RUNS} : ${UNCAPPED})`;
+  return `${IS_CRAWLER_TASK} ? ${limitFromInput('crawlerBrowser', CRAWLER_BROWSER_SESSIONS)} : (${IS_OCR_TASK} ? ${limitFromInput('ocr', TASK_RUNNER_MAX_OCR_RUNS)} : ${UNCAPPED})`;
 }
 export function taskRunnerConcurrency() {
   return [
     {
       expression: 'input.userIntegrationId',
-      maxRuns: TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
+      maxRuns: perIntegrationMaxRunsExpression(),
       limitStrategy: ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
     },
     {
@@ -97,12 +127,17 @@ export function taskRunnerConcurrency() {
   ];
 }
 
-/**
- * The retry of a task that hit a retryable error (429/503/504/network): the
- * same job data with retryCount+1, at the task's current priority, after a
- * delay. Shared by PollingProducer.enqueueRetryTask (backend) and the
- * processor (worker), so the two can't drift.
- */
+// Phase 5 worker affinity: a worker advertises `run-<domain>: yes` for every
+// integration it may run (WORKER_INTEGRATIONS); every task requires its
+// domain's label, so e.g. Jellyfin never lands on a remote crawler-only
+// worker. Hatchet's delay()/schedule() does not carry desired labels, so a
+// delayed retry is unrouted - PollingProcessor re-routes any task it isn't
+// allowed to run (see handleTask).
+export const WORKER_LABEL_VALUE = 'yes';
+export function workerLabelFor(domain: string): string {
+  return `run-${domain}`;
+}
+
 export function retryJob(
   jobData: Record<string, any>,
   delayMs: number,
@@ -154,6 +189,7 @@ export class TaskRunnerService
   private taskDeclaration?: any;
   private handler?: TaskRunnerHandler;
   private worker?: any;
+  private labels?: () => Record<string, string>;
 
   constructor(
     private readonly logger: CustomLoggerService,
@@ -216,9 +252,17 @@ export class TaskRunnerService
     );
   }
 
-  /** Register the handler the worker runs for every task. */
-  process(handler: TaskRunnerHandler): void {
+  /**
+   * Register the handler the worker runs for every task, and (Phase 5) the
+   * labels it advertises - read when the worker starts, after integrations
+   * have loaded.
+   */
+  process(
+    handler: TaskRunnerHandler,
+    opts: { labels?: () => Record<string, string> } = {},
+  ): void {
     this.handler = handler;
+    this.labels = opts.labels;
   }
 
   async add(
@@ -226,9 +270,26 @@ export class TaskRunnerService
     opts: TaskRunnerAddOptions = {},
   ): Promise<{ id: string }> {
     const id = opts.jobId ?? `retry-${randomUUID()}`;
+    // Phase 5: stamp this process's limits (unless the task already carries
+    // them - a retry keeps its original's) and require a worker labelled for
+    // the task's integration.
+    if (data && typeof data === 'object' && !data.limits) {
+      data = { ...data, limits: taskLimits() };
+    }
+    const domain: string | undefined = data?.integrationDomain;
     const runOpts = {
       priority: toHatchetPriority(opts.priority ?? 10),
       additionalMetadata: { [YEW_JOB_ID_KEY]: id },
+      ...(domain
+        ? {
+            desiredWorkerLabels: {
+              [workerLabelFor(domain)]: {
+                value: WORKER_LABEL_VALUE,
+                required: true,
+              },
+            },
+          }
+        : {}),
     };
 
     // Emit 'waiting' BEFORE dispatching: Hatchet can start (and finish) the
@@ -301,9 +362,11 @@ export class TaskRunnerService
       ...this.contextService.getLoggingContext(),
     };
     try {
+      const labels = this.labels?.() ?? {};
       this.worker = await this.hatchet.worker('yew-task-runner', {
         workflows: [this.task],
         slots: TASK_RUNNER_CONCURRENCY,
+        labels,
       });
       // start() resolves only when the worker stops, so don't await it.
       this.worker.start().catch((error: Error) => {
@@ -314,8 +377,12 @@ export class TaskRunnerService
         );
       });
       this.logger.logWithContext(
-        `Task runner worker started (Hatchet, ${TASK_RUNNER_CONCURRENCY} slots)`,
-        context,
+        `Task runner worker started (Hatchet, ${TASK_RUNNER_CONCURRENCY} slots, runs: ${
+          Object.keys(labels)
+            .map((label) => label.replace(/^run-/, ''))
+            .join(', ') || 'nothing'
+        })`,
+        { ...context, workerLabels: labels },
       );
     } catch (error) {
       this.logger.errorWithContext(

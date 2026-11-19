@@ -104,8 +104,14 @@ import { BackendClient } from './backend-client';
 import { UserIntegrationContentLookup } from './content-lookup';
 
 // Mock the INTEGRATIONS_ENABLED constant
+// WORKER_INTEGRATIONS is a getter so a test can narrow this worker to a
+// subset of integrations (Phase 5 affinity).
+let mockWorkerIntegrations: string[] = [];
 jest.mock('../../common/config/secrets', () => ({
   INTEGRATIONS_ENABLED: true,
+  get WORKER_INTEGRATIONS() {
+    return mockWorkerIntegrations;
+  },
 }));
 
 describe('PollingProcessor', () => {
@@ -125,6 +131,7 @@ describe('PollingProcessor', () => {
           provide: CustomLoggerService,
           useValue: {
             logWithContext: jest.fn(),
+            warnWithContext: jest.fn(),
             errorWithContext: jest.fn(),
           },
         },
@@ -140,6 +147,12 @@ describe('PollingProcessor', () => {
             getInstance: jest.fn(),
             get: jest.fn().mockReturnValue({
               manifest: { version: '1.0.0' },
+            }),
+            // Phase 5: the worker may run every loaded integration.
+            getAll: jest.fn().mockReturnValue({
+              gmail: {},
+              crawler: {},
+              'google-calendar': {},
             }),
           },
         },
@@ -620,6 +633,60 @@ describe('PollingProcessor', () => {
       await processor.handleTask(buildJob() as any);
 
       expect(pollingService.updateSyncState).not.toHaveBeenCalled();
+    });
+  });
+
+  // Phase 5 (Epic Ur41rC5J): worker affinity.
+  describe('handleTask - worker affinity', () => {
+    afterEach(() => {
+      mockWorkerIntegrations = [];
+    });
+
+    it('re-routes a task for an integration this worker does not run', async () => {
+      mockWorkerIntegrations = ['crawler'];
+      const loader = processor['integrationLoaderService'] as any;
+      const taskRunner = processor['taskRunner'] as any;
+      const job: any = {
+        id: 'job-jf',
+        data: {
+          userIntegrationId: 'ui-jf',
+          userId: 'user-1',
+          integrationDomain: 'gmail',
+          credentials: {},
+          currentPriority: 3,
+          task: { type: 'start', payload: {} },
+        },
+      };
+
+      const result = await processor.handleTask(job);
+
+      expect(result).toEqual({
+        outputCount: 0,
+        followUpTaskCount: 0,
+        rerouted: true,
+      });
+      expect(loader.getInstance).not.toHaveBeenCalled();
+      expect(taskRunner.add).toHaveBeenCalledWith(job.data, { priority: 3 });
+    });
+
+    it('advertises a label for each integration it may run', () => {
+      mockWorkerIntegrations = ['crawler', 'not-loaded'];
+      const taskRunner = processor['taskRunner'] as any;
+      processor['allowedDomainList'] = undefined;
+
+      processor.onModuleInit();
+      const { labels } = taskRunner.process.mock.calls.at(-1)[1];
+
+      expect(labels()).toEqual({ 'run-crawler': 'yes' });
+    });
+
+    it('with WORKER_INTEGRATIONS unset, runs every loaded integration', () => {
+      processor['allowedDomainList'] = undefined;
+      expect(processor.allowedDomains().sort()).toEqual([
+        'crawler',
+        'gmail',
+        'google-calendar',
+      ]);
     });
   });
 });

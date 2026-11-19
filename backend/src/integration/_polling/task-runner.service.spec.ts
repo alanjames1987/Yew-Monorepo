@@ -8,6 +8,7 @@ import {
   RESOURCE_KEY_EXPRESSION,
   TaskRunnerService,
   TASK_RUNNER_TASK_NAME,
+  perIntegrationMaxRunsExpression,
   resourceMaxRunsExpression,
   toHatchetPriority,
 } from './task-runner.service';
@@ -78,7 +79,7 @@ describe('task-runner concurrency (fairness + shared resources)', () => {
     expect(taskOptions.concurrency).toEqual([
       {
         expression: 'input.userIntegrationId',
-        maxRuns: 4,
+        maxRuns: perIntegrationMaxRunsExpression(),
         limitStrategy: ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
       },
       {
@@ -97,8 +98,15 @@ describe('task-runner concurrency (fairness + shared resources)', () => {
     expect(RESOURCE_KEY_EXPRESSION).toContain(
       'has(input.task.payload.isImage)',
     );
+    // Phase 5: limits come from the task input (input.limits), falling back
+    // to this process's config only for tasks queued before they were
+    // stamped. Proven against a live engine (2 workers): a cap of 2 in the
+    // input held peak concurrency at exactly 2, a cap of 6 at 6.
     expect(resourceMaxRunsExpression()).toBe(
-      "input.integrationDomain == 'crawler' ? 1 : (has(input.task.payload) && has(input.task.payload.isImage) && input.task.payload.isImage == true ? 2 : 1000)",
+      "input.integrationDomain == 'crawler' ? (has(input.limits) && has(input.limits.crawlerBrowser) ? input.limits.crawlerBrowser : 1) : (has(input.task.payload) && has(input.task.payload.isImage) && input.task.payload.isImage == true ? (has(input.limits) && has(input.limits.ocr) ? input.limits.ocr : 2) : 1000)",
+    );
+    expect(perIntegrationMaxRunsExpression()).toBe(
+      '(has(input.limits) && has(input.limits.perIntegration) ? input.limits.perIntegration : 4)',
     );
   });
 });
@@ -135,14 +143,14 @@ describe('TaskRunnerService', () => {
     const result = await service.add({ a: 1 }, { jobId: 'j1', priority: 1 });
 
     expect(task.runNoWait).toHaveBeenCalledWith(
-      { a: 1 },
+      { a: 1, limits: { perIntegration: 4, crawlerBrowser: 1, ocr: 2 } },
       { priority: Priority.HIGH, additionalMetadata: { yewJobId: 'j1' } },
     );
     expect(task.delay).not.toHaveBeenCalled();
     expect(result).toEqual({ id: 'j1' });
     expect(waiting).toHaveBeenCalledWith({
       id: 'j1',
-      data: { a: 1 },
+      data: { a: 1, limits: { perIntegration: 4, crawlerBrowser: 1, ocr: 2 } },
       attemptsMade: 0,
     });
     // Must precede dispatch: a fast run can complete before runNoWait()
@@ -160,7 +168,7 @@ describe('TaskRunnerService', () => {
 
     expect(task.delay).toHaveBeenCalledWith(
       2,
-      { a: 1 },
+      { a: 1, limits: { perIntegration: 4, crawlerBrowser: 1, ocr: 2 } },
       { priority: Priority.LOW, additionalMetadata: { yewJobId: 'j1' } },
     );
     expect(task.runNoWait).not.toHaveBeenCalled();
@@ -292,10 +300,55 @@ describe('TaskRunnerService', () => {
     expect(hatchet.worker).toHaveBeenCalledWith('yew-task-runner', {
       workflows: [task],
       slots: 6,
+      labels: {},
     });
     expect(worker.start).toHaveBeenCalled();
 
     await service.onModuleDestroy();
     expect(worker.stop).toHaveBeenCalled();
+  });
+
+  // Phase 5 (Epic Ur41rC5J): worker affinity + limits in the task input.
+  it('add: requires a worker labelled for the task integration', async () => {
+    const service = buildService();
+
+    await service.add(
+      { integrationDomain: 'jellyfin' },
+      { jobId: 'j1', priority: 5 },
+    );
+
+    expect(task.runNoWait).toHaveBeenCalledWith(
+      expect.objectContaining({ integrationDomain: 'jellyfin' }),
+      expect.objectContaining({
+        desiredWorkerLabels: {
+          'run-jellyfin': { value: 'yes', required: true },
+        },
+      }),
+    );
+  });
+
+  it('add: stamps this process limits, but a retry keeps its original limits', async () => {
+    const service = buildService();
+    const original = {
+      limits: { perIntegration: 9, crawlerBrowser: 3, ocr: 5 },
+    };
+
+    await service.add(original, { jobId: 'j1' });
+
+    expect(task.runNoWait.mock.calls[0][0]).toEqual(original);
+  });
+
+  it('onApplicationBootstrap advertises the labels the handler registered', async () => {
+    const service = buildService();
+    service.process(jest.fn(), {
+      labels: () => ({ 'run-crawler': 'yes' }),
+    });
+
+    await service.onApplicationBootstrap();
+
+    expect(hatchet.worker).toHaveBeenCalledWith(
+      'yew-task-runner',
+      expect.objectContaining({ labels: { 'run-crawler': 'yes' } }),
+    );
   });
 });

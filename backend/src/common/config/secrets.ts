@@ -40,6 +40,19 @@ let TASK_RUNNER_CONCURRENCY: number = 10;
 let WORKER_API_TOKEN: string = '';
 let BACKEND_INTERNAL_URL: string = '';
 
+// Integration worker affinity (Epic Ur41rC5J, Phase 5): which integration
+// domains this worker may run, comma-separated (e.g. "crawler" for a remote
+// worker that can't reach LAN-only services like Jellyfin or FTP). Empty =
+// every loaded integration. Each worker advertises a Hatchet label per
+// allowed domain and every task requires its domain's label, so tasks only
+// land on workers that can run them.
+let WORKER_INTEGRATIONS: string[] = [];
+const parseDomainList = (value: unknown): string[] =>
+  String(value || '')
+    .split(',')
+    .map((domain) => domain.trim().toLowerCase())
+    .filter((domain) => domain.length > 0);
+
 let TASK_RUNNER_MAX_RUNS_PER_INTEGRATION: number = 4;
 let CRAWLER_BROWSER_SESSIONS: number = 1;
 let TASK_RUNNER_MAX_OCR_RUNS: number = 2;
@@ -158,6 +171,7 @@ try {
   CRAWLER_BROWSER_SESSIONS = positiveInt(secrets.CRAWLER_BROWSER_SESSIONS, 1);
   WORKER_API_TOKEN = secrets.WORKER_API_TOKEN || '';
   BACKEND_INTERNAL_URL = secrets.BACKEND_INTERNAL_URL || '';
+  WORKER_INTEGRATIONS = parseDomainList(secrets.WORKER_INTEGRATIONS);
   TASK_RUNNER_MAX_OCR_RUNS = positiveInt(secrets.TASK_RUNNER_MAX_OCR_RUNS, 2);
 
   OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
@@ -229,6 +243,7 @@ try {
   );
   WORKER_API_TOKEN = process.env.WORKER_API_TOKEN || '';
   BACKEND_INTERNAL_URL = process.env.BACKEND_INTERNAL_URL || '';
+  WORKER_INTEGRATIONS = parseDomainList(process.env.WORKER_INTEGRATIONS);
   TASK_RUNNER_MAX_OCR_RUNS = positiveInt(
     process.env.TASK_RUNNER_MAX_OCR_RUNS,
     2,
@@ -324,6 +339,7 @@ export {
   CRAWLER_BROWSER_SESSIONS,
   WORKER_API_TOKEN,
   BACKEND_INTERNAL_URL,
+  WORKER_INTEGRATIONS,
   PURPOSE,
   TASK_RUNNER_MAX_OCR_RUNS,
   OFFLINE_MODE,

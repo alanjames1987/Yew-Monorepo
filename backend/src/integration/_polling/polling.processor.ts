@@ -132,13 +132,18 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
-import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
+import {
+  INTEGRATIONS_ENABLED,
+  WORKER_INTEGRATIONS,
+} from '../../common/config/secrets';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 
 import {
   retryJob,
   TaskRunnerJob,
   TaskRunnerService,
+  WORKER_LABEL_VALUE,
+  workerLabelFor,
 } from './task-runner.service';
 import { BackendClient } from './backend-client';
 import { ResultSubmitter } from './result-submitter';
@@ -164,8 +169,41 @@ export class PollingProcessor implements OnModuleInit {
   // Registers this as the task-runner worker's handler. Concurrency is the
   // worker's slot count (TASK_RUNNER_CONCURRENCY, see TaskRunnerService) -
   // kept low by default because image-subtitle OCR (Jellyfin) is CPU-bound.
+  //
+  // Phase 5: the worker also advertises a label per integration it may run
+  // (see allowedDomains), and tasks require their domain's label.
   onModuleInit(): void {
-    this.taskRunner.process((job) => this.handleTask(job));
+    this.taskRunner.process((job) => this.handleTask(job), {
+      labels: () =>
+        Object.fromEntries(
+          this.allowedDomains().map((domain) => [
+            workerLabelFor(domain),
+            WORKER_LABEL_VALUE,
+          ]),
+        ),
+    });
+  }
+
+  private allowedDomainList?: string[];
+
+  /**
+   * Integration domains this worker may run (Epic Ur41rC5J, Phase 5): every
+   * loaded integration, narrowed to WORKER_INTEGRATIONS when that's set (a
+   * remote worker that can't reach LAN-only services). Read once integrations
+   * have loaded.
+   */
+  allowedDomains(): string[] {
+    if (!this.allowedDomainList) {
+      const loaded = Object.keys(this.integrationLoaderService.getAll());
+      const allowed = WORKER_INTEGRATIONS.length
+        ? loaded.filter((domain) => WORKER_INTEGRATIONS.includes(domain))
+        : loaded;
+      if (loaded.length === 0) {
+        return allowed; // not loaded yet - don't cache an empty list
+      }
+      this.allowedDomainList = allowed;
+    }
+    return this.allowedDomainList;
   }
 
   async handleTask(job: TaskRunnerJob) {
@@ -194,6 +232,26 @@ export class PollingProcessor implements OnModuleInit {
       taskType: task.type,
       jobId: job.id,
     };
+
+    // Phase 5 affinity guard. Tasks normally only reach workers labelled for
+    // their integration, but Hatchet's delay() (used for retries) drops the
+    // required label, and tasks queued before labels existed have none. A
+    // worker that may not run this integration hands the task back to the
+    // queue - now labelled, so it goes to a worker that can - instead of
+    // running it (e.g. Jellyfin on a remote worker that can't reach the LAN).
+    if (
+      integrationDomain &&
+      !this.allowedDomains().includes(integrationDomain)
+    ) {
+      await this.taskRunner.add(job.data, {
+        priority: Number(job.data?.currentPriority || 5),
+      });
+      this.logger.warnWithContext(
+        `Task ${task.type} for ${integrationDomain} re-routed: this worker doesn't run ${integrationDomain} (runs: ${this.allowedDomains().join(', ') || 'nothing'})`,
+        { ...context, integrationDomain },
+      );
+      return { outputCount: 0, followUpTaskCount: 0, rerouted: true };
+    }
 
     this.logger.logWithContext(
       pollingLogs.taskProcessingStarting.replace({
