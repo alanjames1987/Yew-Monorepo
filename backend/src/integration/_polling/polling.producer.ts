@@ -224,7 +224,13 @@ export class PollingProducer implements OnModuleInit {
     return { completedRemoved: 0, failedRemoved: 0 };
   }
 
-  async createInitialPollTask(integration: UserIntegration): Promise<void> {
+  /**
+   * Enqueues a normal `start` task for this integration (the scheduler's
+   * timer path, and the on-demand "Sync now" endpoint - HWv2Byly). Returns
+   * true if a task was queued, false if skipped (no credentials, or a live
+   * `start` for this integration already exists).
+   */
+  async createInitialPollTask(integration: UserIntegration): Promise<boolean> {
     const context = {
       module: 'PollingProducer',
       method: 'createInitialPollTask',
@@ -257,7 +263,7 @@ export class PollingProducer implements OnModuleInit {
         }),
         context,
       );
-      return;
+      return false;
     }
 
     const initialTask = {
@@ -300,7 +306,7 @@ export class PollingProducer implements OnModuleInit {
         `Skipped enqueue - a live '${initialTask.type}' task already exists for integration ${integration.id} (deduped)`,
         { ...context, jobId },
       );
-      return;
+      return false;
     }
 
     // Retries/backoff (3 attempts, exponential 2s) are set on the task
@@ -317,6 +323,7 @@ export class PollingProducer implements OnModuleInit {
       }),
       { ...context, jobId: job.id },
     );
+    return true;
   }
 
   /**
@@ -335,7 +342,7 @@ export class PollingProducer implements OnModuleInit {
    * (resync controller) does the ownership check then loads via
    * readOnePolling.
    */
-  async createForcedPollTask(integration: UserIntegration): Promise<void> {
+  async createForcedPollTask(integration: UserIntegration): Promise<boolean> {
     const context = {
       module: 'PollingProducer',
       method: 'createForcedPollTask',
@@ -354,7 +361,7 @@ export class PollingProducer implements OnModuleInit {
         }),
         context,
       );
-      return;
+      return false;
     }
 
     const initialTask = {
@@ -396,7 +403,7 @@ export class PollingProducer implements OnModuleInit {
         `Skipped enqueue - a live forced '${initialTask.type}' task already exists for integration ${integration.id} (deduped)`,
         { ...context, jobId, forceRefetch: true },
       );
-      return;
+      return false;
     }
 
     const job = await this.taskRunner.add(jobData, {
@@ -411,6 +418,7 @@ export class PollingProducer implements OnModuleInit {
       }),
       { ...context, jobId: job.id, forceRefetch: true },
     );
+    return true;
   }
 
   async enqueueFollowUpTasks(jobData: any, tasks: BaseTask[]): Promise<void> {

@@ -127,6 +127,44 @@ describe('PollingProducer', () => {
     });
   });
 
+  // HWv2Byly: the on-demand "Sync now" endpoint reports whether a start
+  // was actually queued, so both start paths return it.
+  describe('start paths report whether they queued', () => {
+    it('createInitialPollTask returns true when queued, false when skipped or deduped', async () => {
+      const queued = buildProducer();
+      await expect(
+        queued.producer.createInitialPollTask(integration),
+      ).resolves.toBe(true);
+
+      const noCreds = buildProducer();
+      await expect(
+        noCreds.producer.createInitialPollTask({
+          ...integration,
+          credentials: {},
+        }),
+      ).resolves.toBe(false);
+
+      const deduped = buildProducer();
+      deduped.taskService.createQueued.mockResolvedValue(false);
+      await expect(
+        deduped.producer.createInitialPollTask(integration),
+      ).resolves.toBe(false);
+    });
+
+    it('createForcedPollTask returns true when queued, false when deduped', async () => {
+      const queued = buildProducer();
+      await expect(
+        queued.producer.createForcedPollTask(integration),
+      ).resolves.toBe(true);
+
+      const deduped = buildProducer();
+      deduped.taskService.createQueued.mockResolvedValue(false);
+      await expect(
+        deduped.producer.createForcedPollTask(integration),
+      ).resolves.toBe(false);
+    });
+  });
+
   describe('createForcedPollTask', () => {
     it('enqueues a start job with forceRefetch and a -force job id', async () => {
       const { producer, queue, taskService } = buildProducer();

@@ -6,6 +6,7 @@
     ArrowLeft,
     AlertTriangle,
     RefreshCw,
+    Play,
     DownloadCloud,
     Link2,
     ExternalLink,
@@ -245,6 +246,11 @@
   let isLoadingAttachedConfig = $state(true);
   let attachments = $state<AttachedEmbeddingConfig[]>([]);
   let isReindexing = $state(false);
+
+  // On-demand normal sync (HWv2Byly): runs the timer's `start` task now, so it
+  // only picks up new content. No confirm dialog - it's the same thing the
+  // schedule does anyway.
+  let isSyncing = $state(false);
 
   // Force re-sync (re-pull everything from source). Gated behind a confirm
   // dialog because it re-fetches every item and can run for a long time.
@@ -815,6 +821,38 @@
     }
   }
 
+  async function handleSyncNow() {
+    if (!userIntegration || isSyncing) return;
+    isSyncing = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration/sync/${userIntegration.id}`,
+        { method: 'POST' },
+      );
+      if (!response.ok) {
+        throw new Error('Failed to start sync');
+      }
+      const data = await response.json();
+      if (data.queued) {
+        toast.success('Sync started', {
+          description:
+            'Yew is checking the source for new content now. This runs in the background.',
+        });
+      } else {
+        toast.info('Already syncing', {
+          description:
+            'A sync for this integration is already queued or running.',
+        });
+      }
+    } catch (err) {
+      toast.error('Failed to start sync', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    } finally {
+      isSyncing = false;
+    }
+  }
+
   async function handleResync() {
     if (!userIntegration || isResyncing) return;
 
@@ -833,10 +871,18 @@
         throw new Error('Failed to start resync');
       }
 
-      toast.success('Resync started', {
-        description:
-          'Yew is re-pulling everything from the source. This runs in the background and may take a while.',
-      });
+      const data = await response.json();
+      if (data.queued === false) {
+        toast.info('Already resyncing', {
+          description:
+            'A resync for this integration is already queued or running.',
+        });
+      } else {
+        toast.success('Resync started', {
+          description:
+            'Yew is re-pulling everything from the source. This runs in the background and may take a while.',
+        });
+      }
     } catch (err) {
       toast.error('Failed to start resync', {
         description: err instanceof Error ? err.message : 'Unknown error',
@@ -1053,6 +1099,30 @@
                   <SelectItem value="paused" label="Paused" />
                 </SelectContent>
               </Select>
+              <Tooltip.Provider>
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="outline"
+                        size="sm"
+                        class="gap-2"
+                        disabled={isSyncing}
+                        onclick={handleSyncNow}
+                      >
+                        <Play class="h-4 w-4" />
+                        {isSyncing ? 'Starting...' : 'Sync now'}
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content class="max-w-xs">
+                    Checks the source for new content right now instead of
+                    waiting for the next scheduled sync. Only fetches what's new
+                    - use Resync to re-pull everything.
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              </Tooltip.Provider>
               <Tooltip.Provider>
                 <Tooltip.Root>
                   <Tooltip.Trigger>

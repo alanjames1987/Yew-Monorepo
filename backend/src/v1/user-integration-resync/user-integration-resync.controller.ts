@@ -61,9 +61,44 @@ export class UserIntegrationResyncController {
       const integration =
         await this.userIntegrationService.readOnePolling(userIntegrationId);
 
-      await this.pollingProducer.createForcedPollTask(integration);
+      // false when a forced start is already live for this integration.
+      const queued =
+        await this.pollingProducer.createForcedPollTask(integration);
 
-      return { queued: true };
+      return { queued };
+    } catch (error) {
+      if (error instanceof UserIntegrationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  // On-demand normal sync (HWv2Byly): runs the same `start` task the polling
+  // timer would, right now - so it only picks up what's new, honouring each
+  // integration's own skip logic (unlike resync above). Shares the timer's
+  // dedup: if a `start` is already queued or running for this integration,
+  // nothing new is queued and `queued` is false. When the run finishes, the
+  // processor resets nextSyncAt from now, as for a timed run.
+  @Post('sync/:userIntegrationId')
+  @HttpCode(HttpStatus.OK)
+  async sync(
+    @Req() req: BaseRequest,
+    @Param('userIntegrationId') userIntegrationId: string,
+  ): Promise<{ queued: boolean }> {
+    try {
+      await this.userIntegrationService.readOne({
+        user: { id: req.user.id },
+        id: userIntegrationId,
+      });
+
+      const integration =
+        await this.userIntegrationService.readOnePolling(userIntegrationId);
+
+      const queued =
+        await this.pollingProducer.createInitialPollTask(integration);
+
+      return { queued };
     } catch (error) {
       if (error instanceof UserIntegrationNotFoundError) {
         throw new NotFoundException(error.message);
