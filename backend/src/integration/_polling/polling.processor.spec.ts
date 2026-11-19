@@ -100,6 +100,8 @@ import { PollingProcessor } from './polling.processor';
 import { TaskRunnerService } from './task-runner.service';
 import { ResultIngestQueue } from './result-ingest.queue';
 import { TaskResultService } from './task-result.service';
+import { BackendClient } from './backend-client';
+import { UserIntegrationContentLookup } from './content-lookup';
 
 // Mock the INTEGRATIONS_ENABLED constant
 jest.mock('../../common/config/secrets', () => ({
@@ -110,6 +112,9 @@ describe('PollingProcessor', () => {
   let processor: PollingProcessor;
   let userIntegrationService: UserIntegrationService;
   let pollingService: PollingService;
+  // Follow-ups are enqueued by the result ingest (TaskResultService), via
+  // the same PollingProducer mock.
+  let pollingProducerMock: any;
   let logger: CustomLoggerService;
 
   beforeEach(async () => {
@@ -144,7 +149,49 @@ describe('PollingProcessor', () => {
         },
         {
           provide: TaskRunnerService,
-          useValue: { process: jest.fn() },
+          useValue: {
+            process: jest.fn(),
+            add: jest.fn().mockResolvedValue({ id: 'retry-1' }),
+          },
+        },
+        // Phase 3 step 4: the processor reaches backend data only through
+        // BackendClient (the internal worker API). This stand-in delegates to
+        // the same service mocks the assertions below check, so they still
+        // verify the real behaviour.
+        {
+          provide: BackendClient,
+          useFactory: (
+            contentService: any,
+            integrationConfigService: any,
+            userIntegrationService: any,
+            credentialService: any,
+          ) => ({
+            contentLookupFor: (userIntegrationId: string) => {
+              const lookup = new UserIntegrationContentLookup(
+                contentService,
+                userIntegrationId,
+              );
+              return {
+                exists: lookup.exists,
+                readStates: lookup.readStates,
+                knownExternalIdsByPrefix: lookup.knownExternalIdsByPrefix,
+              };
+            },
+            getIntegrationConfig: (userId: string, domain: string) =>
+              integrationConfigService.getCredentialsForInjection(
+                userId,
+                domain,
+              ),
+            setSyncStatus: (id: string, syncStatus: string) =>
+              userIntegrationService.updateOne({ id, syncStatus }),
+            credentialService,
+          }),
+          inject: [
+            UserIntegrationContentService,
+            IntegrationConfigService,
+            UserIntegrationService,
+            CredentialService,
+          ],
         },
         // Phase 3: the processor hands results to the result channel. This
         // stand-in delivers each message straight into the REAL
@@ -211,6 +258,7 @@ describe('PollingProcessor', () => {
       UserIntegrationService,
     );
     pollingService = module.get<PollingService>(PollingService);
+    pollingProducerMock = module.get(PollingProducer);
     logger = module.get<CustomLoggerService>(CustomLoggerService);
   });
 
@@ -368,8 +416,7 @@ describe('PollingProcessor', () => {
 
       jest.spyOn(userIntegrationService, 'updateOne');
 
-      const producer = processor['pollingProducer'] as any;
-      producer.enqueueRetryTask = jest.fn().mockResolvedValue(undefined);
+      const taskRunner = processor['taskRunner'] as any;
 
       // Execute and expect retry scheduling instead of throw
       const result = await processor.handleTask(mockJob as any);
@@ -379,7 +426,12 @@ describe('PollingProcessor', () => {
           retryScheduled: true,
         }),
       );
-      expect(producer.enqueueRetryTask).toHaveBeenCalled();
+      // Phase 3 step 4: the retry goes straight onto the task queue (same
+      // retry job as PollingProducer.enqueueRetryTask - shared retryJob()).
+      expect(taskRunner.add).toHaveBeenCalledWith(
+        { ...mockJob.data, retryCount: 1 },
+        { priority: 5, delayMs: expect.any(Number) },
+      );
 
       // Verify that updateOne was NOT called
       expect(userIntegrationService.updateOne).not.toHaveBeenCalled();
@@ -425,7 +477,7 @@ describe('PollingProcessor', () => {
         tasks,
       });
       const job = buildJob();
-      const producer = processor['pollingProducer'] as any;
+      const producer = pollingProducerMock;
 
       const result = await processor.handleTask(job as any);
 
@@ -439,7 +491,7 @@ describe('PollingProcessor', () => {
 
     it('returns zero counts and enqueues nothing for a terminal empty task', async () => {
       mockRunTask({ output: [], tasks: [] });
-      const producer = processor['pollingProducer'] as any;
+      const producer = pollingProducerMock;
 
       const result = await processor.handleTask(buildJob() as any);
 

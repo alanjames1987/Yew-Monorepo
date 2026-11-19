@@ -121,7 +121,11 @@ import {
 import { BaseTask } from '../_base/main';
 import { pollingLogs } from './polling.log';
 import { UnknownIntegrationDomainError } from './polling.error';
-import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
+import {
+  retryJob,
+  TaskRunnerJob,
+  TaskRunnerService,
+} from './task-runner.service';
 
 // Job-data keys that hold secrets / runtime-injected blobs - never persist them
 // to the task ledger (mirrors TaskMirrorService's redaction).
@@ -505,19 +509,8 @@ export class PollingProducer implements OnModuleInit {
       reason,
     };
 
-    const nextRetryCount = Number(jobData.retryCount || 0) + 1;
-
     // No jobId: a retry gets a fresh random id, as it got a fresh Bull id.
-    await this.taskRunner.add(
-      {
-        ...jobData,
-        retryCount: nextRetryCount,
-      },
-      {
-        priority: Number(jobData.currentPriority || 5),
-        delayMs: Math.max(0, delayMs),
-      },
-    );
+    await this.taskRunner.add(...retryJob(jobData, delayMs));
 
     this.logger.logWithContext(
       `Retry task enqueued for integration ${jobData.userIntegrationId} (${jobData.task?.type}) with delay ${delayMs}ms`,

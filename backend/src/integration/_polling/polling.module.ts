@@ -85,6 +85,7 @@ import { TaskMirrorService } from './task-mirror.service';
 import { TaskRunnerService } from './task-runner.service';
 import { TaskResultService } from './task-result.service';
 import { ResultIngestQueue } from './result-ingest.queue';
+import { BackendClient } from './backend-client';
 
 import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 
@@ -103,6 +104,7 @@ import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
     TaskRunnerService,
     TaskResultService,
     ResultIngestQueue,
+    BackendClient,
     PollingScheduler,
     PollingProducer,
     PollingProcessor,

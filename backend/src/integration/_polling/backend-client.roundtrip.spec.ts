@@ -1,0 +1,224 @@
+import {
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+
+import { CredentialService } from '../../common/credential/credential.service';
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+import { ResponseInterceptor } from '../../common/dto/responses';
+import { IntegrationConfigService } from '../../v1/integration-config/integration-config.service';
+import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
+import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
+import { InternalWorkerController } from '../../v1/internal-worker/internal-worker.controller';
+
+import { BackendClient, BackendClientError } from './backend-client';
+
+// Round trip over real HTTP (Epic Ur41rC5J, Phase 3 step 4): the real
+// BackendClient against the real InternalWorkerController, with main.ts's
+// URI versioning, ValidationPipe (whitelist) and ResponseInterceptor - so a
+// route, DTO or response-shape mismatch between the two halves fails here.
+// Only the backend services behind the controller are mocked.
+
+let mockBaseUrl = '';
+let mockToken = 'roundtrip-secret';
+jest.mock('../../common/config/secrets', () => ({
+  get BACKEND_INTERNAL_URL() {
+    return mockBaseUrl;
+  },
+  HTTP_PORT: '0',
+  get WORKER_API_TOKEN() {
+    return mockToken;
+  },
+}));
+
+const UI_ID = '0192f0a4-0000-7000-8000-000000000001';
+const USER_ID = '0192f0a4-0000-7000-8000-000000000002';
+
+describe('BackendClient <-> InternalWorkerController round trip', () => {
+  let app: INestApplication;
+  let client: BackendClient;
+  const contentService = {
+    readMany: jest.fn(),
+    readLatestByExternalIds: jest.fn(),
+    readKnownExternalIdsByPrefix: jest.fn(),
+  };
+  const integrationConfigService = { getCredentialsForInjection: jest.fn() };
+  const userIntegrationService = { updateOne: jest.fn() };
+  const credentialService = {
+    tryAcquireRefreshLock: jest.fn(),
+    completeRefresh: jest.fn(),
+    releaseRefreshLock: jest.fn(),
+    isRefreshLocked: jest.fn(),
+    readCredentials: jest.fn(),
+  };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [InternalWorkerController],
+      providers: [
+        { provide: UserIntegrationContentService, useValue: contentService },
+        {
+          provide: IntegrationConfigService,
+          useValue: integrationConfigService,
+        },
+        { provide: UserIntegrationService, useValue: userIntegrationService },
+        { provide: CredentialService, useValue: credentialService },
+        {
+          provide: CustomLoggerService,
+          useValue: { logWithContext: jest.fn(), warnWithContext: jest.fn() },
+        },
+        {
+          provide: ContextService,
+          useValue: { getLoggingContext: () => ({}) },
+        },
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication({ logger: false });
+    // Mirror main.ts.
+    app.use((req: any, _res: any, next: any) => {
+      req.requestId = 'req-1';
+      req.start = new Date();
+      next();
+    });
+    app.enableVersioning({ type: VersioningType.URI });
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
+    app.useGlobalInterceptors(new ResponseInterceptor());
+    await app.listen(0, '127.0.0.1');
+    mockBaseUrl = await app.getUrl();
+    client = new BackendClient();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockToken = 'roundtrip-secret';
+  });
+
+  it('content lookups', async () => {
+    contentService.readMany.mockResolvedValue({
+      results: [{ externalId: 'a' }],
+    });
+    contentService.readLatestByExternalIds.mockResolvedValue(
+      new Map([
+        [
+          'a',
+          {
+            externalTimestamp: new Date('2026-11-19T06:00:00Z'),
+            createdAt: new Date('2026-11-18T06:00:00Z'),
+            content: { metadata: { itemEtag: 'e1' } },
+            searchableText: 'hello',
+          },
+        ],
+      ]),
+    );
+    contentService.readKnownExternalIdsByPrefix.mockResolvedValue(
+      new Set(['jellyfin:x']),
+    );
+    const lookup = client.contentLookupFor(UI_ID);
+
+    await expect(lookup.exists(['a', 'b'])).resolves.toEqual(new Set(['a']));
+    const states = await lookup.readStates(['a']);
+    expect(states.get('a')).toEqual({
+      externalId: 'a',
+      externalTimestamp: new Date('2026-11-19T06:00:00Z'),
+      createdAt: new Date('2026-11-18T06:00:00Z'),
+      content: { metadata: { itemEtag: 'e1' } },
+      searchableText: 'hello',
+    });
+    await expect(lookup.knownExternalIdsByPrefix('jellyfin:')).resolves.toEqual(
+      new Set(['jellyfin:x']),
+    );
+    expect(contentService.readMany).toHaveBeenCalledWith({
+      inUserIntegrationIds: [UI_ID],
+      inExternalIds: ['a', 'b'],
+    });
+  });
+
+  it('integration config and sync status', async () => {
+    integrationConfigService.getCredentialsForInjection.mockResolvedValue({
+      clientId: 'c',
+    });
+
+    await expect(
+      client.getIntegrationConfig(USER_ID, 'gmail'),
+    ).resolves.toEqual({ clientId: 'c' });
+    await client.setSyncStatus(UI_ID, 'reauth_required');
+    expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
+      id: UI_ID,
+      syncStatus: 'reauth_required',
+    });
+  });
+
+  it('OAuth refresh: credentials object survives the whitelist intact', async () => {
+    credentialService.tryAcquireRefreshLock.mockResolvedValue({
+      lockValue: 'L1',
+      credentials: { refresh_token: 'r' },
+    });
+    credentialService.completeRefresh.mockResolvedValue(true);
+
+    const result = await client.credentialService.getOAuthCredentials(
+      UI_ID,
+      async (current) => ({ ...current, access_token: 'new', expiry: 123 }),
+    );
+
+    expect(result).toEqual({
+      refresh_token: 'r',
+      access_token: 'new',
+      expiry: 123,
+    });
+    expect(credentialService.completeRefresh).toHaveBeenCalledWith(
+      UI_ID,
+      'L1',
+      {
+        refresh_token: 'r',
+        access_token: 'new',
+        expiry: 123,
+      },
+    );
+  });
+
+  it('rejects a wrong token and invalid bodies', async () => {
+    // Client and guard share the mocked secret, so send a bad token raw.
+    const wrong = await fetch(
+      `${mockBaseUrl}/v1/internal/worker/content/exists`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-yew-worker-token': 'wrong',
+        },
+        body: JSON.stringify({ userIntegrationId: UI_ID, externalIds: ['a'] }),
+      },
+    );
+    expect(wrong.status).toBe(403);
+    const missing = await fetch(
+      `${mockBaseUrl}/v1/internal/worker/content/exists`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userIntegrationId: UI_ID, externalIds: ['a'] }),
+      },
+    );
+    expect(missing.status).toBe(403);
+    expect(contentService.readMany).not.toHaveBeenCalled();
+
+    mockToken = 'roundtrip-secret';
+    await expect(
+      client.contentLookupFor('not-a-uuid').exists(['a']),
+    ).rejects.toThrow(/HTTP 400/);
+    // A worker may only set the two failure statuses.
+    await expect(client.setSyncStatus(UI_ID, 'active' as any)).rejects.toThrow(
+      BackendClientError,
+    );
+    expect(userIntegrationService.updateOne).not.toHaveBeenCalled();
+  });
+});

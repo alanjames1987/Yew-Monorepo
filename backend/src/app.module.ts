@@ -56,6 +56,7 @@ import { OauthFlowModule } from './v1/oauth-flow/oauth-flow.module';
 
 import { PollingModule } from './integration/_polling/polling.module';
 import { UserIntegrationResyncModule } from './v1/user-integration-resync/user-integration-resync.module';
+import { InternalWorkerModule } from './v1/internal-worker/internal-worker.module';
 
 // MCP server
 
@@ -147,6 +148,10 @@ import { RootController } from './app.controller';
     OauthAccessTokenModule,
     OauthRefreshTokenModule,
     OauthFlowModule,
+
+    // Internal worker API (Epic Ur41rC5J) - always loaded: workers in other
+    // processes call it, even when this process runs no workers.
+    InternalWorkerModule,
 
     // Background workers (polling scheduler + Bull consumers). Gated so a
     // local instance pointed at prod Redis (search/fusion tuning) can't pick

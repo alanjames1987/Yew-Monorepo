@@ -29,6 +29,15 @@ let TASK_RUNNER_CONCURRENCY: number = 10;
 //   (browserless rejects anything beyond its queue). Default 1.
 // - TASK_RUNNER_MAX_OCR_RUNS: most image-subtitle OCR tasks at once (each
 //   uses ~2 x ocrThreads cores). Default 2.
+// Internal worker API (Epic Ur41rC5J, Phase 3 step 4): integration workers
+// call the backend through /v1/internal/worker/* for everything they used to
+// read in-process (content state, known ids, integration config, OAuth
+// refresh lock, sync status). WORKER_API_TOKEN is the shared secret (the API
+// is disabled when unset); BACKEND_INTERNAL_URL is where a worker reaches the
+// backend - defaults to this process (http://localhost:HTTP_PORT).
+let WORKER_API_TOKEN: string = '';
+let BACKEND_INTERNAL_URL: string = '';
+
 let TASK_RUNNER_MAX_RUNS_PER_INTEGRATION: number = 4;
 let CRAWLER_BROWSER_SESSIONS: number = 1;
 let TASK_RUNNER_MAX_OCR_RUNS: number = 2;
@@ -145,6 +154,8 @@ try {
     4,
   );
   CRAWLER_BROWSER_SESSIONS = positiveInt(secrets.CRAWLER_BROWSER_SESSIONS, 1);
+  WORKER_API_TOKEN = secrets.WORKER_API_TOKEN || '';
+  BACKEND_INTERNAL_URL = secrets.BACKEND_INTERNAL_URL || '';
   TASK_RUNNER_MAX_OCR_RUNS = positiveInt(secrets.TASK_RUNNER_MAX_OCR_RUNS, 2);
 
   OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
@@ -214,6 +225,8 @@ try {
     process.env.CRAWLER_BROWSER_SESSIONS,
     1,
   );
+  WORKER_API_TOKEN = process.env.WORKER_API_TOKEN || '';
+  BACKEND_INTERNAL_URL = process.env.BACKEND_INTERNAL_URL || '';
   TASK_RUNNER_MAX_OCR_RUNS = positiveInt(
     process.env.TASK_RUNNER_MAX_OCR_RUNS,
     2,
@@ -281,6 +294,8 @@ export {
   TASK_RUNNER_CONCURRENCY,
   TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
   CRAWLER_BROWSER_SESSIONS,
+  WORKER_API_TOKEN,
+  BACKEND_INTERNAL_URL,
   TASK_RUNNER_MAX_OCR_RUNS,
   OFFLINE_MODE,
   HEADLESS_CRAWLER_URL,

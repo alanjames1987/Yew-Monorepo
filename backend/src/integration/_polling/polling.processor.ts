@@ -134,22 +134,19 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { INTEGRATIONS_ENABLED } from '../../common/config/secrets';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
-import { CredentialService } from '../../common/credential/credential.service';
 
-import { PollingProducer } from './polling.producer';
-import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
+import {
+  retryJob,
+  TaskRunnerJob,
+  TaskRunnerService,
+} from './task-runner.service';
+import { BackendClient } from './backend-client';
 import { ResultIngestQueue } from './result-ingest.queue';
-import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
-import { UserIntegrationContentLookup } from './content-lookup';
 import { pollingLogs } from './polling.log';
 import {
   TaskExecutionFailedError,
   IntegrationNotFoundError,
 } from './polling.error';
-
-import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
-import { UserIntegrationSyncStatus } from '../../v1/user-integration/entities/user-integration.entity';
-import { IntegrationConfigService } from '../../v1/integration-config/integration-config.service';
 
 @Injectable()
 export class PollingProcessor implements OnModuleInit {
@@ -157,11 +154,9 @@ export class PollingProcessor implements OnModuleInit {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly integrationLoaderService: IntegrationLoaderService,
-    private readonly credentialService: CredentialService,
-    private readonly pollingProducer: PollingProducer,
-    private readonly userIntegrationContentService: UserIntegrationContentService,
-    private readonly userIntegrationService: UserIntegrationService,
-    private readonly integrationConfigService: IntegrationConfigService,
+    // The worker's only route to backend data (Epic Ur41rC5J, Phase 3 step
+    // 4): no backend services or repositories are injected here any more.
+    private readonly backendClient: BackendClient,
     private readonly taskRunner: TaskRunnerService,
     private readonly resultIngest: ResultIngestQueue,
   ) {}
@@ -223,10 +218,11 @@ export class PollingProcessor implements OnModuleInit {
         context,
       );
 
-      const contentLookup = new UserIntegrationContentLookup(
-        this.userIntegrationContentService,
-        userIntegrationId,
-      );
+      // Content lookups go through the internal worker API (BackendClient)
+      // rather than backend services in-process (Epic Ur41rC5J, Phase 3
+      // step 4) - same function shapes, so integrations don't change.
+      const contentLookup =
+        this.backendClient.contentLookupFor(userIntegrationId);
 
       // Resolve the per-user, per-integration-type config (Trello X3rgINAD)
       // fresh on every task via the black-box service accessor - NOT snapshotted
@@ -234,11 +230,10 @@ export class PollingProcessor implements OnModuleInit {
       // added inside the service without touching this call site. Merged into
       // the plugin's input bag as a reserved `__`-prefixed key, exactly like
       // `__config`/`__syncState`.
-      const integrationConfig =
-        await this.integrationConfigService.getCredentialsForInjection(
-          userId,
-          integrationDomain,
-        );
+      const integrationConfig = await this.backendClient.getIntegrationConfig(
+        userId,
+        integrationDomain,
+      );
 
       const integrationInputCredentials = {
         ...(credentials || {}),
@@ -264,7 +259,7 @@ export class PollingProcessor implements OnModuleInit {
         integrationDomain,
         integrationInputCredentials,
         contentLookup.exists,
-        this.credentialService,
+        this.backendClient.credentialService,
         userIntegrationId,
         this.logger,
         contentLookup.readStates,
@@ -334,11 +329,8 @@ export class PollingProcessor implements OnModuleInit {
     } catch (error) {
       const retryDelayMs = this.getRetryDelayMs(job.data, error);
       if (retryDelayMs !== null) {
-        await this.pollingProducer.enqueueRetryTask(
-          job.data,
-          retryDelayMs,
-          this.getRetryReason(error),
-        );
+        // Retry straight onto the task queue (no backend round-trip).
+        await this.taskRunner.add(...retryJob(job.data, retryDelayMs));
 
         this.logger.logWithContext(
           `Retry scheduled for task ${task.type} on integration ${userIntegrationId} after ${retryDelayMs}ms`,
@@ -346,6 +338,7 @@ export class PollingProcessor implements OnModuleInit {
             ...context,
             retryDelayMs,
             retryCount: Number(job.data?.retryCount || 0) + 1,
+            reason: this.getRetryReason(error),
           },
         );
 
@@ -371,10 +364,10 @@ export class PollingProcessor implements OnModuleInit {
 
         try {
           // Update syncStatus to REAUTH_REQUIRED
-          await this.userIntegrationService.updateOne({
-            id: userIntegrationId,
-            syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED,
-          });
+          await this.backendClient.setSyncStatus(
+            userIntegrationId,
+            'reauth_required',
+          );
 
           this.logger.logWithContext(
             'Successfully marked integration as requiring re-authentication',
@@ -399,10 +392,7 @@ export class PollingProcessor implements OnModuleInit {
         // flag, not a stop. Its own try/catch so a failed update doesn't
         // swallow the original error thrown below.
         try {
-          await this.userIntegrationService.updateOne({
-            id: userIntegrationId,
-            syncStatus: UserIntegrationSyncStatus.ERROR,
-          });
+          await this.backendClient.setSyncStatus(userIntegrationId, 'error');
         } catch (updateError) {
           this.logger.errorWithContext(
             'Failed to update integration syncStatus to ERROR',

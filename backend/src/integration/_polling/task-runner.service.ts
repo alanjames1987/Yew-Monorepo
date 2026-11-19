@@ -97,6 +97,25 @@ export function taskRunnerConcurrency() {
   ];
 }
 
+/**
+ * The retry of a task that hit a retryable error (429/503/504/network): the
+ * same job data with retryCount+1, at the task's current priority, after a
+ * delay. Shared by PollingProducer.enqueueRetryTask (backend) and the
+ * processor (worker), so the two can't drift.
+ */
+export function retryJob(
+  jobData: Record<string, any>,
+  delayMs: number,
+): [Record<string, any>, TaskRunnerAddOptions] {
+  return [
+    { ...jobData, retryCount: Number(jobData.retryCount || 0) + 1 },
+    {
+      priority: Number(jobData.currentPriority || 5),
+      delayMs: Math.max(0, delayMs),
+    },
+  ];
+}
+
 export interface TaskRunnerJob {
   id: string;
   data: any;

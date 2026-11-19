@@ -1,0 +1,185 @@
+import { Injectable } from '@nestjs/common';
+
+import {
+  BACKEND_INTERNAL_URL,
+  HTTP_PORT,
+  WORKER_API_TOKEN,
+} from '../../common/config/secrets';
+import {
+  ContentExistenceChecker,
+  ContentState,
+  ContentStateReader,
+  KnownExternalIdsReader,
+} from '../_base/main';
+
+/**
+ * The worker's only way to read from or write to the backend outside the
+ * result channel (Epic Ur41rC5J, Phase 3 step 4): calls the internal worker
+ * API (/v1/internal/worker/*, see InternalWorkerController) instead of
+ * backend services in-process, so a worker can run with no database access.
+ *
+ * It hands integrations the SAME function shapes they always received
+ * (ContentExistenceChecker, ContentStateReader, KnownExternalIdsReader, and
+ * a credentialService with getOAuthCredentials(userIntegrationId, callback)),
+ * so no integration code changes.
+ *
+ * Config: BACKEND_INTERNAL_URL (default http://localhost:HTTP_PORT - this
+ * process, while workers still run inside the backend) and WORKER_API_TOKEN.
+ */
+
+const TOKEN_HEADER = 'x-yew-worker-token';
+const OAUTH_WAIT_INTERVAL_MS = 500;
+const OAUTH_WAIT_ATTEMPTS = 60; // 30s, same as CredentialService
+
+export type WorkerSyncStatus = 'reauth_required' | 'error';
+
+export class BackendClientError extends Error {}
+
+@Injectable()
+export class BackendClient {
+  private get baseUrl(): string {
+    return (
+      BACKEND_INTERNAL_URL || `http://localhost:${HTTP_PORT || 8443}`
+    ).replace(/\/$/, '');
+  }
+
+  private async post<T>(path: string, body: Record<string, any>): Promise<T> {
+    const url = `${this.baseUrl}/v1/internal/worker/${path}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        [TOKEN_HEADER]: WORKER_API_TOKEN,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      throw new BackendClientError(
+        `Internal worker API ${path} returned HTTP ${response.status}${text ? `: ${text.slice(0, 200)}` : ''}`,
+      );
+    }
+    return (await response.json()) as T;
+  }
+
+  /** The three content lookups integrations receive, for one integration. */
+  contentLookupFor(userIntegrationId: string): {
+    exists: ContentExistenceChecker;
+    readStates: ContentStateReader;
+    knownExternalIdsByPrefix: KnownExternalIdsReader;
+  } {
+    return {
+      exists: async (externalIds) => {
+        if (externalIds.length === 0) return new Set();
+        const { externalIds: found } = await this.post<{
+          externalIds: string[];
+        }>('content/exists', { userIntegrationId, externalIds });
+        return new Set(found);
+      },
+      readStates: async (externalIds) => {
+        const states = new Map<string, ContentState>();
+        if (externalIds.length === 0) return states;
+        const response = await this.post<{ states: any[] }>('content/states', {
+          userIntegrationId,
+          externalIds,
+        });
+        for (const state of response.states) {
+          states.set(state.externalId, {
+            externalId: state.externalId,
+            externalTimestamp: toDate(state.externalTimestamp),
+            createdAt: toDate(state.createdAt),
+            content: state.content,
+            searchableText: state.searchableText,
+          });
+        }
+        return states;
+      },
+      knownExternalIdsByPrefix: async (prefix) => {
+        const { externalIds } = await this.post<{ externalIds: string[] }>(
+          'content/known-external-ids',
+          { userIntegrationId, prefix },
+        );
+        return new Set(externalIds);
+      },
+    };
+  }
+
+  async getIntegrationConfig(
+    userId: string,
+    integrationDomain: string,
+  ): Promise<Record<string, any>> {
+    const { config } = await this.post<{ config: Record<string, any> }>(
+      'integration-config',
+      { userId, integrationDomain },
+    );
+    return config || {};
+  }
+
+  async setSyncStatus(
+    userIntegrationId: string,
+    syncStatus: WorkerSyncStatus,
+  ): Promise<void> {
+    await this.post('sync-status', { userIntegrationId, syncStatus });
+  }
+
+  /**
+   * Drop-in for CredentialService as integrations use it: the same
+   * getOAuthCredentials(userIntegrationId, refreshCallback) contract and
+   * the same distributed-lock semantics - the lock lives in the backend, the
+   * refresh callback (the call to the OAuth provider) runs here.
+   */
+  readonly credentialService = {
+    getOAuthCredentials: async (
+      userIntegrationId: string,
+      refreshCallback: (currentCredentials: any) => Promise<any>,
+    ): Promise<any> => {
+      const lock = await this.post<{
+        acquired: boolean;
+        lockValue?: string;
+        credentials?: any;
+      }>('oauth/acquire', { userIntegrationId });
+
+      if (lock.acquired && lock.lockValue) {
+        let refreshed: any;
+        try {
+          refreshed = await refreshCallback(lock.credentials);
+        } catch (error) {
+          await this.post('oauth/release', {
+            userIntegrationId,
+            lockValue: lock.lockValue,
+          }).catch(() => undefined);
+          throw error;
+        }
+        await this.post('oauth/complete', {
+          userIntegrationId,
+          lockValue: lock.lockValue,
+          credentials: refreshed,
+        });
+        return refreshed;
+      }
+
+      // Another task is refreshing - wait for it, then use its result.
+      for (let i = 0; i < OAUTH_WAIT_ATTEMPTS; i++) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, OAUTH_WAIT_INTERVAL_MS),
+        );
+        const status = await this.post<{ locked: boolean; credentials?: any }>(
+          'oauth/status',
+          { userIntegrationId },
+        );
+        if (!status.locked) {
+          return status.credentials;
+        }
+      }
+      throw new BackendClientError(
+        `Timeout waiting for OAuth refresh lock for user-integration ${userIntegrationId}`,
+      );
+    },
+  };
+}
+
+function toDate(value: unknown): Date | null {
+  if (!value) return null;
+  const date = new Date(value as string);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
