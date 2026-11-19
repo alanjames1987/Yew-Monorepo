@@ -12,15 +12,31 @@ let FRONTEND_URL: string = '';
 
 let INTEGRATIONS_ENABLED: boolean = true; // Default to true for production
 
-// How many integration tasks the task-runner processes at once (and the
-// matching per-second rate limit) - see polling.processor.ts (@Process
-// concurrency) and polling.module.ts (queue limiter). The heavy case is
-// image-subtitle OCR (Jellyfin), which is CPU-bound and can peg every core, so
+// How many integration tasks this process's task-runner worker runs at once
+// (its Hatchet worker slots - see integration/_polling/task-runner.service.ts).
+// The heavy case is image-subtitle OCR (Jellyfin), which is CPU-bound, so
 // keeping this low leaves CPU for co-located services (e.g. Jellyfin's own
-// transcoding) and the live API. Env-driven so it can be tuned without a code
-// change. Default 10; raise it only when backfill work is light (plain
-// HTTP/IMAP) or the box has spare cores.
+// transcoding) and the live API. Default 10.
 let TASK_RUNNER_CONCURRENCY: number = 10;
+
+// Task-runner fairness and shared-resource limits (Epic Ur41rC5J, Phase 2 -
+// Hatchet concurrency keys, enforced by the engine across all workers):
+// - TASK_RUNNER_MAX_RUNS_PER_INTEGRATION: most tasks one user-integration may
+//   run at once. Integrations take turns for free slots (round robin), so a
+//   big backlog in one can't starve another. Default 4.
+// - CRAWLER_BROWSER_SESSIONS: most crawler tasks at once, across every
+//   crawler integration - must match headless-crawler's CONCURRENT
+//   (browserless rejects anything beyond its queue). Default 1.
+// - TASK_RUNNER_MAX_OCR_RUNS: most image-subtitle OCR tasks at once (each
+//   uses ~2 x ocrThreads cores). Default 2.
+let TASK_RUNNER_MAX_RUNS_PER_INTEGRATION: number = 4;
+let CRAWLER_BROWSER_SESSIONS: number = 1;
+let TASK_RUNNER_MAX_OCR_RUNS: number = 2;
+
+function positiveInt(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
 
 // When true, integrations whose manifest declares `authType: "oauth"` are
 // excluded from loading entirely (no external auth redirect is reachable
@@ -124,6 +140,12 @@ try {
     TASK_RUNNER_CONCURRENCY =
       Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 10;
   }
+  TASK_RUNNER_MAX_RUNS_PER_INTEGRATION = positiveInt(
+    secrets.TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
+    4,
+  );
+  CRAWLER_BROWSER_SESSIONS = positiveInt(secrets.CRAWLER_BROWSER_SESSIONS, 1);
+  TASK_RUNNER_MAX_OCR_RUNS = positiveInt(secrets.TASK_RUNNER_MAX_OCR_RUNS, 2);
 
   OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
 
@@ -184,6 +206,18 @@ try {
     TASK_RUNNER_CONCURRENCY =
       Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 10;
   }
+  TASK_RUNNER_MAX_RUNS_PER_INTEGRATION = positiveInt(
+    process.env.TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
+    4,
+  );
+  CRAWLER_BROWSER_SESSIONS = positiveInt(
+    process.env.CRAWLER_BROWSER_SESSIONS,
+    1,
+  );
+  TASK_RUNNER_MAX_OCR_RUNS = positiveInt(
+    process.env.TASK_RUNNER_MAX_OCR_RUNS,
+    2,
+  );
 
   OFFLINE_MODE = process.env.OFFLINE_MODE?.toLowerCase() === 'true';
 
@@ -245,6 +279,9 @@ export {
   FRONTEND_URL,
   INTEGRATIONS_ENABLED,
   TASK_RUNNER_CONCURRENCY,
+  TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
+  CRAWLER_BROWSER_SESSIONS,
+  TASK_RUNNER_MAX_OCR_RUNS,
   OFFLINE_MODE,
   HEADLESS_CRAWLER_URL,
   AGENT_SERVICE_URL,

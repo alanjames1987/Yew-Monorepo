@@ -5,12 +5,21 @@ import {
 } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
-import { HatchetClient, Priority } from '@hatchet-dev/typescript-sdk/v1';
+import {
+  ConcurrencyLimitStrategy,
+  HatchetClient,
+  Priority,
+} from '@hatchet-dev/typescript-sdk/v1';
 import { V1TaskStatus } from '@hatchet-dev/typescript-sdk/core';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
-import { TASK_RUNNER_CONCURRENCY } from '../../common/config/secrets';
+import {
+  CRAWLER_BROWSER_SESSIONS,
+  TASK_RUNNER_CONCURRENCY,
+  TASK_RUNNER_MAX_OCR_RUNS,
+  TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
+} from '../../common/config/secrets';
 
 /**
  * The task-runner queue, backed by Hatchet (Epic Ur41rC5J, Phase 1).
@@ -51,6 +60,42 @@ const BACKOFF = { factor: 2, maxSeconds: 60 };
 // How far back to look for live runs (Hatchet's list defaults to 1 hour).
 const LIVE_RUN_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 const LIST_PAGE_SIZE = 1000;
+
+// Phase 2 (Epic Ur41rC5J): fairness and shared-resource limits, enforced by
+// the Hatchet engine across every worker. A task runs only when BOTH keys
+// have room:
+//
+// 1. Per user-integration, round robin: each user-integration is its own
+//    group. When a slot frees up the engine takes the next task from the next
+//    group in rotation, so a huge backlog in one integration (a crawler) can't
+//    starve another (Jellyfin). At most TASK_RUNNER_MAX_RUNS_PER_INTEGRATION
+//    run at once per integration.
+// 2. Per shared resource: crawler tasks share the headless browser
+//    (CRAWLER_BROWSER_SESSIONS, = headless-crawler's CONCURRENT), image-
+//    subtitle OCR shares the CPU (TASK_RUNNER_MAX_OCR_RUNS), everything else
+//    is uncapped here. `has()` guards fields only some payloads carry.
+const IS_OCR_TASK =
+  'has(input.task.payload) && has(input.task.payload.isImage) && input.task.payload.isImage == true';
+const IS_CRAWLER_TASK = "input.integrationDomain == 'crawler'";
+export const RESOURCE_KEY_EXPRESSION = `${IS_CRAWLER_TASK} ? 'crawler-browser' : (${IS_OCR_TASK} ? 'ocr' : 'general')`;
+const UNCAPPED = 1000;
+export function resourceMaxRunsExpression(): string {
+  return `${IS_CRAWLER_TASK} ? ${CRAWLER_BROWSER_SESSIONS} : (${IS_OCR_TASK} ? ${TASK_RUNNER_MAX_OCR_RUNS} : ${UNCAPPED})`;
+}
+export function taskRunnerConcurrency() {
+  return [
+    {
+      expression: 'input.userIntegrationId',
+      maxRuns: TASK_RUNNER_MAX_RUNS_PER_INTEGRATION,
+      limitStrategy: ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+    },
+    {
+      expression: RESOURCE_KEY_EXPRESSION,
+      maxRuns: resourceMaxRunsExpression(),
+      limitStrategy: ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+    },
+  ];
+}
 
 export interface TaskRunnerJob {
   id: string;
@@ -115,6 +160,7 @@ export class TaskRunnerService
         backoff: BACKOFF,
         executionTimeout: EXECUTION_TIMEOUT,
         scheduleTimeout: SCHEDULE_TIMEOUT,
+        concurrency: taskRunnerConcurrency(),
         fn: (input: any, ctx: any) => this.run(input, ctx),
       });
     }

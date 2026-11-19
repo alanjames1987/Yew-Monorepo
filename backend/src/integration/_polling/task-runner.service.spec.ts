@@ -1,8 +1,13 @@
-import { Priority } from '@hatchet-dev/typescript-sdk/v1';
+import {
+  ConcurrencyLimitStrategy,
+  Priority,
+} from '@hatchet-dev/typescript-sdk/v1';
 
 import {
+  RESOURCE_KEY_EXPRESSION,
   TaskRunnerService,
   TASK_RUNNER_TASK_NAME,
+  resourceMaxRunsExpression,
   toHatchetPriority,
 } from './task-runner.service';
 
@@ -38,6 +43,9 @@ jest.mock('@hatchet-dev/typescript-sdk/v1', () => {
 
 jest.mock('../../common/config/secrets', () => ({
   TASK_RUNNER_CONCURRENCY: 6,
+  TASK_RUNNER_MAX_RUNS_PER_INTEGRATION: 4,
+  CRAWLER_BROWSER_SESSIONS: 1,
+  TASK_RUNNER_MAX_OCR_RUNS: 2,
 }));
 
 function buildService() {
@@ -55,6 +63,43 @@ const ctx = (meta: Record<string, string>, retryCount = 0) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   taskOptions = undefined;
+});
+
+// Phase 2 (Epic Ur41rC5J). Verified against a live Hatchet engine
+// (2026-11-19): with 60 crawler tasks queued ahead of 20 Jellyfin tasks,
+// Jellyfin started in 0.6s and finished in 9.7s while the crawler took 52s;
+// peak 1 crawler, 2 OCR and 4 Jellyfin tasks at once.
+describe('task-runner concurrency (fairness + shared resources)', () => {
+  it('declares a per-integration round-robin key and a shared-resource key', async () => {
+    const service = buildService();
+    await service.add({}, { jobId: 'x' });
+
+    expect(taskOptions.concurrency).toEqual([
+      {
+        expression: 'input.userIntegrationId',
+        maxRuns: 4,
+        limitStrategy: ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+      },
+      {
+        expression: RESOURCE_KEY_EXPRESSION,
+        maxRuns: resourceMaxRunsExpression(),
+        limitStrategy: ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+      },
+    ]);
+  });
+
+  it('caps crawler tasks at the browser sessions and OCR tasks at the OCR budget', () => {
+    expect(RESOURCE_KEY_EXPRESSION).toContain("'crawler-browser'");
+    expect(RESOURCE_KEY_EXPRESSION).toContain("'ocr'");
+    expect(RESOURCE_KEY_EXPRESSION).toContain("'general'");
+    // guarded so payloads without isImage (crawler, gmail, ...) don't error
+    expect(RESOURCE_KEY_EXPRESSION).toContain(
+      'has(input.task.payload.isImage)',
+    );
+    expect(resourceMaxRunsExpression()).toBe(
+      "input.integrationDomain == 'crawler' ? 1 : (has(input.task.payload) && has(input.task.payload.isImage) && input.task.payload.isImage == true ? 2 : 1000)",
+    );
+  });
 });
 
 describe('toHatchetPriority', () => {
