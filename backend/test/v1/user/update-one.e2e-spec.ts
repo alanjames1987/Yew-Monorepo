@@ -50,11 +50,7 @@ describe('UserController (e2e)', () => {
       const response = await request(app.getHttpServer())
         .patch(`/v1/user/${user.id}`)
         .set('Cookie', cookie)
-        .send({
-          name: mockData.userUpdate.name,
-          email: mockData.userUpdate.email,
-          password: mockData.userUpdate.password,
-        })
+        .send({ name: mockData.userUpdate.name })
         .expect(200);
 
       expect(response.body.requestId).toBeDefined();
@@ -73,6 +69,19 @@ describe('UserController (e2e)', () => {
       expect(response.body.result.name).toBe(mockData.userUpdate.name);
       expect(response.body.result.email).toBe(userMock.user.email);
       expect(response.body.result.password).toBeUndefined();
+    });
+
+    it('(error) throws 400 naming a field that cannot be updated (cVrifxC4)', async () => {
+      // Only name is updatable. email/password used to be silently dropped;
+      // now an undeclared field is a 400 that says which one.
+      const response = await request(app.getHttpServer())
+        .patch(`/v1/user/${user.id}`)
+        .set('Cookie', cookie)
+        .send({ name: 'test', email: 'other@test.com' })
+        .expect(400);
+      expect(JSON.stringify(response.body)).toContain(
+        'property email should not exist',
+      );
     });
 
     it('(error) throws 403 when not authenticated', async () => {

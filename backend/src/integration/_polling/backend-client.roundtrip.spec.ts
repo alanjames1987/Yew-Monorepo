@@ -1,9 +1,6 @@
-import {
-  INestApplication,
-  ValidationPipe,
-  VersioningType,
-} from '@nestjs/common';
+import { INestApplication, VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { createValidationPipe } from '../../common/dto/validation-pipe';
 
 import { CredentialService } from '../../common/credential/credential.service';
 import { CustomLoggerService } from '../../common/logger/logger.service';
@@ -97,9 +94,7 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     });
     applyInternalWorkerBodyLimits(app);
     app.enableVersioning({ type: VersioningType.URI });
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, transform: true }),
-    );
+    app.useGlobalPipes(createValidationPipe());
     app.useGlobalInterceptors(new ResponseInterceptor());
     await app.listen(0, '127.0.0.1');
     mockBaseUrl = await app.getUrl();

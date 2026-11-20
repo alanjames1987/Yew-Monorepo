@@ -17,10 +17,10 @@ import { default as expressSession } from 'express-session';
 // we don't want to replicate this app module code in every test
 
 import { Test, TestingModule } from '@nestjs/testing';
+import { createValidationPipe } from '../../src/common/dto/validation-pipe';
 
 import {
   INestApplication,
-  ValidationPipe,
   VersioningType,
   LoggerService,
 } from '@nestjs/common';
@@ -101,12 +101,7 @@ export class App {
       type: VersioningType.URI,
     });
 
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        transform: true,
-      }),
-    );
+    app.useGlobalPipes(createValidationPipe());
 
     // attach a requestId and start for logging each request
     // these are used by the ResponseInterceptor to add more data

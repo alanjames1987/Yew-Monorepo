@@ -44,8 +44,9 @@ import { uuidv7 } from 'uuidv7';
 import { Response, NextFunction } from 'express';
 
 import { NestFactory } from '@nestjs/core';
+import { createValidationPipe } from './common/dto/validation-pipe';
 
-import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { VersioningType } from '@nestjs/common';
 
 import { NestExpressApplication } from '@nestjs/platform-express';
 
@@ -244,12 +245,7 @@ async function bootstrapApi() {
     type: VersioningType.URI,
   });
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      transform: true,
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
 
   const config = new DocumentBuilder()
     .setTitle('Docs')

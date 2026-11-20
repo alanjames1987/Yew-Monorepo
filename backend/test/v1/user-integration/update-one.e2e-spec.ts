@@ -44,7 +44,6 @@ describe('UserIntegrationController updateOne (e2e)', () => {
         .post('/v1/user-integration')
         .set('Cookie', cookie)
         .send({
-          userId: user.id,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })

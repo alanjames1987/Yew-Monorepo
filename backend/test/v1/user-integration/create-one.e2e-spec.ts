@@ -50,7 +50,6 @@ describe('UserIntegrationController (e2e)', () => {
         .post('/v1/user-integration')
         .set('Cookie', cookie)
         .send({
-          userId: user.id,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -83,7 +82,6 @@ describe('UserIntegrationController (e2e)', () => {
         .post('/v1/user-integration')
         .set('Cookie', cookie)
         .send({
-          userId: user.id,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -93,7 +91,6 @@ describe('UserIntegrationController (e2e)', () => {
         .post('/v1/user-integration')
         .set('Cookie', cookie)
         .send({
-          userId: user.id,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -109,7 +106,6 @@ describe('UserIntegrationController (e2e)', () => {
       await request(app.getHttpServer())
         .post('/v1/user-integration')
         .send({
-          userId: user.id,
           integrationDomain: mockData.integration.integrationDomain,
           credentials: mockData.integration.credentials,
         })
@@ -121,7 +117,6 @@ describe('UserIntegrationController (e2e)', () => {
         .post('/v1/user-integration')
         .set('Cookie', cookie)
         .send({
-          userId: user.id,
           integrationDomain: 'not-a-real-integration',
           credentials: mockData.integration.credentials,
         })

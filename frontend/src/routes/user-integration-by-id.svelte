@@ -556,7 +556,10 @@
       url.searchParams.set('inUserIntegrationIds[]', userIntegration.id);
       url.searchParams.set('skip', skip.toString());
       url.searchParams.set('limit', ITEMS_PER_PAGE.toString());
-      url.searchParams.set('sort', '-externalTimestamp');
+      // Newest first is the endpoint's default (externalTimestamp DESC,
+      // NULLS LAST). This used to send `sort=-externalTimestamp`, which the
+      // API never declared; it was silently stripped, and is a 400 now that
+      // unknown params are rejected (cVrifxC4).
 
       const response = await authenticatedFetch(url.toString(), {});
 
