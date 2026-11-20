@@ -149,7 +149,13 @@ export const transformValueToDate = (value: any): Date => {
   }
 
   if (typeof value === 'string') {
-    const date = new Date(parseInt(value));
+    // A digits-only string is epoch milliseconds (the querystring form);
+    // anything else is a date string such as ISO 8601. parseInt() on an ISO
+    // string stops at the first '-', so '2026-01-01' used to become 2026ms
+    // after the epoch (1970) instead of failing or parsing correctly.
+    const date = /^-?\d+$/.test(value.trim())
+      ? new Date(parseInt(value, 10))
+      : new Date(value);
 
     // check if the date is valid
     if (!isNaN(date.getTime())) {
