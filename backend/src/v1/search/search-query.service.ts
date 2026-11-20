@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 
 import {
   SearchQueryEntity,
@@ -16,6 +16,9 @@ export interface CreateSearchQueryInput {
   // The first (up to) 10 results this search returned, in rank order. Optional
   // - callers that record a query without having run a search omit it.
   topResults?: Record<string, any>[];
+  // The search that caused this one (qpjOXRxe). Omitted/null for user
+  // searches.
+  parentSearchQueryId?: string | null;
 }
 
 export interface ReadManySearchQueryInput {
@@ -48,9 +51,39 @@ export class SearchQueryService {
       query: values.query,
       source: values.source,
       topResults: values.topResults ?? null,
+      parentSearchQueryId: values.parentSearchQueryId ?? null,
     });
 
     return await this.searchQueryRepository.save(searchQuery);
+  }
+
+  /**
+   * Save the first page's results on a search, once (qpjOXRxe). Only writes
+   * when topResults is still empty, so re-requesting page 1 (refresh, back
+   * button) never overwrites the snapshot taken when the search first ran.
+   */
+  async setTopResultsIfEmpty(
+    id: string,
+    topResults: Record<string, any>[],
+  ): Promise<void> {
+    await this.searchQueryRepository.update(
+      { id, topResults: IsNull() },
+      { topResults },
+    );
+  }
+
+  /**
+   * Read one of the caller's recorded search queries, or null when it doesn't
+   * exist or belongs to someone else (callers treat both as not found, so the
+   * endpoint never reveals another user's query ids).
+   */
+  async readOne(values: {
+    userId: string;
+    id: string;
+  }): Promise<SearchQueryEntity | null> {
+    return await this.searchQueryRepository.findOne({
+      where: { id: values.id, userId: values.userId },
+    });
   }
 
   /**
@@ -86,4 +119,54 @@ export class SearchQueryService {
 
     return { total, results };
   }
+}
+
+/**
+ * Rebuild the search pipeline's input from a saved search's `query` jsonb
+ * (qpjOXRxe). jsonb stores dates as ISO strings, so they're turned back into
+ * Dates here; everything else is stored already in the pipeline's shape.
+ */
+export function searchInputFromQuery(
+  query: Record<string, any>,
+): SearchQueryStoredInput {
+  const toDate = (value: unknown): Date | undefined =>
+    value === undefined || value === null ? undefined : new Date(value as any);
+  return {
+    q: query.q,
+    inIds: query.inIds,
+    ninIds: query.ninIds,
+    sortKey: query.sortKey,
+    sortValue: query.sortValue,
+    createdAtFrom: toDate(query.createdAtFrom),
+    createdAtTo: toDate(query.createdAtTo),
+    updatedAtFrom: toDate(query.updatedAtFrom),
+    updatedAtTo: toDate(query.updatedAtTo),
+    inUserIntegrationIds: query.inUserIntegrationIds,
+    ninUserIntegrationIds: query.ninUserIntegrationIds,
+    embeddingConfigId: query.embeddingConfigId,
+    rerankConfigId: query.rerankConfigId,
+    ragConfigId: query.ragConfigId,
+    agentConfigId: query.agentConfigId,
+    citationConfigId: query.citationConfigId,
+  };
+}
+
+// Everything that defines a saved search, in the search pipeline's types.
+export interface SearchQueryStoredInput {
+  q: string;
+  inIds?: string[];
+  ninIds?: string[];
+  sortKey?: string;
+  sortValue?: string | number;
+  createdAtFrom?: Date;
+  createdAtTo?: Date;
+  updatedAtFrom?: Date;
+  updatedAtTo?: Date;
+  inUserIntegrationIds?: string[];
+  ninUserIntegrationIds?: string[];
+  embeddingConfigId?: string;
+  rerankConfigId?: string;
+  ragConfigId?: string;
+  agentConfigId?: string;
+  citationConfigId?: string;
 }

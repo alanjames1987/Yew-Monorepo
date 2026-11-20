@@ -34,6 +34,7 @@
   } from '$lib/components/ui/select';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import Markdown from '$lib/components/Markdown.svelte';
 
   // Types
 
@@ -62,6 +63,17 @@
 
   let selectedQuery = $state<SearchQueryItem | null>(null);
   let isDetailOpen = $state(false);
+
+  // The summary (rag_output) and agent answer (agent_output) generated for
+  // the open search, fetched when it opens (0IezEimu). Each loads on its own
+  // so one slow or failed request doesn't hold up the other. `exists` with a
+  // null `output` means a generation was started but never finished.
+  type GeneratedOutput =
+    | { status: 'loading' }
+    | { status: 'error' }
+    | { status: 'loaded'; exists: boolean; output: string | null };
+  let ragOutput = $state<GeneratedOutput>({ status: 'loading' });
+  let agentOutput = $state<GeneratedOutput>({ status: 'loading' });
 
   // Data
 
@@ -122,9 +134,84 @@
     fetchQueries();
   }
 
+  // The open item lives in the URL (#/search-query?id=...) so a hard refresh
+  // reopens it (mR5ZwVFt).
   function openDetail(item: SearchQueryItem) {
     selectedQuery = item;
     isDetailOpen = true;
+    updateRouteQuery({ id: item.id });
+    loadOutputs(item.id);
+  }
+
+  // Both outputs tables are filtered by inSearchQueryIds and scoped to the
+  // caller server-side; there is at most one row per search.
+  async function fetchOutput(
+    path: 'rag-output' | 'agent-output',
+    searchQueryId: string,
+  ): Promise<GeneratedOutput> {
+    try {
+      const params = new URLSearchParams({
+        inSearchQueryIds: searchQueryId,
+        limit: '1',
+      });
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/${path}?${params.toString()}`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) {
+        throw new Error(`Failed to fetch ${path}`);
+      }
+      const data = await response.json();
+      const row = data.results?.[0];
+      return { status: 'loaded', exists: !!row, output: row?.output ?? null };
+    } catch (error) {
+      console.error(`Failed to load ${path}:`, error);
+      return { status: 'error' };
+    }
+  }
+
+  function loadOutputs(searchQueryId: string) {
+    ragOutput = { status: 'loading' };
+    agentOutput = { status: 'loading' };
+    // Drop a response that lands after the user has moved to another item.
+    const isCurrent = () => selectedQuery?.id === searchQueryId;
+    fetchOutput('rag-output', searchQueryId).then((result) => {
+      if (isCurrent()) ragOutput = result;
+    });
+    fetchOutput('agent-output', searchQueryId).then((result) => {
+      if (isCurrent()) agentOutput = result;
+    });
+  }
+
+  function handleDetailOpenChange(open: boolean) {
+    if (!open) {
+      updateRouteQuery({ id: null });
+    }
+  }
+
+  // Restore an item from the URL. It may not be on the current page, so it's
+  // read by id rather than looked up in the list. A missing or foreign id just
+  // drops the param instead of showing an empty sheet.
+  async function restoreDetail(id: string) {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/search-query/${encodeURIComponent(id)}`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) {
+        throw new Error('Failed to fetch search query');
+      }
+      const data = await response.json();
+      selectedQuery = data.result;
+      isDetailOpen = true;
+      loadOutputs(data.result.id);
+    } catch (error) {
+      console.error('Failed to restore search query:', error);
+      updateRouteQuery({ id: null });
+      toast.error('Error', {
+        description: 'That search could not be found in your history.',
+      });
+    }
   }
 
   // Display helpers
@@ -175,6 +262,10 @@
       }
     }
     fetchQueries();
+    const id = getRouteParam('id');
+    if (id) {
+      restoreDetail(id);
+    }
   });
 </script>
 
@@ -281,7 +372,9 @@
                 <TableCell class="truncate font-medium" title={queryText(item)}>
                   {queryText(item)}
                 </TableCell>
-                <TableCell class="text-muted-foreground whitespace-nowrap text-xs">
+                <TableCell
+                  class="text-muted-foreground text-xs whitespace-nowrap"
+                >
                   {formatTime(item.createdAt)}
                 </TableCell>
                 <TableCell class="whitespace-nowrap">
@@ -340,7 +433,7 @@
 </div>
 
 <!-- Detail Sheet -->
-<Sheet bind:open={isDetailOpen}>
+<Sheet bind:open={isDetailOpen} onOpenChange={handleDetailOpenChange}>
   <SheetContent class="w-full gap-0 overflow-y-auto sm:w-1/2 sm:max-w-none">
     <SheetHeader>
       <SheetTitle>Search Detail</SheetTitle>
@@ -374,6 +467,36 @@
               >{JSON.stringify(selectedQuery.query, null, 2)}</code
             ></pre>
         </div>
+
+        {#each [{ title: 'Summary', noun: 'summary', state: ragOutput }, { title: 'Agent Answer', noun: 'agent answer', state: agentOutput }] as section (section.title)}
+          <div>
+            <h3 class="mb-1 text-sm font-medium">{section.title}</h3>
+            {#if section.state.status === 'loading'}
+              <div class="space-y-2" data-testid="output-skeleton">
+                <Skeleton class="h-4 w-full" />
+                <Skeleton class="h-4 w-5/6" />
+                <Skeleton class="h-4 w-2/3" />
+              </div>
+            {:else if section.state.status === 'error'}
+              <p class="text-destructive text-sm">
+                Couldn't load the {section.noun}. Close and reopen this search
+                to try again.
+              </p>
+            {:else if section.state.output}
+              <div class="text-sm">
+                <Markdown text={section.state.output} />
+              </div>
+            {:else if section.state.exists}
+              <p class="text-muted-foreground text-sm">
+                A {section.noun} was started for this search but didn't finish.
+              </p>
+            {:else}
+              <p class="text-muted-foreground text-sm">
+                No {section.noun} was generated for this search.
+              </p>
+            {/if}
+          </div>
+        {/each}
       </div>
     {/if}
   </SheetContent>

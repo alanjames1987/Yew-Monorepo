@@ -44,6 +44,15 @@ export class RagOutputEntity {
   @Column({ type: 'text', nullable: true })
   public output: string | null;
 
+  // The 'done' event's status ("processed from 12 results") and cited
+  // sources, kept so a stored summary replays exactly (qpjOXRxe). Null on a
+  // claim row and on rows written before they were added.
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  public status: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  public sources: Record<string, any>[] | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 

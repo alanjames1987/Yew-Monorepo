@@ -258,23 +258,27 @@ own `readMany` route, this one does have an `AuthorizationGuard`.
 
 ## Search
 
-### `yew search --q=<query> [--limit=<n>] [--skip=<n>] [--created-at-from=<isoDate>] [--created-at-to=<isoDate>] [--in-user-integration-ids=<id1,id2>] [--nin-user-integration-ids=<id1,id2>] [--url=<baseUrl>]`
+### `yew search --q=<query> [--limit=<n>] [--skip=<n>] [--created-at-from=<isoDate>] [--created-at-to=<isoDate>] [--in-user-integration-ids=<id1,id2>] [--nin-user-integration-ids=<id1,id2>] [--embedding-config-id=<id>] [--rerank-config-id=<id>] [--url=<baseUrl>]`
 
-`GET /v1/search`. Requires a saved session. Full-text search across all of
-the logged-in user's synced content (results are the same
-`UserIntegrationContent` shape as `user-integration-content-read-many`). Also
-records the query for analytics server-side, same as a normal search from
-the frontend would.
+### `yew search --search-query-id=<id> [--limit=<n>] [--skip=<n>] [--url=<baseUrl>]`
 
-- `--q` is required (1-500 characters).
+Requires a saved session. Full-text search across all of the logged-in
+user's synced content (results are the same `UserIntegrationContent` shape
+as `user-integration-content-read-many`).
+
+A search is two calls (Trello qpjOXRxe): `POST /v1/search-query` saves the
+search (q, filters, config ids) and returns its id, then
+`GET /v1/search/results?searchQueryId=...` runs it for one page. The first
+form does both and prints the results response, which includes
+`searchQueryId`. Page that same search with the second form instead of
+re-running `--q` - paging is a view of one search, so it doesn't create a
+new history entry.
+
+- `--q` is required for a new search (1-500 characters).
 - `--in-user-integration-ids` / `--nin-user-integration-ids` take
-  comma-separated UUIDs and are sent as repeated query params
-  (`?inUserIntegrationIds=a&inUserIntegrationIds=b`), matching how
-  `class-validator`'s `@IsArray()` expects array query params.
-- The query DTO also accepts `sortKey`, `sortValue`, `inIds`, `ninIds`,
-  `updatedAtFrom`, `updatedAtTo` - but the controller never forwards those to
-  the search service, so they're dead parameters today and intentionally
-  left off this command instead of implying they do something.
+  comma-separated UUIDs.
+- `--embedding-config-id` adds a vector search; `--rerank-config-id` reranks.
+- `--skip` / `--limit` pick the page; they aren't part of the saved search.
 
 ## Ops / health
 

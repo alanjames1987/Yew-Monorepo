@@ -7,7 +7,7 @@ export interface SearchOptions {
   embeddingConfigIds?: string[];
   // No longer selectable via the public API - Trello card QYTBsIfA
   // removed inEngines/ninEngines along with the legacy Postgres engine,
-  // so GET /v1/search now always fuses both OpenSearch text engines
+  // so search now always fuses both OpenSearch text engines
   // together unconditionally. This option is kept only so existing
   // call sites fail loudly (see the check in search() below) instead of
   // silently getting both-engines-fused results while believing they
@@ -30,11 +30,13 @@ export interface SearchResponse {
 }
 
 /**
- * Calls the LOCAL backend's /v1/search. One gotcha confirmed the hard way
- * against this exact API (see Trello epic https://trello.com/c/REsMh2fs):
- * non-vector search never scopes to an integration on its own -
- * userIntegrationIds is required here, not optional, or results get
- * drowned out by whichever domain has the most volume (confirmed: Gmail).
+ * Runs a search on the LOCAL backend. A search is two calls (Trello
+ * qpjOXRxe): POST /v1/search-query saves it, then GET /v1/search/results
+ * runs it by id. One gotcha confirmed the hard way against this exact API
+ * (see Trello epic https://trello.com/c/REsMh2fs): non-vector search never
+ * scopes to an integration on its own - userIntegrationIds is required here,
+ * not optional, or results get drowned out by whichever domain has the most
+ * volume (confirmed: Gmail).
  */
 export async function search({
   query,
@@ -49,7 +51,7 @@ export async function search({
 
   if (engine !== undefined) {
     throw new Error(
-      'search() no longer supports selecting an engine - GET /v1/search ' +
+      'search() no longer supports selecting an engine - search ' +
       'always fuses both OpenSearch text engines together now (Trello ' +
       'card QYTBsIfA removed inEngines/ninEngines). Remove the `engine` ' +
       'option from this call; see the SearchOptions.engine comment for ' +
@@ -57,41 +59,58 @@ export async function search({
     );
   }
 
+  // The backend takes ONE embeddingConfigId. This used to send a plural
+  // `embeddingConfigIds`, which the backend silently stripped, so vector
+  // search never actually ran from here. Fail loudly on more than one.
+  if (embeddingConfigIds && embeddingConfigIds.length > 1) {
+    throw new Error('search() takes at most one embeddingConfigId - the backend runs a single vector search per request');
+  }
+
   env.requireTestUser();
 
-  const params = new URLSearchParams();
-  params.set('q', query);
-  params.set('limit', String(limit));
-  for (const id of userIntegrationIds) {
-    params.append('inUserIntegrationIds', id);
-  }
+  const body: Record<string, unknown> = {
+    q: query,
+    inUserIntegrationIds: userIntegrationIds,
+  };
   if (embeddingConfigIds?.length) {
-    params.set('embeddingConfigIds', embeddingConfigIds.join(','));
+    body.embeddingConfigId = embeddingConfigIds[0];
   }
-
-  const url = `${env.backendUrl}/v1/search?${params.toString()}`;
 
   // One retry on a transient connection-level failure (not an HTTP error
   // status - those aren't retried, since retrying a real 4xx/5xx just
   // hides a real bug). Confirmed the hard way: an eval run of hundreds of
   // queries hit a one-off "socket closed" on a single query right after a
   // backend restart and crashed the whole multi-minute run over it.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(url, {
-        headers: { Cookie: env.testUserSessionCookie },
-        signal: AbortSignal.timeout(120000),
-      });
-      const body = await res.json();
-      if (!res.ok) {
-        throw new Error(`search failed ${res.status}: ${JSON.stringify(body)}`);
+  const withRetry = async (url: string, init: RequestInit) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(url, { ...init, signal: AbortSignal.timeout(120000) });
+        const json = await res.json();
+        if (!res.ok) {
+          throw new Error(`search failed ${res.status}: ${JSON.stringify(json)}`);
+        }
+        return json;
+      } catch (err) {
+        if (attempt === 1 || err instanceof Error && err.message.startsWith('search failed')) throw err;
       }
-      return body as SearchResponse;
-    } catch (err) {
-      if (attempt === 1 || err instanceof Error && err.message.startsWith('search failed')) throw err;
     }
-  }
-  throw new Error('unreachable');
+    throw new Error('unreachable');
+  };
+
+  // Retrying the POST can at worst leave one extra saved search behind; the
+  // results call is a pure read.
+  const created = await withRetry(`${env.backendUrl}/v1/search-query`, {
+    method: 'POST',
+    headers: { Cookie: env.testUserSessionCookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const params = new URLSearchParams({
+    searchQueryId: created.result.id,
+    limit: String(limit),
+  });
+  return (await withRetry(`${env.backendUrl}/v1/search/results?${params.toString()}`, {
+    headers: { Cookie: env.testUserSessionCookie },
+  })) as SearchResponse;
 }
 
 /** Returns the backend's reported uptime in seconds, or null if unreachable. */

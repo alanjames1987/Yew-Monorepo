@@ -91,8 +91,32 @@ export class RagOutputService {
    * Update-last half of the lifecycle. Fills in the generated summary for an
    * already-claimed rag_output; updatedAt advances via @UpdateDateColumn.
    */
-  async complete(id: string, output: string): Promise<void> {
-    await this.ragOutputRepository.update({ id }, { output });
+  async complete(
+    id: string,
+    output: string,
+    extra: { status?: string; sources?: Record<string, any>[] } = {},
+  ): Promise<void> {
+    await this.ragOutputRepository.update(
+      { id },
+      {
+        output,
+        status: extra.status ?? null,
+        sources: extra.sources ?? null,
+      },
+    );
+  }
+
+  /**
+   * The caller's rag_output for one search, if any (at most one exists). Used
+   * to replay a stored summary instead of generating it again (qpjOXRxe).
+   */
+  async readOneForSearch(
+    userId: string,
+    searchQueryId: string,
+  ): Promise<RagOutputEntity | null> {
+    return await this.ragOutputRepository.findOne({
+      where: { userId, searchQueryId },
+    });
   }
 
   /**

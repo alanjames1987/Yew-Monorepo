@@ -15,6 +15,14 @@ import { SearchReadManyQueryDTO } from '../../v1/search/dto/request.dto';
 
 import { mcpToolResult } from '../mcp-tool-result';
 
+// Header the agent sends naming the user search it is answering (qpjOXRxe).
+// Must match PARENT_SEARCH_QUERY_ID_HEADER in agent/src/mcp-client.ts.
+// Deliberately a header, not a tool argument: the model would otherwise have
+// to copy a UUID into every call.
+export const PARENT_SEARCH_QUERY_ID_HEADER = 'x-yew-parent-search-query-id';
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const searchOutputSchema = z.object({
   items: z.array(
     z.object({
@@ -198,11 +206,17 @@ export class SearchTool {
 
     const { total, results } = await this.searchService.search(userId, query);
 
+    const parentSearchQueryId = await this.resolveParentSearchQueryId(
+      userId,
+      req,
+    );
+
     // Record the search after running it so we can keep the first 10 results
     // in rank order on the row (ddB2QGJ2), same as the REST search path.
     await this.searchQueryService.createOne({
       userId,
       source: 'mcp',
+      parentSearchQueryId,
       query: {
         q,
         skip,
@@ -238,5 +252,22 @@ export class SearchTool {
       { items, skip: query.skip, limit: query.limit, total },
       `Returned ${items.length} of ${total} result(s).`,
     );
+  }
+
+  // The user search an agent run is answering, from the agent's header - kept
+  // only when it is a real search owned by the same user, so one user can't
+  // attach their searches to another user's history. Anything else (no
+  // header, malformed, someone else's, deleted) records no parent.
+  private async resolveParentSearchQueryId(
+    userId: string,
+    req: BaseRequest,
+  ): Promise<string | null> {
+    const raw = req.headers?.[PARENT_SEARCH_QUERY_ID_HEADER];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+      return null;
+    }
+    const parent = await this.searchQueryService.readOne({ userId, id: value });
+    return parent ? parent.id : null;
   }
 }

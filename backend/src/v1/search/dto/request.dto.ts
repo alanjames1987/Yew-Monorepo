@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsString,
   IsOptional,
@@ -8,6 +8,9 @@ import {
   IsBoolean,
   MinLength,
   MaxLength,
+  IsNumber,
+  Min,
+  Max,
 } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
@@ -107,162 +110,136 @@ export class SearchReadManyQueryDTO extends BaseReadManyQueryDTO {
   public debug?: boolean;
 }
 
-// GET /search/rag - every GET /search parameter, plus the rag_config
-// whose model writes the summary.
-export class SearchRagQueryDTO extends SearchReadManyQueryDTO {
+// Everything that defines a saved search (qpjOXRxe): the search params plus
+// the summary/agent/citation selections. The body of POST /v1/search-query is
+// this minus paging and debug (SearchQueryCreateOneBodyDTO). Kept off
+// SearchReadManyQueryDTO, which the MCP search tool also uses, since MCP
+// searches have no summary/agent configs.
+export class SearchRecordedQueryDTO extends SearchReadManyQueryDTO {
   constructor(value: any) {
     super(value);
     Object.assign(this, value);
   }
 
-  @ApiProperty({
-    description: 'RAG config whose model summarizes the search results',
+  @ApiPropertyOptional({
+    description:
+      "RAG config whose model writes this search's summary (GET /v1/search/rag). Without one, the search can never have a summary.",
     type: String,
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
   })
+  @IsOptional()
   @IsUUID('4')
-  public ragConfigId: string;
+  public ragConfigId?: string;
 
   @ApiPropertyOptional({
     description:
-      'Citation config: a cross-encoder that scores the summary sources for attribution. Omit for no citations.',
+      'Agent config that answers this search (GET /v1/search/agent). Without one, the search can never have an agent answer.',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  public agentConfigId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Citation config that scores the summary and agent sources for attribution. Omit for no citations.',
     type: String,
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
   @IsUUID('4')
   public citationConfigId?: string;
+}
+
+// GET /search/results (qpjOXRxe) - runs a saved search. Everything that
+// defines the search (q, filters, configs) comes from the search_query row;
+// only the page (skip/limit) and the per-request debug flag are passed here,
+// since paging is a view of the same search, not a new one.
+export class SearchResultsQueryDTO {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    description: 'Id of the saved search to run (from POST /v1/search-query).',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID('4')
+  public searchQueryId: string;
+
+  @ApiPropertyOptional({
+    description: 'The number of results to skip.',
+    type: Number,
+    default: 0,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  public skip?: number = 0;
+
+  @ApiPropertyOptional({
+    description: 'The number of results to return.',
+    type: Number,
+    default: 10,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  @Type(() => Number)
+  public limit?: number = 10;
 
   @ApiPropertyOptional({
     description:
-      'Id of the search_query this generation belongs to. When present, the rag output is recorded against it (rag_output).',
-    type: String,
-    example: '123e4567-e89b-12d3-a456-426614174000',
+      'When true, include a `debug` field with the raw query sent to each engine.',
+    type: Boolean,
+    example: false,
   })
   @IsOptional()
-  @IsUUID('4')
-  public searchQueryId?: string;
+  @ToBoolean()
+  @IsBoolean()
+  public debug?: boolean;
 }
 
-// GET /search/agent - deliberately NOT extending SearchReadManyQueryDTO.
-// The agent decides its own search strategy via its own MCP tool calls,
-// so sortKey/sortValue/embeddingConfigId/debug/skip/limit (REST-layer
-// and vector-search mechanics the agent's MCP `search` tool doesn't even
-// expose) don't apply here - only `q` plus the scope filters that map
-// directly onto what that tool accepts. See Trello card uiO3yWuw for the
-// full design history.
+// GET /search/rag (qpjOXRxe) - only the saved search's id. q, filters and
+// the rag/citation/rerank/embedding configs all come from the search_query
+// row, so a summary can't disagree with the search it belongs to.
+export class SearchRagQueryDTO {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    description:
+      'Id of the saved search to summarize (from POST /v1/search-query). The search must have been created with a ragConfigId.',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID('4')
+  public searchQueryId: string;
+}
+
+// GET /search/agent (qpjOXRxe) - only the saved search's id. q, filters and
+// the agent/citation/embedding/rerank configs all come from the search_query
+// row. The agent decides its own search strategy through its MCP tool calls;
+// the saved filters are injected into every one of them.
 export class AgentSearchQueryDTO {
   constructor(value: any) {
     Object.assign(this, value);
   }
 
   @ApiProperty({
-    description: "The user's natural-language question for the agent",
-    type: String,
-    example: 'When was my last email from Scott Axel?',
-    required: true,
-    minLength: 1,
-    maxLength: 500,
-  })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(500)
-  public q: string;
-
-  @ApiProperty({
     description:
-      'Agent config whose model and tool-call budget runs this query',
+      'Id of the saved search to answer (from POST /v1/search-query). The search must have been created with an agentConfigId.',
     type: String,
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsUUID('4')
-  public agentConfigId: string;
-
-  @ApiPropertyOptional({
-    description:
-      'Content ids to restrict the agent to - threaded through to its own MCP search calls',
-    type: [String],
-  })
-  @IsOptional()
-  @Transform(toArray)
-  @IsArray()
-  @IsUUID('4', { each: true })
-  public inIds?: string[];
-
-  @ApiPropertyOptional({
-    description:
-      "Content ids to exclude - threaded through to the agent's own MCP search calls",
-    type: [String],
-  })
-  @IsOptional()
-  @Transform(toArray)
-  @IsArray()
-  @IsUUID('4', { each: true })
-  public ninIds?: string[];
-
-  @ApiPropertyOptional({
-    description:
-      'User integration ids to restrict the agent to - threaded through to its own MCP search calls',
-    type: [String],
-  })
-  @IsOptional()
-  @Transform(toArray)
-  @IsArray()
-  @IsUUID('4', { each: true })
-  public inUserIntegrationIds?: string[];
-
-  @ApiPropertyOptional({
-    description:
-      "User integration ids to exclude - threaded through to the agent's own MCP search calls",
-    type: [String],
-  })
-  @IsOptional()
-  @Transform(toArray)
-  @IsArray()
-  @IsUUID('4', { each: true })
-  public ninUserIntegrationIds?: string[];
-
-  @ApiPropertyOptional({
-    description:
-      "Embedding config id for vector (kNN) search - passed through to the agent's own MCP search tool calls",
-    type: String,
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID('4')
-  public embeddingConfigId?: string;
-
-  // Optional reranker. Accepted but not yet applied (threaded to the service
-  // for the later rerank-integration step).
-  @ApiPropertyOptional({
-    description:
-      'Rerank config to apply as the final stage over the agent search results. Omit for no reranking.',
-    type: String,
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID('4')
-  public rerankConfigId?: string;
-
-  @ApiPropertyOptional({
-    description:
-      'Citation config: a cross-encoder that scores the agent sources for attribution. Omit for no citations.',
-    type: String,
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID('4')
-  public citationConfigId?: string;
-
-  @ApiPropertyOptional({
-    description:
-      'Id of the search_query this generation belongs to. When present, the agent output is recorded against it (agent_output).',
-    type: String,
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID('4')
-  public searchQueryId?: string;
+  public searchQueryId: string;
 }

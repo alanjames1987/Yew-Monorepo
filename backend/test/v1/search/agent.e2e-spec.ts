@@ -15,7 +15,11 @@ import {
   startFakeLlmServer,
 } from '../../util/fake-llm-server';
 
-// GET /v1/search/agent is a pure relay - it resolves the agent_config
+// GET /v1/search/agent answers a saved search (qpjOXRxe): q, filters and
+// configs come from the search_query row created by POST /v1/search-query.
+// The first call runs the agent; later calls replay the stored completion.
+//
+// It is a pure relay - it resolves the agent_config
 // (with credentials), opens an SSE connection to the agent service
 // (mocked here via global.fetch, since the agent is a separate project
 // not compiled as part of this suite), and pipes the response straight
@@ -79,61 +83,209 @@ describe('SearchController agent (e2e)', () => {
     return response.body.result.id;
   }
 
-  it('relays the agent service response and forwards the real cookie, query, and resolved config', async () => {
-    const agentConfigId = await createAgentConfigId();
+  async function createSearch(body: Record<string, any>, as = cookie) {
+    const response = await request(app.getHttpServer())
+      .post('/v1/search-query')
+      .set('Cookie', as)
+      .send(body)
+      .expect(201);
+    return response.body.result.id as string;
+  }
 
-    let capturedUrl: string | undefined;
-    let capturedBody: any;
+  function askAgent(
+    searchQueryId: string | undefined,
+    as: string | null = cookie,
+  ) {
+    const req = request(app.getHttpServer())
+      .get('/v1/search/agent')
+      .query(searchQueryId === undefined ? {} : { searchQueryId });
+    return as ? req.set('Cookie', as) : req;
+  }
 
+  function parseSseEvents(text: string): any[] {
+    return text
+      .split('\n\n')
+      .map((block) =>
+        block.split('\n').find((line) => line.startsWith('data: ')),
+      )
+      .filter((line): line is string => !!line)
+      .map((line) => JSON.parse(line.slice('data: '.length)));
+  }
+
+  const COMPLETION = {
+    type: 'completion',
+    requestId: 'x',
+    timestamp: 'now',
+    outcome: 'answered',
+    answer: 'That is Have You Seen This Snail?',
+    stepsUsed: 2,
+    sources: [
+      {
+        id: 'c1',
+        integrationDomain: 'jellyfin',
+        title: 'S04E13',
+        url: null,
+        snippet: 'Gary come home',
+        score: 0.9,
+      },
+    ],
+  };
+
+  function mockAgentService(captured: { url?: string; body?: any } = {}) {
     global.fetch = jest.fn().mockImplementation(async (url, init) => {
-      capturedUrl = String(url);
-      capturedBody = JSON.parse(init.body as string);
-
+      captured.url = String(url);
+      captured.body = JSON.parse(init.body as string);
       const sse =
-        'data: {"type":"status","requestId":"x","timestamp":"now","step":1,"message":"Thinking..."}\n\n' +
-        'data: {"type":"completion","requestId":"x","timestamp":"now","outcome":"answered","answer":"done","stepsUsed":1}\n\n';
-
+        'data: {"type":"thought","requestId":"x","timestamp":"now","step":1,"thought":"Thinking..."}\n\n' +
+        `data: ${JSON.stringify(COMPLETION)}\n\n`;
       return new Response(sse, {
         status: 200,
         headers: { 'Content-Type': 'text/event-stream' },
       });
     }) as any;
+    return captured;
+  }
 
-    const response = await request(app.getHttpServer())
-      .get('/v1/search/agent')
-      .query({ q: 'When was my last email from Scott Axel?', agentConfigId })
-      .set('Cookie', cookie)
-      .expect(200);
+  it('relays the agent service response and forwards the real cookie, saved query, and resolved config', async () => {
+    const agentConfigId = await createAgentConfigId();
+    const integrationId = '11111111-1111-4111-8111-111111111111';
+    const searchQueryId = await createSearch({
+      q: 'When was my last email from Scott Axel?',
+      agentConfigId,
+      inUserIntegrationIds: [integrationId],
+    });
+    const captured = mockAgentService();
 
-    expect(response.text).toContain('"type":"status"');
+    const response = await askAgent(searchQueryId).expect(200);
+
+    expect(response.text).toContain('"type":"thought"');
     expect(response.text).toContain('"type":"completion"');
     expect(response.headers['content-type']).toContain('text/event-stream');
 
-    expect(capturedUrl).toContain('/run');
-    expect(capturedBody.version).toBe(1);
-    expect(capturedBody.query).toBe('When was my last email from Scott Axel?');
-    expect(capturedBody.source).toBe('api');
-    expect(capturedBody.cookie).toContain('connect.sid');
-    expect(capturedBody.agentConfig.id).toBe(agentConfigId);
-    expect(capturedBody.agentConfig.provider).toBe('anthropic');
-    expect(capturedBody.agentConfig.credentials.apiKey).toBe(FAKE_LLM_API_KEY);
-    expect(capturedBody.agentConfig.maxSteps).toBe(4);
+    expect(captured.url).toContain('/run');
+    expect(captured.body.version).toBe(1);
+    expect(captured.body.query).toBe('When was my last email from Scott Axel?');
+    expect(captured.body.inUserIntegrationIds).toEqual([integrationId]);
+    expect(captured.body.source).toBe('api');
+    expect(captured.body.cookie).toContain('connect.sid');
+    expect(captured.body.agentConfig.id).toBe(agentConfigId);
+    expect(captured.body.agentConfig.provider).toBe('anthropic');
+    expect(captured.body.agentConfig.credentials.apiKey).toBe(FAKE_LLM_API_KEY);
+    expect(captured.body.agentConfig.maxSteps).toBe(4);
+    // The agent's own MCP searches are recorded as children of this search.
+    expect(captured.body.parentSearchQueryId).toBe(searchQueryId);
+
+    const rows = await options.dataSource.query(
+      'SELECT output, completion FROM agent_output WHERE search_query_id = $1',
+      [searchQueryId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].output).toBe(COMPLETION.answer);
+    const { requestId, timestamp, ...storedCompletion } = COMPLETION;
+    void requestId;
+    void timestamp;
+    expect(rows[0].completion).toEqual(storedCompletion);
+  });
+
+  it('replays the stored answer without calling the agent service again', async () => {
+    const agentConfigId = await createAgentConfigId();
+    const searchQueryId = await createSearch({ q: 'gary', agentConfigId });
+    mockAgentService();
+    await askAgent(searchQueryId).expect(200);
+
+    global.fetch = jest.fn() as any;
+    const response = await askAgent(searchQueryId).expect(200);
+    const events = parseSseEvents(response.text);
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(events).toEqual([
+      {
+        type: 'completion',
+        outcome: 'answered',
+        answer: COMPLETION.answer,
+        stepsUsed: 2,
+        sources: COMPLETION.sources,
+        stored: true,
+      },
+    ]);
+    const rows = await options.dataSource.query('SELECT id FROM search_query');
+    expect(rows).toHaveLength(1);
+  });
+
+  it('agent_answer_unavailable when a run was started but never finished', async () => {
+    const agentConfigId = await createAgentConfigId();
+    const searchQueryId = await createSearch({ q: 'gary', agentConfigId });
+    await options.dataSource.query(
+      `INSERT INTO agent_output (user_id, search_query_id, agent_config_id, output)
+       VALUES ($1, $2, $3, NULL)`,
+      [user.id, searchQueryId, agentConfigId],
+    );
+    global.fetch = jest.fn() as any;
+
+    const response = await askAgent(searchQueryId).expect(200);
+
+    expect(parseSseEvents(response.text)).toEqual([
+      { type: 'error', message: 'agent_answer_unavailable' },
+    ]);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('404s for an agentConfigId that does not exist or is not owned by this user', async () => {
     global.fetch = jest.fn() as any;
+    const searchQueryId = await createSearch({
+      q: 'test query',
+      agentConfigId: NON_EXISTENT_ID,
+    });
 
-    await request(app.getHttpServer())
-      .get('/v1/search/agent')
-      .query({ q: 'test query', agentConfigId: NON_EXISTENT_ID })
-      .set('Cookie', cookie)
-      .expect(404);
+    await askAgent(searchQueryId).expect(404);
 
     expect(global.fetch).not.toHaveBeenCalled();
+    const rows = await options.dataSource.query('SELECT id FROM agent_output');
+    expect(rows).toHaveLength(0);
+  });
+
+  it('400s when the search was created without an agentConfigId', async () => {
+    global.fetch = jest.fn() as any;
+    const searchQueryId = await createSearch({ q: 'test query' });
+
+    const response = await askAgent(searchQueryId).expect(400);
+
+    expect(JSON.stringify(response.body)).toContain(
+      'search_has_no_agent_config',
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it("404s for another user's search", async () => {
+    const other = await createUserAndSessionCookie({
+      options,
+      user: userMock.user2,
+    });
+    const searchQueryId = await createSearch(
+      { q: 'test query', agentConfigId: NON_EXISTENT_ID },
+      other.cookie,
+    );
+    global.fetch = jest.fn() as any;
+
+    await askAgent(searchQueryId).expect(404);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('400s when searchQueryId is missing or invalid', async () => {
+    await askAgent(undefined).expect(400);
+    await askAgent('not-a-uuid').expect(400);
+  });
+
+  it('403s when not authenticated', async () => {
+    await askAgent(NON_EXISTENT_ID, null).expect(403);
   });
 
   it('surfaces a failure when the agent service connection itself throws', async () => {
     const agentConfigId = await createAgentConfigId();
+    const searchQueryId = await createSearch({
+      q: 'test query',
+      agentConfigId,
+    });
 
     global.fetch = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
 
@@ -142,10 +294,6 @@ describe('SearchController agent (e2e)', () => {
     // from the explicit 502 branch (agent reachable but returned a
     // non-ok/bodyless response) covered implicitly by the controller's
     // own `if (!upstream.ok || !upstream.body)` check.
-    await request(app.getHttpServer())
-      .get('/v1/search/agent')
-      .query({ q: 'test query', agentConfigId })
-      .set('Cookie', cookie)
-      .expect(500);
+    await askAgent(searchQueryId).expect(500);
   });
 });

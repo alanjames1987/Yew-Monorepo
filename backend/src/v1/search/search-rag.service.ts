@@ -72,9 +72,9 @@ export interface SearchRagOutput {
 
 // Service
 //
-// Runs the same search GET /search does, then has the rag_config's model
+// Runs the saved search's retrieval, then has the rag_config's model
 // summarize the results. Doesn't return the results themselves - the
-// frontend gets those from GET /search, called alongside this or first.
+// frontend gets those from GET /search/results, called alongside this.
 
 @Injectable()
 export class SearchRagService {

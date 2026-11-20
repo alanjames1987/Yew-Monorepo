@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   NotFoundException,
@@ -15,12 +16,17 @@ import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { SearchService } from './search.service';
-import { SearchQueryService } from './search-query.service';
+import {
+  SearchQueryService,
+  searchInputFromQuery,
+} from './search-query.service';
 import { SearchRagService } from './search-rag.service';
 import { SearchAgentService } from './search-agent.service';
 
 import { RagConfigNotFoundError } from '../rag-config/rag-config.error';
+import { RagConfigService } from '../rag-config/rag-config.service';
 import { AgentConfigNotFoundError } from '../agent-config/agent-config.error';
+import { AgentConfigService } from '../agent-config/agent-config.service';
 
 import { RagOutputService } from '../rag-output/rag-output.service';
 import {
@@ -34,7 +40,7 @@ import {
 } from '../agent-output/agent-output.error';
 
 import {
-  SearchReadManyQueryDTO,
+  SearchResultsQueryDTO,
   SearchRagQueryDTO,
   AgentSearchQueryDTO,
 } from './dto/request.dto';
@@ -53,6 +59,8 @@ export class SearchController {
     private readonly searchAgentService: SearchAgentService,
     private readonly ragOutputService: RagOutputService,
     private readonly agentOutputService: AgentOutputService,
+    private readonly ragConfigService: RagConfigService,
+    private readonly agentConfigService: AgentConfigService,
   ) {}
 
   // Commit the response as a 200 text/event-stream. Once this runs the status
@@ -67,83 +75,81 @@ export class SearchController {
     res.flushHeaders();
   }
 
-  @Get()
+  // Runs a saved search (qpjOXRxe). POST /v1/search-query creates the search
+  // and returns its id; this looks the row up and runs it with the stored q,
+  // filters and configs. Paging reuses the same search. The first page-1
+  // request snapshots the top 10 results on the row; later page-1 requests
+  // (refresh, back button) don't write again.
+  @Get('results')
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: SearchReadManyResponseDTO })
-  async search(
+  async results(
     @Req() req: BaseRequest,
-    @Query() query: SearchReadManyQueryDTO,
+    @Query() query: SearchResultsQueryDTO,
   ): Promise<SearchReadManyResponseDTO> {
+    const searchQuery = await this.searchQueryService.readOne({
+      userId: req.user.id,
+      id: query.searchQueryId,
+    });
+    if (!searchQuery) {
+      throw new NotFoundException(
+        `Search query ${query.searchQueryId} not found`,
+      );
+    }
+
+    const stored = searchInputFromQuery(searchQuery.query);
     const { total, results, debug } = await this.searchService.search(
       req.user.id,
       {
-        q: query.q,
-        inIds: query.inIds,
-        ninIds: query.ninIds,
-        sortKey: query.sortKey,
-        sortValue: query.sortValue,
-        createdAtFrom: query.createdAtFrom,
-        createdAtTo: query.createdAtTo,
-        updatedAtFrom: query.updatedAtFrom,
-        updatedAtTo: query.updatedAtTo,
-        inUserIntegrationIds: query.inUserIntegrationIds,
-        ninUserIntegrationIds: query.ninUserIntegrationIds,
-        embeddingConfigId: query.embeddingConfigId,
-        rerankConfigId: query.rerankConfigId,
+        q: stored.q,
+        inIds: stored.inIds,
+        ninIds: stored.ninIds,
+        sortKey: stored.sortKey,
+        sortValue: stored.sortValue,
+        createdAtFrom: stored.createdAtFrom,
+        createdAtTo: stored.createdAtTo,
+        updatedAtFrom: stored.updatedAtFrom,
+        updatedAtTo: stored.updatedAtTo,
+        inUserIntegrationIds: stored.inUserIntegrationIds,
+        ninUserIntegrationIds: stored.ninUserIntegrationIds,
+        embeddingConfigId: stored.embeddingConfigId,
+        rerankConfigId: stored.rerankConfigId,
         skip: query.skip,
         limit: query.limit,
         debug: query.debug,
       },
     );
 
-    // Record the search query (analytics + history), now that we have the
-    // results so we can keep the first 10 in rank order on the row for later
-    // reprocessing/correlation (ddB2QGJ2). The returned row's id is handed back
-    // to the client so a follow-up rag/agent generation can link its output to
-    // this exact search (qlzkg7F8 / rag_output / agent_output).
-    const searchQuery = await this.searchQueryService.createOne({
-      userId: req.user.id,
-      source: 'api',
-      query: {
-        q: query.q,
-        inIds: query.inIds,
-        ninIds: query.ninIds,
-        sortKey: query.sortKey,
-        sortValue: query.sortValue,
-        createdAtFrom: query.createdAtFrom,
-        createdAtTo: query.createdAtTo,
-        updatedAtFrom: query.updatedAtFrom,
-        updatedAtTo: query.updatedAtTo,
-        inUserIntegrationIds: query.inUserIntegrationIds,
-        ninUserIntegrationIds: query.ninUserIntegrationIds,
-        embeddingConfigId: query.embeddingConfigId,
-        skip: query.skip,
-        limit: query.limit,
-        debug: query.debug,
-      },
-      topResults: results.slice(0, 10).map((result, index) => ({
-        contentId: result.id,
-        integrationDomain: result.integrationDomain,
-        rank: index,
-      })),
-    });
+    if (!query.skip) {
+      await this.searchQueryService.setTopResultsIfEmpty(
+        searchQuery.id,
+        results.slice(0, 10).map((result, index) => ({
+          contentId: result.id,
+          integrationDomain: result.integrationDomain,
+          rank: index,
+        })),
+      );
+    }
 
     return new SearchReadManyResponseDTO({
-      query: query,
+      query: { ...stored, skip: query.skip, limit: query.limit },
       pagination: { total },
-      results: results,
+      results,
       debug,
       searchQueryId: searchQuery.id,
     });
   }
 
-  // Same search as GET /search, summarized by the rag_config's model and
-  // streamed back as it's generated rather than waiting for the whole
-  // thing - see the AgentSearchQueryDTO route below for the same SSE
-  // relay shape. Not recorded in search analytics - the frontend calls
-  // this alongside GET /search (or after it), which already records the
-  // query. A skipped or failed summary still ends with a 'done' event;
-  // see its status. Trello card UI3QRycB.
+  // The summary for a saved search (qpjOXRxe), streamed as SSE. Everything
+  // comes from the search_query row - q, filters, and the rag, citation,
+  // rerank and embedding configs - so a summary can't disagree with its
+  // search. A search gets at most one summary: the first call generates and
+  // stores it, and every later call (refresh, history, back button) replays
+  // the stored one without calling the model. A search created without a
+  // ragConfigId can never have a summary; a new search with one is needed.
+  // Known problems before the stream starts are real HTTP errors (404/400);
+  // after it starts, a typed 'error' event. A skipped or failed summary still
+  // ends with a 'done' event; see its status. Trello card UI3QRycB.
   @Get('rag')
   @UseGuards(AuthorizationGuard)
   async rag(
@@ -151,31 +157,63 @@ export class SearchController {
     @Query() query: SearchRagQueryDTO,
     @Res() res: Response,
   ): Promise<void> {
-    // Create-first (qlzkg7F8 / 3jIf1TKP): when this generation is tied to a
-    // search, claim its rag_output row up front - this validates the search
-    // exists and enforces one-output-per-search. The claim row (output null)
-    // exists for the whole generation, so a concurrent/duplicate call for the
-    // same search is rejected before anything is generated. This happens
-    // before startSse so a known error is a clean typed event, nothing run.
-    let ragOutput: { id: string } | null = null;
-    if (query.searchQueryId) {
-      try {
-        ragOutput = await this.ragOutputService.claim({
-          userId: req.user.id,
-          searchQueryId: query.searchQueryId,
-          ragConfigId: query.ragConfigId,
-        });
-      } catch (error) {
-        const message =
-          error instanceof RagOutputSearchQueryNotFoundError ||
-          error instanceof RagOutputAlreadyExistsError
-            ? error.message
-            : 'search_rag_failed';
-        this.startSse(res);
-        res.write(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+    const searchQuery = await this.searchQueryService.readOne({
+      userId: req.user.id,
+      id: query.searchQueryId,
+    });
+    if (!searchQuery) {
+      throw new NotFoundException(
+        `Search query ${query.searchQueryId} not found`,
+      );
+    }
+    const stored = searchInputFromQuery(searchQuery.query);
+    if (!stored.ragConfigId) {
+      throw new BadRequestException(
+        'search_has_no_rag_config: this search was created without a ragConfigId, so it has no summary. Create a new search with one.',
+      );
+    }
+
+    // Already generated (or being generated) for this search.
+    const existing = await this.ragOutputService.readOneForSearch(
+      req.user.id,
+      searchQuery.id,
+    );
+    if (existing) {
+      this.startSse(res);
+      if (existing.output === null) {
+        // A claim row with no output: still generating, or the generation
+        // died. Either way it isn't regenerated (one summary per search).
+        res.write(
+          `data: ${JSON.stringify({ type: 'error', message: 'summary_unavailable' })}\n\n`,
+        );
         res.end();
         return;
       }
+      await this.replayStoredSummary(req.user.id, existing, res);
+      return;
+    }
+
+    // Create-first (qlzkg7F8 / 3jIf1TKP): claim the rag_output row before
+    // generating, so a concurrent call for the same search loses the unique
+    // index race instead of generating a second summary.
+    let ragOutput: { id: string };
+    try {
+      ragOutput = await this.ragOutputService.claim({
+        userId: req.user.id,
+        searchQueryId: searchQuery.id,
+        ragConfigId: stored.ragConfigId,
+      });
+    } catch (error) {
+      const message =
+        error instanceof RagOutputAlreadyExistsError
+          ? 'summary_unavailable'
+          : error instanceof RagOutputSearchQueryNotFoundError
+            ? error.message
+            : 'search_rag_failed';
+      this.startSse(res);
+      res.write(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+      res.end();
+      return;
     }
 
     this.startSse(res);
@@ -192,37 +230,40 @@ export class SearchController {
       const result = await this.searchRagService.summarize(
         req.user.id,
         {
-          ragConfigId: query.ragConfigId,
-          citationConfigId: query.citationConfigId,
-          q: query.q,
-          sortKey: query.sortKey,
-          sortValue: query.sortValue,
-          createdAtFrom: query.createdAtFrom,
-          createdAtTo: query.createdAtTo,
-          inUserIntegrationIds: query.inUserIntegrationIds,
-          ninUserIntegrationIds: query.ninUserIntegrationIds,
-          embeddingConfigId: query.embeddingConfigId,
-          rerankConfigId: query.rerankConfigId,
-          skip: query.skip,
-          limit: query.limit,
+          ragConfigId: stored.ragConfigId,
+          citationConfigId: stored.citationConfigId,
+          q: stored.q,
+          inIds: stored.inIds,
+          ninIds: stored.ninIds,
+          sortKey: stored.sortKey,
+          sortValue: stored.sortValue,
+          createdAtFrom: stored.createdAtFrom,
+          createdAtTo: stored.createdAtTo,
+          updatedAtFrom: stored.updatedAtFrom,
+          updatedAtTo: stored.updatedAtTo,
+          inUserIntegrationIds: stored.inUserIntegrationIds,
+          ninUserIntegrationIds: stored.ninUserIntegrationIds,
+          embeddingConfigId: stored.embeddingConfigId,
+          rerankConfigId: stored.rerankConfigId,
         },
         onChunk,
       );
 
-      // Update the claim row with the generated summary (update-last).
-      if (ragOutput) {
-        await this.ragOutputService.complete(ragOutput.id, fullText);
-      }
+      // Update the claim row with the generated summary (update-last), plus
+      // what a replay needs to look identical.
+      await this.ragOutputService.complete(ragOutput.id, fullText, {
+        status: result.status,
+        sources: result.sources as unknown as Record<string, any>[],
+      });
 
       res.write(
         `data: ${JSON.stringify({ type: 'done', status: result.status, ragConfig: result.ragConfig, sources: result.sources })}\n\n`,
       );
     } catch (error) {
-      // Headers are already committed as a 200 SSE stream by the time
-      // any of this can throw, so a real 404 isn't possible here - a
-      // typed error event is the SSE equivalent, same trade-off already
-      // accepted for the GET /search/agent route below. The claim row is
-      // left as-is (output null) - a refresh makes a new search (3jIf1TKP).
+      // Headers are already committed as a 200 SSE stream by the time any of
+      // this can throw, so a typed error event is the SSE equivalent. The
+      // claim row is left as-is (output null): this search's summary stays
+      // unavailable, and a new search is needed for another try.
       const message =
         error instanceof RagConfigNotFoundError
           ? error.message
@@ -233,11 +274,54 @@ export class SearchController {
     }
   }
 
-  // The frontend never talks to the agent service directly - this is the
-  // only path to it, and it's a full relay: the agent's own SSE events
-  // (status/completion) are piped straight through to the caller,
-  // unmodified, chunk by chunk. See Trello card uiO3yWuw for the full
-  // design history.
+  // Replays a stored summary as the same events a live one sends: the whole
+  // text as one chunk, then 'done' with its stored status and sources, plus
+  // `stored: true` so a client can tell. The rag_config is read fresh
+  // (public fields only, no apiKey); deleting a config cascades its outputs,
+  // so it exists whenever its output does.
+  private async replayStoredSummary(
+    userId: string,
+    stored: {
+      ragConfigId: string;
+      output: string | null;
+      status: string | null;
+      sources: Record<string, any>[] | null;
+    },
+    res: Response,
+  ): Promise<void> {
+    try {
+      const ragConfig = await this.ragConfigService.readOne(
+        userId,
+        stored.ragConfigId,
+      );
+      if (stored.output) {
+        res.write(
+          `data: ${JSON.stringify({ type: 'chunk', text: stored.output })}\n\n`,
+        );
+      }
+      res.write(
+        `data: ${JSON.stringify({ type: 'done', status: stored.status, ragConfig, sources: stored.sources ?? [], stored: true })}\n\n`,
+      );
+    } catch (error) {
+      const message =
+        error instanceof RagConfigNotFoundError
+          ? error.message
+          : 'search_rag_failed';
+      res.write(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+    } finally {
+      res.end();
+    }
+  }
+
+  // The agent answer for a saved search (qpjOXRxe). The frontend never talks
+  // to the agent service directly - this is the only path to it, and it's a
+  // full relay: the agent's own SSE events are piped straight through,
+  // unmodified, chunk by chunk (Trello uiO3yWuw). Everything comes from the
+  // search_query row (q, filters, agent/citation/embedding/rerank configs).
+  // A search gets at most one agent answer: the first call runs the agent and
+  // stores its final 'completion' event; later calls replay that event
+  // without running the agent. A search created without an agentConfigId can
+  // never have an answer; a new search with one is needed.
   @Get('agent')
   @UseGuards(AuthorizationGuard)
   async agent(
@@ -245,28 +329,83 @@ export class SearchController {
     @Query() query: AgentSearchQueryDTO,
     @Res() res: Response,
   ): Promise<void> {
-    // Create-first (qlzkg7F8 / 3jIf1TKP): claim the agent_output row up front
-    // when tied to a search - validates the search exists and enforces
-    // one-output-per-search, so a concurrent/duplicate call is rejected.
-    let agentOutput: { id: string } | null = null;
-    if (query.searchQueryId) {
-      try {
-        agentOutput = await this.agentOutputService.claim({
-          userId: req.user.id,
-          searchQueryId: query.searchQueryId,
-          agentConfigId: query.agentConfigId,
-        });
-      } catch (error) {
-        const message =
-          error instanceof AgentOutputSearchQueryNotFoundError ||
-          error instanceof AgentOutputAlreadyExistsError
+    const searchQuery = await this.searchQueryService.readOne({
+      userId: req.user.id,
+      id: query.searchQueryId,
+    });
+    if (!searchQuery) {
+      throw new NotFoundException(
+        `Search query ${query.searchQueryId} not found`,
+      );
+    }
+    const stored = searchInputFromQuery(searchQuery.query);
+    if (!stored.agentConfigId) {
+      throw new BadRequestException(
+        'search_has_no_agent_config: this search was created without an agentConfigId, so it has no agent answer. Create a new search with one.',
+      );
+    }
+
+    const existing = await this.agentOutputService.readOneForSearch(
+      req.user.id,
+      searchQuery.id,
+    );
+    if (existing) {
+      this.startSse(res);
+      if (existing.output === null) {
+        // A claim row with no answer: still running, or the run died. Either
+        // way it isn't run again (one answer per search).
+        res.write(
+          `data: ${JSON.stringify({ type: 'error', message: 'agent_answer_unavailable' })}\n\n`,
+        );
+      } else {
+        // Replay the stored completion event. Rows from before it was stored
+        // only have the answer text.
+        const completion = existing.completion ?? {
+          outcome: 'answered',
+          stepsUsed: 0,
+          sources: [],
+        };
+        res.write(
+          `data: ${JSON.stringify({ ...completion, type: 'completion', answer: existing.output, stored: true })}\n\n`,
+        );
+      }
+      res.end();
+      return;
+    }
+
+    // The config must exist and be the caller's before the claim:
+    // agent_output.agent_config_id is a foreign key, so claiming against a
+    // missing config would be a constraint error, not a clean 404.
+    try {
+      await this.agentConfigService.readOne(req.user.id, stored.agentConfigId);
+    } catch (error) {
+      if (error instanceof AgentConfigNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+
+    // Create-first (qlzkg7F8 / 3jIf1TKP): claim the agent_output row before
+    // running, so a concurrent call for the same search loses the unique
+    // index race instead of running the agent twice.
+    let agentOutput: { id: string };
+    try {
+      agentOutput = await this.agentOutputService.claim({
+        userId: req.user.id,
+        searchQueryId: searchQuery.id,
+        agentConfigId: stored.agentConfigId,
+      });
+    } catch (error) {
+      const message =
+        error instanceof AgentOutputAlreadyExistsError
+          ? 'agent_answer_unavailable'
+          : error instanceof AgentOutputSearchQueryNotFoundError
             ? error.message
             : 'search_agent_failed';
-        this.startSse(res);
-        res.write(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
-        res.end();
-        return;
-      }
+      this.startSse(res);
+      res.write(`data: ${JSON.stringify({ type: 'error', message })}\n\n`);
+      res.end();
+      return;
     }
 
     let upstream: globalThis.Response;
@@ -280,15 +419,16 @@ export class SearchController {
         // header for an API-key caller.
         cookie: req.headers.cookie || '',
         authorization: req.headers.authorization || '',
-        agentConfigId: query.agentConfigId,
-        q: query.q,
-        inIds: query.inIds,
-        ninIds: query.ninIds,
-        inUserIntegrationIds: query.inUserIntegrationIds,
-        ninUserIntegrationIds: query.ninUserIntegrationIds,
-        embeddingConfigId: query.embeddingConfigId,
-        rerankConfigId: query.rerankConfigId,
-        citationConfigId: query.citationConfigId,
+        agentConfigId: stored.agentConfigId,
+        q: stored.q,
+        inIds: stored.inIds,
+        ninIds: stored.ninIds,
+        inUserIntegrationIds: stored.inUserIntegrationIds,
+        ninUserIntegrationIds: stored.ninUserIntegrationIds,
+        embeddingConfigId: stored.embeddingConfigId,
+        rerankConfigId: stored.rerankConfigId,
+        citationConfigId: stored.citationConfigId,
+        parentSearchQueryId: searchQuery.id,
       });
     } catch (error) {
       if (error instanceof AgentConfigNotFoundError) {
@@ -309,11 +449,11 @@ export class SearchController {
 
     // Tee the relayed SSE stream: every chunk is passed through to the client
     // unchanged, while a decoded copy is parsed to capture the agent's final
-    // answer (the 'completion' event) so it can be persisted to agent_output
+    // 'completion' event so it can be persisted to agent_output
     // (update-last). Parsing the copy never affects the relayed bytes.
     const decoder = new TextDecoder();
     let sseBuffer = '';
-    let finalAnswer: string | null = null;
+    let finalCompletion: Record<string, any> | null = null;
 
     for (;;) {
       const { done, value } = await reader.read();
@@ -337,7 +477,7 @@ export class SearchController {
             event?.type === 'completion' &&
             typeof event.answer === 'string'
           ) {
-            finalAnswer = event.answer;
+            finalCompletion = event;
           }
         } catch {
           // Non-JSON / keep-alive line - ignore.
@@ -346,10 +486,15 @@ export class SearchController {
     }
     res.end();
 
-    // Persist the agent's final answer against its claim row.
-    if (agentOutput && finalAnswer !== null) {
+    // Persist the agent's final answer (and the whole completion event, for
+    // the replay) against its claim row. requestId/timestamp belong to this
+    // run's stream, not the stored answer.
+    if (finalCompletion !== null) {
+      const { requestId, timestamp, ...completion } = finalCompletion;
+      void requestId;
+      void timestamp;
       await this.agentOutputService
-        .complete(agentOutput.id, finalAnswer)
+        .complete(agentOutput.id, finalCompletion.answer, completion)
         .catch(() => undefined);
     }
   }

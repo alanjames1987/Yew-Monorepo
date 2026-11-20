@@ -47,6 +47,12 @@ export class AgentOutputEntity {
   @Column({ type: 'text', nullable: true })
   public output: string | null;
 
+  // The agent's whole final 'completion' event (outcome, stepsUsed, sources,
+  // errorDetail), kept so a stored answer replays exactly (qpjOXRxe). Null on
+  // a claim row and on rows written before it was added.
+  @Column({ type: 'jsonb', nullable: true })
+  public completion: Record<string, any> | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 

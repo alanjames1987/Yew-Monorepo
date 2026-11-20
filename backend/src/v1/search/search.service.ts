@@ -688,7 +688,7 @@ export class SearchService {
   }
 
   /**
-   * Final rerank stage for GET /search. Reorders the top `candidateWindow`
+   * Final rerank stage for search results. Reorders the top `candidateWindow`
    * of the fused candidate list (orderedIds) by BLENDING the cross-encoder's
    * relevance with the fusion score (see RERANK_BLEND_ALPHA_DEFAULT), then
    * applies the real skip/limit page slice. Passage-level: each candidate
@@ -1195,7 +1195,7 @@ export class SearchService {
   }
 
   /**
-   * Retrieval for the summary feature (GET /search/rag). GET /search
+   * Retrieval for the summary feature (GET /search/rag). GET /search/results
    * returns whole documents in page order; a summary instead wants only the
    * top few, most-relevant *passages*, so the model summarizes the best
    * material rather than a page of truncated documents stuffed in by rank.

@@ -1,3 +1,24 @@
+// Header naming the user search an agent run answers (qpjOXRxe). Must match
+// PARENT_SEARCH_QUERY_ID_HEADER in backend/src/mcp/tools/search.tool.ts.
+export const PARENT_SEARCH_QUERY_ID_HEADER = "x-yew-parent-search-query-id";
+
+// The headers every MCP call carries: whichever credential authenticated the
+// originating request (an API-key Authorization header when present,
+// otherwise the session cookie), plus the parent search when there is one.
+export function buildMcpHeaders(
+  cookie: string,
+  authorization?: string,
+  parentSearchQueryId?: string,
+): Record<string, string> {
+  const headers: Record<string, string> = authorization
+    ? { Authorization: authorization }
+    : { Cookie: cookie };
+  if (parentSearchQueryId) {
+    headers[PARENT_SEARCH_QUERY_ID_HEADER] = parentSearchQueryId;
+  }
+  return headers;
+}
+
 // One instance per run, scoped to exactly one user's forwarded credential -
 // the agent is stateless between calls, so nothing here is reused across
 // requests. This is the ONLY way the agent is allowed to reach Yew's
@@ -13,6 +34,8 @@ export class McpClient {
     // Full `Authorization` header value (e.g. `Bearer <apiKey>`) when the run
     // was API-key authenticated. Takes precedence over the cookie when set.
     private readonly authorization?: string,
+    // The user search this run answers - see PARENT_SEARCH_QUERY_ID_HEADER.
+    private readonly parentSearchQueryId?: string,
   ) {}
 
   // require(), not import - this project emits plain CommonJS, and a
@@ -33,11 +56,11 @@ export class McpClient {
     } = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
     /* eslint-enable @typescript-eslint/no-var-requires */
 
-    // Replay whichever credential authenticated the originating request: an
-    // API-key Authorization header when present, otherwise the session cookie.
-    const authHeaders: Record<string, string> = this.authorization
-      ? { Authorization: this.authorization }
-      : { Cookie: this.cookie };
+    const authHeaders = buildMcpHeaders(
+      this.cookie,
+      this.authorization,
+      this.parentSearchQueryId,
+    );
 
     this.client = new Client({ name: "yew-agent", version: "0.0.1" });
     this.transport = new StreamableHTTPClientTransport(

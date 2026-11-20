@@ -41,10 +41,10 @@ function loadCookie() {
   return session.cookie;
 }
 
-function buildQueryUrl(mode, query, limit, embeddingConfigId, userIntegrationIds) {
-  const params = new URLSearchParams();
-  params.set('q', query);
-  params.set('limit', String(limit));
+// The saved-search body for one eval query (Trello qpjOXRxe). Same mode
+// rules as before; only the transport changed (POST then GET by id).
+function buildSearchBody(mode, query, embeddingConfigId, userIntegrationIds) {
+  const body = { q: query };
 
   // Every mode scopes to the known crawler/wikipedia user-integrations -
   // without this, a plain-text query runs against the whole account
@@ -53,57 +53,68 @@ function buildQueryUrl(mode, query, limit, embeddingConfigId, userIntegrationIds
   // running postgres/elasticsearch mode post-rename-fix and getting 0%
   // hit@1 across the board, with every top-3 result a mail.google.com link.
   if (userIntegrationIds?.length) {
-    for (const id of userIntegrationIds) {
-      params.append('inUserIntegrationIds', id);
-    }
+    body.inUserIntegrationIds = userIntegrationIds;
   }
 
   if (mode === 'postgres') {
     // No longer possible - Trello card QYTBsIfA removed the legacy
-    // Postgres search engine and inEngines/ninEngines entirely.
-    // GET /v1/search now always fuses both OpenSearch text engines
-    // unconditionally, so there's no way to isolate Postgres-only
-    // behavior anymore.
+    // Postgres search engine and inEngines/ninEngines entirely. Search
+    // now always fuses both OpenSearch text engines unconditionally, so
+    // there's no way to isolate Postgres-only behavior anymore.
     throw new Error("'postgres' mode no longer exists - QYTBsIfA removed the legacy Postgres search engine");
   } else if (mode === 'elasticsearch') {
     // Kept as the CLI's mode name since every eval-history.jsonl record
     // uses it. No-op now (inEngines is gone - see QYTBsIfA) - the real
-    // request always fuses both OpenSearch text engines together
-    // regardless of this param, which is a broader result set than this
-    // mode historically produced (opensearch alone). Kept as a no-op
-    // rather than removed so URLs built by this mode stay comparable in
-    // shape to old eval-history.jsonl records; the actual engine set run
-    // server-side is no longer controllable from here.
+    // search always fuses both OpenSearch text engines together, which is
+    // a broader result set than this mode historically produced
+    // (opensearch alone).
   } else if (mode === 'vector') {
     // No longer possible - ninEngines (the only way to exclude the text
     // engines for a pure-vector search) was removed by QYTBsIfA.
     throw new Error("'vector' mode no longer exists - QYTBsIfA removed ninEngines, so text engines can no longer be excluded");
   } else if (mode === 'hybrid') {
-    // Same no-op caveat as 'elasticsearch' above.
     if (!embeddingConfigId) {
       throw new Error('hybrid mode requires an embeddingConfigId in current-config.json');
     }
-    params.set('embeddingConfigIds', embeddingConfigId);
+    // Singular: the backend takes one embeddingConfigId. This used to send
+    // `embeddingConfigIds`, which the backend silently stripped, so hybrid
+    // runs were really text-only.
+    body.embeddingConfigId = embeddingConfigId;
   } else {
     throw new Error(`Unknown mode: ${mode}`);
   }
 
-  return `${BASE_URL}/v1/search?${params.toString()}`;
+  return body;
 }
 
 async function runQuery(cookie, mode, query, limit, embeddingConfigId, userIntegrationIds) {
-  const url = buildQueryUrl(mode, query, limit, embeddingConfigId, userIntegrationIds);
-  const res = await fetch(url, {
-    headers: { Cookie: cookie },
-    // ES cold connections have been observed taking up to ~60-90s from
-    // this network path - generous timeout to avoid false negatives.
+  const body = buildSearchBody(mode, query, embeddingConfigId, userIntegrationIds);
+  // ES cold connections have been observed taking up to ~60-90s from this
+  // network path - generous timeouts to avoid false negatives.
+  const created = await fetch(`${BASE_URL}/v1/search-query`, {
+    method: 'POST',
+    headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(120000),
   });
-  const body = await res.json();
-  if (!res.ok) {
-    throw new Error(`${res.status}: ${JSON.stringify(body)}`);
+  const createdBody = await created.json();
+  if (!created.ok) {
+    throw new Error(`${created.status}: ${JSON.stringify(createdBody)}`);
   }
-  return (body.results || []).map((r) => r.content && r.content.source);
+
+  const params = new URLSearchParams({
+    searchQueryId: createdBody.result.id,
+    limit: String(limit),
+  });
+  const res = await fetch(`${BASE_URL}/v1/search/results?${params.toString()}`, {
+    headers: { Cookie: cookie },
+    signal: AbortSignal.timeout(120000),
+  });
+  const resultsBody = await res.json();
+  if (!res.ok) {
+    throw new Error(`${res.status}: ${JSON.stringify(resultsBody)}`);
+  }
+  return (resultsBody.results || []).map((r) => r.content && r.content.source);
 }
 
 async function main() {

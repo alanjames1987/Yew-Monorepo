@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { AddressInfo } from 'net';
+import { default as request } from 'supertest';
 
 // See test/mcp/mcp-sdk-client.d.ts for why these are imported by exact
 // dist path rather than the package's ./client subpath export.
@@ -353,5 +354,92 @@ describe('MCP search tool (e2e)', () => {
     } finally {
       await transport.close();
     }
+  });
+
+  // qpjOXRxe: the agent sends the user search it is answering as the
+  // x-yew-parent-search-query-id header; the MCP search row records it only
+  // when that search belongs to the same user.
+  describe('parent search link', () => {
+    async function mcpRowsFor(userId: string) {
+      return options.dataSource.query(
+        `SELECT parent_search_query_id FROM search_query
+         WHERE user_id = $1 AND source = 'mcp'`,
+        [userId],
+      );
+    }
+
+    async function callSearch(headers: Record<string, string>) {
+      const { client, transport } = await connectClient(headers);
+      try {
+        await client.callTool({ name: 'search', arguments: { q: 'snail' } });
+      } finally {
+        await transport.close();
+      }
+    }
+
+    async function createUserSearch(cookie: string): Promise<string> {
+      const response = await request(app.getHttpServer())
+        .post('/v1/search-query')
+        .set('Cookie', cookie)
+        .send({ q: 'have you seen this snail' })
+        .expect(201);
+      return response.body.result.id;
+    }
+
+    it('records the parent when it is your own search', async () => {
+      const { user, cookie } = await createUserAndSessionCookie({
+        options,
+        user: { ...userMock.user, email: 'parent-own@example.com' },
+      });
+      const parentId = await createUserSearch(cookie);
+
+      await callSearch({
+        Cookie: cookie,
+        'x-yew-parent-search-query-id': parentId,
+      });
+
+      expect(await mcpRowsFor(user.id)).toEqual([
+        { parent_search_query_id: parentId },
+      ]);
+    });
+
+    it("ignores another user's search", async () => {
+      const other = await createUserAndSessionCookie({
+        options,
+        user: { ...userMock.user2, email: 'parent-other@example.com' },
+      });
+      const otherSearchId = await createUserSearch(other.cookie);
+      const { user, cookie } = await createUserAndSessionCookie({
+        options,
+        user: { ...userMock.user, email: 'parent-victim@example.com' },
+      });
+
+      await callSearch({
+        Cookie: cookie,
+        'x-yew-parent-search-query-id': otherSearchId,
+      });
+
+      expect(await mcpRowsFor(user.id)).toEqual([
+        { parent_search_query_id: null },
+      ]);
+    });
+
+    it('ignores a malformed or missing header', async () => {
+      const { user, cookie } = await createUserAndSessionCookie({
+        options,
+        user: { ...userMock.user, email: 'parent-none@example.com' },
+      });
+
+      await callSearch({
+        Cookie: cookie,
+        'x-yew-parent-search-query-id': 'not-a-uuid',
+      });
+      await callSearch({ Cookie: cookie });
+
+      expect(await mcpRowsFor(user.id)).toEqual([
+        { parent_search_query_id: null },
+        { parent_search_query_id: null },
+      ]);
+    });
   });
 });

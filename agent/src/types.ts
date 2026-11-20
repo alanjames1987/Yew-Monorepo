@@ -52,6 +52,11 @@ export interface AgentBootstrapRequest {
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
   embeddingConfigId?: string;
+
+  // The user search this run answers (qpjOXRxe). Sent on every MCP call as
+  // the PARENT_SEARCH_QUERY_ID_HEADER header so the backend records each
+  // search the agent makes as a child of it. Absent for CLI runs.
+  parentSearchQueryId?: string;
 }
 
 export interface AgentStreamEventBase {

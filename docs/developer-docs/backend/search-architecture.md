@@ -156,25 +156,44 @@ API directly.
 
 ## Search summaries
 
-`GET /v1/search/summary` takes every `GET /v1/search` parameter plus a
-required `ragConfigId`, runs the same `SearchService.search()`, and has
-that RAG config's model summarize the results
-(`backend/src/v1/search/search-summary.service.ts`). It returns the
-standard one-result response (`operation: 'search.summary'`) with:
+A search is a saved record first (Trello qpjOXRxe). The flow is:
 
-- `result.summary` - the summary text, or `""`.
-- `result.status` - a readable outcome: `processed from N results`,
+1. `POST /v1/search-query` saves the search - `q`, the filters, and every
+   config id (embedding, rerank, rag, agent, citation) - and returns its id
+   without running it. Changing `q` or any of those creates a new search;
+   paging does not.
+2. `GET /v1/search/results?searchQueryId=...&skip=...&limit=...` runs one
+   page of it. The first page-1 request saves the top 10 results on the row
+   (`topResults`); later ones don't write again.
+3. `GET /v1/search/rag?searchQueryId=...` streams the summary (SSE). It takes
+   only the id: `q`, filters and the rag/citation/rerank/embedding configs all
+   come from the saved row, so a summary can't disagree with its search.
+   `GET /v1/search/agent?searchQueryId=...` works the same way for the agent.
+
+The frontend fires steps 2 and 3 in parallel once step 1 returns, so the
+summary is always stored against the right search. Retrieval for the summary
+is its own passage-level search (`SearchService.searchForRag`), not the
+results page.
+
+A search gets **at most one summary**. The first `/search/rag` call claims a
+`rag_output` row, generates and stores the text plus the final status and
+cited sources; every later call replays the stored summary (one `chunk`, then
+`done` with `stored: true`) without calling the model. A started but
+unfinished summary returns an `error` event `summary_unavailable` and is not
+retried. A search created without a `ragConfigId` can never have a summary -
+`/search/rag` returns 400 `search_has_no_rag_config`; a new search with one is
+needed. The agent follows the same rules (`agent_output`, the whole
+`completion` event stored, `agent_answer_unavailable`,
+`search_has_no_agent_config`). The agent's own MCP searches are saved with
+`parent_search_query_id` pointing at the user's search.
+
+The stream's `done` event carries:
+
+- `status` - a readable outcome: `processed from N results`,
   `failed from N results` or `skipped from 0 results`.
-- `result.ragConfig` - the RAG config that was used, credentials removed,
-  so the frontend can show which model wrote the summary.
-
-It deliberately does **not** return the search results. The frontend
-calls it alongside `GET /v1/search` (or after it, when the user asks for
-a summary) and shows those results instead. The two calls run the search
-separately, so in principle they can see different results if content
-changes between them; keeping them in sync is left for later. It also
-doesn't record the query in search analytics - `GET /v1/search` already
-does.
+- `ragConfig` - the RAG config that was used, credentials removed, so the
+  frontend can show which model wrote the summary.
+- `sources` - cited sources (empty without a citation config).
 
 A skipped or failed summary is still a successful request (HTTP 200);
 `status` is how the caller tells them apart:

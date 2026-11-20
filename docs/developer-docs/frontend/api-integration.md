@@ -10,7 +10,7 @@ The backend URL is configured in `src/lib/config.ts`:
 import { config } from '$lib/config';
 
 // Use in API calls
-const url = `${config.BACKEND_URL}/v1/search`;
+const url = `${config.BACKEND_URL}/v1/search/results`;
 ```
 
 Default: `http://localhost:3000` (the local-dev fallback in `config.ts`; real deployments set `BACKEND_URL` explicitly - see [Local Deployment Setup](/dev/getting-started/local-deployment)).
@@ -35,20 +35,24 @@ This is what `search.svelte`, `user-integration.svelte`, `user-integration-by-id
 
 ### Simple GET Request
 
-From `search.svelte`:
+From `search-query.svelte`:
 
 ```typescript
 const response = await authenticatedFetch(
-  `${config.BACKEND_URL}/v1/search?q=${encodeURIComponent(searchQuery)}`,
+  `${config.BACKEND_URL}/v1/search-query/${encodeURIComponent(id)}`,
   { method: 'GET', headers: { 'Content-Type': 'application/json' } },
 );
 
 if (!response.ok) {
-  throw new Error('Failed to fetch search results');
+  throw new Error('Failed to fetch search query');
 }
 
 const data = await response.json();
 ```
+
+Search itself is two calls: `POST /v1/search-query` saves the search and
+returns its id, then `GET /v1/search/results?searchQueryId=...` fetches a
+page (see `startNewSearch`/`fetchResults` in `search.svelte`).
 
 ### Paginated GET Request
 
@@ -158,15 +162,15 @@ interface PaginatedResponse<T> {
 ### Simple
 
 ```typescript
-const query = encodeURIComponent(searchQuery);
-const url = `${config.BACKEND_URL}/v1/search?q=${query}`;
+const id = encodeURIComponent(searchQueryId);
+const url = `${config.BACKEND_URL}/v1/search/results?searchQueryId=${id}`;
 ```
 
 ### Multiple Parameters
 
 ```typescript
-const apiUrl = new URL(`${config.BACKEND_URL}/v1/search`);
-apiUrl.searchParams.set('q', searchQuery);
+const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/results`);
+apiUrl.searchParams.set('searchQueryId', searchQueryId);
 apiUrl.searchParams.set('skip', skip.toString());
 apiUrl.searchParams.set('limit', limit.toString());
 

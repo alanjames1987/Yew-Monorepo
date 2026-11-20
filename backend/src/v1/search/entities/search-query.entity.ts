@@ -10,8 +10,8 @@ import {
 
 import { UserEntity } from '../../user/entities/user.entity';
 
-// Where a recorded search originated. 'api' = the REST GET /v1/search
-// endpoint; 'mcp' = the MCP search tool. Set at each entry point before the
+// Where a recorded search originated. 'api' = the REST API
+// (POST /v1/search-query, qpjOXRxe); 'mcp' = the MCP search tool. Set at each entry point before the
 // query reaches SearchQueryService (see qlzkg7F8). The const array is the
 // single source of truth, reused for readMany's inSources/ninSources
 // validation so the allowed values can't drift from this type.
@@ -52,6 +52,15 @@ export class SearchQueryEntity {
   })
   public topResults: Record<string, any>[] | null;
 
+  // The search that caused this one, e.g. the user search an agent's MCP
+  // searches were made for (qpjOXRxe). Null for user searches and for
+  // outside MCP clients.
+  @Column({
+    type: 'uuid',
+    nullable: true,
+  })
+  public parentSearchQueryId: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 
@@ -59,4 +68,8 @@ export class SearchQueryEntity {
   @ManyToOne(() => UserEntity)
   @JoinColumn({ name: 'user_id' })
   user: UserEntity;
+
+  @ManyToOne(() => SearchQueryEntity, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'parent_search_query_id' })
+  parentSearchQuery: SearchQueryEntity | null;
 }

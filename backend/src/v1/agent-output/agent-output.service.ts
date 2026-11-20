@@ -97,10 +97,29 @@ export class AgentOutputService {
    * Fill in the generated answer for a previously-claimed agent_output
    * (update-last). Sets output and bumps updatedAt for the given id.
    */
-  async complete(id: string, output: string): Promise<void> {
+  async complete(
+    id: string,
+    output: string,
+    completion: Record<string, any> | null = null,
+  ): Promise<void> {
     await this.agentOutputRepository.update(id, {
       output,
+      completion,
       updatedAt: new Date(),
+    });
+  }
+
+  /**
+   * The caller's agent_output for one search, if any (at most one exists).
+   * Used to replay a stored answer instead of running the agent again
+   * (qpjOXRxe).
+   */
+  async readOneForSearch(
+    userId: string,
+    searchQueryId: string,
+  ): Promise<AgentOutputEntity | null> {
+    return await this.agentOutputRepository.findOne({
+      where: { userId, searchQueryId },
     });
   }
 

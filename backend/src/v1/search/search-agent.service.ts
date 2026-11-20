@@ -31,6 +31,9 @@ export interface SearchAgentInput {
   // credentials - the agent has no DB) and passes it to the agent, which
   // scores its retrieved sources against the answer and emits them.
   citationConfigId?: string;
+  // The user search this run answers; the agent's own MCP searches are
+  // recorded as its children (qpjOXRxe).
+  parentSearchQueryId?: string;
 }
 
 // Backend-side fallback only - a crude backstop for the one case the
@@ -118,6 +121,7 @@ export class SearchAgentService {
       inUserIntegrationIds: input.inUserIntegrationIds,
       ninUserIntegrationIds: input.ninUserIntegrationIds,
       embeddingConfigId: input.embeddingConfigId,
+      parentSearchQueryId: input.parentSearchQueryId,
     };
 
     this.logger.logWithContext(

@@ -1,9 +1,14 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsOptional, IsArray, IsIn } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
-import { BaseReadManyResponseDTO } from '../../../common/dto/responses';
+import {
+  BaseCreateOneResponseDTO,
+  BaseReadManyResponseDTO,
+  BaseReadOneResponseDTO,
+} from '../../../common/dto/responses';
+import { SearchRecordedQueryDTO } from './request.dto';
 import {
   SEARCH_QUERY_SOURCES,
   SearchQuerySource,
@@ -67,8 +72,37 @@ export class SearchQueryResult {
   })
   public source: SearchQuerySource;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The search that caused this one, e.g. the user search an agent made this MCP search for. Null for user searches.',
+  })
+  public parentSearchQueryId: string | null;
+
   @ApiProperty({ type: Date })
   public createdAt: Date;
+}
+
+// POST /v1/search-query - starts the search chain (qpjOXRxe). Every field
+// that defines a search: q, the filters, and every config id. A change to
+// any of them is a new search; pagination (skip/limit) is not part of a
+// search, so it's left off, as is the per-request debug flag. OmitType keeps
+// the same validators/transforms as the search params, so a stored search
+// is exactly what the search pipeline expects.
+export class SearchQueryCreateOneBodyDTO extends OmitType(
+  SearchRecordedQueryDTO,
+  ['skip', 'limit', 'debug'] as const,
+) {}
+
+export class SearchQueryCreateOneResponseDTO extends BaseCreateOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'searchQuery.createOne';
+  }
+
+  @ApiProperty({ type: SearchQueryResult })
+  public result: SearchQueryResult;
 }
 
 export class SearchQueryReadManyResponseDTO extends BaseReadManyResponseDTO {
@@ -79,4 +113,14 @@ export class SearchQueryReadManyResponseDTO extends BaseReadManyResponseDTO {
 
   @ApiProperty({ type: [SearchQueryResult] })
   public results: SearchQueryResult[];
+}
+
+export class SearchQueryReadOneResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'searchQuery.readOne';
+  }
+
+  @ApiProperty({ type: SearchQueryResult })
+  public result: SearchQueryResult;
 }

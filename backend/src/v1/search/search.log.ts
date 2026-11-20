@@ -5,7 +5,7 @@ export const searchLogs = createLogs('searchLogs', {
   searchComplete: 'Search completed: returned $COUNT results',
   searchUnexpectedError: 'Unexpected error during search operation: $ERROR',
 
-  // Rerank stage (GET /search, rerankConfigId) - all three are best-effort:
+  // Rerank stage (GET /search/results, rerankConfigId) - all three are best-effort:
   // a rerank problem never fails the search, it falls back to fusion order.
   rerankApplied:
     'Reranked top $WINDOW candidates with rerank config $RERANK_CONFIG_ID',

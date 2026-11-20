@@ -10,7 +10,10 @@ import {
   clearSearchIndices,
 } from '../../util/index-content-for-search';
 
-describe('SearchController (e2e)', () => {
+// A search's filters, paging and sort, through the saved-search flow
+// (qpjOXRxe): POST /v1/search-query saves q + filters, GET /v1/search/results
+// runs one page of it. (Was GET /v1/search, removed by qpjOXRxe.)
+describe('Saved search filters (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie;
@@ -28,7 +31,30 @@ describe('SearchController (e2e)', () => {
     await App.close();
   });
 
-  describe('GET /v1/search', () => {
+  // Saves the search (everything but the page) and runs one page of it.
+  async function runSearch(
+    params: Record<string, any>,
+    as: string | null = cookie,
+  ) {
+    const { skip, limit, ...search } = params;
+    const created = request(app.getHttpServer())
+      .post('/v1/search-query')
+      .send(search);
+    const createdResponse = await (as ? created.set('Cookie', as) : created);
+    if (createdResponse.status !== 201) {
+      return createdResponse;
+    }
+    const results = request(app.getHttpServer())
+      .get('/v1/search/results')
+      .query({
+        searchQueryId: createdResponse.body.result.id,
+        ...(skip !== undefined ? { skip } : {}),
+        ...(limit !== undefined ? { limit } : {}),
+      });
+    return as ? results.set('Cookie', as) : results;
+  }
+
+  describe('POST /v1/search-query + GET /v1/search/results', () => {
     beforeEach(async () => {
       const values = await createUserAndSessionCookie({
         options: options,
@@ -90,11 +116,8 @@ describe('SearchController (e2e)', () => {
       );
       await indexContentForSearch(app, goodbye);
 
-      const response = await request(app.getHttpServer())
-        .get('/v1/search')
-        .query({ q: 'Hello' })
-        .set('Cookie', cookie)
-        .expect(200);
+      const response = await runSearch({ q: 'Hello' });
+      expect(response.status).toBe(200);
 
       expect(response.body.requestId).toBeDefined();
       expect(response.body.timestamp).toBeDefined();
@@ -150,14 +173,11 @@ describe('SearchController (e2e)', () => {
         );
       await indexContentForSearch(app, recentContent);
 
-      const response = await request(app.getHttpServer())
-        .get('/v1/search')
-        .query({
-          q: 'content',
-          createdAtFrom: new Date('2024-11-01').getTime(),
-        })
-        .set('Cookie', cookie)
-        .expect(200);
+      const response = await runSearch({
+        q: 'content',
+        createdAtFrom: new Date('2024-11-01').toISOString(),
+      });
+      expect(response.status).toBe(200);
 
       expect(response.body.operation).toBe('search.readMany');
       expect(response.body.pagination.total).toBe(1);
@@ -209,12 +229,11 @@ describe('SearchController (e2e)', () => {
       );
       await indexContentForSearch(app, content2);
 
-      const response = await request(app.getHttpServer())
-        .get(
-          `/v1/search?q=Integration&inUserIntegrationIds[]=${userIntegration1.id}`,
-        )
-        .set('Cookie', cookie)
-        .expect(200);
+      const response = await runSearch({
+        q: 'Integration',
+        inUserIntegrationIds: [userIntegration1.id],
+      });
+      expect(response.status).toBe(200);
 
       expect(response.body.operation).toBe('search.readMany');
       expect(response.body.pagination.total).toBe(1);
@@ -268,12 +287,11 @@ describe('SearchController (e2e)', () => {
       );
       await indexContentForSearch(app, content2);
 
-      const response = await request(app.getHttpServer())
-        .get(
-          `/v1/search?q=Integration&ninUserIntegrationIds[]=${userIntegration1.id}`,
-        )
-        .set('Cookie', cookie)
-        .expect(200);
+      const response = await runSearch({
+        q: 'Integration',
+        ninUserIntegrationIds: [userIntegration1.id],
+      });
+      expect(response.status).toBe(200);
 
       expect(response.body.operation).toBe('search.readMany');
       expect(response.body.pagination.total).toBe(1);
@@ -308,26 +326,30 @@ describe('SearchController (e2e)', () => {
         await indexContentForSearch(app, saved);
       }
 
-      const response = await request(app.getHttpServer())
-        .get('/v1/search')
-        .query({ q: 'Content', skip: 0, limit: 2 })
-        .set('Cookie', cookie)
-        .expect(200);
+      const response = await runSearch({ q: 'Content', skip: 0, limit: 2 });
+      expect(response.status).toBe(200);
 
       expect(response.body.operation).toBe('search.readMany');
       expect(response.body.pagination.total).toBe(5);
       expect(response.body.results.length).toBe(2);
     });
 
-    it('(error) throws 400 when query parameter is missing', async () => {
-      await request(app.getHttpServer())
-        .get('/v1/search')
-        .set('Cookie', cookie)
-        .expect(400);
+    it('(error) throws 400 when q is missing', async () => {
+      const response = await runSearch({});
+      expect(response.status).toBe(400);
     });
 
     it('(error) throws 403 when not authenticated', async () => {
-      await request(app.getHttpServer()).get('/v1/search?q=test').expect(403);
+      const response = await runSearch({ q: 'test' }, null);
+      expect(response.status).toBe(403);
+    });
+
+    it('(error) GET /v1/search no longer exists', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/search')
+        .query({ q: 'test' })
+        .set('Cookie', cookie)
+        .expect(404);
     });
 
     it('(success) sorts by externalTimestamp ascending', async () => {
@@ -366,15 +388,12 @@ describe('SearchController (e2e)', () => {
       await indexContentForSearch(app, older);
       await indexContentForSearch(app, newer);
 
-      const response = await request(app.getHttpServer())
-        .get('/v1/search')
-        .query({
-          q: 'sortable',
-          sortKey: 'externalTimestamp',
-          sortValue: 'asc',
-        })
-        .set('Cookie', cookie)
-        .expect(200);
+      const response = await runSearch({
+        q: 'sortable',
+        sortKey: 'externalTimestamp',
+        sortValue: 'asc',
+      });
+      expect(response.status).toBe(200);
 
       expect(response.body.results.map((r: any) => r.id)).toEqual([
         older.id,

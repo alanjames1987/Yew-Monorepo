@@ -3,7 +3,13 @@ import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
-import { seedUserIntegration } from './util/seed';
+import {
+  seedUserIntegration,
+  seedContent,
+  createConfigViaApi,
+  skipFirstRunTutorial,
+} from './util/seed';
+import { BACKEND_URL } from './util/database';
 import { indexSearchContent, clearSearchContent } from './util/opensearch';
 import { expectGuardedRouteRendered } from './util/render';
 
@@ -54,4 +60,153 @@ test('search returns and renders a matching result', async ({ page }) => {
   await input.press('Enter');
 
   await expect(page.getByText('Zebraphone Quarterly')).toBeVisible();
+});
+
+// z8HBGUFF: the content sidebar's record lives in the URL, so a hard refresh
+// on #/search?userIntegrationContentId=... reopens it, and closing it drops
+// the param again.
+test('content sidebar restores from the URL and clears it on close', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const userIntegrationId = await seedUserIntegration(db, userId, {
+    domain: 'ftp',
+    name: 'Sidebar Source',
+  });
+  const contentId = await seedContent(db, userId, userIntegrationId, {
+    domain: 'ftp',
+    title: 'Snail Notes',
+    body: 'Gary ran away to Rock Bottom',
+  });
+
+  await page.goto(`/#/search?userIntegrationContentId=${contentId}`);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Gary ran away to Rock Bottom')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  expect(page.url()).not.toContain('userIntegrationContentId');
+});
+
+// qpjOXRxe: a search is a saved record first. The URL holds only its id,
+// pages reuse it, and a summary is always stored against the search it
+// summarized.
+function searchQueryIdFrom(url: string): string | null {
+  const hash = new URL(url).hash;
+  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  return new URLSearchParams(query).get('searchQueryId');
+}
+
+async function searchFor(page: import('@playwright/test').Page, q: string) {
+  const input = page.locator('input[aria-label="Search query"]').first();
+  await input.fill(q);
+  await input.press('Enter');
+}
+
+async function countRows(sql: string, params: unknown[] = []) {
+  const { rows } = await db.query<{ c: number }>(sql, params);
+  return Number(rows[0].c);
+}
+
+test('each summary is stored against the search it summarized', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  const userIntegrationId = await seedUserIntegration(db, userId);
+  await indexSearchContent({
+    userId,
+    userIntegrationId,
+    title: 'Zebraphone Quarterly',
+    body: 'the zebraphone revenue report',
+  });
+  await indexSearchContent({
+    userId,
+    userIntegrationId,
+    title: 'Quokka Notes',
+    body: 'the quokka field notes',
+  });
+  const ragConfig = await createConfigViaApi(page, 'rag-config', {
+    name: 'Linking summary',
+  });
+  const setting = await page.request.patch(`${BACKEND_URL}/v1/user-setting`, {
+    data: { defaultRagConfigId: ragConfig.id },
+  });
+  expect(setting.ok()).toBeTruthy();
+
+  await page.goto('/#/search');
+  await searchFor(page, 'zebraphone');
+  await expect(page.getByText('Zebraphone Quarterly')).toBeVisible();
+  const first = searchQueryIdFrom(page.url());
+  expect(first).toBeTruthy();
+  await expect
+    .poll(() =>
+      countRows(
+        'SELECT count(*) AS c FROM rag_output WHERE search_query_id = $1',
+        [first],
+      ),
+    )
+    .toBe(1);
+
+  await searchFor(page, 'quokka');
+  await expect(page.getByText('Quokka Notes')).toBeVisible();
+  const second = searchQueryIdFrom(page.url());
+  expect(second).toBeTruthy();
+  expect(second).not.toBe(first);
+  await expect
+    .poll(() =>
+      countRows(
+        'SELECT count(*) AS c FROM rag_output WHERE search_query_id = $1',
+        [second],
+      ),
+    )
+    .toBe(1);
+  // The first search still has exactly its own summary - the second one
+  // didn't land on it (the old off-by-one bug).
+  expect(
+    await countRows(
+      'SELECT count(*) AS c FROM rag_output WHERE search_query_id = $1',
+      [first],
+    ),
+  ).toBe(1);
+});
+
+test('paging reuses the search and a hard refresh restores it', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  const userIntegrationId = await seedUserIntegration(db, userId);
+  for (let i = 1; i <= 12; i++) {
+    await indexSearchContent({
+      userId,
+      userIntegrationId,
+      title: `Zebraphone Report ${i}`,
+      body: `zebraphone report number ${i}`,
+    });
+  }
+
+  await page.goto('/#/search');
+  await searchFor(page, 'zebraphone');
+  await expect(page.getByText('Zebraphone Report').first()).toBeVisible();
+  const id = searchQueryIdFrom(page.url());
+  expect(id).toBeTruthy();
+
+  await page.getByRole('button', { name: 'Go to next page' }).click();
+  await expect.poll(() => page.url()).toContain('page=2');
+  expect(searchQueryIdFrom(page.url())).toBe(id);
+  const titles = page.getByText(/^Zebraphone Report \d+$/);
+  await expect(titles).toHaveCount(2);
+  expect(await countRows('SELECT count(*) AS c FROM search_query')).toBe(1);
+
+  await page.reload();
+  await expect(
+    page.locator('input[aria-label="Search query"]').first(),
+  ).toHaveValue('zebraphone');
+  await expect(titles).toHaveCount(2);
+  expect(searchQueryIdFrom(page.url())).toBe(id);
+  expect(await countRows('SELECT count(*) AS c FROM search_query')).toBe(1);
 });

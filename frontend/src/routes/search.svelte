@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { querystring } from 'svelte-spa-router';
+  import { updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Input } from '$lib/components/ui/input';
@@ -230,10 +231,21 @@
   let contentSidebarTitle = $state('');
   let contentSidebarBody = $state('');
   let contentSidebarError = $state('');
+  // The open record's id, mirrored into the URL as userIntegrationContentId
+  // so a hard refresh reopens the sidebar (z8HBGUFF).
+  let contentSidebarContentId = $state<string | null>(null);
 
   // Id of the search_query recorded for the current search, threaded into the
   // rag/agent generation calls so their stored output links to this search.
-  let lastSearchQueryId = $state<string | null>(null);
+  let currentSearchQueryId = $state<string | null>(null);
+  // Resolves once onMount's fetchFilterOptions has applied the user's saved
+  // defaults. A search started before that (typing fast on page load) would
+  // be saved without them - and a saved search's configs never change, so
+  // e.g. it could never get a summary. startNewSearch waits on it.
+  let filterOptionsReady: Promise<void> = Promise.resolve();
+  // The agent config the current search was created with. Asking with a
+  // different one is a config change, so it creates a new search (qpjOXRxe).
+  let currentSearchAgentConfigId = $state<string | null>(null);
 
   // Pagination state
   let currentPage = $state(1);
@@ -566,8 +578,7 @@
     // looking at the Agent tab (axedASbW).
     activeAnswerTab = 'summary';
 
-    // Trigger search
-    performSearch();
+    startNewSearch();
   }
 
   /**
@@ -592,7 +603,8 @@
     totalResults = 0;
     totalPages = 1;
     currentPage = 1;
-    lastSearchQueryId = null;
+    currentSearchQueryId = null;
+    currentSearchAgentConfigId = null;
 
     summaryText = null;
     summarySources = [];
@@ -609,9 +621,12 @@
   /**
    * handlePaginationClick - Handles pagination button clicks
    */
+  // Paging is a view of the same search, not a new one (qpjOXRxe): it keeps
+  // the search id and only fetches that page of results.
   function handlePaginationClick(newPage: number) {
     currentPage = newPage;
-    performSearch();
+    writeSearchUrl();
+    fetchResults();
   }
 
   /**
@@ -623,8 +638,7 @@
     selectedEmbeddingConfigId = id;
 
     if (hasSearched) {
-      currentPage = 1;
-      performSearch();
+      startNewSearch();
     }
   }
 
@@ -637,8 +651,7 @@
     selectedRagConfigId = id;
 
     if (hasSearched) {
-      currentPage = 1;
-      performSearch();
+      startNewSearch();
     }
   }
 
@@ -651,21 +664,20 @@
     selectedRerankConfigId = id;
 
     if (hasSearched) {
-      currentPage = 1;
-      performSearch();
+      startNewSearch();
     }
   }
 
   /**
    * handleCitationConfigChange - Switches which citation config scores the
-   * summary's sources (or "No Citations"). Only the summary depends on it,
-   * so this re-runs just the summary, not the whole search.
+   * summary's sources (or "No Citations"). Like every config change this is
+   * a new search (qpjOXRxe), so results re-run too.
    */
   function handleCitationConfigChange(id: string) {
     selectedCitationConfigId = id;
 
     if (hasSearched) {
-      fetchSummary();
+      startNewSearch();
     }
   }
 
@@ -677,28 +689,27 @@
     selectedIntegrationIds = ids;
 
     if (hasSearched) {
-      currentPage = 1;
-      performSearch();
+      startNewSearch();
     }
   }
 
   // core logic
 
   /**
-   * fetchSummary - A separate request to /v1/search/rag, built from
-   * the exact same filter params as the main search (see performSearch).
-   * Independent loading state, fired alongside the main search rather
-   * than blocking on it. Streams via SSE (type: 'chunk'/'done'/'error') -
-   * summaryText fills in live as the model generates it, rather than
-   * waiting for the whole thing. A skipped/failed summary (still a
-   * 'done' event, see its status) just means no card renders, not an
-   * error toast, since this is supplementary to the actual results. See
-   * Trello card UI3QRycB.
+   * fetchSummary - The current search's summary from /v1/search/rag, by
+   * searchQueryId only (qpjOXRxe). Fired alongside fetchResults rather than
+   * blocking on it, with its own loading state. Streams via SSE
+   * (type: 'chunk'/'done'/'error') - summaryText fills in live as the model
+   * generates it; a stored summary arrives as one chunk. A skipped/failed
+   * summary (still a 'done' event, see its status) just means no card
+   * renders, not an error toast, since this is supplementary to the actual
+   * results. See Trello card UI3QRycB.
    */
   function fetchSummary() {
     summaryEventSource?.close();
 
-    if (!selectedRagConfigId) {
+    // A search without a rag config can never have a summary (qpjOXRxe).
+    if (!selectedRagConfigId || !currentSearchQueryId) {
       summaryText = null;
       isSummaryLoading = false;
       return;
@@ -708,34 +719,10 @@
     summaryText = null;
     summarySources = [];
 
-    const skip = (currentPage - 1) * RESULTS_PER_PAGE;
-
+    // Everything (q, filters, configs) comes from the saved search; a summary
+    // already generated for it is replayed, not regenerated.
     const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/rag`);
-    apiUrl.searchParams.set('q', searchQuery);
-    apiUrl.searchParams.set('skip', skip.toString());
-    apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
-    apiUrl.searchParams.set('ragConfigId', selectedRagConfigId);
-
-    // Link the generated output back to the search that produced it.
-    if (lastSearchQueryId) {
-      apiUrl.searchParams.set('searchQueryId', lastSearchQueryId);
-    }
-
-    if (selectedEmbeddingConfigId) {
-      apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
-    }
-
-    if (selectedRerankConfigId) {
-      apiUrl.searchParams.set('rerankConfigId', selectedRerankConfigId);
-    }
-
-    if (selectedCitationConfigId) {
-      apiUrl.searchParams.set('citationConfigId', selectedCitationConfigId);
-    }
-
-    for (const id of selectedIntegrationIds) {
-      apiUrl.searchParams.append('inUserIntegrationIds', id);
-    }
+    apiUrl.searchParams.set('searchQueryId', currentSearchQueryId);
 
     summaryEventSource = new EventSource(apiUrl.toString(), {
       withCredentials: true,
@@ -782,38 +769,27 @@
    * again. No reset/retry yet - this is the terminal state for the
    * current query once it completes.
    */
-  function runAgent() {
-    if (!selectedAgentConfigId || isAgentRunning) return;
+  async function runAgent() {
+    if (!selectedAgentConfigId || isAgentRunning || !currentSearchQueryId) {
+      return;
+    }
+
+    // A different agent model than the search was created with is a config
+    // change: make a new search with it first (qpjOXRxe).
+    if (selectedAgentConfigId !== currentSearchAgentConfigId) {
+      const created = await startNewSearch();
+      if (!created) return;
+    }
 
     agentEventSource?.close();
     agentEvents = [];
     isAgentRunning = true;
     hasAgentRun = true;
 
+    // Everything comes from the saved search; an answer already generated
+    // for it is replayed, not run again.
     const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/agent`);
-    apiUrl.searchParams.set('q', searchQuery);
-    apiUrl.searchParams.set('agentConfigId', selectedAgentConfigId);
-
-    // Link the generated output back to the search that produced it.
-    if (lastSearchQueryId) {
-      apiUrl.searchParams.set('searchQueryId', lastSearchQueryId);
-    }
-
-    if (selectedEmbeddingConfigId) {
-      apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
-    }
-
-    if (selectedRerankConfigId) {
-      apiUrl.searchParams.set('rerankConfigId', selectedRerankConfigId);
-    }
-
-    if (selectedCitationConfigId) {
-      apiUrl.searchParams.set('citationConfigId', selectedCitationConfigId);
-    }
-
-    for (const id of selectedIntegrationIds) {
-      apiUrl.searchParams.append('inUserIntegrationIds', id);
-    }
+    apiUrl.searchParams.set('searchQueryId', currentSearchQueryId!);
 
     agentEventSource = new EventSource(apiUrl.toString(), {
       withCredentials: true,
@@ -854,8 +830,17 @@
    * remote file path) as its title. Never calls the MCP server - that's
    * for the agent only.
    */
-  async function openContentSidebar(result: { id: string; title: string }) {
+  async function openContentSidebar(
+    result: { id: string; title: string },
+    { restoring = false }: { restoring?: boolean } = {},
+  ) {
     contentSidebarOpen = true;
+    contentSidebarContentId = result.id;
+    // On restore the id is already in the URL (writeSearchUrl keeps it while
+    // the sidebar is open), so don't push a duplicate history entry.
+    if (!restoring) {
+      updateRouteQuery({ userIntegrationContentId: result.id });
+    }
     contentSidebarLoading = true;
     contentSidebarTitle = '';
     contentSidebarBody = '';
@@ -885,98 +870,118 @@
   }
 
   /**
-   * performSearch - Central function for all search operations
-   * Handles URL updates, API calls, and result updates
+   * writeSearchUrl - The search page's URL is just the saved search's id
+   * (qpjOXRxe): #/search?searchQueryId=...&page=N. A hard refresh restores
+   * everything else from the search record. Lives in the hash's own
+   * querystring, not the page's (see Trello pWV3oebq). An open content
+   * sidebar stays in it too (z8HBGUFF).
    */
-  async function performSearch() {
-    // Update URL with current query, page, and filters - without these,
-    // a refresh loses the selected ragConfig/embeddingConfig/integrations
-    // and silently falls back to fetchFilterOptions()'s "first available"
-    // defaults. See Trello card tznKUWSs.
-    //
-    // These live in the hash's own querystring (#/search?q=...), not the
-    // page's querystring (?q=...#/search) - hash routing only skips a
-    // full page reload when navigating to another route if the part of
-    // the URL before the hash is unchanged. Putting state before the
-    // hash meant any other link (which has no querystring) always
-    // differed there, forcing a real reload on every navigation away
-    // from search. See Trello card pWV3oebq.
+  function writeSearchUrl() {
     const params = new URLSearchParams();
-    params.set('q', searchQuery);
-
+    if (currentSearchQueryId) {
+      params.set('searchQueryId', currentSearchQueryId);
+    }
     if (currentPage > 1) {
       params.set('page', currentPage.toString());
     }
-
-    if (selectedRagConfigId) {
-      params.set('ragConfigId', selectedRagConfigId);
-    }
-
-    if (selectedEmbeddingConfigId) {
-      params.set('embeddingConfigId', selectedEmbeddingConfigId);
-    }
-
-    if (selectedRerankConfigId) {
-      params.set('rerankConfigId', selectedRerankConfigId);
-    }
-
-    if (selectedCitationConfigId) {
-      params.set('citationConfigId', selectedCitationConfigId);
-    }
-
-    for (const id of selectedIntegrationIds) {
-      params.append('integrationIds', id);
+    if (contentSidebarOpen && contentSidebarContentId) {
+      params.set('userIntegrationContentId', contentSidebarContentId);
     }
 
     const url = new URL(window.location.href);
     url.search = '';
     url.hash = `/search?${params.toString()}`;
     window.history.pushState({}, '', url);
+  }
 
-    // Set loading state
-    isLoading = true;
-
-    // A new query is a fresh context - any in-flight or completed agent
-    // run belonged to the previous query, so it's discarded rather than
-    // left showing a stale answer under the new results. This is the
-    // one case that does reset agent state; switching answer tabs never
-    // does (see runAgent).
+  // Answers belong to one search: a new search discards any agent run.
+  function resetAgentState() {
     agentEventSource?.close();
     agentEvents = [];
     isAgentRunning = false;
     hasAgentRun = false;
+  }
 
-    // Fire the summary request in parallel, independent of the main
-    // search below - not awaited, has its own loading/error handling.
-    fetchSummary();
+  /**
+   * startNewSearch - Saves a new search (POST /v1/search-query) with the
+   * query and every current selection, then fetches its first page of
+   * results and its summary in parallel - both by the new id, so the
+   * summary is always linked to the right search (qpjOXRxe). Called for a
+   * new query and for every config/filter change; never for paging.
+   * Returns false if the search couldn't be created.
+   */
+  async function startNewSearch(): Promise<boolean> {
+    isLoading = true;
+    await filterOptionsReady;
+    resetAgentState();
+    summaryEventSource?.close();
+    summaryText = null;
+    summarySources = [];
+
+    const body: Record<string, unknown> = { q: searchQuery };
+    if (selectedEmbeddingConfigId)
+      body.embeddingConfigId = selectedEmbeddingConfigId;
+    if (selectedRerankConfigId) body.rerankConfigId = selectedRerankConfigId;
+    if (selectedRagConfigId) body.ragConfigId = selectedRagConfigId;
+    if (selectedAgentConfigId) body.agentConfigId = selectedAgentConfigId;
+    if (selectedCitationConfigId)
+      body.citationConfigId = selectedCitationConfigId;
+    if (selectedIntegrationIds.length > 0) {
+      body.inUserIntegrationIds = selectedIntegrationIds;
+    }
 
     try {
-      // Calculate skip for pagination
-      const skip = (currentPage - 1) * RESULTS_PER_PAGE;
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/search-query`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`Search failed: ${response.statusText}`);
+      }
+      const data = await response.json();
+      currentSearchQueryId = data.result.id;
+      currentSearchAgentConfigId = selectedAgentConfigId || null;
+    } catch (error) {
+      console.error('Search error:', error);
+      toast.error(
+        error instanceof Error ? error.message : 'Failed to perform search',
+      );
+      searchResults = [];
+      totalResults = 0;
+      totalPages = 1;
+      isLoading = false;
+      return false;
+    }
 
-      const apiUrl = new URL(`${config.BACKEND_URL}/v1/search`);
-      apiUrl.searchParams.set('q', searchQuery);
+    currentPage = 1;
+    writeSearchUrl();
+    fetchSummary();
+    await fetchResults();
+    return true;
+  }
+
+  /**
+   * fetchResults - One page of the current search's results
+   * (GET /v1/search/results). The search itself never changes here.
+   */
+  async function fetchResults() {
+    if (!currentSearchQueryId) return;
+    isLoading = true;
+
+    try {
+      const skip = (currentPage - 1) * RESULTS_PER_PAGE;
+      const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/results`);
+      apiUrl.searchParams.set('searchQueryId', currentSearchQueryId);
       apiUrl.searchParams.set('skip', skip.toString());
       apiUrl.searchParams.set('limit', RESULTS_PER_PAGE.toString());
 
-      if (selectedEmbeddingConfigId) {
-        apiUrl.searchParams.set('embeddingConfigId', selectedEmbeddingConfigId);
-      }
-
-      if (selectedRerankConfigId) {
-        apiUrl.searchParams.set('rerankConfigId', selectedRerankConfigId);
-      }
-
-      for (const id of selectedIntegrationIds) {
-        apiUrl.searchParams.append('inUserIntegrationIds', id);
-      }
-
-      // Call the API
       const response = await authenticatedFetch(apiUrl.toString(), {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
       });
 
       if (!response.ok) {
@@ -984,19 +989,10 @@
       }
 
       const data: ApiSearchResponse = await response.json();
-
-      // Capture the recorded search_query id so the rag/agent generation
-      // calls can link their output back to this exact search.
-      lastSearchQueryId = data.searchQueryId ?? null;
-
-      // Map API results to display format
       searchResults = data.results.map(mapApiResultToDisplay);
-
-      // Update pagination state
       totalResults = data.pagination.total;
       totalPages = Math.ceil(totalResults / RESULTS_PER_PAGE);
 
-      // Scroll to top of results
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       console.error('Search error:', error);
@@ -1011,71 +1007,105 @@
     }
   }
 
+  /**
+   * restoreSearch - Rebuilds the page from a saved search on a hard refresh
+   * or shared link (qpjOXRxe): its query and every selection come from the
+   * record, then that page of results, its summary (replayed if it already
+   * exists) and, if the agent already answered it, the stored answer.
+   */
+  async function restoreSearch(id: string, page: number) {
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/search-query/${encodeURIComponent(id)}`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) {
+        throw new Error('That search could not be found.');
+      }
+      const data = await response.json();
+      const query = data.result.query ?? {};
+
+      searchInput = query.q ?? '';
+      searchQuery = query.q ?? '';
+      selectedEmbeddingConfigId = query.embeddingConfigId ?? '';
+      selectedRerankConfigId = query.rerankConfigId ?? '';
+      selectedRagConfigId = query.ragConfigId ?? '';
+      selectedAgentConfigId = query.agentConfigId ?? '';
+      selectedCitationConfigId = query.citationConfigId ?? '';
+      selectedIntegrationIds = query.inUserIntegrationIds ?? [];
+      currentSearchQueryId = data.result.id;
+      currentSearchAgentConfigId = query.agentConfigId ?? null;
+      currentPage = page;
+      hasSearched = true;
+    } catch (error) {
+      console.error('Failed to restore search:', error);
+      toast.error(
+        error instanceof Error ? error.message : 'Failed to restore search',
+      );
+      return false;
+    }
+
+    fetchSummary();
+    restoreAgentAnswer();
+    await fetchResults();
+    return true;
+  }
+
+  // Replays the agent's stored answer when the restored search has one.
+  // Never starts a new run: the agent stays opt-in.
+  async function restoreAgentAnswer() {
+    if (!currentSearchQueryId || !currentSearchAgentConfigId) return;
+    try {
+      const params = new URLSearchParams({
+        inSearchQueryIds: currentSearchQueryId,
+        limit: '1',
+      });
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/agent-output?${params.toString()}`,
+        { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data.results?.[0]?.output) {
+        runAgent();
+      }
+    } catch (error) {
+      console.error('Failed to check for a stored agent answer:', error);
+    }
+  }
+
   // lifecycle
 
   onMount(async () => {
     const urlParams = new URLSearchParams(get(querystring) ?? '');
-    const query = urlParams.get('q') || '';
-    const page = urlParams.get('page');
+    const searchQueryId = urlParams.get('searchQueryId');
+    const pageParam = parseInt(urlParams.get('page') ?? '1', 10);
+    const page = !isNaN(pageParam) && pageParam > 0 ? pageParam : 1;
 
-    // Restore filter selections before fetchFilterOptions() runs - it only
-    // applies the user's saved default for a config when nothing is already
-    // selected, so setting these first preserves what the URL asked for
-    // instead of being overridden. See Trello card tznKUWSs.
-    const ragConfigId = urlParams.get('ragConfigId');
-    if (ragConfigId) {
-      selectedRagConfigId = ragConfigId;
+    // Reopen the content sidebar before anything rewrites the URL, so
+    // writeSearchUrl keeps its id (z8HBGUFF).
+    const userIntegrationContentId = urlParams.get('userIntegrationContentId');
+    if (userIntegrationContentId) {
+      openContentSidebar(
+        { id: userIntegrationContentId, title: '' },
+        { restoring: true },
+      );
     }
 
-    const embeddingConfigId = urlParams.get('embeddingConfigId');
-    if (embeddingConfigId) {
-      selectedEmbeddingConfigId = embeddingConfigId;
-    }
-
-    const rerankConfigId = urlParams.get('rerankConfigId');
-    if (rerankConfigId) {
-      selectedRerankConfigId = rerankConfigId;
-    }
-
-    const citationConfigId = urlParams.get('citationConfigId');
-    if (citationConfigId) {
-      selectedCitationConfigId = citationConfigId;
-    }
-
-    const integrationIds = urlParams.getAll('integrationIds');
-    if (integrationIds.length > 0) {
-      selectedIntegrationIds = integrationIds;
-    }
-
-    // A restored search (q present) whose URL omits a config id means the
-    // user explicitly turned that stage off (e.g. "No Summary" / "Do not
-    // use Vector Search") when it was built (see performSearch) - don't let
-    // fetchFilterOptions re-apply the user's saved default and silently turn
-    // it back on. A fresh, un-searched load still gets the saved default.
-    // See Trello Vsx8CxS3/0paoXnYb.
-    await fetchFilterOptions({
-      skipRagDefault: !!query && !ragConfigId,
-      skipEmbeddingDefault: !!query && !embeddingConfigId,
-      skipRerankDefault: !!query && !rerankConfigId,
-      skipCitationDefault: !!query && !citationConfigId,
+    // A restored search defines every selection itself, including "off"
+    // ones, so the user's saved defaults must not be applied on top of it.
+    // A fresh, un-searched load still gets the saved defaults. See Trello
+    // Vsx8CxS3/0paoXnYb.
+    filterOptionsReady = fetchFilterOptions({
+      skipRagDefault: !!searchQueryId,
+      skipEmbeddingDefault: !!searchQueryId,
+      skipRerankDefault: !!searchQueryId,
+      skipCitationDefault: !!searchQueryId,
     });
+    await filterOptionsReady;
 
-    // Set query from URL
-    if (query) {
-      searchInput = query;
-      searchQuery = query;
-      hasSearched = true;
-
-      // Set page from URL if present
-      if (page) {
-        const pageNum = parseInt(page, 10);
-        if (!isNaN(pageNum) && pageNum > 0) {
-          currentPage = pageNum;
-        }
-      }
-
-      // Trigger search with URL parameters
-      performSearch();
+    if (searchQueryId) {
+      await restoreSearch(searchQueryId, page);
     }
   });
 
@@ -1088,7 +1118,7 @@
   //
   // This listens to the browser's hashchange event and reads the real
   // window.location.hash rather than svelte-spa-router's $querystring store.
-  // performSearch writes the URL with history.pushState, which neither fires
+  // writeSearchUrl writes the URL with history.pushState, which neither fires
   // hashchange nor updates $querystring - so a fresh search never triggers a
   // reset (good), but it also means $querystring is stale and useless here.
   // A genuine hash navigation (the sidebar link, back/forward) is the only
@@ -1098,7 +1128,7 @@
       const hash = window.location.hash;
       const queryIndex = hash.indexOf('?');
       const query = queryIndex === -1 ? '' : hash.slice(queryIndex + 1);
-      if (!new URLSearchParams(query).has('q') && hasSearched) {
+      if (!new URLSearchParams(query).has('searchQueryId') && hasSearched) {
         resetToNewSearch();
       }
     };
@@ -1447,7 +1477,10 @@
            agent run keeps streaming/accumulating regardless of which
            tab is active; switching back just re-shows whatever has
            already happened. -->
-      {#if ragConfigs.length > 0 || agentConfigs.length > 0}
+      <!-- Summary and agent answers belong to the search as a whole, so
+           they only show with page 1 (qpjOXRxe). Paging away and back
+           keeps them without regenerating. -->
+      {#if (ragConfigs.length > 0 || agentConfigs.length > 0) && currentPage === 1}
         <Tabs bind:value={activeAnswerTab} class="mb-6">
           <TabsList>
             {#if ragConfigs.length > 0}
@@ -1719,7 +1752,15 @@
 <!-- Content sidebar for "display: internal" results - see
      openContentSidebar. Lives at the page root, not inside the results
      list, so it isn't torn down by pagination/search state changes. -->
-<Sheet bind:open={contentSidebarOpen}>
+<Sheet
+  bind:open={contentSidebarOpen}
+  onOpenChange={(open) => {
+    if (!open) {
+      contentSidebarContentId = null;
+      updateRouteQuery({ userIntegrationContentId: null });
+    }
+  }}
+>
   <SheetContent class="w-full gap-0 sm:w-1/2 sm:max-w-none">
     <SheetHeader>
       <SheetTitle class="break-all">

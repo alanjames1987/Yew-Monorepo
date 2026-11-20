@@ -172,7 +172,8 @@ large integration's full re-embed.
 
 ## Searching
 
-`GET /v1/search` always runs both text engines (OpenSearch BM25, plain
-and chunk-based) fused together. Passing `embeddingConfigIds` (a list)
-additionally merges in one or more vector searches, ranked via
-magnitude-aware score fusion alongside the text results.
+A search always runs both text engines (OpenSearch BM25, plain and
+chunk-based) fused together. Saving the search (`POST /v1/search-query`) with
+an `embeddingConfigId` additionally merges in a vector search against that
+config's index, ranked via magnitude-aware score fusion alongside the text
+results. Results come from `GET /v1/search/results?searchQueryId=...`.

@@ -169,10 +169,16 @@ export async function runAgent(
     embeddingConfigId,
     inUserIntegrationIds,
     ninUserIntegrationIds,
+    parentSearchQueryId,
   } = request;
   const { onEvent, mcpServerUrl, watchdogTimeoutMs } = options;
   const watchdog = new Watchdog(watchdogTimeoutMs);
-  const mcp = new McpClient(mcpServerUrl, cookie, authorization);
+  const mcp = new McpClient(
+    mcpServerUrl,
+    cookie,
+    authorization,
+    parentSearchQueryId,
+  );
 
   let step = 0;
 

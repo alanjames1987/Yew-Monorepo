@@ -2,7 +2,11 @@ import { Client } from 'pg';
 import type { Page } from '@playwright/test';
 
 import { BACKEND_URL } from './database';
-import { FAKE_LLM_MODEL, FAKE_LLM_BASE_URL, FAKE_LLM_API_KEY } from './fake-llm-server';
+import {
+  FAKE_LLM_MODEL,
+  FAKE_LLM_BASE_URL,
+  FAKE_LLM_API_KEY,
+} from './fake-llm-server';
 
 // Data-setup helpers for UI tests. These create preconditions (via direct
 // Postgres or the API) so a test can then exercise and assert the UI. They
@@ -73,6 +77,20 @@ export async function seedContent(
     ],
   );
   return rows[0].id;
+}
+
+// Mark the first-run tutorial as skipped for userId, so its overlay doesn't
+// cover the page in a test that clicks into page content (App.svelte starts
+// it for any user without a status row).
+export async function skipFirstRunTutorial(
+  db: Client,
+  userId: string,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO "tutorial_status" (user_id, tutorial_name, status)
+     VALUES ($1, 'firstTimeSetup', 'skipped')`,
+    [userId],
+  );
 }
 
 // Seed an oauth_client + oauth_consent for userId so the consent page lists

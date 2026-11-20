@@ -30,7 +30,15 @@ export function getRouteParam(name: string): string | null {
 export function updateRouteQuery(
   updates: Record<string, string | number | null | undefined>,
 ): void {
-  const params = new URLSearchParams(get(querystring) ?? '');
+  // Read the live hash, not svelte-spa-router's $querystring: that store only
+  // updates on hashchange, and pushState (this function, performSearch) never
+  // fires one - so after the first update it is stale and merging into it
+  // would silently drop params written since.
+  const hash = window.location.hash;
+  const queryIndex = hash.indexOf('?');
+  const params = new URLSearchParams(
+    queryIndex === -1 ? '' : hash.slice(queryIndex + 1),
+  );
   for (const [key, value] of Object.entries(updates)) {
     if (value === null || value === undefined || value === '') {
       params.delete(key);
