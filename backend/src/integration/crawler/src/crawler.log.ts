@@ -25,17 +25,12 @@ export const crawlerLogs = createLogs('crawlerLogs', {
     'Crawl page skipped because normalized URL was already handled: $NORMALIZED_URL',
   crawlSkippedByRefreshPolicy:
     'Crawl page skipped because refresh policy prevented refetch: $NORMALIZED_URL',
-  proxyConfigurationObserved:
-    'Proxy configuration observed: enabled=$PROXY_ENABLED proxy=$PROXY_SERVER',
   renderRequestStarted:
     'Render request started for $TARGET_URL via headless crawler',
   renderRequestComplete:
     'Render request complete for $TARGET_URL with status $STATUS_CODE',
   renderRequestFailed:
     'Render request failed for $TARGET_URL with error: $ERROR',
-  renderEgressIpObserved:
-    'Render egress IP observed: $RENDER_EGRESS_IP (source: $RENDER_EGRESS_IP_SOURCE)',
-  renderEgressIpProbeFailed: 'Render egress IP probe failed with error: $ERROR',
   crawlOutputCreated:
     'Crawl output created for $CANONICAL_URL with status $STATUS_CODE',
   crawlCandidateLinksCollected:

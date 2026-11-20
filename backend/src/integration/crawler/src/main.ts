@@ -466,17 +466,6 @@ export class CrawlerIntegration extends BaseIntegration {
           proxyServer: this.sanitizeProxyServer(HEADLESS_CRAWLER_PROXY_SERVER),
         },
       );
-
-      if (HEADLESS_CRAWLER_PROXY_SERVER) {
-        this.logger.logWithContext(crawlerLogs.proxyConfigurationObserved, {
-          module: 'CrawlerIntegration',
-          method: 'request',
-          userIntegrationId: this.userIntegrationId,
-          proxyEnabled: true,
-          proxyServer: this.sanitizeProxyServer(HEADLESS_CRAWLER_PROXY_SERVER),
-        });
-        await this.probeRenderEgressIp();
-      }
     }
 
     const upstream = await fetch(renderUrl, {
@@ -554,53 +543,6 @@ export class CrawlerIntegration extends BaseIntegration {
       },
       text: async () => html,
     } as unknown as Response;
-  }
-
-  private async probeRenderEgressIp(): Promise<string | null> {
-    try {
-      const response = await this.fetchFromHeadlessCrawler(
-        'https://api.ipify.org?format=json',
-        false,
-      );
-      const body = await response.text();
-      const parsed = JSON.parse(body);
-      const renderEgressIp = parsed?.ip || parsed?.IP || parsed?.origin || null;
-
-      if (this.logger && renderEgressIp) {
-        this.logger.logWithContext(
-          crawlerLogs.renderEgressIpObserved.replace({
-            renderEgressIp,
-            renderEgressIpSource: 'https://api.ipify.org?format=json',
-          }),
-          {
-            module: 'CrawlerIntegration',
-            method: 'probeRenderEgressIp',
-            userIntegrationId: this.userIntegrationId,
-            renderEgressIp,
-            renderEgressIpSource: 'https://api.ipify.org?format=json',
-          },
-        );
-      }
-
-      return typeof renderEgressIp === 'string' ? renderEgressIp : null;
-    } catch (error) {
-      if (this.logger) {
-        this.logger.errorWithContext(
-          crawlerLogs.renderEgressIpProbeFailed.replace({
-            error: error instanceof Error ? error.message : String(error),
-          }),
-          error instanceof Error ? error.stack || '' : String(error),
-          {
-            module: 'CrawlerIntegration',
-            method: 'probeRenderEgressIp',
-            userIntegrationId: this.userIntegrationId,
-            errorMessage:
-              error instanceof Error ? error.message : String(error),
-          },
-        );
-      }
-      return null;
-    }
   }
 
   private async handleCrawlPage(task: CrawlerTask): Promise<CrawlerTaskResult> {
