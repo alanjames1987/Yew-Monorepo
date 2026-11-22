@@ -11,6 +11,9 @@ import {
   HEADLESS_CRAWLER_URL,
   HEADLESS_CRAWLER_TOKEN,
   HEADLESS_CRAWLER_PROXY_SERVER,
+  HEADLESS_CRAWLER_PROXY_ROTATE_URL,
+  HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN,
+  HEADLESS_CRAWLER_ROTATE_ON_STATUS,
 } from '../../../common/config/secrets';
 
 export type CrawlerTaskType = 'start' | 'crawlPage';
@@ -406,6 +409,53 @@ export class CrawlerIntegration extends BaseIntegration {
       .trim();
   }
 
+  /**
+   * Asks yew-proxy for a new Tor identity (POST /rotate-identity). Never
+   * throws: a failed rotation still lets the task retry, just through the
+   * same exit (or the next scheduled rotation's).
+   */
+  protected async rotateProxyIdentity(statusCode: number): Promise<void> {
+    const context = {
+      module: 'CrawlerIntegration',
+      method: 'rotateProxyIdentity',
+      userIntegrationId: this.userIntegrationId,
+      statusCode,
+    };
+
+    if (!HEADLESS_CRAWLER_PROXY_ROTATE_URL) {
+      this.logger?.warnWithContext(
+        crawlerLogs.proxyIdentityRotateSkipped.replace({ statusCode }),
+        context,
+      );
+      return;
+    }
+
+    try {
+      const response = await fetch(HEADLESS_CRAWLER_PROXY_ROTATE_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN}`,
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        throw new Error(
+          `yew-proxy returned ${response.status}: ${await response.text()}`,
+        );
+      }
+      this.logger?.logWithContext(
+        crawlerLogs.proxyIdentityRotated.replace({ statusCode }),
+        context,
+      );
+    } catch (error: any) {
+      const message = error?.message || String(error);
+      this.logger?.warnWithContext(
+        crawlerLogs.proxyIdentityRotateFailed.replace({ error: message }),
+        { ...context, errorMessage: message },
+      );
+    }
+  }
+
   private sanitizeProxyServer(proxyServer: string): string {
     if (!proxyServer) {
       return '';
@@ -507,9 +557,16 @@ export class CrawlerIntegration extends BaseIntegration {
           },
         );
       }
-      throw new Error(
+      // Keep headless-crawler's own status on the error so the poller's
+      // retry check sees it - its 429 means its queue is full (the
+      // 2026-11-17 backfill lost ~50k pages to that), which is worth a
+      // retry, not a straight failure. No proxy rotation here: the target
+      // site never saw the request.
+      const error: any = new Error(
         `headless-crawler request failed (${upstream.status}): ${errorMessage}`,
       );
+      error.status = upstream.status;
+      throw error;
     }
 
     const targetStatus =
@@ -663,11 +720,41 @@ export class CrawlerIntegration extends BaseIntegration {
         `Crawler request failed for ${currentUrl}: ${error?.message || 'unknown error'}`,
       );
       wrapped.code = error?.code;
+      wrapped.status = error?.status;
       wrapped.cause = error;
       throw wrapped;
     }
 
     const statusCode = response.status;
+
+    // The site is throttling or blocking this exit IP (N7LUdqgv): get a
+    // fresh Tor identity, then fail the task as retryable so the poller
+    // re-runs it with backoff through the new exit. The error page is never
+    // saved as content.
+    if (HEADLESS_CRAWLER_ROTATE_ON_STATUS.includes(statusCode)) {
+      if (this.logger) {
+        this.logger.warnWithContext(
+          crawlerLogs.crawlRetryableStatus.replace({
+            currentUrl,
+            statusCode,
+          }),
+          {
+            module: 'CrawlerIntegration',
+            method: 'handleCrawlPage',
+            userIntegrationId: this.userIntegrationId,
+            currentUrl,
+            statusCode,
+          },
+        );
+      }
+      await this.rotateProxyIdentity(statusCode);
+      const error: any = new Error(
+        `Crawler got status ${statusCode} for ${currentUrl}; retrying through a new proxy identity`,
+      );
+      error.status = statusCode;
+      error.retryable = true;
+      throw error;
+    }
 
     // A previously-known page now reporting not-found is a direct,
     // first-hand delete signal - no content to build, no traversal to run

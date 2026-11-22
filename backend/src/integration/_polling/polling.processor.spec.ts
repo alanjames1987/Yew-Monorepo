@@ -449,6 +449,45 @@ describe('PollingProcessor', () => {
       // Verify that updateOne was NOT called
       expect(userIntegrationService.updateOne).not.toHaveBeenCalled();
     });
+
+    // N7LUdqgv: the crawler marks its own error retryable after rotating
+    // the proxy on a configured status (e.g. 403), which isn't in the
+    // processor's built-in 429/503/504 list.
+    it('schedules retry for an error the integration marked retryable', async () => {
+      const mockJob: any = {
+        id: 'test-job-id',
+        data: {
+          userIntegrationId: 'integration-123',
+          userId: 'user-456',
+          integrationDomain: 'crawler',
+          credentials: {},
+          task: { type: 'crawlPage', payload: {} },
+        },
+      };
+
+      const blocked: any = new Error('Crawler got status 403');
+      blocked.status = 403;
+      blocked.retryable = true;
+
+      const integrationLoaderService = processor[
+        'integrationLoaderService'
+      ] as any;
+      integrationLoaderService.getInstance = jest
+        .fn()
+        .mockImplementation(() => ({
+          initialize: jest.fn().mockResolvedValue(undefined),
+          runTask: jest.fn().mockRejectedValue(blocked),
+        }));
+
+      const taskRunner = processor['taskRunner'] as any;
+      const result = await processor.handleTask(mockJob as any);
+
+      expect(result).toEqual(expect.objectContaining({ retryScheduled: true }));
+      expect(taskRunner.add).toHaveBeenCalledWith(
+        { ...mockJob.data, retryCount: 1 },
+        { priority: 5, delayMs: expect.any(Number) },
+      );
+    });
   });
 
   describe('handleTask - lastSyncAt update on success', () => {

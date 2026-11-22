@@ -55,8 +55,14 @@ const server = http.createServer((req, res) => {
     }
 
     rotateIdentity()
-      .then(() => sendJson(res, 200, { rotated: true }))
-      .catch((error) => sendJson(res, 500, { error: error.message }));
+      .then(() => {
+        console.log('Identity rotated (on-demand)');
+        sendJson(res, 200, { rotated: true });
+      })
+      .catch((error) => {
+        console.error(`On-demand identity rotation failed: ${error.message}`);
+        sendJson(res, 500, { error: error.message });
+      });
     return;
   }
 
@@ -130,9 +136,11 @@ server.listen(HTTP_PORT, () => {
 if (INTERVAL_MINUTES > 0) {
   const intervalMs = INTERVAL_MINUTES * 60 * 1000;
   setInterval(() => {
-    rotateIdentity().catch((error) => {
-      console.error(`Scheduled identity rotation failed: ${error.message}`);
-    });
+    rotateIdentity()
+      .then(() => console.log('Identity rotated (scheduled)'))
+      .catch((error) => {
+        console.error(`Scheduled identity rotation failed: ${error.message}`);
+      });
   }, intervalMs);
   console.log(`Scheduled identity rotation every ${INTERVAL_MINUTES} minute(s)`);
 } else {

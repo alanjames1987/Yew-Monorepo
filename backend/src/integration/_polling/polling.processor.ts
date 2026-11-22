@@ -123,7 +123,8 @@
  *     unparseable.
  *
  * 11. isRetryableError(error: any): boolean (private)
- *     True for HTTP 429/503/504, network error codes
+ *     True for error.retryable === true (set by an integration, e.g. the
+ *     crawler after a proxy-rotating status), HTTP 429/503/504, network error codes
  *     (ETIMEDOUT/ECONNRESET/ENOTFOUND/EAI_AGAIN), or a message containing
  *     'timeout' / 'connection reset' / 'temporary failure'.
  */
@@ -571,6 +572,12 @@ export class PollingProcessor implements OnModuleInit {
     const status = Number(error?.response?.status || error?.status || 0);
     const code = String(error?.code || '').toUpperCase();
     const message = String(error?.message || '').toLowerCase();
+
+    // An integration can mark its own error as worth retrying (e.g. the
+    // crawler after rotating its proxy identity on a configured status).
+    if (error?.retryable === true) {
+      return true;
+    }
 
     if ([429, 503, 504].includes(status)) {
       return true;

@@ -45,4 +45,11 @@ export const crawlerLogs = createLogs('crawlerLogs', {
     'Crawl page complete for $CANONICAL_URL with $OUTPUT_COUNT outputs and $TASK_COUNT tasks',
   crawlDeleteDetected:
     'Detected previously-known page now returning not-found: $NORMALIZED_URL (status $STATUS_CODE)',
+  crawlRetryableStatus:
+    'Crawl page $CURRENT_URL returned status $STATUS_CODE; rotating proxy identity and retrying',
+  proxyIdentityRotated: 'Proxy identity rotated after status $STATUS_CODE',
+  proxyIdentityRotateSkipped:
+    'Proxy identity not rotated after status $STATUS_CODE: no rotate URL configured',
+  proxyIdentityRotateFailed:
+    'Proxy identity rotation failed with error: $ERROR',
 });

@@ -88,6 +88,30 @@ let AGENT_SERVICE_URL: string = '';
 // this is never required just to use headless-crawler.
 let HEADLESS_CRAWLER_PROXY_SERVER: string = '';
 
+// Optional (N7LUdqgv). yew-proxy's on-demand rotation endpoint (e.g.
+// http://yew-proxy:8080/rotate-identity) and its Bearer token
+// (YEW_PROXY_TOKEN on yew-proxy). When a rendered page comes back with a
+// status in HEADLESS_CRAWLER_ROTATE_ON_STATUS, the crawler asks the proxy
+// for a fresh Tor identity, then the task retries. Unset URL = retry
+// without rotating.
+let HEADLESS_CRAWLER_PROXY_ROTATE_URL: string = '';
+let HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN: string = '';
+
+// Target-page HTTP statuses that mean "this exit IP is throttled or
+// blocked": the crawler rotates the proxy identity and retries the task
+// instead of saving the error page as content. Comma-separated.
+let HEADLESS_CRAWLER_ROTATE_ON_STATUS: number[] = [429, 503];
+
+function parseStatusList(value: unknown, fallback: number[]): number[] {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return fallback;
+  }
+  return String(value)
+    .split(',')
+    .map((part) => Number(part.trim()))
+    .filter((code) => Number.isInteger(code) && code >= 100 && code <= 599);
+}
+
 let GOOGLE_CLIENT_ID: string = '';
 let GOOGLE_CLIENT_SECRET: string = '';
 
@@ -179,6 +203,14 @@ try {
   HEADLESS_CRAWLER_URL = secrets.HEADLESS_CRAWLER_URL;
   HEADLESS_CRAWLER_TOKEN = secrets.HEADLESS_CRAWLER_TOKEN;
   HEADLESS_CRAWLER_PROXY_SERVER = secrets.HEADLESS_CRAWLER_PROXY_SERVER;
+  HEADLESS_CRAWLER_PROXY_ROTATE_URL =
+    secrets.HEADLESS_CRAWLER_PROXY_ROTATE_URL || '';
+  HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN =
+    secrets.HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN || '';
+  HEADLESS_CRAWLER_ROTATE_ON_STATUS = parseStatusList(
+    secrets.HEADLESS_CRAWLER_ROTATE_ON_STATUS,
+    [429, 503],
+  );
 
   AGENT_SERVICE_URL = secrets.AGENT_SERVICE_URL;
 
@@ -254,6 +286,14 @@ try {
   HEADLESS_CRAWLER_URL = process.env.HEADLESS_CRAWLER_URL;
   HEADLESS_CRAWLER_TOKEN = process.env.HEADLESS_CRAWLER_TOKEN;
   HEADLESS_CRAWLER_PROXY_SERVER = process.env.HEADLESS_CRAWLER_PROXY_SERVER;
+  HEADLESS_CRAWLER_PROXY_ROTATE_URL =
+    process.env.HEADLESS_CRAWLER_PROXY_ROTATE_URL || '';
+  HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN =
+    process.env.HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN || '';
+  HEADLESS_CRAWLER_ROTATE_ON_STATUS = parseStatusList(
+    process.env.HEADLESS_CRAWLER_ROTATE_ON_STATUS,
+    [429, 503],
+  );
 
   AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL;
 
@@ -347,6 +387,9 @@ export {
   AGENT_SERVICE_URL,
   HEADLESS_CRAWLER_TOKEN,
   HEADLESS_CRAWLER_PROXY_SERVER,
+  HEADLESS_CRAWLER_PROXY_ROTATE_URL,
+  HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN,
+  HEADLESS_CRAWLER_ROTATE_ON_STATUS,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   OAUTH_REDIRECT_BASE_URL,

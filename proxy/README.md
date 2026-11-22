@@ -22,6 +22,20 @@ to this one directly.
 - A timer (`NEW_IDENTITY_INTERVAL_MINUTES`, default 10) calling the same
   rotation logic on a schedule. Set to `0` to disable and rely solely on
   `/rotate-identity`.
+- Every rotation logs `Identity rotated (scheduled)` or
+  `Identity rotated (on-demand)`, so `docker logs yew-proxy` shows the timer
+  is actually firing.
+
+## Who calls `/rotate-identity`
+
+The Crawler integration (N7LUdqgv). When a rendered page comes back with a
+status in the backend's `HEADLESS_CRAWLER_ROTATE_ON_STATUS` (default
+`429,503`), the crawler POSTs to `HEADLESS_CRAWLER_PROXY_ROTATE_URL`
+(e.g. `http://yew-proxy:8080/rotate-identity`) with
+`HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN` (the same value as `YEW_PROXY_TOKEN`),
+then fails the task as retryable so it re-runs through the new exit.
+`SIGNAL NEWNYM` only changes circuits for new connections; every
+headless-crawler render launches a fresh browser, so the retry gets one.
 
 ## Env vars
 
