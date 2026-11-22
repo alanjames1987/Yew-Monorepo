@@ -445,7 +445,23 @@ export class SearchController {
     this.startSse(res);
 
     const reader = upstream.body.getReader();
-    req.on('close', () => reader.cancel().catch(() => undefined));
+
+    // zCJkU7Fy: if the browser leaves mid-run (refresh, new search, closed
+    // tab), stop relaying to it but keep reading the agent's stream to the
+    // end, so its completion is still stored and reopening the search
+    // replays it. Cancelling the reader here used to drop the answer while
+    // the agent service kept running (and spending) anyway. Listen on res,
+    // not req: a GET's req can emit 'close' as soon as its (empty) body has
+    // been read.
+    let clientConnected = true;
+    res.on('close', () => {
+      clientConnected = false;
+    });
+    const relay = (chunk: Uint8Array) => {
+      if (clientConnected && !res.writableEnded && !res.destroyed) {
+        res.write(chunk);
+      }
+    };
 
     // Tee the relayed SSE stream: every chunk is passed through to the client
     // unchanged, while a decoded copy is parsed to capture the agent's final
@@ -458,7 +474,7 @@ export class SearchController {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      res.write(value);
+      relay(value);
 
       sseBuffer += decoder.decode(value, { stream: true });
       let separator: number;
@@ -484,7 +500,9 @@ export class SearchController {
         }
       }
     }
-    res.end();
+    if (!res.writableEnded) {
+      res.end();
+    }
 
     // Persist the agent's final answer (and the whole completion event, for
     // the replay) against its claim row. requestId/timestamp belong to this

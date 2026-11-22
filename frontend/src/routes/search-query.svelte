@@ -468,7 +468,7 @@
             ></pre>
         </div>
 
-        {#each [{ title: 'Summary', noun: 'summary', state: ragOutput }, { title: 'Agent Answer', noun: 'agent answer', state: agentOutput }] as section (section.title)}
+        {#each [{ title: 'Summary', noun: 'summary', article: 'A', state: ragOutput }, { title: 'Agent Answer', noun: 'agent answer', article: 'An', state: agentOutput }] as section (section.title)}
           <div>
             <h3 class="mb-1 text-sm font-medium">{section.title}</h3>
             {#if section.state.status === 'loading'}
@@ -488,7 +488,7 @@
               </div>
             {:else if section.state.exists}
               <p class="text-muted-foreground text-sm">
-                A {section.noun} was started for this search but didn't finish.
+                {section.article} {section.noun} was started for this search but didn't finish.
               </p>
             {:else}
               <p class="text-muted-foreground text-sm">

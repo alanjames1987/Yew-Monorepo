@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto';
+import * as http from 'http';
+import { AddressInfo } from 'net';
 
 import { INestApplication } from '@nestjs/common';
 
@@ -210,6 +212,92 @@ describe('SearchController agent (e2e)', () => {
     ]);
     const rows = await options.dataSource.query('SELECT id FROM search_query');
     expect(rows).toHaveLength(1);
+  });
+
+  // zCJkU7Fy: the browser leaving mid-run must not lose the answer. The
+  // mocked agent streams one event, then waits until the client has
+  // disconnected before sending its completion.
+  it('stores the answer even when the browser disconnects mid-run', async () => {
+    const agentConfigId = await createAgentConfigId();
+    const searchQueryId = await createSearch({ q: 'gary', agentConfigId });
+
+    let finish!: () => void;
+    const clientGone = new Promise<void>((resolve) => (finish = resolve));
+    const encoder = new TextEncoder();
+    global.fetch = jest.fn().mockImplementation(async () => {
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              'data: {"type":"thought","requestId":"x","timestamp":"now","step":1,"thought":"Thinking..."}\n\n',
+            ),
+          );
+          await clientGone;
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(COMPLETION)}\n\n`),
+          );
+          controller.close();
+        },
+      });
+      return new Response(body, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    }) as any;
+
+    const server = app.getHttpServer();
+    const { port } = server.address() as AddressInfo;
+    // Resolves once the server side has seen the socket close, so the
+    // completion is only sent after the backend knows the browser left.
+    const serverSawClose = new Promise<void>((resolve) =>
+      server.once('connection', (socket: any) =>
+        socket.once('close', () => setImmediate(resolve)),
+      ),
+    );
+    await new Promise<void>((resolve, reject) => {
+      const clientReq = http.get(
+        {
+          port,
+          path: `/v1/search/agent?searchQueryId=${searchQueryId}`,
+          headers: { Cookie: cookie },
+        },
+        (res) => {
+          res.once('data', () => {
+            // First event arrived: leave, like a refresh or new search.
+            clientReq.destroy();
+            resolve();
+          });
+        },
+      );
+      clientReq.on('error', (error: any) => {
+        if (error.code !== 'ECONNRESET') reject(error);
+      });
+    });
+    await serverSawClose;
+    finish();
+
+    let rows: any[] = [];
+    for (let attempt = 0; attempt < 50; attempt++) {
+      rows = await options.dataSource.query(
+        'SELECT output FROM agent_output WHERE search_query_id = $1',
+        [searchQueryId],
+      );
+      if (rows[0]?.output) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(rows[0]?.output).toBe(COMPLETION.answer);
+
+    // Reopening the search replays it, without running the agent again.
+    global.fetch = jest.fn() as any;
+    const response = await askAgent(searchQueryId).expect(200);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(parseSseEvents(response.text)[0]).toEqual(
+      expect.objectContaining({
+        type: 'completion',
+        answer: COMPLETION.answer,
+        stored: true,
+      }),
+    );
   });
 
   it('agent_answer_unavailable when a run was started but never finished', async () => {
