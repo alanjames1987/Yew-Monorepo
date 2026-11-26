@@ -5,23 +5,24 @@ import Sectionhead from "@components/sectionhead.astro";
 
 const sections = [
   { id: "privacy-and-self-hosting", title: "1. Privacy and self-hosting come first" },
-  { id: "open-software", title: "2. Open software, with written exceptions" },
-  { id: "hardware", title: "3. Hardware we can open, fix and keep" },
-  { id: "fair-code", title: "4. Fair-code, with no bait and switch" },
+  { id: "open-software", title: "2. Open software, with exceptions written down" },
+  { id: "hardware", title: "3. Hardware I can open, fix and keep" },
+  { id: "fair-code", title: "4. Fair-code, explained up front" },
   { id: "small-on-purpose", title: "5. Small on purpose" },
-  { id: "how-we-treat-people", title: "6. How we treat people" },
-  { id: "using-these-principles", title: "7. Using these principles" },
+  { id: "how-i-treat-people", title: "6. How I want to treat people" },
+  { id: "using-these-principles", title: "7. How I use these principles" },
 ];
 
 const paragraph = "text-lg leading-relaxed text-zinc-600 dark:text-zinc-400";
 const list = "list-disc list-inside space-y-2 text-lg text-zinc-600 dark:text-zinc-400";
 const numbered = "list-decimal list-inside space-y-2 text-lg text-zinc-600 dark:text-zinc-400";
 const heading = "font-bold text-3xl text-brand-600 scroll-mt-24";
+const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400";
 ---
 
 <Layout
   title="Principles"
-  description="The principles Yew Search is built and run on: privacy first, open software, repairable hardware, honest fair-code licensing, and a team that stays small on purpose."
+  description="The principles Yew Search is built on, written by the person building it: privacy first, open software, repairable hardware, honest fair-code licensing, and staying small on purpose."
 >
   <Container>
     <Sectionhead>
@@ -31,11 +32,15 @@ const heading = "font-bold text-3xl text-brand-600 scroll-mt-24";
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <p class={paragraph}>
-        Yew Search exists so people can own their data. We hold ourselves
-        to the same standard: we own our tools, our machines and our data,
-        and we build the company the way we ask our users to trust the
-        product. These principles apply to everyone who works on Yew
-        Search, including staff, contractors and community contributors.
+        Yew Search is built by me, Alan James. Right now it's one person,
+        with help from the people who try it, report bugs and send ideas.
+      </p>
+      <p class={paragraph}>
+        Yew exists so people can keep their own data under their own
+        control. I think the company behind it should work the same way, so
+        I wrote down the principles I try to follow. They're what I hold
+        myself to today, and what I'd ask of anyone who works on Yew with me
+        later.
       </p>
     </div>
 
@@ -59,55 +64,63 @@ const heading = "font-bold text-3xl text-brand-600 scroll-mt-24";
         1. Privacy and self-hosting come first
       </h2>
       <p class={paragraph}>
-        Privacy is the first test for every decision we make, in the product
-        and in the company. We promise users that their data stays under
-        their control, so we keep ours under our control too.
+        Yew tells people their data stays under their control. It would be
+        strange to ask that of users and not do it myself.
+      </p>
+      <p class={paragraph}>
+        So privacy is the first thing I check when I make a decision, about
+        the product or about how I run things.
       </p>
       <ul class={list}>
-        <li>We run our own services wherever it's practical, with Docker Compose on hardware we own or rent.</li>
-        <li>We don't use tools that track people, sell data, or stop working without a cloud account.</li>
-        <li>We collect as little data as we can, about our users and about ourselves.</li>
-        <li>When two options are close, we pick the one that keeps data in our hands.</li>
+        <li>I run my own services where it's practical, with Docker Compose on hardware I own or rent.</li>
+        <li>I avoid tools that track people, sell data, or stop working without a cloud account.</li>
+        <li>I collect as little data as I can, about users and about myself.</li>
+        <li>When two options are close, I pick the one that keeps the data with me.</li>
       </ul>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 id="open-software" class={heading}>
-        2. Open software, with written exceptions
+        2. Open software, with exceptions written down
       </h2>
       <p class={paragraph}>
-        We use open source or source-available software that lets us read
-        it, fix it, fork it, and leave it. Yew Search itself is built that
-        way, on Postgres, Redis, OpenSearch and Hatchet, and we run our own
-        GitLab and Grafana stack.
+        I've worked at places where a tool was picked because it was easy
+        that month, and years later nobody could move off it. The data was
+        stuck, and so were we.
       </p>
       <p class={paragraph}>
-        A proprietary tool is a last resort, for when no open option is good
-        enough for real work. Every exception has to meet three conditions:
+        So I use open source or source-available software wherever I can:
+        software I can read, fix, fork, and leave. Yew itself is built that
+        way, on Postgres, Redis, OpenSearch and Hatchet, and I run my own
+        GitLab and Grafana.
+      </p>
+      <p class={paragraph}>
+        Sometimes there isn't an open option that's good enough for real
+        work. When that happens I use a proprietary tool, but I try to be
+        honest about it:
       </p>
       <ol class={numbered}>
-        <li><strong>The reason is written down.</strong> We record which open options we tried and why they fell short.</li>
-        <li><strong>We can leave.</strong> The tool lets us export all of our data in a usable format.</li>
-        <li><strong>It's reviewed every year.</strong> We check whether an open option has caught up, and switch when one has.</li>
+        <li><strong>I write down why.</strong> Which open options I tried, and where they fell short.</li>
+        <li><strong>I make sure I can leave.</strong> The tool has to let me export my data in a usable format.</li>
+        <li><strong>I look again every year.</strong> If an open option has caught up, I switch.</li>
       </ol>
       <p class={paragraph}>
-        An exception is a trade-off we make reluctantly, not a loophole. We
-        keep every one in this register:
+        Here's the list so far:
       </p>
       <div class="overflow-x-auto rounded-lg border border-zinc-300 dark:border-zinc-800">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="bg-brand-50 dark:bg-stone-900">
               <th class="py-3 px-4 font-semibold text-brand-700 dark:text-brand-200">Tool</th>
-              <th class="py-3 px-4 font-semibold text-brand-700 dark:text-brand-200">Why it's an exception</th>
-              <th class="py-3 px-4 font-semibold text-brand-700 dark:text-brand-200">How we'd leave</th>
+              <th class="py-3 px-4 font-semibold text-brand-700 dark:text-brand-200">Why I use it</th>
+              <th class="py-3 px-4 font-semibold text-brand-700 dark:text-brand-200">How I'd leave</th>
               <th class="py-3 px-4 font-semibold text-brand-700 dark:text-brand-200">Review</th>
             </tr>
           </thead>
           <tbody>
             <tr class="bg-white dark:bg-stone-950">
               <td class="py-3 px-4 text-zinc-600 dark:text-zinc-400 align-top">Trello</td>
-              <td class="py-3 px-4 text-zinc-600 dark:text-zinc-400 align-top">The self-hosted kanban boards we tried couldn't handle how we plan work. Plane is next to evaluate.</td>
+              <td class="py-3 px-4 text-zinc-600 dark:text-zinc-400 align-top">The self-hosted kanban boards I tried couldn't handle how I plan work. Plane is next on my list to try.</td>
               <td class="py-3 px-4 text-zinc-600 dark:text-zinc-400 align-top">JSON export</td>
               <td class="py-3 px-4 text-zinc-600 dark:text-zinc-400 align-top">
                 <span class="inline-flex items-center gap-1.5">
@@ -124,51 +137,60 @@ const heading = "font-bold text-3xl text-brand-600 scroll-mt-24";
         </table>
       </div>
       <p class={paragraph}>
-        We expect to need more exceptions for payments, accounting and
-        payroll, where legal and banking rules leave few open options.
+        I expect payments, accounting and payroll to need exceptions too,
+        since legal and banking rules leave few open options there.
       </p>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 id="hardware" class={heading}>
-        3. Hardware we can open, fix and keep
+        3. Hardware I can open, fix and keep
       </h2>
       <p class={paragraph}>
-        We own the machines we work on in the full sense: we can open them,
-        repair them, upgrade them, and run whatever software we choose on
-        them.
+        The same idea applies to the machines I work on. I'd like to be able
+        to open them, repair them, upgrade them, and run whatever software I
+        want on them.
       </p>
       <ul class={list}>
-        <li><strong>Laptops:</strong> repairable machines such as the Framework, where the battery, memory, storage and ports can be swapped by hand.</li>
+        <li><strong>Laptops:</strong> repairable machines like the Framework, where the battery, memory, storage and ports can be swapped by hand.</li>
         <li><strong>Operating systems:</strong> Linux by default.</li>
-        <li><strong>Servers:</strong> commodity hardware we own, and rented servers such as Hetzner's.</li>
-        <li><strong>Networking:</strong> open firmware such as OPNsense or OpenWrt instead of locked-down consumer routers, and coreboot where it's supported.</li>
-        <li><strong>Office devices:</strong> nothing that needs a cloud account to work or reports back to its maker.</li>
+        <li><strong>Servers:</strong> commodity hardware I own, and rented servers like Hetzner's.</li>
+        <li><strong>Networking:</strong> open firmware like OPNsense or OpenWrt instead of locked-down consumer routers.</li>
+        <li><strong>Other devices:</strong> nothing that needs a cloud account to work.</li>
       </ul>
       <p class={paragraph}>
-        The exception rule applies here too. Some work needs a specific
-        device, such as a Mac to build iOS apps, and some hardware has no
-        open option. Then we choose the most repairable device we can, buy
-        refurbished where possible, and keep it running as long as it lasts.
+        This isn't always possible. Building an iOS app needs a Mac, and
+        some hardware has no open option at all. When that happens I pick the
+        most repairable thing I can, buy refurbished when I can, and keep it
+        running as long as it lasts.
       </p>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 id="fair-code" class={heading}>
-        4. Fair-code, with no bait and switch
+        4. Fair-code, explained up front
       </h2>
       <p class={paragraph}>
-        Yew Search has been fair-code from the start, and we say up front
-        how it makes money. Nobody who uses Yew Search, contributes to it, or
-        builds on it should ever feel misled.
+        Yew Search is fair-code, and it has been from the start. I want
+        everyone who uses it, contributes to it, or builds on it to know how
+        it makes money before they invest their time.
       </p>
-      <ul class={list}>
-        <li><strong>Free for people, paid for businesses.</strong> Personal and homelab use is free. Businesses that host or resell Yew Search buy a commercial license.</li>
-        <li><strong>A public roadmap.</strong> It shows which features belong to the commercial tier, so people can decide with full information.</li>
-        <li><strong>What's free stays free.</strong> New features can go into the commercial tier. Existing free features never move behind it.</li>
-        <li><strong>No surprise license changes.</strong> We won't tighten the license on code we've already released. HashiCorp's 2023 Terraform change is the example we won't repeat.</li>
-        <li><strong>A plain contributor agreement.</strong> Contributors sign a short agreement in plain English that explains their code may also be used in the commercial version, and why.</li>
-      </ul>
+      <blockquote class={quote}>
+        <p>Q: Who pays? <br />A: Businesses that host or resell Yew Search. Personal and homelab use is free.</p>
+      </blockquote>
+      <blockquote class={quote}>
+        <p>Q: What happens to features that are free today? <br />A: They stay free. New features can go into the commercial tier, but existing free features won't move behind it.</p>
+      </blockquote>
+      <blockquote class={quote}>
+        <p>Q: Will the license change? <br />A: Not on code that's already released. I've watched other projects tighten their license after people built on them, and I don't want to do that to anyone.</p>
+      </blockquote>
+      <p class={paragraph}>
+        The roadmap is public and shows which features are planned for the
+        commercial tier, so people can decide with the full picture. If
+        someone contributes code, they'll sign a short, plain-English
+        agreement that explains their code may also be used in the
+        commercial version, and why.
+      </p>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
@@ -176,58 +198,66 @@ const heading = "font-bold text-3xl text-brand-600 scroll-mt-24";
         5. Small on purpose
       </h2>
       <p class={paragraph}>
-        We're a small team building one focused product. We'd rather do
-        excellent work at a pace we can keep up than grow fast and sloppily
-        to chase a billion-dollar valuation. Big success would be welcome,
-        but it isn't the goal.
+        Every company I've worked at eventually slowed down as it grew.
+        More people meant more meetings, more half-finished plans, and more
+        shortcuts that nobody had time to clean up.
+      </p>
+      <blockquote class={quote}>
+        <p>Q: How big should Yew get? <br />A: As small as it can be while still doing excellent work.</p>
+      </blockquote>
+      <p class={paragraph}>
+        I'd rather build one focused product well, at a pace I can keep up,
+        than grow fast for the sake of growing. If Yew does very well, that's
+        great, but it isn't the goal.
       </p>
       <ul class={list}>
-        <li>We fund the company with grants, commercial license revenue, and investors who share these values, and we stay profitable so we keep control.</li>
-        <li>We turn down funding that would push us to grow for its own sake.</li>
-        <li>We hire carefully, for people who believe in this way of working.</li>
-        <li>Running our own infrastructure and working in the open is only practical because we're small. That's part of why we like it.</li>
+        <li>I want to fund Yew through grants, commercial license revenue, and investors who share these values, and keep it profitable so it stays independent.</li>
+        <li>I'd rather pass on funding that only works if Yew grows for its own sake.</li>
+        <li>When I do hire, I'll hire slowly, for people who want to work this way.</li>
       </ul>
+      <p class={paragraph}>
+        Being small is also what makes the rest of this page practical.
+        Running my own infrastructure and working in the open is a lot easier
+        with a small team.
+      </p>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 id="how-we-treat-people" class={heading}>
-        6. How we treat people
+      <h2 id="how-i-treat-people" class={heading}>
+        6. How I want to treat people
       </h2>
       <p class={paragraph}>
-        On a small team built on shared values, how we treat people matters
-        as much as the tools we pick. We admire companies that stay small
-        and profitable, but we copy their business model, not their
-        culture.
+        Right now the people I work with are users and contributors. If Yew
+        grows into a team, this is how I want it to work:
       </p>
       <ul class={list}>
-        <li>We're respectful and generous with teammates, users and contributors.</li>
-        <li>We work in the open. Decisions, the roadmap, and the reasons behind them are shared.</li>
-        <li>We credit and thank the people who help, inside and outside the company.</li>
-        <li>We answer the community directly and honestly, including when the answer is no.</li>
+        <li>Be respectful and generous with teammates, users and contributors.</li>
+        <li>Work in the open. Decisions, the roadmap, and the reasons behind them are shared.</li>
+        <li>Credit and thank the people who help, inside and outside the company.</li>
+        <li>Answer people directly and honestly, including when the answer is no.</li>
       </ul>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
       <h2 id="using-these-principles" class={heading}>
-        7. Using these principles
+        7. How I use these principles
       </h2>
       <p class={paragraph}>
-        These principles are for making decisions, not for hanging on a
-        wall. When you're unsure about a choice, ask these questions in
-        order:
+        These aren't meant to sit on a wall. When I'm unsure about a
+        decision, I ask these questions, in this order:
       </p>
       <ol class={numbered}>
-        <li>Does it keep our data, and our users' data, under our control?</li>
+        <li>Does it keep my data, and my users' data, under our control?</li>
         <li>Is there an open source or source-available option that's good enough?</li>
-        <li>If not, have we written down why, confirmed we can export our data, and set a review date?</li>
-        <li>Does it keep the promises we've made to the community?</li>
-        <li>Does it help us stay small, focused and sustainable?</li>
+        <li>If not, have I written down why, made sure I can export my data, and set a date to look again?</li>
+        <li>Does it keep the promises I've made to the people who use Yew?</li>
+        <li>Does it help Yew stay small, focused and sustainable?</li>
       </ol>
       <p class={`${paragraph} mt-4`}>
-        Anyone can question a decision using this page, and every exception
-        to a principle has its reason written down. We'll refine these
-        principles over time, but we'll make changes in the open, and never
-        in a way that breaks a promise we've already made.
+        If you think I've made a decision that goes against this page, tell
+        me. I'll change these principles over time as I learn, but I'll do it
+        in the open, and never in a way that breaks a promise I've already
+        made.
       </p>
     </div>
   </Container>
