@@ -12,6 +12,8 @@
 > **This pass drafts the questions only** - the matrix, organized so
 > coverage is systematic rather than accidental. Answers (grant calls,
 > before/after object state) are the next pass, not this one.
+>
+> API keys and the MCP server were built before this permission system. Today an API key or MCP OAuth token acts as its owning user, with that user's full access and no scopes.
 
 ## Methodology
 

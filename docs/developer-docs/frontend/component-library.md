@@ -4,7 +4,9 @@
 
 We use [Shadcn/ui for Svelte](https://www.shadcn-svelte.com/) - components are copied into the project (not installed as dependencies), allowing full customization.
 
-Components are in: `src/lib/components/ui/`
+Components are in `src/lib/components/ui/`, one folder per component with an `index.ts`. Installed today: `alert-dialog`, `button`, `card`, `checkbox`, `collapsible`, `dialog`, `input`, `label`, `pagination`, `password-input`, `select`, `separator`, `sheet`, `sidebar`, `skeleton`, `sonner`, `spinner`, `switch`, `table`, `tabs`, `textarea`, `tooltip`.
+
+Import from the folder, not the `.svelte` file: `import { Button } from '$lib/components/ui/button'` or `import * as Card from '$lib/components/ui/card'`. The loose `ui/button.svelte` and `ui/card.svelte` files aren't imported anywhere.
 
 ## Button
 
@@ -41,6 +43,8 @@ import { Button } from '$lib/components/ui/button';
 ```
 
 **Variants**: `default`, `destructive`, `outline`, `secondary`, `ghost`, `link`
+
+**Sizes**: `default`, `sm`, `lg`, `icon`, `icon-sm`, `icon-lg`
 
 ## Sidebar
 
@@ -98,11 +102,7 @@ const searchLinks = [
 </Sidebar>
 ```
 
-Note the mixed event syntax is intentional, not a typo: native DOM elements
-(`<a on:click={...}>`) still use Svelte 4-style directives, while custom
-components (`<SidebarMenuButton onclick={...}>`) take `onclick` as a plain
-prop, Svelte 5-style. Both are real, current patterns - match whichever
-one the element you're writing actually is.
+`Sidebar.svelte` (like `App.svelte`) is still a legacy-mode Svelte component: it uses no runes, so its native elements use `on:click`. Every page in `src/routes/` that has state uses runes (`$state`, `$props`, `$derived`, `$effect`), and in a runes component native elements take `onclick={...}` like components do. Svelte rejects `on:click` in a runes component, so write new code in runes mode with `onclick`.
 
 ## SidebarTrigger
 
@@ -206,7 +206,7 @@ import * as Pagination from '$lib/components/ui/pagination';
 
 ## Toast Notifications
 
-From `user-integration.svelte`:
+Toasts use `svelte-sonner`. Each page that shows toasts mounts its own `<Toaster />`. From `user-integration.svelte`:
 
 ```typescript
 import { toast } from 'svelte-sonner';
@@ -231,9 +231,11 @@ toast('Info', {
 });
 ```
 
+`src/lib/components/Toast.svelte` and `ToastContainer.svelte` are an older custom toast system that nothing imports. Use `svelte-sonner`.
+
 ## Icons
 
-From `lucide-svelte`:
+Page and shared components import from `lucide-svelte`. The shadcn components in `ui/` import single icons from `@lucide/svelte/icons/<name>` because that's what shadcn-svelte generates. Follow the convention of the folder you're in.
 
 ```typescript
 import { Search, Eye, Trash, Settings, User } from 'lucide-svelte';
@@ -256,7 +258,7 @@ Some Shadcn components are not installed. Workarounds:
 
 ### Badge (not available)
 
-Use custom Tailwind classes:
+For an integration's sync status, use `getIntegrationStatusBadge()` from `$lib/integration-status`, which returns the text, icon and classes (see `user-integration.svelte`). For other badges, use Tailwind classes:
 
 ```typescript
 // Status badge
@@ -268,6 +270,55 @@ Use custom Tailwind classes:
   Error
 </span>
 ```
+
+## DynamicIntegrationForm
+
+`src/lib/components/integration/DynamicIntegrationForm.svelte` renders an integration's form from its manifest, so a new integration needs no frontend code. `integration.svelte` uses it for the Add dialog (`controlFlow`) and the Configure Integration dialog (`configFlow`), and `user-integration-by-id.svelte` uses it to edit an existing integration.
+
+```svelte
+<DynamicIntegrationForm
+  controlFlow={selectedIntegration.controlFlow}
+  onSubmit={handleDynamicFormSubmit}
+  onCancel={handleModalCancel}
+  linkQueryParams={{ name: newIntegrationName.trim() }}
+/>
+```
+
+Each field's `type` picks a component from the same folder: `text` (`TextField`), `email` (`EmailField`), `url` (`UrlField`), `password` (`PasswordField`), `boolean` (`BooleanField`) and `link` (`LinkField`, a button that opens the field's `url` with `linkQueryParams` appended, used for OAuth). Other props: `submitLabel`, `submittingLabel`, `requireFields`, `initialValues` and `redactedFields` (fields whose saved value is never sent to the browser; they show a "Saved - leave blank to keep the current value" placeholder).
+
+## Tutorial System
+
+The first-time setup walkthrough is built from three parts:
+
+- `src/lib/tutorial/core/` - A framework-agnostic engine (steps, events, errors) with no Svelte or DOM code
+- `src/lib/tutorial/tutorial.svelte.ts` - The Svelte adapter that navigates, finds anchors and positions steps
+- `src/lib/tutorial/tutorials/` - The content. `first-time-setup.ts` defines the `firstTimeSetup` tutorial, registered in `tutorials/index.ts`
+
+`App.svelte` creates the adapter, renders `TutorialHost`, and calls `startIfNotDone('firstTimeSetup')` once per signed-in session. That checks `GET /v1/tutorial-status/me` first, so a tutorial the user finished or skipped doesn't show again.
+
+A step points at an element with `element`, which is a `data-tutorial-anchor` value, never a CSS selector, and can set `route` to navigate there first:
+
+```typescript
+{
+  id: 'connect-integration',
+  title: 'Connect your first source',
+  description:
+    'Pick any of these and click "Add Integration" - Gmail, one of your own websites, or an FTP server all work.',
+  element: 'integration-title',
+  route: '/integration',
+},
+```
+
+```svelte
+<h1
+  class="text-3xl font-bold tracking-tight md:text-4xl"
+  data-tutorial-anchor="integration-title"
+>
+  Integrations
+</h1>
+```
+
+A step with no `element` renders centered. A step or a tutorial can set `component` to replace the default step renderer (`DefaultTutorialStep.svelte`, or `WelcomeStep.svelte` for the welcome step). If you rename or remove an element that has a `data-tutorial-anchor`, update the tutorial that uses it.
 
 ## Best Practices
 

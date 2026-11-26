@@ -1,186 +1,124 @@
 # CI/CD Build and Release Process
 
-Yew Search uses both **GitHub Actions** and **GitLab CI** for building and publishing Docker images. Both CI systems support versioned releases using CalVer (`YYYY.MM.DD.patch`) format.
+Yew Search images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry. The current build path is the local script `infra/homelab/build-and-push.sh`. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
 
 ## Overview
 
-On GitLab CI, `VERSION_TAG` is **required, not optional** - each manual
-build job validates it against `^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$`
-(the CalVer format) and fails immediately if it's missing or malformed.
-This is a deliberate choice: there's no "just build without a version"
-path anymore.
+| What | Where | Status |
+|---|---|---|
+| Build and push images | `infra/homelab/build-and-push.sh` | Current build path |
+| Build and push images | GitLab CI `manual-build-*` jobs (`.gitlab-ci.yml`) | Exist, not the current path (gitlab.com CI minutes are used up) |
+| Deploy website, docs, api-docs to AWS | GitLab CI `manual-deploy-website/docs/api-docs` | Still deploy to AWS |
+| Deploy backend/frontend to AWS, run production migration on ECS | GitLab CI `manual-deploy-backend`, `manual-deploy-frontend`, `manual-run-production-migration` | Obsolete, production runs on a homelab server |
+| Lint + unit + e2e tests, frontend Playwright tests | GitHub Actions `push->*->*.yaml` | Run automatically on every push |
+| Build images to ghcr.io | GitHub Actions `manual->build-*.yaml` | Exist, manual |
 
-**All GitLab builds produce these tags:**
-1. **Commit SHA** - Unique identifier for this exact build (e.g., `:9124435e`)
-2. **`:latest`** - Always applied to every build
-3. **CalVer version** - Required (e.g., `:2026.11.05.0`)
+Every image build produces three tags:
+1. **Commit SHA** - the full commit SHA of the build
+2. **`:latest`** - applied to every build
+3. **CalVer version** - required (e.g., `:2026.11.05.0`)
 
-GitHub Actions' manual workflows are simpler: a single `tag` input
-(default `latest`), no CalVer validation - you can type any string,
-including a CalVer one if you want parity with the GitLab-built image.
+## Building Images Locally (Current Path)
 
-## GitLab CI - Triggering Versioned Builds
+`infra/homelab/build-and-push.sh` builds an image on your machine and pushes it to the GitLab registry with the same image names and tags the GitLab CI `manual-build-*` jobs produce. Registry pushes don't use CI minutes.
+
+```bash
+infra/homelab/build-and-push.sh <service> <version>
+```
+
+- `service`: `backend`, `frontend`, `agent`, `website`, `docs`, `proxy`, or `answers`
+- `version`: CalVer `yyyy.mm.dd.N`, validated against `^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$`
+
+The script refuses to build unless the working tree is clean and `HEAD` is already on `origin/main`, so every image matches a commit that exists on the remote. It builds for `linux/amd64`, passes `VERSION_TAG` as a build arg, and pushes the SHA, `latest`, and version tags.
+
+`api-docs` is not supported by the script, because its build first generates the OpenAPI spec against a running Postgres and Redis. That build exists only as the GitLab CI `manual-build-api-docs` job.
+
+Log in to the registry once before the first push, with a gitlab.com personal access token that has `read_registry` and `write_registry` (or `api`) scope:
+
+```bash
+echo $GITLAB_TOKEN | docker login registry.gitlab.com -u your-username --password-stdin
+```
+
+### Deploying to the Homelab
+
+Production runs on a homelab server with Docker Compose, not on AWS. After pushing an image, deploy it on the production homelab server by pulling the new image and recreating that service's container:
+
+```bash
+docker compose pull <service>
+docker compose up -d --no-deps <service>
+```
+
+The backend runs its database migrations on start (see [Database Migrations](../migration/README.md)), so a deploy needs no separate migration step.
+
+## GitLab CI
+
+These jobs exist in `.gitlab-ci.yml` but are not the current build path, because the gitlab.com CI minutes are used up. They are all manual and only appear on pipelines started from the web UI or the API.
 
 ### Available Jobs
 
-GitLab CI provides six manual build jobs:
-- `manual-build-backend` - Builds the NestJS backend API
-- `manual-build-frontend` - Builds the Svelte frontend application
-- `manual-build-docs` - Builds the documentation site
-- `manual-build-website` - Builds the marketing website
-- `manual-build-api-docs` - Builds the generated API reference docs
-- `manual-build-proxy` - Builds the Tor proxy image (`proxy/`)
+Stages are `Test` (currently has no jobs), `Build` and `Deploy`.
 
-...plus a matching `manual-deploy-*` job for each of backend, frontend,
-website, docs, and api-docs, and a separate `manual-run-production-migration`
-job for running a database migration ahead of (or independent of) a
-deploy. All of these are manual, triggered the same way as the build jobs
-below.
+Build stage, seven jobs:
+- `manual-build-backend` - NestJS backend API
+- `manual-build-frontend` - Svelte frontend
+- `manual-build-agent` - agent service (`agent/`)
+- `manual-build-website` - marketing website
+- `manual-build-docs` - documentation site
+- `manual-build-api-docs` - generated API reference docs
+- `manual-build-proxy` - Tor proxy image (`proxy/`)
 
-There's also a workflow that runs **automatically on every push to any
-branch**, not manually - `.github/workflows/push->*->api-lint-e2e.yaml` -
-which lints the backend and runs the full unit + e2e test suite against
-real Postgres/Redis service containers. This is the one that actually
-gates whether a change is safe, independent of any manual build/deploy.
+Deploy stage:
+- `manual-deploy-website`, `manual-deploy-docs`, `manual-deploy-api-docs` - deploy to AWS ECS through Terraform (`infra/aws/managed`)
+- `manual-deploy-backend`, `manual-deploy-frontend` - **obsolete**. They target the Terraform modules `module.compute_api` and `module.compute_app`, which no longer exist in `infra/aws/managed/main.tf`
+- `manual-run-production-migration` - **obsolete**. It runs a migration as a one-off ECS task against the AWS deployment, which production no longer uses
+
+### VERSION_TAG Is Required
+
+Every build and deploy job checks `VERSION_TAG` against `^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$` and fails immediately if it is missing, malformed, or left as the default placeholder `yyyy.mm.dd.version`.
 
 ### How to Trigger a Build
 
-#### Step 1: Go to CI/CD Pipelines
+1. In the GitLab project, go to **CI/CD → Pipelines** and click **Run pipeline**
+2. Choose the branch (usually `main`)
+3. Under **Variables**, add `VERSION_TAG` with your CalVer version (e.g., `2026.11.05.0`)
+4. Click **Run pipeline**, open the pipeline, and click Play (▶) on the job you want in the **Build** stage
 
-Navigate to your GitLab project:
-```
-Your Project → CI/CD → Pipelines
-```
+All jobs in that pipeline use the same `VERSION_TAG`, so you can start several build jobs from one pipeline to give them the same version.
 
-#### Step 2: Run Pipeline
+**Result:**
+- `registry.gitlab.com/<namespace>/yew-monorepo/backend:<commit-sha>`
+- `registry.gitlab.com/<namespace>/yew-monorepo/backend:latest`
+- `registry.gitlab.com/<namespace>/yew-monorepo/backend:2026.11.05.0`
 
-Click **"Run pipeline"** button in the top right
+## GitHub Actions
 
-#### Step 3: Set the Version Variable (Required)
+### Automatic Test Workflows
 
-In the pipeline configuration:
+These run on every push to any branch:
 
-1. Leave **"Run for branch name or tag"** as `main` (or select your desired branch)
-2. In the **Variables** section, add:
-   - **Key:** `VERSION_TAG`
-   - **Value:** Your CalVer version, matching `YYYY.MM.DD.patch` exactly (e.g., `2026.11.05.0`)
+- `.github/workflows/push->*->api-lint-e2e.yaml` - lints the backend, runs unit tests, runs the Postgres and OpenSearch migrations, then runs the e2e suite against Postgres, Redis and OpenSearch service containers. This is the workflow that shows whether a backend change is safe.
+- `.github/workflows/push->*->frontend-tests.yaml` - builds and starts the backend against Postgres, Redis and OpenSearch, then runs the frontend Playwright tests.
 
-**Note:** The job fails immediately if `VERSION_TAG` is missing or doesn't match that format - this isn't optional. Builds are also always tagged `:latest` in addition to your version.
+### Manual Build Workflows
 
-#### Step 4: Run the Build Job
-
-1. Click **"Run pipeline"**
-2. Wait for pipeline to appear
-3. Click on the pipeline
-4. Find the `manual-build-backend` (or whichever service you want) job under the "utility" stage
-5. Click the **Play button** (▶) to trigger the manual job
-
-### Example: Building Backend Version 2025.01.27.0
-
-```
-1. Click "Run pipeline"
-2. Branch: main
-3. Add variable:
-   - Key: VERSION_TAG
-   - Value: 2025.01.27.0
-4. Click "Run pipeline"
-5. In pipeline view, click Play (▶) on "manual-build-backend"
-```
-
-**Result:** Image will be tagged as:
-- `registry.gitlab.com/your-namespace/yew-monorepo/backend:9124435e` (commit SHA)
-- `registry.gitlab.com/your-namespace/yew-monorepo/backend:latest` (always)
-- `registry.gitlab.com/your-namespace/yew-monorepo/backend:2025.01.27.0` (your CalVer version)
-
-### Building Multiple Services
-
-To build multiple services with the same version:
-
-1. Trigger pipeline once with `VERSION_TAG=2025.01.27.0`
-2. Manually trigger all jobs you need:
-   - Click Play on `manual-build-backend`
-   - Click Play on `manual-build-frontend`
-   - Click Play on `manual-build-docs`
-   - Click Play on `manual-build-website`
-
-All will use the same `VERSION_TAG` from the pipeline variables.
-
-## GitHub Actions - Triggering Versioned Builds
-
-### Available Workflows
-
-GitHub Actions provides five manual workflows, named `Manual -> Build <Service>`:
+Five manual workflows, named `Manual -> <Name>`:
 - **Manual -> Build Backend** - pushes `ghcr.io/<owner>/yew-backend`
 - **Manual -> Build Frontend** - pushes `ghcr.io/<owner>/yew-frontend`
 - **Manual -> Build Docs** - pushes `ghcr.io/<owner>/yew-docs`
 - **Manual -> Build Website** - pushes `ghcr.io/<owner>/yew-website`
 - **Manual -> Hello World** - builds the `hello-world` integration test image
 
-Note the image names are `yew-backend`/`yew-frontend`/etc., not bare
-`backend`/`frontend` - don't drop the `yew-` prefix when pulling.
+The image names have a `yew-` prefix, unlike the GitLab registry names.
 
-### How to Trigger a Build
+Each workflow has one `tag` input (default `latest`) with no CalVer validation. Images are tagged with that value and with the commit SHA.
 
-#### Step 1: Go to Actions Tab
+To run one: open the repository's **Actions** tab, pick the workflow in the left sidebar, click **Run workflow**, choose the branch, set `tag`, and click **Run workflow**.
 
-Navigate to your GitHub repository:
+Log in to ghcr.io to pull these images:
+
+```bash
+echo $GITHUB_TOKEN | docker login ghcr.io -u your-username --password-stdin
 ```
-Your Repository → Actions tab
-```
-
-#### Step 2: Select Workflow
-
-In the left sidebar, click on the workflow you want to run (e.g., "Manual -> Build Backend")
-
-#### Step 3: Run Workflow
-
-1. Click the **"Run workflow"** button (top right of workflow runs list)
-2. A dropdown will appear with:
-   - **Branch:** Select branch to run from (typically `main`)
-   - **tag:** Image tag, defaults to `latest`
-
-#### Step 4: Specify Version
-
-In the **`tag`** field:
-
-**For versioned release:**
-```
-2025.01.27.0
-```
-
-**For latest:**
-```
-latest
-```
-(or leave blank to use default)
-
-#### Step 5: Trigger Build
-
-Click the green **"Run workflow"** button
-
-### Example: Building Frontend Version 2026.11.05.0
-
-```
-1. Go to Actions tab
-2. Click "Manual -> Build Frontend" (left sidebar)
-3. Click "Run workflow" button
-4. Branch: main
-5. tag: 2026.11.05.0
-6. Click "Run workflow"
-```
-
-**Result:** Image will be tagged as:
-- `ghcr.io/<owner>/yew-frontend:<commit-sha>` (commit SHA)
-- `ghcr.io/<owner>/yew-frontend:2026.11.05.0` (your tag)
-
-### Building Multiple Services
-
-Repeat the process for each service you want to build:
-
-1. Run "Manual -> Build Backend" with tag `2026.11.05.0`
-2. Run "Manual -> Build Frontend" with tag `2026.11.05.0`
-3. Run "Manual -> Build Docs" with tag `2026.11.05.0`
-4. Run "Manual -> Build Website" with tag `2026.11.05.0`
 
 ## CalVer Version Format
 
@@ -192,181 +130,85 @@ YYYY.MM.DD.patch
 
 ### Examples
 
-- `2025.01.27.0` - First release on January 27, 2025
-- `2025.01.27.1` - Second release (hotfix) on the same day
-- `2025.02.15.0` - Release on February 15, 2025
-- `2026.03.01.0` - Release on March 1, 2026
+- `2025.01.27.0` - First build on January 27, 2025
+- `2025.01.27.1` - Second build on the same day
+- `2025.02.15.0` - First build on February 15, 2025
 
 ### When to Increment
 
-**Increment date (YYYY.MM.DD):**
-- Every new deployment day
-- Even if it's just one commit
-- Example: `2025.01.27.0` → next day → `2025.01.28.0`
-
-**Increment patch (.patch):**
-- Multiple releases on the same day
-- Usually for hotfixes or urgent deployments
-- Example: `2025.01.27.0` → hotfix same day → `2025.01.27.1`
+- **Date (YYYY.MM.DD):** set to the day of the build. The patch resets to `.0` when the date changes.
+- **Patch (.patch):** increments by one for every build on the same day, whatever the reason (hotfix, planned release, or another iteration).
 
 ### Generating Today's Version
 
-To generate a version for today:
-
 ```bash
-# Basic version (patch = 0)
+# First build of the day (patch = 0)
 date +%Y.%m.%d.0
-
-# Output: 2025.01.27.0
 ```
 
-For subsequent releases on the same day, manually increment the patch number.
+For later builds on the same day, increment the patch number by hand.
 
 ## Best Practices
 
-### 1. Coordinate Frontend and Backend Releases
+### Coordinate Frontend and Backend Releases
 
-Always build frontend and backend with the **same version tag**:
+When frontend and backend changes depend on each other, build both from the same commit, and deploy them together.
 
-```
-Backend:  registry.gitlab.com/your-namespace/yew-monorepo/backend:2025.01.27.0
-Frontend: registry.gitlab.com/your-namespace/yew-monorepo/frontend:2025.01.27.0
-```
+### Tag Git Commits
 
-This ensures compatibility and makes it clear which versions were released together.
-
-### 2. Tag Git Commits
-
-After building a release, tag the git commit:
+After building a release, you can tag the git commit to keep a permanent reference to the code that produced it:
 
 ```bash
 git tag 2025.01.27.0
 git push origin 2025.01.27.0
 ```
 
-This creates a permanent reference to the code that produced this release.
+### Use the Commit SHA for Debugging
 
-### 3. Document Releases
-
-Keep a record of what each release contains:
-
-```
-2025.01.27.0
-- Added OAuth reauth functionality
-- Fixed sidebar mobile navigation
-- Updated polling system for integrations
-
-2025.01.20.0
-- Initial Gmail integration polling
-- Migration system improvements
-```
-
-### 4. Test Before Promoting to Latest
-
-If testing a new feature:
-
-1. Build with version tag: `2025.01.27.0-beta`
-2. Deploy to staging environment
-3. Test thoroughly
-4. Build production release: `2025.01.27.0` (from main branch)
-
-### 5. Use Commit SHA for Debugging
-
-If you need to debug a specific build:
+To run an exact build, reference the SHA tag:
 
 ```yaml
-# In docker-compose.yml
-image: registry.gitlab.com/your-namespace/yew-monorepo/backend:9124435e
+image: registry.gitlab.com/<namespace>/yew-monorepo/backend:<commit-sha>
 ```
-
-This gives you exact reproducibility.
 
 ## Image Registries
 
 ### GitLab Container Registry
 
-**Location:** `registry.gitlab.com/your-namespace/yew-monorepo/`
+**Location:** `registry.gitlab.com/<namespace>/yew-monorepo/` (the exact path is `REGISTRY_IMAGE` in `infra/homelab/build-and-push.sh`)
 
-**Images:**
-- `backend:TAG`
-- `frontend:TAG`
-- `docs:TAG`
-- `website:TAG`
+**Images:** `backend`, `frontend`, `agent`, `website`, `docs`, `api-docs`, `proxy`, `answers`
 
-**Authentication:**
-```bash
-echo $GITLAB_TOKEN | docker login registry.gitlab.com -u your-username --password-stdin
-```
+To see tags, go to **Deploy → Container Registry** in the GitLab project and open an image.
 
 ### GitHub Container Registry (ghcr.io)
 
-**Location:** `ghcr.io/your-username/`
+**Location:** `ghcr.io/<owner>/`
 
-**Images:**
-- `yew-backend:TAG`
-- `yew-frontend:TAG`
-- `yew-docs:TAG`
-- `yew-website:TAG`
+**Images:** `yew-backend`, `yew-frontend`, `yew-docs`, `yew-website`
 
-**Authentication:**
-```bash
-echo $GITHUB_TOKEN | docker login ghcr.io -u your-username --password-stdin
-```
-
-## Viewing Available Tags
-
-### GitLab
-
-Navigate to:
-```
-Your Project → Packages & Registries → Container Registry
-```
-
-Click on any image to see all available tags.
-
-### GitHub
-
-Navigate to:
-```
-Your Repository → Packages (right sidebar)
-```
-
-Click on any package to see all available tags.
+To see tags, open **Packages** in the repository's right sidebar.
 
 ## Troubleshooting
 
-### Build Fails with "Set VERSION_TAG when starting the pipeline"
+### GitLab Job Fails With "Set VERSION_TAG when starting the pipeline"
 
-**Cause:** `VERSION_TAG` is required on every GitLab manual build job now - it wasn't set, or was left as the literal placeholder `yyyy.mm.dd.version`.
+**Cause:** `VERSION_TAG` was not set, so it kept the placeholder `yyyy.mm.dd.version`.
 
-**Solution:** Set the `VERSION_TAG` CI/CD variable to a real CalVer value (`YYYY.MM.DD.patch`) before running the pipeline.
+**Solution:** Set `VERSION_TAG` to a real CalVer value (`YYYY.MM.DD.patch`) when you start the pipeline.
 
 ### Image Tagged as "latest" When I Specified a Version
 
-**Expected behavior on default branch (main):**
-- Custom version builds are ALSO tagged as `:latest`
-- This ensures `:latest` always points to the newest release
+This is expected. Both `build-and-push.sh` and every GitLab CI build job tag every build as `:latest` in addition to the version, on any branch.
 
-**To prevent this:** Build from a feature branch instead of main
+### build-and-push.sh Says "push before building"
 
-### GitHub Actions: "Tag to use for Docker image" Field Missing
+**Cause:** `HEAD` is not on `origin/main`.
 
-**Cause:** Your workflow file may be outdated
-
-**Solution:** Check that your workflow file (`.github/workflows/manual->build-*.yaml`) has the `workflow_dispatch` input defined:
-
-```yaml
-on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Image tag (default: latest)'
-        required: false
-        default: 'latest'
-```
+**Solution:** Push your commit to `main` on `origin` first, then run the script again.
 
 ## Related Documentation
 
 - [Why CalVer?](../what-we-picked/why-calver.md) - Explanation of our versioning strategy
-- [Server Deployment](/homelab/getting-started/server-deployment) - Using versioned images in docker-compose
+- [Install With Docker](/homelab/installation/docker) - Using versioned images in docker-compose
 - [Architecture](../getting-started/architecture.md) - System architecture overview

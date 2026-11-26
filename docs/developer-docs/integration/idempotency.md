@@ -1,148 +1,87 @@
 # Idempotency and Data Synchronization
 
-## 1. The Problem: Duplicate Content
+## The Problem
 
-In a system that periodically syncs data from external sources, a common challenge is preventing the same piece of content from being downloaded multiple times. Without a de-duplication mechanism, our integrations will repeatedly fetch and store the same emails, files, or messages on every polling cycle.
+Integrations sync the same sources over and over. Without de-duplication, every poll would store another copy of the same emails, pages and files, and spend API quota and bandwidth downloading content Yew already has. Running a sync twice must have the same effect as running it once.
 
-This leads to:
-- **Data Duplication:** The database fills with redundant copies of the same information.
-- **Wasted Resources:** The system consumes unnecessary API quota, CPU time, and network bandwidth processing content it already has.
-- **Potential for Errors:** Reprocessing the same data can sometimes lead to inconsistent states or errors.
+Yew handles this at two levels:
 
-The goal is to make our synchronization tasks **idempotent**, meaning that running the same task multiple times has the same effect as running it once.
+1. **Storage** - The platform never stores two rows for the same item, and doesn't rewrite a row that hasn't changed. This holds whatever the integration does.
+2. **Fetching** - Integrations ask what Yew already has before they download, so they can skip the API calls too. This is an optimization, not what keeps the data correct.
 
-## 2. The Constraint: Decoupled Integrations
+## Storage: Unique Index and Reconciler Upsert
 
-A core design principle of our integration architecture is that individual integrations (e.g., Gmail, Slack) must remain decoupled from the main application's core services and database implementation. An integration should not directly import or depend on `UserIntegrationContentService` or any other application-specific service.
+Every output an integration returns carries an `id`, the source's own stable id (a Gmail message id, a URL, a file path). It's saved as `external_id` in `user_integration_content`.
 
-## 3. Proposed Solution: Dependency Inversion via Callback
+- A unique partial index on (`user_integration_id`, `external_id`), for rows where `deleted_at` is null and `external_id` is set, prevents duplicate rows (`backend/src/v1/user-integration-content/entities/user-integration-content.entity.ts`).
+- `PollingService.saveOutput()` drops outputs without an `id`, then hands the rest to `ContentReconciliationService.reconcile()` (`backend/src/integration/_polling/content-reconciliation.service.ts`).
+- For each output, the reconciler looks up the latest row with that `external_id`:
+  - `deleted: true` - Soft-delete the row, if there is one, and remove it from OpenSearch and the embedding chunks. No row means nothing to do.
+  - No existing row - Create one, then index it.
+  - Existing row, unchanged - Skip it. A row is unchanged when `external_timestamp`, `searchable_text` and the full `content` JSON all match.
+  - Existing row, changed - Update the same row in place, then re-index it, so the OpenSearch document and embedding chunks are overwritten rather than duplicated.
+- If two tasks insert the same `external_id` at once, the loser hits the unique index and is skipped. Its data is applied on the next poll.
 
-To solve the problem while respecting the constraint, we will use the principle of **Dependency Inversion**. We will provide each integration with a generic "checker" function when it is created. This gives the integration the *capability* it needs without it knowing the underlying implementation details.
+So the integration's job is to use a stable `id`. An `id` built from the current time, or a random value, creates a new row on every run.
 
-### Step 1: Define the `ContentExistenceChecker` Function
+## Fetching: Content Lookups
 
-We will define a new function type that will act as the contract between the core application and the integration.
+Integrations run on Hatchet workers that don't connect to the database. Instead, `PollingProcessor` gives each integration instance lookup functions built by `BackendClient.contentLookupFor(userIntegrationId)` (`backend/src/integration/_polling/backend-client.ts`). Each one calls the backend's internal worker API (`/v1/internal/worker/...`, guarded by `WORKER_API_TOKEN`), sending ids in batches of up to 64 KB:
 
-```typescript
-/**
- * @param externalIds An array of unique identifiers from the external source (e.g., Gmail message IDs).
- * @returns A Promise that resolves to a Set containing the subset of IDs that already exist in our database.
- */
-export type ContentExistenceChecker = (externalIds: string[]) => Promise<Set<string>>;
-```
+| Method on `BaseIntegration` | Internal Endpoint | Returns |
+|---|---|---|
+| `this.contentExists(externalIds)` | `content/exists` | `Set<string>` of the ids Yew already has |
+| `this.getContentState(externalIds)` | `content/states` | `Map<string, ContentState>` with `externalTimestamp`, `createdAt`, `content` and `searchableText` per known id |
+| `this.getKnownExternalIds(prefix)` | `content/known-external-ids` | `Set<string>` of every non-deleted id starting with `prefix` |
 
-### Step 2: Inject the Checker into the `BaseIntegration`
+The integration only sees these function shapes (`ContentExistenceChecker`, `ContentStateReader` and `KnownExternalIdsReader` in `backend/src/integration/_base/main.ts`), so it doesn't import any backend service.
 
-We will update the `BaseIntegration` constructor to accept an implementation of this checker function. This makes the capability available to all integrations.
+### Skip What You Have
 
-```typescript
-// In: src/integration/_base/main.ts
-
-export abstract class BaseIntegration {
-  protected credentials: any;
-  protected contentExists: ContentExistenceChecker;
-
-  constructor(
-    credentials: any,
-    contentExists: ContentExistenceChecker,
-  ) {
-    this.credentials = credentials;
-    this.contentExists = contentExists;
-  }
-  // ...
-}
-```
-
-### Step 3: Implement the Checker in the `PollingProcessor`
-
-The `PollingProcessor` is responsible for creating integration instances. It has access to application services, so it is the perfect place to create the concrete implementation of the checker function.
+Gmail filters each page of message ids before creating download tasks (`gmail/src/main.ts`):
 
 ```typescript
-// In: src/integration/_polling/polling.processor.ts
-// ... inside the handleTask method
+const existingIds = this.forceRefetch
+  ? new Set<string>()
+  : await this.contentExists(messageIds);
 
-// Create the checker function using the content service
-const contentExists: ContentExistenceChecker = async (externalIds) => {
-  const { results } = await this.userIntegrationContentService.readMany({
-    userIntegrationId: userIntegrationId,
-    inExternalIds: externalIds, // Assumes this filter is added to the service
-  });
-  return new Set(results.map(r => r.externalId));
-};
-
-// Pass the function when creating the integration instance
-const integration = this.loader.loadIntegrationInstance(
-  integrationDomain,
-  credentials,
-  contentExists, // The function is passed here
-);
+const newMessages = messages.filter((m) => {
+  return !existingIds.has(m.id!);
+});
 ```
 
-### Step 4: Use the Checker Within an Integration
+### Re-Fetch When Your Copy Is Old
 
-The individual integration can now use the provided function to filter out duplicates before creating new processing tasks.
+Crawler and FTP use `getContentState()` to decide by age, following their `refreshMode` setting:
 
-```typescript
-// In: src/integration/gmail/src/main.ts
-// ... inside the runTask method
+| `refreshMode` | Behavior |
+|---|---|
+| `new_only` (default) | Fetch only ids Yew doesn't have |
+| `stale_only` | Also fetch ids whose copy is older than `refreshIntervalMinutes` (default 1440) |
+| `always` | Fetch everything on every sync |
 
-// 1. Get all message IDs from the current API response
-const messageIds = response.data.messages.map(m => m.id!);
+Jellyfin compares the Etag it stored with each item's current Etag and re-downloads only changed items.
 
-// 2. Use the provided function to find which IDs we already have
-const existingIds = await this.contentExists(messageIds);
+### Detect Removed Items
 
-// 3. Only create download tasks for messages that are not in the "existing" set
-const newMessages = response.data.messages.filter(m => !existingIds.has(m.id!));
+`getKnownExternalIds(prefix)` lets an integration that lists a whole namespace find ids that disappeared. FTP compares a directory listing with the known ids under that directory's path and emits `deleted: true` for the missing ones. Jellyfin does the same per item with the `jellyfin:<itemId>:` prefix, and refuses to delete anything in a run where more than 10% of known items would go at once.
 
-for (const message of newMessages) {
-  // Create a download task for this new message...
-}
-```
+## Forcing a Re-Sync
 
-## 4. Handling Flexibility and Edge Cases
+A user can force a full re-pull from the integration's page, which calls `POST /v1/user-integration/resync/:userIntegrationId`. `PollingProducer.createForcedPollTask()` enqueues a `start` task with `forceRefetch` set, and every follow-up task in that chain inherits it. The integration reads it as `this.forceRefetch` (from `credentials.__forceRefetch`) and ignores its own skip logic:
 
-This design is flexible enough to handle important edge cases.
+- Gmail ignores the stored `historyId` and walks the whole mailbox, without the `contentExists` filter.
+- Google Calendar ignores the stored sync token.
+- Crawler and FTP re-fetch everything the run reaches, ignoring `refreshMode`.
+- Jellyfin ignores stored Etags.
 
-### Optional De-duplication (e.g., for an FTP integration)
+`forceRefetch` is never saved to `sync_state`, so the next normal poll goes back to skipping. There is no per-id force. The storage rules above still apply during a forced re-sync, so unchanged rows are not rewritten.
 
-Some integrations may *want* to re-download content to check for differences. This design handles that scenario perfectly because using the checker is **optional**.
+`POST /v1/user-integration/sync/:userIntegrationId` is different: it starts a normal sync now, with the integration's usual skip logic.
 
-An integration that wants to de-duplicate (like Gmail) will call `this.contentExists`. An integration that wants to re-download everything (like a hypothetical FTP integration) will simply **not call** `this.contentExists`. The capability is there if needed, but it is not enforced.
+## Summary
 
-### Forcing a Re-Sync
-
-There will be times when a user or admin needs to force a specific piece of content to be re-downloaded. This can be accomplished by adding an optional `force` flag to the task payload.
-
-The integration's logic would then be updated to check for this flag:
-
-```typescript
-// Inside an integration's runTask method...
-
-public async runTask(task: GmailTask): Promise<GmailTaskResult> {
-  // ...
-  const messageIds = response.data.messages.map(m => m.id!);
-  let existingIds = new Set<string>();
-
-  // Only perform the de-duplication check if the 'force' flag is NOT set
-  if (!task.payload.force) {
-    existingIds = await this.contentExists(messageIds);
-  }
-  
-  // If forcing specific IDs, remove them from the set of existing IDs
-  if (task.payload.forceIds) {
-    task.payload.forceIds.forEach(id => existingIds.delete(id));
-  }
-
-  const newMessages = response.data.messages.filter(m => !existingIds.has(m.id!));
-  // ... create tasks for newMessages
-}
-```
-This gives us granular control to bypass the de-duplication logic when needed, without complicating the core design.
-
-## 5. Summary of Benefits
-
-- **Decoupled:** Integrations don't know about the database or core services.
-- **Reusable:** The same pattern can be used by any integration.
-- **Flexible:** Integrations can opt-out of de-duplication, and re-syncs can be forced when necessary.
-- **Efficient:** Performs a single, bulk query to check for many items at once.
+- **Stable ids** - Use the source's own id for every output. The unique index and the reconciler handle the rest.
+- **Decoupled** - Integrations get lookup functions, not database access.
+- **Bulk** - Lookups take arrays of ids and are batched over the internal worker API.
+- **Optional** - Skipping is up to each integration, and `forceRefetch` turns it off for one sync.

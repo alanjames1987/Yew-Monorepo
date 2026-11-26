@@ -144,25 +144,28 @@ These are all **full applications or platforms**, not libraries.
   build that gets tagged and shipped consumes the next patch number
 - Example: `2026.11.05.0` → another build later that day → `2026.11.05.1`
 
-### Special Tags
-- `:latest` - Always the newest release (any date)
-- `:2026` - Latest release from 2026
-- `:develop` - Latest develop branch build (optional)
+### Image Tags
 
-## Migration from :latest
+Every build pushes three tags for the same image:
+- `:<version>` - the CalVer version, for example `:2026.11.05.0`
+- `:latest` - the newest build (any date)
+- `:<commit sha>` - the git commit the image was built from
 
-Existing Yew Search deployments use `:latest` tags. Migrating to CalVer is opt-in:
+The build scripts reject any version that isn't exactly `yyyy.mm.dd.N`.
 
-**Current:**
+## Pinning a Version
+
+The homelab compose file (`infra/homelab/docker-compose.yaml`) picks the backend and frontend image tag from `YEW_VERSION`, and falls back to `latest` when it isn't set:
+
 ```yaml
 backend:
-  image: registry.gitlab.com/your-namespace/yew-monorepo/backend:latest
+  image: ${YEW_IMAGE_REGISTRY}/backend:${YEW_VERSION:-latest}
 ```
 
-**With CalVer (recommended for production):**
-```yaml
-backend:
-  image: registry.gitlab.com/your-namespace/yew-monorepo/backend:2026.11.05.0
+To pin a release, set it in the `.env` next to the compose file (recommended for production):
+
+```bash
+YEW_VERSION=2026.11.05.0
 ```
 
 **Why pin to CalVer in production?**
@@ -182,7 +185,7 @@ A: Changelog, release notes, and migration guides - same as with SemVer, but wit
 A: Not recommended. Pick one versioning strategy and stick with it for consistency.
 
 **Q: What about pre-releases or alpha/beta versions?**
-A: Use suffixes: `2026.11.05.0-alpha`, `2026.11.05.0-beta`, `2026.11.05.0-rc1`
+A: Not supported. The build scripts only accept `yyyy.mm.dd.N`, so there are no `-alpha`, `-beta` or `-rc` suffixes. A build that isn't ready for production is a normal patch build that isn't deployed.
 
 **Q: Does the patch number carry over to the next day?**
 A: No. It resets to `.0` at the start of every new day, regardless of what
@@ -198,7 +201,7 @@ iterating on something earlier the same day. The number doesn't track
 today."
 
 **Q: Do we need CalVer for every commit?**
-A: No - version only when you officially release. Use `:latest` or commit SHAs for development builds.
+A: No - version only builds you release. Every build is also tagged with its commit SHA, which is enough to identify a development build.
 
 ## Conclusion
 

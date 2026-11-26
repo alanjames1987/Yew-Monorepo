@@ -11,15 +11,7 @@ Migrations allow you to:
 - **Collaborate safely** with multiple developers
 - **Avoid data loss** from schema synchronization
 
-**IMPORTANT:** `synchronize` is hardcoded `false` for every environment, not
-just production (`backend/src/app.module.ts`) - migrations are the only
-schema-management mechanism here, full stop. In production (and the
-Docker/homelab deployments), migrations also run **unconditionally on
-every boot**, via the backend's own `Dockerfile` `CMD` - not as a separate
-manual step someone might forget. A `SKIP_MIGRATIONS=true` env var exists
-as a narrow escape hatch for a boot where the schema is already known to
-be correct (e.g. right after a raw DB restore), mirroring n8n's
-`N8N_SKIP_MIGRATIONS`.
+**IMPORTANT:** `synchronize` is hardcoded `false` for every environment, not only production (`backend/src/app.module.ts`), so migrations are the only schema-management mechanism. In production and the Docker/homelab deployments, migrations also run **on every boot** of the backend container, through the backend `Dockerfile` `CMD`, not as a separate manual step. They are skipped in two cases: `SKIP_MIGRATIONS=true`, an escape hatch for a boot where the schema is already known to be correct (e.g. right after a raw DB restore), mirroring n8n's `N8N_SKIP_MIGRATIONS`; and `PURPOSE=integration`, the integration-worker-only container, which has no database or OpenSearch access by design.
 
 ## Quick Start
 
@@ -132,7 +124,8 @@ export default new DataSource({
   type: 'postgres',
   // ... database connection settings
   entities: [/* all entities */],
-  migrations: ['src/migrations/pg/*{.ts,.js}'],
+  migrations: [join(__dirname, '../migrations/pg/*{.ts,.js}')],
+  migrationsTableName: 'migrations',
   synchronize: false, // NEVER true with migrations!
 });
 ```
@@ -237,13 +230,13 @@ Always backup your production database before running migrations:
 
 ```bash
 # PostgreSQL backup
-pg_dump -U postgres -d yew > backup_$(date +%Y%m%d_%H%M%S).sql
+pg_dump -U postgres -d "$POSTGRES_DB" > backup_$(date +%Y%m%d_%H%M%S).sql
 
 # Run migration
 pnpm run migration-pg:run
 
 # If needed, restore
-psql -U postgres -d yew < backup_20260118_120000.sql
+psql -U postgres -d "$POSTGRES_DB" < backup_20260118_120000.sql
 ```
 
 ### 8. Use Safe SQL Patterns
@@ -373,20 +366,13 @@ pnpm run start:dev
 
 ### Production / Homelab (Docker)
 
-There's no manual SSH-and-restart flow here - the backend's `Dockerfile`
-`CMD` runs both migrations unconditionally before `start:prod` on every
-boot:
+There's no manual migration step. The backend's `Dockerfile` `CMD` runs both migration sets before it starts the server:
 
 ```bash
-[ "$SKIP_MIGRATIONS" = "true" ] || (pnpm run migration-pg:run:prod && pnpm run migration-opensearch:run:prod)
-pnpm run start:prod
+[ "$SKIP_MIGRATIONS" = "true" ] || [ "$PURPOSE" = "integration" ] || (pnpm run migration-pg:run:prod && pnpm run migration-opensearch:run:prod) && exec node --enable-source-maps dist/main
 ```
 
-Deploying a new image (the GitLab CI `manual-deploy-backend`/
-`manual-deploy-api-docs` jobs, or re-pulling the image on the homelab) is
-what triggers this - there's also a separate, explicit
-`manual-run-production-migration` CI job for running a migration ahead of
-a deploy, without the deploy itself.
+Deploying a new backend image (pulling it and recreating the container on the homelab server) is what triggers this. See [CI/CD](../ci_cd/README.md) for how images are built and deployed. The GitLab CI `manual-run-production-migration` job targets the old AWS deployment and is obsolete.
 
 ## Troubleshooting
 
@@ -402,7 +388,7 @@ pnpm run migration-pg:show
 pnpm run migration-pg:revert
 
 # 3. Or manually fix database and update migrations table
-psql -U postgres -d yew
+psql -U postgres -d "$POSTGRES_DB"
 SELECT * FROM migrations ORDER BY timestamp DESC;
 DELETE FROM migrations WHERE timestamp = 1234567890;  -- Remove failed entry
 
@@ -419,7 +405,7 @@ If you see "migration already applied" error:
 pnpm run migration-pg:show
 
 # If it shows as applied but didn't actually run, manually remove from migrations table
-psql -U postgres -d yew
+psql -U postgres -d "$POSTGRES_DB"
 DELETE FROM migrations WHERE name = 'MigrationName1234567890';
 ```
 
@@ -438,18 +424,10 @@ cat src/migrations/pg/*-sync-schema.ts
 pnpm run migration-pg:run
 ```
 
-## Migration History
+## Migration Files
 
-### Initial Schema (2026-10-30)
-
-**InitialSchema**
-- A single migration that creates the entire current schema from scratch
-  (`src/migrations/pg/1793367888341-InitialSchema.ts`) - earlier,
-  incremental migrations were consolidated into this one as part of the
-  rewrite to run migrations unconditionally at every boot (see above).
-- There is a parallel, hand-rolled migration system for OpenSearch
-  (`src/migrations/opensearch/`), run as its own step right after the
-  Postgres migrations in the Dockerfile `CMD`.
+- Postgres migrations are in `backend/src/migrations/pg/`. The first one, `1793367888341-InitialSchema.ts`, creates the whole schema as of 2026-10-30; earlier incremental migrations were consolidated into it when migrations started running on every boot. Later migrations build on it.
+- OpenSearch has its own, separate migration system in `backend/src/migrations/opensearch/` (run with the `migration-opensearch:*` scripts). It records applied migrations in a ledger index, the OpenSearch counterpart to the Postgres `migrations` table, and runs right after the Postgres migrations in the Dockerfile `CMD`.
 
 ## Resources
 

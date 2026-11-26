@@ -1,457 +1,266 @@
 # Integration OAuth Standards
 
-Yew Search supports OAuth 2.0 integrations using a unified endpoint pattern, similar to Home Assistant. This allows users to securely authorize external services (Gmail, Google Calendar, etc.) without the application ever seeing their passwords.
+Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew stores the tokens it gets back. Gmail and Google Calendar use this today.
 
 ## Overview
 
-OAuth integrations in Yew Search use a two-step flow:
+OAuth integrations use a two-step flow:
 
-1. **Authorization Initiation** - User clicks "Connect" button, backend generates OAuth URL and redirects to provider
-2. **Authorization Callback** - Provider redirects back with authorization code, backend exchanges it for tokens and stores them
+1. **Authorization** - The user clicks the integration's connect button. The backend builds the provider's authorization URL and redirects to it.
+2. **Callback** - The provider redirects back with an authorization code. The backend exchanges it for tokens, stores them, and redirects to the frontend.
 
-All OAuth integrations share the same endpoint structure, keeping the core system simple while allowing individual integrations to handle their specific OAuth details.
+The core system owns the endpoints, the session state and the storage. Each integration supplies three static methods for its provider-specific details.
+
+## Who Owns the OAuth Client
+
+Each user supplies their own OAuth client (client id and client secret). There is no environment variable fallback: the user or company owns the Google OAuth app and its terms.
+
+- The integration's `manifest.json` declares the client fields in `configFlow` (Gmail and Google Calendar both ask for `clientId` and `clientSecret`).
+- The frontend shows **Configure Integration** for that integration until the user has saved them. The values are stored per user, per integration domain, in the `integration_config` table through `/v1/integration-config` (`POST`, `GET`, `GET /:id`, `PATCH /:id`, `DELETE /:id`).
+- The backend reads them with `IntegrationConfigService.getCredentialsForInjection(userId, domain)` and passes them to the static OAuth methods as `integrationConfig`, and to the running integration as `credentials.__integrationConfig`.
+
+The user-facing setup steps are in the homelab docs under Integrations, Gmail and Google Calendar.
 
 ## Endpoints
 
-### Authorization Initiation
+### Authorization
+
 ```
 GET /v1/user-integration/oauth/:integration/authorize
 ```
 
 **Parameters:**
-- `:integration` - Integration domain name (e.g., `gmail`, `google-calendar`)
+- `:integration` - Integration domain (`gmail`, `google-calendar`)
 
 **Query Parameters:**
-- `userId` - The authenticated user's ID (from session)
+- `name` - (optional) The name the user typed in the Add dialog. It's kept in the OAuth session and applied when the user integration is created.
+
+The user comes from the session cookie, not a query parameter.
 
 **Response:**
-- 302 redirect to the OAuth provider's authorization page
+- 302 redirect to the provider's authorization page
+- On failure (for example, no OAuth client configured), 302 to `${FRONTEND_URL}/#/integration?error=true&reason=authorization_failed&message=...`
 
-### Authorization Callback
+### Callback
+
 ```
 GET /v1/user-integration/oauth/:integration/callback
 ```
 
 **Parameters:**
-- `:integration` - Integration domain name (must match the initiation request)
+- `:integration` - Integration domain (must match the authorization request)
 
 **Query Parameters:**
-- `code` - Authorization code from the OAuth provider
-- `state` - CSRF protection token (generated during initiation, validated on callback)
-- `error` - (optional) Error code if user denied or authorization failed
+- `code` - Authorization code from the provider
+- `state` - CSRF token generated during authorization
+- `error` - (optional) Set by the provider if the user denied access or authorization failed
 
 **Response:**
-- 302 redirect to frontend success/error page
-- Tokens are stored in `user_integration` table if successful
+- 302 redirect to the frontend (see Error Handling for each case)
+- On success, 302 to `${FRONTEND_URL}/?success=true&message=...#/user-integration/:id`
+
+### Reauthorization
+
+```
+GET /v1/user-integration/:id/reauth-url
+```
+
+Returns `{ url }`, an authorization URL for an existing user integration. It runs the same authorization step and also records the user integration's id in the OAuth session, so the callback updates that row's credentials instead of creating a new one. The frontend uses it when a user integration's `syncStatus` is `reauth_required`.
 
 ## OAuth Flow
 
 ```
-1. User clicks "Connect Gmail" in UI
-   ↓
-2. Frontend → GET /v1/user-integration/oauth/gmail/authorize?userId={userId}
-   ↓
-3. Backend generates state token and stores in session
-   ↓
-4. Backend calls Integration.generateAuthorizationUrl(redirectUri, state)
-   ↓
-5. Backend → 302 redirect to Google OAuth (https://accounts.google.com/o/oauth2/v2/auth?...)
-   ↓
-6. User grants permission on Google
-   ↓
-7. Google → 302 redirect to /v1/user-integration/oauth/gmail/callback?code=xxx&state=yyy
-   ↓
-8. Backend validates state token
-   ↓
-9. Backend calls Integration.exchangeCodeForTokens(code, redirectUri)
-   ↓
-10. Backend stores credentials in user_integration table
-    ↓
-11. Backend → 302 redirect to frontend success page
-    ↓
-12. User sees "Gmail connected successfully"
+1. User clicks "Connect to Gmail" (a controlFlow link field)
+   |
+2. Browser -> GET /v1/user-integration/oauth/gmail/authorize?name=...
+   |
+3. Backend stores { state, userId, integration, name, expiresAt } in session.oauth
+   |
+4. Backend loads the user's integration_config for gmail
+   |
+5. Backend calls GmailIntegration.generateAuthorizationUrl(redirectUri, state, integrationConfig)
+   |
+6. Backend -> 302 redirect to Google
+   |
+7. User grants access
+   |
+8. Google -> 302 redirect to /v1/user-integration/oauth/gmail/callback?code=...&state=...
+   |
+9. Backend checks session.oauth: present, state matches, not expired, same integration
+   |
+10. Backend calls exchangeCodeForTokens(code, redirectUri, integrationConfig),
+    then validateTokens(tokens)
+   |
+11. Backend creates the user_integration row (or updates it, for reauthorization)
+   |
+12. Backend clears session.oauth -> 302 redirect to the new user integration's page
 ```
+
+`redirectUri` is always `${OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`.
 
 ## Integration Requirements
 
-Integrations that support OAuth must implement three static methods in addition to the standard integration methods:
+An OAuth integration sets `"authType": "oauth"` in `manifest.json` and implements three static methods. The backend calls them on the class without creating an instance.
 
-### 1. generateAuthorizationUrl()
+### generateAuthorizationUrl()
 
-Generates the OAuth provider's authorization URL with the correct scopes and parameters.
+Builds the provider's authorization URL with the scopes the integration needs.
 
-**Signature:**
 ```typescript
 static generateAuthorizationUrl(
   redirectUri: string,
   state: string,
+  integrationConfig?: Record<string, any>,
 ): string
 ```
 
-**Parameters:**
-- `redirectUri` - The callback URL where the provider will redirect after authorization
-- `state` - CSRF protection token generated by the backend
+- `redirectUri` - The callback URL
+- `state` - CSRF token generated by the backend
+- `integrationConfig` - The user's `configFlow` values (`clientId`, `clientSecret`)
 
-**Returns:**
-- Full authorization URL to redirect the user to
+Throw if the client id or secret is missing. Gmail throws "Gmail is not configured: set your Google OAuth clientId and clientSecret in the integration configuration before connecting."
 
-### 2. exchangeCodeForTokens()
+### exchangeCodeForTokens()
 
-Exchanges the authorization code for access tokens by calling the OAuth provider's token endpoint.
+Exchanges the authorization code for tokens at the provider's token endpoint.
 
-**Signature:**
 ```typescript
 static async exchangeCodeForTokens(
   code: string,
   redirectUri: string,
+  integrationConfig?: Record<string, any>,
 ): Promise<Record<string, any>>
 ```
 
-**Parameters:**
-- `code` - Authorization code received from the provider
-- `redirectUri` - The same redirect URI used in the authorization request (required by OAuth spec)
+Returns the raw token response (`access_token`, `refresh_token`, `expires_in`, and so on).
 
-**Returns:**
-- Object containing the raw token response from the provider (access_token, refresh_token, expires_in, etc.)
+### validateTokens()
 
-### 3. validateTokens()
+Checks the token response and turns it into the credentials object to store.
 
-Validates and structures the tokens into the credentials format for storage. This method ensures the tokens contain all required fields.
-
-**Signature:**
 ```typescript
-static validateTokens(
-  tokens: Record<string, any>,
-): CredentialsType
+static validateTokens(tokens: Record<string, any>): GmailAuthCredentials
 ```
 
-**Parameters:**
-- `tokens` - Raw token response from `exchangeCodeForTokens()`
+Throw if a required field is missing. Store only per-user tokens here, never the client id or secret, which stay in `integration_config`. Gmail stores:
 
-**Returns:**
-- Validated credentials object ready for storage in the database
+```typescript
+return new GmailAuthCredentials({
+  accessToken: tokens.access_token,
+  refreshToken: tokens.refresh_token,
+});
+```
 
-**Throws:**
-- Error if required fields are missing or invalid
+Gmail requires a `refresh_token`, so its authorization URL sets `access_type: 'offline'` and `prompt: 'consent'`.
+
+### Manifest
+
+The connect button is a `link` field in `controlFlow`, and the client fields are in `configFlow` (from `gmail/manifest.json`):
+
+```json
+"authType": "oauth",
+"controlFlow": [
+  {
+    "type": "link",
+    "name": "oauth_link",
+    "label": "Authorize Gmail Access",
+    "url": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize",
+    "buttonText": "Connect to Gmail",
+    "helpText": "Click the button above to authorize access to your Gmail account",
+    "openInNewTab": true
+  }
+],
+"configFlow": [
+  { "type": "text", "name": "clientId", "label": "Google OAuth Client ID", "required": true },
+  { "type": "password", "name": "clientSecret", "label": "Google OAuth Client Secret", "required": true }
+]
+```
+
+The frontend renders both from the manifest, so an OAuth integration needs no frontend code.
+
+### Scopes
+
+| Integration | Scopes |
+|---|---|
+| Gmail | `gmail.readonly`, `gmail.labels` |
+| Google Calendar | `calendar.events.readonly` |
 
 ## Environment Configuration
 
-OAuth integrations require environment variables for client credentials:
-
 ```bash
-# Google OAuth Configuration - shared by both Gmail and Google Calendar,
-# since they're both Google OAuth clients
-GOOGLE_CLIENT_ID=your_client_id.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=your_client_secret
-
-# Base URL for OAuth callbacks - must match wherever the backend actually
-# listens (8443 in local dev, see local-deployment.md)
+# Base URL for OAuth callbacks. Must be the address the provider can redirect
+# the browser to (8443 is the backend's default port in local dev).
 OAUTH_REDIRECT_BASE_URL=http://localhost:8443
-# Constructs: ${OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/{integration}/callback
+
+# The frontend's address. The backend redirects the browser here after
+# authorization and callback.
+FRONTEND_URL=http://localhost:3000
 ```
 
-**Important:** In production, `OAUTH_REDIRECT_BASE_URL` must use HTTPS. OAuth providers reject non-HTTPS redirect URIs for security.
+In production, `OAUTH_REDIRECT_BASE_URL` must use HTTPS. Providers reject non-HTTPS redirect URIs except for `localhost`.
 
 ## Security Considerations
 
 ### State Parameter (CSRF Protection)
 
-The `state` parameter prevents Cross-Site Request Forgery attacks:
-
-1. Backend generates a random string (UUID) during authorization initiation
-2. Backend stores the state in the user's session with a short TTL (5 minutes)
-3. Backend includes state in the OAuth authorization URL
-4. Provider includes the same state in the callback URL
-5. Backend validates the state matches the stored value before processing the callback
-
-If state validation fails, the request is rejected and the user is redirected to an error page.
+1. The backend generates a random state (a UUIDv7) during authorization.
+2. It stores the state in `session.oauth` with a 5 minute expiry.
+3. The state goes into the provider's authorization URL, and the provider returns it on the callback.
+4. The callback rejects the request if there's no OAuth session, the state doesn't match, the session expired, or the integration domain differs.
 
 ### Token Storage
 
-All OAuth tokens are stored encrypted in the `user_integration` table:
-- Tokens are encrypted at rest using application encryption keys
-- Database administrators cannot read user tokens
-- Tokens are only decrypted when needed for API calls
+OAuth tokens are stored as JSON in the `user_integration.credentials` column in Postgres. The client id and secret are stored as JSON in `integration_config.credentials`. Neither has application-level encryption, so anyone with database access can read them. `integration_config` credentials are redacted from API responses.
 
-### HTTPS Requirement
+### Token Refresh
 
-OAuth providers require HTTPS for redirect URIs in production. During local development, providers usually allow `http://localhost` as an exception.
+When a Google API call returns 401, Gmail and Google Calendar call `refreshCredentials()`. It uses `CredentialService`, which takes a Redis lock per user integration (`oauth:refresh:<userIntegrationId>`, 30 second expiry) so only one task refreshes at a time, then saves the new tokens. If the refresh fails with `invalid_grant` or "Token has been expired or revoked", the task fails and the user integration's `syncStatus` becomes `reauth_required`.
 
 ## Error Handling
 
-OAuth can fail at multiple points:
-
-**Authorization Denied:**
-- User clicks "Cancel" on the OAuth consent screen
-- Provider redirects to callback with `?error=access_denied`
-- Backend redirects to frontend with error message
-- User sees: "Gmail authorization was cancelled"
-
-**Invalid State:**
-- State parameter doesn't match stored value (potential CSRF attack)
-- Backend rejects request immediately
-- User sees: "Authorization failed - invalid state token"
-
-**Token Exchange Failed:**
-- Authorization code is invalid or expired
-- Provider returns error from token endpoint
-- Backend logs error and redirects to frontend error page
-- User sees: "Failed to complete Gmail authorization"
-
-**Integration Not Found:**
-- User requests OAuth for non-existent integration
-- Backend returns 404
-- User sees: "Integration not found"
-
-**Missing Credentials:**
-- Environment variables for client ID/secret are not set
-- Backend throws error during authorization URL generation
-- Admin sees: "GOOGLE_CLIENT_ID not configured"
-
-## Complete Integration Example
-
-Here's a complete Gmail OAuth integration with all required methods (signatures only):
-
-```typescript
-import { google, gmail_v1 } from 'googleapis';
-import {
-  BaseIntegration,
-  BaseAuthCredentials,
-  BaseTask,
-  BaseTaskOutput,
-  BaseTaskResult,
-  ContentExistenceChecker,
-} from '../../_base/main';
-
-// ============================================================================
-// Credentials
-// ============================================================================
-
-export class GmailAuthCredentials extends BaseAuthCredentials {
-  clientId: string;
-  clientSecret: string;
-  accessToken: string;
-  refreshToken: string;
-  expiresAt: Date;
-
-  constructor(credentials: GmailAuthCredentials) {
-    super();
-    this.clientId = credentials.clientId;
-    this.clientSecret = credentials.clientSecret;
-    this.accessToken = credentials.accessToken;
-    this.refreshToken = credentials.refreshToken;
-    this.expiresAt = credentials.expiresAt;
-  }
-}
-
-// ============================================================================
-// Task Types
-// ============================================================================
-
-export type GmailTaskType = 'start' | 'getEmailList' | 'downloadEmail';
-
-export class GmailTaskPayload {
-  emailId?: string | null;
-  pageToken?: string | null;
-
-  constructor(config: GmailTaskPayload) {
-    this.emailId = config.emailId;
-    this.pageToken = config.pageToken;
-  }
-}
-
-export class GmailTask extends BaseTask {
-  type: GmailTaskType;
-  payload: GmailTaskPayload;
-
-  constructor(type: GmailTaskType, payload: GmailTaskPayload) {
-    super({ type, payload });
-    this.type = type;
-    this.payload = payload;
-  }
-}
-
-export class GmailTaskOutput extends BaseTaskOutput {}
-
-export class GmailTaskResult extends BaseTaskResult {
-  output: GmailTaskOutput[];
-  tasks?: GmailTask[];
-
-  constructor(config?: GmailTaskResult) {
-    super();
-    this.output = config?.output || [];
-    this.tasks = config?.tasks || [];
-  }
-}
-
-// ============================================================================
-// Integration Class
-// ============================================================================
-
-export class GmailIntegration extends BaseIntegration {
-  private oAuth2Client: any;
-  private gmailClient: gmail_v1.Gmail;
-
-  // --------------------------------------------------------------------------
-  // OAuth Static Methods (NEW - Required for OAuth support)
-  // --------------------------------------------------------------------------
-
-  /**
-   * Generates the OAuth authorization URL for Gmail
-   */
-  static generateAuthorizationUrl(
-    redirectUri: string,
-    state: string,
-  ): string {
-    // Implementation omitted
-  }
-
-  /**
-   * Exchanges authorization code for access and refresh tokens
-   */
-  static async exchangeCodeForTokens(
-    code: string,
-    redirectUri: string,
-  ): Promise<Record<string, any>> {
-    // Implementation omitted
-  }
-
-  /**
-   * Validates and structures tokens for storage
-   */
-  static validateTokens(
-    tokens: Record<string, any>,
-  ): GmailAuthCredentials {
-    // Implementation omitted
-  }
-
-  // --------------------------------------------------------------------------
-  // Standard Integration Methods
-  // --------------------------------------------------------------------------
-
-  constructor(
-    credentials: GmailAuthCredentials,
-    contentExists?: ContentExistenceChecker,
-  ) {
-    super(credentials, contentExists);
-    // Setup OAuth2 client and Gmail API client
-  }
-
-  /**
-   * Initialize connection and refresh tokens if needed
-   */
-  public async initialize(): Promise<void> {
-    // Implementation omitted
-  }
-
-  /**
-   * Validate that the stored credentials still work
-   */
-  public async validateAuthentication(): Promise<boolean> {
-    // Implementation omitted
-  }
-
-  /**
-   * Main task router
-   */
-  public async runTask(task: GmailTask): Promise<GmailTaskResult> {
-    // Implementation omitted
-  }
-
-  /**
-   * Clean up connections
-   */
-  public async shutdown(): Promise<void> {
-    // Implementation omitted
-  }
-
-  // --------------------------------------------------------------------------
-  // Task Handlers (Private)
-  // --------------------------------------------------------------------------
-
-  private async handleGetEmailList(
-    task: GmailTask,
-  ): Promise<GmailTaskResult> {
-    // Implementation omitted
-  }
-
-  private async handleDownloadEmail(
-    task: GmailTask,
-  ): Promise<GmailTaskResult> {
-    // Implementation omitted
-  }
-
-  // --------------------------------------------------------------------------
-  // Helper Methods (Private)
-  // --------------------------------------------------------------------------
-
-  private extractSubject(message: gmail_v1.Schema$Message): string | null {
-    // Implementation omitted
-  }
-
-  private extractFrom(message: gmail_v1.Schema$Message): string | null {
-    // Implementation omitted
-  }
-
-  private extractBody(message: gmail_v1.Schema$Message): string {
-    // Implementation omitted
-  }
-}
-
-// ============================================================================
-// Integration Export
-// ============================================================================
-
-export const integration = () => {
-  return {
-    manifest: require('../manifest.json'),
-    Integration: GmailIntegration,
-  };
-};
-```
+| Case | Redirect |
+|---|---|
+| User cancels at the provider | `${FRONTEND_URL}/#/integration?error=true&reason=access_denied` |
+| Other provider error | `${FRONTEND_URL}/#/integration?error=true&reason=oauth_error` |
+| `code` or `state` missing | `${FRONTEND_URL}/#/integration?error=true&reason=missing_parameters` |
+| Authorization step throws (for example, no OAuth client configured) | `${FRONTEND_URL}/#/integration?error=true&reason=authorization_failed&message=<error message>` |
+| No OAuth session, or session expired | `${FRONTEND_URL}/?error=true&message=OAuth session expired. Please try again.#/integration` |
+| State mismatch | `...message=Invalid OAuth state. Please try again.#/integration` |
+| Integration domain mismatch | `...message=Integration mismatch. Please try again.#/integration` |
+| Integration not loaded | `...message=Integration not found. Please contact support.#/integration` |
+| Integration has no OAuth methods | `...message=This integration does not support OAuth.#/integration` |
+| Reauthorizing someone else's integration | `...message=Unauthorized: You do not own this integration.#/integration` |
+| Token exchange or validation throws | `...message=Authorization failed. Please try again.#/integration` |
 
 ## OAuth vs Non-OAuth Integrations
 
-Not all integrations need OAuth. Some use simpler authentication methods:
+**OAuth (`authType: "oauth"`):**
+- Gmail
+- Google Calendar
 
-**OAuth Integrations:**
-- Gmail (Google OAuth)
-- Google Calendar (Google OAuth, same client as Gmail)
+**Credentials (`authType: "credentials"`):**
+- Crawler (seed URL and crawl settings; the proxy is configured for the whole install, not per integration)
+- FTP (host, username, password)
+- Jellyfin (server URL and API key)
+- Hello World (placeholder fields)
 
-**Non-OAuth Integrations:**
-- Crawler (no auth, or a configured proxy)
-- FTP (username + password + host)
-
-For non-OAuth integrations, simply omit the three static OAuth methods. Users will configure credentials through a different flow (manual form input, for example).
-
-## Backend Implementation Notes
-
-The `user-integration/oauth` controller will:
-
-1. **Load the integration class dynamically** using the integration loader
-2. **Call the static OAuth methods** without instantiating the integration
-3. **Store the validated credentials** in the `user_integration` table
-4. **Never execute tasks during OAuth flow** - tasks run separately via the polling system
-
-This keeps OAuth authorization separate from task execution, maintaining clean separation of concerns.
+A non-OAuth integration leaves out the three static methods. Its `controlFlow` fields are saved as the user integration's credentials when the user submits the Add form.
 
 ## Testing OAuth Integrations
 
-When developing OAuth integrations:
-
-1. **Register OAuth application** with the provider (Google, etc.)
-2. **Set redirect URI** to `http://localhost:8443/v1/user-integration/oauth/{integration}/callback`
-3. **Configure environment variables** with client ID and secret
-4. **Test authorization flow** in browser
-5. **Verify tokens are stored** correctly in database
-6. **Test token refresh** by simulating expired tokens
-7. **Test error cases** (user denies, invalid code, etc.)
+1. Create an OAuth client with the provider (for Google, an OAuth 2.0 client in Google Cloud).
+2. Add the redirect URI `http://localhost:8443/v1/user-integration/oauth/{integration}/callback`.
+3. Set `OAUTH_REDIRECT_BASE_URL` and `FRONTEND_URL` for the backend.
+4. In Yew, open the integration under Browse Integrations, click **Configure Integration**, and save the client id and secret.
+5. Click the connect button and complete the flow in the browser.
+6. Check the new `user_integration` row's `credentials`.
+7. Test the error cases: cancel at the provider, and connect with no client configured.
 
 ## Next Steps
 
 After implementing OAuth support in your integration:
 
-1. Update `manifest.json` to indicate OAuth support (optional field for future UI)
-2. Test the full authorization flow end-to-end
-3. Document any provider-specific quirks or requirements
-4. Add frontend UI for the "Connect" button and success/error pages
+1. Set `"authType": "oauth"` in `manifest.json` and add the `link` field to `controlFlow` and the client fields to `configFlow`.
+2. Implement `refreshCredentials()` handling for 401 responses, following Gmail.
+3. Test the full flow, including reauthorization from a `reauth_required` integration.
+4. Add the provider's setup steps to the homelab docs.

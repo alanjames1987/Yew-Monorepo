@@ -1,6 +1,6 @@
 # Logging Standards
 
-Structured logging to Loki using `CustomLoggerService`. All logs include request context automatically via `ContextService`.
+Structured logging to Loki using `CustomLoggerService`. All logs include request or background-job context automatically via `ContextService`. With `LOGGING_ENABLED=false`, `CustomLoggerService` writes nothing at all, console included; logs go to Loki only when `LOKI_URL` is also set.
 
 ## Log Message Structure
 
@@ -32,60 +32,74 @@ When logged, this appears as:
 
 ## Log Correlation: Connecting the Flow
 
-**Every log automatically includes `requestId` and `traceId` from `ContextService`.** This is the foundation of our observability strategy - you can reconstruct the entire request flow by filtering logs with the same `requestId`.
+**Every log automatically includes the current `requestId` (and `jobId` for background jobs) from `ContextService`.** This is the foundation of our observability strategy: you can reconstruct the entire request flow by filtering logs with the same `requestId`.
 
 ### How It Works
 
-1. **HTTP Request arrives** → Middleware creates `requestId` and `traceId`
-2. **ContextService stores them** → Uses AsyncLocalStorage to propagate automatically
-3. **Every log includes them** → Via `this.contextService.getLoggingContext()`
+1. **HTTP request arrives** → Express middleware in `main.ts` assigns a `requestId` (a UUIDv7)
+2. **ContextService stores it** → `ContextInterceptor` puts `requestId` and `userId` into AsyncLocalStorage
+3. **Every log includes them** → `CustomLoggerService` merges the stored context into every log line, so you don't need to add it yourself
 4. **All logs are connected** → Filter by `requestId` to see the entire flow
+
+`traceId` and `spanId` are part of the context shape but are not currently populated in logs, even with `TRACING_ENABLED=true`: `ContextInterceptor` runs before `TracingInterceptor`, so it captures the request before the trace ID is set. Use `requestId` for correlation.
 
 ### Example: Full Request Flow
 
 ```typescript
-// Request comes in: GET /api/users/123
-// requestId: req_abc123, traceId: trace_xyz789
+// Request comes in: GET /v1/user/123
+// requestId: 0193f1a2-...
 
 // Controller logs:
-userLogs.controllerStarting  // requestId: req_abc123, traceId: trace_xyz789
+userLogs.controllerStarting  // requestId: 0193f1a2-...
 
 // Service logs:
-userLogs.readOneStarting     // requestId: req_abc123, traceId: trace_xyz789
-userLogs.readOneComplete     // requestId: req_abc123, traceId: trace_xyz789
+userLogs.readOneStarting     // requestId: 0193f1a2-...
+userLogs.readOneComplete     // requestId: 0193f1a2-...
 
 // Controller logs:
-userLogs.controllerComplete  // requestId: req_abc123, traceId: trace_xyz789
+userLogs.controllerComplete  // requestId: 0193f1a2-...
 ```
 
-**In Loki:** Filter `requestId:"req_abc123"` → See all logs from this request in order
+**In Loki:** Filter `requestId:"0193f1a2-..."` → See all logs from this request in order
 
-### Why This Matters for V1
+### Background Jobs
 
-**Log correlation eliminates the need for service-level tracing in most cases.**
+Background work runs on Hatchet. `TaskRunnerService`, `ResultIngestQueue` and `EmbeddingReindexQueue` wrap each task in `ContextService.runBackgroundJob()`, which sets:
+
+- `jobId` - the Yew job id of the task, result ingest, or reindex page being processed
+- `requestId` - the Hatchet run id of this attempt (falls back to the `jobId`)
+- `userId` - the owning user, when known
+
+Every log line the job causes (integration code, saving content, OpenSearch writes, embeddings, follow-up tasks) carries that `jobId`, so filter by `jobId` to follow one job across retries and by `requestId` to see a single attempt.
+
+### Why This Matters
+
+**Log correlation removes the need for service-level tracing in most cases.**
 
 Without manual tracing code, you get:
 - ✅ See every step of the request (via logs with shared requestId)
 - ✅ Know when each operation started/completed (via log timestamps)
 - ✅ See what data was processed (via log context)
 - ✅ Track errors with full context (via error logs)
-- ✅ HTTP-level timing (via automatic HTTP tracing)
-- ✅ Database query timing (via automatic database tracing)
+- ✅ HTTP-level timing (via automatic HTTP tracing, when `TRACING_ENABLED=true`)
 
-What you don't get (and probably don't need for V1):
+What you don't get:
+- Database query timing (there is no database instrumentation)
 - Precise method-level timing breakdown within a service
 - Distributed trace visualization across multiple background jobs
 - Complex span relationships for async operations
 
-**For 95% of debugging, logs + requestId + HTTP/DB traces are sufficient.**
+**For most debugging, logs + requestId (or jobId) are sufficient.**
 
 ### Accessing Request Context
+
+The logger adds the context for you. Spreading `getLoggingContext()` into the context object is still allowed (many existing services do it) but no longer required:
 
 ```typescript
 const context = {
   module: 'UserService',
   method: 'readOne',
-  ...this.contextService.getLoggingContext(),  // Adds: requestId, userId, traceId, spanId
+  ...this.contextService.getLoggingContext(),  // Optional: the logger adds these anyway
   id: values.id,
 };
 ```
@@ -93,22 +107,17 @@ const context = {
 The `getLoggingContext()` method returns:
 ```typescript
 {
-  requestId: 'req_abc123',    // Unique per HTTP request
+  requestId: '0193f1a2-...',   // Unique per HTTP request, or the Hatchet run id for a job
   userId: 'user_456',          // Current user (if authenticated)
-  traceId: 'trace_xyz789',     // OpenTelemetry trace ID
-  spanId: 'span_qrs012',       // OpenTelemetry span ID
+  traceId: undefined,          // Present in the shape, not currently populated (see above)
+  spanId: undefined,           // Present in the shape, not currently populated (see above)
+  jobId: '...',                // Only inside a background job
 }
 ```
 
 ### Cross-Service Correlation
 
-When one service calls another (HTTP, RabbitMQ, etc.), the `traceId` propagates automatically:
-
-- **HTTP**: W3C Trace Context headers (`traceparent`)
-- **RabbitMQ**: Message metadata with trace context
-- **Background Jobs**: Trace context passed in job data
-
-This means logs from multiple services can be correlated by filtering on the same `traceId`.
+With `TRACING_ENABLED=true`, the OpenTelemetry HTTP instrumentation propagates W3C Trace Context headers (`traceparent`) on outgoing HTTP calls. Hatchet tasks do not carry trace context; they are correlated by `jobId` instead.
 
 ## Basic Pattern
 
@@ -131,7 +140,7 @@ export class UserService {
     const context = {
       module: 'UserService',
       method: 'readOne',
-      ...this.contextService.getLoggingContext(),  // Gets requestId, userId, traceId, spanId
+      ...this.contextService.getLoggingContext(),  // Optional: the logger adds requestId, userId, jobId anyway
       id: values.id,
     };
 
@@ -310,8 +319,9 @@ Debug information for development.
 Every log needs:
 - `module` - Service class name
 - `method` - Method name
-- `...this.contextService.getLoggingContext()` - Automatic requestId, userId, traceId, spanId
 - Additional fields - IDs, counts, status, etc.
+
+The logger adds `requestId`, `userId` and (in background jobs) `jobId` automatically. Spreading `...this.contextService.getLoggingContext()` is optional.
 
 ## Creating Log Files
 
@@ -417,7 +427,7 @@ this.logger.logWithContext(userLogs.userCreationComplete, context);
 Never log passwords, tokens, credit cards, API keys.
 
 **Don't pass requestId/userId manually**
-Use `ContextService.getLoggingContext()` instead.
+The logger adds them from `ContextService` automatically. Copying them from request values by hand can attach the wrong ids.
 
 ```typescript
 // Bad - manual context
@@ -428,15 +438,14 @@ const context = {
   userId: values.userId,
 };
 
-// Good - use ContextService
+// Good - let the logger add them
 const context = {
   module: 'UserService',
   method: 'readOne',
-  ...this.contextService.getLoggingContext(),  // Automatic
 };
 ```
 
 **Other mistakes:**
 - Forgetting to log method start and completion
 - Not including error stack traces
-- Missing ContextService in constructor
+- Setting `userId` explicitly to a value that doesn't match the request (explicit fields take precedence over the ambient context)

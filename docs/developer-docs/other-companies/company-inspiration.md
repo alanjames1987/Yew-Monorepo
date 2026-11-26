@@ -18,13 +18,13 @@ There are several companies that we look up to and hope to emulate at Yew Search
 
     - Individuals retain near open-source freedoms; commercial SaaS competitors are blocked.
 
-- Mattermost – Mattermost Source Available License (MSAL)
+- Mattermost – open source core (AGPLv3) + Mattermost Source Available License for enterprise code
 
-    - Source-available. Development and testing use is free.
+    - The core server is open source under AGPLv3, and the free Team Edition can be used in production.
 
-    - Restriction: production use requires a commercial enterprise license. Certain features are entirely proprietary and ship only in the EE build.
+    - Restriction: enterprise features live in source-available code that may be used for development and testing, but production use of those features requires a commercial enterprise license.
 
-    - Hybrid open-core: some features remain MIT-licensed; enterprise features remain proprietary.
+    - Hybrid open-core: the core stays open source; enterprise features are paid.
 
 - MongoDB – Server Side Public License (SSPL)
 
@@ -34,13 +34,13 @@ There are several companies that we look up to and hope to emulate at Yew Search
 
     - Internal use, on-premise hosting, and self-hosted deployments are allowed without restriction.
 
-- Elasticsearch / Kibana (Elastic) – Elastic License 2.0 (ELv2)
+- Elasticsearch / Kibana (Elastic) – Elastic License 2.0 (ELv2), SSPL, or AGPLv3 (user's choice)
 
-    - Source-available license allowing use, modification, and self-hosting.
+    - ELv2 is a source-available license allowing use, modification, and self-hosting.
 
-    - Restriction: prohibits providing Elasticsearch or Kibana as a managed service. Cloud vendors must acquire a commercial license.
+    - Restriction (ELv2): prohibits providing Elasticsearch or Kibana as a managed service. Cloud vendors must acquire a commercial license.
 
-    - Apache-licensed forks (e.g., OpenSearch) were created as a result of this licensing shift.
+    - Apache-licensed forks (e.g., OpenSearch) were created as a result of the 2021 move away from Apache 2.0. In 2024 Elastic added AGPLv3 as a third licensing option, making the code open source again under a copyleft license.
 
 - Airbyte – Elastic License 2.0 (ELv2)
 

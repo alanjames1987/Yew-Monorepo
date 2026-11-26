@@ -32,9 +32,13 @@ This document defines the standard approach for handling user interactions and e
 **Example:**
 ```typescript
 function handleSearchClick() {
-  if (!searchInput.trim()) return;
+  if (!searchInput.trim()) {
+    return;
+  }
+
   searchQuery = searchInput;
-  performSearch();
+  currentPage = 1;
+  startNewSearch();
 }
 
 function handleSearchKeydown(event: KeyboardEvent) {
@@ -54,7 +58,7 @@ function handleSearchKeydown(event: KeyboardEvent) {
 ```typescript
 function handleSearchClick() {
   searchQuery = searchInput;
-  performSearch();
+  startNewSearch();
 }
 ```
 
@@ -62,12 +66,18 @@ function handleSearchClick() {
 
 ✅ **Side effects** - Browser APIs, event listeners, cleanup
 ```typescript
+// From search.svelte: reset to a fresh search when the user navigates
+// back to #/search with no query parameters
 $effect(() => {
-  const handler = () => {
-    currentPath = window.location.hash || '#/';
+  const handleHashChange = () => {
+    const hash = window.location.hash;
+    const queryIndex = hash.indexOf('?');
+    const query = queryIndex === -1 ? '' : hash.slice(queryIndex + 1);
+    // ... resetToNewSearch() when the route is /search and query is empty
   };
-  window.addEventListener('hashchange', handler);
-  return () => window.removeEventListener('hashchange', handler);
+
+  window.addEventListener('hashchange', handleHashChange);
+  return () => window.removeEventListener('hashchange', handleHashChange);
 });
 ```
 
@@ -78,13 +88,13 @@ $effect(() => {
 // Bad - Creates reactive loops
 $effect(() => {
   if (searchInput) {
-    performSearch();
+    startNewSearch();
   }
 });
 
 // ✅ Good - Explicit control
 function handleSearchClick() {
-  performSearch();
+  startNewSearch();
 }
 ```
 
@@ -94,35 +104,30 @@ function handleSearchClick() {
 
 **Standard:** Extract complex logic into functions called by event handlers.
 
+From `search.svelte` (trimmed):
+
 ```typescript
 // Event Handlers - Respond to user actions
 function handleSearchClick() {
+  if (!searchInput.trim()) {
+    return;
+  }
+
   searchQuery = searchInput;
   currentPage = 1;
-  performSearch(); // Call central logic
+  hasSearched = true;
+  startNewSearch(); // Saves the search, then fetches page 1 and the summary
 }
 
+// Paging is a view of the same search, not a new one
 function handlePaginationClick(newPage: number) {
   currentPage = newPage;
-  performSearch(); // Reuse central logic
-}
-
-// Core Logic - Called from multiple handlers
-async function performSearch() {
-  // Update URL
-  const url = new URL(window.location.href);
-  url.searchParams.set('q', searchQuery);
-  window.history.pushState({}, '', url);
-
-  // Fetch results
-  isLoading = true;
-  try {
-    searchResults = await fetchResults(searchQuery, currentPage);
-  } finally {
-    isLoading = false;
-  }
+  writeSearchUrl(); // Shared: writes #/search?searchQueryId=...&page=...
+  fetchResults(); // Shared: GET /v1/search/results for the current page
 }
 ```
+
+`startNewSearch()`, `writeSearchUrl()` and `fetchResults()` are each called from several handlers and from `onMount` (when restoring a search from the URL), so the handlers stay short.
 
 **Benefits:**
 - Handlers stay simple
@@ -143,6 +148,9 @@ User Action → Event Handler → Update State → Central Logic → UI Updates
 Modal open state is a `?modal=` query parameter, not a local boolean, so a reload doesn't silently close it. See `url-state.md` for the full standard.
 
 ```typescript
+import { onMount } from 'svelte';
+import { getRouteParam, updateRouteQuery } from '$lib/url';
+
 // State
 let modalParam = $state<string | null>(null);
 let inputValue = $state('');
@@ -151,17 +159,13 @@ let isSubmitting = $state(false);
 // Handlers
 function handleAddClick() {
   inputValue = '';
-  const url = new URL(window.location.href);
-  url.searchParams.set('modal', 'add-item');
-  window.history.pushState({}, '', url);
+  updateRouteQuery({ modal: 'add-item' });
   modalParam = 'add-item';
 }
 
 function handleModalCancel() {
   inputValue = '';
-  const url = new URL(window.location.href);
-  url.searchParams.delete('modal');
-  window.history.pushState({}, '', url);
+  updateRouteQuery({ modal: null });
   modalParam = null;
 }
 
@@ -181,7 +185,7 @@ async function handleModalSubmit() {
 
 // Restore on load
 onMount(() => {
-  modalParam = new URLSearchParams(window.location.search).get('modal');
+  modalParam = getRouteParam('modal');
 });
 ```
 
@@ -241,14 +245,22 @@ async function handleSubmit(event: Event) {
 - Component initialization
 
 ```typescript
-onMount(() => {
-  const query = new URLSearchParams(window.location.search).get('q');
-  if (query) {
-    searchInput = query;
-    performSearch();
+// From search.svelte (trimmed)
+onMount(async () => {
+  const urlParams = new URLSearchParams(get(querystring) ?? '');
+  const searchQueryId = urlParams.get('searchQueryId');
+  const pageParam = parseInt(urlParams.get('page') ?? '1', 10);
+  const page = !isNaN(pageParam) && pageParam > 0 ? pageParam : 1;
+
+  await fetchFilterOptions({ skipRagDefault: !!searchQueryId /* ... */ });
+
+  if (searchQueryId) {
+    await restoreSearch(searchQueryId, page);
   }
 });
 ```
+
+`querystring` is svelte-spa-router's store for the hash querystring, the same source `getRouteParam()` reads.
 
 ### Use Event Handlers For:
 - All user interactions after mount
@@ -317,10 +329,10 @@ function handleSubmit(event: Event) {
 
 ## Examples from Codebase
 
-- **search.svelte** - `handleSearchClick()`, `handlePaginationClick()`, `performSearch()`
+- **search.svelte** - `handleSearchClick()`, `handlePaginationClick()`, `handleSearchKeydown()`, with shared `startNewSearch()`, `writeSearchUrl()` and `fetchResults()`
 
-The modal example above is the target pattern (see `url-state.md`). `user-integration.svelte` and `user-session.svelte` have since been retrofitted to it; `integration.svelte` still uses a local `isModalOpen` boolean and needs retrofitting.
+The modal example above is the target pattern (see `url-state.md`). Two panels already follow it: `search-query.svelte` keeps the open detail panel in `?id=`, and `search.svelte` keeps the content sidebar in `?userIntegrationContentId=`. Dialogs don't yet: `integration.svelte` keeps its Add and Configure dialogs in local `isModalOpen`/`isConfigModalOpen` booleans, and `user-integration.svelte`'s delete dialog uses a local `integrationToDelete`. `user-integration.svelte` and `user-session.svelte` do keep their pagination in the URL.
 
 ---
 
-*Last Updated: 2026-11-05*
+*Last Updated: 2026-11-26*

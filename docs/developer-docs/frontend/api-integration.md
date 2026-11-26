@@ -13,7 +13,7 @@ import { config } from '$lib/config';
 const url = `${config.BACKEND_URL}/v1/search/results`;
 ```
 
-Default: `http://localhost:3000` (the local-dev fallback in `config.ts`; real deployments set `BACKEND_URL` explicitly - see [Local Deployment Setup](/dev/getting-started/local-deployment)).
+`config.BACKEND_URL` comes from `window.APP_CONFIG`, which `public/config.js` sets (copy it from `public/config.example.js`, which points at the backend's default port, `http://localhost:8443`). Without `config.js`, `config.ts` falls back to `http://localhost:3000`, which isn't the backend's default port. In the Docker image, `entrypoint.sh` writes `config.js` from the `BACKEND_URL` environment variable. See [Getting Started](./getting-started.md).
 
 ## Authentication
 
@@ -137,23 +137,29 @@ try {
 Define interfaces for API responses:
 
 ```typescript
+// Matches UserIntegrationResult in backend/src/v1/user-integration/dto/response.dto.ts
 interface UserIntegration {
   id: string;
   userId: string;
   integrationDomain: string;
+  name: string | null;
   config: Record<string, any>;
-  status: 'active' | 'inactive' | 'error';
+  lastSyncAt: string | null;
+  nextSyncAt: string | null;
+  syncState: Record<string, any>;
+  syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
+  pollIntervalMinutes: number;
   createdAt: string;
   updatedAt: string;
 }
 
-interface PaginatedResponse<T> {
-  results: T[];
+// Every readMany endpoint returns this shape (BaseManyResponseDTO)
+interface ReadManyResponse<T> {
+  query: Record<string, any>; // The query parameters the backend applied
   pagination: {
-    skip: number;
-    limit: number;
     total: number;
   };
+  results: T[];
 }
 ```
 
@@ -182,13 +188,30 @@ const response = await authenticatedFetch(apiUrl.toString(), {
 ### Array Parameters
 
 ```typescript
-const domains = ['gmail.com', 'example.com'];
+// From user-integration.svelte: fetch the manifests for the integration
+// domains the user has
+const domains = ['gmail', 'ftp'];
 const domainsQuery = domains
   .map((d) => `inDomains[]=${encodeURIComponent(d)}`)
   .join('&');
 
 const url = `${config.BACKEND_URL}/v1/integration?${domainsQuery}`;
 ```
+
+## Streaming Responses
+
+The search summary and the agent answer stream over server-sent events. Use `EventSource` with `withCredentials: true` so the session cookie is sent (`authenticatedFetch` doesn't apply here). From `search.svelte`:
+
+```typescript
+const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/rag`);
+apiUrl.searchParams.set('searchQueryId', currentSearchQueryId);
+
+summaryEventSource = new EventSource(apiUrl.toString(), {
+  withCredentials: true,
+});
+```
+
+The agent uses `/v1/search/agent` the same way. `search.svelte` closes the open `EventSource` before starting a new search or resetting to an empty one, so an old stream never writes into a new search.
 
 ## Loading States
 

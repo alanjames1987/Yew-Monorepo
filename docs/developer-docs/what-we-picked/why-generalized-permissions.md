@@ -2,12 +2,7 @@
 
 - By Alan James
 
-**Status: proposed design, not yet implemented.** There is no
-`permission_grant` table or `GrantService` in the codebase today - the
-current auth model is the simple session-based `AuthorizationGuard` (see
-[Authorization](/dev/backend/authorization)). This page is also still an
-outline, not finished narrative prose - both of those will be true until
-this design actually gets built.
+**Status: proposed design, not yet implemented.** There is no `permission_grant` table or `GrantService` in the codebase today. The current auth model is `AuthorizationGuard` (see [Authorization](/dev/backend/authorization)), which accepts a session cookie or an API key sent as `Authorization: Bearer <key>`, plus a separate MCP-only guard that also accepts OAuth access tokens. Every one of these credentials resolves to a single user, and there are no roles, teams or scopes yet. This page is also still an outline, not finished narrative prose, and both of those will stay true until this design is built.
 
 <!-- OUTLINE ONLY - fill in the narrative voice by hand, matching
      why-hash-routing.md's structure. Bullets below are prompts for what

@@ -1,10 +1,10 @@
 # Authorization Standards
 
-Yew Search uses cookie-based session authentication for all user interactions. This document explains our authentication architecture, the rationale behind choosing cookies over JWT, and how sessions are actually managed in the codebase today.
+Yew Search authenticates requests in four ways: cookie-based sessions for the web app, API keys sent as a bearer token, OAuth 2.1 access tokens for MCP clients, and a shared worker token for the internal worker API. This document explains each one, the rationale behind choosing server-side sessions over JWT, and how they are implemented in the codebase today. None of these credentials is a JWT.
 
 ## Why Cookies Over JWT?
 
-Yew Search exclusively uses cookie-based sessions and **never uses JWT tokens** for authentication. This is a deliberate architectural decision driven by privacy and security requirements.
+The web app uses cookie-based sessions and **never uses JWT tokens**. This is a deliberate architectural decision driven by privacy and security requirements. The same reasoning applies to API keys and OAuth tokens: each one is looked up server-side on every request, so deleting it takes effect immediately.
 
 ### The Remote Logout Problem
 
@@ -27,19 +27,21 @@ The fundamental issue with JWT tokens is that they cannot be invalidated remotel
 
 For a privacy-focused search engine handling sensitive personal data, remote logout is critical: if we detect suspicious activity or a user reports their account compromised, we can terminate sessions instantly, without waiting for a token to expire.
 
-## Real Architecture
+## Sessions
 
-Unlike a typical `/auth` module, Yew Search has **no dedicated authentication controller or `/v1/auth/*` namespace at all**. Login, logout, and session management are all just CRUD operations on the `UserSession` resource.
+Yew Search has **no dedicated authentication controller or `/v1/auth/*` namespace**. Login, logout, and session management are CRUD operations on the `UserSession` resource.
 
-### Dual storage: Redis for the live session, Postgres for the audit trail
+### Dual Storage: Redis for the Live Session, Postgres for the Audit Trail
 
-- **Redis** (via `express-session` + `connect-redis`, wired in `src/main.ts`) is the actual authentication store. The session cookie (`connect.sid` by default) carries a session ID that `express-session` resolves against Redis on every request - this is the fast path every authenticated request goes through.
-- **Postgres** (`user_session` table, `UserSessionEntity`) is a separate, parallel record of sessions - it's what backs the session-management UI (showing a user every active session, letting them terminate one). It is not consulted on every request; only the session-management endpoints read/write it directly.
+- **Redis** (via `express-session` + `connect-redis`, wired in `src/main.ts`, key prefix `sess:`) is the actual authentication store. The session cookie (`connect.sid` by default) carries a session ID that `express-session` resolves against Redis on every request. Every session-authenticated request goes through this path.
+- **Postgres** (`user_session` table, `UserSessionEntity`) is a separate, parallel record of sessions. It backs the session-management UI (showing a user every active session, letting them terminate one). It is not consulted on every request; only the session-management endpoints read and write it directly.
 
 ### `UserSessionEntity` (`src/v1/user-session/entities/user-session.entity.ts`)
 
 ```typescript
 @Entity('user_session')
+@Index(['userId'])
+@Index(['sessionId'], { unique: true })
 export class UserSessionEntity {
   id: string;           // UUID primary key
   sessionId: string;    // the express-session id - unique
@@ -52,65 +54,38 @@ export class UserSessionEntity {
 }
 ```
 
-There is no `lastAccessedAt` or `metadata` field - this row isn't touched on every request, only on login (and re-login, see below).
+There is no `lastAccessedAt` or `metadata` field. This row isn't touched on every request, only on login (and re-login, see below).
 
 ### Login: `POST /v1/user-session`
 
 `UserSessionController.createOne()` (`src/v1/user-session/user-session.controller.ts`):
 
 1. Looks up the user by email, verifies the password with Argon2 (`UserEntity.verifyPassword`).
-2. `UserSessionService.createOne()` either inserts a new `user_session` row keyed by the current `req.session.id`, or - if a row for that `sessionId` already exists (the same browser session logging in again) - updates it in place instead of inserting a duplicate, since `sessionId` is a unique column.
-3. Sets `req.session.userId` on the real Redis-backed session - this is the actual authentication state.
+2. `UserSessionService.createOne()` either inserts a new `user_session` row keyed by the current `req.session.id`, or, if a row for that `sessionId` already exists (the same browser session logging in again), updates it in place instead of inserting a duplicate, since `sessionId` is a unique column.
+3. Sets `req.session.userId` on the Redis-backed session. This is the actual authentication state.
 
-There is **no registration endpoint**. Users are created exclusively via the CLI (`user:create`, see [List of CLI Commands](/homelab/cli/list-of-commands)).
-
-### Request authentication: `AuthorizationGuard`
-
-`src/common/auth/authorization.guard.ts` - much simpler than a typical session guard:
-
-```typescript
-@Injectable()
-export class AuthorizationGuard implements CanActivate {
-  constructor(private readonly userService: UserService) {}
-
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest();
-
-    if (!request.session || !request.session.userId) {
-      return false;
-    }
-
-    const user = await this.userService.readOne({
-      user: 'system',
-      id: request.session.userId,
-    });
-
-    request.user = user;
-    return true;
-  }
-}
-```
-
-It checks the Redis-backed `request.session.userId` (set at login), loads the user, and attaches it to the request. That's the entire guard - no token parsing, no database session lookup on this path.
+There is **no registration endpoint**. Users are created through the first-user bootstrap page (`POST /v1/user/bootstrap`, only while no users exist), by a logged-in user on the Users page (`POST /v1/user`), or with the `user:create` CLI command.
 
 ### Logout: `DELETE /v1/user-session/me`
 
-Deletes the current `user_session` Postgres row and destroys the real Redis-backed session (`req.session.destroy()`), which is what actually logs the user out.
+Deletes the current `user_session` Postgres row and destroys the Redis-backed session (`req.session.destroy()`), which is what logs the user out.
 
-### Session management endpoints
+### Session Management Endpoints
 
 All on `UserSessionController`, all guarded by `AuthorizationGuard`:
 
 - `GET /v1/user-session` - list the current user's sessions (reads the Postgres table, for display)
 - `GET /v1/user-session/me` - the current session
 - `GET /v1/user-session/:id` - a specific session, scoped to the caller
-- `DELETE /v1/user-session/:id` - terminate a specific session's Postgres row
+- `DELETE /v1/user-session/:id` - terminate one of the caller's other sessions
+
+`DELETE /v1/user-session/:id` is a real remote logout. `UserSessionService.deleteOne()` deletes the Postgres row and also deletes the `sess:<sessionId>` key from Redis, so the other browser is logged out on its next request. A Redis deletion failure is logged and not thrown.
 
 There is no "logout all devices" or admin force-logout endpoint today.
 
-## Cookie Configuration
+### Cookie Configuration
 
-The real `express-session` cookie config (`src/main.ts`):
+The `express-session` cookie config (`src/main.ts`):
 
 ```typescript
 cookie: {
@@ -122,37 +97,153 @@ cookie: {
 }
 ```
 
-Note this is **not** `secure: true` / `sameSite: 'strict'` - `secure: true` would break cookies entirely behind Traefik's HTTP-to-the-backend forwarding, and `sameSite: 'lax'` (not `'strict'`) is what actually ships.
+Note this is **not** `secure: true` / `sameSite: 'strict'`. `secure: true` would break cookies entirely behind Traefik's HTTP-to-the-backend forwarding, and `sameSite: 'lax'` (not `'strict'`) is what is deployed.
+
+## `AuthorizationGuard`
+
+`src/common/auth/authorization.guard.ts` protects every `/v1` route that needs a logged-in user. It accepts an API key or a session:
+
+```typescript
+@Injectable()
+export class AuthorizationGuard implements CanActivate {
+  constructor(
+    private readonly userService: UserService,
+    private readonly apiKeyAuthService: ApiKeyAuthService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest();
+
+    const authorization: string | undefined = request.headers?.authorization;
+    if (authorization?.startsWith('Bearer ')) {
+      const rawKey = authorization.slice('Bearer '.length).trim();
+      if (!rawKey) {
+        return false;
+      }
+
+      const userId = await this.apiKeyAuthService.resolveUserId(rawKey);
+      if (!userId) {
+        return false;
+      }
+
+      request.user = await this.userService.readOne({
+        user: 'system',
+        id: userId,
+      });
+
+      return true;
+    }
+
+    if (!request.session) {
+      return false;
+    }
+
+    if (!request.session.userId) {
+      return false;
+    }
+
+    const user = await this.userService.readOne({
+      user: 'system',
+      id: request.session.userId,
+    });
+
+    request.user = user;
+
+    return true;
+  }
+}
+```
+
+If a bearer token is present, it must be a valid API key. A missing or unknown key is rejected outright, with no fallback to the session, so a bad key never turns into an anonymous or cookie-authenticated request. Without a bearer token, the guard checks the Redis-backed `request.session.userId` set at login. Either way it loads the user and attaches it to `request.user`, which controllers pass to services as `req.user.id`.
+
+`AuthorizationModule` (`src/common/auth/authorization.module.ts`) provides the guard and re-exports `UserModule`. `ApiKeyAuthService` comes from the `@Global` `ApiKeyAuthModule` (`src/v1/api-key/api-key-auth.module.ts`), not from `AuthorizationModule`. The guard is instantiated separately in each module that uses it, so any new dependency of the guard must come from a `@Global` module. Re-exporting a `TypeOrmModule.forFeature` from `AuthorizationModule` does not make the repository available in those modules.
+
+## API Keys
+
+API keys (`src/v1/api-key/`) let scripts and the agent call the API without a session.
+
+- **Create and manage**: `POST /v1/api-key` creates a key, and `GET`, `PATCH` (name only), and `DELETE /v1/api-key/:id` manage the caller's own keys. All routes use `AuthorizationGuard` and are scoped to `req.user.id`.
+- **The key**: the raw key is a random UUID (`randomUUID()`). It is returned once, in the `key` field of the create response, and can't be read again. Every other response shows only `maskedKey` (`########-####-####-####-<last segment>`).
+- **Storage**: only the SHA-256 hex digest is stored, in `api_key.key_hash` (unique, indexed), plus the last segment for display. `hashApiKey()` in `api-key.hash.ts` is shared by creation and authentication so both hash the same way. SHA-256 is used instead of Argon2 because the key is high-entropy and machine-generated, and authentication needs a single indexed lookup, which a salted hash can't support.
+- **Authentication**: send `Authorization: Bearer <key>`. `ApiKeyAuthService.resolveUserId()` hashes the presented key and looks up the row by `keyHash`.
+- **No scopes**: a key acts as its owning user, with that user's full access. There is no per-key permission or scope.
+- **Revocation**: `DELETE /v1/api-key/:id` soft-deletes the row (`deletedAt`). Soft-deleted rows are excluded from the lookup, so a revoked key stops working on the next request.
+
+## MCP Authentication: `McpAuthorizationGuard`
+
+The MCP endpoint (`/mcp`, `src/mcp/mcp-http.controller.ts`) uses its own guard, `src/mcp/mcp-authorization.guard.ts`, instead of `AuthorizationGuard`. It accepts three credentials, checked in this order:
+
+1. A bearer token that is a valid OAuth access token (`OauthAccessTokenService.validateOne()`).
+2. Otherwise, the same bearer token as an API key (`ApiKeyAuthService.resolveUserId()`), so the agent can call back in with whichever credential started the run.
+3. With no bearer token, the session cookie (`request.session.userId`).
+
+On failure it returns 401 with a `WWW-Authenticate: Bearer resource_metadata="https://api.yewsearch.com/.well-known/oauth-protected-resource"` header (plus `error="invalid_token"` when a bearer token was rejected), which is how an MCP client discovers where to authenticate.
+
+The guard also handles MCP auditing. It prefixes `request.requestId` with `mcp-`, so every log line for the request is marked as MCP traffic, and it logs one line per request with the user, the JSON-RPC method, and for `tools/call`, the tool name and arguments.
+
+## OAuth 2.1 for MCP
+
+`src/v1/oauth-flow/oauth-flow.controller.ts` implements the OAuth 2.1 authorization-code flow that MCP clients use. These routes are not versioned (`@Controller()` with no `version`):
+
+- `GET /.well-known/oauth-protected-resource` - protected resource metadata (`resource` is `https://api.yewsearch.com/mcp`).
+- `GET /.well-known/oauth-authorization-server` - authorization server metadata. It advertises `response_types_supported: ['code']`, `grant_types_supported: ['authorization_code', 'refresh_token']`, `code_challenge_methods_supported: ['S256']`, and `token_endpoint_auth_methods_supported: ['none']` (public clients only).
+- `POST /register` - dynamic client registration. Requires `redirect_uris`.
+- `GET /oauth/authorize` - validates the request and redirects to the frontend consent screen (`#/oauth-approve`). If the user already consented to this client, it issues a code and redirects straight back to the client.
+- `GET /oauth/client-info` - display-only client lookup for the consent screen.
+- `POST /oauth/login` - logs in from the consent screen and creates a normal session.
+- `POST /oauth/consent` - records consent (session required) and returns the redirect URL with the code.
+- `POST /oauth/token` - exchanges a code (`grant_type=authorization_code`, with the PKCE verifier) or a refresh token (`grant_type=refresh_token`) for tokens.
+
+PKCE is required and only `S256` is accepted. Lifetimes:
+
+| Credential | Lifetime | Source |
+|---|---|---|
+| Authorization code | 90 seconds | `oauth-code.service.ts` (`CODE_TTL_MS`) |
+| Access token | 1 hour | `oauth-access-token.constants.ts` (`ACCESS_TOKEN_TTL_MS`) |
+| Refresh token | 30 days, rotated on every use | `oauth-refresh-token.constants.ts` (`REFRESH_TOKEN_TTL_MS`) |
+
+Codes and tokens are random 32-byte base64url strings. Access and refresh tokens use the same dual storage as sessions: Redis (`oauth_access_token:` and `oauth_refresh_token:` prefixes, with a TTL that matches `expiresAt`) is what the guard reads, and Postgres holds one row per issued token for management. Users can list and revoke clients, consents, and tokens through the `/v1/oauth-client`, `/v1/oauth-consent`, `/v1/oauth-access-token`, and `/v1/oauth-refresh-token` endpoints.
+
+The issuer and resource URIs are currently fixed to `https://api.yewsearch.com` in `src/v1/oauth-flow/oauth-flow.constants.ts` (`OAUTH_ISSUER`, `MCP_CANONICAL_RESOURCE_URI`, `PROTECTED_RESOURCE_METADATA_URL`). They are not read from configuration, so a self-hosted deployment on another domain advertises the wrong URLs.
+
+OAuth consents have a `scope` column, but there is no scope system. An OAuth token acts as its owning user, like an API key.
+
+## Internal Worker API: `WorkerTokenGuard`
+
+`src/v1/internal-worker/worker-token.guard.ts` protects the internal worker API (`/v1/internal/worker/*`), which remote integration workers use to submit task events and results, check existing content, read integration config, report sync status, and coordinate OAuth refreshes. A request must send the shared `WORKER_API_TOKEN` in the `x-yew-worker-token` header. The comparison uses `timingSafeEqual`. If `WORKER_API_TOKEN` is not set, every request is refused with 403, so the API can't be left open by accident. This guard identifies a worker, not a user, and does not set `request.user`.
 
 ## Password Storage
 
-Passwords are hashed using Argon2 (`UserEntity.verifyPassword`), never bcrypt, MD5/SHA, or plain text.
+Passwords are hashed using Argon2 (`UserEntity.hashPassword` on insert and update, `UserEntity.verifyPassword` on login), never bcrypt, MD5/SHA, or plain text.
 
 ## What Doesn't Exist Yet
 
-Worth being explicit about, since it's easy to assume a system this size already has these: there is no rate limiting (`@Throttle`) on the login endpoint, no CSRF token mechanism beyond the `sameSite` cookie attribute, no session-fixation regeneration on login, and no MFA. None of this is a secret gap - it's just not built. If you're adding any of it, this is the file to update once it lands.
+There is no rate limiting (`@Throttle`) on the login endpoint, no CSRF token mechanism beyond the `sameSite` cookie attribute, no session-fixation regeneration on login, no MFA, and no scopes or permissions on API keys or OAuth tokens. These are not built yet. If you add any of them, update this file.
 
 ## Trade-offs and Limitations
 
 **Cookies + Redis (the live path):**
 - Scales horizontally (stateless application servers, shared Redis)
 - Fast session lookups (in-memory)
-- Redis failure means all live sessions are lost
+- Redis failure means all live sessions and OAuth tokens are lost
 
 **Cookies + Postgres (the audit/management path):**
 - Lets users see and manage their own active sessions
-- Not consulted on the hot authentication path, so its latency doesn't matter the same way
+- Not consulted on the hot authentication path, so its latency matters less
+
+**API keys (Postgres lookup):**
+- One indexed query per API-key request, with no Redis cache
 
 ### JWT Advantages We're Giving Up
 
-JWT needs no session store and no per-request lookup, and verifies independently across services - none of which matters here, since Yew Search is a monolith and remote logout matters more than a marginal performance gain.
+JWT needs no session store and no per-request lookup, and verifies independently across services. None of that matters here, since Yew Search is a monolith and remote logout matters more than a small performance gain.
 
 ## Summary
 
-Yew Search uses cookie-based sessions exclusively because:
+Yew Search uses server-side credentials instead of JWT because:
 
-1. **Remote logout is critical** - sessions can be terminated immediately when needed
+1. **Remote logout is critical** - sessions, API keys, and OAuth tokens can be terminated immediately when needed
 2. **Privacy and security first** - users trust us with sensitive data
 3. **JWT's benefits don't apply** - we're a monolith, not microservices
 
-The actual implementation is intentionally thin: a `UserSession` CRUD resource, one guard, and Redis doing the real authentication work underneath `express-session`.
+The implementation is a `UserSession` CRUD resource, an `ApiKey` resource, the OAuth modules for MCP, and three guards: `AuthorizationGuard` (session or API key), `McpAuthorizationGuard` (OAuth token, API key, or session), and `WorkerTokenGuard` (worker token).

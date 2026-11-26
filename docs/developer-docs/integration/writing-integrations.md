@@ -2,516 +2,511 @@
 
 ## Introduction
 
-### What is an Integration?
+### What Is an Integration?
 
-An integration is a plugin that connects to an external service (Gmail, Google Calendar, your own websites via a crawler, FTP servers, etc.) and fetches content into your system. Each integration is a self-contained module that knows how to authenticate with the service and retrieve data.
+An integration is a plugin that connects to an external source (Gmail, Google Calendar, a website, an FTP server, a Jellyfin library) and copies its content into Yew. Each integration is a self-contained folder under `backend/src/integration/` that knows how to authenticate with the source, list what's there, and turn each item into a searchable record.
 
 ### How Integrations Work
 
-Integrations use a **task-based architecture** where work is broken into small, independent tasks:
+Integrations use a task-based model where work is broken into small, independent tasks:
 
-1. **Initial Task** - The polling system creates an initial task (e.g., "get email list")
-2. **Task Execution** - The integration runs the task and returns two things:
-   - `output` - Data to save to the database
-   - `tasks` - New tasks to run (for pagination, downloading files, etc.)
-3. **Recursive Processing** - New tasks are queued and processed, spawning more tasks until done
+1. **Start Task** - The scheduler enqueues a `start` task when the user integration is due for a sync.
+2. **Task Execution** - A worker runs the task through the integration's `runTask()`, which returns:
+   - `output` - Records to save (or delete)
+   - `tasks` - Follow-up tasks (the next page, one download per item, a subdirectory)
+   - `syncState` - Optional keys to persist between syncs (a sync token)
+3. **Recursive Processing** - Follow-up tasks are queued and run the same way until a branch returns no more tasks.
 
-**Example: Gmail Flow**
+**Example: Gmail's First Sync**
 
 ```
-1. Task: start (priority 1)
-   → Delegates to: getEmailList
+1. start (priority 1)
+   -> no stored historyId, so it runs getEmailList directly
 
-2. Task: getEmailList
-   → Returns: 50 email IDs + "next page" task
-   → Creates: 50 x downloadEmail + 1 x getEmailList (next page)
+2. getEmailList
+   -> 50 message ids on this page, filtered against what Yew already has
+   -> returns N x downloadEmail + 1 x getEmailList (next page)
 
-3. Tasks: 50 x downloadEmail (priority 2) + 1 x getEmailList (priority 2)
-   → Each downloadEmail returns: email content
-   → getEmailList returns: 50 more email IDs + "next page" task
+3. downloadEmail (one per new message)
+   -> returns one output record each
 
-4. Process continues until no more pages
+4. Continues until there are no more pages, or 3 pages in a row had nothing new
 ```
 
 ## Getting Started
 
-### Integration File Structure
+### Start From Hello World
+
+`backend/src/integration/hello-world/src/main.ts` is the smallest working integration (about 300 lines, most of it logging). Copy it as your skeleton. For fuller examples read the real sources:
+
+- `gmail/src/main.ts` - OAuth, pagination, history-based incremental sync, deletes
+- `crawler/src/main.ts` - `getContentState()`, refresh modes, `checkAvailability()`, retryable errors
+- `ftp/src/main.ts` - recursive traversal and delete detection with `getKnownExternalIds()`
+- `jellyfin/src/main.ts` - external binaries (OCR), Etag-based skip, removed-item detection
+
+### File Layout
 
 ```
 backend/src/integration/gmail/
 ├── src/
-│   └── main.ts           # Integration code
-├── manifest.json         # Integration metadata
-└── package.json          # Dependencies (tracked but not used yet)
+│   ├── main.ts          # Integration class + integration() export
+│   └── gmail.log.ts     # Log codes and messages used by main.ts
+├── test/                # Jest specs for this integration
+├── manifest.json        # Metadata, form fields, credential schema
+├── icon.png             # Shown in the UI (loaded by the integration loader if present)
+├── strings.json         # Display strings
+├── package.json         # Tracks dependencies (installed from backend/package.json for now)
+└── README.md
 ```
+
+The integration loader (`backend/src/common/integration-loader/integration-loader.service.ts`) scans every folder in `backend/src/integration/`, loads `src/main.ts` (or `src/main.js` in a build), calls its exported `integration()` function, and registers the result under `manifest.domain`. There is no list to add your integration to. Restart the backend to pick up a new one.
 
 ### Step 1: Define Your Types
 
-Every integration needs these types:
-
-**IMPORTANT:** All integrations must support a `'start'` task type. This is used by the polling system to initiate fresh syncs every minute with high priority tasks.
+Every integration defines a task type union, a payload, a task, an output, and a result. The task union must include `'start'`.
 
 ```typescript
-// Task types - what operations can your integration perform?
-// IMPORTANT: Always include 'start' as the first task type
-export type GmailTaskType = 'start' | 'getEmailList' | 'downloadEmail';
+import { helloWorld } from 'hello-world-npm';
 
-// Task payload - data needed to run a task
-export class GmailTaskPayload {
-  emailId?: string | null;      // For downloadEmail task
-  pageToken?: string | null;    // For pagination
+import {
+  BaseIntegration,
+  BaseAuthCredentials,
+  BaseTask,
+  BaseTaskOutput,
+  BaseTaskResult,
+  BaseContent,
+} from '../../_base/main';
 
-  constructor(config: GmailTaskPayload) {
-    this.emailId = config.emailId;
-    this.pageToken = config.pageToken;
+export type HelloWorldTaskType = 'start' | 'helloworld' | 'goodbye';
+
+export class HelloWorldTaskPayload {
+  sentence: string;
+
+  constructor(config: HelloWorldTaskPayload) {
+    this.sentence = config?.sentence || '';
   }
 }
 
-// Task - combines type + payload
-export class GmailTask extends BaseTask {
-  type: GmailTaskType;
-  payload: GmailTaskPayload;
+export class HelloWorldTask extends BaseTask {
+  type: HelloWorldTaskType;
+  payload: HelloWorldTaskPayload;
 
-  constructor(type: GmailTaskType, payload: GmailTaskPayload) {
+  constructor(type: HelloWorldTaskType, payload: HelloWorldTaskPayload) {
     super({ type, payload });
     this.type = type;
     this.payload = payload;
   }
 }
 
-// Task output - data to save to database
-export class GmailTaskOutput extends BaseTaskOutput {}
+export class HelloWorldTaskOutput extends BaseTaskOutput {
+  id: string;
+  content: BaseContent;
+  timestamp: Date | null;
+  searchableText: string;
 
-// Task result - what runTask() returns
-export class GmailTaskResult extends BaseTaskResult {
-  output: GmailTaskOutput[];
-  tasks?: GmailTask[];
+  constructor(config: {
+    code: number;
+    id: string;
+    content: BaseContent;
+    timestamp: Date | null;
+    searchableText: string;
+  }) {
+    super(config);
+    this.id = config.id;
+    this.content = config.content;
+    this.timestamp = config.timestamp;
+    this.searchableText = config.searchableText;
+  }
+}
 
-  constructor(config?: GmailTaskResult) {
+export class HelloWorldTaskResult extends BaseTaskResult {
+  output: HelloWorldTaskOutput[];
+  tasks?: HelloWorldTask[];
+
+  constructor(config?: HelloWorldTaskResult) {
     super();
     this.output = config?.output || [];
     this.tasks = config?.tasks || [];
   }
 }
 
-// Credentials - authentication data
-export class GmailAuthCredentials extends BaseAuthCredentials {
-  clientId: string;
-  clientSecret: string;
-  accessToken: string;
-  refreshToken: string;
-
-  constructor(credentials: GmailAuthCredentials) {
-    super();
-    const { clientId, clientSecret, accessToken, refreshToken } = credentials;
-    this.clientId = clientId;
-    this.clientSecret = clientSecret;
-    this.accessToken = accessToken;
-    this.refreshToken = refreshToken;
-  }
-}
+export class HelloWorldAuthCredentials extends BaseAuthCredentials {}
 ```
+
+If your integration supports deletes, make `content`, `timestamp` and `searchableText` optional in the output constructor and add `deleted?: boolean`, the way `GmailTaskOutput` does.
 
 ### Step 2: Create Your Integration Class
 
+`BaseIntegration` has two abstract methods, `validateAuthentication()` and `runTask()`, plus the abstract `toContent()`. `initialize()` and `shutdown()` are optional overrides.
+
 ```typescript
-import { google, gmail_v1 } from 'googleapis';
-import {
-  BaseIntegration,
-  BaseTask,
-  BaseTaskResult,
-} from '../../_base/main';
-
-export class GmailIntegration extends BaseIntegration {
-  private oAuth2Client: any;
-  private gmailClient: gmail_v1.Gmail;
-
-  constructor(credentials: GmailAuthCredentials) {
-    super(credentials);
-
-    // Set up your API client
-    this.oAuth2Client = new google.auth.OAuth2(
-      this.getCredential('clientId') as string,
-      this.getCredential('clientSecret') as string,
+export class HelloWorldIntegration extends BaseIntegration {
+  constructor(
+    credentials: HelloWorldAuthCredentials,
+    contentExists?: any,
+    credentialService?: any,
+    userIntegrationId?: string,
+    logger?: any,
+    contentStateReader?: any,
+    manifest?: any,
+    knownExternalIdsReader?: any,
+  ) {
+    super(
+      credentials,
+      contentExists,
+      credentialService,
+      userIntegrationId,
+      logger,
+      contentStateReader,
+      manifest,
+      knownExternalIdsReader,
     );
-
-    this.gmailClient = google.gmail({
-      version: 'v1',
-      auth: this.oAuth2Client,
-    });
   }
 
-  // Initialize connection (called once per task)
-  public async initialize(): Promise<void> {
-    const credentials: any = {
-      refresh_token: this.getCredential('refreshToken') as string,
-    };
-    this.oAuth2Client.setCredentials(credentials);
-  }
-
-  // Validate credentials
   public async validateAuthentication(): Promise<boolean> {
-    try {
-      await this.initialize();
-      await this.gmailClient.users.labels.list({ userId: 'me' });
-      return true;
-    } catch (err) {
-      return false;
-    }
+    return true;
   }
 
-  // Main task runner - routes to appropriate handler
-  public async runTask(task: GmailTask): Promise<GmailTaskResult> {
+  public async runTask(task: HelloWorldTask): Promise<HelloWorldTaskResult> {
+    const output: HelloWorldTaskOutput[] = [];
+    const tasks: HelloWorldTask[] = [];
+
     if (task.type === 'start') {
-      // Handle the "start" task - this is called every minute by the polling system
-      // For Gmail, we delegate to getEmailList with no pageToken to start from most recent
-      return await this.handleGetEmailList(
-        new GmailTask('getEmailList', new GmailTaskPayload({ pageToken: null }))
+      const message = helloWorld();
+      const content = this.toContent({ message, type: 'greeting' });
+
+      output.push(
+        new HelloWorldTaskOutput({
+          code: 200,
+          id: `hello-${Date.now()}`,
+          timestamp: new Date(),
+          content,
+          searchableText: this.toSearchableText(content),
+        }),
       );
-    } else if (task.type === 'getEmailList') {
-      return await this.handleGetEmailList(task);
-    } else if (task.type === 'downloadEmail') {
-      return await this.handleDownloadEmail(task);
+
+      tasks.push(new HelloWorldTask('goodbye', { sentence: message }));
     }
 
-    // Unknown task type
-    return new GmailTaskResult({ output: [], tasks: [] });
+    return new HelloWorldTaskResult({ output, tasks });
   }
 
-  // Clean up (called after task completes)
-  public async shutdown(): Promise<void> {
-    if (this.oAuth2Client) {
-      this.oAuth2Client.setCredentials({});
-    }
+  public toContent(raw: { message: string; type: string }): BaseContent {
+    return {
+      title: raw.type === 'farewell' ? 'Goodbye message' : 'Hello World greeting',
+      body: raw.message || '',
+      source: '',
+      metadata: { type: raw.type },
+      identities: [],
+    };
   }
 }
 ```
 
-### Step 3: Implement Task Handlers
+This is trimmed from `hello-world/src/main.ts` (logging removed). Hello World builds its `id` from `Date.now()` because it has no source to take an id from, so it saves a new row on every run. A real integration must use the source's own stable id (see Output Format below).
 
-**Task Handler Pattern:**
-- Each task type gets its own handler method
-- Handlers return output (data to save) and tasks (work to do)
+The loader always calls the constructor with these 8 positional arguments (`integration-loader.service.ts`, `getInstance()`), so keep the same order. Pass `knownExternalIdsReader` through to `super()` if you use `getKnownExternalIds()`; most existing integrations stop at `manifest`.
 
-```typescript
-// Handler for listing emails
-private async handleGetEmailList(task: GmailTask): Promise<GmailTaskResult> {
-  const output: GmailOutput[] = [];
-  const tasks: GmailTask[] = [];
-  const { pageToken } = task.payload;
+A fresh instance is created for every task, `initialize()` runs before `runTask()`, and `shutdown()` runs afterward on every path (success, retry or failure). Close any connection you opened in `shutdown()`.
 
-  try {
-    // Call the API
-    const response = await this.gmailClient.users.messages.list({
-      userId: 'me',
-      maxResults: 50,
-      pageToken: pageToken || undefined,
-    });
+### Step 3: Register Your Integration
 
-    const messages = response.data.messages || [];
-
-    // Create a download task for each email
-    for (const message of messages) {
-      tasks.push(
-        new GmailTask('downloadEmail', new GmailTaskPayload({
-          emailId: message.id,
-          pageToken: null,
-        }))
-      );
-    }
-
-    // If there are more pages, create a task to fetch the next page
-    if (response.data.nextPageToken) {
-      tasks.push(
-        new GmailTask('getEmailList', new GmailTaskPayload({
-          emailId: null,
-          pageToken: response.data.nextPageToken,
-        }))
-      );
-    }
-  } catch (error) {
-    console.error('Error fetching email list:', error);
-  }
-
-  return new GmailTaskResult({ output, tasks });
-}
-
-// Handler for downloading a single email
-private async handleDownloadEmail(task: GmailTask): Promise<GmailTaskResult> {
-  const output: GmailOutput[] = [];
-  const tasks: GmailTask[] = [];
-  const { emailId } = task.payload;
-
-  try {
-    // Fetch the full email
-    const response = await this.gmailClient.users.messages.get({
-      userId: 'me',
-      id: emailId!,
-      format: 'full',
-    });
-
-    // Extract relevant data
-    const subject = this.extractSubject(response.data);
-    const from = this.extractFrom(response.data);
-    // ... extract other fields ...
-
-    // Create output in the required format
-    output.push({
-      code: 200,
-      id: emailId!,
-      timestamp: new Date(parseInt(response.data.internalDate)),
-      content: {
-        subject: subject || '(No Subject)',
-        from,
-        to,
-        cc,
-        body: this.extractBody(response.data),
-        threadId: response.data.threadId || '',
-        labelIds: response.data.labelIds || [],
-        hasAttachments: attachments.length > 0,
-        attachmentCount: attachments.length,
-      },
-    });
-  } catch (error) {
-    console.error(`Error downloading email ${emailId}:`, error);
-    // Return error output
-    output.push({
-      code: 500,
-      id: emailId!,
-      timestamp: null,
-      content: { subject: 'Error', body: 'Failed to download email' },
-    });
-  }
-
-  return new GmailTaskResult({ output, tasks });
-}
-```
-
-### Step 4: Register Your Integration
-
-At the end of your `main.ts` file:
+At the end of `main.ts`:
 
 ```typescript
 export const integration = () => {
   return {
     manifest: require('../manifest.json'),
-    Integration: GmailIntegration,
+    Integration: HelloWorldIntegration,
   };
 };
 ```
 
-### Step 5: Create manifest.json
+### Step 4: Create manifest.json
+
+A real manifest (`crawler/manifest.json`, trimmed):
 
 ```json
 {
-  "domain": "gmail",
-  "name": "Gmail",
+  "manifest": "1.0.0",
+  "domain": "crawler",
+  "name": "Crawler",
   "version": "1.0.0",
-  "description": "Gmail email integration",
-  "author": "Your Name",
-  "authType": "oauth",
-  "controlFlow": {
-    // TBD: this is for a future UI layer to setup your integration
+  "description": "Static HTML crawler that traverses same-host links from a seed URL.",
+  "author": "Alan James",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "type": "url",
+      "name": "seedUrl",
+      "label": "Seed URL",
+      "placeholder": "https://example.com",
+      "required": true
+    },
+    {
+      "type": "text",
+      "name": "maxDepth",
+      "label": "Max Crawl Depth",
+      "placeholder": "2",
+      "helpText": "Optional. Enter a number from 0 to 10. Defaults to 2.",
+      "required": false
+    }
+  ],
+  "credentials": {
+    "seedUrl": { "type": "string", "required": true, "description": "Seed URL for crawler start" },
+    "maxDepth": { "type": "number", "required": false, "description": "Maximum link depth to crawl" }
   }
 }
 ```
 
-**`authType`** declares how the integration authenticates:
+#### Manifest Field Reference
 
-- `"oauth"` - Requires an externally reachable redirect URL (Gmail-style
-  OAuth flow).
-- `"credentials"` (default when omitted) - Authenticates with
-  user-supplied credentials only (host/username/password, API key, seed
-  URL, etc.) and works fully offline. Crawler, FTP, and Hello World use
-  this.
+| Field | Required | What It Does |
+|---|---|---|
+| `manifest` | yes | Manifest format version, currently `"1.0.0"` |
+| `domain` | yes | Unique id for the integration. Used in URLs, `user_integration.integration_domain`, and as the loader key |
+| `name`, `description`, `author` | yes | Shown in the UI |
+| `version` | yes | Stamped onto every saved content row as `integrationVersion`, so a later migration can target rows by (domain, version) |
+| `authType` | no | `"oauth"` (needs an externally reachable redirect URL) or `"credentials"` (the default, works offline). Set it accurately so offline installs behave correctly |
+| `display` | no | How a search result opens. `"external"` (the default) links to `content.source`. `"internal"` opens the content in Yew's side panel, for sources with no browsable URL (FTP) |
+| `controlFlow` | yes | Array of form fields for adding one user integration. The values are saved in `user_integration.credentials` |
+| `configFlow` | no | Array of form fields for the per-user, per-domain integration config (for example Gmail's Google OAuth client id and secret). Saved in `integration_config` through `/v1/integration-config` and passed to the plugin as `__integrationConfig` |
+| `credentials` | no | Schema for the credential keys. A `default` here is what `getCredentialWithManifestDefault(key)` falls back to when the user left the field empty |
+| `config` | no | Schema for keys read from `user_integration.config` (`__config`). Only Google Calendar uses it (`maxFutureDays`). The UI doesn't render it |
 
-Set `authType` accurately on every new integration so it behaves correctly
-in offline deployments.
+#### controlFlow and configFlow Field Types
+
+The frontend renders both arrays with `DynamicIntegrationForm.svelte`. Each field has `type`, `name`, `label`, and optionally `required`, `placeholder`, `helpText` and `default`.
+
+| `type` | Renders As |
+|---|---|
+| `text` | Text input |
+| `email` | Email input with validation |
+| `url` | URL input with validation |
+| `password` | Masked input |
+| `boolean` | Switch (use `default` to set its initial state) |
+| `link` | Button that opens `url`. `{{BACKEND_URL}}` in the URL is replaced with the backend's address. Takes `buttonText` and `openInNewTab`. Used for OAuth connect buttons |
+
+Every value arrives as entered, so a number field typed as `text` comes back as a string. Parse it in your constructor.
 
 ## Core Concepts
 
 ### Output Format
 
-When your integration returns output, it must follow this structure:
+Each record your integration returns is a `BaseTaskOutput`:
 
 ```typescript
 {
-  code: 200,              // HTTP-style status (200 = success, 500 = error)
-  id: 'msg-123',          // External ID - used for idempotency (prevents duplicates)
-  content: { ... },       // Integration-specific JSON structure
-  timestamp: Date,        // External timestamp - when this item was created in the source system
+  code: 200,                 // HTTP-style status, informational only (see below)
+  id: 'msg-123',             // External id from the source, the idempotency key
+  timestamp: Date,           // When the item was created in the source system
+  content: BaseContent,      // The consistent content shape below
+  searchableText: string,    // Text indexed for full-text search (required)
+  deleted: true,             // Optional: this id was removed at the source
 }
 ```
 
-**Important Fields:**
+- **`id`** must be the source's own stable id (a message id, a URL, a file path). Only outputs with an `id` are saved, and a later output with the same `id` updates that row in place.
+- **`timestamp`** is when the item was created at the source, not when it was downloaded.
+- **`code`** is not read by the platform. An output with an `id` is saved whatever its `code` is.
+- **`deleted: true`** marks the id as removed. Set `id` and leave out `content`, `timestamp` and `searchableText`.
 
-- **`code`** - HTTP-style status code (200 = success, 500 = error)
-- **`id`** - Must be the unique ID from the external system. This prevents the same item from being downloaded twice.
-- **`timestamp`** - Should be when the item was created in the external system (not when you downloaded it).
-- **`content`** - Your integration defines the structure. This is where all your integration-specific data goes.
+### BaseContent
 
-**Example for Gmail:**
+Every integration produces the same `content` shape (`_base/main.ts`):
+
 ```typescript
-{
-  code: 200,
-  id: 'msg-abc123',
-  timestamp: new Date('2025-11-09T10:30:00Z'),
-  content: {
-    subject: 'Meeting Tomorrow',
-    from: 'alice@example.com',
-    to: 'bob@example.com',
-    cc: 'charlie@example.com',
-    body: 'Let\'s meet at 2pm...',
-    threadId: 'thread-xyz',
-    labelIds: ['INBOX', 'IMPORTANT'],
-    hasAttachments: true,
-    attachmentCount: 2,
-  }
+export interface BaseContent {
+  title: string;        // Required. Every render path uses it
+  body: string;         // Main text, plain text where possible
+  source: string;       // URL, path or deep link back to the item
+  metadata: Record<string, any>; // Everything integration-specific
+  identities: Identity[];        // Exact-match people, see below
 }
 ```
+
+Build it in your `toContent(raw)` method, which is the one place per integration where source fields are mapped into `title`, `body` and `source`. Anything that doesn't fit goes in `metadata`.
+
+`metadata` is stored but not indexed for search, and search results are never filtered or ranked on it. If a value must be searchable, put it in `body` or `searchableText`.
+
+### Identities
+
+`identities` holds exact-match values for the people on an item, each `{ value, role }` with `role` one of `'sender' | 'recipient' | 'organizer' | 'participant'`. Lowercase `value` yourself, because the search mapping applies no normalizer. One person can contribute two entries with the same role, one for the email address and one for the display name. Integrations with no people (crawler, FTP, Jellyfin) return `[]`. See Gmail's and Google Calendar's `toContent()` for examples.
+
+### searchableText
+
+`toSearchableText(content)` defaults to `title` and `body` joined by a space. Override it when you want extra searchable terms that aren't in `body`. Set `searchableText: this.toSearchableText(content)` on every non-delete output.
 
 ### Database Storage
 
-The polling system automatically saves your output to the `user_integration_content` table:
+Saved outputs go to the `user_integration_content` table (`backend/src/v1/user-integration-content/entities/user-integration-content.entity.ts`):
+
+| Column | Value |
+|---|---|
+| `id` | Generated uuid |
+| `user_id`, `user_integration_id`, `integration_domain` | Set by the platform |
+| `integration_version` | `manifest.version` |
+| `external_id` | Your output's `id` |
+| `external_timestamp` | Your output's `timestamp` |
+| `content` | Your output's `content` (jsonb) |
+| `searchable_text` | Your output's `searchableText` |
+| `content_size` | Calculated by the platform |
+| `created_at`, `updated_at`, `deleted_at` | Managed by the platform. Deletes are soft deletes |
+
+A unique partial index on (`user_integration_id`, `external_id`) for rows that aren't deleted prevents duplicate rows. Each saved row is also indexed into OpenSearch and the embedding chunks.
+
+### Reserved Credential Keys
+
+Your constructor's `credentials` argument holds the user integration's saved credentials (the `controlFlow` values, plus tokens for OAuth) and four reserved keys added by `PollingProcessor`:
+
+| Key | Contents |
+|---|---|
+| `__config` | `user_integration.config` |
+| `__syncState` | `user_integration.sync_state` as of when this sync's `start` task was enqueued |
+| `__integrationConfig` | The user's `integration_config` for this domain (the `configFlow` values), read fresh for every task |
+| `__forceRefetch` | `true` for every task in a user-triggered re-sync, otherwise `false`. Read it through `this.forceRefetch` |
+
+Read these in the constructor and keep them in fields. Gmail and Google Calendar replace `this.credentials` when they refresh an OAuth token, which drops the reserved keys.
+
+### Task Lifecycle
+
+```
+1. PollingScheduler (every minute) finds user integrations that are due
+   -> PollingProducer enqueues a 'start' task on Hatchet (priority 1)
+
+2. An integration worker picks up the task
+   -> IntegrationLoaderService.getInstance(...) builds a fresh instance
+   -> initialize(), then runTask(task)
+
+3. The worker sends the result to the backend (ResultSubmitter)
+   -> normally as an ingest-integration-result Hatchet task, or straight
+      over the internal worker API when the result is too large
+
+4. The backend's TaskResultService.applyResult() runs, in order:
+   a. PollingService.saveOutput() -> ContentReconciliationService
+   b. PollingService.updateSyncState() (if the result had syncState)
+   c. PollingProducer.enqueueFollowUpTasks() (priority +1, capped at 10)
+   d. updateLastSyncAt() if the task produced output or had no follow-ups
+
+5. The worker calls shutdown() on every path
+```
+
+The worker never touches the database. Content lookups (`contentExists`, `getContentState`, `getKnownExternalIds`) go through `BackendClient` to the backend's internal worker API, in batches.
+
+### Scheduling
+
+A user integration is due when its `lastSyncAt` is empty or older than its `pollIntervalMinutes` (default 15, set on the integration's Sync Settings tab). `PollingScheduler.checkForDuePolls()` runs every minute and enqueues a `start` task for each due integration with credentials. There is one interval per user integration. If your source has a cheap incremental API, use it from `start` (see Gmail and Google Calendar) instead of expecting a separate, more frequent schedule.
+
+### Which Worker Runs a Task
+
+Every task is labelled with its integration domain. A worker only takes tasks for the domains it runs: every loaded integration, or only the ones listed in `WORKER_INTEGRATIONS` when that's set. Use this when an integration needs network access that only some workers have (Jellyfin on the home LAN, for example). A task that reaches the wrong worker is put back on the queue with its label.
+
+### Errors and Retries
+
+When `runTask()` fails, throw. Don't return an error record with an `id`, because the platform saves any output that has an `id` as real content.
+
+`PollingProcessor` decides what a thrown error means:
+
+- **Retryable** (`error.retryable = true`, HTTP 429/503/504, `ETIMEDOUT`/`ECONNRESET`/`ENOTFOUND`/`EAI_AGAIN`, or a message containing "timeout", "connection reset" or "temporary failure"): re-enqueued with exponential backoff (up to 60 seconds, honoring `Retry-After`), up to 5 retries.
+- **Needs reauth** (`invalid_grant`, "Token has been expired or revoked", or a 401): the user integration's `syncStatus` is set to `reauth_required`.
+- **Anything else**: the task fails.
+
+If one item in a batch fails and you want the rest to save, leave that item out of `output` (log it) rather than emitting a record for it. The Gmail integration currently returns a `code: 500` record with the message id when a download fails, which saves an "Error" row. That is a known bug; don't copy it.
+
+The crawler shows the retryable pattern:
 
 ```typescript
-{
-  id: 'uuid',                      // Auto-generated
-  userId: 'user-123',              // Which user owns this data
-  userIntegrationId: 'int-456',    // Which user-integration fetched this
-  integrationDomain: 'gmail',      // Your integration domain
-  externalId: 'msg-123',           // The 'id' from your output (usually the id of the data on the external server)
-  externalTimestamp: Date,         // The 'timestamp' from your output (usually the data the data was created on the external server)
-  content: { ... },                // The 'content' from your output (full JSON object)
-  contentSize: 1234,               // Auto-calculated size in bytes
-  createdAt: Date,                 // When saved to our database
-  updatedAt: Date                  // When last updated (this should rarely change but might be useful in some situations)
-}
+const error: any = new Error(
+  `Crawler got status ${statusCode} for ${currentUrl}; retrying through a new proxy identity`,
+);
+error.status = statusCode;
+error.retryable = true;
+throw error;
 ```
 
-### Integration Lifecycle
+## Avoiding Repeat Work
 
-Here's what happens when your integration runs:
+The platform already prevents duplicate rows and skips writes when nothing changed (see [Idempotency](./idempotency.md)). These helpers let your integration skip the API calls and downloads too.
 
-```
-1. Polling system creates job in queue
-   └─> Job contains: credentials, userIntegrationId, task
+### contentExists
 
-2. Worker picks up job
-   └─> Creates instance: new GmailIntegration(credentials, contentExists)
-
-3. Worker calls initialize()
-   └─> Your code: Set up API client, authenticate
-
-4. Worker calls runTask(task)
-   └─> Your code: Execute task, return { output, tasks }
-   └─> Your code: Returns follow up tasks as part of the return value
-
-5. Worker saves output to database
-   └─> Automatic based on your output format
-
-6. Worker enqueues follow-up tasks
-   └─> Your tasks array becomes new jobs in the queue
-
-7. Worker calls shutdown()
-   └─> Your code: Clean up connections
-
-8. Repeat steps 2-7 for each task until queue is empty
-```
-
-## Preventing Duplicates (Idempotency)
-
-The system provides a `contentExists` callback function to check which items already exist in the database:
+`this.contentExists(externalIds)` returns the subset of ids Yew already has. Gmail uses it to create download tasks only for new messages:
 
 ```typescript
-// In your integration constructor
-constructor(credentials: any, contentExists?: ContentExistenceChecker) {
-  super(credentials, contentExists);
-}
+const messageIds = messages.map((m) => {
+  return m.id!;
+});
 
-// In your task handler
-private async handleGetEmailList(task: GmailTask): Promise<GmailTaskResult> {
-  // ... fetch messages from API ...
+const existingIds = this.forceRefetch
+  ? new Set<string>()
+  : await this.contentExists(messageIds);
 
-  // Get all message IDs
-  const messageIds = messages.map(m => m.id);
-
-  // Check which ones we already have
-  const existingIds = await this.contentExists(messageIds);
-
-  // Only create tasks for messages we don't have yet
-  const newMessages = messages.filter(m => !existingIds.has(m.id));
-
-  for (const message of newMessages) {
-    tasks.push(
-      new GmailTask('downloadEmail', new GmailTaskPayload({
-        emailId: message.id,
-        pageToken: null,
-      }))
-    );
-  }
-
-  return new GmailTaskResult({ output, tasks });
-}
+const newMessages = messages.filter((m) => {
+  return !existingIds.has(m.id!);
+});
 ```
 
-This prevents re-downloading content that already exists in your database.
+### getContentState
 
-**Always use this pattern** to avoid wasting API quota, database storage, and to avoid duplicate data.
+`this.getContentState(externalIds)` returns a `Map<string, ContentState>` with each known id's `externalTimestamp`, `createdAt`, and optionally `content` and `searchableText`. Use it when "already have it" isn't enough and you need to know how old your copy is. Crawler and FTP use it for their `refreshMode` (`new_only`, `stale_only` with `refreshIntervalMinutes`, `always`). Jellyfin compares a stored Etag.
 
-## Common Patterns
+### getKnownExternalIds
 
-### Pattern 1: List → Download
+`this.getKnownExternalIds(prefix)` returns every non-deleted id for this user integration that starts with `prefix`. Use it when you can list a whole namespace and want to emit `deleted: true` for ids that are gone. FTP lists a directory and compares it with the known ids under that directory's path. Jellyfin uses the `jellyfin:<itemId>:` prefix. Your constructor must pass `knownExternalIdsReader` to `super()` for this to return anything.
 
-Most integrations follow this pattern:
+### forceRefetch
 
-1. **List task** - Fetch IDs/metadata of items
-2. **Download tasks** - Fetch full content for each item
+`this.forceRefetch` is `true` for every task of a re-sync the user triggered (`POST /v1/user-integration/resync/:userIntegrationId`). When it's set, ignore your skip logic and pull from the source again. It is never saved to `sync_state`, so the next normal poll goes back to skipping.
+
+### Early Stop
+
+Gmail stops paginating after 3 pages in a row with nothing new, by carrying a counter in the task payload:
 
 ```typescript
-// Gmail: getEmailList → downloadEmail
-// Google Drive: listFiles → downloadFile
-// Slack: getChannels → getMessages
-```
-
-### Pattern 2: Pagination
-
-Handle pagination by creating a new list task with a page token:
-
-```typescript
-if (response.data.nextPageToken) {
-  tasks.push(
-    new GmailTask('getEmailList', new GmailTaskPayload({
-      emailId: null,
-      pageToken: response.data.nextPageToken,
-    }))
-  );
+const { pageToken, consecutiveEmptyPages = 0 } = task.payload;
+const MAX_EMPTY_PAGES = 3;
+if (consecutiveEmptyPages >= MAX_EMPTY_PAGES) {
+  return new GmailTaskResult({ output: [], tasks: [] });
 }
+
+// ... fetch the page, filter with contentExists ...
+
+const nextEmptyPageCount =
+  newMessages.length > 0 ? 0 : consecutiveEmptyPages + 1;
 ```
 
-### Pattern 3: Recursive Directory Traversal
+### Priority
 
-For file systems, spawn tasks for subdirectories:
+Follow-up tasks get gradually lower priority so new content isn't stuck behind a long backfill (lower number runs first):
 
-```typescript
-// FTP example
-if (item.type === 'directory') {
-  tasks.push(
-    new FtpTask('listDirectory', new FtpTaskPayload({
-      path: item.path,
-    }))
-  );
-}
-```
+- **1** - `start` tasks
+- **2** - Tasks created by `start`
+- **3, 4, ...** - Each generation after that
+- **10** - The cap
 
-## Advanced Features
+When handling `start`, begin with the most recent content so it reaches the front of the queue.
 
-### Declaring What the Integration Needs
+## Deletes and Incremental Sync
 
-Most integrations only need their own credentials. If yours also needs
-something outside Yew, such as a service running in its own container (the
-Crawler needs a headless browser), add a static `checkAvailability()` to
-the class. It returns an `IntegrationAvailability` (from `_base/main.ts`):
+### Emitting Deletes
+
+Return an output with `id` and `deleted: true`. `ContentReconciliationService` (`backend/src/integration/_polling/content-reconciliation.service.ts`) soft-deletes the existing row, if there is one, and removes it from OpenSearch and the embedding chunks. A delete for an id Yew never had does nothing. There is no other method to implement.
+
+### syncState
+
+Return `syncState` on a task result to save keys into `user_integration.sync_state`. They come back next sync as `credentials.__syncState`.
+
+- The new keys are shallow-merged into the stored value. Set a key to `null` to clear it.
+- The merge runs only after that result's `output` is saved, so a token never moves past content that wasn't saved. Return the new token from the **last** page of a paginated run.
+
+**Gmail** (`gmail/src/main.ts`): `start` checks `syncState.historyId`. With one (and no `forceRefetch`), it runs `checkChanges`, which calls `users.history.list`. `messagesDeleted`, and `labelsAdded` with `TRASH` or `SPAM`, become `deleted: true` outputs; other changed messages are downloaded again. Without one, it walks the mailbox with `getEmailList` and saves the current `historyId`. A 404 (expired history id) clears `historyId` so the next sync is a full walk.
+
+**Google Calendar** (`google-calendar/src/main.ts`): the same idea with `syncToken`. Cancelled events (`status: 'cancelled'`) arrive in the same `listChanges` response and become deletes. A 410 (expired token) falls back to a full `listEvents`.
+
+## Declaring What the Integration Needs
+
+Most integrations only need their own credentials. If yours also needs something outside Yew, such as a service running in its own container (the Crawler needs a headless browser), add a static `checkAvailability()` to the class. It returns an `IntegrationAvailability` (from `_base/main.ts`):
 
 ```typescript
 static async checkAvailability(): Promise<IntegrationAvailability> {
@@ -523,297 +518,76 @@ static async checkAvailability(): Promise<IntegrationAvailability> {
       docsUrl: 'https://docs.yewsearch.com/homelab/add-ons/my-service',
     };
   }
+
   return { available: true };
 }
 ```
 
-The backend includes the result as `availability` on every integration it
-returns (`GET /v1/integration` and `GET /v1/integration/:domain`). When
-`available` is false, the frontend shows `title`, `message` and a link to
-`docsUrl` in the add dialog and on the integration's page. You don't add
-any frontend code.
+The backend includes the result as `availability` on every integration it returns (`GET /v1/integration` and `GET /v1/integration/:domain`). When `available` is false, the frontend shows `title`, `message` and a link to `docsUrl` in the add dialog and on the integration's page. You don't add any frontend code.
 
 - Leave the method out if the integration can always run.
-- The check runs on every integration list request, so keep it cheap. To
-  probe a service, use `probeService()` from
-  `common/service-status/service-probe.ts`, which times out after 2
-  seconds and caches the answer for 30.
-- A check that throws counts as available, so a bug in a check can't show a
-  false warning.
+- The check runs on every integration list request, so keep it cheap. To probe a service, use `probeService()` from `common/service-status/service-probe.ts`, which times out after 2 seconds and caches the answer for 30.
+- A check that throws counts as available, so a bug in a check can't show a false warning.
 
 See `crawler/src/availability.ts` for a full example.
 
-### Priority Queue System
-
-The polling system uses job priorities to ensure new emails/content are fetched quickly, even during long-running initial syncs.
-
-**Priority Levels (lower number = higher priority):**
-
-The system uses **gradual priority degradation** - each generation of tasks gets slightly lower priority:
-
-- **Priority 1** - `'start'` tasks from cron (highest)
-- **Priority 2** - First generation (email list page 1, fresh downloads)
-- **Priority 3** - Second generation (page 2, or downloads from page 1)
-- **Priority 4** - Third generation
-- **Priority 5+** - Deeper generations
-- **Priority 10** - Maximum (deep backfill tasks, capped)
-
-**Why this matters:**
-
-Imagine your initial Gmail sync is downloading 10,000 old emails:
-- **Without priorities**: New emails that arrive won't be fetched until all 10,000 old emails are processed (could take hours)
-- **With priorities**:
-  1. Every minute, a fresh `'start'` task (priority 1) jumps to the front
-  2. It discovers 5 new emails and creates download tasks for them (priority 2)
-  3. Those 5 new downloads jump ahead of the 9,995 remaining old downloads (priority 5+)
-  4. New emails are downloaded within ~1-2 minutes
-
-**Your integration's responsibility:**
-
-When handling the `'start'` task, your integration should:
-1. Start from the most recent content (e.g., most recent emails, newest files)
-2. Use the `contentExists` callback to skip content that's already downloaded
-3. Stop early when you hit content that already exists (see "Early Stop Optimization" below)
-
-### Early Stop Optimization
-
-To prevent subsequent syncs from paginating through thousands of old items, implement an early-stop mechanism:
-
-```typescript
-// Add to your task payload
-export class GmailTaskPayload {
-  emailId?: string | null;
-  pageToken?: string | null;
-  consecutiveEmptyPages?: number;  // NEW: Track empty pages
-}
-
-// In your list handler
-private async handleGetEmailList(task: GmailTask): Promise<GmailTaskResult> {
-  const { pageToken, consecutiveEmptyPages = 0 } = task.payload;
-
-  // Stop early if we've seen 3 consecutive pages with no new content
-  const MAX_EMPTY_PAGES = 3;
-  if (consecutiveEmptyPages >= MAX_EMPTY_PAGES) {
-    console.log('Stopping pagination - no new content');
-    return new GmailTaskResult({ output: [], tasks: [] });
-  }
-
-  // ... fetch messages ...
-
-  // Check what's new
-  const existingIds = await this.contentExists(messageIds);
-  const newMessages = messages.filter(m => !existingIds.has(m.id));
-
-  // Update counter
-  const nextEmptyPageCount = newMessages.length > 0 ? 0 : consecutiveEmptyPages + 1;
-
-  // Continue to next page with updated counter
-  if (response.data.nextPageToken) {
-    tasks.push(
-      new GmailTask('getEmailList', new GmailTaskPayload({
-        pageToken: response.data.nextPageToken,
-        consecutiveEmptyPages: nextEmptyPageCount,
-      }))
-    );
-  }
-
-  return new GmailTaskResult({ output, tasks });
-}
-```
-
-This way, subsequent syncs stop after checking 3 pages with no new content instead of paginating through the entire history.
-
-### Handling Deletions and Updates
-
-Many integrations need to detect when content has been deleted or modified in the external system (Gmail, Google Calendar, etc.).
-
-#### The Challenge
-
-When a user deletes an email in Gmail, cancels a calendar event, or removes content in any external system, our database still contains a copy of that content. We need a way to detect these changes and update our records accordingly.
-
-**Problems to solve:**
-- Content can be deleted while our system is offline
-- Full mailbox scans are inefficient for large datasets
-- We need to detect changes without excessive API calls
-- Race conditions can occur during concurrent syncs
-
-#### Solution: History/Delta API Pattern - already built, this is how it actually works
-
-This isn't a future plan - it's shipped. Gmail and Google Calendar both do
-incremental sync with deletion detection today, in two different but
-real ways depending on what each provider's API actually offers:
-
-**How it works (Gmail, `src/integration/gmail/src/main.ts`):**
-
-1. **Initial sync** (`'start'` task): if `syncState.historyId` is already
-   stored, route straight to the incremental path below instead of a full
-   mailbox scan. If not (first sync, or the stored id expired), capture
-   the current `historyId` via `users.getProfile` and do a full
-   `getEmailList` walk.
-2. **Incremental checks** (`'checkChanges'` task): calls
-   `users.history.list({ startHistoryId: historyId, historyTypes: [...] })`
-   - Gmail's real history/delta endpoint. Deletions in the response
-   (`messagesDeleted`) become outputs with **`deleted: true`** set
-   directly on the `GmailTaskOutput` (not a `content.action` marker -
-   `deleted` is a field every integration's output type already has, see
-   `BaseTaskOutput`). Additions spawn new `downloadEmail` tasks.
-3. **Store the new token**: the task result's `syncState: { historyId }`
-   replaces the stored value for next time.
-
-**How it works (Google Calendar, `src/integration/google-calendar/src/main.ts`):**
-Same shape, different token name (`syncToken`/`nextSyncToken` instead of
-`historyId`), and deletions arrive inline in the same `listChanges`
-response as cancelled events (`status: 'cancelled'`) rather than a
-separate deletions array - so no extra per-item lookup is needed to know
-something was removed.
-
-**What actually consumes the `deleted: true` flag**: `ContentReconciliationService`
-(`src/integration/_polling/content-reconciliation.service.ts`), called
-from `PollingService.saveOutput()` for every integration uniformly. For
-each output: if `deleted === true`, it soft-deletes the existing row (if
-any) and cascades the delete to OpenSearch and embedding chunks; otherwise
-it upserts. There's no integration-specific "mark as deleted" method to
-implement - setting `deleted: true` on your output is the entire contract.
-
-#### `syncState` round-trips through the polling system
-
-- **In**: `PollingProcessor` passes the stored `user_integration.sync_state`
-  into the integration as `credentials.__syncState`, next to
-  `credentials.__config`. Read both in the constructor -
-  `refreshCredentials()` replaces `this.credentials`.
-- **Out**: if a task result has `syncState`, `PollingService.updateSyncState`
-  shallow-merges it into the stored value (read fresh, not from the job).
-  Set a key to `null` to clear it.
-- **Ordering**: the merge runs only after that result's `output` is saved,
-  so a token never moves past content that wasn't saved. Return the new
-  token from the **last** page of a paginated run, not the first.
-
-#### Scheduling Strategy
-
-History checks should run more frequently than full syncs:
-
-**Full Sync (Initial/Backfill)**:
-- Run every 15-60 minutes
-- Fetches new content only
-- Low priority for deep backfill tasks
-
-**History Check (Changes/Deletes)**:
-- Run every 1-5 minutes
-- Detects deletions and recent additions
-- High priority for real-time updates
-
-#### API-Specific Examples
-
-**Gmail History API**
-- Endpoint: `GET /gmail/v1/users/me/history?startHistoryId={id}`
-- Token: `syncState.lastHistoryId`
-- Changes: `messagesAdded`, `messagesDeleted`, `labelsAdded`, `labelsRemoved`
-- Expiration: ~1 week - must handle `404` errors and fall back to full sync
-
-**Slack Conversations API**
-- Endpoint: Cursor-based pagination with timestamps
-- Token: `syncState.lastMessageTs`
-- Changes: Compare timestamps, check for `is_deleted: true` flag
-
-**Microsoft Graph API**
-- Endpoint: `GET /me/messages/delta?$deltatoken={token}`
-- Token: `syncState.deltaToken`
-- Changes: Returns `@removed` annotation for deleted items
-
-#### Fallback Strategy
-
-If history is unavailable (token expired, API doesn't support it):
-
-1. **Weekly Full Comparison**: Fetch all external IDs from the API
-2. **Compare with Database**: Find content in DB that's not in API response
-3. **Mark as Deleted**: Soft-delete missing items
-4. **Update History Token**: Get new token for future incremental syncs
-
-#### Best Practices
-
-✅ **DO**:
-- Use soft deletes (`deleted_at`, `is_deleted`) rather than hard deletes
-- Store history tokens in `syncState` for persistence
-- Handle token expiration gracefully (fall back to full sync)
-- Run history checks frequently (1-5 minutes)
-- Use high priority for history check tasks
-- Filter deleted content from user queries by default
-
-**DON'T**:
-- Hard delete content (you lose audit trail)
-- Ignore token expiration (can miss deletions)
-- Check history too infrequently (defeats the purpose)
-- Use same frequency as full sync (inefficient)
-- Forget to handle race conditions (multiple workers)
-
 ## Reference
 
-### Complete Integration Checklist
+### Existing Integrations
 
-- [ ] Define task types for your integration (must include `'start'` as first type)
-- [ ] Handle the `'start'` task in `runTask()` method
-- [ ] Create credential class extending `BaseAuthCredentials`
-- [ ] Implement `initialize()` for authentication
-- [ ] Implement `validateAuthentication()`
-- [ ] Implement `runTask()` with routing to handlers
-- [ ] Create handler for each task type
-- [ ] Return output in correct format (code, id, content, timestamp)
-- [ ] Define your content structure (what fields go in the content object)
-- [ ] Use `contentExists` to prevent duplicates
-- [ ] Handle pagination by creating new tasks
-- [ ] Implement early stop optimization (track consecutive empty pages)
-- [ ] Create `manifest.json` with all task types listed and an accurate `authType` (`"oauth"` or `"credentials"`)
-- [ ] Register integration with `integration()` export
-- [ ] (Optional) Implement history/delta checking for deletions
+| Domain | Task Types | externalId | Delete Detection |
+|---|---|---|---|
+| `hello-world` | `start`, `helloworld`, `goodbye` | `hello-<timestamp>`, `goodbye-<timestamp>` | None |
+| `crawler` | `start`, `crawlPage` | Normalized canonical URL (same host as the seed only) | A known page that now returns 404 |
+| `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory that are no longer in the listing (`getKnownExternalIds`) |
+| `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
+| `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
+| `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
 
-### Complete Gmail Example
+Integration-specific notes:
 
-See `src/integration/gmail/src/main.ts` for a complete, working example that demonstrates:
+- **Crawler** renders every page through the headless browser add-on (`HEADLESS_CRAWLER_URL`). On a status listed in `HEADLESS_CRAWLER_ROTATE_ON_STATUS` it asks the Tor proxy for a new identity and throws a retryable error.
+- **FTP** has manifest-only credentials not shown in the form: `maxDepth` (8), `maxFileBytes` (5 MB) and `secure` (FTPS, off). Files are filtered by extension: the user's `fileTypes` list, or a built-in list of text extensions when it's empty. `display` is `internal`.
+- **Google Calendar** reads the primary calendar, expands recurring events into single occurrences (`singleEvents: true`), includes every past event, and indexes up to `maxFutureDays` ahead (default 180, from `user_integration.config`). Sync tokens can't carry `timeMax`, so `extendWindow` picks up events as the window moves forward.
+- **Jellyfin** OCRs image subtitles (DVDSUB, PGS) with `ffmpeg`, `mkvextract` and `subtile-ocr`, which must be in the worker's container image. `ocrThreads` caps the CPU per job.
 
-- OAuth2 authentication
-- Pagination (email list with pageToken)
-- Idempotency (checking for existing emails)
-- Early stop optimization (consecutive empty pages)
-- Structured output format
-- Task spawning pattern
-- Error handling
-- Priority queue integration
+### Checklist
+
+- [ ] Task type union includes `'start'`, and `runTask()` handles it
+- [ ] Constructor takes the 8 standard arguments and passes them to `super()`
+- [ ] Reserved keys (`__config`, `__syncState`, `__integrationConfig`) read in the constructor
+- [ ] `validateAuthentication()` and `runTask()` implemented
+- [ ] `toContent()` maps source data to `BaseContent`, with lowercased `identities`
+- [ ] Every non-delete output has a stable `id`, `content`, `timestamp` and `searchableText`
+- [ ] Failures throw (set `error.retryable = true` when a retry makes sense), never return a record with an `id`
+- [ ] Skip logic uses `contentExists` or `getContentState`, and honors `this.forceRefetch`
+- [ ] Pagination and traversal return follow-up tasks
+- [ ] `manifest.json` has `manifest`, `domain`, `version`, `authType`, `display`, `controlFlow` and `credentials`
+- [ ] `integration()` exported from `src/main.ts`
+- [ ] (Optional) Deletes via `deleted: true`, incremental sync via `syncState`, `checkAvailability()` for outside dependencies
 
 ### Next Steps
 
-After creating your integration:
-
-1. **Add to Integration Loader** - The system auto-discovers integrations in `src/integration/*/src/main.ts`
-2. **Create User Integration** - Use the CLI to link a user to your integration
-3. **Monitor** - Watch logs and database to verify data is being fetched
-4. **Optimize** - Add rate limiting, better error handling, retry logic as needed
+1. **Restart the backend** - The loader picks up the new folder on boot. Check the log for the integration's "loaded successfully" line.
+2. **Create a user integration** - Add it from Browse Integrations, or use the backend CLI.
+3. **Watch it run** - The Tasks page and the backend log show each task. Check `user_integration_content` for saved rows.
 
 ### Troubleshooting
 
-**Q: My integration isn't being picked up**
-- Check the manifest.json exists
-- Verify the integration() function is exported
-- Restart the backend to reload integrations
+**My integration isn't picked up**
+- Check that `src/main.ts` exists and exports an `integration` function
+- Check that the function returns both `manifest` and `Integration`
+- Restart the backend and look for loader warnings
 
-**Q: Tasks aren't spawning**
-- Ensure you're returning tasks in the result
-- Check task types match your defined types
-- Verify payload structure is correct
+**Tasks aren't spawning**
+- Check that you return `tasks` in the result
+- Check that each task's `type` is one your `runTask()` handles (unknown types return nothing)
 
-**Q: Content isn't saving**
-- Check output has `code: 200`
-- Verify `id` field exists (must be the external system's unique ID)
-- Make sure `content` is a valid object
-- Ensure `timestamp` is a valid Date object
+**Content isn't saving**
+- Check that every output has an `id`; outputs without one are dropped
+- Check that `content` has `title`, `body`, `source`, `metadata` and `identities`. Missing fields are filled in with a warning in the log
+- Check that `timestamp` is a `Date` or `null`
 
-**Q: Duplicates are being created**
-- Use the `contentExists` callback to check existing items
-- Ensure `id` field is the external system's unique ID (not a randomly generated one)
-- Check idempotency logic in your task handlers
-- Verify you're filtering out existing IDs before creating download tasks
-
-**Q: New content takes too long to appear**
-- Verify your `'start'` task starts from the most recent content
-- Check that you're using `contentExists` to skip already-downloaded items
-- Implement early stop optimization
-- Ensure tasks are being created with appropriate priorities
+**Rows are duplicated or never update**
+- Check that `id` is the source's stable id, not a generated one
+- A row is only rewritten when `content`, `searchableText` or `timestamp` changed

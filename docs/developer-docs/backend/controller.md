@@ -8,87 +8,104 @@ Controllers handle HTTP requests. They validate input, call services, transform 
 Global interceptors handle tracing, metrics, and response enrichment. No manual instrumentation needed in controllers.
 
 **Controllers are thin**
-Validate input → call service → handle errors → return DTO. That's it. No business logic.
+Validate input → call service → handle errors → return DTO. No business logic.
 
 **Always use DTOs**
 Return instantiated DTO classes, not plain objects. TypeScript validation and Swagger docs depend on this.
+
+**Scope every call to the caller**
+Guarded controllers pass `req.user.id` to every service call. This is the only access check that exists today (see [Permissions](./permissions.md) for the planned system).
 
 **Transform service errors to HTTP exceptions**
 Catch custom service errors and convert to appropriate HTTP exceptions (NotFoundException, BadRequestException, etc).
 
 ## Automatic Observability
 
-Global interceptors run on every request (configured in `main.ts`):
+Global interceptors run on every request, in this order (configured in `main.ts`):
 
 **1. ContextInterceptor** - Stores requestId, userId, traceId, spanId in AsyncLocalStorage
-**2. TracingInterceptor** - Extracts OpenTelemetry trace context
-**3. MetricsInterceptor** - Records HTTP metrics (rate, duration, errors)
+**2. TracingInterceptor** - Extracts OpenTelemetry trace context (only when `TRACING_ENABLED` is set)
+**3. MetricsInterceptor** - Records HTTP metrics (rate, duration, errors) (only when `METRICS_ENABLED` is set)
 **4. ResponseInterceptor** - Adds requestId, duration, timestamp to responses
 
-Controllers don't need any metrics or tracing code. Just call services and return DTOs.
+Controllers don't need any metrics or tracing code. Call services and return DTOs.
 
 ## Basic Structure
 
-Controllers receive HTTP requests, delegate to services, and return DTOs.
+This is an excerpt of `backend/src/v1/api-key/api-key.controller.ts`:
 
 ```typescript
-import { Controller, Get, Post, Param, Body, Query, NotFoundException } from '@nestjs/common';
-import { ApiTags, ApiOkResponse, ApiParam, ApiBody } from '@nestjs/swagger';
+@ApiTags('API Key')
+@UseGuards(AuthorizationGuard)
+@Controller({
+  version: '1',
+  path: 'api-key',
+})
+export class ApiKeyController {
+  constructor(private readonly apiKeyService: ApiKeyService) {}
 
-@ApiTags('Users')
-@Controller({ version: '1', path: 'users' })
-export class UserController {
-  constructor(private readonly userService: UserService) {}
-
-  @Get()
-  @ApiOkResponse({ type: UserReadManyResponseDTO })
-  async readMany(@Query() query: UserReadManyQueryDTO): Promise<UserReadManyResponseDTO> {
-    const { total, results } = await this.userService.readMany({
-      email: query.email,
-      name: query.name,
-      inIds: query.inIds,
-      ninIds: query.ninIds,
-      skip: query.skip,
-      limit: query.limit,
-      sortKey: query.sortKey,
-      sortValue: query.sortValue,
-      createdAtFrom: query.createdAtFrom,
-      createdAtTo: query.createdAtTo,
-      updatedAtFrom: query.updatedAtFrom,
-      updatedAtTo: query.updatedAtTo,
+  @Post()
+  @ApiBody({ type: ApiKeyCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: ApiKeyCreateOneResponseDTO })
+  async createOne(
+    @Req() req: BaseRequest,
+    @Body() body: ApiKeyCreateOneBodyDTO,
+  ): Promise<ApiKeyCreateOneResponseDTO> {
+    const result = await this.apiKeyService.createOne({
+      userId: req.user.id,
+      name: body.name,
     });
 
-    return new UserReadManyResponseDTO({ query, total, results });
+    return new ApiKeyCreateOneResponseDTO({ result });
+  }
+
+  @Get()
+  @ApiOkResponse({ type: ApiKeyReadManyResponseDTO })
+  async readMany(
+    @Req() req: BaseRequest,
+    @Query() query: ApiKeyReadManyQueryDTO,
+  ): Promise<ApiKeyReadManyResponseDTO> {
+    const { total, results } = await this.apiKeyService.readMany({
+      userId: req.user.id,
+      ...query,
+    });
+
+    return new ApiKeyReadManyResponseDTO({
+      query,
+      pagination: { total },
+      results,
+    });
   }
 
   @Get(':id')
-  @ApiParam({ name: 'id', type: String })
-  @ApiOkResponse({ type: UserResponseDTO })
-  async readOne(@Param('id') id: string): Promise<UserResponseDTO> {
+  @ApiOkResponse({ type: ApiKeyReadOneResponseDTO })
+  async readOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<ApiKeyReadOneResponseDTO> {
     try {
-      const result = await this.userService.readOne({ id });
-      return new UserResponseDTO({ result });
+      const result = await this.apiKeyService.readOne(req.user.id, id);
+      return new ApiKeyReadOneResponseDTO({ result });
     } catch (error) {
-      if (error instanceof UserNotFoundError) {
+      if (error instanceof ApiKeyNotFoundError) {
         throw new NotFoundException(error.message);
       }
       throw error;
     }
   }
 
-  @Post()
-  @ApiBody({ type: CreateUserBodyDTO })
-  @ApiOkResponse({ type: UserResponseDTO })
-  async createOne(@Body() body: CreateUserBodyDTO): Promise<UserResponseDTO> {
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
     try {
-      const result = await this.userService.createOne({
-        name: body.name,
-        email: body.email,
-      });
-      return new UserResponseDTO({ result });
+      await this.apiKeyService.deleteOne(req.user.id, id);
     } catch (error) {
-      if (error instanceof DuplicateEmailError) {
-        throw new BadRequestException(error.message);
+      if (error instanceof ApiKeyNotFoundError) {
+        throw new NotFoundException(error.message);
       }
       throw error;
     }
@@ -96,21 +113,30 @@ export class UserController {
 }
 ```
 
+Conventions this shows:
+
+- **Path**: singular, kebab-case resource name (`'api-key'`, `'user'`, `'user-integration-content'`), with `version: '1'`, so routes are `/v1/api-key`.
+- **Method names**: `createOne`, `readMany`, `readOne`, `updateOne`, `deleteOne`.
+- **DTO names**: `{Resource}CreateOneBodyDTO`, `{Resource}UpdateOneBodyDTO`, `{Resource}ReadManyQueryDTO`, and `{Resource}{Operation}ResponseDTO` (see [DTO Standards](./dto.md)).
+- **List responses**: `readMany` returns `{ query, pagination: { total }, results }`.
+- **Status codes**: `POST` uses `@ApiCreatedResponse` (201). `DELETE` that returns nothing uses `@HttpCode(HttpStatus.NO_CONTENT)` with `@ApiNoContentResponse()`.
+
+## Authentication
+
+Put `@UseGuards(AuthorizationGuard)` (from `backend/src/common/auth/authorization.guard.ts`) on the class, or on each method when some routes are public (for example `UserSessionController`, where `POST /v1/user-session` is the login route). The guard accepts a session cookie or an API key and sets `req.user`. Type the request as `BaseRequest` (`backend/src/common/dto/requests.ts`) and pass `req.user.id` to the service, so the service can scope its queries to the caller. See [Authorization Standards](./authorization.md) for how the guard works.
+
 ## Error Handling
 
 Wrap service calls in try-catch and convert custom errors to HTTP exceptions.
 
 ```typescript
 try {
-  const result = await this.service.readOne({ id });
-  return new ResponseDTO({ result });
+  const result = await this.apiKeyService.readOne(req.user.id, id);
+  return new ApiKeyReadOneResponseDTO({ result });
 } catch (error) {
   // Convert known service errors to HTTP exceptions
-  if (error instanceof NotFoundError) {
+  if (error instanceof ApiKeyNotFoundError) {
     throw new NotFoundException(error.message);
-  }
-  if (error instanceof ValidationError) {
-    throw new BadRequestException(error.message);
   }
   // Unknown errors propagate as 500 Internal Server Error
   throw error;
@@ -126,25 +152,24 @@ Common HTTP exceptions:
 
 ## Binary Responses
 
-For files, images, or other binary data, use `@Res()` and send directly.
+For files, images, or other binary data, use `@Res()` and send directly. This is `IntegrationController.readOneIcon` (`backend/src/v1/integration/integration.controller.ts`):
 
 ```typescript
-import { Res } from '@nestjs/common';
-import { Response } from 'express';
-
-@Get(':id/icon.png')
-async readIcon(
-  @Param('id') id: string,
+@Get(':domain/icon.png')
+async readOneIcon(
+  @Param('domain') domain: string,
   @Res() res: Response,
 ): Promise<void> {
   try {
-    const iconBuffer = await this.service.readIcon({ id });
+    const iconBuffer = await this.integrationService.readOneIcon({
+      domain: domain,
+    });
 
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(iconBuffer);
   } catch (error) {
-    if (error instanceof IconNotFoundError) {
+    if (error instanceof IntegrationIconNotFoundError) {
       throw new NotFoundException(error.message);
     }
     throw error;
@@ -152,22 +177,46 @@ async readIcon(
 }
 ```
 
+## Streaming Responses (SSE)
+
+Server-sent event endpoints also use `@Res()`, because they write the response incrementally instead of returning one DTO. `GET /v1/search/rag` and `GET /v1/search/agent` (`backend/src/v1/search/search.controller.ts`) open the stream with a shared helper and then write `data:` frames:
+
+```typescript
+private startSse(res: Response): void {
+  res.status(200);
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders();
+}
+
+// ...
+res.write(`data: ${JSON.stringify({ type: 'chunk', text })}\n\n`);
+```
+
+Throw HTTP exceptions (404, 400) before calling `startSse`. Once the stream is open, report errors as an `{ type: 'error', message }` event instead.
+
 ## Swagger Documentation
 
 All endpoints need Swagger decorators for API documentation.
 
 ```typescript
-@ApiTags('Users')  // Groups endpoints in Swagger UI
-@Controller({ version: '1', path: 'users' })
+@ApiTags('API Key')  // Groups endpoints in Swagger UI
+@Controller({ version: '1', path: 'api-key' })
 
 @Get(':id')
-@ApiParam({ name: 'id', type: String, description: 'User ID', example: '123' })
-@ApiOkResponse({ type: UserResponseDTO, description: 'User found' })
+@ApiOkResponse({ type: ApiKeyReadOneResponseDTO })
 
 @Post()
-@ApiBody({ type: CreateUserBodyDTO })
-@ApiOkResponse({ type: UserResponseDTO, description: 'User created' })
+@ApiBody({ type: ApiKeyCreateOneBodyDTO })
+@ApiCreatedResponse({ type: ApiKeyCreateOneResponseDTO })
+
+@Delete(':id')
+@ApiNoContentResponse()
 ```
+
+Use `@ApiParam({ name: 'id', type: String, description: '...' })` when a path parameter needs a description.
 
 ## Anti-Patterns
 
@@ -176,22 +225,25 @@ Controllers orchestrate, services contain logic.
 ```typescript
 // Bad - business logic in controller
 @Post()
-async createUser(@Body() body: CreateUserBodyDTO) {
-  // Validation, database queries, transformations...
+async createOne(@Req() req: BaseRequest, @Body() body: ApiKeyCreateOneBodyDTO) {
+  // Key generation, hashing, database writes...
   // All of this belongs in a service!
-  const user = await this.repository.save({
-    name: body.name,
-    email: body.email.toLowerCase(),
-    createdAt: new Date(),
+  const rawKey = randomUUID();
+  const entity = await this.apiKeyRepository.save({
+    userId: req.user.id,
+    keyHash: hashApiKey(rawKey),
   });
-  return user;
+  return entity;
 }
 
 // Good - delegate to service
 @Post()
-async createUser(@Body() body: CreateUserBodyDTO) {
-  const result = await this.userService.createOne(body);
-  return new UserResponseDTO({ result });
+async createOne(@Req() req: BaseRequest, @Body() body: ApiKeyCreateOneBodyDTO) {
+  const result = await this.apiKeyService.createOne({
+    userId: req.user.id,
+    name: body.name,
+  });
+  return new ApiKeyCreateOneResponseDTO({ result });
 }
 ```
 
@@ -200,16 +252,16 @@ Always return instantiated DTO classes.
 ```typescript
 // Bad - plain object
 @Get(':id')
-async readOne(@Param('id') id: string) {
-  const user = await this.service.readOne({ id });
-  return { user };  // Plain object - breaks Swagger
+async readOne(@Req() req: BaseRequest, @Param('id') id: string) {
+  const apiKey = await this.apiKeyService.readOne(req.user.id, id);
+  return { apiKey };  // Plain object - breaks Swagger
 }
 
 // Good - instantiated DTO
 @Get(':id')
-async readOne(@Param('id') id: string) {
-  const result = await this.service.readOne({ id });
-  return new UserResponseDTO({ result });
+async readOne(@Req() req: BaseRequest, @Param('id') id: string) {
+  const result = await this.apiKeyService.readOne(req.user.id, id);
+  return new ApiKeyReadOneResponseDTO({ result });
 }
 ```
 
@@ -218,47 +270,29 @@ Catch custom service errors and convert to HTTP exceptions.
 ```typescript
 // Bad - no error handling
 @Get(':id')
-async readOne(@Param('id') id: string) {
-  const result = await this.service.readOne({ id });
-  return new ResponseDTO({ result });
-  // UserNotFoundError becomes 500 instead of 404!
-}
-
-// Good - explicit error handling
-@Get(':id')
-async readOne(@Param('id') id: string) {
-  try {
-    const result = await this.service.readOne({ id });
-    return new ResponseDTO({ result });
-  } catch (error) {
-    if (error instanceof UserNotFoundError) {
-      throw new NotFoundException(error.message);
-    }
-    throw error;
-  }
+async readOne(@Req() req: BaseRequest, @Param('id') id: string) {
+  const result = await this.apiKeyService.readOne(req.user.id, id);
+  return new ApiKeyReadOneResponseDTO({ result });
+  // ApiKeyNotFoundError becomes 500 instead of 404!
 }
 ```
 
 **Don't use @Res() for JSON responses**
-Only use for binary data. JSON responses should return DTOs.
+Use it only for binary data and SSE streams. JSON responses should return DTOs.
 ```typescript
 // Bad - manual response
 @Get(':id')
-async readOne(@Param('id') id: string, @Res() res: Response) {
-  const user = await this.service.readOne({ id });
-  res.json(user);  // Bypasses response interceptor!
-}
-
-// Good - return DTO
-@Get(':id')
-async readOne(@Param('id') id: string) {
-  const result = await this.service.readOne({ id });
-  return new UserResponseDTO({ result });
+async readOne(@Req() req: BaseRequest, @Param('id') id: string, @Res() res: Response) {
+  const apiKey = await this.apiKeyService.readOne(req.user.id, id);
+  res.json(apiKey);  // Bypasses response interceptor!
 }
 ```
 
+**Don't ignore the caller**
+A guarded route that doesn't pass `req.user.id` to the service lets any logged-in user read or change other users' data.
+
 **Other common mistakes:**
-- Forgetting Swagger decorators (`@ApiOkResponse`, `@ApiParam`, etc.)
-- Not versioning controllers (`version: '1'` is required)
-- Using generic names (`@ApiTags('API')` instead of `@ApiTags('Users')`)
+- Forgetting Swagger decorators (`@ApiOkResponse`, `@ApiCreatedResponse`, etc.)
+- Not versioning controllers. `version: '1'` is required for `/v1` resources. The exceptions are routes whose paths are fixed by an outside spec or tool: `OauthFlowController` (`.well-known/*`, `/register`, `/oauth/*`), `McpHttpController` (`/mcp`), and `HealthController` (`/health`).
+- Using generic names (`@ApiTags('API')` instead of `@ApiTags('API Key')`)
 - Forgetting `@ApiTags()` at class level

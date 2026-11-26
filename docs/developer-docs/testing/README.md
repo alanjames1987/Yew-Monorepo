@@ -5,11 +5,11 @@ code. Getting this wrong is the fastest way to end up with either brittle
 mock-heavy tests that don't catch real bugs, or missing coverage on code
 that genuinely needs isolated unit tests.
 
-## The rule
+## The Rule
 
 | Code lives under... | Test type | Location |
 |---|---|---|
-| `backend/src/v1/**` (app modules: user, user-session, user-integration, user-integration-content, search, integration, and friends) | **E2E only** - no `.spec.ts` unit tests for services/controllers | `backend/test/v1/<module>/*.e2e-spec.ts` |
+| `backend/src/v1/**` (app modules: user, user-session, user-integration, user-integration-content, search, integration, and friends) | **E2E** for services/controllers; unit `.spec.ts` only for self-contained logic (see below) | `backend/test/v1/<module>/*.e2e-spec.ts` |
 | `backend/src/integration/**` (integration plugins - crawler, ftp, gmail, hello-world - and the polling/task-execution engine) | **Unit tests** | Co-located: `backend/src/integration/<domain>/test/test.spec.ts`, or next to the file for polling (`polling.service.spec.ts`, `polling.processor.spec.ts`) |
 | `backend/src/**/entities/*.entity.ts` | **Unit tests** (existing pattern, keep it) | Co-located: `*.entity.spec.ts` |
 
@@ -24,14 +24,15 @@ manifest parsing) that's slow and flaky to exercise through the full HTTP
 stack and is much better tested in isolation with mocked network calls - see
 `ai/skills/integrations/SKILL.md`'s Testing Structure section.
 
-If you're adding coverage for a `v1` service or controller, write an
-`*.e2e-spec.ts` under `backend/test/v1/<module>/`, not a new `.spec.ts` next
-to the source file.
+If you're adding coverage for a `v1` service or controller, write an `*.e2e-spec.ts` under `backend/test/v1/<module>/`, not a new `.spec.ts` next to the source file. The existing unit specs under `src/v1` cover self-contained logic that doesn't need the HTTP stack, such as search scoring and snippet helpers (`search/search.service.phrase.spec.ts`, `search/search.service.chunk-snippet.spec.ts`), and prompt building (`search/search-rag.prompt.spec.ts`).
 
-## Running tests
+## Running Tests
 
 ```bash
 cd backend
+
+# Lint (CI fails on lint errors)
+pnpm run lint
 
 # Unit tests (integration plugins, polling engine, entities)
 pnpm run test          # once
@@ -42,24 +43,27 @@ pnpm run test:cov      # with coverage
 pnpm run test:e2e
 ```
 
-E2E tests use `backend/test/util/app.module.ts`'s `App` helper, which boots
-the **real** `AppModule` (not a mock) with `PollingModule`'s cron job
-stubbed out, an in-memory session store, and `supertest` driving real HTTP
-requests. Each spec file's `beforeAll`/`afterEach` clears the database via
-`App.clearDatabase()` (`TRUNCATE ... RESTART IDENTITY CASCADE` on every
-table) - tests are not expected to coexist with data you care about.
+E2E tests need Postgres, Redis and OpenSearch running, and both migration sets applied to the test database first. `App.init()` doesn't run migrations, so run them yourself, the same way CI does in `.github/workflows/push->*->api-lint-e2e.yaml`:
 
-### Test database
+```bash
+pnpm run migration-pg:run
+pnpm run migration-opensearch:run
+pnpm run test:e2e
+```
 
-`backend/test/setup.ts` loads `backend/.env.test` if present (falls back to
-CI-provided environment variables otherwise). **This points at a dedicated
-test database, separate from local dev data** - check
-`POSTGRES_DB`/`POSTGRES_URL` in `.env.test` before running `test:e2e` if
-you're unsure which database it targets. Running the e2e suite truncates
-every table in that database on every run; never point `.env.test` at a
-database with data you need.
+E2E tests use `backend/test/util/app.module.ts`'s `App` helper, which boots the **real** `AppModule` (not a mock) with an in-memory session store and `supertest` driving real HTTP requests. It also calls `.overrideProvider(PollingModule)` with a stub, intended to keep the polling cron from running during tests. Each spec file's `beforeAll`/`afterEach` clears the database via `App.clearDatabase()` (`TRUNCATE ... RESTART IDENTITY CASCADE` on every table), so tests are not expected to coexist with data you care about.
 
-## What this looks like in practice
+### Test Database
+
+`backend/test/setup.ts` loads `backend/.env.test` if present (falls back to CI-provided environment variables otherwise). **Point it at a dedicated test database, separate from local dev data.** Check `POSTGRES_DB`/`POSTGRES_URL` in `.env.test` before running `test:e2e` if you're unsure which database it targets. Running the e2e suite truncates every table in that database on every run; never point `.env.test` at a database with data you need.
+
+When you create `.env.test` from `backend/.env.test.example`, check the variable names against `backend/src/common/config/secrets.ts`: the backend reads `REDIS_HOST` and `OPENSEARCH_HOST` / `OPENSEARCH_PORT`, while the example file uses `REDIS_URL` and `OPENSEARCH_CONNECTION_URL`.
+
+### Frontend Tests
+
+The frontend has Playwright tests, run with `pnpm run test` in `frontend/`. They are full-stack: they need a running backend with Postgres, Redis and OpenSearch, and they seed and clear data directly in Postgres. `.github/workflows/push->*->frontend-tests.yaml` shows the full setup CI uses.
+
+## What This Looks Like in Practice
 
 - Adding a field to `UserIntegration`? Add/extend an assertion in
   `backend/test/v1/user-integration/*.e2e-spec.ts` - don't add a

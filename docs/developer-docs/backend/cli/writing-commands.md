@@ -1,5 +1,9 @@
 # Writing CLI Commands
 
+:::warning Legacy, needs changes
+This page describes the CLI as it was first built, and parts of it no longer match the code. The CLI is going to be rewritten once the permissions system is in place, and this page will be updated then. Check `backend/src/cli/` before relying on anything here.
+:::
+
 ## Introduction
 
 ### What is a CLI Command?
@@ -18,7 +22,7 @@ Commands bypass the HTTP layer entirely and interact directly with services:
 **Example: User Creation Flow**
 
 ```
-1. User runs: pnpm run cli user:create"
+1. User runs: pnpm run cli user:create --email="test@example.com"
 2. CLI bootstraps NestJS application context
 3. UserCreateCommand is instantiated with UserService injected
 4. Command prompts for password interactively
@@ -31,7 +35,7 @@ Commands bypass the HTTP layer entirely and interact directly with services:
 
 ### Command File Structure
 
-Commands live in a `commands/` folder within each domain module:
+Commands live in a `commands/` folder within each domain module (and, for infrastructure commands such as `opensearch:ping`, in `backend/src/common/opensearch/commands/`):
 
 ```
 backend/src/
@@ -87,6 +91,8 @@ Create a new file following the naming convention:
 // src/v1/user/commands/user-create.ts
 import { Command, CommandRunner, Option } from 'nest-commander';
 import { UserService } from '../user.service';
+import { UserAlreadyExistsError } from '../user.error';
+import { password } from '@inquirer/prompts';
 
 @Command({
   name: 'user:create',
@@ -101,10 +107,16 @@ export class UserCreateCommand extends CommandRunner {
     const { email, name } = options;
 
     try {
+      // Prompt for password with masking (see Step 3)
+      const passwordValue = await password({
+        message: 'Password:',
+        mask: '*',
+      });
+
       const user = await this.userService.createOne({
         email,
         name: name || '',
-        password: 'temporary-password',
+        password: passwordValue,
       });
 
       console.log('✓ User created successfully');
@@ -112,6 +124,10 @@ export class UserCreateCommand extends CommandRunner {
       console.log(`  Email: ${user.email}`);
       console.log(`  Name: ${user.name}`);
     } catch (error) {
+      if (error instanceof UserAlreadyExistsError) {
+        console.error(`✗ User with email ${email} already exists`);
+        process.exit(1);
+      }
       const message = error instanceof Error ? error.message : String(error);
       console.error(`✗ Failed to create user: ${message}`);
       process.exit(1);
@@ -201,12 +217,17 @@ import { UserCreateCommand } from '../v1/user/commands/user-create';
 import { UserEntity } from '../v1/user/entities/user.entity';
 import { UserService } from '../v1/user/user.service';
 
+import { ContextModule } from '../common/context/context.module';
+import { LoggerModule } from '../common/logger/logger.module';
+import { TracingModule } from '../common/tracing/tracing.module';
+
 import {
   POSTGRES_URL,
   POSTGRES_PORT,
   POSTGRES_USERNAME,
   POSTGRES_PASSWORD,
   POSTGRES_DB,
+  NODE_ENV,
 } from '../common/config/secrets';
 
 @Module({
@@ -220,15 +241,22 @@ import {
       database: POSTGRES_DB || 'yew',
       autoLoadEntities: true,
       synchronize: false,
-      logging: process.env.NODE_ENV === 'development',
+      logging: NODE_ENV === 'development',
       namingStrategy: new SnakeNamingStrategy(),
     }),
     TypeOrmModule.forFeature([UserEntity]),
+
+    // Services log with context, so these modules are required too
+    ContextModule,
+    LoggerModule,
+    TracingModule,
   ],
   providers: [UserService, UserCreateCommand],
 })
 export class CliModule {}
 ```
+
+This is trimmed and doesn't boot as shown, because `UserService` also injects `UserIntegrationService`. The real `backend/src/cli/cli.module.ts` also imports `OpenSearchModule` and `IntegrationLoaderModule`, registers the `UserIntegration` and `UserIntegrationContent` entities and services, and provides all four commands (`user:create`, `user:update-password`, `user-integration:create`, `opensearch:ping`).
 
 **CLI Entry Point** - `src/cli/cli.ts`:
 
@@ -239,12 +267,17 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
+// Disable observability for CLI commands
+process.env.LOGGING_ENABLED = 'false';
+process.env.TRACING_ENABLED = 'false';
+process.env.METRICS_ENABLED = 'false';
+
 import { CommandFactory } from 'nest-commander';
 import { CliModule } from './cli.module';
 
 async function bootstrap() {
   try {
-    await CommandFactory.run(CliModule, ['log', 'error', 'warn', 'debug']);
+    await CommandFactory.run(CliModule, ['error', 'warn']);
   } catch (error) {
     console.error('Bootstrap error:', error);
     process.exit(1);
@@ -262,7 +295,8 @@ bootstrap().catch((error) => {
 ```json
 {
   "scripts": {
-    "cli": "ts-node -r tsconfig-paths/register src/cli/cli.ts"
+    "cli": "ts-node -r tsconfig-paths/register src/cli/cli.ts",
+    "cli:prod": "node --enable-source-maps dist/cli/cli.js"
   }
 }
 ```
@@ -407,7 +441,7 @@ async run(): Promise<void> {
 
 ### Pattern 1: Simple CRUD Command
 
-Direct service calls for create/read/update/delete operations:
+Direct service calls for create/read/update/delete operations. There is no `user:list` command in the codebase; this example shows the shape:
 
 ```typescript
 @Command({

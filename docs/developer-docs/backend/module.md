@@ -4,13 +4,12 @@ Modules organize related components together. Each module groups its controllers
 
 ## File Structure
 
-Each module follows this structure:
+Most modules under `backend/src/v1/` follow this structure:
 
 ```
 module-name/
-├── commands/                    (optional - CLI commands)
-│   ├── module-action.ts
-│   └── module-action-detail.ts
+├── commands/                    (optional - CLI commands, see cli/writing-commands.md)
+│   └── module-name-action.ts
 ├── dto/
 │   ├── request.dto.ts
 │   └── response.dto.ts
@@ -23,33 +22,41 @@ module-name/
 └── module-name.module.ts
 ```
 
+Some modules add more files next to these when they need them: a `module-name.constants.ts` (for example `oauth-access-token.constants.ts`), a helper such as `api-key.hash.ts`, a second controller (`search-query.controller.ts` next to `search.controller.ts`), a subfolder of related services (`search/chunking/`), or a `README.md`.
+
 ## Basic Module
 
-Modules import dependencies, declare controllers, and provide services.
+Modules import dependencies, declare controllers, and provide services. This is `backend/src/v1/api-key/api-key.module.ts`:
 
 ```typescript
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-// Import other modules
-import { DependencyModule } from '../dependency/dependency.module';
+import { AuthorizationModule } from '../../common/auth/authorization.module';
 
-// Import local files
-import { UserController } from './user.controller';
-import { UserService } from './user.service';
-import { UserEntity } from './entities/user.entity';
+import { ApiKeyEntity } from './entities/api-key.entity';
+
+import { ApiKeyController } from './api-key.controller';
+
+import { ApiKeyService } from './api-key.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([UserEntity]),
-    DependencyModule,
+    TypeOrmModule.forFeature([ApiKeyEntity]),
+    forwardRef(() => AuthorizationModule),
   ],
-  controllers: [UserController],
-  providers: [UserService],
-  exports: [UserService],  // Export if other modules need it
+  controllers: [ApiKeyController],
+  providers: [ApiKeyService],
+  exports: [ApiKeyService],
 })
-export class UserModule {}
+export class ApiKeyModule {}
 ```
+
+Any module whose controller uses `@UseGuards(AuthorizationGuard)` imports `AuthorizationModule`, usually wrapped in `forwardRef()` because `AuthorizationModule` imports `UserModule` and many modules are imported back into others.
+
+### Guard Dependencies Come From `@Global` Modules
+
+NestJS creates `AuthorizationGuard` separately in each module that uses it, so everything the guard injects must be resolvable in every one of those modules. The guard's `UserService` comes through `AuthorizationModule`, and its `ApiKeyAuthService` comes from the `@Global` `ApiKeyAuthModule` (`backend/src/v1/api-key/api-key-auth.module.ts`). If you add a dependency to the guard, provide it from a `@Global` module. Re-exporting `TypeOrmModule.forFeature([...])` from `AuthorizationModule` does not make the repository available in the consuming modules, and the app fails to boot.
 
 ## Naming Conventions
 
@@ -82,39 +89,36 @@ import { Module, forwardRef } from '@nestjs/common';
 export class UserModule {}
 ```
 
-**Global modules**: Mark modules as global to make their exports available everywhere.
+**Global modules**: Mark modules as global to make their exports available everywhere. The shared infrastructure modules in `backend/src/common/` are global (`LoggerModule`, `ContextModule`, `TracingModule`, `MetricsModule`, `RedisModule`, `OpenSearchModule`, `CredentialModule`, `IntegrationLoaderModule`, `HealthModule`), as is `ApiKeyAuthModule`. This is `backend/src/common/logger/logger.module.ts`:
 
 ```typescript
 import { Module, Global } from '@nestjs/common';
+import { CustomLoggerService } from './logger.service';
+import { ContextModule } from '../context/context.module';
 
 @Global()
 @Module({
-  providers: [ConfigService],
-  exports: [ConfigService],
+  imports: [ContextModule],
+  providers: [CustomLoggerService],
+  exports: [CustomLoggerService],
 })
-export class ConfigModule {}
+export class LoggerModule {}
 ```
 
-**Database entities**: Register entities with TypeORM using `forFeature()`.
+**Database entities**: Register entities with TypeORM using `forFeature()`. A module can register entities owned by another module when it reads them directly, as `SearchModule` does (`backend/src/v1/search/search.module.ts`):
 
 ```typescript
 @Module({
   imports: [
-    TypeOrmModule.forFeature([UserEntity, ProfileEntity]),
+    TypeOrmModule.forFeature([UserIntegrationContentEntity, SearchQueryEntity]),
+    forwardRef(() => AuthorizationModule),
+    // ...
   ],
 })
-export class UserModule {}
+export class SearchModule {}
 ```
 
-**RabbitMQ handlers**: Register both controllers and handlers in the `controllers` array.
-
-```typescript
-@Module({
-  controllers: [UserController, UserHandler],  // Both go here
-  providers: [UserService],
-})
-export class UserModule {}
-```
+**Background work**: there are no message-queue handlers registered as controllers. Background tasks run on Hatchet, from the polling and worker modules in `backend/src/integration/_polling/` and the embedding reindex queue in `backend/src/v1/user-integration-embedding-config/`.
 
 ## Anti-Patterns
 
@@ -131,23 +135,6 @@ If other modules need your service, add it to `exports`.
 @Module({
   providers: [UserService],
   exports: [UserService],
-})
-```
-
-**Don't put handlers in providers**
-RabbitMQ event handlers go in `controllers`, not `providers`.
-
-```typescript
-// Bad
-@Module({
-  controllers: [UserController],
-  providers: [UserService, UserHandler],  // WRONG!
-})
-
-// Good
-@Module({
-  controllers: [UserController, UserHandler],  // Both here
-  providers: [UserService],
 })
 ```
 
@@ -169,4 +156,5 @@ Use `forwardRef()` for circular imports.
 **Other common mistakes:**
 - Not importing TypeOrmModule.forFeature() for entities
 - Forgetting to register controllers in the module
+- Forgetting to import `AuthorizationModule` in a module whose controller uses `AuthorizationGuard`
 - Not using @Global() for shared utilities (logger, config, etc.)

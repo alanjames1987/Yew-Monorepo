@@ -1,16 +1,17 @@
 # Tracing Standards
 
-Distributed tracing to Grafana Tempo using OpenTelemetry. Automatic HTTP/database tracing via global interceptors.
+Distributed tracing to Grafana Tempo using OpenTelemetry. With `TRACING_ENABLED=true`, `main.ts` starts the OpenTelemetry SDK with the HTTP and NestJS instrumentations, which trace incoming and outgoing HTTP calls and Nest request handling automatically.
 
-## Philosophy: Logging + HTTP Tracing = 95% of Observability
+**Current state:** `CustomTracingService` (below) is available, but no service outside `backend/src/common/` calls it yet, and the shipped homelab compose file sets `TRACING_ENABLED` to `false`. There is no database or queue instrumentation.
 
-**For V1, we DO NOT trace service methods by default.** HTTP-level tracing combined with structured logging provides excellent observability for most use cases.
+## Philosophy: Logging + HTTP Tracing Covers Most Needs
+
+**We do not trace service methods by default.** HTTP-level tracing combined with structured logging provides excellent observability for most use cases.
 
 ### What You Get Automatically (No Code Required)
 
 ✅ **HTTP Request Tracing** - Every request traced with timing, status, route
-✅ **Log Correlation** - All logs share `requestId` and `traceId` for flow reconstruction
-✅ **Database Tracing** - TypeORM operations automatically traced
+✅ **Log Correlation** - All logs share `requestId` (and `jobId` for background jobs) for flow reconstruction. `traceId` is not currently populated in logs: `ContextInterceptor` captures the request before `TracingInterceptor` sets the trace ID
 ✅ **Error Tracking** - HTTP layer captures all unhandled exceptions
 
 ### When to Add Service-Level Tracing
@@ -26,13 +27,14 @@ Only add manual tracing for:
 
 ## Automatic Tracing
 
-HTTP requests and database queries are traced automatically. No manual code needed in controllers or services.
+HTTP requests are traced automatically when `TRACING_ENABLED=true`. No manual code needed in controllers or services.
 
 **Automatic spans created for:**
-- HTTP requests (method, route, status, duration)
-- Database queries (query type, table, duration)
-- External HTTP calls (via instrumented HTTP clients)
-- RabbitMQ messages (via instrumented message handlers)
+- Incoming HTTP requests (method, route, status, duration)
+- NestJS request handling (the request context and controller handler)
+- Outgoing HTTP calls made through Node's `http`/`https` modules
+
+Database queries (TypeORM, OpenSearch) and Hatchet tasks are not traced.
 
 ---
 
@@ -82,16 +84,13 @@ export class UserService {
 
 ## Trace Context
 
-Trace context (traceId, spanId) flows automatically through:
-- HTTP requests via W3C Trace Context headers
-- ContextService (available in all services)
-- RabbitMQ messages
+Trace context flows through HTTP requests via W3C Trace Context headers. Hatchet tasks do not carry trace context.
 
-Access current trace context:
+`ContextService.getLoggingContext()` returns `traceId` and `spanId` fields, but they are currently always undefined for HTTP requests (see Log Correlation above). To read the active span's ids, use OpenTelemetry directly:
 
 ```typescript
-const context = this.contextService.getLoggingContext();
-// { requestId, userId, traceId, spanId }
+const span = this.tracingService.getActiveSpan();
+const traceId = span?.spanContext().traceId;
 ```
 
 ## Span Attributes
@@ -168,7 +167,7 @@ try {
 ## Anti-Patterns
 
 **Don't trace every method**
-Only trace important business operations. HTTP and database are automatic.
+Only trace important business operations. HTTP is automatic.
 
 ```typescript
 // Bad - unnecessary tracing

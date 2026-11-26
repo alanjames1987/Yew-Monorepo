@@ -8,101 +8,132 @@ Entities are your database table definitions. They map TypeScript classes to Pos
 We use `SnakeNamingStrategy` which automatically converts camelCase properties to snake_case columns. Write `createdAt` in code, it becomes `created_at` in the database.
 
 **Every column needs a `default` OR is required**
-There's no middle ground. Either provide a sensible default value or make the field required (user must provide it).
+There's no middle ground. Either provide a sensible default value, make the column nullable, or make the field required (the caller must provide it).
 
-**Optional fields need three things**
-Use `nullable: true`, `default: null`, and type as `Type | null`. All three are required for proper null handling.
+**Optional fields are nullable and typed `Type | null`**
+Use `nullable: true` and type the property as `Type | null`. Postgres stores `NULL` when no value is given, so entities in this codebase don't add `default: null`.
 
 **Let TypeORM catch errors**
 Don't use optional chaining (`?.`) or fallbacks in transformers. Let the type system and validators catch missing required values instead of masking bugs.
 
 **Add comments to describe fields**
-Each property should have a comment above it explaining its purpose, especially for complex or domain-specific fields. Keep comments concise and focused on what the field stores.
+Add a comment above a property when its purpose isn't obvious from the name, especially for complex or domain-specific fields. Keep comments concise and focused on what the field stores.
+
+**Schema changes need a migration**
+`synchronize` is `false` everywhere, so an entity change does nothing to the database until a migration runs. See [Migrations](#migrations).
 
 ## Basic Structure
 
-Every entity follows this pattern - UUID primary key, business columns, and timestamp tracking. The `@Entity` decorator takes the table name (always singular), and indexes are defined at the class level.
+Every entity follows this pattern: UUID primary key, business columns, and timestamp tracking. The `@Entity` decorator takes the table name (always singular snake_case), and indexes are defined at the class level. This is `backend/src/v1/api-key/entities/api-key.entity.ts`:
 
 ```typescript
-import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, DeleteDateColumn, Index } from 'typeorm';
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
+  DeleteDateColumn,
+  Index,
+} from 'typeorm';
 
-@Entity('user')  // Table name: singular snake_case
-@Index(['email'], { unique: true, where: '"deletedAt" IS NULL' })
-export class UserEntity {
-  // Unique identifier for this user
+@Entity('api_key')
+@Index(['userId'])
+export class ApiKeyEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
-  // User's email address - required for authentication
-  @Column({ type: 'varchar', length: 255 })
-  public email: string;
+  @Column({ type: 'uuid' })
+  public userId: string;
 
-  // User's display name - optional with default empty string
-  @Column({ type: 'varchar', length: 255, default: '' })
-  public name: string;
+  // SHA-256 hex digest of the raw key (64 chars). Unique + indexed so auth can
+  // resolve a presented key in one lookup. The raw key is never stored.
+  @Column({ type: 'varchar', length: 64, unique: true })
+  @Index()
+  public keyHash: string;
 
-  // User's biography or description - optional and nullable
-  @Column({ type: 'text', nullable: true, default: null })
-  public bio: string | null;
+  // The last segment of the UUID (the final hyphen-delimited group), kept for a
+  // masked display like `########-####-####-####-fa68b1952fbe`.
+  @Column({ type: 'varchar', length: 64 })
+  public lastSegment: string;
 
-  @Column({ type: 'boolean', default: false })
-  public isVerified: boolean;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  public name: string | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   public updatedAt: Date;
 
-  @DeleteDateColumn()
-  public deletedAt: Date | null;  // For soft deletes
+  @DeleteDateColumn({ type: 'timestamptz' })
+  public deletedAt: Date | null;
 }
 ```
 
+Always pass `{ type: 'timestamptz' }` to the timestamp columns, as every entity under `backend/src/v1/` does, so stored times keep their time zone.
+
 ## Common Column Patterns
 
-These cover most use cases you'll encounter. The key difference is whether a field is required (no default) or optional (has a default value).
+These cover most use cases you'll encounter. The key difference is whether a field is required (no default), has a default, or is nullable.
 
 ```typescript
-// Required field - user must provide this
-@Column({ type: 'varchar', length: 255 })
-public email: string;
+// Required field - the caller must provide this
+@Column({ type: 'uuid' })
+public userId: string;
 
-// Optional with default - empty string if not provided
+// Optional with default - empty string if not provided (UserEntity.name)
 @Column({ type: 'varchar', length: 255, default: '' })
 public name: string;
 
-// Optional nullable - truly optional, null if not provided
-@Column({ type: 'text', nullable: true, default: null })
-public bio: string | null;
+// Optional nullable - null if not provided (ApiKeyEntity.name)
+@Column({ type: 'varchar', length: 255, nullable: true })
+public name: string | null;
 
-// Sensitive data - never returned in queries
+// Sensitive data - never returned in queries (UserEntity.password)
 @Column({ type: 'text', select: false })
 public password: string;
 
-// Normalized field - automatically cleaned before saving
+// JSON field with a default (UserIntegrationEntity.syncState)
+@Column({ type: 'jsonb', default: {} })
+public syncState: Record<string, any>;
+
+// Enum field - constrained to specific values (UserIntegrationEntity.syncStatus)
+@Column({
+  type: 'enum',
+  enum: UserIntegrationSyncStatus,
+  default: UserIntegrationSyncStatus.ACTIVE,
+})
+public syncStatus: UserIntegrationSyncStatus;
+
+// Integer with default (UserIntegrationEntity.pollIntervalMinutes)
+@Column({ type: 'int', default: 15 })
+public pollIntervalMinutes: number;
+```
+
+A column transformer normalizes a value before it's saved. `UserEntity.email` (`backend/src/v1/user/entities/user.entity.ts`) strips whitespace and lowercases:
+
+```typescript
 @Column({
   type: 'varchar',
   length: 255,
+  unique: true,
   transformer: {
-    to: (value: string) => value.toLowerCase().trim(),
+    to: (value: string) => {
+      return value?.replace(/[\t\s]+/g, '').toLowerCase() || '';
+    },
     from: (value: string) => value,
   },
 })
+@IsEmail()
 public email: string;
-
-// JSON field - great for flexible data
-@Column({ type: 'jsonb', default: {} })
-public settings: Record<string, any>;
-
-// Enum field - constrained to specific values
-@Column({ type: 'enum', enum: UserRole, default: UserRole.USER })
-public role: UserRole;
 ```
+
+This transformer uses `?.` and `|| ''`, which the Anti-Patterns section below says not to do. Don't copy that part into new transformers.
 
 ## Lifecycle Hooks
 
-Hooks let you run logic before/after database operations. Most common use case is hashing passwords. The guard clause prevents rehashing an already-hashed password.
+Hooks let you run logic before/after database operations. The common use case is hashing passwords. The guard clause prevents rehashing an already-hashed password. This is from `UserEntity`:
 
 ```typescript
 import * as argon2 from 'argon2';
@@ -110,7 +141,7 @@ import * as argon2 from 'argon2';
 @BeforeInsert()
 @BeforeUpdate()
 async hashPassword() {
-  // Only hash if password exists and isn't already hashed
+  // Only hash if password was modified
   if (this.password && !this.password.startsWith('$argon2')) {
     this.password = await argon2.hash(this.password);
   }
@@ -119,7 +150,7 @@ async hashPassword() {
 
 ## Helper Methods
 
-Add methods to your entity for common operations. Password verification and JSON serialization are the most common.
+Add methods to your entity for common operations. `UserEntity` has password verification and JSON serialization:
 
 ```typescript
 async verifyPassword(plainPassword: string): Promise<boolean> {
@@ -131,7 +162,6 @@ async verifyPassword(plainPassword: string): Promise<boolean> {
 }
 
 toJSON() {
-  // Remove sensitive fields when serializing
   const { password, ...result } = this;
   return result;
 }
@@ -139,106 +169,104 @@ toJSON() {
 
 ## Soft Deletes
 
-Soft deletes mark records as deleted without removing them from the database. Critical: unique indexes must include the `where` clause to allow reusing emails/usernames after soft delete.
+Soft deletes mark records as deleted without removing them from the database. TypeORM excludes soft-deleted rows from `find`/`findOne` and query builders automatically. Critical: unique indexes must include the `where` clause to allow reusing emails/usernames after soft delete.
 
 **Important:** Raw SQL in the `where` clause uses actual database column names (snake_case), not property names (camelCase).
 
 ```typescript
-@DeleteDateColumn()
-public deletedAt: Date | null;
+@Entity('user')
+@Index(['email'], {
+  unique: true,
+  where: '"deleted_at" IS NULL',
+})
+export class UserEntity {
+  // ...
 
-// Allows same email to be used again after soft delete
-// Note: where clause uses 'deleted_at' (DB column), not 'deletedAt' (property)
-@Index(['email'], { unique: true, where: '"deleted_at" IS NULL' })
+  @DeleteDateColumn({ type: 'timestamptz' })
+  public deletedAt: Date | null;
+}
 ```
+
+Use `repository.softRemove(entity)` to delete (as `ApiKeyService.deleteOne` does).
 
 ## Relations
 
-Define relationships between entities. Always include the foreign key column explicitly for many-to-one relationships.
+Define relationships between entities. Always include the foreign key column explicitly for many-to-one relationships. This is from `backend/src/v1/user-session/entities/user-session.entity.ts`:
 
 ```typescript
-// Many-to-One: A post belongs to one user
-@ManyToOne(() => UserEntity, (user) => user.posts)
-@JoinColumn({ name: 'user_id' })  // Explicit column name
-public user: UserEntity;
-
 @Column({ type: 'uuid' })
 public userId: string;  // Foreign key (becomes user_id in DB)
 
-// One-to-Many: A user has many posts
-@OneToMany(() => PostEntity, (post) => post.user)
-public posts: PostEntity[];
+// Relations
+@ManyToOne(() => UserEntity)
+@JoinColumn({ name: 'user_id' })  // Explicit column name
+user: UserEntity;
 ```
+
+Relations exist for foreign keys and the occasional internal read. APIs return the foreign key id, not the related object (see [Permissions](../permissions.md), "no cross-resource joins").
 
 ## Denormalizing Ancestor Ids
 
-A child entity carries a foreign key column for every ancestor, not just its immediate parent (see the style guide's "Cascade Foreign Keys"). A `comment` that belongs to a `post` that belongs to a `user` gets both `postId` and `userId` columns, so a query for "all comments by this user" doesn't need a join through `post`.
+A child entity carries a foreign key column for every ancestor, not only its immediate parent (see the style guide's "Cascade Foreign Keys"). `user_integration_embedding_config` belongs to a `user_integration`, which belongs to a `user`, so the join table stores `userId` as well as `userIntegrationId`. Ownership-scoped queries filter on `userId` directly instead of joining back through `user_integration`.
 
 ```typescript
-@Entity('comment')
-export class CommentEntity {
+@Entity('user_integration_embedding_config')
+@Index(['userId'])
+@Index(['userIntegrationId'])
+@Index(['embeddingConfigId'])
+@Index(['userIntegrationId', 'embeddingConfigId'], {
+  unique: true,
+  where: '"deleted_at" IS NULL',
+})
+export class UserIntegrationEmbeddingConfigEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
-  // Immediate parent
-  @Column({ type: 'uuid' })
-  public postId: string;
-
-  // Grandparent, denormalized from post.userId - not a real foreign key
-  // on this table's own relation, just a copy for filtering
+  // Denormalized from the owning user_integration
   @Column({ type: 'uuid' })
   public userId: string;
 
-  @ManyToOne(() => PostEntity)
-  @JoinColumn({ name: 'post_id' })
-  public post: PostEntity;
+  @Column({ type: 'uuid' })
+  public userIntegrationId: string;
+
+  @Column({ type: 'uuid' })
+  public embeddingConfigId: string;
+
+  // ... timestamps, relations
 }
 ```
 
-The service that creates a `CommentEntity` fetches `PostEntity` anyway (to check the post exists / the caller can comment on it), so `userId` comes from that same fetch, not from a separately-trusted value on the request:
+The service that creates the row fetches the parent anyway, to check that it belongs to the caller, so `userId` comes from that same fetch, not from a separately-trusted value on the request (`UserIntegrationEmbeddingConfigService.createOne`):
 
 ```typescript
-async createOne(values: CreateCommentInput): Promise<Comment> {
-  const post = await this.postService.readOne({ id: values.postId });
+const userIntegration = await this.userIntegrationService.readOne({
+  user: { id: values.userId },
+  id: values.userIntegrationId,
+});
+await this.embeddingConfigService.readOne(
+  values.userId,
+  values.embeddingConfigId,
+);
 
-  const entity = this.commentRepository.create({
-    postId: values.postId,
-    userId: post.userId, // from the parent, not values.userId
-    body: values.body,
-  });
-
-  return this.toDomain(await this.commentRepository.save(entity));
-}
+const entity = this.repository.create({
+  userId: userIntegration.userId,
+  userIntegrationId: values.userIntegrationId,
+  embeddingConfigId: values.embeddingConfigId,
+});
 ```
 
-This is why a child only ever needs to look at its *immediate* parent to inherit the whole ancestor chain: `post.userId` is itself already denormalized from `post`'s own parent, so `comment` never needs to reach past `post` to get it.
+Because each parent already carries its own ancestor ids, a child only ever needs to look at its *immediate* parent to inherit the whole ancestor chain.
 
-**Batch writes look up the parent once, not once per row.** If many rows share one parent (e.g. every item saved from a single sync job), fetch the parent before the loop:
+**Batch writes look up the parent once, not once per row.** If many rows share one parent (for example every item saved from a single sync job), fetch the parent before the loop. `backend/src/integration/_polling/polling.service.ts` follows this pattern.
 
-```typescript
-// Good - one lookup for the whole batch
-async saveMany(postId: string, items: Item[]): Promise<void> {
-  const post = await this.postService.readOne({ id: postId });
+## Migrations
 
-  for (const item of items) {
-    await this.commentRepository.save(
-      this.commentRepository.create({ postId, userId: post.userId, ...item }),
-    );
-  }
-}
+`synchronize: false` is set in `backend/src/app.module.ts`, `backend/src/cli/cli.module.ts`, and `backend/src/config/typeorm.config.ts`, so schema changes go through migrations:
 
-// Bad - re-fetches the same parent on every iteration
-async saveMany(postId: string, items: Item[]): Promise<void> {
-  for (const item of items) {
-    const post = await this.postService.readOne({ id: postId });
-    await this.commentRepository.save(
-      this.commentRepository.create({ postId, userId: post.userId, ...item }),
-    );
-  }
-}
-```
+- **Postgres** migrations live in `backend/src/migrations/pg/`, one class per file implementing `MigrationInterface` with `up` and `down`. Generate one from your entity changes with `pnpm run migration-pg:generate`, or create an empty one with `pnpm run migration-pg:create`. Run them with `pnpm run migration-pg:run` (and `migration-pg:revert`, `migration-pg:show`). Production uses the `:prod` variants against `dist/`.
+- **OpenSearch** index mappings have their own migrations in `backend/src/migrations/opensearch/`, run with `pnpm run migration-opensearch:run` (plus `revert`, `show`, `create`, and `:prod` variants).
 
-For a real multi-parent example (a join table denormalizing from two parents that share a common grandparent), see `backend/src/v1/user-integration-embedding-config/user-integration-embedding-config.service.ts` and `backend/src/integration/_polling/polling.service.ts`.
+Add a comment at the top of a migration explaining why the change is needed, as the existing migrations do.
 
 ## Anti-Patterns
 
@@ -290,12 +318,16 @@ public password: string;
 
 // Layer 2: Never serialize
 toJSON() {
-  const { password, apiKey, ...result } = this;
+  const { password, ...result } = this;
   return result;
 }
 ```
+
+Services add a third layer by converting entities to domain objects that leave secret fields out (see [Service Standards](../service.md)).
 
 **Other common mistakes:**
 - Using auto-increment IDs instead of UUID
 - Using plural table names (`users` instead of `user`)
 - Forgetting `public` modifier on properties
+- Using bare `@CreateDateColumn()` instead of `@CreateDateColumn({ type: 'timestamptz' })`
+- Changing an entity without adding a migration

@@ -1,13 +1,14 @@
 # Permissions
 
 > **Status: proposed design, not yet implemented.** This describes the
-> planned V2 permission system (see `docs/docs/roadmap/detailed-roadmap.md`
-> - permissions is the prerequisite unlock for the MCP server and
-> conversational assistant). Nothing in this document is live in the
+> planned V3 permission system (see `docs/developer-docs/roadmap/detailed-roadmap.md`).
+> Nothing in this document is live in the
 > codebase today. It's written here rather than in `plans/` because it's
 > intended to become the reference doc once built, not just a reasoning
 > trail - but until it's implemented, treat every code sample as a
 > proposal, not current behavior.
+>
+> API keys and the MCP server were built before this permission system. Today an API key or MCP OAuth token acts as its owning user, with that user's full access and no scopes, and services scope data by `userId` only.
 >
 > **This document reflects three deliberate architecture pivots.** (1)
 > Earlier drafts proposed one dedicated, foreign-key-constrained join
@@ -28,7 +29,7 @@
 This document is about **authorization** - what a given principal is
 allowed to do. It's a different concern from
 [`authorization.md`](./authorization.md), which (despite the filename)
-is actually about **authentication** - cookie-based sessions, how a
+is actually about **authentication** - sessions, API keys, and OAuth tokens, how a
 request proves *who* it's from. This document assumes that question is
 already answered and covers what happens next: given a known principal,
 what can they see or do.
@@ -88,7 +89,7 @@ schema-proliferation problem, but it created a new one: **nothing in the
 system declared which resource types contain which others**, so a broad
 grant on a Company couldn't propagate down to the Teams and Collections
 inside it - there was no graph to walk, only disconnected facts. See
-`docs/docs/what-we-picked/why-generalized-permissions.md` for the fuller
+`docs/developer-docs/what-we-picked/why-generalized-permissions.md` for the fuller
 reasoning trail; this section supersedes its storage description.
 
 The fix separates two things that got conflated:
@@ -861,7 +862,7 @@ that basis, rather than treated as equally urgent.
 - **ACL sync** (mirroring a connected source's own ACLs rather than
   owning permissions independently, the way Glean does) - not designed
   here. Flagged as worth reconsidering at V5, once SSO/SCIM-scale
-  organization management exists - see `docs/docs/roadmap/README.md`'s
+  organization management exists - see `docs/developer-docs/roadmap/README.md`'s
   V5 section. Not a rejection, just not now.
 - **A Terraform provider for these resources** (V5) would want a stable,
   human-meaningful identifier per resource (a `slug`) for

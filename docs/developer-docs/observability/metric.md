@@ -2,6 +2,8 @@
 
 Quantitative metrics to Prometheus using `CustomMetricsService`.
 
+**Current state:** the API below is available, but no service outside `backend/src/common/` calls it yet. What Prometheus can scrape today from `GET /metrics` (always mounted) is the default Node.js process metrics, prefixed `yew_backend_`, plus the HTTP metrics recorded by `MetricsInterceptor` (`http_requests_total`, `http_request_duration_seconds`) when `METRICS_ENABLED=true`. The shipped homelab compose file sets `METRICS_ENABLED` to `false`.
+
 ## Metric Types
 
 **Counter** - Only increases (requests, errors, events)
@@ -67,11 +69,11 @@ this.metricsService.setGauge('active_connections', 42, {
 });
 ```
 
-**incrementGauge(name, value, labels)**
-Increase a gauge value.
+**incrementGauge(name, labels, value)**
+Increase a gauge value. `value` defaults to 1.
 
-**decrementGauge(name, value, labels)**
-Decrease a gauge value.
+**decrementGauge(name, labels, value)**
+Decrease a gauge value. `value` defaults to 1.
 
 **recordHistogram(name, value, labels)**
 Record observation in histogram.

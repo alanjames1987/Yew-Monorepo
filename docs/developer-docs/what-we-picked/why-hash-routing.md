@@ -90,11 +90,9 @@ The tradeoff is mostly aesthetic.
 
 `#/page1` is less visually clean than `/page1`.
 
-The only functional change is that `URLSearchParams` does not find query parameters set after the `#`.
+The only functional change is that `window.location.search` does not include query parameters set after the `#`, so `new URLSearchParams(window.location.search)` finds nothing in `/#/search?page=1`.
 
-So `URLSearchParams` will not work for `/#/search?page=1` but will work for `?page=1#/search`.
-
-Again, this mostly comes back to aesthetics.
+Yew keeps route state after the hash anyway (for example `#/search-query?page=2`, never `?page=2#/search-query`) and reads it through the router's `querystring` store, via the helpers in `frontend/src/lib/url.ts`. See [URL State](/dev/frontend/url-state).
 
 Additionally, the majority of users do not manually alter their URLs to navigate to pages.
 
@@ -103,7 +101,7 @@ The average user will never even notice the URL structure.
 These types of URLs can also hurt SEO, but for this application:
 - Everything is behind login
 - SEO is irrelevant
-- No public marketing pages exist
+- The public pages (the marketing website and the docs) are separate sites, not part of the app SPA
 - URLs are for users, not crawlers
 - Stability matters more than appearance
 

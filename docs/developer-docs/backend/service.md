@@ -5,7 +5,7 @@ Services contain all business logic, data access, and domain operations. They're
 ## Core Principles
 
 **Services contain business logic**
-All validation, transformation, database access, and domain rules live in services. Controllers just orchestrate.
+All validation, transformation, database access, and domain rules live in services. Controllers orchestrate.
 
 **Return domain interfaces, not entities**
 Convert database entities to plain objects before returning. Services should not leak ORM details.
@@ -13,12 +13,18 @@ Convert database entities to plain objects before returning. Services should not
 **Throw custom errors**
 Don't throw HTTP exceptions. Throw custom domain errors that controllers convert to HTTP responses.
 
+**Scope every query to the caller**
+Services that serve user data take a `userId` (or `user`) from the controller and filter on it. There is no separate permission layer yet.
+
 **Use query builders for filtering**
 Extend `BaseReadManyInput` for list queries and use `applyBaseReadManyFilters()` plus custom `andWhere()` calls for filters.
 
+**Log with context**
+Inject `CustomLoggerService` and `ContextService`, and log each operation with a message from the module's `*.log.ts` file and a context object that includes `this.contextService.getLoggingContext()`.
+
 ## Basic Structure
 
-Services define domain interfaces, accept clean input objects, and return domain objects.
+Services define domain interfaces, accept clean input objects, and return domain objects. This is an excerpt of `backend/src/v1/api-key/api-key.service.ts`:
 
 ```typescript
 import { Injectable } from '@nestjs/common';
@@ -30,180 +36,176 @@ import {
   applyBaseReadManyFilters,
 } from '../../common/service/input';
 
-import { UserEntity } from './entities/user.entity';
-import { UserNotFoundError } from './user.error';
+import { CustomLoggerService } from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
 
-// Domain interface (what the service returns)
-export interface User {
+import { ApiKeyEntity } from './entities/api-key.entity';
+
+import { ApiKeyNotFoundError } from './api-key.error';
+
+import { apiKeyLogs } from './api-key.log';
+
+// Domain types
+
+export interface ApiKey {
   id: string;
-  name: string;
-  email: string;
+  userId: string;
+  name: string | null;
+  maskedKey: string;
   createdAt: Date;
   updatedAt: Date;
+  key?: string;
 }
 
-// Input/Output interfaces
-export interface UserReadManyInput extends BaseReadManyInput {
-  email?: string;
-  name?: string;
-}
-
-export interface UserReadManyOutput {
-  total: number;
-  results: User[];
-}
-
-export interface UserReadOneInput {
-  id: string;
+export interface ApiKeyReadManyInput extends BaseReadManyInput {
+  userId: string;
 }
 
 @Injectable()
-export class UserService {
+export class ApiKeyService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(ApiKeyEntity)
+    private readonly apiKeyRepository: Repository<ApiKeyEntity>,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
   ) {}
 
-  // Convert entity to domain object
-  private toUser(entity: UserEntity): User {
-    return {
+  private toApiKey(
+    entity: ApiKeyEntity,
+    options?: { rawKey?: string },
+  ): ApiKey {
+    const domainObject: ApiKey = {
       id: entity.id,
+      userId: entity.userId,
       name: entity.name,
-      email: entity.email,
+      maskedKey: `########-####-####-####-${entity.lastSegment}`,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
+
+    if (options?.rawKey) {
+      domainObject.key = options.rawKey;
+    }
+
+    return domainObject;
   }
 
-  async readMany(values: UserReadManyInput): Promise<UserReadManyOutput> {
-    const queryBuilder = this.userRepository.createQueryBuilder('user');
+  async readMany(
+    values: ApiKeyReadManyInput,
+  ): Promise<{ total: number; results: ApiKey[] }> {
+    const context = {
+      module: 'ApiKeyService',
+      method: 'readMany',
+      ...this.contextService.getLoggingContext(),
+      userId: values.userId,
+    };
 
-    // Apply base filters (inIds, ninIds, date ranges)
-    applyBaseReadManyFilters(queryBuilder, values);
+    this.logger.logWithContext(
+      apiKeyLogs.readManyStarting.replace({ userId: values.userId }),
+      context,
+    );
 
-    // Apply resource-specific filters
-    if (values.email) {
-      queryBuilder.andWhere('user.email = :email', { email: values.email });
-    }
+    const qb = this.apiKeyRepository.createQueryBuilder('api_key');
+    qb.where('api_key.user_id = :userId', { userId: values.userId });
+    applyBaseReadManyFilters(qb, values);
+    qb.orderBy('api_key.created_at', 'DESC');
+    qb.skip(values.skip ?? 0);
+    qb.take(values.limit ?? 10);
 
-    if (values.name) {
-      queryBuilder.andWhere('user.name LIKE :name', { name: `%${values.name}%` });
-    }
+    const [entities, total] = await qb.getManyAndCount();
 
-    const total = await queryBuilder.getCount();
+    this.logger.logWithContext(
+      apiKeyLogs.readManyComplete.replace({ total }),
+      context,
+    );
 
-    // Apply sorting
-    if (values.sortKey && values.sortValue) {
-      const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
-      queryBuilder.orderBy(`user.${values.sortKey}`, order);
-    } else {
-      queryBuilder.orderBy('user.created_at', 'DESC');
-    }
-
-    // Apply pagination
-    if (values.skip) {
-      queryBuilder.skip(values.skip);
-    }
-    if (values.limit) {
-      queryBuilder.take(values.limit);
-    }
-
-    const entities = await queryBuilder.getMany();
-    const results = entities.map(entity => this.toUser(entity));
-
-    return { total, results };
+    return {
+      total,
+      results: entities.map((entity) => this.toApiKey(entity)),
+    };
   }
 
-  async readOne(values: UserReadOneInput): Promise<User> {
-    const entity = await this.userRepository.findOne({
-      where: { id: values.id },
+  async readOne(userId: string, id: string): Promise<ApiKey> {
+    const entity = await this.findOwned(userId, id);
+    return this.toApiKey(entity);
+  }
+
+  private async findOwned(userId: string, id: string): Promise<ApiKeyEntity> {
+    const entity = await this.apiKeyRepository.findOne({
+      where: { id, userId },
     });
 
     if (!entity) {
-      throw new UserNotFoundError(values.id);
+      this.logger.errorWithContext(
+        apiKeyLogs.readOneNotFoundError.replace({ id }),
+        '',
+        {
+          module: 'ApiKeyService',
+          method: 'findOwned',
+          ...this.contextService.getLoggingContext(),
+        },
+      );
+      throw new ApiKeyNotFoundError(id);
     }
 
-    return this.toUser(entity);
+    return entity;
   }
 }
 ```
+
+Input shapes vary between modules. Some methods take one input object (`createOne(values)`, `updateOne(values)`), and some take positional arguments (`readOne(userId, id)`, `deleteOne(userId, id)`). Follow the pattern already used in the module you're changing.
+
+### Sorting
+
+When a list endpoint supports `sortKey`/`sortValue`, the value arrives as `1` (ascending) or `-1` (descending), because the `@ToSort()` transform on `BaseReadManyQueryDTO` converts it before the service sees it. `sortValue` is typed `string | number` on `BaseReadManyInput` so services can also be called directly with a string. `UserIntegrationContentService.readMany` handles both:
+
+```typescript
+const order =
+  values.sortValue === 'asc' || values.sortValue === 1 ? 'ASC' : 'DESC';
+```
+
+Map `sortKey` to a known column instead of interpolating it into the query.
+
+### Log Messages
+
+Each module defines its log messages once, in `module-name.log.ts`, with `createLogs` (`backend/src/common/logger/create-logs.helper.ts`). `$UPPER_SNAKE` placeholders are filled by `.replace({ camelCase: value })`:
+
+```typescript
+export const apiKeyLogs = createLogs('apiKeyLogs', {
+  readManyStarting: 'API key list retrieval initiated for userId: $USER_ID',
+  readManyComplete: 'API key list retrieval completed with total: $TOTAL',
+  readOneNotFoundError: 'API key not found for id: $ID',
+});
+```
+
+See [Logging Standards](../observability/log.md) for the logger itself.
 
 ## Entity to Domain Conversion
 
-Always convert entities to plain objects. Services should not expose ORM details.
-
-```typescript
-// Entity from database
-class UserEntity {
-  id: string;
-  name: string;
-  email: string;
-  password: string;  // Sensitive field
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// Domain object (what service returns)
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  createdAt: Date;
-  updatedAt: Date;
-  // Note: password excluded
-}
-
-// Conversion method
-private toUser(entity: UserEntity): User {
-  return {
-    id: entity.id,
-    name: entity.name,
-    email: entity.email,
-    createdAt: entity.createdAt,
-    updatedAt: entity.updatedAt,
-  };
-}
-```
+Always convert entities to plain objects. Services should not expose ORM details or stored secrets. `ApiKeyEntity` stores `keyHash`, and `toApiKey()` above leaves it out and returns a masked key instead.
 
 ## Error Handling
 
-Throw custom errors that describe domain problems. Controllers convert these to HTTP exceptions.
+Throw custom errors that describe domain problems. Controllers convert these to HTTP exceptions. Errors live in `module-name.error.ts`, and `name` uses `resource.problem` dot notation:
 
 ```typescript
-// Define custom errors in module-name.error.ts
-export class UserNotFoundError extends Error {
-  constructor(public userId: string) {
-    super(`User not found: ${userId}`);
-    this.name = 'user.notFound';
+export class ApiKeyNotFoundError extends Error {
+  constructor(public id: string) {
+    super(`API key with id '${id}' not found`);
+    this.name = 'apiKey.notFound';
   }
 }
+```
 
-export class DuplicateEmailError extends Error {
-  constructor(public email: string) {
-    super(`Email already exists: ${email}`);
-    this.name = 'user.duplicateEmail';
-  }
-}
+The controller catches it:
 
-// Throw in service
-async createUser(values: UserCreateInput): Promise<User> {
-  const existing = await this.repository.findOne({ where: { email: values.email } });
-
-  if (existing) {
-    throw new DuplicateEmailError(values.email);
-  }
-
-  const user = await this.repository.save(values);
-  return this.toUser(user);
-}
-
-// Controller catches and converts
+```typescript
 try {
-  const result = await this.userService.createUser(body);
-  return new UserResponseDTO({ result });
+  const result = await this.apiKeyService.readOne(req.user.id, id);
+  return new ApiKeyReadOneResponseDTO({ result });
 } catch (error) {
-  if (error instanceof DuplicateEmailError) {
-    throw new BadRequestException(error.message);
+  if (error instanceof ApiKeyNotFoundError) {
+    throw new NotFoundException(error.message);
   }
   throw error;
 }
@@ -215,92 +217,44 @@ try {
 Services should be independent of HTTP. Throw domain errors.
 ```typescript
 // Bad - HTTP exception in service
-async readOne(id: string) {
-  const user = await this.repository.findOne({ where: { id } });
-  if (!user) {
-    throw new NotFoundException('User not found');  // WRONG!
-  }
-  return user;
+if (!entity) {
+  throw new NotFoundException('API key not found');  // WRONG!
 }
 
 // Good - domain error
-async readOne(id: string) {
-  const user = await this.repository.findOne({ where: { id } });
-  if (!user) {
-    throw new UserNotFoundError(id);  // Controller handles HTTP
-  }
-  return this.toUser(user);
+if (!entity) {
+  throw new ApiKeyNotFoundError(id);  // Controller handles HTTP
 }
 ```
 
 **Don't return entities**
 Convert to domain objects to hide ORM details.
 ```typescript
-// Bad - returns entity
-async readOne(id: string): Promise<UserEntity> {
-  return await this.repository.findOne({ where: { id } });
+// Bad - returns entity, including keyHash
+async readOne(userId: string, id: string): Promise<ApiKeyEntity> {
+  return await this.findOwned(userId, id);
 }
 
 // Good - returns domain object
-async readOne(id: string): Promise<User> {
-  const entity = await this.repository.findOne({ where: { id } });
-  return this.toUser(entity);
+async readOne(userId: string, id: string): Promise<ApiKey> {
+  const entity = await this.findOwned(userId, id);
+  return this.toApiKey(entity);
 }
 ```
+
+**Don't skip the caller check**
+Look rows up by both `id` and `userId` (as `findOwned` does), so one user can't read another user's row by guessing its id.
 
 **Don't put business logic in controllers**
-Services own business logic. Controllers just orchestrate.
-```typescript
-// Bad - logic in controller
-@Post()
-async createUser(@Body() body: CreateUserDTO) {
-  const exists = await this.userService.findByEmail(body.email);
-  if (exists) {
-    throw new BadRequestException('Email exists');
-  }
+Services own business logic. Controllers orchestrate. See [Controller Standards](./controller.md).
 
-  const user = await this.userService.create({
-    ...body,
-    email: body.email.toLowerCase(),
-  });
-
-  return new UserResponseDTO({ result: user });
-}
-
-// Good - logic in service
-@Post()
-async createUser(@Body() body: CreateUserDTO) {
-  try {
-    const result = await this.userService.createUser(body);
-    return new UserResponseDTO({ result });
-  } catch (error) {
-    if (error instanceof DuplicateEmailError) {
-      throw new BadRequestException(error.message);
-    }
-    throw error;
-  }
-}
-```
-
-**Don't mix repository and service responsibilities**
-Services orchestrate, repositories handle database access.
-```typescript
-// Bad - SQL in service
-async findUsers(email: string) {
-  const query = 'SELECT * FROM users WHERE email = $1';
-  const result = await this.database.query(query, [email]);
-  return result.rows;
-}
-
-// Good - delegate to repository
-async findUsers(email: string) {
-  return await this.userRepository.find({ where: { email } });
-}
-```
+**Don't use raw SQL strings when TypeORM can express the query**
+Use the repository or a query builder with bound parameters (`:userId`), not hand-built SQL with string interpolation.
 
 **Other common mistakes:**
 - Not defining domain interfaces at top of service file
 - Not converting entities to domain objects
 - Not using private methods for entity conversion
 - Not extending `BaseReadManyInput` for list query inputs
-- Not using `applyBaseReadManyFilters()` in `readMany` methods
+- Not using `applyBaseReadManyFilters()` in `readMany` methods that accept the base filters
+- Logging inline strings instead of messages from the module's `*.log.ts`
