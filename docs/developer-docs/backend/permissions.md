@@ -88,9 +88,10 @@ scope) - into one generalized `permission_grant` table, keyed by raw
 schema-proliferation problem, but it created a new one: **nothing in the
 system declared which resource types contain which others**, so a broad
 grant on a Company couldn't propagate down to the Teams and Collections
-inside it - there was no graph to walk, only disconnected facts. See
-`docs/developer-docs/what-we-picked/why-generalized-permissions.md` for the fuller
-reasoning trail; this section supersedes its storage description.
+inside it - there was no graph to walk, only disconnected facts. The
+earlier write-up of that design (`why-generalized-permissions.md`) was
+removed while the permission model is still unsettled; it's in Git
+history.
 
 The fix separates two things that got conflated:
 
