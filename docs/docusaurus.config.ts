@@ -25,7 +25,18 @@ const config: Config = {
   ],
 
   future: {
-    v4: true,
+    // Spelled out instead of `v4: true`: Docusaurus 3.10 added two flags to
+    // that shortcut which change how the docs build - Faster (Rspack/SWC,
+    // needs the extra @docusaurus/faster package) and turning off MDX 1
+    // compatibility (which rejects the HTML comments some pages use, such
+    // as the blog's truncate marker). These are the v4 flags 3.9 had.
+    v4: {
+      removeLegacyPostBuildHeadAttribute: true,
+      useCssCascadeLayers: true,
+      siteStorageNamespacing: true,
+      fasterByDefault: false,
+      mdx1CompatDisabledByDefault: false,
+    },
   },
 
   url: 'https://docs.yewsearch.com',
