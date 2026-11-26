@@ -1,8 +1,13 @@
-// 1. Import utilities from `astro:content`
-import { z, defineCollection } from 'astro:content';
+// Astro 6+ content collections: config lives here (not src/content/config.ts)
+// and every collection names a loader. Only the archived pages
+// (src/pages/_archive) read these.
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
 
 // 2. Define your collection(s)
 const blogCollection = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/blog' }),
   schema: z.object({
     draft: z.boolean(),
     title: z.string(),
@@ -19,6 +24,7 @@ const blogCollection = defineCollection({
 });
 
 const teamCollection = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/team' }),
   schema: z.object({
     draft: z.boolean(),
     name: z.string(),

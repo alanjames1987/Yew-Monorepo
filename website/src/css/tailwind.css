@@ -1,0 +1,4 @@
+/* Tailwind's layers - what the @astrojs/tailwind integration used to inject. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
