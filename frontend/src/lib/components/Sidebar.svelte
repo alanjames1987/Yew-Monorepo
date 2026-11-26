@@ -18,10 +18,12 @@
     ShieldCheck,
     SlidersHorizontal,
     LogOut,
+    LifeBuoy,
     Sun,
     Moon,
     Monitor,
   } from 'lucide-svelte';
+  import { ANSWERS_URL } from '$lib/answers';
 
   import {
     Sidebar,
@@ -284,6 +286,23 @@
   <!-- Footer Section -->
   <SidebarFooter class="bg-sidebar-accent/50 mt-auto">
     <SidebarMenu>
+      <!-- Stuck? Opens answers.yewsearch.com in a new tab. -->
+      <SidebarMenuItem>
+        <SidebarMenuButton tooltipContent="Stuck? Ask about Yew">
+          {#snippet child({ props })}
+            <a
+              href={ANSWERS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              {...props}
+            >
+              <LifeBuoy class="h-5 w-5" />
+              <span>Stuck? Ask about Yew</span>
+            </a>
+          {/snippet}
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+
       <!-- Theme Toggle -->
       <SidebarMenuItem>
         <SidebarMenuButton onclick={toggleTheme} tooltipContent={themeLabel}>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StuckLink from '$lib/components/StuckLink.svelte';
   import { onMount } from 'svelte';
   import { push } from 'svelte-spa-router';
   import { toast } from 'svelte-sonner';
@@ -282,6 +283,10 @@
           {isSubmitting ? 'Creating User...' : 'Create First User'}
         </Button>
       </form>
+
+      <div class="mt-6 flex justify-center">
+        <StuckLink />
+      </div>
     </div>
   </div>
 </div>

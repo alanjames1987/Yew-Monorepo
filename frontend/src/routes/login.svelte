@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StuckLink from '$lib/components/StuckLink.svelte';
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { push } from 'svelte-spa-router';
@@ -201,6 +202,10 @@
           {isSubmitting ? 'Logging In...' : 'Log In'}
         </Button>
       </form>
+
+      <div class="mt-6 flex justify-center">
+        <StuckLink />
+      </div>
     </div>
   </div>
 </div>
