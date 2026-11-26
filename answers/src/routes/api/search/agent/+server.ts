@@ -1,4 +1,4 @@
-import { readSearchQueryId, relayStream } from '$lib/server/yew';
+import { readSearchQueryId, relayStream } from '#lib/server/yew.js';
 import type { RequestHandler } from './$types';
 
 // The agent's answer for a search, streamed (GET /v1/search/agent).

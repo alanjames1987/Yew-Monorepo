@@ -4,9 +4,9 @@
     Collapsible,
     CollapsibleTrigger,
     CollapsibleContent,
-  } from '$lib/components/ui/collapsible';
-  import Markdown from '$lib/components/Markdown.svelte';
-  import CitedSources from '$lib/components/CitedSources.svelte';
+  } from '#lib/components/ui/collapsible/index.js';
+  import Markdown from '#lib/components/Markdown.svelte';
+  import CitedSources from '#lib/components/CitedSources.svelte';
 
   interface CitedSource {
     id: string;

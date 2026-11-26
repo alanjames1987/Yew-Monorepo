@@ -1,6 +1,6 @@
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 
-import { allow, limits } from '$lib/server/rate-limit';
+import { allow, limits } from '#lib/server/rate-limit.js';
 
 const ROUTE_LIMITS = {
   '/api/search/results': limits.results,

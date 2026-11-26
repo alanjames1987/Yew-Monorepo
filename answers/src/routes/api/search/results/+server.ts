@@ -1,6 +1,10 @@
 import { error, json } from '@sveltejs/kit';
 
-import { createSearch, readResults, readSearchQueryId } from '$lib/server/yew';
+import {
+  createSearch,
+  readResults,
+  readSearchQueryId,
+} from '#lib/server/yew.js';
 import type { RequestHandler } from './$types';
 
 const PER_PAGE = 10;

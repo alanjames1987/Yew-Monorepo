@@ -2,14 +2,14 @@
   import { onMount } from 'svelte';
   import { Search, Sparkles, Bot } from 'lucide-svelte';
 
-  import { Button } from '$lib/components/ui/button';
-  import { Input } from '$lib/components/ui/input';
-  import { Skeleton } from '$lib/components/ui/skeleton';
-  import * as Card from '$lib/components/ui/card';
-  import Markdown from '$lib/components/Markdown.svelte';
-  import CitedSources from '$lib/components/CitedSources.svelte';
-  import AgentTrace from '$lib/components/AgentTrace.svelte';
-  import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { Input } from '#lib/components/ui/input/index.js';
+  import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+  import * as Card from '#lib/components/ui/card/index.js';
+  import Markdown from '#lib/components/Markdown.svelte';
+  import CitedSources from '#lib/components/CitedSources.svelte';
+  import AgentTrace from '#lib/components/AgentTrace.svelte';
+  import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 
   // Every source here is a crawled web page with a real URL, so citations
   // always link out - nothing opens in-app.

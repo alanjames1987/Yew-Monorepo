@@ -1,4 +1,7 @@
-import { env } from '$env/dynamic/private';
+import * as privateEnv from '$app/env/private';
+
+// Settings declared in src/env.ts, looked up by name.
+const env = privateEnv as unknown as Record<string, string | undefined>;
 import { error } from '@sveltejs/kit';
 
 // The only place this app talks to Yew. Every call goes to the normal Yew

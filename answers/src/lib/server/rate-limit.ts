@@ -1,4 +1,7 @@
-import { env } from '$env/dynamic/private';
+import * as privateEnv from '$app/env/private';
+
+// Settings declared in src/env.ts, looked up by name.
+const env = privateEnv as unknown as Record<string, string | undefined>;
 
 // Per-visitor limits, kept in memory - enough for the single answers
 // container. The Yew backend only ever sees this server (one API key), so it
