@@ -76,6 +76,55 @@ describe('SearchQueryController createOne (e2e)', () => {
     expect(rows[0].parent_search_query_id).toBeNull();
   });
 
+  it('(success) records the address from X-Forwarded-For, as a server searching for its visitors sends it', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/v1/search-query')
+      .set('Cookie', cookie)
+      .set('X-Forwarded-For', '203.0.113.7')
+      .send({ q: 'install yew' })
+      .expect(201);
+
+    // Not part of the API response.
+    expect(response.body.result).not.toHaveProperty('ipAddress');
+
+    const rows = await options.dataSource.query(
+      'SELECT ip_address FROM search_query WHERE id = $1',
+      [response.body.result.id],
+    );
+    expect(rows[0].ip_address).toBe('203.0.113.7');
+  });
+
+  it('(success) takes the last X-Forwarded-For entry, so a client cannot spoof it through the proxy', async () => {
+    // A public caller adds its own fake entry; the proxy (Traefik) appends
+    // the real address. With one trusted hop, the last one wins.
+    const response = await request(app.getHttpServer())
+      .post('/v1/search-query')
+      .set('Cookie', cookie)
+      .set('X-Forwarded-For', '198.51.100.1, 203.0.113.9')
+      .send({ q: 'install yew' })
+      .expect(201);
+
+    const rows = await options.dataSource.query(
+      'SELECT ip_address FROM search_query WHERE id = $1',
+      [response.body.result.id],
+    );
+    expect(rows[0].ip_address).toBe('203.0.113.9');
+  });
+
+  it('(success) records the connection address when there is no proxy header', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/v1/search-query')
+      .set('Cookie', cookie)
+      .send({ q: 'install yew' })
+      .expect(201);
+
+    const rows = await options.dataSource.query(
+      'SELECT ip_address FROM search_query WHERE id = $1',
+      [response.body.result.id],
+    );
+    expect(rows[0].ip_address).toEqual(expect.any(String));
+  });
+
   it('(success) the saved search reads back by id', async () => {
     const created = await request(app.getHttpServer())
       .post('/v1/search-query')

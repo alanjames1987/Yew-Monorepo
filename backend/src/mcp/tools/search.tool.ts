@@ -217,6 +217,7 @@ export class SearchTool {
       userId,
       source: 'mcp',
       parentSearchQueryId,
+      ipAddress: req.ip ?? null,
       query: {
         q,
         skip,

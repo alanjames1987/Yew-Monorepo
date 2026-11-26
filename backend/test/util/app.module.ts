@@ -85,6 +85,9 @@ export class App {
     // test harness builds its own Express instance via
     // createNestApplication(), separate from main.ts's bootstrap.
     app.set('query parser', 'extended');
+    // Same as main.ts: trust one proxy hop (Traefik in prod), so req.ip is
+    // the client's address from X-Forwarded-For.
+    app.set('trust proxy', 1);
 
     // tests don't need to persist data between tests
     // so we can use the in memory store

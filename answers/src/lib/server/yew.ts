@@ -23,13 +23,22 @@ function apiUrl(path: string): URL {
   return new URL(path, optional('YEW_API_URL') ?? 'https://api.yewsearch.com');
 }
 
-function authHeaders(): Record<string, string> {
-  return { Authorization: `Bearer ${required('YEW_API_KEY')}` };
+// The key, plus the visitor's address in X-Forwarded-For. The backend
+// trusts one proxy hop, so it records the visitor (not this server) as where
+// each search came from (search_query.ip_address).
+function authHeaders(clientIp: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${required('YEW_API_KEY')}`,
+    'X-Forwarded-For': clientIp,
+  };
 }
 
 // The saved search every visitor question becomes (POST /v1/search-query):
 // the question plus the fixed sources and configs.
-export async function createSearch(q: string): Promise<string> {
+export async function createSearch(
+  q: string,
+  clientIp: string,
+): Promise<string> {
   const integrationIds = required('YEW_INTEGRATION_IDS')
     .split(',')
     .map((id) => id.trim())
@@ -53,7 +62,7 @@ export async function createSearch(q: string): Promise<string> {
 
   const response = await fetch(apiUrl('/v1/search-query'), {
     method: 'POST',
-    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    headers: { ...authHeaders(clientIp), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
@@ -76,13 +85,14 @@ export async function readResults(
   searchQueryId: string,
   skip: number,
   limit: number,
+  clientIp: string,
 ): Promise<{ total: number; results: AnswerResult[] }> {
   const url = apiUrl('/v1/search/results');
   url.searchParams.set('searchQueryId', searchQueryId);
   url.searchParams.set('skip', String(skip));
   url.searchParams.set('limit', String(limit));
 
-  const response = await fetch(url, { headers: authHeaders() });
+  const response = await fetch(url, { headers: authHeaders(clientIp) });
   if (!response.ok) {
     throw error(response.status === 404 ? 404 : 502, 'Search failed');
   }
@@ -158,12 +168,13 @@ export async function relayStream(
   path: '/v1/search/rag' | '/v1/search/agent',
   searchQueryId: string,
   signal: AbortSignal,
+  clientIp: string,
 ): Promise<Response> {
   const url = apiUrl(path);
   url.searchParams.set('searchQueryId', searchQueryId);
 
   const upstream = await fetch(url, {
-    headers: { ...authHeaders(), Accept: 'text/event-stream' },
+    headers: { ...authHeaders(clientIp), Accept: 'text/event-stream' },
     signal,
   });
   if (!upstream.ok || !upstream.body) {

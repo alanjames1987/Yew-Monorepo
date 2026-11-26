@@ -19,6 +19,9 @@ the key, the account and the config ids stay on the server (see
 | `GET /api/search/agent?searchQueryId=` | `GET /v1/search/agent`, streamed through |
 
 Results are trimmed to title, URL and snippet before they reach the browser.
+Every call forwards the visitor's address in `X-Forwarded-For`, so the
+backend records it on each search (`search_query.ip_address`) instead of
+this server's address.
 Every question becomes a saved search in the answers account, so its search
 history is a record of what people ask.
 

@@ -61,6 +61,18 @@ export class SearchQueryEntity {
   })
   public parentSearchQueryId: string | null;
 
+  // Address the search came from (req.ip). Behind Traefik that's the
+  // client's real address (main.ts trusts one proxy hop); for a server
+  // calling on its visitors' behalf with an API key (answers.yewsearch.com)
+  // it's the visitor address that server forwards in X-Forwarded-For. Not
+  // returned by the API. Null for rows from before this column.
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  public ipAddress: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 

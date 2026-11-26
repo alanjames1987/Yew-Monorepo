@@ -19,6 +19,8 @@ export interface CreateSearchQueryInput {
   // The search that caused this one (qpjOXRxe). Omitted/null for user
   // searches.
   parentSearchQueryId?: string | null;
+  // Where the search came from (req.ip). See SearchQueryEntity.ipAddress.
+  ipAddress?: string | null;
 }
 
 export interface ReadManySearchQueryInput {
@@ -52,6 +54,7 @@ export class SearchQueryService {
       source: values.source,
       topResults: values.topResults ?? null,
       parentSearchQueryId: values.parentSearchQueryId ?? null,
+      ipAddress: values.ipAddress ?? null,
     });
 
     return await this.searchQueryRepository.save(searchQuery);

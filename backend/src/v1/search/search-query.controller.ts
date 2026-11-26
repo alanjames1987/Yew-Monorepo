@@ -53,6 +53,7 @@ export class SearchQueryController {
     const entity = await this.searchQueryService.createOne({
       userId: req.user.id,
       source: 'api',
+      ipAddress: req.ip ?? null,
       query: {
         q: body.q,
         inIds: body.inIds,
