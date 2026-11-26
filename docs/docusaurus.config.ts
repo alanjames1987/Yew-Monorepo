@@ -56,7 +56,9 @@ const config: Config = {
           path: 'homelab',
           routeBasePath: 'homelab',
           sidebarPath: './sidebars.ts',
-          editUrl: 'https://github.com/alanjames1987/yew-monorepo',
+          // No editUrl while the GitHub repo is private - every "Edit this
+          // page" link would 404 for readers. When it's public, restore:
+          //   editUrl: 'https://github.com/alanjames1987/Yew-Monorepo/edit/main/docs/',
         },
         theme: {
           customCss: './src/css/custom.css',
@@ -73,7 +75,7 @@ const config: Config = {
         path: 'developer-docs',
         routeBasePath: 'dev',
         sidebarPath: './sidebars-developers.ts',
-        editUrl: 'https://github.com/alanjames1987/yew-monorepo',
+        // See the editUrl note on the homelab docs above.
       },
     ],
   ],

@@ -79,7 +79,7 @@ Docs: https://ai.google.dev/gemini-api/docs/embeddings
 - `credentials.apiKey` - required
 - `config.model` - required, no universal default (e.g. `mistral-embed`)
 
-Docs: https://docs.mistral.ai/capabilities/embeddings/
+Docs: https://docs.mistral.ai/capabilities/embeddings/overview
 
 An unknown `provider` is rejected with `400` before the validation call.
 There's no `anthropic` embeddings provider - Anthropic has no embeddings

@@ -1,6 +1,6 @@
 <h1 align="center">
 
-  [Yew Docs](https://github.com/alanjames1987/Yew-Monorepo)
+  [Yew Docs](/homelab/getting-started)
 
 </h1>
 
