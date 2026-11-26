@@ -30,6 +30,13 @@ Manifest guardrails:
 - Do not introduce unsupported wrapper types (for example, `type: "form"`) unless frontend support exists.
 - Set `authType` accurately: `"oauth"` for integrations requiring an external auth redirect, `"credentials"` (default) for integrations authenticated purely by user-supplied fields.
 
+If the integration needs a service outside Yew (its own container, like the
+crawler's headless browser), add a static `checkAvailability()` returning
+`IntegrationAvailability` (`_base/main.ts`). The frontend then warns
+generically - never add integration-specific frontend code for this. See
+`docs/developer-docs/integration/writing-integrations.md` "Declaring What the
+Integration Needs".
+
 ## Required output shape
 
 Every integration should include:

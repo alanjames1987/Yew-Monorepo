@@ -10,6 +10,7 @@ import {
   IntegrationIconNotFoundError,
 } from './integration.error';
 import { integrationLogs } from './integration.log';
+import { IntegrationAvailability } from '../../integration/_base/main';
 
 // Domain Types
 
@@ -27,6 +28,9 @@ export interface Integration {
   // that have no type-level config.
   configFlow?: any;
   display: 'external' | 'internal';
+  // From the integration's optional static checkAvailability() - whether it
+  // can run on this install (see IntegrationAvailability).
+  availability: IntegrationAvailability;
 }
 
 export interface IntegrationReadManyInput {
@@ -68,6 +72,25 @@ function interpolateVariables(obj: any, vars: Record<string, string>): any {
   return JSON.parse(replaced);
 }
 
+// An integration without checkAvailability() can always run. A check that
+// throws or returns something malformed counts as available too, so a bug
+// in one check can't show a false warning or break the integration list.
+async function readAvailability(
+  IntegrationClass: any,
+): Promise<IntegrationAvailability> {
+  if (typeof IntegrationClass?.checkAvailability !== 'function') {
+    return { available: true };
+  }
+  try {
+    const result = await IntegrationClass.checkAvailability();
+    return typeof result?.available === 'boolean'
+      ? result
+      : { available: true };
+  } catch {
+    return { available: true };
+  }
+}
+
 // Service
 
 @Injectable()
@@ -104,19 +127,19 @@ export class IntegrationService {
       const loadedIntegrations = this.integrationLoader.getAll();
 
       // Convert to array of Integration domain objects
-      let results: Integration[] = Object.values(loadedIntegrations).map(
-        (integration) => ({
-          domain: integration.manifest.domain,
-          name: integration.manifest.name,
-          description: integration.manifest.description,
-          version: integration.manifest.version,
-          author: integration.manifest.author,
-          manifest: integration.manifest.manifest,
-          controlFlow: integration.manifest.controlFlow,
-          configFlow: integration.manifest.configFlow,
-          display: integration.manifest.display ?? 'external',
-        }),
-      );
+      let results: Omit<Integration, 'availability'>[] = Object.values(
+        loadedIntegrations,
+      ).map((integration) => ({
+        domain: integration.manifest.domain,
+        name: integration.manifest.name,
+        description: integration.manifest.description,
+        version: integration.manifest.version,
+        author: integration.manifest.author,
+        manifest: integration.manifest.manifest,
+        controlFlow: integration.manifest.controlFlow,
+        configFlow: integration.manifest.configFlow,
+        display: integration.manifest.display ?? 'external',
+      }));
 
       // Interpolate variables in manifests
       const variables = {
@@ -173,15 +196,25 @@ export class IntegrationService {
         results = results.slice(0, values.limit);
       }
 
+      // Only for the page being returned - a check may probe a service.
+      const withAvailability: Integration[] = await Promise.all(
+        results.map(async (integration) => ({
+          ...integration,
+          availability: await readAvailability(
+            this.integrationLoader.get(integration.domain)?.Integration,
+          ),
+        })),
+      );
+
       this.logger.logWithContext(
         integrationLogs.readManyComplete.replace({
           total,
-          returned: results.length,
+          returned: withAvailability.length,
         }),
         context,
       );
 
-      return { total, results };
+      return { total, results: withAvailability };
     } catch (error) {
       this.logger.errorWithContext(
         integrationLogs.readManyUnexpectedError.replace({
@@ -227,7 +260,7 @@ export class IntegrationService {
         throw new IntegrationNotFoundError(values.domain);
       }
 
-      let result: Integration = {
+      let result: Omit<Integration, 'availability'> = {
         domain: loadedIntegration.manifest.domain,
         name: loadedIntegration.manifest.name,
         description: loadedIntegration.manifest.description,
@@ -254,7 +287,10 @@ export class IntegrationService {
         context,
       );
 
-      return result;
+      return {
+        ...result,
+        availability: await readAvailability(loadedIntegration.Integration),
+      };
     } catch (error) {
       // Only log unexpected errors (not IntegrationNotFoundError)
       if (!(error instanceof IntegrationNotFoundError)) {

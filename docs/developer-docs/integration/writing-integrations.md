@@ -506,6 +506,43 @@ if (item.type === 'directory') {
 
 ## Advanced Features
 
+### Declaring What the Integration Needs
+
+Most integrations only need their own credentials. If yours also needs
+something outside Yew, such as a service running in its own container (the
+Crawler needs a headless browser), add a static `checkAvailability()` to
+the class. It returns an `IntegrationAvailability` (from `_base/main.ts`):
+
+```typescript
+static async checkAvailability(): Promise<IntegrationAvailability> {
+  if (!MY_SERVICE_URL) {
+    return {
+      available: false,
+      title: "The My Service add-on isn't installed",
+      message: "What the user can't do until it's installed.",
+      docsUrl: 'https://docs.yewsearch.com/docs/homelab/add-ons/my-service',
+    };
+  }
+  return { available: true };
+}
+```
+
+The backend includes the result as `availability` on every integration it
+returns (`GET /v1/integration` and `GET /v1/integration/:domain`). When
+`available` is false, the frontend shows `title`, `message` and a link to
+`docsUrl` in the add dialog and on the integration's page. You don't add
+any frontend code.
+
+- Leave the method out if the integration can always run.
+- The check runs on every integration list request, so keep it cheap. To
+  probe a service, use `probeService()` from
+  `common/service-status/service-probe.ts`, which times out after 2
+  seconds and caches the answer for 30.
+- A check that throws counts as available, so a bug in a check can't show a
+  false warning.
+
+See `crawler/src/availability.ts` for a full example.
+
 ### Priority Queue System
 
 The polling system uses job priorities to ensure new emails/content are fetched quickly, even during long-running initial syncs.

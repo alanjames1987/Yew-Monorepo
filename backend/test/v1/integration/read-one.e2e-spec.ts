@@ -53,6 +53,24 @@ describe('IntegrationController (e2e)', () => {
       expect(response.body.result.name).toBe('Hello World');
       expect(response.body.result.description).toBeDefined();
       expect(response.body.result.version).toBeDefined();
+      // No checkAvailability() means it can always run.
+      expect(response.body.result.availability).toEqual({ available: true });
+    });
+
+    it("(success) reports an integration's availability from its checkAvailability()", async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration/crawler')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      // The crawler's result depends on whether this environment has a
+      // headless browser running, so check the shape, not the answer.
+      const { availability } = response.body.result;
+      expect(typeof availability.available).toBe('boolean');
+      if (!availability.available) {
+        expect(availability.title).toEqual(expect.any(String));
+        expect(availability.docsUrl).toContain('/add-ons/web-crawler');
+      }
     });
 
     it('(error) throws 404 for a non-existent integration', async () => {

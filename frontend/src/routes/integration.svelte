@@ -20,7 +20,8 @@
   import Pencil from '@lucide/svelte/icons/pencil';
 
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
-  import CrawlerServiceWarning from '$lib/components/CrawlerServiceWarning.svelte';
+  import IntegrationAvailabilityNotice from '$lib/components/IntegrationAvailabilityNotice.svelte';
+  import type { IntegrationAvailability } from '$lib/integration-availability';
 
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
@@ -37,6 +38,8 @@
     // Google OAuth clientId/clientSecret). Undefined for integrations with no
     // type-level config.
     configFlow?: any[];
+    // Whether it can run on this install (the backend's checkAvailability()).
+    availability?: IntegrationAvailability;
   }
 
   // Component state
@@ -523,9 +526,9 @@
         </DialogDescription>
       </DialogHeader>
 
-      {#if selectedIntegration.domain === 'crawler'}
-        <CrawlerServiceWarning />
-      {/if}
+      <IntegrationAvailabilityNotice
+        availability={selectedIntegration.availability}
+      />
 
       <div class="mb-4 space-y-2">
         <label class="text-sm font-medium" for="integration-name">Name</label>

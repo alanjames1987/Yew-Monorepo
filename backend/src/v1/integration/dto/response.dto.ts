@@ -5,6 +5,20 @@ import {
   BaseReadOneResponseDTO,
 } from '../../../common/dto/responses';
 
+export class IntegrationAvailabilityResult {
+  @ApiProperty({ type: Boolean })
+  public available: boolean;
+
+  @ApiProperty({ type: String, required: false })
+  public title?: string;
+
+  @ApiProperty({ type: String, required: false })
+  public message?: string;
+
+  @ApiProperty({ type: String, required: false })
+  public docsUrl?: string;
+}
+
 export class IntegrationResult {
   @ApiProperty({
     type: String,
@@ -70,6 +84,13 @@ export class IntegrationResult {
       'URL, and the content should be opened in-app instead.',
   })
   public display: 'external' | 'internal';
+
+  @ApiProperty({
+    type: IntegrationAvailabilityResult,
+    description:
+      'Whether this integration can run on this install. When available is false, title, message and docsUrl say what is missing.',
+  })
+  public availability: IntegrationAvailabilityResult;
 }
 
 export class IntegrationReadManyResponseDTO extends BaseReadManyResponseDTO {
@@ -98,35 +119,4 @@ export class IntegrationReadOneResponseDTO extends BaseReadOneResponseDTO {
     description: 'Integration details',
   })
   public result: IntegrationResult;
-}
-
-export class CrawlerServiceStatusResult {
-  @ApiProperty({
-    type: Boolean,
-    description:
-      'The backend has HEADLESS_CRAWLER_URL set (the crawler add-on is installed)',
-  })
-  public configured: boolean;
-
-  @ApiProperty({
-    type: Boolean,
-    description: 'The headless browser service answered',
-  })
-  public reachable: boolean;
-
-  @ApiProperty({
-    type: Boolean,
-    description: 'Pages are fetched through the Tor proxy',
-  })
-  public proxyConfigured: boolean;
-}
-
-export class CrawlerServiceStatusResponseDTO extends BaseReadOneResponseDTO {
-  constructor(value: any) {
-    super(value);
-    this.operation = 'integration.readCrawlerServiceStatus';
-  }
-
-  @ApiProperty({ type: CrawlerServiceStatusResult })
-  public result: CrawlerServiceStatusResult;
 }

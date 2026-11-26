@@ -66,6 +66,11 @@ describe('IntegrationController (e2e)', () => {
       expect(integration.name).toBe('Hello World');
       expect(integration.description).toBeDefined();
       expect(integration.version).toBeDefined();
+      expect(integration.availability).toEqual({ available: true });
+
+      for (const result of response.body.results) {
+        expect(typeof result.availability.available).toBe('boolean');
+      }
     });
 
     it('(success) filter by q (query)', async () => {

@@ -54,7 +54,8 @@
   import { authenticatedFetch } from '$lib/api';
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
   import { getIntegrationStatusBadge } from '$lib/integration-status';
-  import CrawlerServiceWarning from '$lib/components/CrawlerServiceWarning.svelte';
+  import IntegrationAvailabilityNotice from '$lib/components/IntegrationAvailabilityNotice.svelte';
+  import type { IntegrationAvailability } from '$lib/integration-availability';
 
   // Shared warning shown before ANY attach action, from either direction
   // (this page, or the embedding-config page's mirror "Attach
@@ -97,6 +98,8 @@
     // The manifest's setup field definitions, reused to render the reconfigure
     // form (5ts2akbI). Same shape the create flow consumes.
     controlFlow?: any[];
+    // Whether it can run on this install (the backend's checkAvailability()).
+    availability?: IntegrationAvailability;
   }
 
   interface UserIntegrationContent {
@@ -1185,9 +1188,7 @@
           </p>
         </div>
 
-        {#if userIntegration.integrationDomain === 'crawler'}
-          <CrawlerServiceWarning />
-        {/if}
+        <IntegrationAvailabilityNotice availability={manifest?.availability} />
 
         <!-- Reauth Warning Banner -->
         {#if userIntegration.syncStatus === 'reauth_required'}

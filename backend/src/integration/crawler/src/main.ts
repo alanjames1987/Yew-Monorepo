@@ -5,8 +5,10 @@ import {
   BaseTaskOutput,
   BaseTaskResult,
   BaseContent,
+  IntegrationAvailability,
 } from '../../_base/main';
 import { crawlerLogs } from './crawler.log';
+import { checkCrawlerAvailability } from './availability';
 import {
   HEADLESS_CRAWLER_URL,
   HEADLESS_CRAWLER_TOKEN,
@@ -184,6 +186,12 @@ function isNonContentUrl(url: URL): boolean {
 }
 
 export class CrawlerIntegration extends BaseIntegration {
+  // Needs the web crawler add-on - see BaseIntegration's
+  // IntegrationAvailability and ./availability.ts.
+  static checkAvailability(): Promise<IntegrationAvailability> {
+    return checkCrawlerAvailability();
+  }
+
   private refreshMode: 'new_only' | 'stale_only' | 'always';
   private refreshIntervalMinutes: number;
 

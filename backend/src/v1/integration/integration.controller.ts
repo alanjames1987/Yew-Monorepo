@@ -20,14 +20,12 @@ import {
 } from './integration.error';
 
 import { IntegrationService } from './integration.service';
-import { readCrawlerServiceStatus } from './crawler-service-status';
 
 import { IntegrationReadManyQueryDTO } from './dto/request.dto';
 
 import {
   IntegrationReadManyResponseDTO,
   IntegrationReadOneResponseDTO,
-  CrawlerServiceStatusResponseDTO,
 } from './dto/response.dto';
 
 @ApiTags('Integration')
@@ -60,15 +58,6 @@ export class IntegrationController {
       pagination: { total },
       results: results,
     });
-  }
-
-  // Declared before GET :domain. Whether the web crawler add-on
-  // (browserless, plus the optional Tor proxy) is installed and answering.
-  @Get('crawler/service-status')
-  @ApiOkResponse({ type: CrawlerServiceStatusResponseDTO })
-  async readCrawlerServiceStatus(): Promise<CrawlerServiceStatusResponseDTO> {
-    const result = await readCrawlerServiceStatus();
-    return new CrawlerServiceStatusResponseDTO({ result });
   }
 
   @Get(':domain')

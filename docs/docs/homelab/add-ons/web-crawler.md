@@ -112,7 +112,7 @@ These go in `.env`:
 
 ## Troubleshooting
 
-**The Crawler integration says "The web crawler isn't installed".** The
+**The Crawler integration says "The web crawler add-on isn't installed".** The
 backend doesn't have `HEADLESS_CRAWLER_URL` set, which usually means Yew was
 started without `crawler.yaml`. Run `up -d` again with both files:
 

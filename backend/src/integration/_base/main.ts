@@ -152,6 +152,25 @@ export abstract class BaseAuthCredentials {
   [key: string]: string | number;
 }
 
+/**
+ * Whether an integration can run on this install. Most integrations can
+ * always run and don't implement anything. One that needs something outside
+ * Yew - its own container, like the crawler's headless browser - adds a
+ * static `checkAvailability(): Promise<IntegrationAvailability>` to its
+ * class. The backend reports the result with the integration (GET
+ * /v1/integration), and the frontend warns with this text when `available`
+ * is false. Keep the check cheap: it runs on every integration list
+ * request (see common/service-status/service-probe.ts for a cached probe).
+ */
+export interface IntegrationAvailability {
+  available: boolean;
+  // Shown when unavailable, e.g. "The headless browser isn't installed".
+  title?: string;
+  message?: string;
+  // Setup or troubleshooting guide for whatever is missing.
+  docsUrl?: string;
+}
+
 export abstract class BaseIntegration {
   protected credentials: any;
   protected manifest: Record<string, any>;
