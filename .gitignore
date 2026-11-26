@@ -79,3 +79,7 @@ terraform.tfvars.*
 
 # MCP client config - project scope can hold auth headers/cookies
 .mcp.json
+
+# Per-machine Claude Code settings - can hold credentials (an FTP password
+# was committed here once and had to be purged from history).
+.claude/settings.local.json
