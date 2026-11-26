@@ -80,6 +80,14 @@ export class SearchQueryResult {
   })
   public parentSearchQueryId: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      "Address the search came from. For searches made through a server on its visitors' behalf (an API key sending X-Forwarded-For), the visitor's address. Null for searches from before this was recorded.",
+  })
+  public ipAddress: string | null;
+
   @ApiProperty({ type: Date })
   public createdAt: Date;
 }

@@ -43,6 +43,9 @@
     // The recorded query params as submitted (q plus any filters).
     query: Record<string, any>;
     source: string;
+    // Where the search came from - for searches made through
+    // answers.yewsearch.com, the visitor. Null for older searches.
+    ipAddress: string | null;
     createdAt: string;
   }
 
@@ -458,6 +461,11 @@
 
           <dt class="text-muted-foreground">Time</dt>
           <dd class="col-span-2">{formatTime(selectedQuery.createdAt)}</dd>
+
+          <dt class="text-muted-foreground">IP Address</dt>
+          <dd class="col-span-2 font-mono break-all">
+            {selectedQuery.ipAddress ?? 'Not recorded'}
+          </dd>
         </dl>
 
         <div>
@@ -488,7 +496,8 @@
               </div>
             {:else if section.state.exists}
               <p class="text-muted-foreground text-sm">
-                {section.article} {section.noun} was started for this search but didn't finish.
+                {section.article}
+                {section.noun} was started for this search but didn't finish.
               </p>
             {:else}
               <p class="text-muted-foreground text-sm">

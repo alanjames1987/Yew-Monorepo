@@ -84,8 +84,7 @@ describe('SearchQueryController createOne (e2e)', () => {
       .send({ q: 'install yew' })
       .expect(201);
 
-    // Not part of the API response.
-    expect(response.body.result).not.toHaveProperty('ipAddress');
+    expect(response.body.result.ipAddress).toBe('203.0.113.7');
 
     const rows = await options.dataSource.query(
       'SELECT ip_address FROM search_query WHERE id = $1',

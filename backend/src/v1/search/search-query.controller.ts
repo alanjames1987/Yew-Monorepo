@@ -125,6 +125,7 @@ export class SearchQueryController {
       query: entity.query,
       source: entity.source,
       parentSearchQueryId: entity.parentSearchQueryId,
+      ipAddress: entity.ipAddress,
       createdAt: entity.createdAt,
     };
   }
