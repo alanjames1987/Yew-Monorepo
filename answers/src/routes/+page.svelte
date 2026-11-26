@@ -9,6 +9,7 @@
   import Markdown from '$lib/components/Markdown.svelte';
   import CitedSources from '$lib/components/CitedSources.svelte';
   import AgentTrace from '$lib/components/AgentTrace.svelte';
+  import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
   // Every source here is a crawled web page with a real URL, so citations
   // always link out - nothing opens in-app.
@@ -226,9 +227,12 @@
 <div class="bg-background text-foreground min-h-screen">
   <main class="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-12 sm:py-16">
     <header class="flex flex-col gap-3">
-      <p class="text-primary text-xs font-semibold tracking-widest uppercase">
-        Yew Search
-      </p>
+      <div class="flex items-center justify-between">
+        <p class="text-primary text-xs font-semibold tracking-widest uppercase">
+          Yew Search
+        </p>
+        <ThemeToggle />
+      </div>
       <h1 class="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
         Ask anything about Yew Search
       </h1>

@@ -22,6 +22,23 @@
       name="description"
       content="Ask anything about Yew Search, the self-hosted search engine for your own data. Answered from Yew's own docs, by Yew."
     />
+    <!-- Apply the theme before first paint, so dark mode never flashes
+      white: the saved choice, else the system setting. -->
+    <script>
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('yew-theme-preference');
+        } catch (e) {}
+        var dark =
+          saved === 'dark' ||
+          (saved !== 'light' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        root.classList.toggle('dark', dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">
