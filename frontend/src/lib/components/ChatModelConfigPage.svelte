@@ -4,7 +4,7 @@
   // backends (/v1/rag-config, /v1/agent-config) have the same shape.
   // agent_config adds maxSteps, shown when `showMaxSteps` is set.
 
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { Pencil, Plus, Trash2, Star } from 'lucide-svelte';
 
@@ -42,6 +42,9 @@
     noun: string;
     promptPlaceholder: string;
     showMaxSteps?: boolean;
+    // Shown under the header, e.g. the agent page's "agent not installed"
+    // warning.
+    notice?: Snippet;
   }
 
   let {
@@ -52,6 +55,7 @@
     noun,
     promptPlaceholder,
     showMaxSteps = false,
+    notice,
   }: Props = $props();
 
   // Types
@@ -346,6 +350,8 @@
         New Config
       </Button>
     </header>
+
+    {@render notice?.()}
 
     <!-- Loading -->
     {#if isLoading}

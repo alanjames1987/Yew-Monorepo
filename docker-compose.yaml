@@ -1,10 +1,9 @@
-# Full-stack entry point for running Yew Search entirely offline.
+# Full-stack entry point for running Yew Search locally.
 #
 #   docker compose up -d
 #
 # brings up Postgres, Redis, the backend API, and the frontend SPA as one
-# stack, with no external network access required (see
-# backend/.env.docker-compose OFFLINE_MODE, which defaults to true here).
+# stack.
 #
 # This file adds no services of its own - it composes the layered compose
 # files below via the `include:` directive (Compose v2.20+ / Docker Desktop

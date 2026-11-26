@@ -28,7 +28,7 @@ Manifest guardrails:
 
 - Build `controlFlow` as an array of supported field definitions from `LANGUAGE.md`.
 - Do not introduce unsupported wrapper types (for example, `type: "form"`) unless frontend support exists.
-- Set `authType` accurately: `"oauth"` for integrations requiring an external auth redirect, `"credentials"` (default) for integrations authenticated purely by user-supplied fields. `OFFLINE_MODE=true` excludes `"oauth"` integrations from loading entirely - see `docs/docs/integration/writing-integrations.md`.
+- Set `authType` accurately: `"oauth"` for integrations requiring an external auth redirect, `"credentials"` (default) for integrations authenticated purely by user-supplied fields.
 
 ## Required output shape
 

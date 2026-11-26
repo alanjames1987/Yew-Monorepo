@@ -34,9 +34,8 @@ npm link   # puts `yew` on PATH; without it, use `node bin/yew.js <command>`
    If exactly one session is saved, `--url` can be omitted on later
    commands.
 
-2. **Create/link an offline-mode integration** (crawler or ftp - gmail
-   won't appear in the catalog at all when the backend runs with
-   `OFFLINE_MODE=true`). Credentials are gathered interactively from the
+2. **Create/link a credential-based integration** (crawler or ftp - gmail
+   needs a Google OAuth client and a reachable redirect URL). Credentials are gathered interactively from the
    integration's `manifest.json`:
 
    ```bash

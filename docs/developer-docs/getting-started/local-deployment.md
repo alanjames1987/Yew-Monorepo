@@ -367,13 +367,8 @@ See also the `db-reset` recipe in `ai/skills/backend-admin-cli/SKILL.md`.
 
 ### OAuth integrations (Gmail, Slack, etc.)
 
-OAuth integrations only load at all when `OFFLINE_MODE` is not `true` (see
-[Fully Offline](#fully-offline-one-command-docker-compose) below) - with
-`OFFLINE_MODE=true`, gmail and any future OAuth integration (manifest
-`authType: "oauth"`) is excluded from the integration catalog entirely, so
-there is nothing to click. With `OFFLINE_MODE=false` (the default for the
-native `pnpm run start:dev` flow in this guide), OAuth integrations do load
-but still can't complete the flow locally, for the reason below.
+OAuth integrations (manifest `authType: "oauth"`) always load, but may not
+complete the flow locally, for the reason below.
 
 OAuth requires a publicly-accessible callback URL. When you click "Connect Gmail",
 Google sends the user back to a URL like `http://localhost:8443/v1/user-integration/oauth/gmail/callback`.
@@ -508,13 +503,6 @@ Backend container config lives in `backend/.env.docker-compose`, and
 frontend config lives in `frontend/.env.docker-compose` - edit those
 directly rather than the root `.env` (which only covers the Postgres/Redis
 credentials shared by the root compose invocation).
-
-**`OFFLINE_MODE=true` by default** in `backend/.env.docker-compose` - only
-credential-based integrations (`crawler`, `ftp`, `hello-world`) are loaded;
-OAuth-based integrations like `gmail` are excluded entirely, since there is
-no reachable external callback URL in this mode. Set it to `false` if this
-deployment does have internet access and you want OAuth integrations
-available too.
 
 Because the backend rebuilds a Docker image on every code change, this flow
 is slower to iterate against than the native `pnpm run start:dev` flow

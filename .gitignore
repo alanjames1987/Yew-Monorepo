@@ -71,6 +71,8 @@ homelab
 # specific path rather than narrowing the rule above, since it's not clear
 # what else at repo root might still depend on the broader match.
 !infra/homelab/
+# The homelab user docs, same reason.
+!docs/docs/homelab/
 
 terraform.tfstate.*
 terraform.tfvars.*

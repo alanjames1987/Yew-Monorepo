@@ -49,8 +49,6 @@ docker compose ps      # expect yew-postgres, yew-redis, yew-backend, yew-fronte
 ```
 
 Backend serves on `http://localhost:8443`, frontend on `http://localhost:3000`.
-`OFFLINE_MODE=true` by default (`backend/.env.docker-compose`) - only
-`crawler`/`ftp`/`hello-world` integrations load.
 
 To watch logs in this flow: `docker compose logs -f yew-backend` (see
 `ai/skills/tail-logs/SKILL.md` for more on this).

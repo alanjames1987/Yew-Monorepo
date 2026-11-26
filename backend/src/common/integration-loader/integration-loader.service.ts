@@ -6,7 +6,6 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { CustomLoggerService } from '../logger/logger.service';
 import { CustomTracingService } from '../tracing/tracing.service';
 import { ContextService } from '../context/context.service';
-import { OFFLINE_MODE } from '../config/secrets';
 import { integrationLoaderLogs } from './integration-loader.log';
 
 export interface IntegrationManifest {
@@ -23,8 +22,8 @@ export interface IntegrationManifest {
   // no type-level config.
   configFlow?: any;
   // Declares how the integration authenticates. OAuth-based integrations
-  // require an externally reachable redirect URL and cannot run in
-  // OFFLINE_MODE. Defaults to "credentials" when omitted.
+  // need an externally reachable redirect URL. Defaults to "credentials"
+  // when omitted.
   authType?: 'oauth' | 'credentials';
   credentials?: Record<
     string,
@@ -256,23 +255,6 @@ export class IntegrationLoaderService implements OnModuleInit {
                   integrationDirectory: directory,
                   integrationName: integration.manifest.name,
                   returnedKeys,
-                },
-              );
-              return;
-            }
-
-            if (OFFLINE_MODE && integration.manifest.authType === 'oauth') {
-              this.logger.logWithContext(
-                {
-                  code: integrationLoaderLogs.integrationSkippedOfflineMode
-                    .code,
-                  message: `${integrationLoaderLogs.integrationSkippedOfflineMode.message} (integration: ${directory}, domain: ${integration.manifest.domain})`,
-                },
-                {
-                  ...context,
-                  directory,
-                  integrationDirectory: directory,
-                  integrationDomain: integration.manifest.domain,
                 },
               );
               return;

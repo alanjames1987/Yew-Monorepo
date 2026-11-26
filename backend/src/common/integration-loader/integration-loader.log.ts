@@ -32,8 +32,6 @@ export const integrationLoaderLogs = createLogs('integrationLoaderLogs', {
     'Integration module loaded successfully and registered in integration map',
   integrationLoadFailed:
     'Integration module failed to load due to error during require or execution',
-  integrationSkippedOfflineMode:
-    'Integration skipped - requires OAuth and OFFLINE_MODE is enabled',
   integrationIconLoaded:
     'Integration icon file loaded successfully into memory',
   integrationIconNotFound:

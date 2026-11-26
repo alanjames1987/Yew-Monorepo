@@ -319,8 +319,7 @@ export const integration = () => {
 **`authType`** declares how the integration authenticates:
 
 - `"oauth"` - Requires an externally reachable redirect URL (Gmail-style
-  OAuth flow). These integrations are excluded entirely when the backend
-  runs with `OFFLINE_MODE=true`.
+  OAuth flow).
 - `"credentials"` (default when omitted) - Authenticates with
   user-supplied credentials only (host/username/password, API key, seed
   URL, etc.) and works fully offline. Crawler, FTP, and Hello World use

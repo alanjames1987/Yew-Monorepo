@@ -27,6 +27,7 @@ import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { AgentConfigService } from './agent-config.service';
+import { readAgentServiceStatus } from './agent-service-status';
 
 import {
   AgentConfigNotFoundError,
@@ -43,6 +44,7 @@ import {
   AgentConfigCreateOneResponseDTO,
   AgentConfigReadManyResponseDTO,
   AgentConfigReadOneResponseDTO,
+  AgentConfigServiceStatusResponseDTO,
   AgentConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
 
@@ -99,6 +101,14 @@ export class AgentConfigController {
       pagination: { total },
       results,
     });
+  }
+
+  // Declared before GET :id so "service-status" isn't read as an id.
+  @Get('service-status')
+  @ApiOkResponse({ type: AgentConfigServiceStatusResponseDTO })
+  async readServiceStatus(): Promise<AgentConfigServiceStatusResponseDTO> {
+    const result = await readAgentServiceStatus();
+    return new AgentConfigServiceStatusResponseDTO({ result });
   }
 
   @Get(':id')

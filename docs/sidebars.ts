@@ -25,6 +25,12 @@ const sidebars: SidebarsConfig = {
       ],
     },
 
+    {
+      type: 'category',
+      label: 'Add-ons',
+      items: ['homelab/add-ons/agent'],
+    },
+
     // Business/about content - candidate for moving to the main website
     // instead of the docs site (not yet decided).
     {

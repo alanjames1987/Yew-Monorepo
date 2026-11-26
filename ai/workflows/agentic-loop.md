@@ -85,7 +85,6 @@ full background and rationale.
 - The change was exercised through the actual running stack - task
   scheduling observed in logs, or content/search results confirmed via
   `client-cli` - not verified by reading code alone.
-- No OAuth-based integration work was introduced under offline mode.
 - No Home Assistant service was called (superseded - Nextcloud is
   primary) unless Alan explicitly asked for one.
 - A `message-nextcloud` notification was sent for each meaningful change

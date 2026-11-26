@@ -83,3 +83,28 @@ export class AgentConfigUpdateOneResponseDTO extends BaseUpdateOneResponseDTO {
   @ApiProperty({ type: AgentConfigResult })
   public result: AgentConfigResult;
 }
+
+export class AgentServiceStatusResult {
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'The backend has AGENT_SERVICE_URL set (the agent add-on is installed)',
+  })
+  public configured: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    description: "The agent service's health check answered",
+  })
+  public reachable: boolean;
+}
+
+export class AgentConfigServiceStatusResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'agentConfig.readServiceStatus';
+  }
+
+  @ApiProperty({ type: AgentServiceStatusResult })
+  public result: AgentServiceStatusResult;
+}

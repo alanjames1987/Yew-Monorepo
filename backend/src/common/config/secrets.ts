@@ -62,11 +62,6 @@ function positiveInt(value: unknown, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
-// When true, integrations whose manifest declares `authType: "oauth"` are
-// excluded from loading entirely (no external auth redirect is reachable
-// when running fully offline). See docs/docs/integration/writing-integrations.md.
-let OFFLINE_MODE: boolean = false;
-
 // The Crawler integration always renders pages through this HTTP service
 // (see backend/src/integration/crawler/src/main.ts and
 // plans/crawler-headless-rendering-and-proxy.md) rather than raw fetch(),
@@ -198,8 +193,6 @@ try {
   WORKER_INTEGRATIONS = parseDomainList(secrets.WORKER_INTEGRATIONS);
   TASK_RUNNER_MAX_OCR_RUNS = positiveInt(secrets.TASK_RUNNER_MAX_OCR_RUNS, 2);
 
-  OFFLINE_MODE = secrets.OFFLINE_MODE?.toLowerCase() === 'true';
-
   HEADLESS_CRAWLER_URL = secrets.HEADLESS_CRAWLER_URL;
   HEADLESS_CRAWLER_TOKEN = secrets.HEADLESS_CRAWLER_TOKEN;
   HEADLESS_CRAWLER_PROXY_SERVER = secrets.HEADLESS_CRAWLER_PROXY_SERVER;
@@ -280,8 +273,6 @@ try {
     process.env.TASK_RUNNER_MAX_OCR_RUNS,
     2,
   );
-
-  OFFLINE_MODE = process.env.OFFLINE_MODE?.toLowerCase() === 'true';
 
   HEADLESS_CRAWLER_URL = process.env.HEADLESS_CRAWLER_URL;
   HEADLESS_CRAWLER_TOKEN = process.env.HEADLESS_CRAWLER_TOKEN;
@@ -382,7 +373,6 @@ export {
   WORKER_INTEGRATIONS,
   PURPOSE,
   TASK_RUNNER_MAX_OCR_RUNS,
-  OFFLINE_MODE,
   HEADLESS_CRAWLER_URL,
   AGENT_SERVICE_URL,
   HEADLESS_CRAWLER_TOKEN,

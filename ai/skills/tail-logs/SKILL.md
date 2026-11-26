@@ -52,10 +52,8 @@ docker compose logs yew-backend | grep 'req_abc123'
   roughly every 60s. If absent, check `INTEGRATIONS_ENABLED=true` is set.
 - **Task failing**: grep for `errorWithContext` output or the integration's
   domain name - error logs include the stack trace inline.
-- **Confirming an integration loaded** (relevant to offline mode): look for
-  `integrationLoaderLogs.integrationLoadedSuccessfully` at startup, or
-  `integrationLoaderLogs.integrationSkippedOfflineMode` if
-  `OFFLINE_MODE=true` correctly excluded an OAuth integration.
+- **Confirming an integration loaded**: look for
+  `integrationLoaderLogs.integrationLoadedSuccessfully` at startup.
 - **Correlating a full request**: grab the `requestId` from any one line in
   the flow, then grep the whole log file for it - every log in that
   request's path shares it (see `docs/docs/observability/log.md`).
