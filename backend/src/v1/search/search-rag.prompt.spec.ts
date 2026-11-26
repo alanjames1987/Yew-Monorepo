@@ -50,13 +50,17 @@ describe('buildSearchRagSystemPrompt', () => {
 });
 
 describe('buildSearchRagUserPrompt', () => {
-  it('numbers each source with its source and date, using the passage text', () => {
+  it('numbers each source with its source, title and date, using the passage text', () => {
     const { prompt, includedCount, droppedCount } = buildSearchRagUserPrompt(
       'plans',
       [
         source({ passage: 'First matched passage' }),
         source({
-          content: { integrationDomain: 'slack', externalTimestamp: null },
+          content: {
+            integrationDomain: 'slack',
+            externalTimestamp: null,
+            content: {},
+          },
           passage: 'Second matched passage',
         }),
       ],
@@ -66,9 +70,44 @@ describe('buildSearchRagUserPrompt', () => {
     expect(droppedCount).toBe(0);
     expect(prompt).toContain('Search query: plans');
     expect(prompt).toContain(
-      '[1] source: gmail date: 2026-01-02T03:04:05.000Z\nFirst matched passage',
+      '[1] source: gmail title: Planning date: 2026-01-02T03:04:05.000Z\nFirst matched passage',
     );
     expect(prompt).toContain('[2] source: slack\nSecond matched passage');
+  });
+
+  it('names each source by its title even when the passage does not contain it', () => {
+    const { prompt } = buildSearchRagUserPrompt('ben accounting job', [
+      source({
+        content: {
+          integrationDomain: 'jellyfin',
+          externalTimestamp: null,
+          content: {
+            title: 'Parks and Recreation - S04E10 - Citizen Knope [eng]',
+          },
+        },
+        passage: "I'm about to take a job doing in-house accounting",
+      }),
+    ]);
+
+    expect(prompt).toContain(
+      "[1] source: jellyfin title: Parks and Recreation - S04E10 - Citizen Knope [eng]\nI'm about to take a job doing in-house accounting",
+    );
+  });
+
+  it('prefers title over subject and keeps the header on one line', () => {
+    const { prompt } = buildSearchRagUserPrompt('plans', [
+      source({
+        content: {
+          externalTimestamp: null,
+          content: { title: 'Line one\n  line two', subject: 'Ignored' },
+        },
+      }),
+    ]);
+
+    expect(prompt).toContain(
+      '[1] source: gmail title: Line one line two\nThe relevant passage',
+    );
+    expect(prompt).not.toContain('Ignored');
   });
 
   it('prefers the passage over searchableText', () => {
