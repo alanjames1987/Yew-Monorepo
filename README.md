@@ -75,7 +75,7 @@ Yew Search uses a Fair-Code licensing model. See:
 
 - `LICENSE.md`
 - `LICENSE_COMMERCIAL.md`
-- `docs/docs/license/faq.md`
+- `docs/homelab/license/faq.md`
 
 ## Quick Links
 

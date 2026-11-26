@@ -7,7 +7,7 @@ without needing a homelab, a server, or any cloud accounts.
 For a printable progress checklist see [Local Deployment Checklist](local-deployment-checklist).
 
 > **Want to actually self-host Yew Search on your own hardware**, not just
-> run it locally for development? See [Server Deployment](/docs/getting-started/server-deployment)'s
+> run it locally for development? See [Server Deployment](/homelab/getting-started/server-deployment)'s
 > Homelab section instead - it uses a different, Elasticsearch-included
 > compose file (`infra/homelab/docker-compose.yaml`). Everything below,
 > including the "Fully Offline" one-command flow, is for local development
@@ -200,7 +200,7 @@ You should see:
   Name: Your Name
 ```
 
-For all available CLI commands see [List of CLI Commands](/docs/backend/cli/list-of-commands).
+For all available CLI commands see [List of CLI Commands](/homelab/cli/list-of-commands).
 
 ---
 

@@ -5,7 +5,7 @@ design, layout, or page copy here - that's a later pass. Every page below
 has to earn its spot; "sites like this usually have one" is not, by itself,
 a reason to build it. Grounded in the real roadmap
 (`docs/developer-docs/roadmap/README.md`), the real license FAQ
-(`docs/docs/license/faq.md`), the current (overloaded) `about.astro`, and
+(`docs/homelab/license/faq.md`), the current (overloaded) `about.astro`, and
 how the companies we've already named as inspirations
 (`docs/developer-docs/other-companies/company-inspiration.md` - GitLab,
 n8n, Mattermost, MongoDB, Elastic, HashiCorp, Sentry, TimescaleDB, Nango,
@@ -51,7 +51,7 @@ Home Assistant) structure their own fair-code/open-core marketing sites.
   this central to the brand needs backing or it's just a slogan.
 
 - **Fair-Code Licensing** - We already wrote a full FAQ for this
-  (`docs/docs/license/faq.md`) because fair-code is a real point of
+  (`docs/homelab/license/faq.md`) because fair-code is a real point of
   confusion: it is *not* OSI open source, and every inspiration company
   we named (n8n, Elastic, HashiCorp, Sentry) carries dedicated
   licensing-explainer content for exactly this reason. Right now this

@@ -32,7 +32,7 @@ spread across several emails.
 
 ## Before you start
 
-You need a working [homelab install](/docs/getting-started/server-deployment) and an API key for a
+You need a working [homelab install](/homelab/getting-started/server-deployment) and an API key for a
 chat model provider, or a local model server such as Ollama.
 
 ## 1. Start the agent

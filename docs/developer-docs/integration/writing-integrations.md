@@ -520,7 +520,7 @@ static async checkAvailability(): Promise<IntegrationAvailability> {
       available: false,
       title: "The My Service add-on isn't installed",
       message: "What the user can't do until it's installed.",
-      docsUrl: 'https://docs.yewsearch.com/docs/homelab/add-ons/my-service',
+      docsUrl: 'https://docs.yewsearch.com/homelab/add-ons/my-service',
     };
   }
   return { available: true };

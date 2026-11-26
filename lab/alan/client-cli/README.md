@@ -6,7 +6,7 @@ whole API from a terminal instead of the frontend. It's optimized for
 dev/test speed and automation, not consumer polish.
 
 This is different from the built-in backend CLI
-(`backend/src/v1/*/commands/*.ts`, see `docs/docs/backend/cli/`):
+(`backend/src/v1/*/commands/*.ts`, see `docs/homelab/cli/`):
 
 | | Built-in backend CLI | `client-cli` (this tool) |
 |---|---|---|

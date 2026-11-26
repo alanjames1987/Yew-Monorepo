@@ -72,7 +72,7 @@ homelab
 # what else at repo root might still depend on the broader match.
 !infra/homelab/
 # The homelab user docs, same reason.
-!docs/docs/homelab/
+!docs/homelab/
 
 terraform.tfstate.*
 terraform.tfvars.*

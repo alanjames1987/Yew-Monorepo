@@ -68,13 +68,13 @@ function HomepageHeader() {
         <div className={styles.buttons}>
           <Link
             className="button button--secondary button--lg"
-            to="docs/getting-started"
+            to="/homelab/getting-started"
             style={{marginRight: '1rem'}}>
             Get Started
           </Link>
           <Link
             className="button button--outline button--secondary button--lg"
-            to="docs/getting-started/server-deployment">
+            to="/homelab/getting-started/server-deployment">
             Installation Guide
           </Link>
         </div>
@@ -114,7 +114,7 @@ function QuickLinks(): ReactNode {
               </div>
               <div className="card__body">
                 <p>Learn how to install, configure, and use Yew Search.</p>
-                <Link to="/docs/getting-started">Read the docs →</Link>
+                <Link to="/homelab/getting-started">Read the docs →</Link>
               </div>
             </div>
           </div>
@@ -125,7 +125,7 @@ function QuickLinks(): ReactNode {
               </div>
               <div className="card__body">
                 <p>Set up your first user account using the CLI.</p>
-                <Link to="/docs/backend/cli/list-of-commands">Create a user →</Link>
+                <Link to="/homelab/cli/list-of-commands">Create a user →</Link>
               </div>
             </div>
           </div>

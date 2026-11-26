@@ -62,7 +62,7 @@ There is no `lastAccessedAt` or `metadata` field - this row isn't touched on eve
 2. `UserSessionService.createOne()` either inserts a new `user_session` row keyed by the current `req.session.id`, or - if a row for that `sessionId` already exists (the same browser session logging in again) - updates it in place instead of inserting a duplicate, since `sessionId` is a unique column.
 3. Sets `req.session.userId` on the real Redis-backed session - this is the actual authentication state.
 
-There is **no registration endpoint**. Users are created exclusively via the CLI (`user:create`, see [List of CLI Commands](/docs/backend/cli/list-of-commands)).
+There is **no registration endpoint**. Users are created exclusively via the CLI (`user:create`, see [List of CLI Commands](/homelab/cli/list-of-commands)).
 
 ### Request authentication: `AuthorizationGuard`
 

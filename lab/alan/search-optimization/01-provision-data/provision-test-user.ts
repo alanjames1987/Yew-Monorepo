@@ -9,7 +9,7 @@ import { newPostgresClient } from '../lib/postgres-client';
  * as TEST_USER_ID / TEST_USER_SESSION_COOKIE - deliberately does not write
  * .env directly, so it never clobbers other values already set there.
  *
- * NOT using the `user:create` CLI command (docs/docs/backend/cli/list-of-commands.md) -
+ * NOT using the `user:create` CLI command (docs/homelab/cli/list-of-commands.md) -
  * confirmed it's currently broken: CliModule manually re-declares
  * UserIntegrationContentService as a provider without also providing
  * OpenSearchContentService, which that service now depends on - a

@@ -18,7 +18,7 @@ COPY sidebars.ts ./
 COPY sidebars-developers.ts ./
 
 # Copy source and assets
-COPY docs ./docs
+COPY homelab ./homelab
 COPY developer-docs ./developer-docs
 COPY blog ./blog
 COPY src ./src

@@ -370,7 +370,7 @@ export class EmbeddingOpenSearchService {
 
     // Built once and reused for both the actual call and the debug
     // response (SearchService's `debug=true` query param) - see
-    // docs/docs/backend/embeddings-setup.md and search.service.ts.
+    // docs/homelab/configuration/embeddings-setup.md and search.service.ts.
     const request = {
       index,
       body: {

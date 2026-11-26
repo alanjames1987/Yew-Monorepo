@@ -5,7 +5,7 @@ import {
 } from '../../../common/config/secrets';
 import { probeService } from '../../../common/service-status/service-probe';
 
-const DOCS_URL = 'https://docs.yewsearch.com/docs/homelab/add-ons/web-crawler';
+const DOCS_URL = 'https://docs.yewsearch.com/homelab/add-ons/web-crawler';
 
 // The crawler renders every page through browserless and has no fallback,
 // so it can only run when the web crawler add-on is installed

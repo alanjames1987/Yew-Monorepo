@@ -50,7 +50,11 @@ const config: Config = {
     [
       'classic',
       {
+        // Homelab users' docs: installing, configuring and running Yew.
+        // Developer docs are the separate 'developers' instance below.
         docs: {
+          path: 'homelab',
+          routeBasePath: 'homelab',
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/alanjames1987/yew-monorepo',
         },
@@ -92,7 +96,7 @@ const config: Config = {
           type: 'docSidebar',
           sidebarId: 'tutorialSidebar',
           position: 'left',
-          label: 'Docs',
+          label: 'Homelab',
         },
         {
           type: 'docSidebar',
@@ -109,8 +113,8 @@ const config: Config = {
           title: 'Yew Search',
           items: [
             {
-              label: 'Docs',
-              to: '/docs/getting-started',
+              label: 'Homelab',
+              to: '/homelab/getting-started',
             },
           ],
         },

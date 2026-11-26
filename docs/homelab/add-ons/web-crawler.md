@@ -41,7 +41,7 @@ The add-on is two containers:
 
 ## Before you start
 
-You need a working [homelab install](/docs/getting-started/server-deployment).
+You need a working [homelab install](/homelab/getting-started/server-deployment).
 
 ## 1. Add the two tokens
 

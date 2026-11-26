@@ -542,7 +542,7 @@ pnpm run test:cov
 **Current (OpenSearch, hybrid text + vector):**
 - Dedicated search engine, explicit index mapping (not dynamic-mapped)
 - This moved up from the originally-planned V2 timing into the current default - see the [Roadmap](../roadmap/README.md) for why
-- Requires an additional container (included in the [homelab deployment](/docs/getting-started/server-deployment), not in the local dev "Fully Offline" flow)
+- Requires an additional container (included in the [homelab deployment](/homelab/getting-started/server-deployment), not in the local dev "Fully Offline" flow)
 - Vector search is optional/configurable on top of text search, not a hard requirement
 
 **Fallback (PostgreSQL):**

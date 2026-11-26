@@ -368,5 +368,5 @@ on:
 ## Related Documentation
 
 - [Why CalVer?](../what-we-picked/why-calver.md) - Explanation of our versioning strategy
-- [Server Deployment](/docs/getting-started/server-deployment) - Using versioned images in docker-compose
+- [Server Deployment](/homelab/getting-started/server-deployment) - Using versioned images in docker-compose
 - [Architecture](../getting-started/architecture.md) - System architecture overview

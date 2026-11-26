@@ -8,7 +8,7 @@ This is deliberately separate from the [Roadmap](./README.md) and [Detailed Road
 
 **Resolved** (this section originally described a gap in an AWS-hosted
 deployment; production now runs entirely on the homelab, not AWS - see
-[Server Deployment](/docs/getting-started/server-deployment)). Verified
+[Server Deployment](/homelab/getting-started/server-deployment)). Verified
 directly: `yew-backend-prod`'s own environment has `LOGGING_ENABLED`,
 `TRACING_ENABLED`, and `METRICS_ENABLED` all `true`, pointing at
 `loki`/`tempo` hostnames also on the homelab, and `loki`, `tempo`,

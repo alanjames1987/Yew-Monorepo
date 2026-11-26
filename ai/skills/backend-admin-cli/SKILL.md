@@ -14,7 +14,7 @@ Two different CLIs exist in this repo - don't confuse them:
 | Auth | None - has direct DB access | Real session, like a browser |
 | Purpose | Local admin/bootstrapping | Simulating a real API client |
 
-Full reference: `docs/docs/backend/cli/list-of-commands.md`. This skill
+Full reference: `docs/homelab/cli/list-of-commands.md`. This skill
 covers the commands and reset recipe most relevant to the agentic loop.
 
 ## Running commands
@@ -39,7 +39,7 @@ you're running against the containerized backend. **`pnpm run cli`
 against `src/cli/cli.ts`, and the Dockerfile deletes `src/` after building.
 Confirmed by hitting this directly: it fails completely silently (exit 1,
 zero output) rather than with a clear error - see
-`docs/docs/backend/cli/list-of-commands.md`'s Troubleshooting section if
+`docs/homelab/cli/list-of-commands.md`'s Troubleshooting section if
 you ever see that again from a *different* cause.
 
 ## Commands
