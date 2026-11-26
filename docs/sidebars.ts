@@ -1,35 +1,71 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
 // Homelab users' docs (served at /homelab) - "how do I run and use Yew
-// Search".
+// Search". The groups follow the web app's own sidebar, so a page in the
+// app and its doc are found in the same place.
 // Developer/contributor docs (backend/frontend internals, integration
 // authoring, observability, style, testing, ADRs) live in their own
 // instance - see sidebars-developers.ts.
+//
+// The two add-on pages stay under add-ons/ because the app links to
+// /homelab/add-ons/agent and /homelab/add-ons/web-crawler directly.
 const sidebars: SidebarsConfig = {
   tutorialSidebar: [
+    'getting-started/getting-started',
+
     {
       type: 'category',
-      label: 'Getting Started',
+      label: 'Installation',
+      items: ['installation/docker', 'installation/first-time-setup'],
+    },
+
+    {
+      type: 'category',
+      label: 'Integrations',
       items: [
-        'getting-started/getting-started',
-        'getting-started/server-deployment',
+        'integrations/browse-integrations',
+        'add-ons/web-crawler',
+        'integrations/google',
+        'integrations/my-integrations',
+        'integrations/tasks',
       ],
     },
 
     {
       type: 'category',
-      label: 'Configuration',
+      label: 'Configs',
       items: [
-        'configuration/embeddings-setup',
-        'configuration/rag-and-agent-config-setup',
-        'cli/list-of-commands',
+        'configs/embedding-configs',
+        'configs/summary-configs',
+        'configs/agent-configs',
+        'add-ons/agent',
+        'configs/rerank-configs',
+        'configs/citation-configs',
       ],
     },
 
     {
       type: 'category',
-      label: 'Add-ons',
-      items: ['add-ons/agent', 'add-ons/web-crawler'],
+      label: 'Search',
+      items: ['search/search', 'search/search-history'],
+    },
+
+    {
+      type: 'category',
+      label: 'Admin',
+      items: ['admin/users'],
+    },
+
+    {
+      type: 'category',
+      label: 'Account',
+      items: [
+        'account/settings',
+        'account/profile',
+        'account/sessions',
+        'account/api-keys',
+        'account/oauth-tokens',
+      ],
     },
 
     // Business/about content - candidate for moving to the main website
@@ -37,9 +73,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'About',
-      items: [
-        'license/faq',
-      ],
+      items: ['license/faq'],
     },
   ],
 };

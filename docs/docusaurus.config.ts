@@ -107,6 +107,12 @@ const config: Config = {
           position: 'left',
           label: 'Developers',
         },
+        {
+          // Yew Search running over these docs, open to anyone.
+          href: 'https://answers.yewsearch.com',
+          position: 'left',
+          label: 'Ask a Question',
+        },
       ],
     },
     footer: {

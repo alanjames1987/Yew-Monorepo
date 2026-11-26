@@ -74,7 +74,7 @@ function HomepageHeader() {
           </Link>
           <Link
             className="button button--outline button--secondary button--lg"
-            to="/homelab/getting-started/server-deployment">
+            to="/homelab/installation/docker">
             Installation Guide
           </Link>
         </div>
@@ -124,8 +124,8 @@ function QuickLinks(): ReactNode {
                 <Heading as="h3">👤 Create Users</Heading>
               </div>
               <div className="card__body">
-                <p>Set up your first user account using the CLI.</p>
-                <Link to="/homelab/cli/list-of-commands">Create a user →</Link>
+                <p>Set up your first user account in the web app.</p>
+                <Link to="/homelab/installation/first-time-setup">Create a user →</Link>
               </div>
             </div>
           </div>

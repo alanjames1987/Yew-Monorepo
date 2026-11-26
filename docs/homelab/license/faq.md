@@ -1,52 +1,48 @@
+---
+title: License FAQ
+sidebar_label: License FAQ
+---
+
 # Yew Search License FAQ
 
-This document explains the Yew Search Fair-Code License in simple terms. It is
-meant to make our intentions clear to everyday users and companies.
+This document explains the Yew Search Fair-Code License in simple terms. It is meant to make our intentions clear to everyday users and companies.
 
 ---
 
-## Is Yew Search open source?
+## Is Yew Search Open Source?
 
 No. Yew Search is not open source under the OSI definition.
 
-It is **Fair-Code**: the source is public, you can use it, modify it, and run it
-yourself, but companies cannot take the project and resell it as their own
-service.
+It is **Fair-Code**: the source is public, you can use it, modify it, and run it yourself, but companies cannot take the project and resell it as their own service.
 
 ---
 
-## Why Fair-Code instead of open source?
+## Why Fair-Code Instead of Open Source?
 
-Because we want to avoid the common situation where a large company-especially a
-cloud provider-takes an open-source project, rebrands it, sells it, and keeps
-all the revenue without contributing anything back.
+Because we want to avoid the common situation where a large company, especially a cloud provider, takes an open-source project, rebrands it, sells it, and keeps all the revenue without contributing anything back.
 
-We want to protect the community’s work from being turned into someone else’s
-business.
+We want to protect the community’s work from being turned into someone else’s business.
 
-Fair-Code keeps the project sustainable without limiting what individual users
-can do.
+Fair-Code keeps the project sustainable without limiting what individual users can do.
 
 ---
 
-## What can individuals do with Yew Search?
+## What Can Individuals Do With Yew Search?
 
-Everything.
+Almost everything.
 
-If you’re a person running Yew Search for yourself, your family, your homelab,
-or just experimenting:
+If you’re a person running Yew Search for yourself, your family, your homelab, or experimenting:
 
 - You can run it anywhere
 - You can modify the code
 - You can fork it
-- You can share it for free
-- You can do anything you would normally do with open source
+- You can share it, as long as you share it free of charge, for non-commercial purposes, and with the license included
 
-**Individuals lose no freedom compared to traditional open-source software.**
+What you can't do is sell it or run it as a hosted service for other people.
 
 ---
 
-## What can companies do?
+## What Can Companies Do?
 
 Companies can:
 
@@ -69,10 +65,9 @@ In simple terms:
 
 ---
 
-## Why restrict hosting and resale?
+## Why Restrict Hosting and Resale?
 
-Because hosting and resale are the primary ways large companies profit from open
-source without giving anything back.
+Because hosting and resale are the primary ways large companies profit from open source without giving anything back.
 
 Fair-Code prevents the situation where:
 
@@ -82,12 +77,11 @@ Fair-Code prevents the situation where:
 - Pays nothing
 - Gives nothing back
 
-This has happened repeatedly to other search, database, and developer tools
-projects. Fair-Code avoids that outcome.
+This has happened repeatedly to other search, database, and developer tools projects. Fair-Code avoids that outcome.
 
 ---
 
-## Do companies have to pay to use Yew Search?
+## Do Companies Have to Pay to Use Yew Search?
 
 Only if they want to use it in a **customer-facing or commercial way**, such as:
 
@@ -97,26 +91,25 @@ Only if they want to use it in a **customer-facing or commercial way**, such as:
 - Providing it as a service or integration to clients
 - Running a multi-tenant or public deployment
 
-Internal use-inside your own business-is always free.
+Internal use, inside your own business, is always free.
 
 ---
 
-## Will Yew Search ever become open source?
+## Will Yew Search Ever Become Open Source?
 
 Yew Search will **never** be open source under an OSI-approved license.
 
-We believe in open access to source code, but not in licensing terms that allow
-large companies to resell community work without contributing back.
+We believe in open access to source code, but not in licensing terms that allow large companies to resell community work without contributing back.
 
 Fair-Code is the long-term licensing model for Yew Search.
 
 ---
 
-## What does this mean for me?
+## What Does This Mean for Me?
 
 If you are an individual user, hobbyist, homelab enthusiast, or developer:
 
-**Yew Search behaves just like open source for you.**
+**For your own use, Yew Search works the way open source does.**
 
 You can:
 
@@ -126,12 +119,11 @@ You can:
 - Self-host it
 - Share it non-commercially
 
-Nothing changes about how you use or interact with the software.
+The limits only apply to selling Yew Search or hosting it for other people.
 
 If you are a company:
 
 - Internal use is free
 - Commercial resale or hosting requires a paid license
 
-The only restrictions exist to prevent unfair commercial exploitation and to
-ensure the project remains healthy and sustainable.
+The only restrictions exist to prevent unfair commercial exploitation and to ensure the project remains healthy and sustainable.
