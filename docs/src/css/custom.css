@@ -14,6 +14,11 @@
  */
 
 :root {
+  /* The app's fonts (frontend/src/app.css): the system UI font. */
+  --ifm-font-family-base: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --ifm-heading-font-family: var(--ifm-font-family-base);
+  --ifm-font-family-monospace: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
   /* --- Primary Color Palette --- */
   --ifm-color-primary: hsl(142.1 76.2% 36.3%);
   --ifm-color-primary-dark: hsl(142.1, 76.2%, 32.3%);

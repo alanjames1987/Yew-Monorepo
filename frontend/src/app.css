@@ -1,6 +1,16 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* The Yew font: the visitor's own system UI font (San Francisco on macOS,
+   Segoe UI on Windows, Noto Sans/Cantarell on Linux). The app sets the
+   standard; answers, the docs and the website use exactly these stacks.
+   Spelled out instead of relying on Tailwind's defaults, which changed
+   between Tailwind versions. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
