@@ -8,7 +8,7 @@ import { config } from "../config";
 
 <Layout
   title="Self-Hosting"
-  description="Yew Search runs on your own hardware - a homelab server or a Raspberry Pi - with one Docker Compose file. No cloud account required."
+  description="Yew Search runs on your own hardware with one Docker Compose file. No cloud account required."
 >
   <Container>
     <Sectionhead>
@@ -19,10 +19,10 @@ import { config } from "../config";
     </Sectionhead>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-forest-700">
+      <h2 class="font-bold text-3xl text-brand-600">
         Why self-host
       </h2>
-      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+      <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         The homelab community has already proven this works for photo
         storage, password managers, and home automation. Search across your
         own email, sites, and files is no different - it's your data, so it
@@ -31,25 +31,26 @@ import { config } from "../config";
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-forest-700">
+      <h2 class="font-bold text-3xl text-brand-600">
         What it takes
       </h2>
-      <ul class="list-disc list-inside space-y-2 text-lg text-slate-600 dark:text-slate-400">
-        <li>A single Docker Compose file - Postgres, OpenSearch, backend, and frontend, all included</li>
-        <li>Runs on modest hardware, including a Raspberry Pi 4</li>
-        <li>Vector search is optional - text search alone works without running an embedding model at all</li>
+      <ul class="list-disc list-inside space-y-2 text-lg text-zinc-600 dark:text-zinc-400">
+        <li>A single Docker Compose file - Postgres, Redis, OpenSearch, the Hatchet task queue, the backend and the web app, six containers in all</li>
+        <li>An x86_64 machine with enough memory for OpenSearch, which reserves 1 GB on its own</li>
+        <li>Add-ons when you want them: the web crawler and the agent each come as their own Compose file</li>
+        <li>AI models on your terms - run them on your own Ollama server, or use a hosted provider you configure yourself</li>
         <li>Put your own reverse proxy (Traefik, Caddy, nginx) in front for TLS - that part is yours to configure, since it depends on how you're exposing it</li>
       </ul>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
-      <h2 class="font-bold text-3xl text-forest-700">
+      <h2 class="font-bold text-3xl text-brand-600">
         Free, for real
       </h2>
-      <p class="text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+      <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         Self-hosting for personal use costs nothing and stays that way -
         that's not an introductory offer. See the
-        <a href="/licensing" class="text-forest-700 hover:underline">licensing page</a>
+        <a href="/licensing" class="text-brand-600 hover:underline">licensing page</a>
         for exactly what that does and doesn't cover.
       </p>
     </div>

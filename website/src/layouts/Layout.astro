@@ -45,10 +45,13 @@ const makeDescription =
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="generator" content={Astro.generator} />
 
-    <!-- Initialize theme before page renders to prevent flash -->
+    <!-- Light by default; dark only when the visitor picked it with the
+         navbar toggle. Runs before the page renders to prevent a flash. -->
     <script is:inline>
-      const theme = localStorage.getItem('theme') ||
-                    (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      let theme = 'light';
+      try {
+        theme = localStorage.getItem('theme') || 'light';
+      } catch (err) {}
       if (theme === 'dark') {
         document.documentElement.classList.add('dark');
       }

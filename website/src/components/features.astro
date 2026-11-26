@@ -6,43 +6,49 @@ const features = [
   {
     title: "Privacy First",
     description:
-      "Self-hosted on your hardware. Your data never leaves your infrastructure. No third-party services, no tracking, no data mining.",
+      "Self-hosted on your hardware. Your data stays in your own database and search index. Run the AI models on your own Ollama server, or pick a hosted provider yourself. No tracking, no data mining.",
     icon: "bx:bxs-lock-alt",
   },
   {
     title: "Search Everything",
     description:
-      "One search box for Gmail, your own websites, FTP servers, and more. Full-text search with relevance ranking. Find what you need, instantly.",
+      "One search box for Gmail, Google Calendar, your own websites, FTP servers and your Jellyfin library. Keyword search and optional vector search by meaning, combined into one ranked list, then refined by an optional reranker.",
     icon: "bx:bxs-search-alt-2",
+  },
+  {
+    title: "Summaries With Sources",
+    description:
+      "Get a written answer from your top results, with the sources that support it listed underneath and scored, so you can check every claim.",
+    icon: "bx:bxs-quote-alt-left",
+  },
+  {
+    title: "An Agent for Harder Questions",
+    description:
+      "When one search isn't enough, the agent runs its own searches, reads what it finds, and writes an answer that cites your data.",
+    icon: "bx:bxs-bot",
+  },
+  {
+    title: "MCP Access",
+    description:
+      "A read-only MCP server lets the AI tools you already use, like Claude, search and read your indexed content with an API key.",
+    icon: "bx:bxs-plug",
   },
   {
     title: "Crawl Your Websites",
     description:
-      "Point it at a seed URL and Yew Search crawls same-host pages, following links automatically to build a searchable index of your own sites.",
+      "Point it at a seed URL and Yew Search renders and crawls same-host pages, JavaScript included, following links to build a searchable index of your own sites.",
     icon: "bx:globe",
   },
   {
     title: "Mirror FTP Archives",
     description:
-      "Recursively scans FTP servers, subdirectories included, to discover and index text files - documents, notes, subtitles, and more - across your archives.",
+      "Scans FTP and FTPS servers, subdirectories included, to discover and index text files - documents, notes, and more - across your archives.",
     icon: "bx:bxs-folder-open",
-  },
-  {
-    title: "Raspberry Pi Ready",
-    description:
-      "Runs on Raspberry Pi 4 (4GB+). Minimal resource usage. No cloud dependencies. Perfect for homelabs.",
-    icon: "bx:bxs-server",
-  },
-  {
-    title: "MCP Access",
-    description:
-      "An MCP server lets your own AI tools search and read your indexed content directly - early and still evolving, but real.",
-    icon: "bx:bxs-plug",
   },
   {
     title: "Automatic Sync",
     description:
-      "Background polling keeps your data up-to-date. Configurable sync intervals. Never miss an email or message.",
+      "Background syncing keeps your data up to date. Set how often each source is checked, from every 5 minutes to once a day.",
     icon: "bx:bx-refresh",
   },
   {
@@ -58,12 +64,12 @@ const features = [
   {
     features.map((item) => (
       <div class="flex gap-4 items-start">
-        <div class="mt-1 bg-forest-700 rounded-full p-2 w-8 h-8 shrink-0">
+        <div class="mt-1 bg-brand-600 rounded-full p-2 w-8 h-8 shrink-0">
           <Icon class="text-white" name={item.icon} aria-hidden="true" />
         </div>
         <div>
           <h3 class="font-semibold text-lg">{item.title}</h3>{" "}
-          <p class="text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">{item.description}</p>
+          <p class="text-zinc-600 dark:text-zinc-400 mt-2 leading-relaxed">{item.description}</p>
         </div>
       </div>
     ))

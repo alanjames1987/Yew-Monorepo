@@ -1,18 +1,18 @@
-/* Forest theme base styles - parchment in light mode, night forest in dark */
+/* Base colors, matching the app (frontend/src/app.css). See branding/colors.md. */
 
 body {
-  background-color: #faf6ee; /* parchment */
-  color: #261d14; /* bark-900 */
+  background-color: #ffffff; /* background */
+  color: #09090b; /* foreground */
 }
 
 html.dark body {
-  background-color: #0d1a14; /* night-bg */
-  color: #ece2d7; /* bark-100 */
+  background-color: #0c0a09; /* dark background */
+  color: #f2f2f2; /* dark foreground */
 }
 
 ::selection {
-  background-color: #dcaa3c; /* gold-400 */
-  color: #14291b; /* forest-900 */
+  background-color: #bbf7d0; /* brand-200 */
+  color: #052e16; /* brand-950 */
 }
 
 h1,

@@ -26,7 +26,7 @@ import { config } from "../config";
           src={heroLogo.src}
           alt="Yew Search"
           loading="eager"
-          class="rounded-[110px]"
+          class="rounded-[110px] dark:invert"
         />
       </div>
       <div>
@@ -34,18 +34,18 @@ import { config } from "../config";
           class="text-5xl lg:text-6xl xl:text-7xl font-bold lg:tracking-tight xl:tracking-tighter">
           One place for your knowledge. Self-hosted. Private.
         </h1>
-        <p class="text-lg mt-6 text-slate-600 dark:text-slate-400 max-w-xl">
+        <p class="text-lg mt-6 text-zinc-600 dark:text-zinc-400 max-w-xl">
           Search, summarize, and connect your own AI tools to everything across Gmail, your own websites, and FTP servers - unified, searchable, and running on your hardware, not someone else's.
         </p>
         <div class="mt-8 flex flex-col sm:flex-row gap-4">
           <a
             href={config.getStartedUrl}
-            class="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-white bg-forest-700 hover:bg-forest-800 rounded-lg transition-colors">
+            class="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors">
             Get Started
           </a>
           <a
             href={config.docsUrl}
-            class="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-bark-800 dark:text-bark-100 bg-bark-100 dark:bg-night-surface2 hover:bg-bark-200 dark:hover:bg-night-surface rounded-lg transition-colors">
+            class="inline-flex items-center justify-center px-6 py-3 text-base font-medium text-zinc-800 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-stone-900 rounded-lg transition-colors">
             View Documentation
           </a>
         </div>
@@ -62,38 +62,38 @@ import { config } from "../config";
         <h2 class="text-4xl lg:text-5xl font-bold lg:tracking-tight">
           How It Works
         </h2>
-        <p class="text-lg mt-4 text-slate-600 dark:text-slate-400">
+        <p class="text-lg mt-4 text-zinc-600 dark:text-zinc-400">
           Get started in three simple steps
         </p>
       </div>
 
       <div class="grid md:grid-cols-3 gap-10">
         <div class="text-center">
-          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-forest-700 text-white text-2xl font-bold">
+          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-brand-600 text-white text-2xl font-bold">
             1
           </div>
           <h3 class="text-xl font-semibold mb-2">Install on Your Server</h3>
-          <p class="text-slate-600 dark:text-slate-400">
-            Deploy with Docker on your Raspberry Pi, homelab server, or any Linux machine.
+          <p class="text-zinc-600 dark:text-zinc-400">
+            Deploy with Docker Compose on your homelab server or any x86_64 machine.
           </p>
         </div>
 
         <div class="text-center">
-          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-forest-700 text-white text-2xl font-bold">
+          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-brand-600 text-white text-2xl font-bold">
             2
           </div>
           <h3 class="text-xl font-semibold mb-2">Connect Your Sources</h3>
-          <p class="text-slate-600 dark:text-slate-400">
-            Use OAuth to securely connect Gmail, or point Yew Search at a website or FTP server to crawl and index it directly.
+          <p class="text-zinc-600 dark:text-zinc-400">
+            Sign in with Google to connect Gmail and Google Calendar, or point Yew Search at a website, an FTP server or your Jellyfin library.
           </p>
         </div>
 
         <div class="text-center">
-          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-forest-700 text-white text-2xl font-bold">
+          <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-brand-600 text-white text-2xl font-bold">
             3
           </div>
           <h3 class="text-xl font-semibold mb-2">Start Searching</h3>
-          <p class="text-slate-600 dark:text-slate-400">
+          <p class="text-zinc-600 dark:text-zinc-400">
             Search all your data in one place. Fast, private, and always under your control.
           </p>
         </div>
@@ -102,7 +102,7 @@ import { config } from "../config";
       <div class="text-center mt-12">
         <a
           href={config.docsUrl}
-          class="inline-flex items-center text-forest-700 hover:text-forest-800 font-medium">
+          class="inline-flex items-center text-brand-600 hover:text-brand-700 font-medium">
           Read the installation guide →
         </a>
       </div>
@@ -118,23 +118,23 @@ import { config } from "../config";
         </h2>
       </div>
       <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-6 max-w-4xl mx-auto text-center">
-        <a href="/product" class="p-4 rounded-lg hover:bg-forest-50 dark:hover:bg-night-surface transition-colors">
-          <span class="font-semibold text-forest-700">Product</span>
+        <a href="/product" class="p-4 rounded-lg hover:bg-brand-50 dark:hover:bg-stone-900 transition-colors">
+          <span class="font-semibold text-brand-600">Product</span>
         </a>
-        <a href="/mcp" class="p-4 rounded-lg hover:bg-forest-50 dark:hover:bg-night-surface transition-colors">
-          <span class="font-semibold text-forest-700">MCP</span>
+        <a href="/mcp" class="p-4 rounded-lg hover:bg-brand-50 dark:hover:bg-stone-900 transition-colors">
+          <span class="font-semibold text-brand-600">MCP</span>
         </a>
-        <a href="/integrations" class="p-4 rounded-lg hover:bg-forest-50 dark:hover:bg-night-surface transition-colors">
-          <span class="font-semibold text-forest-700">Integrations</span>
+        <a href="/integrations" class="p-4 rounded-lg hover:bg-brand-50 dark:hover:bg-stone-900 transition-colors">
+          <span class="font-semibold text-brand-600">Integrations</span>
         </a>
-        <a href="/self-hosting" class="p-4 rounded-lg hover:bg-forest-50 dark:hover:bg-night-surface transition-colors">
-          <span class="font-semibold text-forest-700">Self-Hosting</span>
+        <a href="/self-hosting" class="p-4 rounded-lg hover:bg-brand-50 dark:hover:bg-stone-900 transition-colors">
+          <span class="font-semibold text-brand-600">Self-Hosting</span>
         </a>
-        <a href="/privacy" class="p-4 rounded-lg hover:bg-forest-50 dark:hover:bg-night-surface transition-colors">
-          <span class="font-semibold text-forest-700">Privacy</span>
+        <a href="/privacy" class="p-4 rounded-lg hover:bg-brand-50 dark:hover:bg-stone-900 transition-colors">
+          <span class="font-semibold text-brand-600">Privacy</span>
         </a>
-        <a href="/licensing" class="p-4 rounded-lg hover:bg-forest-50 dark:hover:bg-night-surface transition-colors">
-          <span class="font-semibold text-forest-700">Licensing</span>
+        <a href="/licensing" class="p-4 rounded-lg hover:bg-brand-50 dark:hover:bg-stone-900 transition-colors">
+          <span class="font-semibold text-brand-600">Licensing</span>
         </a>
       </div>
     </div>
