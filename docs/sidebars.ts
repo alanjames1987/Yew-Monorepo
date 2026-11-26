@@ -28,7 +28,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Add-ons',
-      items: ['homelab/add-ons/agent'],
+      items: ['homelab/add-ons/agent', 'homelab/add-ons/web-crawler'],
     },
 
     // Business/about content - candidate for moving to the main website

@@ -1,17 +1,15 @@
 const mockSecrets = { AGENT_SERVICE_URL: 'http://yew-agent:8600' };
 jest.mock('../../common/config/secrets', () => mockSecrets);
 
-import {
-  readAgentServiceStatus,
-  resetAgentServiceStatusCache,
-} from './agent-service-status';
+import { readAgentServiceStatus } from './agent-service-status';
+import { resetServiceProbeCache } from '../../common/service-status/service-probe';
 
 describe('readAgentServiceStatus', () => {
   const fetchMock = jest.fn();
 
   beforeEach(() => {
     mockSecrets.AGENT_SERVICE_URL = 'http://yew-agent:8600';
-    resetAgentServiceStatusCache();
+    resetServiceProbeCache();
     fetchMock.mockReset();
     global.fetch = fetchMock as any;
   });

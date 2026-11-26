@@ -20,6 +20,7 @@
   import Pencil from '@lucide/svelte/icons/pencil';
 
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
+  import CrawlerServiceWarning from '$lib/components/CrawlerServiceWarning.svelte';
 
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
@@ -521,6 +522,10 @@
           Configure your {selectedIntegration.name} integration
         </DialogDescription>
       </DialogHeader>
+
+      {#if selectedIntegration.domain === 'crawler'}
+        <CrawlerServiceWarning />
+      {/if}
 
       <div class="mb-4 space-y-2">
         <label class="text-sm font-medium" for="integration-name">Name</label>

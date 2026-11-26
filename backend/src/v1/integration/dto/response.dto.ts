@@ -99,3 +99,34 @@ export class IntegrationReadOneResponseDTO extends BaseReadOneResponseDTO {
   })
   public result: IntegrationResult;
 }
+
+export class CrawlerServiceStatusResult {
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'The backend has HEADLESS_CRAWLER_URL set (the crawler add-on is installed)',
+  })
+  public configured: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    description: 'The headless browser service answered',
+  })
+  public reachable: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    description: 'Pages are fetched through the Tor proxy',
+  })
+  public proxyConfigured: boolean;
+}
+
+export class CrawlerServiceStatusResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'integration.readCrawlerServiceStatus';
+  }
+
+  @ApiProperty({ type: CrawlerServiceStatusResult })
+  public result: CrawlerServiceStatusResult;
+}

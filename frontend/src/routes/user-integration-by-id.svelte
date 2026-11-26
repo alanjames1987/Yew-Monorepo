@@ -54,6 +54,7 @@
   import { authenticatedFetch } from '$lib/api';
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
   import { getIntegrationStatusBadge } from '$lib/integration-status';
+  import CrawlerServiceWarning from '$lib/components/CrawlerServiceWarning.svelte';
 
   // Shared warning shown before ANY attach action, from either direction
   // (this page, or the embedding-config page's mirror "Attach
@@ -1183,6 +1184,10 @@
             {manifest?.description || `Connected ${info.name} integration`}
           </p>
         </div>
+
+        {#if userIntegration.integrationDomain === 'crawler'}
+          <CrawlerServiceWarning />
+        {/if}
 
         <!-- Reauth Warning Banner -->
         {#if userIntegration.syncStatus === 'reauth_required'}
