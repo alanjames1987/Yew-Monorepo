@@ -67,9 +67,8 @@ export async function buildEmbeddings(
     }
 
     case 'google-genai': {
-      const { GoogleGenerativeAIEmbeddings } = await import(
-        '@langchain/google-genai'
-      );
+      const { GoogleGenerativeAIEmbeddings } =
+        await import('@langchain/google-genai');
       return new GoogleGenerativeAIEmbeddings({
         apiKey: credentials.apiKey,
         model: config.model,

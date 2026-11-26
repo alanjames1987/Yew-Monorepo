@@ -12,9 +12,7 @@ import {
 import type { TaskResultMessage } from './task-result.service';
 
 export type ResultIngestPath =
-  | 'queued'
-  | 'direct-too-large'
-  | 'direct-enqueue-failed';
+  'queued' | 'direct-too-large' | 'direct-enqueue-failed';
 
 /**
  * The integration worker's side of the result channel (Epic Ur41rC5J,

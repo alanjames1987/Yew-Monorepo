@@ -61,9 +61,7 @@ export interface AgentStatusEvent extends AgentStreamEventBase {
 }
 
 export type AgentCompletionOutcome =
-  | 'answered'
-  | 'max_steps_exceeded'
-  | 'error';
+  'answered' | 'max_steps_exceeded' | 'error';
 
 // Mirror of agent/src/types.ts CitedSource - the agent emits these on its
 // completion event, same shape as the rag endpoint's CitedSource.

@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class NormalizeSyncStatusReauthValue1794850000000
-  implements MigrationInterface
-{
+export class NormalizeSyncStatusReauthValue1794850000000 implements MigrationInterface {
   name = 'NormalizeSyncStatusReauthValue1794850000000';
 
   // The sync_status enum had one odd value: 'REAUTH_REQUIRED' (uppercase)

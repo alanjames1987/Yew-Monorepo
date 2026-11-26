@@ -11,13 +11,7 @@ import { OPENSEARCH_INDEX } from '../../../common/config/secrets';
 export const CONTENT_CHUNKS_INDEX = `${OPENSEARCH_INDEX || 'user_integration_content'}_chunks_alias`;
 
 export type ContentChunkType =
-  | 'prose'
-  | 'email'
-  | 'phone'
-  | 'url'
-  | 'address'
-  | 'title'
-  | 'source-segment';
+  'prose' | 'email' | 'phone' | 'url' | 'address' | 'title' | 'source-segment';
 
 export interface ContentChunkDocument {
   contentId: string;

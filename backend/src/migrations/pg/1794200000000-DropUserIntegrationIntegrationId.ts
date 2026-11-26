@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class DropUserIntegrationIntegrationId1794200000000
-  implements MigrationInterface
-{
+export class DropUserIntegrationIntegrationId1794200000000 implements MigrationInterface {
   name = 'DropUserIntegrationIntegrationId1794200000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

@@ -7,9 +7,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // stored the answer text, so the whole event is kept here for the replay.
 // Nullable: rows written before this have none, and a claim row has nothing
 // until complete().
-export class AddAgentOutputCompletion1795020000000
-  implements MigrationInterface
-{
+export class AddAgentOutputCompletion1795020000000 implements MigrationInterface {
   name = 'AddAgentOutputCompletion1795020000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

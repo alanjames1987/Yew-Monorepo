@@ -12,9 +12,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 //
 // redirect_uris intentionally stays a jsonb array - it is client-supplied,
 // validated by membership on every authorize call, and legitimately variable.
-export class DropOauthClientStaticFields1794810000000
-  implements MigrationInterface
-{
+export class DropOauthClientStaticFields1794810000000 implements MigrationInterface {
   name = 'DropOauthClientStaticFields1794810000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

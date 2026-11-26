@@ -4,9 +4,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // get fed into the reranker (the "input window", distinct from top_n which is
 // the output count). Admin-tunable per config; the application enforces a hard
 // 1000 ceiling. Defaults to 200. See src/common/llm/build-reranker.ts.
-export class AddRerankConfigCandidateLimit1794830000000
-  implements MigrationInterface
-{
+export class AddRerankConfigCandidateLimit1794830000000 implements MigrationInterface {
   name = 'AddRerankConfigCandidateLimit1794830000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

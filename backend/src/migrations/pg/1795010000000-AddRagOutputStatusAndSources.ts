@@ -6,9 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // from 12 results") and the cited sources, and rag_output only stored the
 // text, so a replay would lose its citations. Both nullable: rows written
 // before this have neither, and a claim row has nothing until complete().
-export class AddRagOutputStatusAndSources1795010000000
-  implements MigrationInterface
-{
+export class AddRagOutputStatusAndSources1795010000000 implements MigrationInterface {
   name = 'AddRagOutputStatusAndSources1795010000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

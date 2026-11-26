@@ -41,8 +41,7 @@ export interface UserIntegrationContentTask {
   updatedAt: Date;
 }
 
-export interface UserIntegrationContentTaskReadManyInput
-  extends BaseReadManyInput {
+export interface UserIntegrationContentTaskReadManyInput extends BaseReadManyInput {
   userId: string;
   inStatuses?: string[];
   inIntegrationDomains?: string[];

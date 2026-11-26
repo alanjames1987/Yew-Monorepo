@@ -27,10 +27,7 @@ const MAX_TEXT_LENGTH = 50000;
 const DEFAULT_MAX_FUTURE_DAYS = 180;
 
 export type GoogleCalendarTaskType =
-  | 'start'
-  | 'listEvents'
-  | 'listChanges'
-  | 'extendWindow';
+  'start' | 'listEvents' | 'listChanges' | 'extendWindow';
 
 export class GoogleCalendarTaskPayload {
   pageToken?: string | null;

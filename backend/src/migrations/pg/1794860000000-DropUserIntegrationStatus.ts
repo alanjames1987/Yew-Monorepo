@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class DropUserIntegrationStatus1794860000000
-  implements MigrationInterface
-{
+export class DropUserIntegrationStatus1794860000000 implements MigrationInterface {
   name = 'DropUserIntegrationStatus1794860000000';
 
   // The connection `status` field (pending/active/error/revoked) drove no

@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class DropUserIntegrationMeta1794840000000
-  implements MigrationInterface
-{
+export class DropUserIntegrationMeta1794840000000 implements MigrationInterface {
   name = 'DropUserIntegrationMeta1794840000000';
 
   // `meta` was a generic jsonb bag that nothing ever read - it was only ever

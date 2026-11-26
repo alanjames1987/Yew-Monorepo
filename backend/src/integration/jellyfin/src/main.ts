@@ -28,10 +28,7 @@ import { imageSubtitleToSrt } from './image-subtitle-ocr';
  * Jellyfin side) is spread across many small Bull jobs.
  */
 export type JellyfinTaskType =
-  | 'start'
-  | 'listItems'
-  | 'downloadSubtitle'
-  | 'detectRemovedItems';
+  'start' | 'listItems' | 'downloadSubtitle' | 'detectRemovedItems';
 
 // detectRemovedItems (XDOa1gnW): abort without deleting if more than this
 // share of the items Yew knows about would disappear in one run - a NAS

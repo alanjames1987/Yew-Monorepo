@@ -86,9 +86,8 @@ export async function buildChatModel(
     }
 
     case 'google-genai': {
-      const { ChatGoogleGenerativeAI } = await import(
-        '@langchain/google-genai'
-      );
+      const { ChatGoogleGenerativeAI } =
+        await import('@langchain/google-genai');
       return new ChatGoogleGenerativeAI({
         apiKey: credentials?.apiKey,
         model: config.model,

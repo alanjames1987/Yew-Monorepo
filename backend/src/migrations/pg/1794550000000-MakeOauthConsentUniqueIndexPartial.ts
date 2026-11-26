@@ -10,9 +10,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // QueryFailedError (500). Same partial-index pattern already used for
 // user.email and user_integration_embedding_config - scoping the
 // uniqueness constraint to non-deleted rows only.
-export class MakeOauthConsentUniqueIndexPartial1794550000000
-  implements MigrationInterface
-{
+export class MakeOauthConsentUniqueIndexPartial1794550000000 implements MigrationInterface {
   name = 'MakeOauthConsentUniqueIndexPartial1794550000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

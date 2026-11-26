@@ -8,9 +8,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // deleting a config removes its history automatically. user_id is the ancestor
 // id carried off the parent (cascade-FK rule); both are indexed for the
 // scoped/filtered history reads.
-export class CreateAgentConfigHistory1794940000000
-  implements MigrationInterface
-{
+export class CreateAgentConfigHistory1794940000000 implements MigrationInterface {
   name = 'CreateAgentConfigHistory1794940000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

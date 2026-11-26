@@ -15,10 +15,7 @@ import {
 import { gmailLogs } from './gmail.log';
 
 export type GmailTaskType =
-  | 'start'
-  | 'getEmailList'
-  | 'downloadEmail'
-  | 'checkChanges';
+  'start' | 'getEmailList' | 'downloadEmail' | 'checkChanges';
 
 export class GmailTaskPayload {
   emailId?: string | null;

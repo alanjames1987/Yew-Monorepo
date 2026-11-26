@@ -44,9 +44,8 @@ describe('IntegrationWorkerModule', () => {
   it('boots with no database, OpenSearch or Redis, and starts the task worker', async () => {
     // Required here, after the mocks, so the whole worker import graph is
     // loaded under them.
-    const { IntegrationWorkerModule } = await import(
-      './integration-worker.module'
-    );
+    const { IntegrationWorkerModule } =
+      await import('./integration-worker.module');
     const { PollingProcessor } = await import('./polling.processor');
 
     const moduleRef = await Test.createTestingModule({

@@ -17,9 +17,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // of this content (content index, content-chunks index, and the vector
 // embedding_chunks_* indices) is purged separately by the OpenSearch
 // migration of the same name - a Postgres migration can't reach it.
-export class PurgeExperimentWikipediaIngestion1794600000000
-  implements MigrationInterface
-{
+export class PurgeExperimentWikipediaIngestion1794600000000 implements MigrationInterface {
   name = 'PurgeExperimentWikipediaIngestion1794600000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

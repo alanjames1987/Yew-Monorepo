@@ -845,8 +845,7 @@ export class SearchService {
 
     for (const hit of response.hits.hits) {
       const source = hit._source as
-        | { contentId?: string; chunkText?: string }
-        | undefined;
+        { contentId?: string; chunkText?: string } | undefined;
       if (
         source?.contentId &&
         typeof source.chunkText === 'string' &&
@@ -1085,9 +1084,9 @@ export class SearchService {
       // engine(s) contributed.
       const hasDateFilter = Boolean(
         values.createdAtFrom ||
-          values.createdAtTo ||
-          values.updatedAtFrom ||
-          values.updatedAtTo,
+        values.createdAtTo ||
+        values.updatedAtFrom ||
+        values.updatedAtTo,
       );
       const plainOpenSearchTotal = engines.reduce(
         (max, engine, index) =>
@@ -1469,8 +1468,7 @@ export class SearchService {
         (hit: any) => {
           const source = hit._source as Record<string, any>;
           const highlight = hit.highlight as
-            | Record<string, string[]>
-            | undefined;
+            Record<string, string[]> | undefined;
           const snippet =
             highlight?.searchableText?.[0] ??
             highlight?.['content.body']?.[0] ??

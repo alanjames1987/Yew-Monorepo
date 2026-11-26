@@ -6,9 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // enforced by a unique index. `credentials` is a jsonb bag of the configFlow
 // field values, stored cleartext for this pass (encryption at rest is later).
 // user_id is a plain indexed uuid (no FK to "user"), matching agent_config.
-export class CreateIntegrationConfig1794890000000
-  implements MigrationInterface
-{
+export class CreateIntegrationConfig1794890000000 implements MigrationInterface {
   name = 'CreateIntegrationConfig1794890000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

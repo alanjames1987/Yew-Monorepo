@@ -14,11 +14,7 @@ import {
 // finished jobs via removeOnComplete, so a missed terminal event can't be
 // re-derived from the queue - see task-mirror.service.ts).
 export type UserIntegrationContentTaskStatus =
-  | 'queued'
-  | 'active'
-  | 'completed'
-  | 'failed'
-  | 'stalled';
+  'queued' | 'active' | 'completed' | 'failed' | 'stalled';
 
 export const USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES: UserIntegrationContentTaskStatus[] =
   ['queued', 'active'];

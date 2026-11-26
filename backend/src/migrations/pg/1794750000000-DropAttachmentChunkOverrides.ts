@@ -10,9 +10,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // indexer's hardcoded default as the final fallback); to vary chunking,
 // create a separate embedding_config. The drop is lossless - every value
 // was null.
-export class DropAttachmentChunkOverrides1794750000000
-  implements MigrationInterface
-{
+export class DropAttachmentChunkOverrides1794750000000 implements MigrationInterface {
   name = 'DropAttachmentChunkOverrides1794750000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

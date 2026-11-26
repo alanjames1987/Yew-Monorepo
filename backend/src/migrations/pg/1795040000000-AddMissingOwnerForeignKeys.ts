@@ -34,9 +34,7 @@ const FOREIGN_KEYS: Array<[table: string, column: string, references: string]> =
     ],
   ];
 
-export class AddMissingOwnerForeignKeys1795040000000
-  implements MigrationInterface
-{
+export class AddMissingOwnerForeignKeys1795040000000 implements MigrationInterface {
   name = 'AddMissingOwnerForeignKeys1795040000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

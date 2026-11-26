@@ -4,9 +4,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // 10 results a search returned, in rank order, so results can be reprocessed
 // or correlated later without re-running the search (Trello ddB2QGJ2).
 // Nullable - historical rows have no captured results and stay null.
-export class AddSearchQueryTopResults1794950000000
-  implements MigrationInterface
-{
+export class AddSearchQueryTopResults1794950000000 implements MigrationInterface {
   name = 'AddSearchQueryTopResults1794950000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

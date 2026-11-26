@@ -38,8 +38,7 @@ export interface UserIntegrationEmbeddingConfigCreateOneInput {
   embeddingConfigId: string;
 }
 
-export interface UserIntegrationEmbeddingConfigReadManyInput
-  extends BaseReadManyInput {
+export interface UserIntegrationEmbeddingConfigReadManyInput extends BaseReadManyInput {
   userId: string;
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
