@@ -147,7 +147,13 @@
       "ftp-srv>uuid": "^11.1.1",
       "gaxios>uuid": "^11.1.1",
       "googleapis-common>uuid": "^11.1.1",
-      "nest-commander>@golevelup/nestjs-discovery": "^7.1.0"
+      "nest-commander>@golevelup/nestjs-discovery": "^7.1.0",
+      "ftp-srv>ip": "npm:neoip@^3.1.0",
+      "@jest/reporters>glob": "^14.0.2",
+      "test-exclude>glob": "^14.0.2",
+      "jest-config>glob": "^14.0.2",
+      "test-exclude>minimatch": "^11.0.1",
+      "jest-runtime>glob": "^14.0.2"
     }
   }
 }
