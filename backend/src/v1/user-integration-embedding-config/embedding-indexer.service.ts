@@ -21,8 +21,8 @@ import {
 const DEFAULT_CHUNK_SIZE = 2000;
 const DEFAULT_CHUNK_OVERLAP = 200;
 
-// Found via the first real tuning-loop run (lab/alan/search-tuning/
-// subjective-eval-2026-11-01.md), not theoretical: a query for "refund"
+// Found via the first tuning run against a real mailbox (2026-11-01),
+// not theoretical: a query for "refund"
 // ranked two single-word email bodies ("unsubscribe", 11 chars; "feech",
 // 5 chars) ahead of a genuinely relevant 832-char refund email, purely
 // because a near-empty chunk's embedding has almost nothing to
@@ -50,7 +50,7 @@ const DEFAULT_CHUNK_OVERLAP = 200;
 // through, or real short content below it getting wrongly excluded.
 //
 // Does NOT address template-crowding (the same round's other finding -
-// "New Appointment with a provider" at 215 chars, "Check In For Your
+// a recurring appointment notice at 215 chars, "Check In For Your
 // Upcoming Visit" at 235 chars - both well above any sane length floor,
 // genuinely content-bearing per-instance, just recurring too often) -
 // that's a different mechanism, handled separately by the per-template

@@ -162,12 +162,12 @@ function isEmailShaped(query: string): boolean {
 
 // How many vector hits sharing the same near-duplicate chunk-text
 // template are allowed into the final ranked list before the rest get
-// skipped in favor of something different. Found via the 300-query
-// Round 2 tuning run (lab/alan/search-tuning/subjective-eval-2026-11-01.md):
-// a one-off target document repeatedly lost to 4-5 near-identical copies
-// of a *different* recurring template (5x "Check In For Your Upcoming
-// Visit" burying a one-off appointment email; 5x "New Appointment
-// with a provider" burying an unrelated appointment email) - the
+// skipped in favor of something different. Found via a 300-query tuning
+// run against a real mailbox (2026-11-01): a one-off target document
+// repeatedly lost to 4-5 near-identical copies of a *different* recurring
+// template (5x "Check In For Your Upcoming Visit" burying a one-off
+// appointment email; 5x copies of another recurring appointment notice
+// burying an unrelated appointment email) - the
 // template wasn't noise (each instance is a real, content-bearing
 // appointment/payment confirmation), there were just too many of them
 // occupying every slot. Capping per-template count, not excluding

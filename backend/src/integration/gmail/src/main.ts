@@ -1448,8 +1448,8 @@ export class GmailIntegration extends BaseIntegration {
       });
     }
 
-    // Prefer the real text/plain MIME part over HTML - found via the
-    // tuning loop (lab/alan/search-tuning/subjective-eval-2026-11-01.md):
+    // Prefer the real text/plain MIME part over HTML - found while tuning
+    // search against a real mailbox (2026-11-01):
     // the HTML part is where nav/footer/unsubscribe/tracking-pixel-alt
     // boilerplate actually lives (it exists for visual layout, not
     // content), and stripHtml() only removes tags - it can't remove text
@@ -1618,8 +1618,8 @@ export class GmailIntegration extends BaseIntegration {
         .replace(/<[^>]+>/g, ' ')
         // Entity decoding, not just tag stripping - without this, HTML
         // whitespace/layout entities survive as literal noise tokens (e.g.
-        // "Facebook &nbsp; &nbsp;&nbsp;&nbsp; Hi ala..." - found via the
-        // tuning loop, lab/alan/search-tuning/subjective-eval-2026-11-01.md).
+        // "Facebook &nbsp; &nbsp;&nbsp;&nbsp; Hi ..." - found while tuning
+        // search against a real mailbox, 2026-11-01).
         // Only the handful of entities actually common in real HTML email
         // templates - not a general HTML-entity decoder.
         .replace(/&nbsp;/gi, ' ')
