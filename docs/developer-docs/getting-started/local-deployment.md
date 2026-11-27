@@ -381,36 +381,6 @@ Open `http://localhost:5173`.
 
 ---
 
-## Verifying the Environment With Lab Scripts
-
-The scripts in `lab/alan/` check each layer of the stack directly, without the UI.
-
-### Check Service Connectivity
-
-Confirms that Postgres, Redis, and OpenSearch are reachable from your machine. The scripts read `POSTGRES_URL`, `REDIS_URL` and `OPENSEARCH_URL` from a `.env` file in that directory (copy `.env.example`):
-
-```bash
-cd lab/alan/testing-connection
-npm install
-node postgres.js
-node redis.js
-node opensearch.js
-```
-
-### Check Logging
-
-Sends a test log line to the Loki instance in `LOKI_URL` (set in that directory's `.env`), for when you run the observability stack:
-
-```bash
-cd lab/alan/testing-logging
-npm install
-node loki.js
-```
-
-See [Testing](/dev/testing/) for the full testing philosophy.
-
----
-
 ## Containerized Stack: Repo-Root Docker Compose
 
 Everything above runs the backend and frontend natively for fast reload during development. The repo-root `docker-compose.yaml` instead runs the application as containers, by including `infra/docker/docker-compose.yaml`, `backend/docker-compose.yaml` and `frontend/docker-compose.yaml`:
