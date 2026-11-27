@@ -14,7 +14,7 @@ sidebar_label: Web Crawler Add-On
 The [Crawler integration](/homelab/integrations/browse-integrations#crawler) starts at a page you give it, follows that site's links to the depth you choose, and indexes each page. The add-on is two containers:
 
 - **A headless browser** (browserless Chromium) that loads each page the way your browser does, JavaScript included. Many sites build their content with JavaScript, and a plain download would find an empty page. The Crawler integration always renders through this browser, which is why it can't run without the add-on.
-- **A Tor proxy** that the browser fetches pages through. Sites that limit how many pages one address can load see different addresses instead of your home IP. When a site answers "too many requests" (429) or "busy" (503), the crawler asks the proxy for a new address and tries the page again later.
+- **A Tor proxy** that the browser fetches pages through, so the sites you crawl never see your home IP address. Tor is built for exactly this kind of privacy. When a site answers "too many requests" (429) or "busy" (503), the crawler switches to a new Tor route and tries the page again later.
 
 ## What It Costs
 

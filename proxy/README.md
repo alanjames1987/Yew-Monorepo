@@ -1,9 +1,15 @@
 # yew-proxy
 
-A self-contained Tor SOCKS5 proxy with scheduled + on-demand identity
-rotation. Built for the `Crawler` integration's `headless-crawler` (see
-`plans/crawler-headless-rendering-and-proxy.md`) - no other container talks
-to this one directly.
+A Tor proxy for the web crawler add-on: a homelab privacy feature.
+
+When Yew crawls a website for you, the requests come from your own
+network, and every site you crawl would otherwise see your home IP
+address. Running the crawler's traffic through Tor keeps your home address
+private. This is what Tor is built for. It's free and legal, just slow,
+and slow is fine for a crawler that works in the background.
+
+It's part of the optional web crawler add-on. Only the crawler's headless
+browser connects to it; no other container talks to this one.
 
 ## What's inside
 
@@ -28,7 +34,7 @@ to this one directly.
 
 ## Who calls `/rotate-identity`
 
-The Crawler integration (N7LUdqgv). When a rendered page comes back with a
+The Crawler integration. When a rendered page comes back with a
 status in the backend's `HEADLESS_CRAWLER_ROTATE_ON_STATUS` (default
 `429,503`), the crawler POSTs to `HEADLESS_CRAWLER_PROXY_ROTATE_URL`
 (e.g. `http://yew-proxy:8080/rotate-identity`) with
