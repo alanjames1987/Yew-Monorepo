@@ -1,5 +1,5 @@
 # --- OCR tool builder: compile subtile-ocr (Rust) for image-subtitle OCR ---
-# Built in its own stage (bookworm, to match node:20-slim's base ABI) so the
+# Built in its own stage (bookworm, to match node:24-bookworm-slim's base ABI) so the
 # Rust toolchain never lands in the runtime image - only the binary is copied
 # over. Used by the Jellyfin integration to OCR image subtitle tracks
 # (DVDSUB/VobSub, PGS); see backend/src/integration/jellyfin/image-subtitle-ocr.ts.
@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 RUN cargo install subtile-ocr --root /usr/local
 
-FROM node:20-slim
+FROM node:24-bookworm-slim
 
 # Root working directory
 WORKDIR /app

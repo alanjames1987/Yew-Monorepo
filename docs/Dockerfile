@@ -1,5 +1,5 @@
 # Multi-stage build for smaller final image
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 
 ARG VERSION_TAG=unknown
 
@@ -31,7 +31,7 @@ RUN echo "{\"version\": \"${VERSION_TAG}\"}" > static/version.json
 RUN npm run build
 
 # Production stage
-FROM node:20-slim
+FROM node:24-slim
 
 WORKDIR /app
 

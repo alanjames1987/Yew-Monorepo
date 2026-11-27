@@ -1,4 +1,4 @@
-image: node:20
+image: node:24
 
 variables:
   VERSION_TAG:
@@ -15,7 +15,7 @@ stages:
 
 # push-any-then-backend-lint-e2e-tests:
 #   stage: Test
-#   image: node:20
+#   image: node:24
 #   before_script:
 #     - corepack enable
 #     - corepack prepare pnpm@10 --activate
