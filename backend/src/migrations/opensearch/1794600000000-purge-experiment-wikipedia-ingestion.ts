@@ -1,4 +1,4 @@
-import { Client } from '@opensearch-project/opensearch';
+import { Client, Types } from '@opensearch-project/opensearch';
 
 import { OpenSearchMigrationInterface } from './opensearch-migration.interface';
 import { OPENSEARCH_INDEX } from '../../common/config/secrets';
@@ -66,14 +66,22 @@ export default {
               // than the handful of user-integrations this experiment ever
               // had; a single experiment integration realistically produces
               // one or two.
-              terms: { field: 'userIntegrationId', size: 10000 },
+              // The v3 client's generated TermsAggregationFields type
+              // leaves out `field` (an opensearch-api-specification gap);
+              // the request itself is valid.
+              terms: {
+                field: 'userIntegrationId',
+                size: 10000,
+              } as Types.Common_Aggregations.TermsAggregationFields,
             },
           },
         },
       });
 
-      const buckets: Array<{ key: string }> =
-        aggResult?.aggregations?.userIntegrationIds?.buckets ?? [];
+      const userIntegrationIdsAgg = aggResult?.aggregations
+        ?.userIntegrationIds as Types.Common_Aggregations.StringTermsAggregate;
+      const buckets = (userIntegrationIdsAgg?.buckets ??
+        []) as Types.Common_Aggregations.StringTermsBucket[];
       for (const bucket of buckets) {
         userIntegrationIds.push(bucket.key);
       }

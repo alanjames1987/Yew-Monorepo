@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Client } from '@opensearch-project/opensearch';
+import { Client, Types } from '@opensearch-project/opensearch';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -1421,13 +1421,14 @@ export class SearchService {
               must_not: mustNot,
             },
           },
-          sort: (() => {
+          sort: ((): Types.Common.Sort => {
             const sort = this.getSort(values);
             return sort
               ? [
                   {
                     [SEARCH_SORT_FIELDS[sort.key].openSearch]: {
-                      order: sort.direction.toLowerCase(),
+                      order:
+                        sort.direction.toLowerCase() as Types.Common.SortOrder,
                     },
                   },
                 ]
