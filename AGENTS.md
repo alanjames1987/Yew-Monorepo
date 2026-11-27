@@ -18,7 +18,6 @@ file overrides them.
 - Skills (canonical): `ai/skills/`
 - Shared integration skill: `ai/skills/integrations/SKILL.md`
 - Trello board access: `ai/skills/trello/SKILL.md`
-- Production/homelab access and deploy: `ai/skills/homelab-ops/SKILL.md`
 
 If provider-specific files exist (`CLAUDE.md`, `GEMINI.md`), treat them as thin
 wrappers. Shared behavior belongs here and in `ai/`.

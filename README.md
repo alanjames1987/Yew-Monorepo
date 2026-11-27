@@ -39,28 +39,6 @@ Yew Search is currently in **pre-alpha**. Deployment and onboarding workflows ar
 - `plans`: planning artifacts and roadmap support files
 - `branding`: brand assets
 
-## Agent Tooling Prerequisites
-
-If an AI agent is working in this repo and needs to notify you of
-progress, it uses Nextcloud Talk (see
-`ai/skills/message-nextcloud/SKILL.md`) - the primary channel. This
-needs no extra tooling, just credentials in a `.env-nextcloud` file at
-the repo root (gitignored - not committed): `NC_SERVER`, `NC_EMAIL`,
-`NC_PASSWORD` (a Nextcloud **app password**, not your account password),
-and `NC_COMMUNICATE_WITH_USERNAME`.
-
-Home Assistant notifications (see
-`ai/skills/notify-home-assistant/SKILL.md`) are superseded but still
-supported if explicitly requested - that needs `hass-cli` installed and
-credentials in a `.env-hass` file at the repo root (also gitignored):
-
-```bash
-pip install homeassistant-cli
-```
-
-Both are unrelated to running Yew Search itself - skip them if you're not
-using the agentic local-dev workflow (`plans/agentic.md`).
-
 ## Architecture at a Glance
 
 - Backend: NestJS monolith

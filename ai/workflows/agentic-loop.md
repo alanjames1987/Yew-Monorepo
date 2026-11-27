@@ -15,10 +15,6 @@ full background and rationale.
 - `ai/skills/client-cli/SKILL.md` - driving the API to create integrations
   and inspect synced content
 - `ai/skills/backend-admin-cli/SKILL.md` - user bootstrapping and db-reset
-- `ai/skills/message-nextcloud/SKILL.md` - the primary channel for
-  notifying Alan (one message per meaningful change, summary + story
-  format). `ai/skills/notify-home-assistant/SKILL.md` is superseded -
-  only use it if Alan explicitly asks for it.
 - `docs/docs/integration/writing-integrations.md` - `authType` field
   convention if the task touches an integration
 - Standing precedence for all code changes: `ai/policies/core.md` →
@@ -30,14 +26,10 @@ full background and rationale.
   `hello-world` (`authType: "credentials"`). Do not build against or
   re-enable OAuth-based integrations under this workflow.
 - Use `client-cli` to inspect data - never query Postgres directly.
-- Use `message-nextcloud` for status updates - send one message per
-  meaningful change, not just at final completion (see that skill's
-  Scope section for what counts as "meaningful"). Do not use
-  `notify-home-assistant` unless Alan explicitly asks for it, and even
-  then never any other Home Assistant service/script/entity.
-- Don't send a false-completion message - verify first (see Validation
-  checklist). This doesn't relax the "one message per change" cadence -
-  it means don't claim something is done/working when it isn't.
+- Report status in the session: a short update per meaningful change,
+  not just at final completion.
+- Don't report something as done or working before verifying it (see
+  Validation checklist).
 - Follow the docs/docs standards for whatever layer the task touches
   (`docs/docs/backend/*` for NestJS conventions, `docs/docs/frontend/*` for
   Svelte, etc.) in addition to the `ai/` policy/skill precedence above.
@@ -59,14 +51,13 @@ full background and rationale.
    crawler or ftp integration if relevant, run a search, inspect synced
    content.
 6. If blocked (missing information, a decision only Alan can make, a
-   destructive/risky action), stop and notify via `message-nextcloud`
-   rather than guessing or proceeding unsupervised.
+   destructive/risky action), stop and ask rather than guessing or
+   proceeding unsupervised.
 7. After each meaningful change - and again once the task is verified
-   done - notify via `message-nextcloud` using its story-then-summary
-   template: a short narrative first covering logs seen and any problem
-   hit and how it was resolved, then a bulleted what/before/now/why per
-   change, server status, and next steps.
-8. Leave the stack running (or note in the notification that it's been
+   done - report it: a short narrative first covering logs seen and any
+   problem hit and how it was resolved, then a bulleted what/before/now/why
+   per change, server status, and next steps.
+8. Leave the stack running (or note in the update that it's been
    stopped) so Alan can review and test immediately - the whole point of
    running locally is that the code is already there to try.
 
@@ -75,8 +66,8 @@ full background and rationale.
 - Working code changes matching the task, following repo conventions.
 - Evidence of verification (log excerpts, `client-cli` output, or
   equivalent) - not just "should work."
-- A `message-nextcloud` notification per meaningful change, plus one
-  marking final completion or a blocker.
+- A status update per meaningful change, plus one marking final
+  completion or a blocker.
 
 ## Validation checklist
 
@@ -85,9 +76,7 @@ full background and rationale.
 - The change was exercised through the actual running stack - task
   scheduling observed in logs, or content/search results confirmed via
   `client-cli` - not verified by reading code alone.
-- No Home Assistant service was called (superseded - Nextcloud is
-  primary) unless Alan explicitly asked for one.
-- A `message-nextcloud` notification was sent for each meaningful change
-  and for the final outcome, each following the story-then-summary
-  template - not batched into a single end-of-task message, and not so
-  granular that every single file edit gets its own ping.
+- A status update was given for each meaningful change and for the final
+  outcome, each following the story-then-summary format - not batched
+  into a single end-of-task message, and not so granular that every
+  single file edit gets its own update.
