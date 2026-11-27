@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+
 import { DefaultNamingStrategy, NamingStrategyInterface } from 'typeorm';
 
 // snake_case table/column naming for every Postgres DataSource.
@@ -25,6 +27,15 @@ export class SnakeNamingStrategy
   extends DefaultNamingStrategy
   implements NamingStrategyInterface
 {
+  // Hash behind every generated PK_/FK_/UQ_/IDX_ name. TypeORM 0.3 hashed
+  // encodeURIComponent(key); 1.0 hashes the raw key, which renames any
+  // constraint whose key has spaces or symbols - e.g. partial indexes,
+  // whose WHERE clause is part of the key. Keep the 0.3 hash so the
+  // entities keep matching the constraints the migrations created.
+  hash(input: string): string {
+    return createHash('sha1').update(encodeURIComponent(input)).digest('hex');
+  }
+
   tableName(className: string, customName?: string): string {
     return customName ? customName : snakeCase(className);
   }

@@ -603,7 +603,9 @@ export class UserIntegrationContentService {
       // the last point they're visible without passing withDeleted: true.
       const affected = await this.contentRepository.find({
         where: { userIntegrationId },
-        select: ['id'],
+        select: {
+          id: true,
+        },
       });
       const contentIds = affected.map((row) => row.id);
 

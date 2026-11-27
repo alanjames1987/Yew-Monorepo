@@ -321,7 +321,9 @@ export class UserIntegrationEmbeddingConfigService {
   ): Promise<AttachedEmbeddingConfig[]> {
     const entities = await this.repository.find({
       where: { userIntegrationId },
-      relations: ['embeddingConfig'],
+      relations: {
+        embeddingConfig: true,
+      },
     });
 
     return entities.map((entity) => ({
