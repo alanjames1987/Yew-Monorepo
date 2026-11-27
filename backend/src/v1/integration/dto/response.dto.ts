@@ -19,6 +19,14 @@ export class IntegrationAvailabilityResult {
   public docsUrl?: string;
 }
 
+export class IntegrationNoticeResult {
+  @ApiProperty({ type: String, example: 'For testing only' })
+  public title: string;
+
+  @ApiProperty({ type: String, required: false })
+  public message?: string;
+}
+
 export class IntegrationResult {
   @ApiProperty({
     type: String,
@@ -84,6 +92,14 @@ export class IntegrationResult {
       'URL, and the content should be opened in-app instead.',
   })
   public display: 'external' | 'internal';
+
+  @ApiProperty({
+    type: IntegrationNoticeResult,
+    required: false,
+    description:
+      "An optional note from the integration's manifest, shown when someone adds or views it. It doesn't affect whether the integration can run.",
+  })
+  public notice?: IntegrationNoticeResult;
 
   @ApiProperty({
     type: IntegrationAvailabilityResult,

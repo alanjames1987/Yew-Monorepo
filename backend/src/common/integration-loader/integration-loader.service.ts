@@ -42,6 +42,10 @@ export interface IntegrationManifest {
   // should open the content in its own view instead of trying to
   // navigate to it.
   display?: 'external' | 'internal';
+  // Optional note the frontend shows when someone adds or views the
+  // integration (e.g. Hello World: "For testing only"). Purely
+  // informational - availability is checkAvailability()'s job.
+  notice?: { title: string; message?: string };
 }
 
 export interface Integration {

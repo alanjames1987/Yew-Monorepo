@@ -55,7 +55,11 @@
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
   import { getIntegrationStatusBadge } from '$lib/integration-status';
   import IntegrationAvailabilityNotice from '$lib/components/IntegrationAvailabilityNotice.svelte';
-  import type { IntegrationAvailability } from '$lib/integration-availability';
+  import IntegrationManifestNotice from '$lib/components/IntegrationManifestNotice.svelte';
+  import type {
+    IntegrationAvailability,
+    IntegrationNotice,
+  } from '$lib/integration-availability';
 
   // Shared warning shown before ANY attach action, from either direction
   // (this page, or the embedding-config page's mirror "Attach
@@ -100,6 +104,8 @@
     controlFlow?: any[];
     // Whether it can run on this install (the backend's checkAvailability()).
     availability?: IntegrationAvailability;
+    // Optional note from the manifest, e.g. "For testing only".
+    notice?: IntegrationNotice;
   }
 
   interface UserIntegrationContent {
@@ -1189,6 +1195,7 @@
         </div>
 
         <IntegrationAvailabilityNotice availability={manifest?.availability} />
+        <IntegrationManifestNotice notice={manifest?.notice} />
 
         <!-- Reauth Warning Banner -->
         {#if userIntegration.syncStatus === 'reauth_required'}

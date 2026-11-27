@@ -7,6 +7,10 @@
   "author": "Alan James",
   "authType": "credentials",
   "display": "internal",
+  "notice": {
+    "title": "For testing only",
+    "message": "Hello World doesn't index any of your data. It creates a Hello World task, so you can check that Yew's workers are picking up and running tasks."
+  },
   "controlFlow": [
     {
       "type": "text",

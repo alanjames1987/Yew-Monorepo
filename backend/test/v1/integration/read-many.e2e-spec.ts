@@ -67,6 +67,7 @@ describe('IntegrationController (e2e)', () => {
       expect(integration.description).toBeDefined();
       expect(integration.version).toBeDefined();
       expect(integration.availability).toEqual({ available: true });
+      expect(integration.notice.title).toBe('For testing only');
 
       for (const result of response.body.results) {
         expect(typeof result.availability.available).toBe('boolean');

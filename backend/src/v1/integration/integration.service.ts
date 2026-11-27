@@ -28,9 +28,19 @@ export interface Integration {
   // that have no type-level config.
   configFlow?: any;
   display: 'external' | 'internal';
+  // Optional note shown when someone adds or views this integration, from
+  // the manifest's "notice" field (e.g. Hello World is for testing only).
+  // Unlike availability, it says nothing about whether the integration
+  // can run.
+  notice?: IntegrationNotice;
   // From the integration's optional static checkAvailability() - whether it
   // can run on this install (see IntegrationAvailability).
   availability: IntegrationAvailability;
+}
+
+export interface IntegrationNotice {
+  title: string;
+  message?: string;
 }
 
 export interface IntegrationReadManyInput {
@@ -139,6 +149,7 @@ export class IntegrationService {
         controlFlow: integration.manifest.controlFlow,
         configFlow: integration.manifest.configFlow,
         display: integration.manifest.display ?? 'external',
+        notice: integration.manifest.notice,
       }));
 
       // Interpolate variables in manifests
@@ -270,6 +281,7 @@ export class IntegrationService {
         controlFlow: loadedIntegration.manifest.controlFlow,
         configFlow: loadedIntegration.manifest.configFlow,
         display: loadedIntegration.manifest.display ?? 'external',
+        notice: loadedIntegration.manifest.notice,
       };
 
       // Interpolate variables in manifest

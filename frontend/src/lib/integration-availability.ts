@@ -7,3 +7,11 @@ export interface IntegrationAvailability {
   message?: string;
   docsUrl?: string;
 }
+
+// An optional note from an integration's manifest ("notice"), shown when
+// someone adds or views it - e.g. Hello World is for testing only. Purely
+// informational: it says nothing about whether the integration can run.
+export interface IntegrationNotice {
+  title: string;
+  message?: string;
+}

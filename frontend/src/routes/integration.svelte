@@ -21,7 +21,11 @@
 
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
   import IntegrationAvailabilityNotice from '$lib/components/IntegrationAvailabilityNotice.svelte';
-  import type { IntegrationAvailability } from '$lib/integration-availability';
+  import IntegrationManifestNotice from '$lib/components/IntegrationManifestNotice.svelte';
+  import type {
+    IntegrationAvailability,
+    IntegrationNotice,
+  } from '$lib/integration-availability';
 
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
@@ -40,6 +44,8 @@
     configFlow?: any[];
     // Whether it can run on this install (the backend's checkAvailability()).
     availability?: IntegrationAvailability;
+    // Optional note from the manifest, e.g. "For testing only".
+    notice?: IntegrationNotice;
   }
 
   // Component state
@@ -529,6 +535,7 @@
       <IntegrationAvailabilityNotice
         availability={selectedIntegration.availability}
       />
+      <IntegrationManifestNotice notice={selectedIntegration.notice} />
 
       <div class="mb-4 space-y-2">
         <label class="text-sm font-medium" for="integration-name">Name</label>

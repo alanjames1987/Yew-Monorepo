@@ -269,6 +269,7 @@ A real manifest (`crawler/manifest.json`, trimmed):
 | `name`, `description`, `author` | yes | Shown in the UI |
 | `version` | yes | Stamped onto every saved content row as `integrationVersion`, so a later migration can target rows by (domain, version) |
 | `authType` | no | `"oauth"` (needs an externally reachable redirect URL) or `"credentials"` (the default, works offline). Set it accurately so offline installs behave correctly |
+| `notice` | no | `{ "title", "message" }` shown as a yellow note when someone adds or views the integration, e.g. Hello World's "For testing only". It doesn't stop anyone adding it |
 | `display` | no | How a search result opens. `"external"` (the default) links to `content.source`. `"internal"` opens the content in Yew's side panel, for sources with no browsable URL (FTP) |
 | `controlFlow` | yes | Array of form fields for adding one user integration. The values are saved in `user_integration.credentials` |
 | `configFlow` | no | Array of form fields for the per-user, per-domain integration config (for example Gmail's Google OAuth client id and secret). Saved in `integration_config` through `/v1/integration-config` and passed to the plugin as `__integrationConfig` |
