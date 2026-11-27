@@ -3,7 +3,7 @@ import { uuidv7 } from 'uuidv7';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+import { SnakeNamingStrategy } from '../../../common/database/snake-naming.strategy';
 
 import { UserIntegrationEntity } from './user-integration.entity';
 import { UserEntity } from '../../user/entities/user.entity';

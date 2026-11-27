@@ -1,0 +1,927 @@
+{
+  "agent_config": {
+    "columns": {
+      "apiKey": "api_key",
+      "baseUrl": "base_url",
+      "createdAt": "created_at",
+      "id": "id",
+      "maxSteps": "max_steps",
+      "model": "model",
+      "name": "name",
+      "prompt": "prompt",
+      "provider": "provider",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_0feda6bff9ed0a31edf8475394",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "agent_config_history": {
+    "columns": {
+      "agentConfigId": "agent_config_id",
+      "createdAt": "created_at",
+      "id": "id",
+      "snapshot": "snapshot",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_4b1a629fe65fa679b3fb89ca6f4",
+        "columns": [
+          "agent_config_id"
+        ],
+        "references": "agent_config(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_4b1a629fe65fa679b3fb89ca6f",
+        "columns": [
+          "agent_config_id"
+        ]
+      },
+      {
+        "name": "IDX_bca431c0122eb48a949408f694",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "agent_output": {
+    "columns": {
+      "agentConfigId": "agent_config_id",
+      "completion": "completion",
+      "createdAt": "created_at",
+      "id": "id",
+      "output": "output",
+      "searchQueryId": "search_query_id",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_7bb4e9645d853193fde02e3272d",
+        "columns": [
+          "agent_config_id"
+        ],
+        "references": "agent_config(id)"
+      },
+      {
+        "name": "FK_b988d5d3220a7aeef06885e5cd0",
+        "columns": [
+          "search_query_id"
+        ],
+        "references": "search_query(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_77453722b48311487395a532ab",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_b988d5d3220a7aeef06885e5cd",
+        "columns": [
+          "search_query_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "api_key": {
+    "columns": {
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "id": "id",
+      "keyHash": "key_hash",
+      "lastSegment": "last_segment",
+      "name": "name",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_3c9751d2a6011ba13e27838105",
+        "columns": [
+          "key_hash"
+        ]
+      },
+      {
+        "name": "IDX_6a0830f03e537b239a53269b27",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_3c9751d2a6011ba13e27838105e",
+        "columns": [
+          "key_hash"
+        ]
+      }
+    ]
+  },
+  "citation_config": {
+    "columns": {
+      "apiKey": "api_key",
+      "baseUrl": "base_url",
+      "createdAt": "created_at",
+      "id": "id",
+      "minConfidence": "min_confidence",
+      "model": "model",
+      "name": "name",
+      "provider": "provider",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_fef69b4c02311890c44021ebe7",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "embedding_config": {
+    "columns": {
+      "apiKey": "api_key",
+      "baseUrl": "base_url",
+      "chunkOverlap": "chunk_overlap",
+      "chunkSize": "chunk_size",
+      "createdAt": "created_at",
+      "dimension": "dimension",
+      "id": "id",
+      "model": "model",
+      "name": "name",
+      "provider": "provider",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_9776dae0d3b711bf63ed247fce",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "integration_config": {
+    "columns": {
+      "createdAt": "created_at",
+      "credentials": "credentials",
+      "id": "id",
+      "integrationDomain": "integration_domain",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_0bf034cb669fe2bee63c532b7d",
+        "columns": [
+          "user_id",
+          "integration_domain"
+        ]
+      },
+      {
+        "name": "IDX_573a1584ea58ea25dd2407cb9b",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "oauth_access_token": {
+    "columns": {
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "expiresAt": "expires_at",
+      "id": "id",
+      "oauthClientId": "oauth_client_id",
+      "oauthConsentId": "oauth_consent_id",
+      "token": "token",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_48642c0dd9802e0afb4b3091b0",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_8b3a53838b906e789a903a2684",
+        "columns": [
+          "token"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_8b3a53838b906e789a903a26847",
+        "columns": [
+          "token"
+        ]
+      }
+    ]
+  },
+  "oauth_client": {
+    "columns": {
+      "clientId": "client_id",
+      "clientName": "client_name",
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "id": "id",
+      "redirectUris": "redirect_uris",
+      "updatedAt": "updated_at"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_120e591449cf7f49569ee6c95b",
+        "columns": [
+          "client_id"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_120e591449cf7f49569ee6c95b3",
+        "columns": [
+          "client_id"
+        ]
+      }
+    ]
+  },
+  "oauth_consent": {
+    "columns": {
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "id": "id",
+      "oauthClientId": "oauth_client_id",
+      "scope": "scope",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_4deaaf21c7aed7d4e96785d085",
+        "columns": [
+          "user_id",
+          "oauth_client_id"
+        ]
+      },
+      {
+        "name": "IDX_7fe09c1a9a2eabece9c06460cf",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "oauth_refresh_token": {
+    "columns": {
+      "accessTokenId": "access_token_id",
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "expiresAt": "expires_at",
+      "id": "id",
+      "oauthClientId": "oauth_client_id",
+      "oauthConsentId": "oauth_consent_id",
+      "token": "token",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_1c45ef3cde2df204ac8ddd7208",
+        "columns": [
+          "token"
+        ]
+      },
+      {
+        "name": "IDX_e71a64a5470b2e04ce512a0809",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_1c45ef3cde2df204ac8ddd7208c",
+        "columns": [
+          "token"
+        ]
+      }
+    ]
+  },
+  "rag_config": {
+    "columns": {
+      "apiKey": "api_key",
+      "baseUrl": "base_url",
+      "createdAt": "created_at",
+      "id": "id",
+      "model": "model",
+      "name": "name",
+      "prompt": "prompt",
+      "provider": "provider",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_2c78ca63d47a36113d7717a300",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "rag_config_history": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "ragConfigId": "rag_config_id",
+      "snapshot": "snapshot",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_802d382a592a9bb92513fadeaa",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_9a5a52740320671eb119f03053",
+        "columns": [
+          "rag_config_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "rag_output": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "output": "output",
+      "ragConfigId": "rag_config_id",
+      "searchQueryId": "search_query_id",
+      "sources": "sources",
+      "status": "status",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_116307d9c297166729d65cf0eb7",
+        "columns": [
+          "rag_config_id"
+        ],
+        "references": "rag_config(id)"
+      },
+      {
+        "name": "FK_13bc66dd4a5dd20a522e5806d14",
+        "columns": [
+          "search_query_id"
+        ],
+        "references": "search_query(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_13bc66dd4a5dd20a522e5806d1",
+        "columns": [
+          "search_query_id"
+        ]
+      },
+      {
+        "name": "IDX_d9851dec8feabdd39d4117aeaa",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "rerank_config": {
+    "columns": {
+      "apiKey": "api_key",
+      "baseUrl": "base_url",
+      "candidateLimit": "candidate_limit",
+      "createdAt": "created_at",
+      "id": "id",
+      "model": "model",
+      "name": "name",
+      "provider": "provider",
+      "topN": "top_n",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_6f58ff6971a432b2e84cb64eff",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "search_query": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "ipAddress": "ip_address",
+      "parentSearchQueryId": "parent_search_query_id",
+      "query": "query",
+      "source": "source",
+      "topResults": "top_results",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_2086acb9d5e0610f0a3931f252f",
+        "columns": [
+          "user_id"
+        ],
+        "references": "user(id)"
+      },
+      {
+        "name": "FK_858abe9fc486f24a26714f21ee1",
+        "columns": [
+          "parent_search_query_id"
+        ],
+        "references": "search_query(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_2086acb9d5e0610f0a3931f252",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_27ada1fdd9d187d0f8bf4d5306",
+        "columns": [
+          "created_at"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "tutorial_status": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "lastStep": "last_step",
+      "status": "status",
+      "tutorialName": "tutorial_name",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_72b600a47e80b43af663b48e1d",
+        "columns": [
+          "user_id",
+          "tutorial_name"
+        ]
+      },
+      {
+        "name": "IDX_f6c18735f28e7aca4ab08a4704",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "user": {
+    "columns": {
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "email": "email",
+      "id": "id",
+      "name": "name",
+      "password": "password",
+      "updatedAt": "updated_at"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_056bb4c824391d82acd9251aef",
+        "columns": [
+          "email"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_e12875dfb3b1d92d7d7c5377e22",
+        "columns": [
+          "email"
+        ]
+      }
+    ]
+  },
+  "user_integration": {
+    "columns": {
+      "config": "config",
+      "createdAt": "created_at",
+      "credentials": "credentials",
+      "deletedAt": "deleted_at",
+      "id": "id",
+      "integrationDomain": "integration_domain",
+      "lastSyncAt": "last_sync_at",
+      "name": "name",
+      "nextSyncAt": "next_sync_at",
+      "pollIntervalMinutes": "poll_interval_minutes",
+      "syncState": "sync_state",
+      "syncStatus": "sync_status",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_38e384c17193c181087efa9a836",
+        "columns": [
+          "user_id"
+        ],
+        "references": "user(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_1b5b4282b950ebae0e6460fbf6",
+        "columns": [
+          "user_id",
+          "id"
+        ]
+      },
+      {
+        "name": "IDX_38e384c17193c181087efa9a83",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_4504bb838eac5bf9221fae1eb2",
+        "columns": [
+          "next_sync_at"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "user_integration_content": {
+    "columns": {
+      "content": "content",
+      "contentSize": "content_size",
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "externalId": "external_id",
+      "externalTimestamp": "external_timestamp",
+      "id": "id",
+      "integrationDomain": "integration_domain",
+      "integrationVersion": "integration_version",
+      "searchableText": "searchable_text",
+      "updatedAt": "updated_at",
+      "userId": "user_id",
+      "userIntegrationId": "user_integration_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_f79c86ec99c5837221795c1c121",
+        "columns": [
+          "user_id"
+        ],
+        "references": "user(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_06faf13b2f01d8fafa01e4cf9c",
+        "columns": [
+          "integration_domain"
+        ]
+      },
+      {
+        "name": "IDX_3f147c8e29abe4b31b9a440adb",
+        "columns": [
+          "external_id"
+        ]
+      },
+      {
+        "name": "IDX_b8fc763e91bdc2c786da11e42f",
+        "columns": [
+          "integration_domain",
+          "integration_version"
+        ]
+      },
+      {
+        "name": "IDX_ea96b4454d1825cf355184646c",
+        "columns": [
+          "user_integration_id"
+        ]
+      },
+      {
+        "name": "IDX_f71d9175bb090a0b05a8c3c814",
+        "columns": [
+          "external_timestamp"
+        ]
+      },
+      {
+        "name": "IDX_f79c86ec99c5837221795c1c12",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_user_integration_content_user_integration_id_external_id",
+        "columns": [
+          "user_integration_id",
+          "external_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "user_integration_content_task": {
+    "columns": {
+      "attemptsMade": "attempts_made",
+      "bullJobId": "bull_job_id",
+      "createdAt": "created_at",
+      "error": "error",
+      "finishedAt": "finished_at",
+      "followUpTaskCount": "follow_up_task_count",
+      "id": "id",
+      "integrationDomain": "integration_domain",
+      "outputCount": "output_count",
+      "payload": "payload",
+      "queuedAt": "queued_at",
+      "startedAt": "started_at",
+      "status": "status",
+      "taskType": "task_type",
+      "updatedAt": "updated_at",
+      "userId": "user_id",
+      "userIntegrationId": "user_integration_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_31978d29d00df9c5666d32f6ab",
+        "columns": [
+          "user_id",
+          "created_at"
+        ]
+      },
+      {
+        "name": "IDX_821414cc8d337b5692a03943dc",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_825fbcc49e2d29db33f57dbfe7",
+        "columns": [
+          "bull_job_id"
+        ]
+      },
+      {
+        "name": "IDX_dac9c40b32dcb6c540b5573f16",
+        "columns": [
+          "user_id",
+          "status"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "user_integration_embedding_config": {
+    "columns": {
+      "createdAt": "created_at",
+      "deletedAt": "deleted_at",
+      "embeddingConfigId": "embedding_config_id",
+      "id": "id",
+      "updatedAt": "updated_at",
+      "userId": "user_id",
+      "userIntegrationId": "user_integration_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_56c902f81ec1e4bf49596b08e69",
+        "columns": [
+          "embedding_config_id"
+        ],
+        "references": "embedding_config(id)"
+      },
+      {
+        "name": "FK_f4ece94c07caa08be04530922d2",
+        "columns": [
+          "user_integration_id"
+        ],
+        "references": "user_integration(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_56c902f81ec1e4bf49596b08e6",
+        "columns": [
+          "embedding_config_id"
+        ]
+      },
+      {
+        "name": "IDX_98def3f6d1876b8eb2eaee8245",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_ed0aca88de8fa4839a832b369e",
+        "columns": [
+          "user_integration_id",
+          "embedding_config_id"
+        ]
+      },
+      {
+        "name": "IDX_f4ece94c07caa08be04530922d",
+        "columns": [
+          "user_integration_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "user_session": {
+    "columns": {
+      "createdAt": "created_at",
+      "expiresAt": "expires_at",
+      "id": "id",
+      "ipAddress": "ip_address",
+      "sessionId": "session_id",
+      "updatedAt": "updated_at",
+      "userAgent": "user_agent",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_13275383dcdf095ee29f2b3455a",
+        "columns": [
+          "user_id"
+        ],
+        "references": "user(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_13275383dcdf095ee29f2b3455",
+        "columns": [
+          "user_id"
+        ]
+      },
+      {
+        "name": "IDX_50c2b6e58a37166dab435111f2",
+        "columns": [
+          "session_id"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_50c2b6e58a37166dab435111f25",
+        "columns": [
+          "session_id"
+        ]
+      }
+    ]
+  },
+  "user_setting": {
+    "columns": {
+      "createdAt": "created_at",
+      "defaultAgentConfigId": "default_agent_config_id",
+      "defaultCitationConfigId": "default_citation_config_id",
+      "defaultEmbeddingConfigId": "default_embedding_config_id",
+      "defaultRagConfigId": "default_rag_config_id",
+      "defaultRerankConfigId": "default_rerank_config_id",
+      "id": "id",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_94922c04577bc2bc75f2faba53",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  }
+}

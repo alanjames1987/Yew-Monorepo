@@ -5,7 +5,7 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 import { DataSource } from 'typeorm';
-import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+import { SnakeNamingStrategy } from '../common/database/snake-naming.strategy';
 import { join } from 'path';
 
 // Import all entities explicitly for migrations
@@ -30,6 +30,9 @@ import { OauthConsentEntity } from '../v1/oauth-consent/entities/oauth-consent.e
 import { OauthAccessTokenEntity } from '../v1/oauth-access-token/entities/oauth-access-token.entity';
 import { OauthRefreshTokenEntity } from '../v1/oauth-refresh-token/entities/oauth-refresh-token.entity';
 import { TutorialStatusEntity } from '../v1/tutorial-status/entities/tutorial-status.entity';
+import { RerankConfigEntity } from '../v1/rerank-config/entities/rerank-config.entity';
+import { CitationConfigEntity } from '../v1/citation-config/entities/citation-config.entity';
+import { UserSettingEntity } from '../v1/user-setting/entities/user-setting.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file
@@ -88,6 +91,9 @@ export default new DataSource({
     OauthAccessTokenEntity,
     OauthRefreshTokenEntity,
     TutorialStatusEntity,
+    RerankConfigEntity,
+    CitationConfigEntity,
+    UserSettingEntity,
   ],
 
   // Migration files location

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+import { SnakeNamingStrategy } from '../common/database/snake-naming.strategy';
 
 import { UserCreateCommand } from '../v1/user/commands/user-create';
 import { UserUpdatePasswordCommand } from '../v1/user/commands/user-update-password';
