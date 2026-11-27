@@ -66,12 +66,10 @@ docker-compose.yml
 plans
 homelab
 # The bare `homelab` rule above ignores a personal, untracked root-level
-# scratch directory - it also unintentionally matches infra/homelab/, the
-# committed, portable homelab deployment compose file. Un-ignore that
-# specific path rather than narrowing the rule above, since it's not clear
-# what else at repo root might still depend on the broader match.
-!infra/homelab/
-# The homelab user docs, same reason.
+# scratch directory - it also matches docs/homelab/, the homelab user docs.
+# Un-ignore that specific path rather than narrowing the rule above, since
+# it's not clear what else at repo root might still depend on the broader
+# match.
 !docs/homelab/
 
 terraform.tfstate.*
