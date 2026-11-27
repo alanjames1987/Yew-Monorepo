@@ -1,3 +1,4 @@
+import manifest from '../manifest.json';
 import {
   BaseIntegration,
   BaseAuthCredentials,
@@ -1115,7 +1116,7 @@ export class CrawlerIntegration extends BaseIntegration {
 
 export const integration = () => {
   return {
-    manifest: require('../manifest.json'),
+    manifest,
     Integration: CrawlerIntegration,
   };
 };

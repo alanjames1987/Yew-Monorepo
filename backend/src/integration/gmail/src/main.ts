@@ -1,5 +1,6 @@
 // updated code
 
+import manifest from '../manifest.json';
 import { google, gmail_v1 } from 'googleapis';
 
 import {
@@ -1636,7 +1637,7 @@ export class GmailIntegration extends BaseIntegration {
 // register
 export const integration = () => {
   return {
-    manifest: require('../manifest.json'),
+    manifest,
     Integration: GmailIntegration,
   };
 };

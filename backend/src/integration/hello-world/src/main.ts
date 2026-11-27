@@ -1,3 +1,4 @@
+import manifest from '../manifest.json';
 import { helloWorld } from 'hello-world-npm';
 
 import {
@@ -315,7 +316,7 @@ export class HelloWorldIntegration extends BaseIntegration {
 // register
 export const integration = () => {
   return {
-    manifest: require('../manifest.json'),
+    manifest,
     Integration: HelloWorldIntegration,
   };
 };

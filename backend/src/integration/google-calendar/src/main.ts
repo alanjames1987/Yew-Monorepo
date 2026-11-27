@@ -1,3 +1,4 @@
+import manifest from '../manifest.json';
 import { google, calendar_v3 } from 'googleapis';
 
 import {
@@ -1362,7 +1363,7 @@ export class GoogleCalendarIntegration extends BaseIntegration {
 // register
 export const integration = () => {
   return {
-    manifest: require('../manifest.json'),
+    manifest,
     Integration: GoogleCalendarIntegration,
   };
 };

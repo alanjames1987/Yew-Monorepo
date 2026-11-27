@@ -1,3 +1,4 @@
+import manifest from '../manifest.json';
 import { Client } from 'basic-ftp';
 import { createHash } from 'crypto';
 import { Writable } from 'stream';
@@ -1420,7 +1421,7 @@ export class FtpIntegration extends BaseIntegration {
 
 export const integration = () => {
   return {
-    manifest: require('../manifest.json'),
+    manifest,
     Integration: FtpIntegration,
   };
 };

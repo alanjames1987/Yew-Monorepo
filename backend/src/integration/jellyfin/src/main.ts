@@ -1,3 +1,4 @@
+import manifest from '../manifest.json';
 import {
   BaseIntegration,
   BaseAuthCredentials,
@@ -1306,7 +1307,7 @@ export class JellyfinIntegration extends BaseIntegration {
 
 export const integration = () => {
   return {
-    manifest: require('../manifest.json'),
+    manifest,
     Integration: JellyfinIntegration,
   };
 };
