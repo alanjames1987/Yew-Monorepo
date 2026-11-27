@@ -49,12 +49,12 @@ export class McpClient {
   async connect(): Promise<void> {
     if (this.connected) return;
 
-    /* eslint-disable @typescript-eslint/no-var-requires */
+    /* eslint-disable @typescript-eslint/no-require-imports -- see above */
     const { Client } = require("@modelcontextprotocol/sdk/client");
     const {
       StreamableHTTPClientTransport,
     } = require("@modelcontextprotocol/sdk/client/streamableHttp.js");
-    /* eslint-enable @typescript-eslint/no-var-requires */
+    /* eslint-enable @typescript-eslint/no-require-imports */
 
     const authHeaders = buildMcpHeaders(
       this.cookie,

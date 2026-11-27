@@ -69,11 +69,9 @@ function pushVersionToLoki(): void {
       headers,
       body: JSON.stringify(payload),
     }).catch((error) => {
-      // eslint-disable-next-line no-console
       console.error("Failed to send version to Loki:", error.message);
     });
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.error("Error sending version to Loki:", error);
   }
 }
@@ -163,7 +161,6 @@ export function createApp(): express.Express {
 if (require.main === module) {
   const app = createApp();
   app.listen(HTTP_PORT, () => {
-    // eslint-disable-next-line no-console
     console.log(
       JSON.stringify({ msg: "agent.server.started", port: HTTP_PORT }),
     );

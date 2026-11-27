@@ -239,7 +239,6 @@ export async function runAgent(
     // useful, so the first thought the user sees is the step-1 line below
     // (Trello hcCGIva9).
     const user = await watchdog.race(mcp.getAuthenticatedUser());
-    // eslint-disable-next-line no-console
     console.log(
       JSON.stringify({
         msg: "agent.run.started",
@@ -289,7 +288,6 @@ export async function runAgent(
               citationConfig,
             );
           } catch (citationError) {
-            // eslint-disable-next-line no-console
             console.log(
               JSON.stringify({
                 msg: "agent.citation.failed",
