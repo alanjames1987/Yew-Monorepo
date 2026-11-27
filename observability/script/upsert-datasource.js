@@ -24,6 +24,15 @@ const CREDENTIALS_BY_TYPE = {
   },
 };
 
+// Each datasource file's "url" is filled from .env, like its credentials, so
+// the committed JSON never names a real host.
+const URL_BY_TYPE = {
+  elasticsearch: process.env.ELASTICSEARCH_URL,
+  loki: process.env.LOKI_URL,
+  prometheus: process.env.PROMETHEUS_URL,
+  "grafana-postgresql-datasource": process.env.POSTGRES_URL,
+};
+
 /**
  * Perform an HTTP request and parse the response body when possible.
  *
@@ -103,6 +112,14 @@ const main = async () => {
   const credentials = CREDENTIALS_BY_TYPE[source.type];
   let payload = source;
 
+  if (source.url === "FILL_IN_WITH_ENV") {
+    const url = URL_BY_TYPE[source.type];
+    if (!url) {
+      throw new Error(`Missing URL for type "${source.type}" in .env`);
+    }
+    payload = { ...payload, url };
+  }
+
   if (credentials) {
     for (const [key, value] of Object.entries(credentials)) {
       if (!value) {
@@ -116,7 +133,7 @@ const main = async () => {
       source.type === "prometheus"
     ) {
       payload = {
-        ...source,
+        ...payload,
         basicAuthUser: credentials.username,
         secureJsonData: {
           basicAuthPassword: credentials.password,
@@ -126,7 +143,7 @@ const main = async () => {
 
     if (source.type === "grafana-postgresql-datasource") {
       payload = {
-        ...source,
+        ...payload,
         user: credentials.username,
         secureJsonData: {
           password: credentials.password,

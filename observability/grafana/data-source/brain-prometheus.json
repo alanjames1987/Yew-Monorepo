@@ -3,7 +3,7 @@
   "name": "brain-prometheus",
   "type": "prometheus",
   "access": "proxy",
-  "url": "https://prometheus.home.example.com",
+  "url": "FILL_IN_WITH_ENV",
   "basicAuth": true,
   "basicAuthUser": "FILL_IN_WITH_ENV",
   "secureJsonData": {

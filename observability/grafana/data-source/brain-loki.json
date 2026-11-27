@@ -3,7 +3,7 @@
   "name": "brain-loki",
   "type": "loki",
   "access": "proxy",
-  "url": "https://loki.home.example.com",
+  "url": "FILL_IN_WITH_ENV",
   "basicAuth": true,
   "basicAuthUser": "FILL_IN_WITH_ENV",
   "secureJsonData": {

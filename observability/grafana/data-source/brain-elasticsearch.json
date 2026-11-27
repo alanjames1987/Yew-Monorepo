@@ -3,7 +3,7 @@
   "name": "brain-elasticsearch",
   "type": "elasticsearch",
   "access": "proxy",
-  "url": "http://home.example.com:9200",
+  "url": "FILL_IN_WITH_ENV",
   "basicAuth": true,
   "basicAuthUser": "FILL_IN_WITH_ENV",
   "secureJsonData": {

@@ -57,7 +57,7 @@ export class CitationConfigCreateOneBodyDTO {
     required: false,
     description:
       'Base URL for the cross-encoder endpoint. Required for the self-hosted infinity provider; hosted providers fall back to their default endpoint when unset.',
-    example: 'https://infinity.home.example.com',
+    example: 'http://localhost:7997',
   })
   @IsOptional()
   @Trim()
