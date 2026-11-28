@@ -17,12 +17,30 @@ The agent runs in its own small container, about 30 MB of memory. It answers a q
 
 You need a working [Docker install](/homelab/installation/docker).
 
-## 1. Download the Agent File
+## 1. Create the Agent File
 
-From your Yew folder, next to `docker-compose.yaml`:
+Save the file below as `agent.yaml`, in the same folder as `docker-compose.yaml`.
 
-```bash
-curl -fsSLO https://gitlab.com/alanjames1987/yew-monorepo/-/raw/main/infra/homelab/agent.yaml
+```yaml title="agent.yaml"
+services:
+  agent:
+    image: registry.gitlab.com/alanjames1987/yew-monorepo/agent:latest
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      HTTP_PORT: 8600
+      # The backend's MCP server, on the internal network.
+      MCP_SERVER_URL: http://yew-backend:8443/mcp
+    networks:
+      yew:
+        aliases:
+          - yew-agent
+
+  backend:
+    environment:
+      # Setting this turns the agent on.
+      AGENT_SERVICE_URL: http://yew-agent:8600
 ```
 
 ## 2. Start the Agent
@@ -47,7 +65,7 @@ docker compose -f docker-compose.yaml -f agent.yaml ps agent
 
 The status should be `Up`.
 
-If you pinned the backend and frontend to a release, set the same release as `YEW_VERSION` in a `.env` file next to `docker-compose.yaml`, such as `YEW_VERSION=2026.11.26.0`. `agent.yaml` reads the agent's image version from it, and uses `latest` without it. See [Updating](/homelab/installation/docker#updating).
+If you pinned the backend and frontend to a release, replace `latest` on the agent image in `agent.yaml` with the same release, such as `2026.11.26.0`. See [Updating](/homelab/installation/docker#updating).
 
 ## 3. Create an Agent Config
 

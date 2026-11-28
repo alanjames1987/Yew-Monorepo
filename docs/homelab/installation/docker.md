@@ -323,11 +323,7 @@ Database migrations run automatically when the backend starts.
 
 The `latest` image tags always get the newest release. To control when you upgrade, replace `latest` on the `backend` and `frontend` images with a release, such as `2026.11.26.0`, and keep both on the same release. Versions are dates: `2026.11.26.0` is the first build on 26 November 2026 and `2026.11.26.1` the second.
 
-If you use the [agent](/homelab/add-ons/agent), also set `YEW_VERSION=2026.11.26.0` (your release) in the `.env` file next to `docker-compose.yaml`. `agent.yaml` takes the agent's image version from `YEW_VERSION`, not from the tags in `docker-compose.yaml`, so without it the agent stays on `latest`. The [web crawler](/homelab/add-ons/web-crawler) doesn't use `YEW_VERSION`: its browser image is always `latest`, and its proxy image follows `CRAWLER_PROXY_VERSION` (default `latest`).
-
-:::note The add-ons read a `.env` file
-This page's Compose file keeps every setting inline. The add-on files (`agent.yaml`, `crawler.yaml`) read some of their settings from a file named `.env` in the same folder as `docker-compose.yaml`. Docker Compose loads that file on its own. Create it when an add-on page tells you to.
-:::
+If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), replace `latest` with the same release on their Yew images too: `agent` in `agent.yaml` and `proxy` in `crawler.yaml`. The crawler's browser image (`browserless/chromium`) isn't part of Yew and stays on `latest`.
 
 ## Backing Up
 

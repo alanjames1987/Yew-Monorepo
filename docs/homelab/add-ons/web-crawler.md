@@ -26,12 +26,71 @@ The [Crawler integration](/homelab/integrations/browse-integrations#crawler) sta
 
 You need a working [Docker install](/homelab/installation/docker).
 
-## 1. Download the Crawler File
+## 1. Create the Crawler File
 
-From your Yew folder, next to `docker-compose.yaml`:
+Save the file below as `crawler.yaml`, in the same folder as `docker-compose.yaml`.
 
-```bash
-curl -fsSLO https://gitlab.com/alanjames1987/yew-monorepo/-/raw/main/infra/homelab/crawler.yaml
+```yaml title="crawler.yaml"
+services:
+  headless-crawler:
+    image: ghcr.io/browserless/chromium:latest
+    restart: unless-stopped
+    depends_on:
+      crawler-proxy:
+        condition: service_healthy
+    environment:
+      # The browser checks this token on every request.
+      TOKEN: REPLACE_WITH_CRAWLER_TOKEN
+      # One page at a time, the rest wait in line, so a big crawl can't
+      # take over a small machine.
+      CONCURRENT: 1
+      QUEUED: 10
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+    networks:
+      yew:
+        aliases:
+          - yew-headless-crawler
+
+  crawler-proxy:
+    image: registry.gitlab.com/alanjames1987/yew-monorepo/proxy:latest
+    restart: unless-stopped
+    environment:
+      # Minutes between scheduled Tor address changes. 0 turns the timer
+      # off; the crawler still asks for a new address when a site answers
+      # 429 or 503.
+      NEW_IDENTITY_INTERVAL_MINUTES: 10
+      YEW_PROXY_TOKEN: REPLACE_WITH_CRAWLER_PROXY_TOKEN
+    healthcheck:
+      # Healthy once Tor has fully connected, which takes 60-90 seconds.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:8080/healthz',(r)=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 90s
+    networks:
+      yew:
+        aliases:
+          - yew-proxy
+
+  backend:
+    environment:
+      # Setting HEADLESS_CRAWLER_URL turns the crawler on.
+      HEADLESS_CRAWLER_URL: http://yew-headless-crawler:3000
+      HEADLESS_CRAWLER_TOKEN: REPLACE_WITH_CRAWLER_TOKEN
+      HEADLESS_CRAWLER_PROXY_SERVER: socks5://yew-proxy:9050
+      HEADLESS_CRAWLER_PROXY_ROTATE_URL: http://yew-proxy:8080/rotate-identity
+      HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN: REPLACE_WITH_CRAWLER_PROXY_TOKEN
+      HEADLESS_CRAWLER_ROTATE_ON_STATUS: '429,503'
 ```
 
 ## 2. Add the Two Tokens
@@ -43,14 +102,10 @@ openssl rand -hex 24
 openssl rand -hex 24
 ```
 
-Create a file named `.env` in your Yew folder, next to `docker-compose.yaml`, if you don't have one yet. Add the two values to it:
+In `crawler.yaml`:
 
-```bash title=".env"
-CRAWLER_TOKEN=<first value>
-CRAWLER_PROXY_TOKEN=<second value>
-```
-
-Docker Compose reads `.env` from the same folder on every command. Without the two tokens, `up -d` stops with "Set CRAWLER_TOKEN in .env".
+- Replace both `REPLACE_WITH_CRAWLER_TOKEN` with the first value. They must match.
+- Replace both `REPLACE_WITH_CRAWLER_PROXY_TOKEN` with the second value. They must match.
 
 ## 3. Start the Crawler
 
@@ -87,13 +142,13 @@ The first pages show up in search within a few minutes. The integration's page i
 
 ## Settings
 
-These go in the `.env` file next to `docker-compose.yaml`:
+These are in `crawler.yaml`:
 
 | Setting | Default | What it does |
 |---|---|---|
-| `CRAWLER_TOKEN` | (required) | Token the backend uses to reach the browser |
-| `CRAWLER_PROXY_TOKEN` | (required) | Token the backend uses to ask the proxy for a new address |
-| `CRAWLER_PROXY_ROTATE_MINUTES` | `10` | Minutes between scheduled address changes. `0` turns the timer off. The crawler still asks for a new address when a site answers 429 or 503. |
+| `REPLACE_WITH_CRAWLER_TOKEN` | (required) | Token the backend uses to reach the browser |
+| `REPLACE_WITH_CRAWLER_PROXY_TOKEN` | (required) | Token the backend uses to ask the proxy for a new address |
+| `NEW_IDENTITY_INTERVAL_MINUTES` | `10` | Minutes between scheduled address changes. `0` turns the timer off. The crawler still asks for a new address when a site answers 429 or 503. |
 
 ## Troubleshooting
 
