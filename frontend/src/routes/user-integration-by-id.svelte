@@ -1445,6 +1445,8 @@
                   <p class="text-muted-foreground text-sm">
                     No embedding config attached - this integration's content
                     won't show up in semantic/vector search until one is.
+                    Embedding configs with Always Apply turned on are attached
+                    to new integrations automatically.
                   </p>
                   <Button onclick={handleOpenAttachDialog} class="gap-2">
                     <Link2 class="h-4 w-4" />

@@ -163,8 +163,8 @@
         throw new Error('Failed to set default');
       }
       defaultConfigId = c.id;
-      toast.success('Default updated', {
-        description: `"${displayName(c)}" is now your default rerank config.`,
+      toast.success('Search default updated', {
+        description: `"${displayName(c)}" is now your search default rerank config.`,
       });
     } catch (error) {
       console.error('Failed to set default rerank config:', error);
@@ -376,7 +376,7 @@
                             <span
                               {...props}
                               class="inline-flex"
-                              aria-label="Default rerank config"
+                              aria-label="Search default rerank config"
                             >
                               <Star
                                 class="h-4 w-4 fill-yellow-400 text-yellow-500"
@@ -385,8 +385,9 @@
                           {/snippet}
                         </Tooltip.Trigger>
                         <Tooltip.Content class="max-w-xs">
-                          This is your default rerank config. It will be used in
-                          search by default unless changed in advanced settings.
+                          This is your search default rerank config. Searches
+                          use it unless you pick a different one in advanced
+                          settings.
                         </Tooltip.Content>
                       </Tooltip.Root>
                     </Tooltip.Provider>
@@ -446,7 +447,7 @@
                   onclick={() => setAsDefault(c)}
                 >
                   <Star class="h-4 w-4" />
-                  Set as Default
+                  Set as Search Default
                 </Button>
               {/if}
             </Card.Content>

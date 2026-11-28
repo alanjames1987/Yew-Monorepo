@@ -18,6 +18,8 @@ An integration connects Yew to one place where you keep data. Yew syncs from it 
 
 The new integration appears in [My Integrations](/homelab/integrations/my-integrations), and its first sync starts in the background. You can add the same integration more than once, for example two Gmail accounts or several websites.
 
+Any [embedding config](/homelab/configs/embedding-configs) with [Always Apply](/homelab/configs/embedding-configs#always-apply) turned on is attached to the new integration automatically, so its content is embedded for meaning-based search as it syncs.
+
 Some integrations need setup before you can add them:
 
 - **Gmail** and **Google Calendar** show **Configure Integration** instead of **Add Integration** until you've entered your Google OAuth client. See [Gmail and Google Calendar](/homelab/integrations/google).

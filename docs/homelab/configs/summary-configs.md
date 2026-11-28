@@ -45,7 +45,7 @@ To use a server that speaks the OpenAI API (vLLM, LM Studio, OpenRouter, Azure O
 
 ## 2. Search With It
 
-On the [Search](/homelab/search) page, open **Show Advanced Options** and pick your config under **Summary Model**. Choose **No Summary** to turn it off. Changing it after a search runs the search again. To use it on every search, click **Set as Default** on its card, or pick it in [Settings](/homelab/account/settings). The default has a yellow star.
+On the [Search](/homelab/search) page, open **Show Advanced Options** and pick your config under **Summary Model**. Choose **No Summary** to turn it off. Changing it after a search runs the search again. To use it on every search, click **Set as Search Default** on its card, or pick it in [Settings](/homelab/account/settings). The default has a yellow star.
 
 The **Summary** tab only appears once you have at least one summary config. With **No Summary** selected, it shows "No Summary Generated".
 

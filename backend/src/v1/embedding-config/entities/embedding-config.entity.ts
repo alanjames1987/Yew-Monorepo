@@ -67,6 +67,12 @@ export class EmbeddingConfigEntity {
   @Column({ type: 'int', nullable: true })
   public dimension: number | null;
 
+  // When true, this config is attached automatically to every integration
+  // the user adds from now on (UserIntegrationService.createOne). Future
+  // only - turning it on or off never touches existing attachments.
+  @Column({ type: 'boolean', default: false })
+  public alwaysApply: boolean;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 

@@ -25,7 +25,9 @@ import { EmbeddingReindexQueue } from './embedding-reindex.queue';
   imports: [
     TypeOrmModule.forFeature([UserIntegrationEmbeddingConfigEntity]),
     forwardRef(() => AuthorizationModule),
-    UserIntegrationModule,
+    // forwardRef: UserIntegrationModule imports this module back, so its
+    // createOne can attach always-apply configs to new integrations.
+    forwardRef(() => UserIntegrationModule),
     UserIntegrationContentModule,
     EmbeddingConfigModule,
   ],

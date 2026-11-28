@@ -448,7 +448,7 @@
       // the restore-skip flags don't apply. No caching yet - fetched fresh
       // alongside the config lists on each mount.
       let userSetting: {
-        defaultEmbeddingConfigId: string | null;
+        defaultSearchEmbeddingConfigId: string | null;
         defaultRagConfigId: string | null;
         defaultAgentConfigId: string | null;
         defaultRerankConfigId: string | null;
@@ -464,9 +464,10 @@
         if (
           !selectedEmbeddingConfigId &&
           !options.skipEmbeddingDefault &&
-          userSetting?.defaultEmbeddingConfigId
+          userSetting?.defaultSearchEmbeddingConfigId
         ) {
-          selectedEmbeddingConfigId = userSetting.defaultEmbeddingConfigId;
+          selectedEmbeddingConfigId =
+            userSetting.defaultSearchEmbeddingConfigId;
         }
       }
 

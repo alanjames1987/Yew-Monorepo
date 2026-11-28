@@ -38,6 +38,7 @@ You need one of these:
 | API Key (hosted providers) | For hosted providers |
 | Chunk Size | Characters per chunk. The form starts at `1000`. If you clear the field, Yew uses `2000`. |
 | Chunk Overlap | Characters each chunk shares with the next. The form starts at `150`. If you clear the field, Yew uses `200`. Keep it smaller than Chunk Size. |
+| Always Apply | Attach this config to every integration you add from now on. See [Always Apply](#always-apply). |
 
 3. Click **Create**.
 
@@ -65,19 +66,25 @@ A config only covers integrations it's attached to. On the config's card, click 
 
 Attaching starts a reindex that embeds everything the integration has already synced. It runs in the background. A large integration can take hours with a local model. Content synced after that is embedded as it arrives.
 
+### Always Apply
+
+Turn on **Always Apply**, in the New Config form or with the switch on the config's card, and Yew attaches the config to every integration you add from then on. You don't need to attach it by hand. More than one config can have Always Apply on, and a new integration gets all of them.
+
+Always Apply only affects integrations added after you turn it on. It doesn't attach the config to integrations you already have; attach those by hand as above. Turning it off doesn't detach the config from anything.
+
 ## 3. Search With It
 
-On the [Search](/homelab/search) page, open **Show Advanced Options** and pick your config under **Embedding Model**. Choose **Do not use Vector Search** to turn it off. To use it on every search, click **Set as Default** on its card, or pick it in [Settings](/homelab/account/settings).
+On the [Search](/homelab/search) page, open **Show Advanced Options** and pick your config under **Embedding Model**. Choose **Do not use Vector Search** to turn it off. To use it on every search, click **Set as Search Default** on its card, or pick it in [Settings](/homelab/account/settings). The search default only affects searching. It doesn't attach the config to anything or change what gets indexed.
 
 ## Changing a Config
 
-You can rename a config with the pencil icon, but you can't change its model or chunk size, because everything already indexed was embedded with them. To switch models, create a new config, attach it, and delete the old one when you're happy with the results.
+You can rename a config with the pencil icon and turn [Always Apply](#always-apply) on or off, but you can't change its model or chunk size, because everything already indexed was embedded with them. To switch models, create a new config, attach it, and delete the old one when you're happy with the results.
 
 You can attach more than one config to the same integration to compare models side by side.
 
 ## Deleting a Config
 
-Click the delete icon on its card. Deleting detaches the config from every integration and deletes its search index and every vector in it. This can't be undone. If it was your default, the default is cleared.
+Click the delete icon on its card. Deleting detaches the config from every integration and deletes its search index and every vector in it. This can't be undone. If it was your search default, the default is cleared.
 
 ## Choosing Chunk Size
 

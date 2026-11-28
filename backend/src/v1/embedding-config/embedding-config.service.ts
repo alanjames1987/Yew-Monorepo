@@ -44,6 +44,7 @@ export interface EmbeddingConfig {
   // credentials (see toEmbeddingConfig), never on the public read path.
   apiKey?: string;
   dimension: number | null;
+  alwaysApply: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,12 +58,14 @@ export interface EmbeddingConfigCreateOneInput {
   chunkOverlap?: number;
   apiKey?: string;
   name?: string;
+  alwaysApply?: boolean;
 }
 
 export interface EmbeddingConfigUpdateOneInput {
   userId: string;
   id: string;
   name?: string;
+  alwaysApply?: boolean;
 }
 
 export interface EmbeddingConfigReadManyInput extends BaseReadManyInput {
@@ -104,6 +107,7 @@ export class EmbeddingConfigService {
       chunkSize: entity.chunkSize,
       chunkOverlap: entity.chunkOverlap,
       dimension: entity.dimension,
+      alwaysApply: entity.alwaysApply,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -181,6 +185,7 @@ export class EmbeddingConfigService {
       chunkOverlap: values.chunkOverlap ?? null,
       apiKey: values.apiKey ?? null,
       dimension,
+      alwaysApply: values.alwaysApply ?? false,
     });
 
     const saved = await this.embeddingConfigRepository.save(entity);
@@ -249,6 +254,20 @@ export class EmbeddingConfigService {
     };
   }
 
+  /**
+   * Every config this user has marked Always Apply, unpaginated - the set
+   * UserIntegrationEmbeddingConfigService.attachAlwaysApplyConfigs attaches
+   * to a newly created integration.
+   */
+  async readManyAlwaysApply(userId: string): Promise<EmbeddingConfig[]> {
+    const entities = await this.embeddingConfigRepository.find({
+      where: { userId, alwaysApply: true },
+      order: { createdAt: 'ASC' },
+    });
+
+    return entities.map((entity) => this.toEmbeddingConfig(entity));
+  }
+
   async updateOne(
     values: EmbeddingConfigUpdateOneInput,
   ): Promise<EmbeddingConfig> {
@@ -262,6 +281,10 @@ export class EmbeddingConfigService {
 
     if (values.name !== undefined) {
       entity.name = values.name;
+    }
+
+    if (values.alwaysApply !== undefined) {
+      entity.alwaysApply = values.alwaysApply;
     }
 
     const saved = await this.embeddingConfigRepository.save(entity);

@@ -45,6 +45,13 @@ export class EmbeddingConfigResult {
   })
   public dimension: number | null;
 
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'Attached automatically to every integration added from now on',
+  })
+  public alwaysApply: boolean;
+
   @ApiProperty({ type: Date })
   public createdAt: Date;
 

@@ -78,6 +78,7 @@ export class EmbeddingConfigController {
         chunkOverlap: body.chunkOverlap,
         apiKey: body.apiKey,
         name: body.name,
+        alwaysApply: body.alwaysApply,
       });
 
       return new EmbeddingConfigCreateOneResponseDTO({ result });
@@ -137,6 +138,7 @@ export class EmbeddingConfigController {
         userId: req.user.id,
         id,
         name: body.name,
+        alwaysApply: body.alwaysApply,
       });
 
       return new EmbeddingConfigUpdateOneResponseDTO({ result });

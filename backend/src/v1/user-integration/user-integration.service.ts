@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
@@ -8,12 +8,16 @@ import {
   applyBaseReadManyFilters,
 } from '../../common/service/input';
 
-import { CustomLoggerService } from '../../common/logger/logger.service';
+import {
+  CustomLoggerService,
+  LogContext,
+} from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 import { getCredentialVisibility } from './credential-visibility';
 import { UserIntegrationContentService } from '../user-integration-content/user-integration-content.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
+import { UserIntegrationEmbeddingConfigService } from '../user-integration-embedding-config/user-integration-embedding-config.service';
 import {
   OAUTH_REDIRECT_BASE_URL,
   FRONTEND_URL,
@@ -118,6 +122,11 @@ export class UserIntegrationService {
     private readonly integrationLoaderService: IntegrationLoaderService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly integrationConfigService: IntegrationConfigService,
+    // forwardRef: UserIntegrationEmbeddingConfigService also depends on this
+    // service (ownership checks), and createOne below calls back into it to
+    // attach always-apply embedding configs.
+    @Inject(forwardRef(() => UserIntegrationEmbeddingConfigService))
+    private readonly userIntegrationEmbeddingConfigService: UserIntegrationEmbeddingConfigService,
   ) {}
 
   /**
@@ -240,6 +249,16 @@ export class UserIntegrationService {
         { ...context, id: savedUserIntegration.id },
       );
 
+      // Attach every embedding config the user marked Always Apply, so the
+      // new integration's content gets embedded without attaching by hand.
+      // Every creation path (HTTP, OAuth callback, CLI) comes through here.
+      // Best effort - the integration exists now, so a failure here is
+      // logged rather than failing the create (see attachAlwaysApplyConfigs).
+      await this.attachAlwaysApplyEmbeddingConfigs(savedUserIntegration, {
+        ...context,
+        id: savedUserIntegration.id,
+      });
+
       return this.toUserIntegration(savedUserIntegration);
     } catch (error) {
       this.logger.errorWithContext(
@@ -252,6 +271,27 @@ export class UserIntegrationService {
         context,
       );
       throw error;
+    }
+  }
+
+  private async attachAlwaysApplyEmbeddingConfigs(
+    userIntegration: UserIntegrationEntity,
+    context: LogContext,
+  ): Promise<void> {
+    try {
+      await this.userIntegrationEmbeddingConfigService.attachAlwaysApplyConfigs(
+        userIntegration.userId,
+        userIntegration.id,
+      );
+    } catch (error) {
+      this.logger.errorWithContext(
+        userIntegrationLogs.createOneAttachAlwaysApplyFailed.replace({
+          id: userIntegration.id,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+        error instanceof Error ? error.stack || '' : String(error),
+        context,
+      );
     }
   }
 

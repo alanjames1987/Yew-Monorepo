@@ -550,6 +550,11 @@
         </p>
       </div>
 
+      <p class="text-muted-foreground mb-4 text-xs">
+        Embedding configs with Always Apply turned on are attached to this
+        integration automatically, so its content is embedded for vector search.
+      </p>
+
       <DynamicIntegrationForm
         controlFlow={selectedIntegration.controlFlow}
         onSubmit={handleDynamicFormSubmit}

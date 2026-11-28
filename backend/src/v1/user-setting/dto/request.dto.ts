@@ -18,11 +18,11 @@ export class UserSettingUpdateOneBodyDTO {
     required: false,
     nullable: true,
     description:
-      'Embedding config queried when a request omits one. null clears it.',
+      'Embedding config a search queries when the request omits one. Search only - it does not affect which configs index content. null clears it.',
   })
   @IsOptional()
   @IsUUID()
-  public defaultEmbeddingConfigId?: string | null;
+  public defaultSearchEmbeddingConfigId?: string | null;
 
   @ApiProperty({
     type: String,

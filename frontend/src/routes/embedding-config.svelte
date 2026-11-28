@@ -8,6 +8,7 @@
   import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
   import { Checkbox } from '$lib/components/ui/checkbox';
+  import { Switch } from '$lib/components/ui/switch';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Card from '$lib/components/ui/card';
@@ -36,6 +37,7 @@
     chunkSize: number | null;
     chunkOverlap: number | null;
     dimension: number | null;
+    alwaysApply: boolean;
     createdAt: string;
     updatedAt: string;
   }
@@ -68,8 +70,9 @@
   let configs = $state<EmbeddingConfigResult[]>([]);
   let isLoading = $state(false);
 
-  // The user's default embedding config (from /v1/user-setting), indicated with
-  // a star and settable per config.
+  // The user's search default embedding config (from /v1/user-setting),
+  // indicated with a star and settable per config. Search only - which
+  // configs index an integration is set by attachments and Always Apply.
   let defaultConfigId = $state<string | null>(null);
 
   // Rename state - one config editable at a time
@@ -87,6 +90,10 @@
   let createApiKey = $state('');
   let createChunkSize = $state('1000');
   let createChunkOverlap = $state('150');
+  let createAlwaysApply = $state(false);
+
+  // Ids of configs whose Always Apply toggle is mid-save
+  let savingAlwaysApplyIds = $state<string[]>([]);
 
   // Delete confirmation state
   let configToDelete = $state<EmbeddingConfigResult | null>(null);
@@ -141,6 +148,7 @@
     createApiKey = '';
     createChunkSize = '1000';
     createChunkOverlap = '150';
+    createAlwaysApply = false;
   }
 
   // Data
@@ -179,7 +187,7 @@
       );
       if (!response.ok) return;
       const data = await response.json();
-      defaultConfigId = data.result?.defaultEmbeddingConfigId ?? null;
+      defaultConfigId = data.result?.defaultSearchEmbeddingConfigId ?? null;
     } catch (error) {
       console.error('Failed to load user setting:', error);
     }
@@ -192,21 +200,61 @@
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ defaultEmbeddingConfigId: c.id }),
+          body: JSON.stringify({ defaultSearchEmbeddingConfigId: c.id }),
         },
       );
       if (!response.ok) {
         throw new Error('Failed to set default');
       }
       defaultConfigId = c.id;
-      toast.success('Default updated', {
-        description: `"${displayName(c)}" is now your default embedding config.`,
+      toast.success('Search default updated', {
+        description: `"${displayName(c)}" is now the embedding config your searches use by default.`,
       });
     } catch (error) {
       console.error('Failed to set default embedding config:', error);
       toast.error('Error', {
         description: 'Failed to set the default. Please try again.',
       });
+    }
+  }
+
+  // Always Apply: attach this config to every integration added from now
+  // on. Future only - toggling never changes existing attachments.
+  async function setAlwaysApply(c: EmbeddingConfigResult, value: boolean) {
+    savingAlwaysApplyIds = [...savingAlwaysApplyIds, c.id];
+    // Optimistic, so a failed save below can flip the switch back.
+    configs = configs.map((x) =>
+      x.id === c.id ? { ...x, alwaysApply: value } : x,
+    );
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/embedding-config/${c.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alwaysApply: value }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error('Failed to update Always Apply');
+      }
+      const data = await response.json();
+      configs = configs.map((x) => (x.id === c.id ? data.result : x));
+      toast.success(value ? 'Always Apply on' : 'Always Apply off', {
+        description: value
+          ? `"${displayName(c)}" will be attached to every integration you add from now on.`
+          : `"${displayName(c)}" won't be attached to new integrations. Existing attachments are unchanged.`,
+      });
+    } catch (error) {
+      console.error('Failed to update Always Apply:', error);
+      configs = configs.map((x) =>
+        x.id === c.id ? { ...x, alwaysApply: !value } : x,
+      );
+      toast.error('Error', {
+        description: 'Failed to update Always Apply. Please try again.',
+      });
+    } finally {
+      savingAlwaysApplyIds = savingAlwaysApplyIds.filter((id) => id !== c.id);
     }
   }
 
@@ -274,6 +322,7 @@
         provider: createProvider,
         model: createModel.trim(),
         name: createName.trim() || undefined,
+        alwaysApply: createAlwaysApply,
       };
       if (createBaseUrl.trim()) {
         body.baseUrl = createBaseUrl.trim();
@@ -569,7 +618,7 @@
                               <span
                                 {...props}
                                 class="inline-flex"
-                                aria-label="Default embedding config"
+                                aria-label="Search default embedding config"
                               >
                                 <Star
                                   class="h-4 w-4 fill-yellow-400 text-yellow-500"
@@ -578,9 +627,9 @@
                             {/snippet}
                           </Tooltip.Trigger>
                           <Tooltip.Content class="max-w-xs">
-                            This is your default embedding config. It will be
-                            used in search by default unless changed in advanced
-                            settings.
+                            This is your search default. Searches use it unless
+                            you pick a different one in advanced settings. It
+                            doesn't affect which integrations get indexed.
                           </Tooltip.Content>
                         </Tooltip.Root>
                       </Tooltip.Provider>
@@ -623,6 +672,26 @@
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
               </div>
+              <div class="mt-4 flex items-center justify-between gap-4">
+                <div>
+                  <label
+                    for={`always-apply-${c.id}`}
+                    class="text-sm font-medium"
+                  >
+                    Always Apply
+                  </label>
+                  <p class="text-muted-foreground text-xs">
+                    Attach to every integration you add from now on. Existing
+                    integrations aren't changed.
+                  </p>
+                </div>
+                <Switch
+                  id={`always-apply-${c.id}`}
+                  checked={c.alwaysApply}
+                  disabled={savingAlwaysApplyIds.includes(c.id)}
+                  onCheckedChange={(v) => setAlwaysApply(c, v)}
+                />
+              </div>
               <div class="mt-4 flex flex-wrap gap-2">
                 <Button
                   variant="outline"
@@ -641,7 +710,7 @@
                     onclick={() => setAsDefault(c)}
                   >
                     <Star class="h-4 w-4" />
-                    Set as Default
+                    Set as Search Default
                   </Button>
                 {/if}
               </div>
@@ -659,9 +728,9 @@
     <Dialog.Header>
       <Dialog.Title>New Embedding Config</Dialog.Title>
       <Dialog.Description>
-        Creates the config and provisions its vector index. Attaching it to an
-        integration and reindexing existing content is a separate step, still
-        done via the API for now.
+        Creates the config and provisions its vector index. To embed an
+        integration's content, attach the config to it afterwards, or turn on
+        Always Apply to attach it to every integration you add from now on.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -737,6 +806,19 @@
             bind:value={createChunkOverlap}
           />
         </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <label for="ec-always-apply" class="text-sm font-medium">
+            Always Apply
+          </label>
+          <p class="text-muted-foreground text-xs">
+            Attach to every integration you add from now on. Existing
+            integrations aren't changed.
+          </p>
+        </div>
+        <Switch id="ec-always-apply" bind:checked={createAlwaysApply} />
       </div>
     </div>
 

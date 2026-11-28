@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -7,12 +7,16 @@ import {
   applyBaseReadManyFilters,
 } from '../../common/service/input';
 
-import { CustomLoggerService } from '../../common/logger/logger.service';
+import {
+  CustomLoggerService,
+  LogContext,
+} from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { EmbeddingConfigService } from '../embedding-config/embedding-config.service';
 
 import { UserIntegrationEmbeddingConfigEntity } from './entities/user-integration-embedding-config.entity';
+import { EmbeddingReindexProducer } from './embedding-reindex.producer';
 
 import {
   UserIntegrationEmbeddingConfigNotFoundError,
@@ -75,8 +79,13 @@ export class UserIntegrationEmbeddingConfigService {
   constructor(
     @InjectRepository(UserIntegrationEmbeddingConfigEntity)
     private readonly repository: Repository<UserIntegrationEmbeddingConfigEntity>,
+    // forwardRef: UserIntegrationService calls back into this service to
+    // attach always-apply configs to a new integration (see
+    // attachAlwaysApplyConfigs below), so the two depend on each other.
+    @Inject(forwardRef(() => UserIntegrationService))
     private readonly userIntegrationService: UserIntegrationService,
     private readonly embeddingConfigService: EmbeddingConfigService,
+    private readonly embeddingReindexProducer: EmbeddingReindexProducer,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -147,6 +156,17 @@ export class UserIntegrationEmbeddingConfigService {
         context,
       );
 
+      // Backfill existing content against the new attachment right away,
+      // rather than only embedding content that arrives from here on. Done
+      // here rather than in the controller so every attachment gets it,
+      // whoever creates it (the HTTP endpoint, or attachAlwaysApplyConfigs
+      // for a new integration - where it also covers anything a first sync
+      // ingested before the attachment existed). This only enqueues page 0
+      // and returns - see EmbeddingReindexProducer/EmbeddingReindexProcessor.
+      // A failed enqueue doesn't fail the attach: the row is still valid on
+      // its own, and POST reindex/:userIntegrationId is the recovery path.
+      await this.enqueueReindexAfterAttach(saved, context);
+
       return this.toDomain(saved);
     } catch (error: any) {
       // Postgres unique_violation on (userIntegrationId, embeddingConfigId)
@@ -171,6 +191,98 @@ export class UserIntegrationEmbeddingConfigService {
       }
       throw error;
     }
+  }
+
+  private async enqueueReindexAfterAttach(
+    saved: UserIntegrationEmbeddingConfigEntity,
+    context: LogContext,
+  ): Promise<void> {
+    try {
+      await this.embeddingReindexProducer.enqueueReindex(
+        saved.userIntegrationId,
+      );
+    } catch (reindexError) {
+      this.logger.errorWithContext(
+        userIntegrationEmbeddingConfigLogs.createOneAutoReindexFailed.replace({
+          userIntegrationId: saved.userIntegrationId,
+          embeddingConfigId: saved.embeddingConfigId,
+          error:
+            reindexError instanceof Error
+              ? reindexError.message
+              : String(reindexError),
+        }),
+        reindexError instanceof Error ? reindexError.stack || '' : '',
+        context,
+      );
+    }
+  }
+
+  /**
+   * Attaches every embedding config the user has marked Always Apply to a
+   * newly created integration. Called by UserIntegrationService.createOne,
+   * so it covers every way an integration gets created (the HTTP endpoint,
+   * the OAuth callback, the CLI). Each attachment goes through createOne
+   * above - ownership checks, logging and the backfill reindex included.
+   *
+   * Best effort: the integration already exists by the time this runs, so
+   * one config failing to attach is logged and skipped rather than failing
+   * the integration's creation. The user can still attach it by hand.
+   */
+  async attachAlwaysApplyConfigs(
+    userId: string,
+    userIntegrationId: string,
+  ): Promise<UserIntegrationEmbeddingConfig[]> {
+    const context = {
+      module: 'UserIntegrationEmbeddingConfigService',
+      method: 'attachAlwaysApplyConfigs',
+      ...this.contextService.getLoggingContext(),
+      userId,
+      userIntegrationId,
+    };
+
+    const configs =
+      await this.embeddingConfigService.readManyAlwaysApply(userId);
+
+    this.logger.logWithContext(
+      userIntegrationEmbeddingConfigLogs.attachAlwaysApplyConfigsStarting.replace(
+        { userIntegrationId, count: configs.length },
+      ),
+      context,
+    );
+
+    const attached: UserIntegrationEmbeddingConfig[] = [];
+    for (const config of configs) {
+      try {
+        attached.push(
+          await this.createOne({
+            userId,
+            userIntegrationId,
+            embeddingConfigId: config.id,
+          }),
+        );
+      } catch (error) {
+        this.logger.errorWithContext(
+          userIntegrationEmbeddingConfigLogs.attachAlwaysApplyConfigsOneFailed.replace(
+            {
+              userIntegrationId,
+              embeddingConfigId: config.id,
+              error: error instanceof Error ? error.message : String(error),
+            },
+          ),
+          error instanceof Error ? error.stack || '' : '',
+          context,
+        );
+      }
+    }
+
+    this.logger.logWithContext(
+      userIntegrationEmbeddingConfigLogs.attachAlwaysApplyConfigsComplete.replace(
+        { userIntegrationId, count: attached.length },
+      ),
+      context,
+    );
+
+    return attached;
   }
 
   async readMany(

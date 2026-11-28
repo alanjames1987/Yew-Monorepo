@@ -14,6 +14,8 @@ export const userIntegrationLogs = createLogs('userIntegrationLogs', {
     'User integration successfully created with id: $ID for userId: $USER_ID and integrationDomain: $INTEGRATION_DOMAIN',
   createOneAlreadyExistsError:
     'User integration creation failed - already exists for userId: $USER_ID and integrationDomain: $INTEGRATION_DOMAIN',
+  createOneAttachAlwaysApplyFailed:
+    'Attaching always-apply embedding configs to new user integration $ID failed (integration still created) - error: $ERROR',
   createOneUnexpectedError:
     'Unexpected error during user integration creation for userId: $USER_ID and integrationDomain: $INTEGRATION_DOMAIN with error: $ERROR',
 

@@ -47,7 +47,11 @@ Click **Let's Go** to follow it, or **Skip for Now** to close it. Either way, th
 
 Search has nothing to find until you connect at least one integration. Go to [Browse Integrations](/homelab/integrations/browse-integrations) and add one. A website (with the [web crawler](/homelab/add-ons/web-crawler)) or an FTP server needs the least setup. Gmail and Google Calendar need a Google Cloud project first, see [Gmail and Google Calendar](/homelab/integrations/google).
 
-Once the first sync runs, try a search. Results come from keyword matching until you add an [embedding config](/homelab/configs/embedding-configs) and select it on the search page (or set it as your default in [Settings](/homelab/account/settings)).
+Once the first sync runs, try a search. Results come from keyword matching until you add an [embedding config](/homelab/configs/embedding-configs), attach it to the integration, and select it on the search page (or set it as your search default in [Settings](/homelab/account/settings)).
+
+:::tip Create the embedding config first
+If you create an embedding config with [Always Apply](/homelab/configs/embedding-configs#always-apply) turned on before adding integrations, every integration you add gets it automatically, with no attaching by hand.
+:::
 
 ## The Sidebar
 

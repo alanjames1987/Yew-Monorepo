@@ -23,7 +23,6 @@ import {
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
-import { CustomLoggerService } from '../../common/logger/logger.service';
 
 import { UserIntegrationEmbeddingConfigService } from './user-integration-embedding-config.service';
 import { EmbeddingReindexProducer } from './embedding-reindex.producer';
@@ -32,7 +31,6 @@ import {
   UserIntegrationEmbeddingConfigNotFoundError,
   UserIntegrationEmbeddingConfigAlreadyExistsError,
 } from './user-integration-embedding-config.error';
-import { userIntegrationEmbeddingConfigLogs } from './user-integration-embedding-config.log';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { UserIntegrationNotFoundError } from '../user-integration/user-integration.error';
 import { EmbeddingConfigNotFoundError } from '../embedding-config/embedding-config.error';
@@ -66,7 +64,6 @@ export class UserIntegrationEmbeddingConfigController {
     private readonly service: UserIntegrationEmbeddingConfigService,
     private readonly embeddingReindexProducer: EmbeddingReindexProducer,
     private readonly userIntegrationService: UserIntegrationService,
-    private readonly logger: CustomLoggerService,
   ) {}
 
   @Post()
@@ -85,45 +82,8 @@ export class UserIntegrationEmbeddingConfigController {
         embeddingConfigId: body.embeddingConfigId,
       });
 
-      // Attaching a config is the moment the user actually wants search
-      // to work for this integration - backfill existing content against
-      // it immediately rather than only embedding content from here on.
-      // Composed here, not inside UserIntegrationEmbeddingConfigService
-      // itself, because EmbeddingIndexerService (which the queue's
-      // processor calls) already depends on that service (for reading
-      // attached configs) - adding the reverse dependency there would be
-      // circular. This only enqueues page 0 and returns - see
-      // EmbeddingReindexProducer/EmbeddingReindexProcessor for why that's
-      // enough to process the whole integration, not just one page. An
-      // enqueue failure doesn't fail the attach - the row is still
-      // valid/useful on its own, and the reindex/:userIntegrationId route
-      // below is the recovery path.
-      try {
-        await this.embeddingReindexProducer.enqueueReindex(
-          result.userIntegrationId,
-        );
-      } catch (reindexError) {
-        this.logger.errorWithContext(
-          userIntegrationEmbeddingConfigLogs.createOneAutoReindexFailed.replace(
-            {
-              userIntegrationId: result.userIntegrationId,
-              embeddingConfigId: result.embeddingConfigId,
-              error:
-                reindexError instanceof Error
-                  ? reindexError.message
-                  : String(reindexError),
-            },
-          ),
-          reindexError instanceof Error ? reindexError.stack || '' : '',
-          {
-            module: 'UserIntegrationEmbeddingConfigController',
-            method: 'createOne',
-            userIntegrationId: result.userIntegrationId,
-            embeddingConfigId: result.embeddingConfigId,
-          },
-        );
-      }
-
+      // The service queues the backfill reindex itself, so every
+      // attachment gets one no matter who creates it.
       return new UserIntegrationEmbeddingConfigCreateOneResponseDTO({ result });
     } catch (error) {
       if (

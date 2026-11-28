@@ -51,7 +51,7 @@ export class UserSettingController {
     try {
       const result = await this.userSettingService.updateOne({
         userId: req.user.id,
-        defaultEmbeddingConfigId: body.defaultEmbeddingConfigId,
+        defaultSearchEmbeddingConfigId: body.defaultSearchEmbeddingConfigId,
         defaultRagConfigId: body.defaultRagConfigId,
         defaultAgentConfigId: body.defaultAgentConfigId,
         defaultRerankConfigId: body.defaultRerankConfigId,

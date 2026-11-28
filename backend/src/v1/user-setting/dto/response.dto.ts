@@ -13,7 +13,7 @@ export class UserSettingResult {
   public userId: string;
 
   @ApiProperty({ type: String, nullable: true })
-  public defaultEmbeddingConfigId: string | null;
+  public defaultSearchEmbeddingConfigId: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   public defaultRagConfigId: string | null;

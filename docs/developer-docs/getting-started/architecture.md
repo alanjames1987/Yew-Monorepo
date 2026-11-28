@@ -236,7 +236,7 @@ Client-side Svelte single-page application (not server-side rendered) for the us
 - `/search-query` - Search history
 - `/integration`, `/user-integration` - Browse integrations and manage connected services (OAuth and credential-based)
 - `/embedding-config`, `/rag-config`, `/agent-config`, `/rerank-config`, `/citation-config` - Configure vector embeddings and LLM-backed features
-- `/user-setting` - Default configs for the user
+- `/user-setting` - The user's search default configs
 - `/task` - Integration task status
 - `/api-key` - API keys
 - `/user-session` - Active session management

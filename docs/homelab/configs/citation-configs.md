@@ -34,7 +34,7 @@ Yew sends the model one test request when you save, so a wrong key, model or add
 
 ## 2. Search With It
 
-On the [Search](/homelab/search) page, open **Show Advanced Options** and pick your config under **Citations**, along with a **Summary Model**. Choose **No Citations** to turn it off. Changing it after a search runs the search again. To use it on every search, click **Set as Default** on its card, or pick it in [Settings](/homelab/account/settings).
+On the [Search](/homelab/search) page, open **Show Advanced Options** and pick your config under **Citations**, along with a **Summary Model**. Choose **No Citations** to turn it off. Changing it after a search runs the search again. To use it on every search, click **Set as Search Default** on its card, or pick it in [Settings](/homelab/account/settings).
 
 ## Choosing Minimum Confidence
 

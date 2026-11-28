@@ -7,6 +7,7 @@ import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { IntegrationLoaderModule } from '../../common/integration-loader/integration-loader.module';
 import { UserIntegrationContentModule } from '../user-integration-content/user-integration-content.module';
 import { IntegrationConfigModule } from '../integration-config/integration-config.module';
+import { UserIntegrationEmbeddingConfigModule } from '../user-integration-embedding-config/user-integration-embedding-config.module';
 
 // entities
 
@@ -31,6 +32,10 @@ import { UserIntegrationService } from './user-integration.service';
     // Supplies the per-user integration-type config to the OAuth authorize/
     // callback flow (Trello X3rgINAD).
     IntegrationConfigModule,
+    // createOne attaches always-apply embedding configs to every new
+    // integration. That module imports this one back (ownership checks), so
+    // both sides use forwardRef.
+    forwardRef(() => UserIntegrationEmbeddingConfigModule),
   ],
   controllers: [UserIntegrationController],
   providers: [UserIntegrationService],

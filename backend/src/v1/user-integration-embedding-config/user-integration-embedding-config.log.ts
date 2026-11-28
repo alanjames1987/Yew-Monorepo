@@ -18,6 +18,14 @@ export const userIntegrationEmbeddingConfigLogs = createLogs(
     createOneAutoReindexFailed:
       'Automatic reindex after attaching embeddingConfigId: $EMBEDDING_CONFIG_ID to userIntegrationId: $USER_INTEGRATION_ID failed (attachment still saved) - error: $ERROR',
 
+    // attachAlwaysApplyConfigs method
+    attachAlwaysApplyConfigsStarting:
+      'Attaching $COUNT always-apply embedding configs to new userIntegrationId: $USER_INTEGRATION_ID',
+    attachAlwaysApplyConfigsOneFailed:
+      'Failed to attach always-apply embeddingConfigId: $EMBEDDING_CONFIG_ID to new userIntegrationId: $USER_INTEGRATION_ID (integration still created) - error: $ERROR',
+    attachAlwaysApplyConfigsComplete:
+      'Attached $COUNT always-apply embedding configs to new userIntegrationId: $USER_INTEGRATION_ID',
+
     // readMany method
     readManyStarting:
       'User integration embedding config list retrieval initiated',

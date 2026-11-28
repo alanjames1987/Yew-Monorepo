@@ -54,6 +54,8 @@ Shows which [embedding configs](/homelab/configs/embedding-configs) are attached
 
 New content is embedded with every attached config as it syncs.
 
+Embedding configs with [Always Apply](/homelab/configs/embedding-configs#always-apply) turned on are attached to a new integration automatically when you add it.
+
 There's no button to detach a config from one integration. Deleting the config on [Embedding Configs](/homelab/configs/embedding-configs) detaches it from every integration.
 
 ## Updates and Deletes

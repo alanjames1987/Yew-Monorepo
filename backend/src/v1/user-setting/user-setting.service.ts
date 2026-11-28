@@ -25,7 +25,7 @@ import { userSettingLogs } from './user-setting.log';
 export interface UserSetting {
   id: string;
   userId: string;
-  defaultEmbeddingConfigId: string | null;
+  defaultSearchEmbeddingConfigId: string | null;
   defaultRagConfigId: string | null;
   defaultAgentConfigId: string | null;
   defaultRerankConfigId: string | null;
@@ -38,7 +38,7 @@ export interface UserSetting {
 // untouched; an explicit null clears that default.
 export interface UserSettingUpdateOneInput {
   userId: string;
-  defaultEmbeddingConfigId?: string | null;
+  defaultSearchEmbeddingConfigId?: string | null;
   defaultRagConfigId?: string | null;
   defaultAgentConfigId?: string | null;
   defaultRerankConfigId?: string | null;
@@ -70,7 +70,7 @@ export class UserSettingService {
     return {
       id: entity.id,
       userId: entity.userId,
-      defaultEmbeddingConfigId: entity.defaultEmbeddingConfigId,
+      defaultSearchEmbeddingConfigId: entity.defaultSearchEmbeddingConfigId,
       defaultRagConfigId: entity.defaultRagConfigId,
       defaultAgentConfigId: entity.defaultAgentConfigId,
       defaultRerankConfigId: entity.defaultRerankConfigId,
@@ -92,7 +92,7 @@ export class UserSettingService {
 
     const created = this.userSettingRepository.create({
       userId,
-      defaultEmbeddingConfigId: null,
+      defaultSearchEmbeddingConfigId: null,
       defaultRagConfigId: null,
       defaultAgentConfigId: null,
       defaultRerankConfigId: null,
@@ -158,7 +158,7 @@ export class UserSettingService {
     await this.assertOwned(
       values.userId,
       'embedding',
-      values.defaultEmbeddingConfigId,
+      values.defaultSearchEmbeddingConfigId,
       (id) => this.embeddingConfigService.readOne(values.userId, id),
       EmbeddingConfigNotFoundError,
     );
@@ -193,8 +193,9 @@ export class UserSettingService {
 
     const entity = await this.getOrCreateEntity(values.userId);
 
-    if (values.defaultEmbeddingConfigId !== undefined) {
-      entity.defaultEmbeddingConfigId = values.defaultEmbeddingConfigId;
+    if (values.defaultSearchEmbeddingConfigId !== undefined) {
+      entity.defaultSearchEmbeddingConfigId =
+        values.defaultSearchEmbeddingConfigId;
     }
     if (values.defaultRagConfigId !== undefined) {
       entity.defaultRagConfigId = values.defaultRagConfigId;

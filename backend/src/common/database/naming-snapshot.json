@@ -176,6 +176,7 @@
   },
   "embedding_config": {
     "columns": {
+      "alwaysApply": "always_apply",
       "apiKey": "api_key",
       "baseUrl": "base_url",
       "chunkOverlap": "chunk_overlap",
@@ -903,9 +904,9 @@
       "createdAt": "created_at",
       "defaultAgentConfigId": "default_agent_config_id",
       "defaultCitationConfigId": "default_citation_config_id",
-      "defaultEmbeddingConfigId": "default_embedding_config_id",
       "defaultRagConfigId": "default_rag_config_id",
       "defaultRerankConfigId": "default_rerank_config_id",
+      "defaultSearchEmbeddingConfigId": "default_search_embedding_config_id",
       "id": "id",
       "updatedAt": "updated_at",
       "userId": "user_id"

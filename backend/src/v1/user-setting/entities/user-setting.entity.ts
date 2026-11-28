@@ -36,11 +36,14 @@ export class UserSettingEntity {
   @Column({ type: 'uuid' })
   public userId: string;
 
-  // The embedding config vector search uses when a request omits one. A
-  // single value even though search can query multiple spaces at once -
-  // "the default" is naturally one. FK -> embedding_config(id) SET NULL.
+  // The embedding config vector SEARCH uses when a request omits one - not
+  // indexing (which configs embed an integration's content is decided by
+  // user_integration_embedding_config links, and embedding_config.
+  // always_apply for new integrations). A single value even though search
+  // can query multiple spaces at once - "the default" is naturally one.
+  // FK -> embedding_config(id) SET NULL.
   @Column({ type: 'uuid', nullable: true })
-  public defaultEmbeddingConfigId: string | null;
+  public defaultSearchEmbeddingConfigId: string | null;
 
   // The rag config the summary pipeline uses when a request omits one.
   // FK -> rag_config(id) ON DELETE SET NULL (see migration).

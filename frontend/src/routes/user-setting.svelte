@@ -1,11 +1,13 @@
 <script lang="ts">
-  // Manage per-user default config selections - one dropdown per config
+  // Manage per-user search default config selections - one dropdown per config
   // type (embedding/rag/agent/rerank/citation). Each dropdown lists the
   // user's configs of that type plus "None", pre-selected from the stored
   // default, and auto-saves the single changed field via PATCH
   // /v1/user-setting. The search page reads these to pre-select its own
   // dropdowns (ticket JHSegjhM); resolution is entirely frontend-side.
-  // Backend: GET/PATCH /v1/user-setting. Ticket Ju0Sn9jt.
+  // Backend: GET/PATCH /v1/user-setting. Ticket Ju0Sn9jt. These are search
+  // defaults only - which configs index an integration's content is set by
+  // attaching configs to it, or by a config's Always Apply flag.
 
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
@@ -39,7 +41,7 @@
   }
 
   interface UserSetting {
-    defaultEmbeddingConfigId: string | null;
+    defaultSearchEmbeddingConfigId: string | null;
     defaultRagConfigId: string | null;
     defaultAgentConfigId: string | null;
     defaultRerankConfigId: string | null;
@@ -50,10 +52,11 @@
   // column and the config endpoint list it draws its options from.
   const FIELDS = [
     {
-      field: 'defaultEmbeddingConfigId',
+      field: 'defaultSearchEmbeddingConfigId',
       endpoint: 'embedding-config',
       label: 'Embedding',
-      description: 'Vector search model used when a search doesn’t pick one.',
+      description:
+        'Vector search model a search uses when it doesn’t pick one. Doesn’t affect indexing.',
     },
     {
       field: 'defaultRagConfigId',
@@ -93,7 +96,7 @@
   let savingField = $state<SettingField | null>(null);
 
   let optionsByField = $state<Record<SettingField, ConfigOption[]>>({
-    defaultEmbeddingConfigId: [],
+    defaultSearchEmbeddingConfigId: [],
     defaultRagConfigId: [],
     defaultAgentConfigId: [],
     defaultRerankConfigId: [],
@@ -101,7 +104,7 @@
   });
 
   let selected = $state<Record<SettingField, string>>({
-    defaultEmbeddingConfigId: NONE,
+    defaultSearchEmbeddingConfigId: NONE,
     defaultRagConfigId: NONE,
     defaultAgentConfigId: NONE,
     defaultRerankConfigId: NONE,
@@ -167,7 +170,7 @@
         ]);
 
       optionsByField = {
-        defaultEmbeddingConfigId: embedding,
+        defaultSearchEmbeddingConfigId: embedding,
         defaultRagConfigId: rag,
         defaultAgentConfigId: agent,
         defaultRerankConfigId: rerank,
@@ -175,7 +178,8 @@
       };
 
       selected = {
-        defaultEmbeddingConfigId: setting.defaultEmbeddingConfigId ?? NONE,
+        defaultSearchEmbeddingConfigId:
+          setting.defaultSearchEmbeddingConfigId ?? NONE,
         defaultRagConfigId: setting.defaultRagConfigId ?? NONE,
         defaultAgentConfigId: setting.defaultAgentConfigId ?? NONE,
         defaultRerankConfigId: setting.defaultRerankConfigId ?? NONE,
@@ -220,7 +224,7 @@
       }
 
       toast.success('Saved', {
-        description: `Default ${fieldLabel(field)} config updated.`,
+        description: `Search default ${fieldLabel(field)} config updated.`,
       });
     } catch (error) {
       console.error('Failed to save user setting:', error);
@@ -250,12 +254,20 @@
     <!-- Header -->
     <header class="mb-8">
       <h1 class="text-3xl font-bold tracking-tight md:text-4xl">Settings</h1>
-      <p class="text-muted-foreground mt-2">
+      <p class="text-muted-foreground mt-2">Manage your account preferences.</p>
+    </header>
+
+    <section class="mb-4">
+      <h2 class="text-xl font-semibold tracking-tight">Search Defaults</h2>
+      <p class="text-muted-foreground mt-1 text-sm">
         Pick the default config used for each stage of search. These pre-select
         the dropdowns on the search page; you can still override them per
-        search. Choose “None” to leave a stage without a default.
+        search. Choose “None” to leave a stage without a default. They only
+        affect searching: to choose which configs index an integration’s
+        content, attach configs to it, or turn on Always Apply on an embedding
+        config.
       </p>
-    </header>
+    </section>
 
     {#if isLoading}
       <div class="space-y-4">

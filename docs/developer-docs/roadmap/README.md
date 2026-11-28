@@ -40,7 +40,7 @@ For the reasoning behind the permission model and the MCP design, see the [Detai
 - **Citation configs:** a model scores each source against the summary, and the sources that support it are listed with their scores
 - **MCP server:** read-only knowledge retrieval for AI tools, authenticated with API keys or OAuth
 - **The agent:** an add-on service that answers harder questions by running its own searches through the MCP server and citing what it finds
-- **API keys, search history, and user settings** with default configs
+- **API keys, search history, and user settings** with search default configs
 - **Model choice at every stage:** self-hosted models on Ollama or similar servers, or hosted providers
 
 Still to do in V2:

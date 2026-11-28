@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString, IsInt, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsString, IsInt, IsOptional } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { EMBEDDING_PROVIDERS } from '../providers/build-embeddings';
@@ -79,6 +79,17 @@ export class EmbeddingConfigCreateOneBodyDTO {
   @IsOptional()
   @IsString()
   public name?: string;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'Attach this config automatically to every integration added from now on. Existing integrations are not changed.',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  public alwaysApply?: boolean;
 }
 
 export class EmbeddingConfigUpdateOneBodyDTO {
@@ -95,6 +106,17 @@ export class EmbeddingConfigUpdateOneBodyDTO {
   @IsOptional()
   @IsString()
   public name?: string;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'Attach this config automatically to every integration added from now on. Existing integrations are not changed.',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  public alwaysApply?: boolean;
 }
 
 export class EmbeddingConfigReadManyQueryDTO extends BaseReadManyQueryDTO {
