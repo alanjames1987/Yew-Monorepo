@@ -14,11 +14,6 @@ export interface Props {
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site).toString();
 
-const resolvedImageWithDomain = new URL(
-  "/opengraph.jpg",
-  Astro.site
-).toString();
-
 const { title, description } = Astro.props;
 
 const makeTitle = title
@@ -60,18 +55,15 @@ const makeDescription =
       title={makeTitle}
       description={makeDescription}
       canonical={canonicalURL}
-      openGraph={{
-        basic: {
-          url: canonicalURL,
-          type: "website",
-          title: makeTitle,
-          image: resolvedImageWithDomain,
-        },
-        image: {
-          alt: "Yew Search",
-        },
-      }}
     />
+    <!-- Open Graph without an image: link previews show the title and
+         description only. astro-seo's openGraph prop requires an image, so
+         these tags are written by hand. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Yew Search" />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:title" content={makeTitle} />
+    <meta property="og:description" content={makeDescription} />
   </head>
   <body>
     <Navbar />
