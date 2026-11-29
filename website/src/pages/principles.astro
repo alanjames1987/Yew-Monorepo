@@ -7,9 +7,9 @@ const sections = [
   { id: "privacy-and-self-hosting", title: "1. Privacy and self-hosting come first" },
   { id: "open-software", title: "2. Open software, with exceptions written down" },
   { id: "hardware", title: "3. Hardware I can open, fix and keep" },
-  { id: "fair-code", title: "4. Fair-code, explained up front" },
+  { id: "fair-code", title: "4. Fair-code, with no bait and switch" },
   { id: "small-on-purpose", title: "5. Small on purpose" },
-  { id: "how-i-treat-people", title: "6. How I want to treat people" },
+  { id: "how-i-treat-people", title: "6. How I treat people" },
   { id: "using-these-principles", title: "7. How I use these principles" },
 ];
 
@@ -36,11 +36,14 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
         with help from the people who try it, report bugs and send ideas.
       </p>
       <p class={paragraph}>
-        Yew exists so people can keep their own data under their own
-        control. I think the company behind it should work the same way, so
-        I wrote down the principles I try to follow. They're what I hold
-        myself to today, and what I'd ask of anyone who works on Yew with me
-        later.
+        Yew exists so people can own their data. I can't ask that of users
+        and then run the company any other way. So I own my tools, my
+        machines and my data, and I build the company the way I ask people
+        to trust the product.
+      </p>
+      <p class={paragraph}>
+        These are the principles I hold myself to. Anyone who works on Yew
+        with me, now or later, is held to them too.
       </p>
     </div>
 
@@ -63,19 +66,20 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
       <h2 id="privacy-and-self-hosting" class={heading}>
         1. Privacy and self-hosting come first
       </h2>
+      <blockquote class={quote}>
+        <p>Q: What's the first question for any decision? <br />A: Does it keep the data under our control?</p>
+      </blockquote>
       <p class={paragraph}>
-        Yew tells people their data stays under their control. It would be
-        strange to ask that of users and not do it myself.
-      </p>
-      <p class={paragraph}>
-        So privacy is the first thing I check when I make a decision, about
-        the product or about how I run things.
+        I promise users their data stays under their control. So mine
+        stays under mine. Privacy is the first test for every decision I
+        make, about the product and about how I run things.
       </p>
       <ul class={list}>
-        <li>I run my own services where it's practical, with Docker Compose on hardware I own or rent.</li>
-        <li>I avoid tools that track people, sell data, or stop working without a cloud account.</li>
+        <li>I run my own services wherever it's practical, with Docker Compose on hardware I own or rent.</li>
+        <li>I don't sell data, share it with ad or tracking networks, or use tools that stop working without a cloud account.</li>
+        <li>When I do collect something, like website traffic with Matomo, I run the tool myself and say so openly in the privacy policy.</li>
         <li>I collect as little data as I can, about users and about myself.</li>
-        <li>When two options are close, I pick the one that keeps the data with me.</li>
+        <li>When two options are close, I pick the one that keeps data under its owner's control.</li>
       </ul>
     </div>
 
@@ -85,27 +89,31 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
       </h2>
       <p class={paragraph}>
         I've worked at places where a tool was picked because it was easy
-        that month, and years later nobody could move off it. The data was
+        that month. Years later nobody could move off it. The data was
         stuck, and so were we.
       </p>
       <p class={paragraph}>
-        So I use open source or source-available software wherever I can:
-        software I can read, fix, fork, and leave. Yew itself is built that
-        way, on Postgres, Redis, OpenSearch and Hatchet, and I run my own
-        GitLab and Grafana.
+        That isn't a bad-luck problem. It's what happens when you pick tools
+        you can't leave.
       </p>
       <p class={paragraph}>
-        Sometimes there isn't an open option that's good enough for real
-        work. When that happens I use a proprietary tool, but I try to be
-        honest about it:
+        So I use open source or source-available software: software I can
+        read, fix, fork, and leave. Yew itself is built that way, on
+        Postgres, Redis, OpenSearch and Hatchet, and I run my own GitLab and
+        Grafana.
+      </p>
+      <p class={paragraph}>
+        Sometimes no open option is good enough for real work. Then I use a
+        proprietary tool, and every exception has to meet three conditions:
       </p>
       <ol class={numbered}>
-        <li><strong>I write down why.</strong> Which open options I tried, and where they fell short.</li>
-        <li><strong>I make sure I can leave.</strong> The tool has to let me export my data in a usable format.</li>
-        <li><strong>I look again every year.</strong> If an open option has caught up, I switch.</li>
+        <li><strong>The reason is written down.</strong> Which open options I tried, and where they fell short.</li>
+        <li><strong>I can leave.</strong> The tool lets me export my data in a usable format.</li>
+        <li><strong>It's reviewed every year.</strong> If an open option has caught up, I switch.</li>
       </ol>
       <p class={paragraph}>
-        Here's the list so far:
+        An exception is a trade-off I make reluctantly, not a loophole. Every
+        one is listed here:
       </p>
       <div class="overflow-x-auto rounded-lg border border-zinc-300 dark:border-zinc-800">
         <table class="w-full text-left border-collapse">
@@ -137,8 +145,8 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
         </table>
       </div>
       <p class={paragraph}>
-        I expect payments, accounting and payroll to need exceptions too,
-        since legal and banking rules leave few open options there.
+        I expect payments, accounting and payroll to need exceptions too.
+        Legal and banking rules leave few open options there.
       </p>
     </div>
 
@@ -147,9 +155,9 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
         3. Hardware I can open, fix and keep
       </h2>
       <p class={paragraph}>
-        The same idea applies to the machines I work on. I'd like to be able
-        to open them, repair them, upgrade them, and run whatever software I
-        want on them.
+        I own the machines I work on in the full sense. I can open them,
+        repair them, upgrade them, and run whatever software I choose on
+        them.
       </p>
       <ul class={list}>
         <li><strong>Laptops:</strong> repairable machines like the Framework, where the battery, memory, storage and ports can be swapped by hand.</li>
@@ -159,8 +167,8 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
         <li><strong>Other devices:</strong> nothing that needs a cloud account to work.</li>
       </ul>
       <p class={paragraph}>
-        This isn't always possible. Building an iOS app needs a Mac, and
-        some hardware has no open option at all. When that happens I pick the
+        The exception rule applies here too. Building an iOS app needs a
+        Mac, and some hardware has no open option at all. Then I pick the
         most repairable thing I can, buy refurbished when I can, and keep it
         running as long as it lasts.
       </p>
@@ -168,28 +176,27 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 id="fair-code" class={heading}>
-        4. Fair-code, explained up front
+        4. Fair-code, with no bait and switch
       </h2>
       <p class={paragraph}>
-        Yew Search is fair-code, and it has been from the start. I want
-        everyone who uses it, contributes to it, or builds on it to know how
-        it makes money before they invest their time.
+        Yew Search has been fair-code from the start. Anyone who uses it,
+        contributes to it, or builds on it should know how it makes money
+        before they invest their time. Nobody should ever feel misled.
       </p>
       <blockquote class={quote}>
         <p>Q: Who pays? <br />A: Businesses that host or resell Yew Search. Personal and homelab use is free.</p>
       </blockquote>
       <blockquote class={quote}>
-        <p>Q: What happens to features that are free today? <br />A: They stay free. New features can go into the commercial tier, but existing free features won't move behind it.</p>
+        <p>Q: What happens to features that are free today? <br />A: They stay free. New features can go into the commercial tier. Existing free features never move behind it.</p>
       </blockquote>
       <blockquote class={quote}>
-        <p>Q: Will the license change? <br />A: Not on code that's already released. I've watched other projects tighten their license after people built on them, and I don't want to do that to anyone.</p>
+        <p>Q: Will the license change? <br />A: Not on code that's already released. I've watched HashiCorp tighten Terraform's license after people built on it. I won't do that to anyone.</p>
       </blockquote>
       <p class={paragraph}>
         The roadmap is public and shows which features are planned for the
-        commercial tier, so people can decide with the full picture. If
-        someone contributes code, they'll sign a short, plain-English
-        agreement that explains their code may also be used in the
-        commercial version, and why.
+        commercial tier, so people can decide with the full picture.
+        Contributors sign a short, plain-English agreement that explains
+        their code may also be used in the commercial version, and why.
       </p>
     </div>
 
@@ -200,35 +207,36 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
       <p class={paragraph}>
         Every company I've worked at eventually slowed down as it grew.
         More people meant more meetings, more half-finished plans, and more
-        shortcuts that nobody had time to clean up.
+        shortcuts nobody had time to clean up.
       </p>
       <blockquote class={quote}>
         <p>Q: How big should Yew get? <br />A: As small as it can be while still doing excellent work.</p>
       </blockquote>
       <p class={paragraph}>
         I'd rather build one focused product well, at a pace I can keep up,
-        than grow fast for the sake of growing. If Yew does very well, that's
-        great, but it isn't the goal.
+        than grow fast to chase a billion-dollar valuation. If Yew does very
+        well, great. But that isn't the goal.
       </p>
       <ul class={list}>
-        <li>I want to fund Yew through grants, commercial license revenue, and investors who share these values, and keep it profitable so it stays independent.</li>
-        <li>I'd rather pass on funding that only works if Yew grows for its own sake.</li>
-        <li>When I do hire, I'll hire slowly, for people who want to work this way.</li>
+        <li>I fund Yew through grants, commercial license revenue, and investors who share these values, and I keep it profitable so it stays independent.</li>
+        <li>I turn down funding that only works if Yew grows for its own sake.</li>
+        <li>When I hire, I'll hire slowly, for people who want to work this way.</li>
       </ul>
       <p class={paragraph}>
-        Being small is also what makes the rest of this page practical.
-        Running my own infrastructure and working in the open is a lot easier
-        with a small team.
+        Being small is also what makes the rest of this page possible.
+        Running my own infrastructure and working in the open is only
+        practical with a small team. That's part of why I like it.
       </p>
     </div>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 id="how-i-treat-people" class={heading}>
-        6. How I want to treat people
+        6. How I treat people
       </h2>
       <p class={paragraph}>
-        Right now the people I work with are users and contributors. If Yew
-        grows into a team, this is how I want it to work:
+        On a small team, how people are treated matters as much as the tools
+        you pick. Right now the people I work with are users and
+        contributors. If Yew grows into a team, it works the same way:
       </p>
       <ul class={list}>
         <li>Be respectful and generous with teammates, users and contributors.</li>
@@ -243,8 +251,9 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
         7. How I use these principles
       </h2>
       <p class={paragraph}>
-        These aren't meant to sit on a wall. When I'm unsure about a
-        decision, I ask these questions, in this order:
+        These aren't for hanging on a wall. They're for making decisions.
+        When I'm unsure about a choice, I ask these questions, in this
+        order:
       </p>
       <ol class={numbered}>
         <li>Does it keep my data, and my users' data, under our control?</li>
@@ -255,9 +264,8 @@ const quote = "border-l-4 border-brand-200 dark:border-zinc-700 pl-4 text-lg lea
       </ol>
       <p class={`${paragraph} mt-4`}>
         If you think I've made a decision that goes against this page, tell
-        me. I'll change these principles over time as I learn, but I'll do it
-        in the open, and never in a way that breaks a promise I've already
-        made.
+        me. I'll change these principles as I learn, but I'll do it in the
+        open, and never in a way that breaks a promise I've already made.
       </p>
     </div>
   </Container>
