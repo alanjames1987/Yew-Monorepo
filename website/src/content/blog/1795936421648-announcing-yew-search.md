@@ -11,7 +11,7 @@ Yew Search is a self-hosted, privacy-focused knowledge base and search engine fo
 
 In short, it's your personal Google.
 
-## The Problem
+## What We Are Solving
 
 In 2016 I was a CTO. I had multiple email accounts, a Trello board for one team, a Jira board for another, Confluence, escalations in Zendesk and Intercom, Datadog alerts, PDF contracts, and Slack with 20 channels.
 
