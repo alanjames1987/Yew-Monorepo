@@ -8,6 +8,8 @@ export const config = {
   // Links
   getStartedUrl: import.meta.env.PUBLIC_GET_STARTED_URL || 'https://docs.yewsearch.com/homelab/getting-started/',
   docsUrl: import.meta.env.PUBLIC_DOCS_URL || 'https://docs.yewsearch.com',
+  // The live API reference (Swagger), served by the backend itself.
+  apiDocsUrl: import.meta.env.PUBLIC_API_DOCS_URL || 'https://api.yewsearch.com/docs',
 
   // Site metadata
   siteName: 'Yew Search',

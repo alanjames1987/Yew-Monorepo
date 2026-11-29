@@ -84,15 +84,15 @@ I've watched open source projects get taken by large cloud providers and resold 
 - What's free stays free. New features can go into a commercial tier, but existing free features never move behind it.
 - The license won't tighten on code that's already released.
 
-If you want the details, read the license and the principles.
+If you want the details, read the [license](/licensing) and the [principles](/principles).
 
 ## Finally
 
 Over the next few weeks I'll be writing about what makes Yew Search different and why I think it can surpass the competition, how Yew Search's indexers and hybrid search work under the hood, and how you can use Yew Search to make managing your digital life better.
 
-For now, try it. The installation instructions are here.
+For now, try it. The [installation instructions](https://docs.yewsearch.com/homelab/installation/docker) are here.
 
-If you want to know where Yew Search is going and why, the roadmap, the license and the principles are all public.
+If you want to know where Yew Search is going and why, the [roadmap](https://docs.yewsearch.com/dev/roadmap/), the [license](/licensing) and the [principles](/principles) are all public.
 
 I built Yew Search because I was tired of hunting for my own data. I hope it means you never have to again.
 

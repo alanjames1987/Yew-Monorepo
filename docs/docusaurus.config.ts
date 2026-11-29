@@ -119,6 +119,12 @@ const config: Config = {
           label: 'Developers',
         },
         {
+          // The live API reference (Swagger), served by the backend itself.
+          href: 'https://api.yewsearch.com/docs',
+          position: 'left',
+          label: 'API',
+        },
+        {
           // Yew Search running over these docs, open to anyone.
           href: 'https://answers.yewsearch.com',
           position: 'left',
