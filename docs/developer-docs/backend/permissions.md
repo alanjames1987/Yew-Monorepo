@@ -34,7 +34,7 @@ request proves *who* it's from. This document assumes that question is
 already answered and covers what happens next: given a known principal,
 what can they see or do.
 
-## 1. API security: no cross-resource joins, ever
+## 1. API Security: No Cross-Resource Joins, Ever
 
 **Rule**: no API in this system may join, populate, or resolve a foreign
 key into another resource's data, at any depth. An endpoint returns its
@@ -76,9 +76,9 @@ access never travels across a foreign key implicitly.
 This rule holds regardless of how relationships are stored (section 2) -
 it's about API surface, not schema.
 
-## 2. Storage: real structural relationships, plus a generalized grant table attached to them
+## 2. Storage: Real Structural Relationships, Plus a Generalized Grant Table Attached to Them
 
-### Why this is a second pivot, not a rename
+### Why This Is a Second Pivot, Not a Rename
 
 The previous draft of this section put everything - both the resource
 *hierarchy* (Team belongs to a Company, an Integration belongs to a
@@ -96,7 +96,7 @@ history.
 The fix separates two things that got conflated:
 
 - **Structure** - which resource types contain or compose which others.
-  This is close to the stable core of what Yew *is*; it doesn't change
+  This is close to the stable core of what Yew Search *is*; it doesn't change
   often. Modeled as real, FK-constrained join tables again, so it's an
   actual traversable graph, not a claim.
 - **Access** - who currently has what scope. This is the genuinely
@@ -104,7 +104,7 @@ The fix separates two things that got conflated:
   structural relationship instead of connecting two raw resources
   directly.
 
-### Structural join tables - real foreign keys, no scopes
+### Structural Join Tables - Real Foreign Keys, No Scopes
 
 | Table | Represents | Key fields |
 |---|---|---|
@@ -138,7 +138,7 @@ this one deliberately doesn't, which is exactly why it's the one place a
 raw polymorphic reference is still the right call rather than a
 compromise.
 
-### The `grant` table - a scope attached to a structural relationship
+### The `grant` Table - A Scope Attached to a Structural Relationship
 
 | Field | Type | Notes |
 |---|---|---|
@@ -162,7 +162,7 @@ in this document already depended on one (a team being granted access to
 a collection) - that inconsistency can't happen anymore, because
 subjects were never a thing the grant table declared in the first place.
 
-#### Why one scope per row
+#### Why One Scope per Row
 
 An array can only tell you that a set of scopes changed at some point -
 it can't tell you *which* scope was added or removed, or when. One row
@@ -173,7 +173,7 @@ relationship. This is also most of the way toward the "audit logs (all
 actions logged)" requirement already planned for V4 - a side effect of
 choosing this shape now, not separate work later.
 
-#### Scopes on the join tables themselves, not just what they imply
+#### Scopes on the Join Tables Themselves, Not Just What They Imply
 
 Every table in the system gets its own scope namespace - not just the
 resource tables (`company`, `team`, `collection`, ...) but the structural
@@ -213,7 +213,7 @@ created within:
   scopes }` shape for its own `.create` scope, since there's no resource
   for that scope to be anchored to.
 
-### Referential integrity, restated
+### Referential Integrity, Restated
 
 The structural tables now have real, database-enforced foreign keys -
 that part of the original integrity concern is fully resolved, not just
@@ -238,7 +238,7 @@ arbitrary type exist across the whole system."
   narrower work than the previous draft required, since the structural
   side no longer needs it at all.
 
-### Propagation: which scopes travel down the hierarchy
+### Propagation: Which Scopes Travel Down the Hierarchy
 
 Structure being real and traversable makes propagation *possible*; it
 doesn't automatically decide *which* scopes should use it. Not every
@@ -251,7 +251,7 @@ are marked non-inheritable and stay put. This needs to be an explicit
 property of each scope in the registry, not an implicit assumption
 `GrantService` makes on its own - see open questions.
 
-### Ownership is not part of this system
+### Ownership Is Not Part of This System
 
 Not everything becomes a grant. There's a real distinction between
 **ownership** (a fixed, structural, 1:many property of a resource - who
@@ -275,7 +275,7 @@ cover both integration-authorization models:
    access to many people's data; concretely, one `UserIntegration` row
    per known domain member, not one row for the whole domain.
 
-- `userId` - set when this row is known to belong to a specific Yew
+- `userId` - set when this row is known to belong to a specific Yew Search
   account.
 - `companyId` - set when the company holds administrative/revocation
   authority over the credential (self-service: null; admin-provisioned:
@@ -288,8 +288,8 @@ cover both integration-authorization models:
 |---|---|---|---|
 | set | null | set | Self-service Gmail - individual owns it entirely |
 | set | null | null | Self-service FTP - individual owns it, no external identity concept |
-| null | set | set | Domain-wide Workspace row for an employee not yet matched to a Yew account |
-| set | set | set | Domain-wide Workspace row matched to a known Yew user |
+| null | set | set | Domain-wide Workspace row for an employee not yet matched to a Yew Search account |
+| set | set | set | Domain-wide Workspace row matched to a known Yew Search user |
 | null | set | null | Company-managed resource with no per-person identity at all |
 | null | null | - | Invalid - no owner, must be rejected |
 
@@ -315,7 +315,7 @@ fixed *composition* relationship ("this config produces embeddings for
 this integration"), not an *access* relationship that needs to flex as
 the org grows.
 
-### Cascade deletes - one write path, so there's nothing to forget
+### Cascade Deletes - One Write Path, So There's Nothing to Forget
 
 The structural tables having real foreign keys is a genuine improvement
 here, but it comes with a trap worth naming explicitly: Postgres-level
@@ -365,7 +365,7 @@ Resource-owning services and the thin structural controllers
 none of them run their own `INSERT`/`DELETE` against a structural table
 directly anymore.
 
-### Grants on create - the owner gets full access, automatically
+### Grants on Create - The Owner Gets Full Access, Automatically
 
 **Resolved - previously a real gap.** Section 2 already draws a hard line
 between ownership (a fixed FK column) and access (a `grant` row). Taken
@@ -382,7 +382,7 @@ this happens naturally wherever `createRelationship()`/`createOne()`-style
 flows are implemented, not as a rule every service author has to
 remember separately.
 
-### New/modified APIs
+### New/Modified APIs
 
 Structural relationships and scopes are managed by two different kinds
 of API now, matching the two different kinds of table:
@@ -399,7 +399,7 @@ of API now, matching the two different kinds of table:
 | `EmbeddingConfigController` (existing) | `userId` → `companyId` (ownership change, not an addition). |
 | A "my permissions" endpoint (e.g. `GET /v1/me/permissions`) | The frontend needs some way to read the current user's own effective scopes to render UI conditionally - nothing else provides that. |
 
-### Gaps this raised, and where they stand
+### Gaps This Raised, and Where They Stand
 
 - **Company bootstrap - resolved.** Every signup creates a company,
   always, no exception. A self-hosted/homelab user is simply the sole
@@ -431,7 +431,7 @@ of API now, matching the two different kinds of table:
   not just that they have some broad management scope on the relevant
   structural row. Not yet designed.
 
-## 3. The permission object - internal to `GrantService`, not exposed
+## 3. The Permission Object - Internal to `GrantService`, Not Exposed
 
 **No service other than `GrantService` ever reads this object.** Earlier
 drafts of this document had the object attached to the request and read
@@ -455,7 +455,7 @@ is ever split out as its own service. Worth stating as an explicit
 assumption now, so it isn't silently violated by an unrelated future
 infrastructure decision.
 
-### `GrantService`'s two methods
+### `GrantService`'s Two Methods
 
 ```ts
 // Single-resource action checks - "can this principal do X to this
@@ -496,7 +496,7 @@ there's no query to build. A list endpoint only ever needs
 `getAccessQuery` - an empty result *is* the "no access" answer for
 filtering purposes, with no separate yes/no call needed first.
 
-### The internal cache, still worth documenting
+### The Internal Cache, Still Worth Documenting
 
 `GrantService` still needs *some* internal representation to make
 repeated `canPerform`/`getAccessQuery` calls fast rather than re-joining
@@ -597,7 +597,7 @@ anymore, this matters far less than it did when the object was shared.
 }
 ```
 
-### Design decisions worth stating explicitly
+### Design Decisions Worth Stating Explicitly
 
 - **Scopes are `resource.action` strings** (e.g. `integration.read`,
   `team.manage`). A central scope registry validates that every scope
@@ -622,7 +622,7 @@ anymore, this matters far less than it did when the object was shared.
   separate system, checked at a handful of feature-gate boundaries
   company-wide, not per-resource per-request like this object.
 
-### Principals: an API key is a user's key, not a separate principal type
+### Principals: An API Key Is a User's Key, Not a Separate Principal Type
 
 **Resolved - closes what was previously an open question, rather than
 picking one of its three options.** An `ApiKey` binds 1:many to a
@@ -660,13 +660,13 @@ hashed (shown once, never retrievable after creation), individually
 named and revocable, tracked with last-used IP/timestamp for audit, and
 auto-expiring rather than living forever by default.
 
-## 4. Using `GrantService`: checking a request
+## 4. Using `GrantService`: Checking a Request
 
 A few concrete examples of how a route calls the two methods from
 section 3. No route reads permission data directly - every check is one
 of these two calls.
 
-### Example A: reading a single resource by ID
+### Example A: Reading a Single Resource by ID
 
 `GET /v1/user-integration/:id` - checking `integration.read` for a
 specific integration shared into `team_sales` via a Collection (the
@@ -692,7 +692,7 @@ structural chain. The caller doesn't know or care which path matched;
 that resolution, including the hierarchy walk, is entirely internal to
 `GrantService`.
 
-### Example B: filtering a list/search endpoint
+### Example B: Filtering a List/Search Endpoint
 
 `SearchService.search()` - a query can span content from many
 integrations. `getAccessQuery` resolves an **ID allow-list** *before* the
@@ -718,7 +718,7 @@ filter (the finance-team example - searching only the "payroll expense"
 collection) - the calling service intersects that with `resourceIds`
 itself; `getAccessQuery` doesn't need to know about it.
 
-### Example C: an action that changes the underlying grants
+### Example C: An Action That Changes the Underlying Grants
 
 A company admin sharing a collection with `team_sales` - two steps, one
 structural (does the relationship exist), one scope-based (what does it
@@ -765,7 +765,7 @@ the delete-then-recompute pattern: a mutation clears the affected
 principals' cached data and lets it rebuild lazily on their next
 `canPerform`/`getAccessQuery` call, rather than leaving it stale.
 
-### Where the check itself runs: guard vs. inline
+### Where the Check Itself Runs: Guard vs. Inline
 
 Not every `canPerform`/`getAccessQuery` call belongs in the same place in
 a request's lifecycle - the two methods say *what* gets checked, not
@@ -791,7 +791,7 @@ has to do first, it's inline. Most single-resource `GET`/`DELETE` routes
 are guard-shaped; most multi-step write flows (Example C) have at least
 one inline check.
 
-## 5. Open questions, not yet decided
+## 5. Open Questions, Not Yet Decided
 
 **Not all of these block writing code.** Every route only ever calls
 `canPerform`/`getAccessQuery` (section 3) - as long as that stays true,
@@ -799,7 +799,7 @@ one inline check.
 improve later without touching a single caller. Split into two groups on
 that basis, rather than treated as equally urgent.
 
-### Decide now - these affect correctness or the write-path shape, not just behavior that can improve later
+### Decide Now - These Affect Correctness or the Write-Path Shape, Not Just Behavior That Can Improve Later
 
 - **What `canPerform`/`getAccessQuery` do when a `grant` row's `joinId`
   no longer resolves to a real row** - fail closed (no grant), fail open
@@ -817,7 +817,7 @@ that basis, rather than treated as equally urgent.
   this object for membership UI (team pickers, "leave team") or needs a
   separate call for that.
 
-### Safe to default naively and revisit - `GrantService`'s two-method boundary protects every caller from these changing later
+### Safe to Default Naively and Revisit - `GrantService`'s Two-Method Boundary Protects Every Caller From These Changing Later
 
 - **Which scopes propagate down the structural hierarchy and which
   don't** (section 2, "Propagation") - v0 default: nothing propagates,

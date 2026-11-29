@@ -44,7 +44,7 @@ When the search has a `rerankConfigId` and no explicit sort, `applyRerank()` reo
 - **Phrase and bigram boosts in the chunk engine**: `buildChunkPhraseShoulds()` adds a whole-query `match_phrase` (boost 3) and, for queries of three or more words, a `match_phrase` (boost 2) for each adjacent pair of words where neither word is a stopword (`BIGRAM_STOPWORDS`). This lets a content phrase ("march hare") score even when the query has extra scope words around it. The same boosts are used when picking rerank passages.
 - **Snippets**: both text engines request one highlighted fragment of up to 200 characters, returned as `snippet`.
 
-## Rejected Approach: a Vector Similarity Floor
+## Rejected Approach: A Vector Similarity Floor
 
 A hard cutoff (`VECTOR_SIMILARITY_FLOOR = 0.8`, filtering out low-confidence vector hits before merging) was tried and reverted (`289d2543` → `9c3b5932`, recorded in `24cd8da5`), back when fusion was still RRF. It did what it was calibrated to do, but was a net regression (hit@1 77.4%/hit@3 86.8%, down from 79.2%/92.5% baseline). Filtering vector's contribution on weak-confidence queries removed vector's otherwise-adequate *covering* signal, which exposed that OpenSearch's `multi_match` ranking has real problems on generic or paraphrased queries. One example: "can I use this commercially without paying" dropped from hit@1 to rank 5, with an unrelated Wikipedia article outranking the correct FAQ page on text relevance alone.
 

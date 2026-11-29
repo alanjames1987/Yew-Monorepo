@@ -11,11 +11,11 @@ sidebar_label: Rerank Configs
 
 ## What a Rerank Config Does
 
-Yew's normal search ranks results by how well the words (and, with an embedding config, the meaning) match. A reranker is a separate model, called a cross-encoder, that reads your query and each result together and scores how relevant the result is. It's slower than normal search but better at judging relevance.
+Yew Search's normal search ranks results by how well the words (and, with an embedding config, the meaning) match. A reranker is a separate model, called a cross-encoder, that reads your query and each result together and scores how relevant the result is. It's slower than normal search but better at judging relevance.
 
-With a rerank config selected, Yew takes the top results (the **Candidate Window**, 200 by default), has the reranker score each one, and reorders them. The final order weighs the reranker's score and the normal search score equally. Results beyond the window keep their order.
+With a rerank config selected, Yew Search takes the top results (the **Candidate Window**, 200 by default), has the reranker score each one, and reorders them. The final order weighs the reranker's score and the normal search score equally. Results beyond the window keep their order.
 
-If the reranker fails or takes longer than 15 seconds, Yew shows the results in their normal order, so a broken reranker never breaks search.
+If the reranker fails or takes longer than 15 seconds, Yew Search shows the results in their normal order, so a broken reranker never breaks search.
 
 **Top N** sets how many of the reranked results are sent to your [summary config](/homelab/configs/summary-configs). The summary uses at most 20, so values above 20 act as 20. Left blank, the summary gets 10. It doesn't shorten the results list.
 
@@ -23,7 +23,7 @@ If the reranker fails or takes longer than 15 seconds, Yew shows the results in 
 
 You need one of these:
 
-- **A self-hosted [Infinity](https://github.com/michaelfeil/infinity) server** running a reranker model, such as `BAAI/bge-reranker-v2-m3`. Infinity isn't part of the Yew install, so run it yourself.
+- **A self-hosted [Infinity](https://github.com/michaelfeil/infinity) server** running a reranker model, such as `BAAI/bge-reranker-v2-m3`. Infinity isn't part of the Yew Search install, so run it yourself.
 - **An API key** for Cohere, Jina or Voyage AI.
 
 ## 1. Create the Config
@@ -43,7 +43,7 @@ You need one of these:
 
 3. Click **Create**.
 
-Yew sends the reranker one test request when you save, so a wrong key, model or address shows an error now.
+Yew Search sends the reranker one test request when you save, so a wrong key, model or address shows an error now.
 
 The Base URL is reached from the backend container, so use your machine's LAN address, not `localhost`.
 

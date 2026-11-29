@@ -45,7 +45,7 @@ Format for each scenario, once answered:
 
 ---
 
-## A. Core resource scopes - company
+## A. Core Resource Scopes - Company
 
 1. Give Alice `search.read` company-wide at Acme Corp.
 2. Give Alice `company.billing` at Acme Corp (a scope explicitly called
@@ -57,7 +57,7 @@ Format for each scenario, once answered:
 5. Bob (not a member of Acme Corp at all) - confirm his permission
    object has no `companies[]` entry for Acme, not an empty-scopes one.
 
-## B. Core resource scopes - team
+## B. Core Resource Scopes - Team
 
 6. Give Alice `search.read` on `team_sales` specifically (she's a member).
 7. Give Alice `integration.read` on `team_sales`, scoped only to that
@@ -72,7 +72,7 @@ Format for each scenario, once answered:
     confirm every scope she had there disappears, not just the ones
     explicitly checked.
 
-## C. Core resource scopes - collection
+## C. Core Resource Scopes - Collection
 
 11. Give Alice `collection.manage` on `col_payroll_expense` specifically.
 12. Give Alice `search.read` on a collection *through* team membership
@@ -84,14 +84,14 @@ Format for each scenario, once answered:
     either team sees it in `collections[]`, and revoking the
     `collectionTeam` assignment from one team doesn't affect the other.
 
-## D. Core resource scopes - userIntegration
+## D. Core Resource Scopes - userIntegration
 
 15. Give Alice `integration.read` on one specific self-service integration
     she owns (`userId` set, `companyId` null) - confirm ownership alone
     doesn't imply the scope; it still needs a grant, or does it? (Flag if
     ownership vs. access isn't resolved for the owner's own read access.)
 16. Give Alice `integration.read` on an admin-provisioned integration
-    (`companyId` set, `userId` null - not yet matched to a Yew account).
+    (`companyId` set, `userId` null - not yet matched to a Yew Search account).
 17. Same as 16, but for a row that *has* been matched (`userId` and
     `companyId` both set) - confirm both the owning user and anyone else
     with team/company-level access can each independently reach it.
@@ -99,7 +99,7 @@ Format for each scenario, once answered:
     three hops deep - confirm `canPerform` resolves it without a direct
     grant anywhere close to the integration itself.
 
-## E. Core resource scopes - embeddingConfig
+## E. Core Resource Scopes - embeddingConfig
 
 19. Give Alice `embeddingConfig.read` at the company level (the default
     case per the earlier discussion - most access is company-wide).
@@ -110,7 +110,7 @@ Format for each scenario, once answered:
     `DirectGrant`-based single-config access from scenario 20 survives
     independently.
 
-## F. Join-table scopes - companyUser ("all teams" territory starts here)
+## F. Join-Table Scopes - companyUser ("all teams" Territory Starts Here)
 
 22. Give Alice `companyUser.create` at Acme Corp - she can add new
     members to the company itself.
@@ -123,7 +123,7 @@ Format for each scenario, once answered:
 25. Give Bob `companyUser.create` at Acme but *not* `company.billing` -
     confirm he can add members but not see/change billing.
 
-## G. Join-table scopes - teamUser (the "one team" half of the pair)
+## G. Join-Table Scopes - teamUser (The "one team" Half of the Pair)
 
 26. Give Alice `teamUser.create` on `team_sales` *specifically* - she can
     add members to that one team, not `team_marketing`.
@@ -139,7 +139,7 @@ Format for each scenario, once answered:
     by side once 23 is resolved - this pair *is* the user's own
     motivating example for this whole exercise.
 
-## H. Join-table scopes - collectionTeam (the two-sided ambiguity)
+## H. Join-Table Scopes - collectionTeam (The Two-Sided Ambiguity)
 
 31. Give Alice permission to share *any* collection with `team_sales`
     specifically - anchored to the team side.
@@ -152,7 +152,7 @@ Format for each scenario, once answered:
     shared with that team) - confirm this is different from revoking the
     *permission to create* such an assignment (scenario 31/32).
 
-## I. Join-table scopes - collectionUserIntegration
+## I. Join-Table Scopes - collectionUserIntegration
 
 35. Give Alice permission to add any integration to `col_payroll_expense`
     specifically (collection-anchored).
@@ -162,7 +162,7 @@ Format for each scenario, once answered:
 37. Remove `ui_finance_drive` from a collection - confirm it's still
     directly readable if Alice also has a `DirectGrant` on it.
 
-## J. Join-table scopes - userIntegrationEmbeddingConfig
+## J. Join-Table Scopes - userIntegrationEmbeddingConfig
 
 38. Give Alice permission to attach `ec_openai_default` to any
     integration she has `integration.update` on.
@@ -173,7 +173,7 @@ Format for each scenario, once answered:
     on the config, per the two-independent-checks rule already stated in
     `permissions.md` section 2.
 
-## K. Join-table scopes - DirectGrant
+## K. Join-Table Scopes - DirectGrant
 
 41. Give Alice a `DirectGrant` scoped to `integration.read` on one
     integration, with zero team/company relationship - the founding
@@ -185,7 +185,7 @@ Format for each scenario, once answered:
 44. Two `DirectGrant`s for the same user on the same resource with
     different scopes - confirm both surface, not just the most recent.
 
-## L. Propagation and inheritance
+## L. Propagation and Inheritance
 
 45. Give Alice `integration.read` at the company level, marked
     inheritable - confirm it appears for *every* integration under that
@@ -218,7 +218,7 @@ Format for each scenario, once answered:
     confirm every downstream scope they had (team, collection, integration)
     is gone, including ones derived via propagation.
 
-## N. Overlapping and conflicting grants
+## N. Overlapping and Conflicting Grants
 
 54. Alice has `search.read` via team membership *and* a separate
     `DirectGrant` for the same integration with the same scope - confirm
@@ -231,7 +231,7 @@ Format for each scenario, once answered:
     same resource via two different paths (one direct, one via team) -
     revoke one - confirm the other still holds.
 
-## O. Cross-company isolation
+## O. Cross-Company Isolation
 
 57. Alice is a member of Company A only - confirm she has zero entries
     anywhere in her permission object referencing Company B's teams,
@@ -243,7 +243,7 @@ Format for each scenario, once answered:
 59. Two companies each have a team named `Sales` - confirm no accidental
     collision in scope resolution; team identity is by id, never by name.
 
-## P. Cascade delete and orphan handling
+## P. Cascade Delete and Orphan Handling
 
 60. Delete a team with active `teamUser` and `collectionTeam` rows -
     confirm both are cleaned up, plus any `grant` rows pointing at them
@@ -262,7 +262,7 @@ Format for each scenario, once answered:
     this: fail closed (deny), fail open (allow), or error? (Not specified
     anywhere yet - a real gap.)
 
-## Q. API keys (Principal question)
+## Q. API Keys (Principal Question)
 
 64. Grant an API key `search.read` on one specific integration -
     confirm/deny this is even possible under the current schema (it
@@ -274,7 +274,7 @@ Format for each scenario, once answered:
 66. Revoke an API key entirely - confirm cascade cleanup reaches
     everything it was granted, the same as deleting a user.
 
-## R. Privilege escalation
+## R. Privilege Escalation
 
 67. Alice has `teamUser.create` on `team_sales` only - attempt to have
     her grant *herself* `team.manage` on `team_sales` - confirm this is
@@ -292,7 +292,7 @@ Format for each scenario, once answered:
 
 ---
 
-## Gaps found (second pass - working scenarios end to end)
+## Gaps Found (Second Pass - Working Scenarios End to End)
 
 Working through representative scenarios from each category - actually
 trying to write the `GrantService` call and the before/after object
@@ -300,7 +300,7 @@ state, not just posing the question - surfaced eight gaps. Three are new
 sharpenings of existing open questions in `permissions.md`; five are new,
 not previously named anywhere in that document.
 
-### 1. Ownership does not imply access - and nothing says it should (new)
+### 1. Ownership Does Not Imply Access - And Nothing Says It Should (New)
 
 **Scenario 15**, worked through: Alice creates her own self-service Gmail
 integration (`user_integration.userId = alice`, `companyId = null`).
@@ -328,7 +328,7 @@ than left implicit. Without this, ownership and access silently diverge
 for the single most common case in the system - a person looking at
 their own stuff.
 
-### 2. Company-wide join-table scopes may not be expressible at all (sharpens an existing open question)
+### 2. Company-Wide Join-Table Scopes May Not Be Expressible at All (Sharpens an Existing Open Question)
 
 **Scenario 23**, worked through: give Alice the ability to add members to
 *every* team in Acme Corp, not just one.
@@ -362,7 +362,7 @@ problem - a new team wouldn't retroactively get Alice's grant). Neither
 option is implied by the current text; this needs an explicit decision,
 not just a "propagation, TBD" flag.
 
-### 3. Removing a single membership row isn't in the cascade-delete checklist (new)
+### 3. Removing a Single Membership Row Isn't in the Cascade-Delete Checklist (New)
 
 **Scenarios 10 and 53**, worked through: `TeamUserController` removes one
 `team_user` row (a person leaves/is removed from a team) without the
@@ -392,7 +392,7 @@ present, now pointing at nothing.
 covering all four thin CRUD controllers, not just the six owning-resource
 services.
 
-### 4. `DirectGrant.create` has no valid parent context (new)
+### 4. `DirectGrant.create` Has No Valid Parent Context (New)
 
 **Scenario 42**, worked through: can Alice create `DirectGrant`s for
 other people?
@@ -415,7 +415,7 @@ means the permission object's "every join table gets a property, same
 shape" rule (section 3) already has an unstated exception before it's
 even built.
 
-### 5. Orphaned `grant` rows have no defined resolution behavior (new)
+### 5. Orphaned `grant` Rows Have No Defined Resolution Behavior (New)
 
 **Scenario 63.** If gap #3 above happens (or any other bug leaves a
 `grant` row's `joinId` pointing at nothing), what does `canPerform` do
@@ -429,7 +429,7 @@ this explicitly rather than leaving it to whoever implements the
 resolution query first. Recommend fail-closed *and* log/alert - silent
 fail-closed alone would hide the underlying cascade bug indefinitely.
 
-### 6. Registry inheritability changes have no cache-invalidation path (new)
+### 6. Registry Inheritability Changes Have No Cache-Invalidation Path (New)
 
 **Scenario 49.** Section 4's cache-invalidation story is entirely keyed
 to `grant()`/`revoke()` calls - "on success, `GrantService` invalidates
@@ -444,7 +444,7 @@ something is. This needs either a cache TTL independent of
 grant()/revoke() invalidation, or a documented rule that registry changes
 require a full cache flush on deploy.
 
-### 7. Bare membership with no grants is ambiguous in the object shape (new)
+### 7. Bare Membership With No Grants Is Ambiguous in the Object Shape (New)
 
 **Scenario 9.** Alice is a member of `team_sales` (a `team_user` row
 exists) but has never been granted any scope on it directly, and nothing
@@ -461,7 +461,7 @@ that means `teams[]` cannot answer "what teams does this user belong to"
 needs the former, it's not this object; that's worth stating rather than
 discovering when someone tries to render a team-membership list from it.
 
-### 8. Company-wide inheritable grants may need to materialize one entry per descendant resource (scale note, not a correctness gap)
+### 8. Company-Wide Inheritable Grants May Need to Materialize One Entry per Descendant Resource (Scale Note, Not a Correctness Gap)
 
 **Scenario 8.** A company-wide, inheritable `search.read` grant, for a
 company with hundreds of teams/collections/integrations, has to surface
@@ -482,7 +482,7 @@ known.
 
 ---
 
-## Still to determine
+## Still to Determine
 
 - Whether this list needs to grow toward ~100 with more granular
   variations per category, or whether the coverage above (69 questions +

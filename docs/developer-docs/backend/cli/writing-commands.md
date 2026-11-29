@@ -6,7 +6,7 @@ This page describes the CLI as it was first built, and parts of it no longer mat
 
 ## Introduction
 
-### What is a CLI Command?
+### What Is a CLI Command?
 
 A CLI command is a server-side administrative tool that runs directly on the server with full access to services and the database. Commands are used for tasks like creating users, seeding data, running migrations, or performing maintenance operations - similar to Mattermost CLI or GitLab Rails console.
 

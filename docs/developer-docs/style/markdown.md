@@ -61,7 +61,7 @@ When documenting how something works, show the command, the file path, or the co
 
 ## Code
 
-### Separate Blocks with a Blank Line
+### Separate Blocks With a Blank Line
 
 Put a blank line after a block that ends with `}` (an `if`, `for`, `while`, `switch`, function, and so on) when another statement follows it. The blank line marks where one unit of logic ends and the next begins, so consecutive blocks don't read as one run-on wall. Skip it when the block is the last statement in its enclosing scope, or when the line continues the same statement (`} else {`, `} catch {`).
 

@@ -5,7 +5,7 @@ runs its own searches over your data with different wording, reads the most
 promising results, and writes an answer that cites them. You can watch each
 step it takes as it works.
 
-It's a small, separate Node service. Yew works without it: search and
+It's a small, separate Node service. Yew Search works without it: search and
 summaries don't need it, and the agent only works once the backend knows
 where to find it. Installing it is covered in the
 [agent add-on docs](https://docs.yewsearch.com/homelab/add-ons/agent).
@@ -55,7 +55,7 @@ The full shapes are in `src/types.ts`.
 The agent runs on whichever provider the agent config names: `openai`,
 `anthropic`, `ollama`, `google-genai` or `mistralai`. Citations use a
 rerank endpoint: `infinity`, `cohere`, `jina` or `voyage`. Both come from
-the person's own configs in Yew; nothing is built in.
+the person's own configs in Yew Search; nothing is built in.
 
 ## Environment variables
 
@@ -68,7 +68,7 @@ the person's own configs in Yew; nothing is built in.
 | `VERSION` | `unknown` | The version it reports. The Docker image sets this. |
 
 The backend finds the agent through its own `AGENT_SERVICE_URL`. With it
-unset, the agent page in Yew shows how to install the add-on.
+unset, the agent page in Yew Search shows how to install the add-on.
 
 ## Run it
 
@@ -88,7 +88,7 @@ AGENT_CLI_COOKIE='<a session cookie>' pnpm run cli -- --query "When did I last r
 
 ## No shared code
 
-The agent imports nothing from the backend. It only talks to Yew over the
+The agent imports nothing from the backend. It only talks to Yew Search over the
 network: the bootstrap request, MCP and the event stream. The few things
 both sides need, the bootstrap and event types (`src/types.ts`) and the
 rerank call (`src/rerank.ts`), are duplicated on purpose and kept in sync by

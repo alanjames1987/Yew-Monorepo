@@ -82,9 +82,9 @@ Today every credential (a session, an API key or an OAuth token) acts as its own
 **For:** the same enterprise customers, once V3's permission model has been stable in real use.
 
 - SSO with SAML 2.0 and OIDC
-- SCIM provisioning, mapping identity-provider groups to Yew teams
-- A Terraform provider for Yew's own resources, such as organizations, teams and permission grants
-- To consider at this point: syncing a source system's own access-control lists into Yew, instead of using only Yew's permission model
+- SCIM provisioning, mapping identity-provider groups to Yew Search teams
+- A Terraform provider for Yew Search's own resources, such as organizations, teams and permission grants
+- To consider at this point: syncing a source system's own access-control lists into Yew Search, instead of using only Yew Search's permission model
 
 ## Tiers
 

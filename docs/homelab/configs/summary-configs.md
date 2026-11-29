@@ -11,7 +11,7 @@ sidebar_label: Summary Configs
 
 ## What a Summary Config Does
 
-A summary config picks the chat model that reads your top search results and writes a short answer from them. Yew sends it the best-matching passage from each of the top 10 results (or your [rerank config's](/homelab/configs/rerank-configs) Top N, up to 20), and the summary streams in on the first page of results. A summary is at most 1,024 tokens long, and stops if the model takes longer than 2 minutes.
+A summary config picks the chat model that reads your top search results and writes a short answer from them. Yew Search sends it the best-matching passage from each of the top 10 results (or your [rerank config's](/homelab/configs/rerank-configs) Top N, up to 20), and the summary streams in on the first page of results. A summary is at most 1,024 tokens long, and stops if the model takes longer than 2 minutes.
 
 Add a [citation config](/homelab/configs/citation-configs) to show which sources actually support the summary.
 
@@ -35,7 +35,7 @@ You need an API key for a chat model provider (Anthropic, OpenAI, Google or Mist
 
 3. Click **Create**.
 
-Yew sends the model one short test message when you save, so a wrong key, model or address shows an error now instead of on your first search. On a hosted provider that costs a few tokens.
+Yew Search sends the model one short test message when you save, so a wrong key, model or address shows an error now instead of on your first search. On a hosted provider that costs a few tokens.
 
 {/* Screenshot: the New Summary Config dialog. */}
 

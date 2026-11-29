@@ -11,7 +11,7 @@ sidebar_label: Agent Add-On
 
 ## What It Is
 
-The agent runs in its own small container, about 30 MB of memory. It answers a question by running searches through Yew's MCP server and writing an answer from what it finds. It isn't part of the basic install, so you add it with a second Compose file, `agent.yaml`.
+The agent runs in its own small container, about 30 MB of memory. It answers a question by running searches through Yew Search's MCP server and writing an answer from what it finds. It isn't part of the basic install, so you add it with a second Compose file, `agent.yaml`.
 
 ## Before You Start
 
@@ -69,11 +69,11 @@ If you pinned the backend and frontend to a release, replace `latest` on the age
 
 ## 3. Create an Agent Config
 
-Open **Agent Configs** in Yew and create one. See [Agent Configs](/homelab/configs/agent-configs).
+Open **Agent Configs** in Yew Search and create one. See [Agent Configs](/homelab/configs/agent-configs).
 
 ## Troubleshooting
 
-**Agent Configs shows "The agent isn't installed".** The backend doesn't have `AGENT_SERVICE_URL` set, which usually means Yew was started without `agent.yaml`. Run `up -d` again with both files:
+**Agent Configs shows "The agent isn't installed".** The backend doesn't have `AGENT_SERVICE_URL` set, which usually means Yew Search was started without `agent.yaml`. Run `up -d` again with both files:
 
 ```bash
 docker compose -f docker-compose.yaml -f agent.yaml up -d
@@ -94,7 +94,7 @@ The page checks again at most every 30 seconds, so reload it after the agent is 
 
 ## Removing the Agent
 
-Start Yew without `agent.yaml`, and remove the agent container:
+Start Yew Search without `agent.yaml`, and remove the agent container:
 
 ```bash
 docker compose -f docker-compose.yaml up -d --remove-orphans

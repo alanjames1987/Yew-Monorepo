@@ -30,7 +30,7 @@ You need a self-hosted [Infinity](https://github.com/michaelfeil/infinity) serve
 
 3. Click **Create**.
 
-Yew sends the model one test request when you save, so a wrong key, model or address shows an error now.
+Yew Search sends the model one test request when you save, so a wrong key, model or address shows an error now.
 
 ## 2. Search With It
 

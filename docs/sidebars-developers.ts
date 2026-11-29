@@ -129,7 +129,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'doc',
       id: 'other-companies/company-inspiration',
-      label: 'Companies that Inspire Us',
+      label: 'Companies That Inspire Us',
     },
   ],
 };

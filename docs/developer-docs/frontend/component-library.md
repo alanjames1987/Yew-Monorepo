@@ -256,7 +256,7 @@ All components automatically support dark mode via Tailwind's `dark:` prefix. Th
 
 Some Shadcn components are not installed. Workarounds:
 
-### Badge (not available)
+### Badge (Not Available)
 
 For an integration's sync status, use `getIntegrationStatusBadge()` from `$lib/integration-status`, which returns the text, icon and classes (see `user-integration.svelte`). For other badges, use Tailwind classes:
 

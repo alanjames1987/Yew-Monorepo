@@ -220,7 +220,7 @@ Passwords are hashed using Argon2 (`UserEntity.hashPassword` on insert and updat
 
 There is no rate limiting (`@Throttle`) on the login endpoint, no CSRF token mechanism beyond the `sameSite` cookie attribute, no session-fixation regeneration on login, no MFA, and no scopes or permissions on API keys or OAuth tokens. These are not built yet. If you add any of them, update this file.
 
-## Trade-offs and Limitations
+## Trade-Offs and Limitations
 
 **Cookies + Redis (the live path):**
 - Scales horizontally (stateless application servers, shared Redis)

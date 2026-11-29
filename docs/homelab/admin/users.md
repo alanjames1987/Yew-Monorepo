@@ -15,7 +15,7 @@ sidebar_label: Users
 2. Enter a **Name (optional)**, an **Email**, and a **Password** of at least 8 characters, twice.
 3. Click **Create**.
 
-Yew doesn't send an invite email. Give the new user their email and password yourself.
+Yew Search doesn't send an invite email. Give the new user their email and password yourself.
 
 ## Editing a User
 

@@ -11,7 +11,7 @@ Yew Search is a self-hosted, privacy-focused knowledge base and search engine fo
 
 In short, it's your personal Google.
 
-## The problem
+## The Problem
 
 In 2016 I was a CTO. I had multiple email accounts, a Trello board for one team, a Jira board for another, Confluence, escalations in Zendesk and Intercom, Datadog alerts, PDF contracts, and Slack with 20 channels.
 
@@ -23,7 +23,7 @@ Today I'm an "uncle", and my niece spends Fridays at our house. We have a NAS fu
 
 The problem isn't that you have too much data. It's that your data lives in too many places, vague questions don't turn up answers, and the search inside each of those places doesn't work.
 
-## What you've already tried
+## What You've Already Tried
 
 If you're like me, you've tried to fix this yourself.
 
@@ -46,7 +46,7 @@ Every one of these solutions is a habit you have to enforce, every day, forever.
 
 Some products do try. Onyx is a genuinely great one, and if you want search across your company's workplace tools, it's an excellent choice. But it's built for businesses, not for your whole life.
 
-## So I built the system
+## So I Built the System
 
 Yew Search connects to your sources and indexes them together. Today that's Gmail, Google Calendar, Jellyfin, FTP servers and websites, with many more to come. Espessially for homelab users.
 
@@ -60,7 +60,7 @@ My niece's description. The exact episode. Found in the subtitles on our own NAS
 
 Here are several other use cases. [link]
 
-## Your data, your hardware, your choice of AI
+## Your Data, Your Hardware, Your Choice of AI
 
 > Q: Where does your data live? <br />
 > A: On your hardware.
@@ -73,7 +73,7 @@ If you want AI, you choose it: vector search with any embedding model, summaries
 
 Your data is yours. It should never depend on someone else's server keeping a promise.
 
-## Free for individuals, fair code for everyone
+## Free for Individuals, Fair Code for Everyone
 
 Yew Search is fair code. You can download it, read it, modify it and run it. If you're an individual, it behaves exactly like open source. What you can't do is host it for other people and sell it as a service.
 
@@ -88,11 +88,11 @@ If you want the details, read the license and the principles.
 
 ## Finally
 
-Over the next few weeks I'll be writing about what makes Yew different and why I think it can surpass the competition, how Yew's indexers and hybrid search work under the hood, and how you can use Yew to make managing your digital life better.
+Over the next few weeks I'll be writing about what makes Yew Search different and why I think it can surpass the competition, how Yew Search's indexers and hybrid search work under the hood, and how you can use Yew Search to make managing your digital life better.
 
 For now, try it. The installation instructions are here.
 
-If you want to know where Yew is going and why, the roadmap, the license and the principles are all public.
+If you want to know where Yew Search is going and why, the roadmap, the license and the principles are all public.
 
 I built Yew Search because I was tired of hunting for my own data. I hope it means you never have to again.
 

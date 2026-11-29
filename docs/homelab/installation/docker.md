@@ -7,21 +7,21 @@ sidebar_label: Docker
 
 **Objective:** run Yew Search on your own machine with Docker Compose.
 
-**Done when:** the Yew web app opens in your browser at `http://localhost:3000`.
+**Done when:** the Yew Search web app opens in your browser at `http://localhost:3000`.
 
 ## Before You Start
 
 You need:
 
 - **Docker Engine with Docker Compose v2.23.1 or newer.** The Compose file below uses an inline `configs` block, which older versions don't support. Check with `docker compose version`.
-- **An x86_64 (amd64) machine.** The Yew images are built for x86_64 only.
+- **An x86_64 (amd64) machine.** The Yew Search images are built for x86_64 only.
 - **Memory for OpenSearch.** OpenSearch reserves 1 GB of heap by default, on top of what the other containers use.
 
 ## The Six Containers
 
 | Container | What it does |
 |---|---|
-| `postgres` | Stores Yew's data. It also holds a second database, `hatchet`, for the task queue. |
+| `postgres` | Stores Yew Search's data. It also holds a second database, `hatchet`, for the task queue. |
 | `opensearch` | The search index. It has no published port, so only the backend can reach it. |
 | `redis` | Stores login sessions. |
 | `hatchet` | The task queue that runs integration syncs. |
@@ -32,7 +32,7 @@ All data is kept in Docker named volumes, so it survives restarts and upgrades.
 
 ## 1. Create the Compose File
 
-Make a folder for Yew, and save the file below in it as `docker-compose.yaml`. Run every `docker compose` command on this page from this folder.
+Make a folder for Yew Search, and save the file below in it as `docker-compose.yaml`. Run every `docker compose` command on this page from this folder.
 
 ```yaml title="docker-compose.yaml"
 name: yew
@@ -161,7 +161,7 @@ services:
       HTTP_PORT: 8443
       INTEGRATIONS_ENABLED: 'true'
 
-      # The addresses your browser uses to reach Yew.
+      # The addresses your browser uses to reach Yew Search.
       BACKEND_URL: http://localhost:8443
       FRONTEND_URL: http://localhost:3000
       CORS_ORIGINS: http://localhost:3000
@@ -268,7 +268,7 @@ The tenant id is Hatchet's built-in default tenant, so use it exactly as written
 
 You only do this once. The token keeps working as long as the `hatchet-config` volume exists.
 
-## 5. Start Yew
+## 5. Start Yew Search
 
 ```bash
 docker compose up -d
@@ -286,11 +286,11 @@ Every container should be `Up`, and `postgres`, `redis` and `opensearch` should 
 docker compose logs backend --tail 100
 ```
 
-## 6. Open Yew
+## 6. Open Yew Search
 
-Go to `http://localhost:3000`. On a new install, Yew takes you to a page to create your first user. Continue with [First-Time Setup](/homelab/installation/first-time-setup).
+Go to `http://localhost:3000`. On a new install, Yew Search takes you to a page to create your first user. Continue with [First-Time Setup](/homelab/installation/first-time-setup).
 
-## Reaching Yew From Another Machine
+## Reaching Yew Search From Another Machine
 
 The web app runs in your browser and calls the backend directly, so the addresses in the Compose file must be ones your browser can reach. They're set in five places:
 
@@ -302,7 +302,7 @@ The web app runs in your browser and calls the backend directly, so the addresse
 | `CORS_ORIGINS` | `backend` | `http://localhost:3000` |
 | `BACKEND_URL` | `frontend` | `http://localhost:8443` |
 
-To use Yew from other devices, change the `8443` addresses to the backend's address and the `3000` addresses to the web app's, using the machine's LAN address (for example `http://192.168.1.50:8443` and `http://192.168.1.50:3000`). Then run `docker compose up -d` again.
+To use Yew Search from other devices, change the `8443` addresses to the backend's address and the `3000` addresses to the web app's, using the machine's LAN address (for example `http://192.168.1.50:8443` and `http://192.168.1.50:3000`). Then run `docker compose up -d` again.
 
 For HTTPS or a domain name, put a reverse proxy (Traefik, Caddy, nginx) in front of the two ports and use the addresses the proxy serves. The Compose file doesn't include a proxy, because it depends on how you expose your network.
 
@@ -323,16 +323,16 @@ Database migrations run automatically when the backend starts.
 
 The `latest` image tags always get the newest release. To control when you upgrade, replace `latest` on the `backend` and `frontend` images with a release, such as `2026.11.26.0`, and keep both on the same release. Versions are dates: `2026.11.26.0` is the first build on 26 November 2026 and `2026.11.26.1` the second.
 
-If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), replace `latest` with the same release on their Yew images too: `agent` in `agent.yaml` and `proxy` in `crawler.yaml`. The crawler's browser image (`browserless/chromium`) isn't part of Yew and stays on `latest`.
+If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), replace `latest` with the same release on their Yew Search images too: `agent` in `agent.yaml` and `proxy` in `crawler.yaml`. The crawler's browser image (`browserless/chromium`) isn't part of Yew Search and stays on `latest`.
 
 ## Backing Up
 
 Everything lives in four named volumes. Back up these two:
 
-- **`postgres`**: all of Yew's data, plus Hatchet's database.
+- **`postgres`**: all of Yew Search's data, plus Hatchet's database.
 - **`hatchet-config`**: Hatchet's signing keys. Without them, the Hatchet token in your Compose file stops working.
 
-The `opensearch` volume holds the search index, which Yew rebuilds from Postgres. The `redis` volume holds login sessions, so losing it only logs everyone out.
+The `opensearch` volume holds the search index, which Yew Search rebuilds from Postgres. The `redis` volume holds login sessions, so losing it only logs everyone out.
 
 Keep a copy of your `docker-compose.yaml` as well, since it holds your secrets.
 

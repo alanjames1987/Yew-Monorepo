@@ -327,7 +327,7 @@ function handleSubmit(event: Event) {
 
 ---
 
-## Examples from Codebase
+## Examples From Codebase
 
 - **search.svelte** - `handleSearchClick()`, `handlePaginationClick()`, `handleSearchKeydown()`, with shared `startNewSearch()`, `writeSearchUrl()` and `fetchResults()`
 

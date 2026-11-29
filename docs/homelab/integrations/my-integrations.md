@@ -20,7 +20,7 @@ From the list you can:
 
 - **Rename** an integration with the pencil icon. Press Enter to save, or Escape to cancel. Saving an empty name goes back to the default.
 - Open it with **View Details**. When the status is ⚠ Needs re-auth, this button is **Re-authenticate** instead.
-- Delete it with **Remove Integration**. This also deletes everything Yew synced from it, and can't be undone.
+- Delete it with **Remove Integration**. This also deletes everything Yew Search synced from it, and can't be undone.
 
 ## The Integration Page
 
@@ -28,10 +28,10 @@ From the list you can:
 
 - **Active / Paused**: pause or resume syncing.
 - **Sync now**: check the source for new content now, instead of waiting for the next scheduled sync. It only fetches what's new.
-- **Resync**: fetch everything from the source again, even items Yew already has. This can take a long time on a large source.
+- **Resync**: fetch everything from the source again, even items Yew Search already has. This can take a long time on a large source.
 - **Edit Settings**: change the fields you entered when you added it, then click **Update Settings**. Saved passwords and keys aren't shown. Leave them blank to keep the current value. Gmail and Google Calendar have no fields to change here, only the link to sign in to Google again.
 
-Below the buttons are three tabs, and a **Recent Content** list of the latest items Yew synced.
+Below the buttons are three tabs, and a **Recent Content** list of the latest items Yew Search synced.
 
 {/* Screenshot: an integration page with its tabs. */}
 
@@ -41,7 +41,7 @@ Below the buttons are three tabs, and a **Recent Content** list of the latest it
 
 ### Sync Settings
 
-**Check for new content every** sets how often Yew syncs, from 5 to 1440 minutes (24 hours). The default is 15 minutes. A new integration's first sync starts within a minute of adding it. The presets set common values: **Realtime (5 min)**, **Frequent (15 min)**, **Hourly** and **Daily**. Click **Update** to save.
+**Check for new content every** sets how often Yew Search syncs, from 5 to 1440 minutes (24 hours). The default is 15 minutes. A new integration's first sync starts within a minute of adding it. The presets set common values: **Realtime (5 min)**, **Frequent (15 min)**, **Hourly** and **Daily**. Click **Update** to save.
 
 **Next check** and **Last check** show when it runs next and when it last ran.
 
@@ -60,4 +60,4 @@ There's no button to detach a config from one integration. Deleting the config o
 
 ## Updates and Deletes
 
-When an item changes at the source, the next sync that fetches it again replaces Yew's copy, including its embeddings. When an item is removed at the source, Yew removes it from search once the integration notices. What each integration notices, and when, is listed per integration in [Browse Integrations](/homelab/integrations/browse-integrations#available-integrations).
+When an item changes at the source, the next sync that fetches it again replaces Yew Search's copy, including its embeddings. When an item is removed at the source, Yew Search removes it from search once the integration notices. What each integration notices, and when, is listed per integration in [Browse Integrations](/homelab/integrations/browse-integrations#available-integrations).

@@ -363,7 +363,7 @@ Give an `@ApiProperty` a `description` and `example` when the field name alone d
 
 ## Service Layer Implementation
 
-### Implementing in/nin Filters
+### Implementing in/Nin Filters
 
 When implementing `in`/`nin` filters in services, update both the input interface and the query builder logic. These excerpts are from `backend/src/v1/user-integration-content/user-integration-content.service.ts`.
 

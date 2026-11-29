@@ -1,6 +1,6 @@
 # Integration OAuth Standards
 
-Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew stores the tokens it gets back. Gmail and Google Calendar use this today.
+Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew Search stores the tokens it gets back. Gmail and Google Calendar use this today.
 
 ## Overview
 
@@ -251,7 +251,7 @@ A non-OAuth integration leaves out the three static methods. Its `controlFlow` f
 1. Create an OAuth client with the provider (for Google, an OAuth 2.0 client in Google Cloud).
 2. Add the redirect URI `http://localhost:8443/v1/user-integration/oauth/{integration}/callback`.
 3. Set `OAUTH_REDIRECT_BASE_URL` and `FRONTEND_URL` for the backend.
-4. In Yew, open the integration under Browse Integrations, click **Configure Integration**, and save the client id and secret.
+4. In Yew Search, open the integration under Browse Integrations, click **Configure Integration**, and save the client id and secret.
 5. Click the connect button and complete the flow in the browser.
 6. Check the new `user_integration` row's `credentials`.
 7. Test the error cases: cancel at the provider, and connect with no client configured.

@@ -12,16 +12,16 @@ import { config } from "../config";
 >
   <Container>
     <Sectionhead>
-      <Fragment slot="title">MCP: let your own AI tools use your knowledge</Fragment>
+      <Fragment slot="title">MCP: Let Your Own AI Tools Use Your Knowledge</Fragment>
       <Fragment slot="desc">
         The Model Context Protocol is how AI assistants connect to real data
-        sources instead of guessing. Yew ships a server for it.
+        sources instead of guessing. Yew Search ships a server for it.
       </Fragment>
     </Sectionhead>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-brand-600">
-        What MCP is
+        What MCP Is
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         MCP (Model Context Protocol) is an open standard for connecting AI
@@ -34,11 +34,11 @@ import { config } from "../config";
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-brand-600">
-        What Yew's MCP server does today
+        What Yew Search's MCP Server Does Today
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         It's scoped deliberately narrow: read-only knowledge retrieval, never
-        a control plane for managing your Yew instance itself. The tools that
+        a control plane for managing your Yew Search instance itself. The tools that
         exist today:
       </p>
       <ul class="list-disc list-inside space-y-2 text-lg text-zinc-600 dark:text-zinc-400">
@@ -51,10 +51,10 @@ import { config } from "../config";
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-brand-600">
-        How you connect
+        How You Connect
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-        Create an API key in Yew and add the MCP server to your AI tool with
+        Create an API key in Yew Search and add the MCP server to your AI tool with
         that key. The tool can then search and read your content without
         you logging in each time. Revoke the key and its access stops
         immediately. Every search it runs shows up in your search history,
@@ -69,10 +69,10 @@ import { config } from "../config";
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-brand-600">
-        Yew's own agent uses it too
+        Yew Search's Own Agent Uses It Too
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-        Yew's agent, which answers harder questions by running several
+        Yew Search's agent, which answers harder questions by running several
         searches and citing what it finds, is an MCP client of this same
         server. It doesn't have a separate way into your data, so what the
         agent can reach is exactly what any MCP tool can reach.

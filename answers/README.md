@@ -1,10 +1,10 @@
 # answers
 
 The public page at answers.yewsearch.com: ask anything about Yew Search,
-answered from Yew's own docs.
+answered from Yew Search's own docs.
 
-It's a small SvelteKit app in front of the normal Yew API. The server holds
-the API key of one Yew account (`answers@yewsearch.com`), whose only source
+It's a small SvelteKit app in front of the normal Yew Search API. The server holds
+the API key of one Yew Search account (`answers@yewsearch.com`), whose only source
 is a Crawler integration over docs.yewsearch.com. Visitors never log in, and
 the key, the account and the config ids stay on the server (see
 `.env.example`).

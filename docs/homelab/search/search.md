@@ -5,7 +5,7 @@ sidebar_label: Search
 
 # Search
 
-**Search** is the page Yew opens after you log in. Type a query and press Enter, or click the search button.
+**Search** is the page Yew Search opens after you log in. Type a query and press Enter, or click the search button.
 
 {/* Screenshot: a search with results and the Summary tab. */}
 
@@ -13,9 +13,9 @@ sidebar_label: Search
 
 Results show 10 per page. Each result shows its title, its source address, a snippet of its text, and which integration it came from.
 
-Clicking a title opens the original, such as the email in Gmail or the web page, in a new tab. Results that have no web page to open, such as FTP files, open in a side panel inside Yew instead.
+Clicking a title opens the original, such as the email in Gmail or the web page, in a new tab. Results that have no web page to open, such as FTP files, open in a side panel inside Yew Search instead.
 
-With no embedding config selected, Yew finds results by matching your words. With one selected, it also finds results that match the meaning of your query, and combines both into one list.
+With no embedding config selected, Yew Search finds results by matching your words. With one selected, it also finds results that match the meaning of your query, and combines both into one list.
 
 ## Advanced Options
 

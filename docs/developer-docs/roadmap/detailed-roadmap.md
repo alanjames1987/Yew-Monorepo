@@ -6,7 +6,7 @@ This page expands on the [simplified Roadmap](./README.md) with the reasoning, s
 
 ## V1 Details: Search and Homelab Deployment
 
-### Why Elasticsearch Moved into V1
+### Why Elasticsearch Moved Into V1
 
 *(Historical note: this decision was made when the search engine was
 Elasticsearch. It was later migrated to OpenSearch - same architecture
@@ -16,7 +16,7 @@ current-state descriptions elsewhere in this doc say OpenSearch.)*
 
 The original roadmap scoped V1 around PostgreSQL full-text search only, with Elasticsearch deferred to a later version. In practice, a self-hosted homelab user judges the product by whether search actually works well - a worse search engine with a cleaner roadmap sequence isn't a better product. Elasticsearch, hybrid text+vector search, and the ranking-quality work below all shipped as part of V1 instead.
 
-### Search architecture, as it exists today
+### Search Architecture, as It Exists Today
 
 - **Hybrid search**: OpenSearch full-text relevance and vector similarity are merged via normalized-score-sum fusion (min-max normalize each engine's scores, then weighted-sum - this replaced an earlier reciprocal rank fusion approach), not compared on raw score (BM25 and cosine similarity aren't on a comparable scale). The text and vector sides are weighted equally (1:1). An earlier 3x vector weight, tuned under the old reciprocal rank fusion, was re-tested under score-sum fusion in November 2026 and made vector results crowd out exact keyword and identifier matches, so it was lowered to 1 (see [Search Architecture](/dev/backend/search-architecture)). Text alone under-uses semantic matches, vector alone loses exact-term precision.
 - **Optional reranking**: a user can attach a Rerank Config to a search. The reranker's scores are min-max normalized and blended with the fusion scores as one more weighted signal, so strong fusion hits stay near the top while the reranker can reorder close calls.
@@ -25,11 +25,11 @@ The original roadmap scoped V1 around PostgreSQL full-text search only, with Ela
 - **A hand-rolled OpenSearch migration system** (`src/migrations/opensearch/`), mirroring the existing TypeORM/Postgres migration system as closely as the two systems' capabilities allow: timestamped migration files with `up()`/`down()`, a ledger of applied migrations, and migrations running unconditionally at every boot (not a gate someone could leave off - see [Migrations](/dev/migration/)), via the same manual production CI job pattern. The one real asymmetry from Postgres: a mapping change on a live index isn't reversible in place, so a mapping migration creates a new physical index and swaps an alias rather than mutating anything - `down()` means "point the alias back," not "undo the mapping."
 - **Embedding model choice is not fixed.** Multiple self-hosted (Ollama) and comparable models were benchmarked head-to-head against a real eval query set: `nomic-embed-text` (the original default), `qwen3-embedding:8b`, `qwen3-embedding:0.6b`, `mxbai-embed-large`, and `bge-m3`. `qwen3-embedding:8b` was chosen as the new default because it was the only model of the five that beat the `nomic-embed-text` baseline on *both* hit@1 and hit@3 at once (84.9% / 96.2%, later re-confirmed at 86.8% / 96.2%) - not because it scored highest on every individual metric. `qwen3-embedding:0.6b` actually had the single best hit@3 of anything tested (a perfect 100%), at roughly a seventh the size, but tied the baseline rather than beating it on hit@1 (83.0%) - worth keeping in mind as a much cheaper alternative if resource cost matters more than top-1 precision. This benchmarking approach - real eval set, side-by-side comparison, not a single theoretical pick - is the intended process for any future embedding or ranking change, not a one-time exercise.
 
-### Vector search is optional and configurable
+### Vector Search Is Optional and Configurable
 
 This is a direct consequence of the homelab deployment goal below: running an embedding model is real resource cost, and a Raspberry-Pi-class self-hoster shouldn't be forced into it just to get working search. OpenSearch text search alone (with the mapping/analyzer fix above) is the baseline; vector search and hybrid ranking are an opt-in improvement on top, for anyone who can and wants to run an embedding provider (self-hosted via Ollama, or a hosted API).
 
-### Homelab deployment
+### Homelab Deployment
 
 **Shipped.** A single, self-contained `docker-compose.yaml` (`infra/homelab/docker-compose.yaml`) - not a Terraform-style `infra/` module - with the six containers needed to run Yew Search on someone's own hardware: Postgres, Redis, OpenSearch, Hatchet, the backend, and the frontend. The agent and web crawler are optional add-ons with their own compose files. This is deliberately distinct from any one person's actual homelab configuration (which mixes in unrelated services); the goal is a file someone with no prior Yew-specific infrastructure can bring up as-is.
 
@@ -40,24 +40,24 @@ Two questions came up while building it:
 
 ---
 
-## V2 Details: the MCP Server and the Agent
+## V2 Details: The MCP Server and the Agent
 
-### The MCP server is scoped to knowledge retrieval, not controlling Yew
+### The MCP Server Is Scoped to Knowledge Retrieval, Not Controlling Yew Search
 
-This is a narrower, more defensible scope than "an MCP server for Yew" might suggest, and it's a deliberate choice: every tool it exposes is read-only and about *getting knowledge out*, never about managing integrations, users, or configuration. A read-only retrieval surface has a much smaller blast radius than a general control plane.
+This is a narrower, more defensible scope than "an MCP server for Yew Search" might suggest, and it's a deliberate choice: every tool it exposes is read-only and about *getting knowledge out*, never about managing integrations, users, or configuration. A read-only retrieval surface has a much smaller blast radius than a general control plane.
 
 Shipped tool surface: `search`, `userIntegration.readMany`, `userIntegration.readOne`, `userIntegrationContent.readOne` (read a document's full content), and `user.me`. It is a thin protocol adapter over the same search and content-read logic the REST API uses, not a new retrieval engine - an agent doing "more complicated searches across knowledge" doesn't need fundamentally different primitives than a human typing into the search box, it needs to call the same `search` primitive multiple times in a reasoning loop, refining its query as it goes.
 
-### Two consumers, one surface
+### Two Consumers, One Surface
 
-1. **Yew's own conversational assistant** - built as an MCP client against Yew's own server, not a separate bespoke retrieval implementation. This is a deliberate dogfooding choice: one well-tested tool surface improves both consumers at once, instead of maintaining two retrieval code paths that can drift apart.
-2. **External AI assistants from other products** - for companies that want to plug their existing AI tooling (their own Claude/ChatGPT deployment, or other agents) directly into their Yew knowledge base, without needing Yew's own UI at all. This is what makes the MCP server valuable independent of whether anyone uses Yew's search UI or conversational assistant - it's a standalone value delivery mechanism, not just plumbing for the assistant.
+1. **Yew Search's own conversational assistant** - built as an MCP client against Yew Search's own server, not a separate bespoke retrieval implementation. This is a deliberate dogfooding choice: one well-tested tool surface improves both consumers at once, instead of maintaining two retrieval code paths that can drift apart.
+2. **External AI assistants from other products** - for companies that want to plug their existing AI tooling (their own Claude/ChatGPT deployment, or other agents) directly into their Yew Search knowledge base, without needing Yew Search's own UI at all. This is what makes the MCP server valuable independent of whether anyone uses Yew Search's search UI or conversational assistant - it's a standalone value delivery mechanism, not just plumbing for the assistant.
 
-### The conversational assistant needs grounding, not just retrieval
+### The Conversational Assistant Needs Grounding, Not Just Retrieval
 
 A chat interface over search results is not enough on its own for something positioned as a trustworthy knowledge engine - if the assistant can produce an answer that isn't traceable back to a real source document, wrong or hallucinated answers undermine the whole premise. Citations back to source documents are a requirement of the feature, not a nice-to-have polish item added later.
 
-### Summarization was the smallest of the three new capabilities
+### Summarization Was the Smallest of the Three New Capabilities
 
 Search result summarization reuses the provider-routing pattern already built for embedding configs (LangChain adapters over OpenAI, Ollama, Voyage, Google GenAI, and Mistral AI - see `build-embeddings.ts`; Anthropic has no native embeddings API, so it isn't routed there). The chat-model equivalent, `build-chat-model.ts`, has the same shape and routes to OpenAI, Anthropic, Ollama, Google GenAI and Mistral AI. Summaries, the MCP server and the agent have all shipped.
 
@@ -65,15 +65,15 @@ Search result summarization reuses the provider-routing pattern already built fo
 
 ## V3 Details: Permissions and the Unified Auth Model
 
-### What shipped before permissions, and what still waits for them
+### What Shipped Before Permissions, and What Still Waits for Them
 
-The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Yew's own agent connecting on behalf of one user. What still needs V2 is anything where a credential should have less than its owner's access, or access shared across people: per-key permissions, team-scoped search, and multi-tenant hosting.
+The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Yew Search's own agent connecting on behalf of one user. What still needs V2 is anything where a credential should have less than its owner's access, or access shared across people: per-key permissions, team-scoped search, and multi-tenant hosting.
 
-### API keys are first-class principals, not scoped delegations
+### API Keys Are First-Class Principals, Not Scoped Delegations
 
 The API keys that ship today are user-scoped: a key authenticates as the user who created it, with the same access a session would grant, and has no permissions of its own. The initial framing considered here was an API key as a *narrower* delegation of whatever user created it (the GitHub personal-access-token pattern - a key can do less than its owner, never more). What's planned for V2 is different and simpler: an API key is assigned groups and permissions directly, the same mechanism used for a user, independent of who created it. There's no "is this narrower than its creator" relationship to validate, because there's no inheritance relationship at all - closer to how AWS IAM treats users and service principals as peers under the same policy-attachment mechanism, rather than one being a constrained view of the other.
 
-### The unified auth-principal shape
+### The Unified Auth-Principal Shape
 
 Two authentication paths, one authorization shape:
 
@@ -88,34 +88,34 @@ The exact shape of the permission object itself is not yet designed - role-based
 
 ## V5 Details: Turnkey Identity and Infrastructure-as-Code
 
-### Why this is V5, not folded into V4
+### Why This Is V5, Not Folded Into V4
 
 V4's SSO/SAML and SCIM items were originally scoped as V4 Enterprise features, but they're identity/provisioning concerns, not infrastructure/compliance ones - V4 is genuinely about dedicated infrastructure and compliance certification. Moved here because V5 has an actual dependency reasoning V4 didn't: a Terraform provider needs the V2 permission API to be stable through real usage first (V2 through V4), not still actively changing shape - building a provider on a churning API means constant breakage. SSO and SCIM don't strictly share that dependency, but they're the same customer profile and usually adopted together, so grouping them here tells a coherent "turnkey" story instead of three disconnected bullet points.
 
-### SSO and SCIM are two different things, usually bought together
+### SSO and SCIM Are Two Different Things, Usually Bought Together
 
-SSO (SAML 2.0/OIDC) only answers "how does someone log in" - it doesn't create accounts or manage group membership. SCIM is the separate protocol that lets an IdP push user creation, deactivation, and group membership into Yew automatically, mapping IdP groups to Yew teams. Enterprises adopt both together almost universally, but they're distinct integrations, not one feature - worth keeping them named separately so neither gets silently assumed to cover the other.
+SSO (SAML 2.0/OIDC) only answers "how does someone log in" - it doesn't create accounts or manage group membership. SCIM is the separate protocol that lets an IdP push user creation, deactivation, and group membership into Yew Search automatically, mapping IdP groups to Yew Search teams. Enterprises adopt both together almost universally, but they're distinct integrations, not one feature - worth keeping them named separately so neither gets silently assumed to cover the other.
 
 SSO doesn't conflict with the existing "cookie sessions only, never JWT" decision ([Authorization](/dev/backend/authorization), chosen for instant remote logout) - it only changes how the initial login handshake happens. The session that results afterward is the same cookie-based session as any other login.
 
-### Terraform provider
+### Terraform Provider
 
-A thin plugin over Yew's own REST API (companies, teams, folders, integration assignments, permission grants), the same pattern already proven by products like Grafana - not a novel piece of infrastructure to invent. The one design implication worth carrying into V2 API work now, even though the provider itself is a V5 deliverable: resources need a stable, human-meaningful identifier (a `slug`, not just a UUID) for `terraform import` and idempotent re-apply to work the way Terraform users expect.
+A thin plugin over Yew Search's own REST API (companies, teams, folders, integration assignments, permission grants), the same pattern already proven by products like Grafana - not a novel piece of infrastructure to invent. The one design implication worth carrying into V2 API work now, even though the provider itself is a V5 deliverable: resources need a stable, human-meaningful identifier (a `slug`, not just a UUID) for `terraform import` and idempotent re-apply to work the way Terraform users expect.
 
-### ACL sync - a real fork, not a default
+### ACL Sync - A Real Fork, Not a Default
 
-Whether Yew should mirror a connected source's own ACLs (the way Glean does - inherit, don't own) rather than only using Yew's own permission model, for integrations where the underlying source genuinely has its own access control (e.g. a domain-wide Google Workspace connection). This is explicitly *not* a committed V5 feature - it's the point at which it becomes worth reconsidering, because the customer sophisticated enough to want Terraform-managed provisioning and SCIM sync is the same customer who'd actually have a source-system ACL worth syncing from. See [Permissions](/dev/backend/permissions) for the full tradeoff.
+Whether Yew Search should mirror a connected source's own ACLs (the way Glean does - inherit, don't own) rather than only using Yew Search's own permission model, for integrations where the underlying source genuinely has its own access control (e.g. a domain-wide Google Workspace connection). This is explicitly *not* a committed V5 feature - it's the point at which it becomes worth reconsidering, because the customer sophisticated enough to want Terraform-managed provisioning and SCIM sync is the same customer who'd actually have a source-system ACL worth syncing from. See [Permissions](/dev/backend/permissions) for the full tradeoff.
 
 ---
 
-## Open questions, not yet decided
+## Open Questions, Not Yet Decided
 
 These are named explicitly so they don't get silently assumed one way or the other later:
 
-- Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today; the simplified roadmap lists them under the Business tier with an explicit "TBD". MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Yew's SaaS infrastructure at all.
+- Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today; the simplified roadmap lists them under the Business tier with an explicit "TBD". MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Yew Search's SaaS infrastructure at all.
 - Which tools get added to the MCP surface beyond the shipped read-only set.
 - The concrete shape of the permission object referenced in V3, drafted in [Permissions](/dev/backend/permissions) and still marked proposed.
 - Whether ACL sync (V5) gets built at all, versus staying a permanently
-  rejected idea in favor of Yew always owning its own permission model.
+  rejected idea in favor of Yew Search always owning its own permission model.
 - The exact scope of the V5 Terraform provider - which resources it
   covers on day one versus later.

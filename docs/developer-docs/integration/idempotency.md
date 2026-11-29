@@ -2,12 +2,12 @@
 
 ## The Problem
 
-Integrations sync the same sources over and over. Without de-duplication, every poll would store another copy of the same emails, pages and files, and spend API quota and bandwidth downloading content Yew already has. Running a sync twice must have the same effect as running it once.
+Integrations sync the same sources over and over. Without de-duplication, every poll would store another copy of the same emails, pages and files, and spend API quota and bandwidth downloading content Yew Search already has. Running a sync twice must have the same effect as running it once.
 
-Yew handles this at two levels:
+Yew Search handles this at two levels:
 
 1. **Storage** - The platform never stores two rows for the same item, and doesn't rewrite a row that hasn't changed. This holds whatever the integration does.
-2. **Fetching** - Integrations ask what Yew already has before they download, so they can skip the API calls too. This is an optimization, not what keeps the data correct.
+2. **Fetching** - Integrations ask what Yew Search already has before they download, so they can skip the API calls too. This is an optimization, not what keeps the data correct.
 
 ## Storage: Unique Index and Reconciler Upsert
 
@@ -30,7 +30,7 @@ Integrations run on Hatchet workers that don't connect to the database. Instead,
 
 | Method on `BaseIntegration` | Internal Endpoint | Returns |
 |---|---|---|
-| `this.contentExists(externalIds)` | `content/exists` | `Set<string>` of the ids Yew already has |
+| `this.contentExists(externalIds)` | `content/exists` | `Set<string>` of the ids Yew Search already has |
 | `this.getContentState(externalIds)` | `content/states` | `Map<string, ContentState>` with `externalTimestamp`, `createdAt`, `content` and `searchableText` per known id |
 | `this.getKnownExternalIds(prefix)` | `content/known-external-ids` | `Set<string>` of every non-deleted id starting with `prefix` |
 
@@ -56,7 +56,7 @@ Crawler and FTP use `getContentState()` to decide by age, following their `refre
 
 | `refreshMode` | Behavior |
 |---|---|
-| `new_only` (default) | Fetch only ids Yew doesn't have |
+| `new_only` (default) | Fetch only ids Yew Search doesn't have |
 | `stale_only` | Also fetch ids whose copy is older than `refreshIntervalMinutes` (default 1440) |
 | `always` | Fetch everything on every sync |
 

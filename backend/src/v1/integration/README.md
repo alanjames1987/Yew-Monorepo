@@ -54,7 +54,7 @@ Each integration's `manifest.json` defines its metadata and configuration UI:
   "name": "Gmail",
   "description": "Search your Gmail emails",
   "version": "1.0.0",
-  "author": "Yew",
+  "author": "Yew Search",
   "manifest": "1.0.0",
   "controlFlow": [
     {
@@ -123,7 +123,7 @@ The `controlFlow` array defines the UI and configuration steps:
 | **name**       | string | Display name (e.g., `"Gmail"`, `"FTP Server"`)               |
 | **description**| string | Short description of what the integration does               |
 | **version**    | string | Integration version (semver, e.g., `"1.0.0"`)                |
-| **author**     | string | Integration author (e.g., `"Yew"`, `"Community"`)            |
+| **author**     | string | Integration author (e.g., `"Yew Search"`, `"Community"`)            |
 | **manifest**   | string | Manifest schema version (currently `"1.0.0"`)                |
 | **controlFlow**| array  | UI configuration steps (OAuth, forms, etc.)                  |
 
@@ -137,7 +137,7 @@ The `controlFlow` array defines the UI and configuration steps:
   "name": "Gmail",
   "description": "Search your Gmail emails",
   "version": "1.0.0",
-  "author": "Yew",
+  "author": "Yew Search",
   "manifest": "1.0.0",
   "controlFlow": [
     {
@@ -162,7 +162,7 @@ The `controlFlow` array defines the UI and configuration steps:
   "name": "FTP Server",
   "description": "Connect to an FTP server",
   "version": "1.0.0",
-  "author": "Yew",
+  "author": "Yew Search",
   "manifest": "1.0.0",
   "controlFlow": [
     {
@@ -205,7 +205,7 @@ The `controlFlow` array defines the UI and configuration steps:
   "name": "Slack",
   "description": "Search your Slack messages",
   "version": "1.0.0",
-  "author": "Yew",
+  "author": "Yew Search",
   "manifest": "1.0.0",
   "controlFlow": [
     {
@@ -347,7 +347,7 @@ GET /v1/integration?q=mail&skip=0&limit=10
       "name": "Gmail",
       "description": "Search your Gmail emails",
       "version": "1.0.0",
-      "author": "Yew",
+      "author": "Yew Search",
       "manifest": "1.0.0",
       "controlFlow": [...]
     }
@@ -369,7 +369,7 @@ GET /v1/integration/gmail
     "name": "Gmail",
     "description": "Search your Gmail emails",
     "version": "1.0.0",
-    "author": "Yew",
+    "author": "Yew Search",
     "manifest": "1.0.0",
     "controlFlow": [...]
   }

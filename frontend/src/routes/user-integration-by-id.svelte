@@ -849,7 +849,7 @@
       if (data.queued) {
         toast.success('Sync started', {
           description:
-            'Yew is checking the source for new content now. This runs in the background.',
+            'Yew Search is checking the source for new content now. This runs in the background.',
         });
       } else {
         toast.info('Already syncing', {
@@ -893,7 +893,7 @@
       } else {
         toast.success('Resync started', {
           description:
-            'Yew is re-pulling everything from the source. This runs in the background and may take a while.',
+            'Yew Search is re-pulling everything from the source. This runs in the background and may take a while.',
         });
       }
     } catch (err) {
@@ -1157,7 +1157,7 @@
                   </Tooltip.Trigger>
                   <Tooltip.Content class="max-w-xs">
                     Re-pulls all data for this integration from its source,
-                    re-fetching every item even if Yew already has it (e.g. to
+                    re-fetching every item even if Yew Search already has it (e.g. to
                     pick up data a newer version of the integration now
                     captures). Unlike Reindex, which only re-embeds what's
                     already stored, this goes back out to the source.
@@ -1432,7 +1432,7 @@
                       </Tooltip.Trigger>
                       <Tooltip.Content class="max-w-xs">
                         Regenerates the search embeddings for this integration's
-                        content that's already stored in Yew. It does not
+                        content that's already stored in Yew Search. It does not
                         re-fetch from the source - it re-embeds the existing
                         data into the search index (e.g. after you attach or
                         change an embedding config).
@@ -1754,7 +1754,7 @@
       <AlertDialog.Title>Resync all data from source?</AlertDialog.Title>
       <AlertDialog.Description>
         Warning: This will resync all data from the source, re-fetching every
-        item even if Yew already has it. This can take a significant amount of
+        item even if Yew Search already has it. This can take a significant amount of
         time and runs in the background.
       </AlertDialog.Description>
     </AlertDialog.Header>

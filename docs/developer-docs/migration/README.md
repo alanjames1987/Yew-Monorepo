@@ -41,7 +41,7 @@ pnpm run migration-pg:revert
 
 ## Creating Migrations
 
-### Method 1: Auto-Generate from Entity Changes (Recommended)
+### Method 1: Auto-Generate From Entity Changes (Recommended)
 
 TypeORM can automatically generate migrations by comparing your entities to the database schema.
 

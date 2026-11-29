@@ -4,7 +4,7 @@
 
 ### What Is an Integration?
 
-An integration is a plugin that connects to an external source (Gmail, Google Calendar, a website, an FTP server, a Jellyfin library) and copies its content into Yew. Each integration is a self-contained folder under `backend/src/integration/` that knows how to authenticate with the source, list what's there, and turn each item into a searchable record.
+An integration is a plugin that connects to an external source (Gmail, Google Calendar, a website, an FTP server, a Jellyfin library) and copies its content into Yew Search. Each integration is a self-contained folder under `backend/src/integration/` that knows how to authenticate with the source, list what's there, and turn each item into a searchable record.
 
 ### How Integrations Work
 
@@ -24,7 +24,7 @@ Integrations use a task-based model where work is broken into small, independent
    -> no stored historyId, so it runs getEmailList directly
 
 2. getEmailList
-   -> 50 message ids on this page, filtered against what Yew already has
+   -> 50 message ids on this page, filtered against what Yew Search already has
    -> returns N x downloadEmail + 1 x getEmailList (next page)
 
 3. downloadEmail (one per new message)
@@ -270,7 +270,7 @@ A real manifest (`crawler/manifest.json`, trimmed):
 | `version` | yes | Stamped onto every saved content row as `integrationVersion`, so a later migration can target rows by (domain, version) |
 | `authType` | no | `"oauth"` (needs an externally reachable redirect URL) or `"credentials"` (the default, works offline). Set it accurately so offline installs behave correctly |
 | `notice` | no | `{ "title", "message" }` shown as a yellow note when someone adds or views the integration, e.g. Hello World's "For testing only". It doesn't stop anyone adding it |
-| `display` | no | How a search result opens. `"external"` (the default) links to `content.source`. `"internal"` opens the content in Yew's side panel, for sources with no browsable URL (FTP) |
+| `display` | no | How a search result opens. `"external"` (the default) links to `content.source`. `"internal"` opens the content in Yew Search's side panel, for sources with no browsable URL (FTP) |
 | `controlFlow` | yes | Array of form fields for adding one user integration. The values are saved in `user_integration.credentials` |
 | `configFlow` | no | Array of form fields for the per-user, per-domain integration config (for example Gmail's Google OAuth client id and secret). Saved in `integration_config` through `/v1/integration-config` and passed to the plugin as `__integrationConfig` |
 | `credentials` | no | Schema for the credential keys. A `default` here is what `getCredentialWithManifestDefault(key)` falls back to when the user left the field empty |
@@ -432,7 +432,7 @@ The platform already prevents duplicate rows and skips writes when nothing chang
 
 ### contentExists
 
-`this.contentExists(externalIds)` returns the subset of ids Yew already has. Gmail uses it to create download tasks only for new messages:
+`this.contentExists(externalIds)` returns the subset of ids Yew Search already has. Gmail uses it to create download tasks only for new messages:
 
 ```typescript
 const messageIds = messages.map((m) => {
@@ -492,7 +492,7 @@ When handling `start`, begin with the most recent content so it reaches the fron
 
 ### Emitting Deletes
 
-Return an output with `id` and `deleted: true`. `ContentReconciliationService` (`backend/src/integration/_polling/content-reconciliation.service.ts`) soft-deletes the existing row, if there is one, and removes it from OpenSearch and the embedding chunks. A delete for an id Yew never had does nothing. There is no other method to implement.
+Return an output with `id` and `deleted: true`. `ContentReconciliationService` (`backend/src/integration/_polling/content-reconciliation.service.ts`) soft-deletes the existing row, if there is one, and removes it from OpenSearch and the embedding chunks. A delete for an id Yew Search never had does nothing. There is no other method to implement.
 
 ### syncState
 
@@ -507,7 +507,7 @@ Return `syncState` on a task result to save keys into `user_integration.sync_sta
 
 ## Declaring What the Integration Needs
 
-Most integrations only need their own credentials. If yours also needs something outside Yew, such as a service running in its own container (the Crawler needs a headless browser), add a static `checkAvailability()` to the class. It returns an `IntegrationAvailability` (from `_base/main.ts`):
+Most integrations only need their own credentials. If yours also needs something outside Yew Search, such as a service running in its own container (the Crawler needs a headless browser), add a static `checkAvailability()` to the class. It returns an `IntegrationAvailability` (from `_base/main.ts`):
 
 ```typescript
 static async checkAvailability(): Promise<IntegrationAvailability> {

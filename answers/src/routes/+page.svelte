@@ -237,7 +237,7 @@
         Ask anything about Yew Search
       </h1>
       <p class="text-muted-foreground max-w-prose">
-        Answered from Yew's own documentation, by Yew itself. This page is a Yew
+        Answered from Yew Search's own documentation, by Yew Search itself. This page is a Yew Search
         install searching one source: the docs.
       </p>
     </header>

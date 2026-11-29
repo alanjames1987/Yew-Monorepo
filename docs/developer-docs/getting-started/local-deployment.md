@@ -261,7 +261,7 @@ After about a minute, go to the search page and search for `hello`. You should s
 
 ---
 
-## What to Check if Something Is Not Working
+## What to Check If Something Is Not Working
 
 ### Backend Will Not Start
 

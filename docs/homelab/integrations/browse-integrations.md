@@ -5,7 +5,7 @@ sidebar_label: Browse Integrations
 
 # Browse Integrations
 
-An integration connects Yew to one place where you keep data. Yew syncs from it on a schedule and copies what it finds into your search index. **Browse Integrations** (the page is titled **Integrations**) lists every integration this install supports.
+An integration connects Yew Search to one place where you keep data. Yew Search syncs from it on a schedule and copies what it finds into your search index. **Browse Integrations** (the page is titled **Integrations**) lists every integration this install supports.
 
 {/* Screenshot: the Browse Integrations page. */}
 
@@ -46,7 +46,7 @@ What it indexes:
 - Wiki housekeeping links are skipped: MediaWiki `Special:` pages, `api.php`, and links with `action=`, `oldid=` or `diff=`.
 - The crawler doesn't read `robots.txt`.
 
-Clicking a result opens the page on the site. When a page Yew already has returns 404 on a later fetch, Yew removes it from search. With `new_only`, known pages are never fetched again, so removed pages stay in search.
+Clicking a result opens the page on the site. When a page Yew Search already has returns 404 on a later fetch, Yew Search removes it from search. With `new_only`, known pages are never fetched again, so removed pages stay in search.
 
 ### FTP Server
 
@@ -69,19 +69,19 @@ What it indexes:
 - Files up to 5 MB. Larger files are skipped.
 - Folders up to 8 levels below the base directory.
 - The title is the file name, and the result shows the file's path. The file's text and its path are searchable, up to 50,000 characters.
-- When a file Yew already has is no longer in its folder, Yew removes it from search.
+- When a file Yew Search already has is no longer in its folder, Yew Search removes it from search.
 
-FTP results open inside Yew, in a side panel on the search page, since there's no web page to link to.
+FTP results open inside Yew Search, in a side panel on the search page, since there's no web page to link to.
 
 :::warning FTP sends your password unencrypted
-Yew connects with plain FTP. The form has no option for FTPS, so your username, password and files cross the network unencrypted. Use it only on a network you trust, and give Yew an account that can only read the folders you want indexed.
+Yew Search connects with plain FTP. The form has no option for FTPS, so your username, password and files cross the network unencrypted. Use it only on a network you trust, and give Yew Search an account that can only read the folders you want indexed.
 :::
 
 ### Gmail
 
 Indexes your email. You connect it by signing in with Google. Needs a Google OAuth client first, see [Gmail and Google Calendar](/homelab/integrations/google).
 
-Yew asks Google for read-only access to your mail, plus access to your labels. It can't send or delete email.
+Yew Search asks Google for read-only access to your mail, plus access to your labels. It can't send or delete email.
 
 In the add dialog, click **Connect to Gmail**. Don't click the **Add Integration** button below it: that saves an integration without signing in to Google, which can't sync.
 
@@ -101,7 +101,7 @@ If one email fails to download, it shows up in search as a result titled **Error
 
 Indexes the events on your primary calendar. Other calendars on the account aren't indexed. You connect it by signing in with Google. Uses the same Google OAuth setup as Gmail, see [Gmail and Google Calendar](/homelab/integrations/google).
 
-Yew asks Google for read-only access to your events.
+Yew Search asks Google for read-only access to your events.
 
 In the add dialog, click **Connect to Google Calendar**, not the **Add Integration** button below it.
 
@@ -131,7 +131,7 @@ What it indexes:
 - One result for each subtitle track, so a movie with English and French subtitles gives two results. The title looks like `Series - S01E02 - Episode [eng]`, and the text is the dialogue without timestamps.
 - Clicking a result opens the item's page in Jellyfin.
 - A track is downloaded again only when Jellyfin reports the item changed.
-- Items and tracks removed from the library are removed from search. As a safety check, if more than 10% of the items Yew knows about disappear in one sync, Yew removes none of them. This keeps a library that's briefly unmounted or unreachable from being wiped from search.
+- Items and tracks removed from the library are removed from search. As a safety check, if more than 10% of the items Yew Search knows about disappear in one sync, Yew Search removes none of them. This keeps a library that's briefly unmounted or unreachable from being wiped from search.
 
 Text subtitles are cheap to index. Image subtitles (DVD and Blu-ray formats) have to be read with OCR on your server, which uses a lot of CPU. OCR reads each track in its own language and falls back to English, and each job stops after 15 minutes. Each job uses about twice its **OCR Threads** setting in CPU cores, so keep it low on a machine that runs other services, or turn **Index Image Subtitles** off.
 
@@ -145,8 +145,8 @@ Crawler and FTP Server decide what to fetch again with **Refresh Mode**. The two
 
 | Value | Crawler | FTP Server |
 |---|---|---|
-| `new_only` | A page Yew already has is never fetched again. Since links are only found on pages that get fetched, later syncs don't find pages added to the site after the first crawl, and don't notice removed pages. | New files are downloaded, and so are files whose size or modified time changed. Unchanged files are skipped. |
-| `stale_only` | Pages are fetched again once they're older than **Refresh Interval (Minutes)**, which also finds new links and removed pages. | Like `new_only`, plus any file Yew copied longer ago than **Refresh Interval (Minutes)**. |
+| `new_only` | A page Yew Search already has is never fetched again. Since links are only found on pages that get fetched, later syncs don't find pages added to the site after the first crawl, and don't notice removed pages. | New files are downloaded, and so are files whose size or modified time changed. Unchanged files are skipped. |
+| `stale_only` | Pages are fetched again once they're older than **Refresh Interval (Minutes)**, which also finds new links and removed pages. | Like `new_only`, plus any file Yew Search copied longer ago than **Refresh Interval (Minutes)**. |
 | `always` | Every page is fetched again on every sync. | Every file is downloaded again on every sync. |
 
 For a website that changes, use `stale_only`. `new_only` suits a site that never changes, or a one-time crawl.

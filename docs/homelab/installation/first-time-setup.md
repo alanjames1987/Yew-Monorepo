@@ -7,7 +7,7 @@ sidebar_label: First-Time Setup
 
 **Objective:** create your account and run your first search.
 
-**Done when:** you're logged in and see the Yew search page.
+**Done when:** you're logged in and see the Yew Search search page.
 
 ## 1. Create Your First User
 
@@ -22,13 +22,13 @@ Fill in:
 - **Password**: at least 8 characters.
 - **Confirm Password**
 
-Click **Create First User**. Yew shows "User created. Please log in." and takes you to the login page. It doesn't log you in on its own.
+Click **Create First User**. Yew Search shows "User created. Please log in." and takes you to the login page. It doesn't log you in on its own.
 
 If you see "Initial setup is already complete. Please log in.", a user already exists. Log in with that account.
 
 ## 2. Log In
 
-Log in with the email and password you chose. Yew opens the **Search** page.
+Log in with the email and password you chose. Yew Search opens the **Search** page.
 
 {/* Screenshot: the empty search page with the sidebar. */}
 
@@ -55,7 +55,7 @@ If you create an embedding config with [Always Apply](/homelab/configs/embedding
 
 ## The Sidebar
 
-Every page in Yew is in the sidebar, grouped the same way as these docs:
+Every page in Yew Search is in the sidebar, grouped the same way as these docs:
 
 | Group | Pages |
 |---|---|
@@ -65,4 +65,4 @@ Every page in Yew is in the sidebar, grouped the same way as these docs:
 | Admin | [Users](/homelab/admin/users) |
 | Account | [Settings](/homelab/account/settings), [Profile](/homelab/account/profile), [Sessions](/homelab/account/sessions), [API Keys](/homelab/account/api-keys), [OAuth Tokens](/homelab/account/oauth-tokens) |
 
-At the bottom of the sidebar, **Stuck? Ask about Yew** opens [answers.yewsearch.com](https://answers.yewsearch.com) in a new tab, **Dark Mode** / **Light Mode** switches the theme and **Logout** ends your session. The button at the top collapses the sidebar to icons.
+At the bottom of the sidebar, **Stuck? Ask about Yew Search** opens [answers.yewsearch.com](https://answers.yewsearch.com) in a new tab, **Dark Mode** / **Light Mode** switches the theme and **Logout** ends your session. The button at the top collapses the sidebar to icons.

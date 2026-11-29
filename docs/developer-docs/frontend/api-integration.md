@@ -88,7 +88,7 @@ const [userIntegrationResponse, integrationResponse, contentResponse] = await Pr
 ]);
 ```
 
-### DELETE Request with Confirmation
+### DELETE Request With Confirmation
 
 From `user-integration.svelte`:
 

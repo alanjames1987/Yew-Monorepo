@@ -5,7 +5,7 @@ sidebar_label: Tasks
 
 # Tasks
 
-Each sync is made of small tasks: list what's new, download one email, crawl one page, and so on. **Tasks** shows them as they run, so you can see what Yew is doing and why something failed.
+Each sync is made of small tasks: list what's new, download one email, crawl one page, and so on. **Tasks** shows them as they run, so you can see what Yew Search is doing and why something failed.
 
 {/* Screenshot: the Tasks page with the Active filter. */}
 

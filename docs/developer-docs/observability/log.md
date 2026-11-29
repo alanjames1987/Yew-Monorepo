@@ -66,7 +66,7 @@ userLogs.controllerComplete  // requestId: 0193f1a2-...
 
 Background work runs on Hatchet. `TaskRunnerService`, `ResultIngestQueue` and `EmbeddingReindexQueue` wrap each task in `ContextService.runBackgroundJob()`, which sets:
 
-- `jobId` - the Yew job id of the task, result ingest, or reindex page being processed
+- `jobId` - the Yew Search job id of the task, result ingest, or reindex page being processed
 - `requestId` - the Hatchet run id of this attempt (falls back to the `jobId`)
 - `userId` - the owning user, when known
 
@@ -171,7 +171,7 @@ export class UserService {
 }
 ```
 
-## Enhancing Console Readability with Template Variables
+## Enhancing Console Readability With Template Variables
 
 While log objects provide excellent searchability and structure, you can enhance console output by using template variables in your log messages. This keeps logging to **exactly one line** while making logs immediately actionable.
 

@@ -1,4 +1,4 @@
-# Companies that Inspire Us
+# Companies That Inspire Us
 
 There are several companies that we look up to and hope to emulate at Yew Search. These companies are selected mostly because of their approach to being open source / source available companies and how they divide their commercial product from their community products. They allow individuals to self host their products while still maintaining a clear value to larger companies and organizations.
 

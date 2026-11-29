@@ -5,13 +5,13 @@ sidebar_label: Gmail and Google Calendar
 
 # Gmail and Google Calendar
 
-**Objective:** connect your Gmail or Google Calendar to Yew.
+**Objective:** connect your Gmail or Google Calendar to Yew Search.
 
 **Done when:** the integration shows **✓ Active** in My Integrations and your email or events show up in search.
 
 ## Why This Needs Setup
 
-Google only lets an app read your Gmail or calendar after you sign in and approve it, and the app has to be registered with Google. Yew doesn't ship a shared registration. Each install uses its own, which you create in a Google Cloud project. It's free, and it means your data goes straight from Google to your server.
+Google only lets an app read your Gmail or calendar after you sign in and approve it, and the app has to be registered with Google. Yew Search doesn't ship a shared registration. Each install uses its own, which you create in a Google Cloud project. It's free, and it means your data goes straight from Google to your server.
 
 You do this once. The same Google client works for both Gmail and Google Calendar.
 
@@ -19,10 +19,10 @@ You do this once. The same Google client works for both Gmail and Google Calenda
 
 Decide the address of your backend, because Google needs it now and only accepts an `https` address or `localhost`:
 
-- **Using Yew only on the machine it runs on:** the default `http://localhost:8443` works.
-- **Using Yew from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Yew From Another Machine](/homelab/installation/docker#reaching-yew-from-another-machine).
+- **Using Yew Search only on the machine it runs on:** the default `http://localhost:8443` works.
+- **Using Yew Search from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Yew Search From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
 
-In the steps below, `<BACKEND_URL>` means that value. Yew builds the redirect address from `OAUTH_REDIRECT_BASE_URL`, so keep it the same as the backend's `BACKEND_URL`.
+In the steps below, `<BACKEND_URL>` means that value. Yew Search builds the redirect address from `OAUTH_REDIRECT_BASE_URL`, so keep it the same as the backend's `BACKEND_URL`.
 
 ## 1. Create a Google Cloud Project
 
@@ -61,9 +61,9 @@ Leave the app in **Testing**. Publishing it would require a review by Google, wh
 
 {/* Screenshot: the redirect URI field filled in. */}
 
-## 4. Configure the Integration in Yew
+## 4. Configure the Integration in Yew Search
 
-1. In Yew, open **Browse Integrations**.
+1. In Yew Search, open **Browse Integrations**.
 2. Next to **Gmail** (or **Google Calendar**), click **Configure Integration**.
 3. Paste the **Google OAuth Client ID** and **Google OAuth Client Secret**, then click **Save Configuration**.
 
@@ -77,9 +77,9 @@ The secret is stored and never shown again. To change it later, click the pencil
 2. Optionally, enter a **Name**, then click **Connect to Gmail**. Google's sign-in opens in a new tab. Don't click the **Add Integration** button below it: that saves an integration without signing in to Google, which can't sync.
 3. Sign in with a test user from step 2.
 4. Google warns that it hasn't verified the app. That's expected for an app in Testing: click **Continue**.
-5. Approve the access Yew asks for.
+5. Approve the access Yew Search asks for.
 
-Google sends you back to Yew, which opens the new integration's page and starts the first sync. Google Calendar works the same way, with **Connect to Google Calendar**.
+Google sends you back to Yew Search, which opens the new integration's page and starts the first sync. Google Calendar works the same way, with **Connect to Google Calendar**.
 
 ## Troubleshooting
 
@@ -89,6 +89,6 @@ Google sends you back to Yew, which opens the new integration's page and starts 
 
 **The integration shows ⚠ Needs re-auth after a week.** Google expires sign-ins for apps in Testing after 7 days. Open the integration in [My Integrations](/homelab/integrations/my-integrations) and click **Re-authenticate**.
 
-**Yew shows "OAuth session expired. Please try again."** The sign-in took more than 5 minutes. Start again from **Add Integration**.
+**Yew Search shows "OAuth session expired. Please try again."** The sign-in took more than 5 minutes. Start again from **Add Integration**.
 
 **Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.

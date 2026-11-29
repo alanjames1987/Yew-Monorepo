@@ -16,5 +16,5 @@
   class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-sm text-sm focus-visible:ring-2 focus-visible:outline-none"
 >
   <LifeBuoy class="h-4 w-4" />
-  Stuck? Ask about Yew
+  Stuck? Ask about Yew Search
 </a>

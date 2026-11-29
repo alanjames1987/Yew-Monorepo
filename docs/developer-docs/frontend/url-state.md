@@ -20,7 +20,7 @@ This includes:
 
 ---
 
-## Where State Lives: the Hash Querystring (after the route)
+## Where State Lives: The Hash Querystring (After the Route)
 
 This app uses hash-based routing (svelte-spa-router, see [`what-we-picked/why-hash-routing.md`](../what-we-picked/why-hash-routing.md)). The route path **and** its query parameters both live **after** the `#`, with the **route path first and the querystring after it**:
 
@@ -79,7 +79,7 @@ onMount(() => {
 
 ---
 
-## Pagination (required on every paginated page)
+## Pagination (Required on Every Paginated Page)
 
 Every page with pagination must persist the current page in the URL. Page 1 is the default, so omit it (`#/route`, not `#/route?page=1`):
 

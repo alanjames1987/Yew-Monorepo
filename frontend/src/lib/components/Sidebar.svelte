@@ -288,7 +288,7 @@
     <SidebarMenu>
       <!-- Stuck? Opens answers.yewsearch.com in a new tab. -->
       <SidebarMenuItem>
-        <SidebarMenuButton tooltipContent="Stuck? Ask about Yew">
+        <SidebarMenuButton tooltipContent="Stuck? Ask about Yew Search">
           {#snippet child({ props })}
             <a
               href={ANSWERS_URL}
@@ -297,7 +297,7 @@
               {...props}
             >
               <LifeBuoy class="h-5 w-5" />
-              <span>Stuck? Ask about Yew</span>
+              <span>Stuck? Ask about Yew Search</span>
             </a>
           {/snippet}
         </SidebarMenuButton>

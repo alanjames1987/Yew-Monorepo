@@ -11,17 +11,17 @@ sidebar_label: Embedding Configs
 
 ## What an Embedding Config Does
 
-Without one, Yew finds results by matching the words you typed. An embedding config adds a second kind of search: an embedding model turns your content and your query into vectors, and Yew finds content whose meaning is close to the query. Yew combines both kinds of result into one list.
+Without one, Yew Search finds results by matching the words you typed. An embedding config adds a second kind of search: an embedding model turns your content and your query into vectors, and Yew Search finds content whose meaning is close to the query. Yew Search combines both kinds of result into one list.
 
 An embedding config is optional. Keyword search works on its own, and it's the right choice on modest hardware where you don't want to run a model.
 
-Each config is one embedding model. Yew sends it your content in chunks when it indexes, and sends it your query each time you search with that config.
+Each config is one embedding model. Yew Search sends it your content in chunks when it indexes, and sends it your query each time you search with that config.
 
 ## Before You Start
 
 You need one of these:
 
-- **A local model server**, such as [Ollama](https://ollama.com/), with an embedding model pulled (for example `ollama pull qwen3-embedding:0.6b` or `ollama pull nomic-embed-text`). Ollama isn't part of the Yew install, so run it yourself.
+- **A local model server**, such as [Ollama](https://ollama.com/), with an embedding model pulled (for example `ollama pull qwen3-embedding:0.6b` or `ollama pull nomic-embed-text`). Ollama isn't part of the Yew Search install, so run it yourself.
 - **An API key** for a hosted embedding provider: OpenAI, Voyage AI, Google or Mistral. That provider is sent your content to embed, and bills your key.
 
 ## 1. Create the Config
@@ -36,13 +36,13 @@ You need one of these:
 | Model | The model name, such as `qwen3-embedding:0.6b` |
 | Base URL (self-hosted providers) | For Ollama, the address of your Ollama server. For OpenAI, only needed for an OpenAI-compatible server. `google-genai` and `mistralai` ignore it. |
 | API Key (hosted providers) | For hosted providers |
-| Chunk Size | Characters per chunk. The form starts at `1000`. If you clear the field, Yew uses `2000`. |
-| Chunk Overlap | Characters each chunk shares with the next. The form starts at `150`. If you clear the field, Yew uses `200`. Keep it smaller than Chunk Size. |
+| Chunk Size | Characters per chunk. The form starts at `1000`. If you clear the field, Yew Search uses `2000`. |
+| Chunk Overlap | Characters each chunk shares with the next. The form starts at `150`. If you clear the field, Yew Search uses `200`. Keep it smaller than Chunk Size. |
 | Always Apply | Attach this config to every integration you add from now on. See [Always Apply](#always-apply). |
 
 3. Click **Create**.
 
-Yew sends the model one test request when you save. If the provider, model, address or key is wrong, you see the error then, and nothing is saved. On success, Yew records the model's vector size and creates a search index for this config.
+Yew Search sends the model one test request when you save. If the provider, model, address or key is wrong, you see the error then, and nothing is saved. On success, Yew Search records the model's vector size and creates a search index for this config.
 
 {/* Screenshot: the New Embedding Config dialog filled in for Ollama. */}
 
@@ -62,13 +62,13 @@ The backend container calls the model server, not your browser. `localhost` in t
 
 ## 2. Attach It to Your Integrations
 
-A config only covers integrations it's attached to. On the config's card, click **Attach Integrations**, pick the integrations, and click **Continue**. Yew warns that attaching reindexes the integration, which may take some time. Click **Attach** to start. You can also attach from an integration's **Search & Embeddings** tab in [My Integrations](/homelab/integrations/my-integrations#search--embeddings).
+A config only covers integrations it's attached to. On the config's card, click **Attach Integrations**, pick the integrations, and click **Continue**. Yew Search warns that attaching reindexes the integration, which may take some time. Click **Attach** to start. You can also attach from an integration's **Search & Embeddings** tab in [My Integrations](/homelab/integrations/my-integrations#search--embeddings).
 
 Attaching starts a reindex that embeds everything the integration has already synced. It runs in the background. A large integration can take hours with a local model. Content synced after that is embedded as it arrives.
 
 ### Always Apply
 
-Turn on **Always Apply**, in the New Config form or with the switch on the config's card, and Yew attaches the config to every integration you add from then on. You don't need to attach it by hand. More than one config can have Always Apply on, and a new integration gets all of them.
+Turn on **Always Apply**, in the New Config form or with the switch on the config's card, and Yew Search attaches the config to every integration you add from then on. You don't need to attach it by hand. More than one config can have Always Apply on, and a new integration gets all of them.
 
 Always Apply only affects integrations added after you turn it on. It doesn't attach the config to integrations you already have; attach those by hand as above. Turning it off doesn't detach the config from anything.
 

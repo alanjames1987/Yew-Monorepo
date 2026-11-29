@@ -2,7 +2,7 @@
 
 Yew Search uses **Calendar Versioning (CalVer)** instead of Semantic Versioning (SemVer) for its release versioning strategy.
 
-## What is CalVer?
+## What Is CalVer?
 
 Calendar Versioning is a versioning convention based on your project's release calendar instead of arbitrary version numbers. Our format is:
 
@@ -44,7 +44,7 @@ However, for **full-stack, self-hosted applications** like Yew Search, SemVer's 
 
 ## CalVer Benefits for Yew Search
 
-### 1. **Deployment Age is Immediately Visible**
+### 1. **Deployment Age Is Immediately Visible**
 
 ```yaml
 # Which is newer?
@@ -54,7 +54,7 @@ backend:2026.11.05.0  vs  backend:2026.11.04.0  ← Obviously the 5th
 backend:v2.3.1  vs  backend:v2.2.9  ← Need to look up release notes
 ```
 
-### 2. **"Which Version is Newer?" is Always Obvious**
+### 2. **"Which Version is Newer?" Is Always Obvious**
 
 With CalVer, date comparison is intuitive:
 - `2026.12.15.0` > `2026.11.05.0` (December > November)
@@ -62,7 +62,7 @@ With CalVer, date comparison is intuitive:
 
 No need to remember if `v2.9.0` came before or after `v2.10.0`.
 
-### 3. **Aligns with Docker Image Lifecycles**
+### 3. **Aligns With Docker Image Lifecycles**
 
 Container images are tagged with build dates by default:
 - You already track "when was this built"

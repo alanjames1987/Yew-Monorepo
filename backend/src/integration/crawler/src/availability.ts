@@ -34,7 +34,7 @@ export async function checkCrawlerAvailability(): Promise<IntegrationAvailabilit
     available: false,
     title: "The web crawler isn't responding",
     message:
-      "Yew is set up to crawl, but the headless browser isn't answering. Crawls will fail until it's running again.",
+      "Yew Search is set up to crawl, but the headless browser isn't answering. Crawls will fail until it's running again.",
     docsUrl: DOCS_URL,
   };
 }

@@ -1,6 +1,6 @@
 # Observability
 
-Yew Backend implements a comprehensive observability stack using self-hosted open-source solutions. The three pillars of observability are:
+Yew Search Backend implements a comprehensive observability stack using self-hosted open-source solutions. The three pillars of observability are:
 
 1. **Logging** - Structured logs aggregated in Loki
 2. **Metrics** - Time-series metrics collected by Prometheus
@@ -14,7 +14,7 @@ All observability features can be individually enabled or disabled via environme
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│                      Yew Backend                       │
+│                   Yew Search Backend                   │
 │                                                        │
 │  ┌────────────┐    ┌────────────┐      ┌────────────┐  │
 │  │  Logging   │    │  Metrics   │      │  Tracing   │  │

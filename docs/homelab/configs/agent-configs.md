@@ -33,7 +33,7 @@ An agent config picks the chat model the agent uses and how many steps it may ta
 
 3. Click **Create**.
 
-Yew sends the model one short test message when you save, so a wrong key or model name shows an error now.
+Yew Search sends the model one short test message when you save, so a wrong key or model name shows an error now.
 
 {/* Screenshot: the Agent Configs page with a config saved. */}
 
