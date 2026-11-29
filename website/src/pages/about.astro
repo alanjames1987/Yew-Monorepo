@@ -55,7 +55,7 @@ import { config } from "../config";
       </p>
     </div>
 
-    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
+    <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-brand-600">
         Learn More
       </h2>
@@ -65,9 +65,10 @@ import { config } from "../config";
         <a href="/self-hosting" class="text-brand-600 hover:underline">how to self-host it</a>, and
         <a href="/licensing" class="text-brand-600 hover:underline">how it's licensed</a>.
       </p>
-      <div class="mt-4">
-        <Link href={config.docsUrl} size="lg">Read the Documentation</Link>
-      </div>
+    </div>
+
+    <div class="text-center mt-16 mb-24">
+      <Link href={config.docsUrl} size="lg">Read the Documentation</Link>
     </div>
   </Container>
 </Layout>

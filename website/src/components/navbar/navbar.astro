@@ -13,32 +13,14 @@ const productItems = [
   { title: "Self-Hosting", path: "/self-hosting" },
 ];
 
-const menuItems = [
-  {
-    title: "Privacy",
-    path: "/privacy",
-  },
-  {
-    title: "Licensing",
-    path: "/licensing",
-  },
-  {
-    title: "Blog",
-    path: "/blog",
-  },
-  {
-    title: "About",
-    path: "/about",
-  },
-  {
-    title: "Docs",
-    path: config.docsUrl,
-  },
-  {
-    title: "API",
-    path: config.apiDocsUrl,
-  },
+const docsItems = [
+  { title: "Homelab", path: `${config.docsUrl}/homelab/getting-started/` },
+  { title: "Developer", path: `${config.docsUrl}/dev/getting-started/architecture` },
+  { title: "API", path: config.apiDocsUrl },
 ];
+
+const linkClass =
+  "flex lg:px-3 py-2 items-center text-brand-600 dark:text-brand-500 hover:text-brand-700 dark:hover:text-brand-100";
 ---
 
 <Container>
@@ -56,20 +38,11 @@ const menuItems = [
       </div>
       <MenuItems class="hidden w-full lg:w-auto mt-2 lg:flex lg:mt-0">
         <ul class="flex flex-col lg:flex-row lg:gap-3">
+          <li><a href="/about" class={linkClass}>About</a></li>
           <Dropdown title="Product" children={productItems} />
-          {
-            menuItems.map((item, index) => (
-              <>
-                <li>
-                  <a
-                    href={item.path}
-                    class="flex lg:px-3 py-2 items-center text-brand-600 dark:text-brand-500 hover:text-brand-700 dark:hover:text-brand-100">
-                    <span> {item.title}</span>
-                  </a>
-                </li>
-              </>
-            ))
-          }
+          <li><a href="/privacy" class={linkClass}>Privacy</a></li>
+          <li><a href="/blog" class={linkClass}>Blog</a></li>
+          <Dropdown title="Docs" children={docsItems} lastItem />
         </ul>
         <div class="lg:hidden flex items-center mt-3 gap-4">
           <button id="theme-toggle-mobile" class="text-zinc-600 dark:text-zinc-400 hover:text-brand-600 dark:hover:text-brand-500" aria-label="Toggle dark mode">

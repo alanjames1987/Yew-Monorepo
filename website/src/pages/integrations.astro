@@ -74,7 +74,7 @@ const planned = [
       }
     </div>
 
-    <div class="flex flex-col gap-4 mx-auto max-w-4xl mt-20 mb-24">
+    <div class="flex flex-col gap-4 mx-auto max-w-4xl mt-20">
       <h2 class="font-bold text-2xl text-zinc-500">
         Planned, Not Yet Available
       </h2>
@@ -87,9 +87,10 @@ const planned = [
         source doesn't require rearchitecting search, sync, or storage - see
         the technical docs for how one is actually built.
       </p>
-      <div class="mt-6">
-        <Link href={`${config.docsUrl}/dev/integration/writing-integrations`} size="lg">Read the integration docs</Link>
-      </div>
+    </div>
+
+    <div class="text-center mt-16 mb-24">
+      <Link href={`${config.docsUrl}/dev/integration/writing-integrations`} size="lg">Read the Integration Docs</Link>
     </div>
   </Container>
 </Layout>
