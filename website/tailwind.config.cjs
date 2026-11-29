@@ -57,6 +57,22 @@ module.exports = {
           950: "#052e16",
         },
       },
+      // Markdown (the blog) is styled by the typography plugin's `prose`
+      // classes, which have their own palette. Match the hand-written pages:
+      // body text zinc-600 / zinc-400 in dark mode, links brand-600 /
+      // brand-500. Everything else uses the zinc palette, so these sit on
+      // the `zinc` modifier (prose-zinc) - on DEFAULT, prose-zinc would
+      // override them.
+      typography: ({ theme }) => ({
+        zinc: {
+          css: {
+            "--tw-prose-body": theme("colors.zinc.600"),
+            "--tw-prose-links": theme("colors.brand.600"),
+            "--tw-prose-invert-body": theme("colors.zinc.400"),
+            "--tw-prose-invert-links": theme("colors.brand.500"),
+          },
+        },
+      }),
     },
   },
   plugins: [require("@tailwindcss/typography")],
