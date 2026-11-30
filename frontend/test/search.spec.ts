@@ -89,6 +89,32 @@ test('content sidebar restores from the URL and clears it on close', async ({
   expect(page.url()).not.toContain('userIntegrationContentId');
 });
 
+test('content sidebar closes from its footer button', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const userIntegrationId = await seedUserIntegration(db, userId, {
+    domain: 'ftp',
+    name: 'Sidebar Source',
+  });
+  const contentId = await seedContent(db, userId, userIntegrationId, {
+    domain: 'ftp',
+    title: 'Long Notes',
+    body: 'A very long line of notes\n'.repeat(200),
+  });
+
+  await page.goto(`/#/search?userIntegrationContentId=${contentId}`);
+  const sheet = page.getByRole('dialog');
+  const close = sheet
+    .locator('[data-slot="sheet-footer"]')
+    .getByRole('button', { name: 'Close' });
+  // The body scrolls, so the footer stays on screen however long it is.
+  await expect(close).toBeInViewport();
+
+  await close.click();
+  await expect(sheet).toBeHidden();
+  expect(page.url()).not.toContain('userIntegrationContentId');
+});
+
 // qpjOXRxe: a search is a saved record first. The URL holds only its id,
 // pages reuse it, and a summary is always stored against the search it
 // summarized.

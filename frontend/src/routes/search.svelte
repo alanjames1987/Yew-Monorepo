@@ -25,7 +25,9 @@
   } from '$lib/components/ui/tabs';
   import {
     Sheet,
+    SheetClose,
     SheetContent,
+    SheetFooter,
     SheetHeader,
     SheetTitle,
   } from '$lib/components/ui/sheet';
@@ -1783,5 +1785,12 @@
         </p>
       {/if}
     </div>
+    <SheetFooter>
+      <SheetClose>
+        {#snippet child({ props })}
+          <Button {...props} variant="outline">Close</Button>
+        {/snippet}
+      </SheetClose>
+    </SheetFooter>
   </SheetContent>
 </Sheet>
