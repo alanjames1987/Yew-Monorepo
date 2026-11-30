@@ -5,6 +5,7 @@
   import { onMount } from 'svelte';
   import { themeStore } from '$lib/stores/theme';
   import { authStore } from '$lib/stores/auth';
+  import { sidebarOpenStore } from '$lib/stores/sidebar';
   import { SidebarProvider, SidebarTrigger } from '$lib/components/ui/sidebar';
   import Sidebar from '$lib/components/Sidebar.svelte';
   import TutorialHost from '$lib/components/tutorial/TutorialHost.svelte';
@@ -140,7 +141,7 @@
   </div>
 {:else}
   <!-- Authenticated pages with sidebar -->
-  <SidebarProvider open={true}>
+  <SidebarProvider bind:open={$sidebarOpenStore}>
     <Sidebar />
 
     <!-- Main content area with mobile header -->
