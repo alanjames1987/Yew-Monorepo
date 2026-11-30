@@ -96,9 +96,7 @@ test('attaches an embedding config through the UI', async ({ page }) => {
 
   // Pick the config in the picker, then continue to the reindex warning.
   const picker = page.getByRole('dialog');
-  await picker
-    .getByRole('checkbox', { name: 'Select Attachable EC' })
-    .click();
+  await picker.getByRole('checkbox', { name: 'Select Attachable EC' }).click();
   await picker.getByRole('button', { name: /^Continue/ }).click();
 
   // Confirm past the reindex-warning AlertDialog.
@@ -113,4 +111,42 @@ test('attaches an embedding config through the UI', async ({ page }) => {
     page.getByRole('button', { name: 'Attach Another' }),
   ).toBeVisible();
   await expect(page.getByText('Attachable EC')).toBeVisible();
+});
+
+test('detaches an embedding config through the UI', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const id = await seedUserIntegration(db, userId, { name: 'Detach Host' });
+  const embeddingConfig = await createConfigViaApi(page, 'embedding-config', {
+    name: 'Detachable EC',
+  });
+  await db.query(
+    `INSERT INTO user_integration_embedding_config
+       (user_id, user_integration_id, embedding_config_id) VALUES ($1, $2, $3)`,
+    [userId, id, embeddingConfig.id],
+  );
+
+  await page.goto(`/#/user-integration/${id}`);
+  await page.getByRole('tab', { name: 'Search & Embeddings' }).click();
+
+  // Cancelling leaves it attached.
+  await page.getByRole('button', { name: 'Detach Detachable EC' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Detachable EC')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Detach Detachable EC' }).click();
+  await confirm.getByRole('button', { name: 'Detach' }).click();
+
+  // Nothing attached any more: the empty state's button is back, and the row
+  // is gone for the backend too.
+  await expect(
+    page.getByRole('button', { name: 'Attach Embedding Config' }),
+  ).toBeVisible();
+  const { rows } = await db.query(
+    `SELECT id FROM user_integration_embedding_config
+     WHERE user_integration_id = $1 AND deleted_at IS NULL`,
+    [id],
+  );
+  expect(rows).toHaveLength(0);
 });

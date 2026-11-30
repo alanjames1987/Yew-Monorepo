@@ -393,6 +393,19 @@
   let selectedConfigsToAttach = $state<EmbeddingConfigResult[]>([]);
   let isAttaching = $state(false);
 
+  // Detach confirmation (OSBgzaAx): the attachment being confirmed, if any.
+  let attachmentToDetach = $state<AttachedEmbeddingConfig | null>(null);
+  let isDetaching = $state(false);
+
+  function attachedConfigName(item: AttachedEmbeddingConfig): string {
+    return (
+      item.details?.name ||
+      item.details?.model ||
+      item.details?.provider ||
+      item.attachment.embeddingConfigId
+    );
+  }
+
   // Helper Functions
 
   function configDisplayName(c: EmbeddingConfigResult): string {
@@ -808,6 +821,31 @@
     }
   }
 
+  async function handleConfirmDetach() {
+    if (!attachmentToDetach || isDetaching) return;
+
+    isDetaching = true;
+    try {
+      const response = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user-integration-embedding-config/${attachmentToDetach.attachment.id}`,
+        { method: 'DELETE' },
+      );
+      if (!response.ok) {
+        throw new Error('Failed to detach embedding config');
+      }
+
+      toast.success('Embedding config detached');
+      attachmentToDetach = null;
+      await fetchAttachedConfig();
+    } catch (err) {
+      toast.error('Failed to detach embedding config', {
+        description: err instanceof Error ? err.message : 'Unknown error',
+      });
+    } finally {
+      isDetaching = false;
+    }
+  }
+
   async function handleReindex() {
     if (!userIntegration || isReindexing) return;
 
@@ -1157,8 +1195,8 @@
                   </Tooltip.Trigger>
                   <Tooltip.Content class="max-w-xs">
                     Re-pulls all data for this integration from its source,
-                    re-fetching every item even if Yew Search already has it (e.g. to
-                    pick up data a newer version of the integration now
+                    re-fetching every item even if Yew Search already has it
+                    (e.g. to pick up data a newer version of the integration now
                     captures). Unlike Reindex, which only re-embeds what's
                     already stored, this goes back out to the source.
                   </Tooltip.Content>
@@ -1390,12 +1428,17 @@
                           Embedding config attached
                         </p>
                         <p class="font-medium">
-                          {item.details?.name ||
-                            item.details?.model ||
-                            item.details?.provider ||
-                            item.attachment.embeddingConfigId}
+                          {attachedConfigName(item)}
                         </p>
                       </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Detach ${attachedConfigName(item)}`}
+                        onclick={() => (attachmentToDetach = item)}
+                      >
+                        Detach
+                      </Button>
                     </li>
                   {/each}
                 </ul>
@@ -1747,6 +1790,30 @@
   </AlertDialog.Content>
 </AlertDialog.Root>
 
+<!-- Detach embedding config confirmation -->
+<AlertDialog.Root open={attachmentToDetach !== null}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Detach embedding config?</AlertDialog.Title>
+      <AlertDialog.Description>
+        New and updated content from this integration will no longer be embedded
+        with "{attachmentToDetach
+          ? attachedConfigName(attachmentToDetach)
+          : ''}". Embeddings already created are kept. Attaching it again will
+        reindex this integration.
+      </AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel onclick={() => (attachmentToDetach = null)}>
+        Cancel
+      </AlertDialog.Cancel>
+      <AlertDialog.Action onclick={handleConfirmDetach} disabled={isDetaching}>
+        {isDetaching ? 'Detaching...' : 'Detach'}
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>
+
 <!-- Force re-sync confirmation -->
 <AlertDialog.Root bind:open={isResyncDialogOpen}>
   <AlertDialog.Content>
@@ -1754,8 +1821,8 @@
       <AlertDialog.Title>Resync all data from source?</AlertDialog.Title>
       <AlertDialog.Description>
         Warning: This will resync all data from the source, re-fetching every
-        item even if Yew Search already has it. This can take a significant amount of
-        time and runs in the background.
+        item even if Yew Search already has it. This can take a significant
+        amount of time and runs in the background.
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
