@@ -1591,6 +1591,10 @@
               </div>
             </TabsContent>
           {/if}
+
+          <p class="text-muted-foreground text-xs">
+            AI can hallucinate, but you know this already, you’ve used it.
+          </p>
         </Tabs>
       {/if}
 
