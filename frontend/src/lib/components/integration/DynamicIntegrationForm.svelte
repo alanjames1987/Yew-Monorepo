@@ -4,6 +4,7 @@
   import EmailField from './EmailField.svelte';
   import UrlField from './UrlField.svelte';
   import PasswordField from './PasswordField.svelte';
+  import NumberField from './NumberField.svelte';
   import LinkField from './LinkField.svelte';
   import BooleanField from './BooleanField.svelte';
 
@@ -168,6 +169,12 @@
       {:else if field.type === 'url'}
         <UrlField
           {field}
+          bind:value={formData[field.name]}
+          error={errors[field.name]}
+        />
+      {:else if field.type === 'number'}
+        <NumberField
+          field={displayField(field)}
           bind:value={formData[field.name]}
           error={errors[field.name]}
         />
