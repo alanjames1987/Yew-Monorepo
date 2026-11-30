@@ -157,9 +157,9 @@
         class="bg-background border-border sticky top-0 z-50 flex items-center gap-2 border-b p-3 md:hidden"
       >
         <SidebarTrigger />
-        <div class="flex items-center gap-2">
+        <a href="/#/search" class="flex items-center gap-2">
           <span class="text-lg font-semibold">Yew Search</span>
-        </div>
+        </a>
       </header>
 
       <!-- Page content -->

@@ -160,11 +160,15 @@
   <SidebarHeader class="border-sidebar-border border-b">
     <div class="flex items-center gap-2">
       <SidebarTrigger />
-      <div
-        class="flex items-center gap-2 overflow-hidden transition-opacity group-data-[collapsible=icon]:opacity-0"
+      <!-- invisible, not just transparent, when collapsed: otherwise the
+           hidden link could still be clicked or tabbed to -->
+      <a
+        href="/#/search"
+        on:click={handleNavClick}
+        class="flex items-center gap-2 overflow-hidden transition-opacity group-data-[collapsible=icon]:invisible group-data-[collapsible=icon]:opacity-0"
       >
         <span class="truncate text-lg font-semibold">Yew Search</span>
-      </div>
+      </a>
     </div>
   </SidebarHeader>
 
