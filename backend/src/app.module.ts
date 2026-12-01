@@ -20,7 +20,8 @@ import { ContextModule } from './common/context/context.module';
 import { LoggerModule } from './common/logger/logger.module';
 import { TracingModule } from './common/tracing/tracing.module';
 import { MetricsModule } from './common/metrics/metrics.module';
-import { RedisModule } from './common/redis/redis.module';
+import { SessionModule } from './common/session/session.module';
+import { ExpiredRowCleanupModule } from './common/expired-row-cleanup/expired-row-cleanup.module';
 import { OpenSearchModule } from './common/opensearch/opensearch.module';
 import { HealthModule } from './common/health/health.module';
 
@@ -115,7 +116,7 @@ import { RootController } from './app.controller';
     LoggerModule,
     TracingModule,
     MetricsModule,
-    RedisModule,
+    SessionModule,
     OpenSearchModule,
     HealthModule,
 
@@ -172,6 +173,7 @@ import { RootController } from './app.controller';
           PollingModule,
           UserIntegrationResyncModule,
           InternalWorkerModule,
+          ExpiredRowCleanupModule,
           ...(PURPOSE === '' ? [IntegrationWorkerModule] : []),
         ]),
 

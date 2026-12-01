@@ -1,9 +1,8 @@
 import { randomBytes } from 'crypto';
 
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { default as Redis } from 'ioredis';
+import { MoreThan, Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
@@ -20,10 +19,7 @@ import { OauthAccessTokenEntity } from './entities/oauth-access-token.entity';
 
 import { OauthAccessTokenNotFoundError } from './oauth-access-token.error';
 import { oauthAccessTokenLogs } from './oauth-access-token.log';
-import {
-  ACCESS_TOKEN_TTL_MS,
-  ACCESS_TOKEN_REDIS_PREFIX,
-} from './oauth-access-token.constants';
+import { ACCESS_TOKEN_TTL_MS } from './oauth-access-token.constants';
 
 // Domain types
 
@@ -53,17 +49,9 @@ export interface OauthAccessTokenReadManyInput extends BaseReadManyInput {
   userId: string;
 }
 
-interface RedisPayload {
-  oauthClientId: string;
-  userId: string;
-  oauthConsentId: string;
-}
-
 // Service
 //
-// Same dual-store shape as the existing session system: Redis is the live
-// path every MCP request actually reads (oauth_access_token:<token> ->
-// JSON payload, TTL'd to match expiresAt), Postgres is the parallel
+// Postgres is both what every MCP request is checked against and the
 // audit/management record. One immutable row per issuance - rotation
 // creates a new row rather than mutating this one - see
 // plans/mcp-oauth-authorization.md.
@@ -73,8 +61,6 @@ export class OauthAccessTokenService {
   constructor(
     @InjectRepository(OauthAccessTokenEntity)
     private readonly oauthAccessTokenRepository: Repository<OauthAccessTokenEntity>,
-    @Inject('REDIS_CLIENT')
-    private readonly redisClient: Redis,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -93,7 +79,7 @@ export class OauthAccessTokenService {
 
   // Returns the raw token value alongside the domain object - the only
   // point in its lifecycle where the real value is ever available, since
-  // nothing re-reads it back out of Postgres/Redis afterward (validateOne
+  // nothing re-reads it back out of Postgres afterward (validateOne
   // takes the token as an input to look up, never returns one).
   async issueOne(
     values: OauthAccessTokenIssueOneInput,
@@ -118,19 +104,6 @@ export class OauthAccessTokenService {
 
     const saved = await this.oauthAccessTokenRepository.save(entity);
 
-    const payload: RedisPayload = {
-      oauthClientId: values.oauthClientId,
-      userId: values.userId,
-      oauthConsentId: values.oauthConsentId,
-    };
-
-    await this.redisClient.set(
-      `${ACCESS_TOKEN_REDIS_PREFIX}${token}`,
-      JSON.stringify(payload),
-      'PX',
-      ACCESS_TOKEN_TTL_MS,
-    );
-
     this.logger.logWithContext(
       oauthAccessTokenLogs.issueOneComplete.replace({
         id: saved.id,
@@ -143,20 +116,24 @@ export class OauthAccessTokenService {
     return { token, accessToken: this.toOauthAccessToken(saved) };
   }
 
-  // The fast validation path every MCP request goes through - Redis only,
-  // no Postgres read. A token absent from Redis (expired, revoked, or
-  // never valid) is simply not found - no distinction surfaced here
-  // between those cases, the caller just gets null.
+  // The validation path every MCP request goes through. A token that's
+  // expired, revoked (soft-deleted) or never valid is simply not found - no
+  // distinction surfaced here between those cases, the caller just gets
+  // null.
   async validateOne(token: string): Promise<OauthAccessTokenValidation | null> {
-    const raw = await this.redisClient.get(
-      `${ACCESS_TOKEN_REDIS_PREFIX}${token}`,
-    );
+    const entity = await this.oauthAccessTokenRepository.findOne({
+      where: { token, expiresAt: MoreThan(new Date()) },
+    });
 
-    if (!raw) {
+    if (!entity) {
       return null;
     }
 
-    return JSON.parse(raw) as RedisPayload;
+    return {
+      oauthClientId: entity.oauthClientId,
+      userId: entity.userId,
+      oauthConsentId: entity.oauthConsentId,
+    };
   }
 
   async readMany(
@@ -235,7 +212,6 @@ export class OauthAccessTokenService {
   }
 
   private async revokeEntity(entity: OauthAccessTokenEntity): Promise<void> {
-    await this.redisClient.del(`${ACCESS_TOKEN_REDIS_PREFIX}${entity.token}`);
     await this.oauthAccessTokenRepository.softRemove(entity);
 
     this.logger.logWithContext(

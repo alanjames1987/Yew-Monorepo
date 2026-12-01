@@ -162,9 +162,9 @@ export class PollingScheduler {
         }
       }
 
-      // Live Redis-backed queue depth, not just what this cycle did - the
+      // Live queue depth, not just what this cycle did - the
       // most direct answer to "is anything actually in the queue right now"
-      // without needing to inspect Redis by hand.
+      // without needing to inspect the queue by hand.
       const queueCounts = await this.pollingProducer.getQueueCounts();
 
       this.logger.logWithContext(

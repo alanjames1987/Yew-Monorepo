@@ -1,4 +1,4 @@
-# Backend API container only. Requires Postgres/Redis to already be reachable
+# Backend API container only. Requires Postgres to already be reachable
 # on the `yew` network (see infra/docker/docker-compose.yaml) - either bring
 # that file up first, or use the repo-root docker-compose.yaml which includes
 # both. See plans/root-deployment.yaml for the full layered compose design.

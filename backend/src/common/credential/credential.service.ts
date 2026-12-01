@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Redis } from 'ioredis';
 import { uuidv7 } from 'uuidv7';
 
 import { CustomLoggerService } from '../logger/logger.service';
 import { ContextService } from '../context/context.service';
+import { OauthRefreshLockService } from './oauth-refresh-lock.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 
 export type CredentialRefreshCallback = (
@@ -12,28 +12,20 @@ export type CredentialRefreshCallback = (
 
 @Injectable()
 export class CredentialService {
-  private redis: Redis;
-
   constructor(
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly userIntegrationService: UserIntegrationService,
-    redisConnectionUrl: string,
-  ) {
-    this.redis = new Redis(redisConnectionUrl);
-  }
+    private readonly oauthRefreshLockService: OauthRefreshLockService,
+  ) {}
 
   // --------------------------------------------------------------------------
   // The same refresh protocol as getOAuthCredentials, split into steps a
   // worker in another process drives over the internal worker API (Epic
   // Ur41rC5J, Phase 3 step 4) - the refresh callback itself (the call to the
   // OAuth provider) runs in the worker, so it can't be passed in here. Same
-  // lock key, same 30s expiry, same owner-checked release.
+  // lock, same 30s expiry, same owner-checked release.
   // --------------------------------------------------------------------------
-
-  private refreshLockKey(userIntegrationId: string): string {
-    return `oauth:refresh:${userIntegrationId}`;
-  }
 
   /**
    * Step 1: try to take the refresh lock. Returns the lock value (the
@@ -44,14 +36,12 @@ export class CredentialService {
     userIntegrationId: string,
   ): Promise<{ lockValue: string; credentials: any } | null> {
     const lockValue = uuidv7();
-    const acquired = await this.redis.set(
-      this.refreshLockKey(userIntegrationId),
+    const acquired = await this.oauthRefreshLockService.acquireOne(
+      userIntegrationId,
       lockValue,
-      'EX',
       30,
-      'NX',
     );
-    if (acquired !== 'OK') {
+    if (!acquired) {
       return null;
     }
     this.logger.logWithContext(
@@ -84,7 +74,8 @@ export class CredentialService {
       ...this.contextService.getLoggingContext(),
       userIntegrationId,
     };
-    const owner = await this.redis.get(this.refreshLockKey(userIntegrationId));
+    const owner =
+      await this.oauthRefreshLockService.readOwner(userIntegrationId);
     if (owner !== lockValue) {
       this.logger.warnWithContext(
         `OAuth refresh result discarded for user-integration ${userIntegrationId}: lock no longer held by this worker`,
@@ -112,19 +103,7 @@ export class CredentialService {
     userIntegrationId: string,
     lockValue: string,
   ): Promise<void> {
-    const script = `
-      if redis.call("get", KEYS[1]) == ARGV[1] then
-        return redis.call("del", KEYS[1])
-      else
-        return 0
-      end
-    `;
-    await this.redis.eval(
-      script,
-      1,
-      this.refreshLockKey(userIntegrationId),
-      lockValue,
-    );
+    await this.oauthRefreshLockService.releaseOne(userIntegrationId, lockValue);
     this.logger.logWithContext(
       `Released OAuth refresh lock for user-integration ${userIntegrationId} (remote worker)`,
       {
@@ -143,7 +122,7 @@ export class CredentialService {
    */
   async isRefreshLocked(userIntegrationId: string): Promise<boolean> {
     return (
-      (await this.redis.exists(this.refreshLockKey(userIntegrationId))) > 0
+      (await this.oauthRefreshLockService.readOwner(userIntegrationId)) !== null
     );
   }
 
@@ -173,21 +152,18 @@ export class CredentialService {
       userIntegrationId,
     };
 
-    const lockKey = `oauth:refresh:${userIntegrationId}`;
     const lockTimeout = 30; // 30 seconds
     const lockValue = uuidv7(); // Unique identifier for this lock holder
 
     try {
-      // Try to acquire lock (SET NX EX pattern)
-      const acquired = await this.redis.set(
-        lockKey,
+      // Try to acquire lock (insert, or take over an expired one)
+      const acquired = await this.oauthRefreshLockService.acquireOne(
+        userIntegrationId,
         lockValue,
-        'EX',
         lockTimeout,
-        'NX',
       );
 
-      if (acquired === 'OK') {
+      if (acquired) {
         // WE GOT THE LOCK - we're responsible for refreshing
         this.logger.logWithContext(
           `Acquired OAuth refresh lock for user-integration ${userIntegrationId}`,
@@ -221,14 +197,10 @@ export class CredentialService {
           return newCredentials;
         } finally {
           // Release lock (only if we still own it)
-          const script = `
-            if redis.call("get", KEYS[1]) == ARGV[1] then
-              return redis.call("del", KEYS[1])
-            else
-              return 0
-            end
-          `;
-          await this.redis.eval(script, 1, lockKey, lockValue);
+          await this.oauthRefreshLockService.releaseOne(
+            userIntegrationId,
+            lockValue,
+          );
 
           this.logger.logWithContext(
             `Released OAuth refresh lock for user-integration ${userIntegrationId}`,
@@ -248,7 +220,7 @@ export class CredentialService {
             return setTimeout(resolve, 500);
           }); // Wait 500ms
 
-          const stillLocked = await this.redis.exists(lockKey);
+          const stillLocked = await this.isRefreshLocked(userIntegrationId);
           if (!stillLocked) {
             // Lock released - other task finished, reload credentials
             this.logger.logWithContext(
@@ -280,12 +252,5 @@ export class CredentialService {
       );
       throw error;
     }
-  }
-
-  /**
-   * Clean up Redis connection on module destroy
-   */
-  async onModuleDestroy(): Promise<void> {
-    await this.redis.quit();
   }
 }

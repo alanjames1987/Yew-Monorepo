@@ -1,7 +1,6 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { default as Redis } from 'ioredis';
 
 import {
   BaseReadManyInput,
@@ -11,6 +10,7 @@ import {
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
+import { SessionService } from '../../common/session/session.service';
 import { UserEntity } from '../user/entities/user.entity';
 import { UserSessionEntity } from './entities/user-session.entity';
 import {
@@ -75,8 +75,7 @@ export class UserSessionService {
     private readonly userRepository: Repository<UserEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    @Inject('REDIS_CLIENT')
-    private readonly redisClient: Redis,
+    private readonly sessionService: SessionService,
   ) {}
 
   /**
@@ -107,7 +106,7 @@ export class UserSessionService {
    * @param values - The session creation input containing credentials and session metadata
    * @param values.email - The user's email address
    * @param values.password - The user's plain text password (will be verified with Argon2)
-   * @param values.sessionId - The session ID from Redis/express-session
+   * @param values.sessionId - The session ID from express-session
    * @param values.ipAddress - The IP address of the client (optional)
    * @param values.userAgent - The user agent string of the client (optional)
    * @param values.expiresAt - When the session should expire
@@ -407,33 +406,13 @@ export class UserSessionService {
     );
 
     try {
-      // Delete from Postgres
+      // The stored session first: once it's gone the cookie is logged out,
+      // even if removing the lookup row then fails.
+      await this.sessionService.deleteOne(values.sessionId);
+
       await this.sessionRepository.delete({
         sessionId: values.sessionId,
       });
-
-      // Delete from Redis (express-session format: sess:SESSION_ID)
-      const redisKey = `sess:${values.sessionId}`;
-      try {
-        await this.redisClient.del(redisKey);
-        this.logger.logWithContext(
-          `Deleted session from Redis: ${redisKey}`,
-          context,
-        );
-      } catch (redisError) {
-        // Log Redis deletion failure but don't throw
-        // Postgres deletion already succeeded
-        this.logger.warnWithContext(
-          `Failed to delete session from Redis: ${redisKey}`,
-          {
-            ...context,
-            redisError:
-              redisError instanceof Error
-                ? redisError.message
-                : String(redisError),
-          },
-        );
-      }
 
       this.logger.logWithContext(
         userSessionLogs.deleteOneComplete.replace({

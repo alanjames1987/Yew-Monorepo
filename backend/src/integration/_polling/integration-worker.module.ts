@@ -18,7 +18,7 @@ import { TaskEventForwarder } from './task-event-forwarder';
  * internal worker API (BackendClient); results go through the ingest queue
  * (ResultSubmitter); lifecycle events to the ledger (TaskEventForwarder).
  *
- * It deliberately imports NO database, OpenSearch, Redis or HTTP-API module,
+ * It deliberately imports NO database, OpenSearch or HTTP-API module,
  * and must stay that way: booted on its own (PURPOSE=integration, see
  * main.ts) a missing provider fails at startup, so nothing here can quietly
  * reach for a repository. integration-worker.module.spec.ts boots it with no

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { UserSessionModule } from '../user-session/user-session.module';
 import { OauthClientModule } from '../oauth-client/oauth-client.module';
@@ -7,10 +8,12 @@ import { OauthAccessTokenModule } from '../oauth-access-token/oauth-access-token
 import { OauthRefreshTokenModule } from '../oauth-refresh-token/oauth-refresh-token.module';
 
 import { OauthFlowController } from './oauth-flow.controller';
+import { OauthCodeEntity } from './entities/oauth-code.entity';
 import { OauthCodeService } from './oauth-code.service';
 
 @Module({
   imports: [
+    TypeOrmModule.forFeature([OauthCodeEntity]),
     UserSessionModule,
     OauthClientModule,
     OauthConsentModule,
@@ -19,5 +22,6 @@ import { OauthCodeService } from './oauth-code.service';
   ],
   controllers: [OauthFlowController],
   providers: [OauthCodeService],
+  exports: [OauthCodeService],
 })
 export class OauthFlowModule {}

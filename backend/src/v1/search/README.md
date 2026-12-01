@@ -404,7 +404,7 @@ LIMIT 10;
 ### Result Caching
 
 Cache results for common queries:
-- Store results in Redis with TTL
+- Store results in a cache with TTL
 - Key: `search:${hash(query)}`
 - Invalidate when new content added
 

@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { default as RedisClient } from 'ioredis';
 import { Client as OpenSearchClient } from '@opensearch-project/opensearch';
 import { promises as fs, constants as fsConstants } from 'fs';
 import * as path from 'path';
@@ -25,7 +24,6 @@ import {
   OPENSEARCH_INDEX,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
-  REDIS_PASSWORD,
   SESSION_SECRET,
 } from '../config/secrets';
 
@@ -53,7 +51,6 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    @Inject('REDIS_CLIENT') private readonly redisClient: RedisClient,
     @Inject('OPENSEARCH_CLIENT')
     private readonly openSearchClient: OpenSearchClient,
     private readonly integrationLoaderService: IntegrationLoaderService,
@@ -110,7 +107,6 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   async performHealthChecks(): Promise<ComponentHealth[]> {
     const checks: Promise<ComponentHealth>[] = [
       this.checkDatabase(),
-      this.checkCache(),
       this.checkFileSystem(),
     ];
 
@@ -120,7 +116,7 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
       if (result.status === 'fulfilled') {
         return result.value;
       } else {
-        const componentNames = ['database', 'cache', 'filesystem'];
+        const componentNames = ['database', 'filesystem'];
         return {
           component: componentNames[index],
           healthy: false,
@@ -201,36 +197,6 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Check cache (Redis) health
-   */
-  async checkCache(): Promise<ComponentHealth> {
-    const startTime = Date.now();
-
-    try {
-      await this.redisClient.ping();
-
-      const latency = (Date.now() - startTime) / 1000;
-
-      return {
-        component: 'cache',
-        healthy: true,
-        latency,
-        timestamp: new Date(),
-      };
-    } catch (error) {
-      const latency = (Date.now() - startTime) / 1000;
-
-      return {
-        component: 'cache',
-        healthy: false,
-        latency,
-        error: error instanceof Error ? error.message : String(error),
-        timestamp: new Date(),
-      };
-    }
-  }
-
-  /**
    * Check file system health
    */
   async checkFileSystem(): Promise<ComponentHealth> {
@@ -281,7 +247,7 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Check OpenSearch health - mirrors checkDatabase()/checkCache() but
+   * Check OpenSearch health - mirrors checkDatabase() but
    * for the OPENSEARCH_CLIENT, used by /health/status.
    */
   private async checkOpenSearch(): Promise<{
@@ -300,7 +266,7 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Full status for /health/status - combines live database/cache checks,
+   * Full status for /health/status - combines live database checks,
    * the integration loader's actual registered integrations, and hashed
    * secrets, all in one on-demand call. Not run on the 30s interval above -
    * only computed when something requests /health/status.
@@ -362,7 +328,6 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
       secrets: {
         googleClientIdHash: await this.hashSecret(GOOGLE_CLIENT_ID),
         googleClientSecretHash: await this.hashSecret(GOOGLE_CLIENT_SECRET),
-        redisPasswordHash: await this.hashSecret(REDIS_PASSWORD),
         sessionSecretHash: await this.hashSecret(SESSION_SECRET),
       },
     };
@@ -407,34 +372,6 @@ export class HealthService implements OnModuleInit, OnModuleDestroy {
         database: 'postgresql',
       },
     );
-  }
-
-  /**
-   * Track cache stats
-   * Call this periodically to monitor cache health
-   */
-  trackCacheStats(stats: {
-    size: number;
-    hits: number;
-    misses: number;
-    evictions: number;
-  }): void {
-    this.metricsService.setGauge('cache_size_bytes', stats.size, {
-      cache: 'redis',
-    });
-
-    // Calculate hit ratio
-    const total = stats.hits + stats.misses;
-    if (total > 0) {
-      const hitRatio = stats.hits / total;
-      this.metricsService.setGauge('cache_hit_ratio', hitRatio, {
-        cache: 'redis',
-      });
-    }
-
-    this.metricsService.setGauge('cache_evictions_total', stats.evictions, {
-      cache: 'redis',
-    });
   }
 
   /**

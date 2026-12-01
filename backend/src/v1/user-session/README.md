@@ -1,50 +1,35 @@
 # User Session
 
-The user-session service manages authentication sessions for logged-in users. Sessions are stored in both PostgreSQL (for persistence and management) and Redis (for fast lookups via express-session). This dual-storage approach provides the benefits of both: Redis for performance, PostgreSQL for reliability and querying.
+The user-session service manages authentication sessions for logged-in users. Everything is in PostgreSQL, in two tables with different jobs:
+
+- **`session`** is express-session's store (`src/common/session/`). Every request's cookie is checked against it.
+- **`user_session`** is for looking up a user's sessions, so they can be listed and revoked. It is not a session store.
 
 ## Design Philosophy
 
 Following patterns from **Home Assistant** and **N8N**, we use:
-- **Dual storage** - PostgreSQL for persistence, Redis for session middleware
 - **Session-based auth** - Traditional cookie sessions rather than JWT
 - **Express-session integration** - Compatible with standard Node.js session middleware
 - **Session management UI** - Users can view and revoke their active sessions
 
-## Dual Storage Architecture
-
-### Why Both PostgreSQL and Redis?
-
-**PostgreSQL:**
-- Persists sessions across server restarts
-- Allows querying sessions (list all user sessions, filter by date, etc.)
-- Enables session management UI (view/revoke sessions)
-- Source of truth for session data
-
-**Redis:**
-- Fast session lookups on every request (< 1ms)
-- Express-session middleware compatibility
-- Automatic expiration via TTL
-- Handles high request volume efficiently
-
-### How It Works
+## How It Works
 
 1. **Login (createOne):**
    - Validates email/password
-   - Creates session in PostgreSQL
-   - Express-session automatically creates session in Redis
+   - Creates the `user_session` row
+   - Express-session saves the `session` row
 
 2. **Request Authentication:**
-   - Express-session checks Redis for session ID from cookie
-   - If valid, request proceeds with user context
+   - Express-session looks up the session ID from the cookie in `session`
+   - If it's there and not expired, the request proceeds with user context
 
 3. **Logout (deleteOne):**
-   - Deletes session from PostgreSQL
-   - Deletes session from Redis (key: `sess:SESSION_ID`)
+   - Deletes the `session` row, then the `user_session` row
    - Clears session cookie
 
 4. **Session Expiration:**
-   - Redis automatically deletes expired sessions (via TTL)
-   - PostgreSQL records remain for audit trail
+   - An expired `session` row is treated as missing, and a cleanup job deletes it
+   - `user_session` rows remain for audit trail
    - `readMany` only returns non-expired sessions
 
 ## Schema
@@ -52,7 +37,7 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 | Field          | Type      | Indexed | Description                                                   |
 | -------------- | --------- | ------- | ------------------------------------------------------------- |
 | **id**         | UUID      | ✅ PK   | Unique database record identifier                             |
-| **session_id** | varchar   | ✅ UQ   | Session ID from express-session (also Redis key suffix)       |
+| **session_id** | varchar   | ✅ UQ   | Session ID from express-session (also the `session` row's key)|
 | **user_id**    | UUID      | ✅ FK   | References the user who owns this session                     |
 | **ip_address** | varchar   | ❌      | IP address of the client (for security tracking)              |
 | **user_agent** | text      | ❌      | User agent string of the client (for device identification)   |
@@ -101,8 +86,8 @@ Authenticates user and creates a new session.
 **Flow:**
 1. Looks up user by email
 2. Verifies password with Argon2
-3. Creates session in PostgreSQL
-4. Express-session creates session in Redis
+3. Creates the `user_session` row
+4. Express-session saves the `session` row
 
 ### readOne
 
@@ -148,7 +133,7 @@ List all active sessions for a user with pagination.
 
 ### deleteOne (Logout)
 
-Delete a session from both PostgreSQL and Redis.
+Delete a session's `session` and `user_session` rows.
 
 **Input:**
 ```typescript
@@ -160,8 +145,8 @@ Delete a session from both PostgreSQL and Redis.
 **Returns:** void
 
 **Flow:**
-1. Deletes session from PostgreSQL
-2. Deletes session from Redis (`sess:SESSION_ID`)
+1. Deletes the `session` row
+2. Deletes the `user_session` row
 3. Clears session cookie (handled by controller)
 
 ## Query Patterns
@@ -202,7 +187,7 @@ Users can view and manage their active sessions:
 **Revoke Session:**
 - User clicks "Revoke" on any session
 - Calls `DELETE /v1/user-session/:id`
-- Session deleted from both PostgreSQL and Redis
+- The `session` and `user_session` rows are deleted
 - If revoking current session, user is logged out
 
 ## Security Features
@@ -226,8 +211,8 @@ Sessions record the user agent string:
 Sessions have hard expiration time:
 - Set at login time (typically 7 days)
 - Checked on every request by express-session
-- Redis automatically removes expired sessions
-- PostgreSQL queries filter expired sessions
+- A cleanup job removes expired `session` rows
+- `user_session` queries filter expired sessions
 
 ## Relations
 
@@ -241,21 +226,10 @@ Sessions have hard expiration time:
 - `GET /v1/user-session/:id` - Get specific session details
 - `DELETE /v1/user-session/:id` - Delete session (logout/revoke)
 
-## Redis Key Format
-
-Sessions are stored in Redis with the key format:
-```
-sess:abc123xyz789
-```
-
-Where `abc123xyz789` is the session ID from express-session.
-
 ## Notes
 
 - Sessions are NOT soft-deleted (hard delete only)
-- Express-session manages Redis storage automatically
-- PostgreSQL is the source of truth for session data
-- Redis is used for performance (fast session lookups)
+- Express-session manages the `session` table automatically
 - Session ID is unique across all users
 - Users can have multiple concurrent sessions
-- Deleting a session from PostgreSQL also deletes from Redis
+- Deleting a session also deletes its `session` row, which logs it out

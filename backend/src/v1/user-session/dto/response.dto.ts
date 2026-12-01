@@ -11,7 +11,7 @@ export class UserSessionResult {
   @ApiProperty({ description: 'Session unique identifier' })
   public id: string;
 
-  @ApiProperty({ description: 'Session ID (Redis key)' })
+  @ApiProperty({ description: 'Session ID' })
   public sessionId: string;
 
   @ApiProperty({ description: 'User ID' })

@@ -34,8 +34,8 @@
  * ============================================================================
  *
  * 1. BullModule.forRoot({ redis: REDIS_CONNECTION_URL })
- *    Connects Bull to Redis once for the whole app. REDIS_CONNECTION_URL
- *    comes from common/config/secrets.ts.
+ *    Connected Bull to Redis once for the whole app. REDIS_CONNECTION_URL
+ *    came from common/config/secrets.ts.
  *
  * 2. BullModule.registerQueue({ name: 'task-runner', limiter, defaultJobOptions })
  *    Declares the single queue every polling job runs through, and its
@@ -49,7 +49,7 @@
  *        finished job MUST be removed or its id stays "used up" forever and
  *        silently blocks that exact task from ever running again.
  *
- * 3. imports: CredentialModule.forRoot(REDIS_CONNECTION_URL), IntegrationLoaderModule,
+ * 3. imports: CredentialModule, IntegrationLoaderModule,
  *    UserIntegrationModule, UserIntegrationContentModule, UserIntegrationEmbeddingConfigModule
  *    Everything the four providers below need injected:
  *      - CredentialModule -> CredentialService (OAuth token refresh, used by PollingProcessor)
@@ -92,11 +92,9 @@ import { TaskRunnerService } from './task-runner.service';
 import { TaskResultService } from './task-result.service';
 import { ResultIngestQueue } from './result-ingest.queue';
 
-import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
-
 @Module({
   imports: [
-    CredentialModule.forRoot(REDIS_CONNECTION_URL),
+    CredentialModule,
     IntegrationLoaderModule,
     UserIntegrationModule,
     UserIntegrationContentModule,

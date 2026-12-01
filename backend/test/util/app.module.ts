@@ -9,8 +9,6 @@ import { Response, NextFunction } from 'express';
 // session
 
 import { default as expressSession } from 'express-session';
-// import { default as RedisClient } from 'ioredis';
-// import RedisStore from 'connect-redis';
 
 // this app module should be used in every test
 // this module sets up the app correctly for testing
@@ -36,6 +34,7 @@ import { BaseRequest } from '../../src/common/dto/requests';
 
 import { ResponseInterceptor } from '../../src/common/dto/responses';
 
+import { SessionStore } from '../../src/common/session/session.store';
 import { AppModule } from '../../src/app.module';
 import { mcpStrategy } from '../../src/mcp/mcp.strategy';
 
@@ -89,14 +88,13 @@ export class App {
     // the client's address from X-Forwarded-For.
     app.set('trust proxy', 1);
 
-    // tests don't need to persist data between tests
-    // so we can use the in memory store
-    // we don't want to use a Redis store because that is not what our tests are testing for
+    // the same store main.ts uses
     app.use(
       expressSession({
         secret: 'secret',
         resave: false,
         saveUninitialized: false,
+        store: app.get(SessionStore),
       }),
     );
 
@@ -118,25 +116,6 @@ export class App {
     app.useGlobalInterceptors(
       new ResponseInterceptor(), // Add response metadata
     );
-
-    // app.use(
-    //   expressSession({
-    //     secret: process.env.SESSION_SECRET || 'change-this-in-production',
-    //     resave: false,
-    //     saveUninitialized: false,
-    //     cookie: {
-    //       httpOnly: true,
-    //       secure: process.env.NODE_ENV === 'production',
-    //       sameSite: 'strict',
-    //       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    //       domain: process.env.SESSION_DOMAIN || undefined,
-    //     },
-    //     store: new RedisStore({
-    //       client: redisClient,
-    //       prefix: 'sess:',
-    //     }),
-    //   }),
-    // );
 
     // Mirrors main.ts's bootstrap: the MCP transport's request handlers
     // aren't wired up until the microservice strategy is connected and

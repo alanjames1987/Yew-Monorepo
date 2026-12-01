@@ -1,6 +1,6 @@
 # HealthService
 
-Component health monitoring service that checks database, cache, queue, and filesystem health.
+Component health monitoring service that checks database and filesystem health.
 
 ## Usage
 
@@ -9,7 +9,7 @@ Health checks are performed automatically every 30 seconds and metrics are expor
 ### Endpoints
 
 - `GET /health` - Detailed health information: status, uptime, memory, and
-  per-component checks (database, cache, filesystem) from the 30s interval.
+  per-component checks (database, filesystem) from the 30s interval.
   Unauthenticated.
 - `GET /health/status` - Full application status: live/ready, live Postgres
   and OpenSearch checks, registered integrations, and argon2 hashes of
@@ -29,14 +29,6 @@ export class DatabaseService {
       idle: 10,
       waiting: 0,
       max: 20,
-    });
-
-    // Track cache stats
-    this.healthService.trackCacheStats({
-      size: 1024,
-      hits: 80,
-      misses: 20,
-      evictions: 0,
     });
   }
 }

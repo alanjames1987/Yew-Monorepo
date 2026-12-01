@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 
 import { CredentialModule } from '../../common/credential/credential.module';
-import { REDIS_CONNECTION_URL } from '../../common/config/secrets';
 import { IntegrationConfigModule } from '../integration-config/integration-config.module';
 import { UserIntegrationContentModule } from '../user-integration-content/user-integration-content.module';
 import { UserIntegrationModule } from '../user-integration/user-integration.module';
@@ -13,10 +12,10 @@ import { InternalWorkerController } from './internal-worker.controller';
 // by every process that runs the API side of polling (PURPOSE unset or
 // 'api'), since integration workers - in this process or another container -
 // call it. Not loaded with RUN_WORKERS=false (no background work at all).
-// CredentialModule.forRoot is registered here too, matching PollingModule.
+// CredentialModule is registered here too, matching PollingModule.
 @Module({
   imports: [
-    CredentialModule.forRoot(REDIS_CONNECTION_URL),
+    CredentialModule,
     IntegrationConfigModule,
     UserIntegrationContentModule,
     UserIntegrationModule,

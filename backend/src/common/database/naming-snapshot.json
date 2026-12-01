@@ -304,6 +304,25 @@
       }
     ]
   },
+  "oauth_code": {
+    "columns": {
+      "code": "code",
+      "codeChallenge": "code_challenge",
+      "codeChallengeMethod": "code_challenge_method",
+      "expiresAt": "expires_at",
+      "oauthClientId": "oauth_client_id",
+      "oauthConsentId": "oauth_consent_id",
+      "redirectUri": "redirect_uri",
+      "resource": "resource",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "code"
+    ],
+    "foreignKeys": [],
+    "indices": [],
+    "uniques": []
+  },
   "oauth_consent": {
     "columns": {
       "createdAt": "created_at",
@@ -333,6 +352,19 @@
         ]
       }
     ],
+    "uniques": []
+  },
+  "oauth_refresh_lock": {
+    "columns": {
+      "expiresAt": "expires_at",
+      "lockValue": "lock_value",
+      "userIntegrationId": "user_integration_id"
+    },
+    "primaryKey": [
+      "user_integration_id"
+    ],
+    "foreignKeys": [],
+    "indices": [],
     "uniques": []
   },
   "oauth_refresh_token": {
@@ -546,6 +578,26 @@
         "name": "IDX_27ada1fdd9d187d0f8bf4d5306",
         "columns": [
           "created_at"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "session": {
+    "columns": {
+      "data": "data",
+      "expiresAt": "expires_at",
+      "sid": "sid"
+    },
+    "primaryKey": [
+      "sid"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_session_expires_at",
+        "columns": [
+          "expires_at"
         ]
       }
     ],

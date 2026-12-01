@@ -438,4 +438,4 @@ AND deleted_at IS NULL;
 - Soft deletes preserve referential integrity
 - Polling system queries `next_sync_at` index for efficiency
 - Integration classes define credential/config structure
-- OAuth flow stores temporary state in session (Redis)
+- OAuth flow stores temporary state in session

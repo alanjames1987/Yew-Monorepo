@@ -122,12 +122,6 @@ let POSTGRES_USERNAME: string = '';
 let POSTGRES_PASSWORD: string = '';
 let POSTGRES_DB: string = '';
 
-let REDIS_HOST: string = '';
-let REDIS_PORT: string = '';
-let REDIS_PASSWORD: string = '';
-let REDIS_DB: string = '';
-let REDIS_CONNECTION_URL: string = '';
-
 let OPENSEARCH_HOST: string = '';
 let OPENSEARCH_PORT: string = '';
 let OPENSEARCH_USERNAME: string = '';
@@ -218,11 +212,6 @@ try {
   POSTGRES_PASSWORD = secrets.POSTGRES_PASSWORD;
   POSTGRES_DB = secrets.POSTGRES_DB;
 
-  REDIS_HOST = secrets.REDIS_HOST;
-  REDIS_PORT = secrets.REDIS_PORT;
-  REDIS_PASSWORD = secrets.REDIS_PASSWORD;
-  REDIS_DB = secrets.REDIS_DB;
-
   OPENSEARCH_HOST = secrets.OPENSEARCH_HOST;
   OPENSEARCH_PORT = secrets.OPENSEARCH_PORT;
   OPENSEARCH_USERNAME = secrets.OPENSEARCH_USERNAME;
@@ -299,11 +288,6 @@ try {
   POSTGRES_PASSWORD = process.env.POSTGRES_PASSWORD;
   POSTGRES_DB = process.env.POSTGRES_DB;
 
-  REDIS_HOST = process.env.REDIS_HOST;
-  REDIS_PORT = process.env.REDIS_PORT;
-  REDIS_PASSWORD = process.env.REDIS_PASSWORD;
-  REDIS_DB = process.env.REDIS_DB;
-
   OPENSEARCH_HOST = process.env.OPENSEARCH_HOST;
   OPENSEARCH_PORT = process.env.OPENSEARCH_PORT;
   OPENSEARCH_USERNAME = process.env.OPENSEARCH_USERNAME;
@@ -324,14 +308,13 @@ try {
   TEMPO_URL = process.env.TEMPO_URL;
 }
 
-// Construct Redis connection URL
 // What this process runs (Epic Ur41rC5J, Phase 4). One image, three ways:
 //   unset         - everything in one container (the default; a homelab
 //                   user deploys just this)
 //   'api'         - HTTP API + scheduling + result ingest; runs no
 //                   integration code
 //   'integration' - only the integration task worker: no HTTP server, no
-//                   database/OpenSearch/Redis connections; reaches backend
+//                   database/OpenSearch connections; reaches backend
 //                   data solely through the internal worker API
 // Read from the process environment (deployment shape, not a secret).
 export type Purpose = '' | 'api' | 'integration';
@@ -349,12 +332,6 @@ const PURPOSE = rawPurpose as Purpose;
 // deployments must set WORKER_API_TOKEN on both containers.
 if (!WORKER_API_TOKEN && PURPOSE === '') {
   WORKER_API_TOKEN = randomBytes(32).toString('hex');
-}
-
-if (REDIS_HOST && REDIS_PORT) {
-  const passwordPart = REDIS_PASSWORD ? `:${REDIS_PASSWORD}@` : '';
-  const dbPart = REDIS_DB ? `/${REDIS_DB}` : '';
-  REDIS_CONNECTION_URL = `redis://${passwordPart}${REDIS_HOST}:${REDIS_PORT}${dbPart}`;
 }
 
 export {
@@ -388,11 +365,6 @@ export {
   POSTGRES_USERNAME,
   POSTGRES_PASSWORD,
   POSTGRES_DB,
-  REDIS_HOST,
-  REDIS_PORT,
-  REDIS_PASSWORD,
-  REDIS_DB,
-  REDIS_CONNECTION_URL,
   OPENSEARCH_HOST,
   OPENSEARCH_PORT,
   OPENSEARCH_USERNAME,

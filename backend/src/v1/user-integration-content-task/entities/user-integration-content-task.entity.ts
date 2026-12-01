@@ -23,7 +23,7 @@ export const USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES: UserIntegrationContent
 // Bull/Redis holds the real task and purges it the instant it finishes; this
 // table is a durable, queryable copy so the API can show both what's queued now
 // and what ran historically, scoped per user, WITHOUT reading Redis - the same
-// relationship user_session has with its Redis session. Written only by
+// relationship user_session has with its stored session. Written only by
 // TaskMirrorService off Bull lifecycle events; the API is read-only.
 @Entity('user_integration_content_task')
 @Index(['userId', 'status'])

@@ -12,15 +12,15 @@ This creates several critical problems:
 4. **Cascading Failures**: Tasks using the old/invalid tokens fail with 401 errors, triggering MORE refresh attempts
 5. **API Rate Limiting**: Excessive refresh requests may trigger rate limits from OAuth providers
 
-## Solution: Distributed Lock with Redis
+## Solution: Distributed Lock in Postgres
 
-We use Redis to create a distributed lock that ensures **only one task** refreshes credentials for a given user-integration at a time. All other tasks wait for the refresh to complete, then reload the fresh credentials from the database.
+We use a lock table in Postgres (`oauth_refresh_lock`) as a distributed lock that ensures **only one task** refreshes credentials for a given user-integration at a time. All other tasks wait for the refresh to complete, then reload the fresh credentials from the database.
 
 ### How It Works
 
 1. Task A detects expired credentials (401 error)
 2. Task A requests credential refresh from `CredentialService`
-3. `CredentialService` attempts to acquire Redis lock: `oauth:refresh:{userIntegrationId}`
+3. `CredentialService` attempts to acquire the lock row for that user-integration
 4. **If lock acquired**:
    - Perform OAuth refresh with provider
    - Update credentials in database
@@ -93,7 +93,7 @@ export class GmailIntegration extends BaseIntegration {
 - **Prevents race conditions**: Only one refresh happens at a time per user-integration
 - **Reduces API calls**: 100 concurrent tasks = 1 refresh request instead of 100
 - **Database consistency**: Only one write per refresh cycle
-- **Works across servers**: Redis lock works in distributed/clustered environments
+- **Works across servers**: The lock works in distributed/clustered environments
 - **Self-healing**: Lock TTL prevents deadlocks if a process crashes during refresh
 - **Provider-friendly**: Avoids rate limiting from excessive refresh requests
 

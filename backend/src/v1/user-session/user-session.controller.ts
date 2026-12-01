@@ -72,7 +72,7 @@ export class UserSessionController {
         expiresAt,
       });
 
-      // Set session userId in Redis
+      // Log the express-session in (stored in the session table)
       req.session.userId = session.userId;
 
       return new UserSessionCreateOneResponseDTO({

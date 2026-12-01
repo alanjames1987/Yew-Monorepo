@@ -141,11 +141,6 @@ export class SecretsStatusDto {
   public googleClientSecretHash: string;
 
   @ApiProperty({
-    description: 'Argon2 hash of REDIS_PASSWORD, or empty string if unset.',
-  })
-  public redisPasswordHash: string;
-
-  @ApiProperty({
     description: 'Argon2 hash of SESSION_SECRET, or empty string if unset.',
   })
   public sessionSecretHash: string;

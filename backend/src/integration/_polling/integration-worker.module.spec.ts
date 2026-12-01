@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 
 // The integration worker's boundary (Epic Ur41rC5J, Phase 4): booted on its
 // own (PURPOSE=integration) it must not load - let alone connect to -
-// Postgres, OpenSearch or Redis. Every client library for them throws if
+// Postgres or OpenSearch. Every client library for them throws if
 // anything in the worker's import graph so much as requires it, so a new
 // import that reaches for a database fails here, not in production.
 
@@ -22,8 +22,6 @@ jest.mock(
   '@opensearch-project/opensearch',
   mockForbidden('@opensearch-project/opensearch'),
 );
-jest.mock('ioredis', mockForbidden('ioredis'));
-jest.mock('connect-redis', mockForbidden('connect-redis'));
 jest.mock('express-session', mockForbidden('express-session'));
 
 // No Hatchet engine in unit tests.
@@ -41,7 +39,7 @@ jest.mock('@hatchet-dev/typescript-sdk/v1', () => {
 });
 
 describe('IntegrationWorkerModule', () => {
-  it('boots with no database, OpenSearch or Redis, and starts the task worker', async () => {
+  it('boots with no database or OpenSearch, and starts the task worker', async () => {
     // Required here, after the mocks, so the whole worker import graph is
     // loaded under them.
     const { IntegrationWorkerModule } =

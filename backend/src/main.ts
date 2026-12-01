@@ -55,8 +55,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 // session
 
 import { default as expressSession } from 'express-session';
-import { default as RedisClient } from 'ioredis';
-import RedisStore from 'connect-redis';
+import { SessionStore } from './common/session/session.store';
 
 // request / response
 
@@ -76,10 +75,6 @@ import { CustomLoggerService } from './common/logger/logger.service';
 import {
   TRACING_ENABLED,
   METRICS_ENABLED,
-  REDIS_HOST,
-  REDIS_PORT,
-  REDIS_PASSWORD,
-  REDIS_DB,
   SESSION_SECRET,
   NODE_ENV,
   SESSION_DOMAIN,
@@ -168,13 +163,6 @@ async function bootstrapApi() {
     ],
   });
 
-  const redisClient = new RedisClient({
-    host: REDIS_HOST || 'localhost',
-    port: parseInt(REDIS_PORT || '6379'),
-    db: parseInt(REDIS_DB || '0'),
-    password: REDIS_PASSWORD || undefined,
-  });
-
   // attach a requestId and start for logging each request
   // these are used by the ResponseInterceptor to add more data
   // using app.use because it run the earliest in the lifecycle
@@ -229,10 +217,7 @@ async function bootstrapApi() {
             ? SESSION_DOMAIN || '.yewsearch.com'
             : undefined,
       },
-      store: new RedisStore({
-        client: redisClient,
-        prefix: 'sess:',
-      }),
+      store: app.get(SessionStore),
     }),
   );
 
@@ -310,8 +295,8 @@ async function bootstrapApi() {
 
 /**
  * PURPOSE=integration (Epic Ur41rC5J, Phase 4): only the integration task
- * worker. No HTTP server, and IntegrationWorkerModule loads no database,
- * OpenSearch or Redis module - backend data comes from the internal worker
+ * worker. No HTTP server, and IntegrationWorkerModule loads no database or
+ * OpenSearch module - backend data comes from the internal worker
  * API at BACKEND_INTERNAL_URL. Migrations are skipped for this purpose (see
  * the Dockerfile CMD).
  */

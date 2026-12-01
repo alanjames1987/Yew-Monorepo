@@ -1,30 +1,21 @@
 import { CredentialService } from './credential.service';
 
 // CredentialService refresh-lock steps used by the internal worker API
-// (Epic Ur41rC5J, Phase 3 step 4). ioredis is mocked with a tiny in-memory
-// store that honours SET NX and the owner-checked release.
+// (Epic Ur41rC5J, Phase 3 step 4). The lock is replaced with a tiny in-memory
+// one; the real one is covered by test/postgres-state.e2e-spec.ts.
 
 const store = new Map<string, string>();
-jest.mock('ioredis', () => ({
-  Redis: jest.fn().mockImplementation(() => ({
-    set: jest.fn(async (key: string, value: string, ..._args: any[]) => {
-      if (store.has(key)) return null;
-      store.set(key, value);
-      return 'OK';
-    }),
-    get: jest.fn(async (key: string) => store.get(key) ?? null),
-    exists: jest.fn(async (key: string) => (store.has(key) ? 1 : 0)),
-    eval: jest.fn(
-      async (_script: string, _n: number, key: string, value: string) => {
-        if (store.get(key) === value) {
-          store.delete(key);
-          return 1;
-        }
-        return 0;
-      },
-    ),
-  })),
-}));
+const lock = {
+  acquireOne: jest.fn(async (id: string, value: string) => {
+    if (store.has(id)) return false;
+    store.set(id, value);
+    return true;
+  }),
+  readOwner: jest.fn(async (id: string) => store.get(id) ?? null),
+  releaseOne: jest.fn(async (id: string, value: string) => {
+    if (store.get(id) === value) store.delete(id);
+  }),
+};
 
 function build() {
   const userIntegrationService = {
@@ -35,7 +26,7 @@ function build() {
     { logWithContext: jest.fn(), warnWithContext: jest.fn() } as any,
     { getLoggingContext: () => ({}) } as any,
     userIntegrationService as any,
-    'redis://test',
+    lock as any,
   );
   return { service, userIntegrationService };
 }

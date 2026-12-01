@@ -1,9 +1,8 @@
 import { randomBytes } from 'crypto';
 
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { default as Redis } from 'ioredis';
+import { MoreThan, Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
@@ -23,10 +22,7 @@ import {
   OauthRefreshTokenNotFoundError,
 } from './oauth-refresh-token.error';
 import { oauthRefreshTokenLogs } from './oauth-refresh-token.log';
-import {
-  REFRESH_TOKEN_TTL_MS,
-  REFRESH_TOKEN_REDIS_PREFIX,
-} from './oauth-refresh-token.constants';
+import { REFRESH_TOKEN_TTL_MS } from './oauth-refresh-token.constants';
 
 import {
   OauthAccessTokenService,
@@ -64,16 +60,9 @@ export interface OauthRefreshTokenRotateOutput {
   refreshTokenRecord: OauthRefreshToken;
 }
 
-interface RedisPayload {
-  oauthClientId: string;
-  userId: string;
-  oauthConsentId: string;
-  accessTokenId: string;
-}
-
 // Service
 //
-// Same dual-store shape as OauthAccessTokenService - see that service's
+// Same shape as OauthAccessTokenService - see that service's
 // comment and plans/mcp-oauth-authorization.md. rotateOne() is the one
 // piece specific to refresh tokens: OAuth 2.1 requires rotating refresh
 // tokens for public clients, so every use revokes the old access+refresh
@@ -85,8 +74,6 @@ export class OauthRefreshTokenService {
   constructor(
     @InjectRepository(OauthRefreshTokenEntity)
     private readonly oauthRefreshTokenRepository: Repository<OauthRefreshTokenEntity>,
-    @Inject('REDIS_CLIENT')
-    private readonly redisClient: Redis,
     private readonly oauthAccessTokenService: OauthAccessTokenService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
@@ -131,20 +118,6 @@ export class OauthRefreshTokenService {
 
     const saved = await this.oauthRefreshTokenRepository.save(entity);
 
-    const payload: RedisPayload = {
-      oauthClientId: values.oauthClientId,
-      userId: values.userId,
-      oauthConsentId: values.oauthConsentId,
-      accessTokenId: values.accessTokenId,
-    };
-
-    await this.redisClient.set(
-      `${REFRESH_TOKEN_REDIS_PREFIX}${token}`,
-      JSON.stringify(payload),
-      'PX',
-      REFRESH_TOKEN_TTL_MS,
-    );
-
     this.logger.logWithContext(
       oauthRefreshTokenLogs.issueOneComplete.replace({
         id: saved.id,
@@ -164,11 +137,11 @@ export class OauthRefreshTokenService {
   // including a token that's already been rotated once before (replay of
   // a superseded refresh token must fail, not silently succeed).
   async rotateOne(token: string): Promise<OauthRefreshTokenRotateOutput> {
-    const raw = await this.redisClient.get(
-      `${REFRESH_TOKEN_REDIS_PREFIX}${token}`,
-    );
+    const payload = await this.oauthRefreshTokenRepository.findOne({
+      where: { token, expiresAt: MoreThan(new Date()) },
+    });
 
-    if (!raw) {
+    if (!payload) {
       this.logger.errorWithContext(
         oauthRefreshTokenLogs.rotateOneInvalidError,
         '',
@@ -180,8 +153,6 @@ export class OauthRefreshTokenService {
       );
       throw new OauthRefreshTokenInvalidError();
     }
-
-    const payload = JSON.parse(raw) as RedisPayload;
 
     await this.oauthAccessTokenService.revokeOne(
       payload.userId,
@@ -283,7 +254,6 @@ export class OauthRefreshTokenService {
   }
 
   private async revokeEntity(entity: OauthRefreshTokenEntity): Promise<void> {
-    await this.redisClient.del(`${REFRESH_TOKEN_REDIS_PREFIX}${entity.token}`);
     await this.oauthRefreshTokenRepository.softRemove(entity);
 
     this.logger.logWithContext(

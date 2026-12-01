@@ -17,10 +17,9 @@ import { AppModule } from './app.module';
 /**
  * One-shot OpenAPI spec dump, for the standalone api-docs image
  * (backend/Dockerfile.api-docs) - not part of the running backend's own
- * bootstrap (main.ts). Still requires a real Postgres/Redis connection to
+ * bootstrap (main.ts). Still requires a real Postgres connection to
  * compile AppModule, same as main.ts and the e2e test harness - there is
- * no lighter path, since TypeOrmModule and the Redis client (RedisModule,
- * CredentialModule) connect during module init regardless of what runs
+ * no lighter path, since TypeOrmModule connects during module init regardless of what runs
  * after. Mirrors main.ts's Swagger setup
  * (title/description/version, URI versioning) so the generated paths
  * match what the live backend would serve at /docs-json.
