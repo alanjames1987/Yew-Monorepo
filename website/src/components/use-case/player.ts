@@ -8,36 +8,61 @@ const HOLD_MS = 4500;
 
 class Stopped extends Error {}
 
-// Pacing only: typing and reading speed.
+// Whether the visitor has paused. Scrolling a demo out of view doesn't count.
+let paused = false;
+const pauseListeners = new Set<() => void>();
+
+function setPaused(value: boolean): void {
+  paused = value;
+  [...pauseListeners].forEach((listener) => listener());
+}
+
+// Pacing only: typing and reading speed. Keeps the time left while paused.
 function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new Stopped());
-    const stop = () => {
+    let left = ms;
+    let started = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (done: () => void) => {
       clearTimeout(timer);
-      reject(new Stopped());
-    };
-    const timer = setTimeout(() => {
+      pauseListeners.delete(update);
       signal.removeEventListener("abort", stop);
-      resolve();
-    }, ms);
+      done();
+    };
+    const stop = () => finish(() => reject(new Stopped()));
+    const update = () => {
+      if (paused && timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+        left -= performance.now() - started;
+      } else if (!paused && timer === undefined) {
+        started = performance.now();
+        timer = setTimeout(() => finish(resolve), Math.max(0, left));
+      }
+    };
+    pauseListeners.add(update);
     signal.addEventListener("abort", stop, { once: true });
+    update();
   });
 }
 
-// Resolves as soon as the visitor can see the element: all of it, or any part.
+// Resolves as soon as the visitor can see the element, all of it or any part,
+// and hasn't paused.
 function seen(element: Element, how: "all" | "any", signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new Stopped());
     let visible = false;
     const finish = (done: () => void) => {
       observer.disconnect();
+      pauseListeners.delete(check);
       document.removeEventListener("visibilitychange", check);
       signal.removeEventListener("abort", stop);
       done();
     };
     const stop = () => finish(() => reject(new Stopped()));
     const check = () => {
-      if (visible && !document.hidden) finish(resolve);
+      if (visible && !document.hidden && !paused) finish(resolve);
     };
     const observer = new IntersectionObserver(
       (entries) => {
@@ -48,6 +73,7 @@ function seen(element: Element, how: "all" | "any", signal: AbortSignal): Promis
       },
       { threshold: how === "all" ? [0.99, 1] : 0 },
     );
+    pauseListeners.add(check);
     document.addEventListener("visibilitychange", check);
     signal.addEventListener("abort", stop, { once: true });
     observer.observe(element);
@@ -65,6 +91,19 @@ function one(root: Element, selector: string): HTMLElement {
 function show(element: Element, visible: boolean): void {
   element.classList.toggle("off", !visible);
   element.classList.toggle("on", visible && element.matches("[data-answer-skeleton], [data-results-skeleton], [data-placeholder]"));
+}
+
+// The finished demo, still: what a paused visitor sees on picking a tab.
+function finishDemo(demo: HTMLElement): void {
+  const query = one(demo, "[data-query]");
+  query.textContent = query.dataset.text ?? query.textContent;
+  query.parentElement!.scrollLeft = 0;
+  one(demo, "[data-search]").classList.remove("centered");
+  one(demo, "[data-button]").classList.remove("pressed");
+  all(demo, ".off").forEach((element) => element.classList.remove("off"));
+  all(demo, ".on").forEach((element) => element.classList.remove("on"));
+  if (demo.classList.contains("playing")) show(one(demo, "[data-caret]"), false);
+  one(demo, "[data-view]").scrollTo({ top: 0, behavior: "instant" });
 }
 
 async function play(demo: HTMLElement, signal: AbortSignal): Promise<void> {
@@ -166,24 +205,35 @@ function start(root: HTMLElement): void {
   const tabs = all(root, '[role="tab"]');
   const panels = all(root, '[role="tabpanel"]');
   const demos = panels.map((panel) => one(panel, "[data-demo]"));
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const toggles = panels.map((panel) => one(panel, "[data-toggle]"));
 
   let playback = new AbortController();
+  let selected = 0;
   let picked = false;
+  let running = false;
 
   const select = (index: number) => {
     playback.abort();
+    running = false;
+    const keepFocus = toggles.includes(document.activeElement as HTMLElement);
+    selected = index;
     tabs.forEach((tab, i) => {
       tab.setAttribute("aria-selected", String(i === index));
       tab.tabIndex = i === index ? 0 : -1;
     });
     panels.forEach((panel, i) => (panel.hidden = i !== index));
-    if (!still) run(index);
+    if (keepFocus) toggles[index].focus({ preventScroll: true });
+    if (paused) finishDemo(demos[index]);
+    else run(index);
   };
 
   const run = async (index: number) => {
     playback = new AbortController();
     const { signal } = playback;
+    running = true;
+    // Every tab takes up the same space, so switching never moves what's below.
+    demos.forEach((demo) => demo.classList.add("playing"));
+    one(root, "[data-panels]").classList.add("yew-demo-stack");
     try {
       do {
         await play(demos[index], signal);
@@ -211,13 +261,28 @@ function start(root: HTMLElement): void {
     });
   });
 
+  const update = () => {
+    root.classList.toggle("yew-demo-paused", paused);
+    toggles.forEach((toggle) => {
+      one(toggle, "[data-toggle-label]").textContent = paused ? "Play" : "Pause";
+    });
+    // Carry on from the same place, or from the beginning if nothing was playing.
+    if (!paused && !running) run(selected);
+  };
+
+  toggles.forEach((toggle) => {
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      setPaused(!paused);
+      update();
+    });
+  });
+
   one(root, '[role="tablist"]').hidden = false;
-  // Every tab takes up the same space, so switching never moves what's below.
-  if (!still) {
-    demos.forEach((demo) => demo.classList.add("playing"));
-    one(root, "[data-panels]").classList.add("yew-demo-stack");
-  }
+  // With reduced motion on, nothing plays unless the visitor asks for it.
+  paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   select(0);
+  update();
 }
 
 const root = document.querySelector<HTMLElement>("[data-use-cases]");

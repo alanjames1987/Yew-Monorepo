@@ -3,6 +3,7 @@
 // Used on /use-case and on the home page.
 import Sectionhead from "@components/sectionhead.astro";
 import Demo from "@components/use-case/demo.astro";
+import PlayPause from "@components/use-case/play-pause.astro";
 import Why from "@components/use-case/why.astro";
 import { useCases } from "../../data/use-cases";
 import "../../css/use-case.css";
@@ -56,6 +57,7 @@ const { headingLevel = "h1" } = Astro.props;
           aria-labelledby={`tab-${useCase.id}`}
         >
           <Demo useCase={useCase} />
+          <PlayPause />
           <Why why={useCase.why} />
         </div>
       ))
