@@ -1,16 +1,12 @@
 ---
-import AcornMark from "@components/ui/acorn-mark.astro";
-
-const { align = "center" } = Astro.props;
+// `as` is the heading level: "h2" when the page already has its own h1.
+const { align = "center", as: Heading = "h1", spacing = "mt-16" } = Astro.props;
 ---
 
-<div class:list={["mt-16", align === "center" && "text-center"]}>
-  <div class:list={["text-brand-600 dark:text-brand-500", align === "center" && "flex justify-center"]}>
-    <AcornMark class="w-8 h-8 mb-3 opacity-80" />
-  </div>
-  <h1 class="text-4xl lg:text-5xl font-bold lg:tracking-tight">
+<div class:list={[spacing, align === "center" && "text-center"]}>
+  <Heading class="text-4xl lg:text-5xl font-bold lg:tracking-tight">
     <slot name="title">Title</slot>
-  </h1>
+  </Heading>
   <p class="text-lg mt-4 text-zinc-600 dark:text-zinc-300">
     <slot name="desc">Some description goes here</slot>
   </p>

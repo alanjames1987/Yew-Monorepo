@@ -1,0 +1,68 @@
+---
+// The whole use case section: heading, tabs, demos and why Yew Search wins.
+// Used on /use-case and on the home page.
+import Sectionhead from "@components/sectionhead.astro";
+import Demo from "@components/use-case/demo.astro";
+import Why from "@components/use-case/why.astro";
+import { useCases } from "../../data/use-cases";
+import "../../css/use-case.css";
+
+interface Props {
+  // "h2" on a page that already has its own title.
+  headingLevel?: "h1" | "h2";
+}
+
+const { headingLevel = "h1" } = Astro.props;
+---
+
+<!-- On the home page the hero above already leaves room on larger screens. -->
+<Sectionhead as={headingLevel} spacing={headingLevel === "h2" ? "mt-8 md:mt-0" : "mt-16"}>
+  <Fragment slot="title">See It Work</Fragment>
+  <Fragment slot="desc">
+    Three things ordinary search gets wrong, and how Yew Search gets them right.
+  </Fragment>
+</Sectionhead>
+
+<div class="mt-12 mb-24" data-use-cases>
+  <!-- Without JavaScript the tabs stay hidden and every demo is shown, finished. -->
+  <div
+    role="tablist"
+    aria-label="Use cases"
+    hidden
+    class="flex flex-col md:flex-row gap-2 mb-6 [&[hidden]]:hidden"
+  >
+    {
+      useCases.map((useCase, i) => (
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${useCase.id}`}
+          aria-controls={`panel-${useCase.id}`}
+          aria-selected={i === 0 ? "true" : "false"}
+          class="flex-1 rounded-lg border-2 px-4 py-3 text-sm font-semibold transition-colors border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-brand-300 aria-selected:border-brand-600 aria-selected:text-brand-700 dark:aria-selected:border-brand-500 dark:aria-selected:text-brand-500 focus-visible:outline-none focus-visible:ring-2 ring-brand-200"
+        >
+          {useCase.tab}
+        </button>
+      ))
+    }
+  </div>
+
+  <div class="space-y-24" data-panels>
+    {
+      useCases.map((useCase) => (
+        <div
+          role="tabpanel"
+          id={`panel-${useCase.id}`}
+          aria-labelledby={`tab-${useCase.id}`}
+        >
+          <Demo useCase={useCase} />
+          <Why why={useCase.why} />
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import "./player";
+</script>

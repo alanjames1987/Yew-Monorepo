@@ -6,6 +6,11 @@ import Dropdown from "@components/navbar/dropdown.astro";
 import Link from "@components/ui/link.astro";
 import { config } from "../../config";
 
+const aboutItems = [
+  { title: "About", path: "/about" },
+  { title: "Use Cases", path: "/use-case" },
+];
+
 const productItems = [
   { title: "Product", path: "/product" },
   { title: "MCP", path: "/mcp" },
@@ -38,7 +43,7 @@ const linkClass =
       </div>
       <MenuItems class="hidden w-full lg:w-auto mt-2 lg:flex lg:mt-0">
         <ul class="flex flex-col lg:flex-row lg:gap-3">
-          <li><a href="/about" class={linkClass}>About</a></li>
+          <Dropdown title="About" children={aboutItems} />
           <Dropdown title="Product" children={productItems} />
           <li><a href="/privacy" class={linkClass}>Privacy</a></li>
           <li><a href="/blog" class={linkClass}>Blog</a></li>

@@ -1,0 +1,123 @@
+---
+// One looping demo of the search page. It copies the look of the app's
+// search page (frontend/src/routes/search.svelte, AgentTrace.svelte and
+// CitedSources.svelte) without its code. The finished state is what's
+// rendered here; the script on the page hides it and plays it back.
+import { Image } from "astro:assets";
+import type { UseCase } from "../../data/use-cases";
+import gmail from "assets/integrations/gmail.png";
+import jellyfin from "assets/integrations/jellyfin.png";
+import googleCalendar from "assets/integrations/google-calendar.png";
+
+interface Props {
+  useCase: UseCase;
+}
+
+const { useCase } = Astro.props;
+const icons = { gmail, jellyfin, "google-calendar": googleCalendar };
+const icon = icons[useCase.integration];
+
+// Split an answer into words, keeping **bold** runs bold, so the script can
+// stream it one word at a time.
+const words = useCase.answer
+  .split(/(\*\*[^*]+\*\*)/)
+  .flatMap((part) => {
+    const bold = part.startsWith("**");
+    return part
+      .replaceAll("**", "")
+      .split(/(?<=\s)/)
+      .filter(Boolean)
+      .map((text) => ({ text, bold }));
+  });
+---
+
+<p class="sr-only">
+  Demo: searching {useCase.integrationName} for “{useCase.query}”.
+  Answer: {useCase.answer.replaceAll("**", "")}
+</p>
+
+<div class="yew-demo" data-demo aria-hidden="true" inert>
+  <div class="yew-demo-view" data-view>
+    <div class="yew-demo-search" data-search>
+      <div class="yew-demo-input">
+        <span data-placeholder class="yew-demo-placeholder">Search...</span>
+        <span data-query>{useCase.query}</span><span data-caret class="yew-demo-caret"></span>
+      </div>
+      <div class="yew-demo-button" data-button>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+      </div>
+    </div>
+
+    <div data-after>
+      <div class="yew-demo-tabs">
+        <span class:list={[useCase.mode === "summary" && "active"]}>Summary</span>
+        <span class:list={[useCase.mode === "agent" && "active"]}>Agent</span>
+      </div>
+
+      <div class="yew-demo-card">
+        <div class="yew-demo-skeleton" data-answer-skeleton><i></i><i></i><i></i></div>
+
+        {
+          useCase.steps.map((step) => (
+            <div data-step={step.type}>
+              <p class="yew-demo-muted">{step.text}</p>
+              {step.type === "action" && (
+                <p class="yew-demo-muted yew-demo-query">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3 h-3"><path d="m6 9 6 6 6-6" /></svg>
+                  View Full Query
+                </p>
+              )}
+            </div>
+          ))
+        }
+
+        <div data-answer>
+          {useCase.mode === "agent" && <p class="yew-demo-answer-label">Answer:</p>}
+          <p class="yew-demo-answer">{words.map((w) => <span data-word class:list={[w.bold && "font-bold"]}>{w.text}</span>)}</p>
+        </div>
+
+        <div class="yew-demo-sources" data-sources>
+          <p class="yew-demo-sources-label">Sources</p>
+          {
+            useCase.sources.map((source, i) => (
+              <div class="yew-demo-source">
+                <span class="yew-demo-muted font-mono">[{i + 1}]</span>
+                <div class="min-w-0">
+                  <p>
+                    <b>{source.title}</b> <span class="yew-demo-muted">{source.score}%</span>
+                  </p>
+                  <p class="yew-demo-muted">{source.snippet}</p>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="yew-demo-results-skeleton" data-results-skeleton>
+        <div class="yew-demo-skeleton"><i></i><i></i><i></i></div>
+        <div class="yew-demo-skeleton"><i></i><i></i><i></i></div>
+      </div>
+
+      <div data-results>
+        <p class="yew-demo-count">
+          {useCase.resultCount.toLocaleString("en-US")} results
+        </p>
+        {
+          useCase.results.map((result) => (
+            <div class="yew-demo-result" data-result>
+              <p class="yew-demo-title">{result.title}</p>
+              <p class="yew-demo-url">{result.url}</p>
+              <p class="yew-demo-body">{result.body}</p>
+              <p class="yew-demo-origin">
+                Source:
+                <Image src={icon} alt="" width={32} height={32} class="w-4 h-4 rounded" />
+                {useCase.integrationName}
+              </p>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</div>

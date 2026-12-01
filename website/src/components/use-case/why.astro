@@ -1,0 +1,38 @@
+---
+// How Yew Search beats a traditional search in one example.
+import type { UseCase } from "../../data/use-cases";
+
+interface Props {
+  why: UseCase["why"];
+}
+
+const { why } = Astro.props;
+---
+
+<section class="mt-12">
+  <h2 class="font-bold text-3xl text-brand-600 dark:text-brand-500">{why.heading}</h2>
+
+  <div class="grid md:grid-cols-2 gap-6 mt-6">
+    <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 p-6">
+      <h3 class="font-semibold text-lg">{why.traditionalName}</h3>
+      <p class="mt-2 text-zinc-600 dark:text-zinc-400">{why.traditional}</p>
+    </div>
+    <div class="rounded-lg border-2 border-brand-600 dark:border-brand-500 p-6">
+      <h3 class="font-semibold text-lg text-brand-600 dark:text-brand-500">Yew Search</h3>
+      <p class="mt-2 text-zinc-600 dark:text-zinc-400">{why.yew}</p>
+    </div>
+  </div>
+
+  <h3 class="font-semibold text-lg mt-8">{why.matchesHeading}</h3>
+  <dl class="mt-3 divide-y divide-zinc-200 dark:divide-zinc-800 border-y border-zinc-200 dark:border-zinc-800">
+    {
+      why.matches.map((match) => (
+        <div class="grid grid-cols-[1fr_auto_2fr] gap-4 items-baseline py-3">
+          <dt class="font-medium">{match.asked}</dt>
+          <span aria-hidden="true" class="text-brand-600 dark:text-brand-500">→</span>
+          <dd class="text-zinc-600 dark:text-zinc-400">{match.found}</dd>
+        </div>
+      ))
+    }
+  </dl>
+</section>

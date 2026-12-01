@@ -2,6 +2,7 @@
 import Layout from "@layouts/Layout.astro";
 import Container from "@components/container.astro";
 import Features from "@components/features.astro";
+import UseCases from "@components/use-case/use-cases.astro";
 
 import heroLogo from "assets/yew-icon-black.svg";
 import { config } from "../config";
@@ -51,6 +52,10 @@ import { config } from "../config";
         </div>
       </div>
     </main>
+  </Container>
+
+  <Container>
+    <UseCases headingLevel="h2" />
   </Container>
 
   <Features />
