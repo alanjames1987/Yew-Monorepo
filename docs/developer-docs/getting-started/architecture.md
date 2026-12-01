@@ -80,38 +80,38 @@ Yew Search runs on your own hardware:
 │  Integration System: Gmail, Google Calendar, Crawler, FTP,      │
 │  Jellyfin, hello-world                                          │
 │  Polling System: scheduler (cron) + task runner (Hatchet)       │
-└──────┬───────────────┬────────────────┬────────────────┬────────┘
-       ▼               ▼                ▼                ▼
-┌─────────────┐ ┌─────────────┐ ┌───────────────┐ ┌──────────────┐
-│ PostgreSQL  │ │   Redis     │ │  OpenSearch   │ │   Hatchet    │
-│ users,      │ │ sessions,   │ │ content index,│ │ task queue   │
-│ integrations│ │ credential  │ │ chunk index,  │ │ (hatchet-    │
-│ content,    │ │ refresh     │ │ vector indexes│ │ lite, stores │
-│ configs     │ │ locks       │ │               │ │ its state in │
-└─────────────┘ └─────────────┘ └───────────────┘ │ Postgres)    │
+└──────────────┬────────────────────────┬────────────────┬────────┘
+               ▼                        ▼                ▼
+┌─────────────────────────────┐ ┌───────────────┐ ┌──────────────┐
+│ PostgreSQL                  │ │  OpenSearch   │ │   Hatchet    │
+│ users, integrations,        │ │ content index,│ │ task queue   │
+│ content, configs, sessions, │ │ chunk index,  │ │ (hatchet-    │
+│ MCP tokens, credential      │ │ vector indexes│ │ lite, stores │
+│ refresh locks               │ │               │ │ its state in │
+└─────────────────────────────┘ └───────────────┘ │ Postgres)    │
                                                   └──────────────┘
 
 Optional: agent service (agent/), calls the backend's MCP server
 Optional: headless-crawler + yew-proxy, used by the Crawler integration
 ```
 
-The basic homelab install is six containers: postgres, redis, opensearch, hatchet, backend, frontend (`infra/homelab/docker-compose.yaml`). The agent and the web crawler are add-ons with their own compose files (`infra/homelab/agent.yaml`, `infra/homelab/crawler.yaml`).
+The basic homelab install is five containers: postgres, opensearch, hatchet, backend, frontend (`infra/homelab/docker-compose.yaml`). The agent and the web crawler are add-ons with their own compose files (`infra/homelab/agent.yaml`, `infra/homelab/crawler.yaml`).
 
 ### Data Flow
 
 #### 1. User Authentication Flow
 
 ```
-User → Frontend → Backend → Redis
+User → Frontend → Backend
                     ↓
-                PostgreSQL (user table)
+                PostgreSQL (user and session tables)
                     ↓
                 Set Cookie → Frontend → User
 ```
 
 1. User submits credentials
 2. Backend validates against PostgreSQL
-3. Backend creates session in Redis
+3. Backend creates session in PostgreSQL
 4. Backend sets the session cookie
 5. All subsequent requests include cookie
 6. Backend validates session on each request
@@ -282,15 +282,11 @@ See: [Entity Standards](../backend/data-storage/entity.md)
 
 OpenSearch holds the search indexes built from `user_integration_content`: a document-level content index, a chunk index, and vector indexes for each embedding config. Index mappings are explicit and managed by their own migrations (`backend/src/migrations/opensearch/`). Postgres stays the source of truth, so the OpenSearch indexes can be rebuilt from it.
 
-### Session Store (Redis)
+### Session Store
 
-Both Redis and Postgres are used for sessions, but Redis is used for auth.
+Sessions are in two Postgres tables. `session` is what each request's cookie is checked against. `user_session` is for finding a user's sessions, so they can see and manage all of them from one place.
 
-Redis is fast for looking up sessions by session ID, but might not be the best for filtering sessions by user Ids.
-
-For this we use Postgres. This allows us to show all sessions a user has so they can manage their sessions from one location.
-
-Redis also holds the distributed lock that stops concurrent tasks from refreshing the same OAuth token at once (`backend/src/common/credential/`).
+Postgres also holds the lock that stops concurrent tasks from refreshing the same OAuth token at once (`backend/src/common/credential/`).
 
 See: [Authorization](../backend/authorization.md)
 
@@ -433,7 +429,6 @@ See [Local Deployment Setup](local-deployment) for the full step-by-step guide.
 
 **Key Environment Variables:**
 - `POSTGRES_URL` / `POSTGRES_PORT` / `POSTGRES_USERNAME` / `POSTGRES_PASSWORD` / `POSTGRES_DB` - PostgreSQL connection
-- `REDIS_HOST` / `REDIS_PORT` - Redis connection
 - `OPENSEARCH_HOST` / `OPENSEARCH_PORT` (plus optional `OPENSEARCH_USERNAME` / `OPENSEARCH_PASSWORD` / `OPENSEARCH_INDEX`) - OpenSearch connection
 - `HATCHET_CLIENT_TOKEN` / `HATCHET_CLIENT_HOST_PORT` / `HATCHET_CLIENT_TLS_STRATEGY` / `HATCHET_CLIENT_API_URL` - Hatchet connection
 - `SESSION_SECRET` - Random secret for session encryption
@@ -487,7 +482,7 @@ See: [Metrics Standards](../observability/metric.md)
 See [Testing](../testing/README.md) for which kind of test to write for which code.
 
 - Unit tests cover integration plugins, the polling engine, and entities
-- E2E tests are HTTP-level tests against a real running app instance (supertest), not browser automation, and need Postgres, Redis and OpenSearch
+- E2E tests are HTTP-level tests against a real running app instance (supertest), not browser automation, and need Postgres and OpenSearch
 - Frontend tests are Playwright tests against the full stack
 
 **Run tests (from `backend/`):**

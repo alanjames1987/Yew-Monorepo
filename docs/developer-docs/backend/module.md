@@ -89,7 +89,7 @@ import { Module, forwardRef } from '@nestjs/common';
 export class UserModule {}
 ```
 
-**Global modules**: Mark modules as global to make their exports available everywhere. The shared infrastructure modules in `backend/src/common/` are global (`LoggerModule`, `ContextModule`, `TracingModule`, `MetricsModule`, `RedisModule`, `OpenSearchModule`, `CredentialModule`, `IntegrationLoaderModule`, `HealthModule`), as is `ApiKeyAuthModule`. This is `backend/src/common/logger/logger.module.ts`:
+**Global modules**: Mark modules as global to make their exports available everywhere. The shared infrastructure modules in `backend/src/common/` are global (`LoggerModule`, `ContextModule`, `TracingModule`, `MetricsModule`, `OpenSearchModule`, `CredentialModule`, `IntegrationLoaderModule`, `HealthModule`), as is `ApiKeyAuthModule`. This is `backend/src/common/logger/logger.module.ts`:
 
 ```typescript
 import { Module, Global } from '@nestjs/common';

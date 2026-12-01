@@ -6,7 +6,6 @@ Use this to track where you are as you work through [Local Deployment Setup](loc
 
 ### Infrastructure
 - [ ] PostgreSQL is running on port 5432 (`cd infra/docker && docker compose up -d`)
-- [ ] Redis is running on port 6379
 - [ ] OpenSearch is reachable on port 9200 (not included in `infra/docker/docker-compose.yaml`)
 - [ ] Hatchet is running and you have a `HATCHET_CLIENT_TOKEN` (not included in `infra/docker/docker-compose.yaml`)
 

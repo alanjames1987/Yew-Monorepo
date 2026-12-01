@@ -29,7 +29,7 @@ function createAuthStore() {
   return {
     subscribe,
 
-    // Check authentication status by calling /v1/user-session/me (Redis-backed, fast)
+    // Check authentication status by calling /v1/user-session/me
     checkAuth: async (): Promise<boolean> => {
       const now = Date.now();
       const state = get({ subscribe });

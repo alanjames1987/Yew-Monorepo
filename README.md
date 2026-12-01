@@ -43,7 +43,6 @@ Yew Search is currently in **pre-alpha**. Deployment and onboarding workflows ar
 
 - Backend: NestJS monolith
 - Database: PostgreSQL
-- Session store: Redis
 - Integrations: plugin architecture with task-based synchronization
 - Observability: structured logs, metrics, and traces
 

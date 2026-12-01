@@ -18,7 +18,7 @@ The fundamental issue with JWT tokens is that they cannot be invalidated remotel
 - **Cannot be revoked or invalidated before expiration**
 
 **Cookie-Based Sessions:**
-- Session ID stored in cookie, session data stored server-side (Redis)
+- Session ID stored in cookie, session data stored server-side (Postgres)
 - Validated against the session store on every request
 - Can be deleted from the session store at any time
 - **Immediately invalidated when removed from session store**
@@ -31,10 +31,10 @@ For a privacy-focused search engine handling sensitive personal data, remote log
 
 Yew Search has **no dedicated authentication controller or `/v1/auth/*` namespace**. Login, logout, and session management are CRUD operations on the `UserSession` resource.
 
-### Dual Storage: Redis for the Live Session, Postgres for the Audit Trail
+### Two Tables: One for the Live Session, One for the Audit Trail
 
-- **Redis** (via `express-session` + `connect-redis`, wired in `src/main.ts`, key prefix `sess:`) is the actual authentication store. The session cookie (`connect.sid` by default) carries a session ID that `express-session` resolves against Redis on every request. Every session-authenticated request goes through this path.
-- **Postgres** (`user_session` table, `UserSessionEntity`) is a separate, parallel record of sessions. It backs the session-management UI (showing a user every active session, letting them terminate one). It is not consulted on every request; only the session-management endpoints read and write it directly.
+- **`session`** (`SessionEntity`, via `express-session` and the store in `src/common/session/`) is the actual authentication store. The session cookie (`connect.sid` by default) carries a session ID that `express-session` looks up there on every request. Every session-authenticated request goes through this path. Expired rows are ignored when read, and `ExpiredRowCleanupService` deletes them.
+- **`user_session`** (`UserSessionEntity`) is a separate, parallel record of sessions. It backs the session-management UI (showing a user every active session, letting them terminate one). It is not consulted on every request; only the session-management endpoints read and write it directly.
 
 ### `UserSessionEntity` (`src/v1/user-session/entities/user-session.entity.ts`)
 
@@ -62,13 +62,13 @@ There is no `lastAccessedAt` or `metadata` field. This row isn't touched on ever
 
 1. Looks up the user by email, verifies the password with Argon2 (`UserEntity.verifyPassword`).
 2. `UserSessionService.createOne()` either inserts a new `user_session` row keyed by the current `req.session.id`, or, if a row for that `sessionId` already exists (the same browser session logging in again), updates it in place instead of inserting a duplicate, since `sessionId` is a unique column.
-3. Sets `req.session.userId` on the Redis-backed session. This is the actual authentication state.
+3. Sets `req.session.userId` on the express-session session. This is the actual authentication state.
 
 There is **no registration endpoint**. Users are created through the first-user bootstrap page (`POST /v1/user/bootstrap`, only while no users exist), by a logged-in user on the Users page (`POST /v1/user`), or with the `user:create` CLI command.
 
 ### Logout: `DELETE /v1/user-session/me`
 
-Deletes the current `user_session` Postgres row and destroys the Redis-backed session (`req.session.destroy()`), which is what logs the user out.
+Deletes the current `user_session` Postgres row and destroys the stored session (`req.session.destroy()`), which is what logs the user out.
 
 ### Session Management Endpoints
 
@@ -79,7 +79,7 @@ All on `UserSessionController`, all guarded by `AuthorizationGuard`:
 - `GET /v1/user-session/:id` - a specific session, scoped to the caller
 - `DELETE /v1/user-session/:id` - terminate one of the caller's other sessions
 
-`DELETE /v1/user-session/:id` is a real remote logout. `UserSessionService.deleteOne()` deletes the Postgres row and also deletes the `sess:<sessionId>` key from Redis, so the other browser is logged out on its next request. A Redis deletion failure is logged and not thrown.
+`DELETE /v1/user-session/:id` is a real remote logout. `UserSessionService.deleteOne()` deletes the `session` row and then the `user_session` row, so the other browser is logged out on its next request.
 
 There is no "logout all devices" or admin force-logout endpoint today.
 
@@ -154,7 +154,7 @@ export class AuthorizationGuard implements CanActivate {
 }
 ```
 
-If a bearer token is present, it must be a valid API key. A missing or unknown key is rejected outright, with no fallback to the session, so a bad key never turns into an anonymous or cookie-authenticated request. Without a bearer token, the guard checks the Redis-backed `request.session.userId` set at login. Either way it loads the user and attaches it to `request.user`, which controllers pass to services as `req.user.id`.
+If a bearer token is present, it must be a valid API key. A missing or unknown key is rejected outright, with no fallback to the session, so a bad key never turns into an anonymous or cookie-authenticated request. Without a bearer token, the guard checks the `request.session.userId` set at login. Either way it loads the user and attaches it to `request.user`, which controllers pass to services as `req.user.id`.
 
 `AuthorizationModule` (`src/common/auth/authorization.module.ts`) provides the guard and re-exports `UserModule`. `ApiKeyAuthService` comes from the `@Global` `ApiKeyAuthModule` (`src/v1/api-key/api-key-auth.module.ts`), not from `AuthorizationModule`. The guard is instantiated separately in each module that uses it, so any new dependency of the guard must come from a `@Global` module. Re-exporting a `TypeOrmModule.forFeature` from `AuthorizationModule` does not make the repository available in those modules.
 
@@ -202,7 +202,7 @@ PKCE is required and only `S256` is accepted. Lifetimes:
 | Access token | 1 hour | `oauth-access-token.constants.ts` (`ACCESS_TOKEN_TTL_MS`) |
 | Refresh token | 30 days, rotated on every use | `oauth-refresh-token.constants.ts` (`REFRESH_TOKEN_TTL_MS`) |
 
-Codes and tokens are random 32-byte base64url strings. Access and refresh tokens use the same dual storage as sessions: Redis (`oauth_access_token:` and `oauth_refresh_token:` prefixes, with a TTL that matches `expiresAt`) is what the guard reads, and Postgres holds one row per issued token for management. Users can list and revoke clients, consents, and tokens through the `/v1/oauth-client`, `/v1/oauth-consent`, `/v1/oauth-access-token`, and `/v1/oauth-refresh-token` endpoints.
+Codes and tokens are random 32-byte base64url strings. Codes are rows in `oauth_code`, deleted as they're redeemed. Access and refresh tokens are one row per issued token, which is both what the guard checks (not revoked, not expired) and the record used for management. Users can list and revoke clients, consents, and tokens through the `/v1/oauth-client`, `/v1/oauth-consent`, `/v1/oauth-access-token`, and `/v1/oauth-refresh-token` endpoints.
 
 The issuer and resource URIs are currently fixed to `https://api.yewsearch.com` in `src/v1/oauth-flow/oauth-flow.constants.ts` (`OAUTH_ISSUER`, `MCP_CANONICAL_RESOURCE_URI`, `PROTECTED_RESOURCE_METADATA_URL`). They are not read from configuration, so a self-hosted deployment on another domain advertises the wrong URLs.
 
@@ -222,17 +222,17 @@ There is no rate limiting (`@Throttle`) on the login endpoint, no CSRF token mec
 
 ## Trade-Offs and Limitations
 
-**Cookies + Redis (the live path):**
-- Scales horizontally (stateless application servers, shared Redis)
-- Fast session lookups (in-memory)
-- Redis failure means all live sessions and OAuth tokens are lost
+**Cookies + the `session` table (the live path):**
+- Scales horizontally (stateless application servers, shared Postgres)
+- One primary key lookup per request, and one write to move the session's expiry
+- Sessions and OAuth tokens are covered by the Postgres backup
 
-**Cookies + Postgres (the audit/management path):**
+**The `user_session` table (the audit/management path):**
 - Lets users see and manage their own active sessions
 - Not consulted on the hot authentication path, so its latency matters less
 
 **API keys (Postgres lookup):**
-- One indexed query per API-key request, with no Redis cache
+- One indexed query per API-key request, with no cache
 
 ### JWT Advantages We're Giving Up
 

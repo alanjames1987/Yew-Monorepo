@@ -843,7 +843,7 @@ that basis, rather than treated as equally urgent.
   grant in a large company (moot until propagation, above, is turned on)
   - a composite index on `(joinType, joinId)` covers today's naive,
   non-propagating v0; revisit once real query patterns exist.
-- **Where `GrantService`'s internal cache lives** - Redis, decided - and
+- **Where `GrantService`'s internal cache lives** - open again, now that Redis is gone - and
   its exact invalidation triggers. `grant()`/`revoke()`/
   `createRelationship()`/`deleteRelationship()`/`purgeForResource()`
   invalidate the affected principals' entries (section 4); a registry

@@ -355,7 +355,7 @@ Bad
 MongoDB Atlas, AWS SQS, Datadog
 
 Good
-PostgreSQL, Redis, Loki, Prometheus, Tempo, Grafana
+PostgreSQL, Loki, Prometheus, Tempo, Grafana
 ```
 
 ## Workflow

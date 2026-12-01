@@ -74,7 +74,7 @@ the target integration's actual manifest fields interactively.
 
 ## db-reset
 
-Wipe the local Postgres/Redis volumes and start clean. Run from wherever
+Wipe the local Postgres volume and start clean. Run from wherever
 the compose file that owns the data lives:
 
 ```bash
@@ -89,7 +89,7 @@ docker compose down -v
 docker compose up -d
 ```
 
-`down -v` removes the named volumes (`postgres-data`, `redis-data`) -
+`down -v` removes the named volume (`postgres-data`) -
 **this deletes all synced content and user accounts**. After it comes back
 up, TypeORM's `synchronize: true` (local dev only) recreates all tables
 automatically - no migration commands needed. Recreate a user

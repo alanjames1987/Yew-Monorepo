@@ -1,7 +1,7 @@
 # Runs the frontend Playwright tests on every push to any branch. Runs in
 # parallel with the backend workflow (no dependency between them). The
 # frontend tests are full-stack: this job stands up the whole backend
-# (Postgres + Redis + OpenSearch + the running API) so the browser can
+# (Postgres + OpenSearch + the running API) so the browser can
 # actually log in, and the Playwright process seeds/clears data directly in
 # Postgres the same way the backend e2e tests do.
 
@@ -35,16 +35,6 @@ jobs:
         ports:
           - 5432:5432
 
-      redis:
-        image: redis:8
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-
       opensearch:
         image: opensearchproject/opensearch:2.19.1
         env:
@@ -68,9 +58,6 @@ jobs:
       POSTGRES_USERNAME: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: yew_test
-      REDIS_HOST: localhost
-      REDIS_PORT: 6379
-      REDIS_DB: 0
       OPENSEARCH_HOST: localhost
       OPENSEARCH_PORT: 9200
 

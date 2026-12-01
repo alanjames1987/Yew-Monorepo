@@ -22,7 +22,7 @@ For the reasoning behind the permission model and the MCP design, see the [Detai
 
 **For:** individuals, families and homelab users.
 
-- One Docker Compose install with six containers: Postgres, Redis, OpenSearch, Hatchet, the backend and the web app
+- One Docker Compose install with five containers: Postgres, OpenSearch, Hatchet, the backend and the web app
 - Cookie-based sessions (never JWTs), Argon2 passwords, a first-user setup page, and a Users page for adding accounts
 - A plugin integration system, with background syncs run by Hatchet
 - Integrations: Gmail, Google Calendar, FTP/FTPS, a web crawler (an add-on with a headless browser and a Tor proxy), and Jellyfin subtitles

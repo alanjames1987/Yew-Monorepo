@@ -1,6 +1,6 @@
 ---
 name: local-stack
-description: Use when you need to bring up the Yew Search stack locally to work on a task - start Postgres/Redis/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the fully containerized offline flow.
+description: Use when you need to bring up the Yew Search stack locally to work on a task - start Postgres/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the fully containerized offline flow.
 ---
 
 # Skill: Local Stack
@@ -24,7 +24,7 @@ Full walkthrough for both: `docs/docs/getting-started/local-deployment.md`
 # 1. Infra
 cd infra/docker
 docker compose up -d
-docker compose ps   # expect yew-postgres, yew-redis both "running"
+docker compose ps   # expect yew-postgres "running"
 
 # 2. Backend (separate terminal, stays running - tail its stdout while you work)
 cd backend
@@ -45,7 +45,7 @@ Backend serves on `http://localhost:8443`, frontend on `http://localhost:5173`.
 ```bash
 cp .env.example .env   # repo root, first time only
 docker compose up -d   # repo root
-docker compose ps      # expect yew-postgres, yew-redis, yew-backend, yew-frontend
+docker compose ps      # expect yew-postgres, yew-backend, yew-frontend
 ```
 
 Backend serves on `http://localhost:8443`, frontend on `http://localhost:3000`.
@@ -64,7 +64,7 @@ yew databasecheck --url=http://localhost:8443   # expect postgresIsInitialized: 
 ```
 
 If either fails, check the backend's own stdout/logs first (see
-`ai/skills/tail-logs/SKILL.md`) - connection errors to Postgres/Redis
+`ai/skills/tail-logs/SKILL.md`) - connection errors to Postgres
 usually say exactly which host/port failed.
 
 ## Tearing down / resetting

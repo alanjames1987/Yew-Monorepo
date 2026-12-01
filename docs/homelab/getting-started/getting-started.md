@@ -29,12 +29,11 @@ Yew Search ranks results in up to three stages:
 
 ## How It Fits Together
 
-A basic install is six Docker containers that you run with one Docker Compose file:
+A basic install is five Docker containers that you run with one Docker Compose file:
 
 | Container | What it does |
 |---|---|
 | `postgres` | Stores your users, settings and every piece of content Yew Search has copied |
-| `redis` | Stores login sessions |
 | `opensearch` | The search index |
 | `hatchet` | The task queue that runs each integration's syncs in the background |
 | `backend` | The API, plus the workers that sync your integrations |

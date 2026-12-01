@@ -4,7 +4,7 @@ This guide walks you through running Yew Search on your local machine for develo
 
 For a printable progress checklist see [Local Deployment Checklist](local-deployment-checklist).
 
-> **Want to self-host Yew Search on your own hardware**, not run it locally for development? See [Install With Docker](/homelab/installation/docker) instead. It uses a different compose file (`infra/homelab/docker-compose.yaml`) that includes all six containers the app needs: postgres, redis, opensearch, hatchet, backend and frontend.
+> **Want to self-host Yew Search on your own hardware**, not run it locally for development? See [Install With Docker](/homelab/installation/docker) instead. It uses a different compose file (`infra/homelab/docker-compose.yaml`) that includes all five containers the app needs: postgres, opensearch, hatchet, backend and frontend.
 
 ---
 
@@ -23,22 +23,21 @@ You will **not** have Gmail or any real OAuth integration working. That requires
 
 ## What Gets Deployed
 
-Six things run locally. Four are backing services, two run natively via Node.
+Five things run locally. Three are backing services, two run natively via Node.
 
 | Component | How it runs | Port | What it does |
 |---|---|---|---|
 | PostgreSQL | Docker Compose (`infra/docker/`) | 5432 | Primary database, stores users, integrations, and all synced content |
-| Redis | Docker Compose (`infra/docker/`) | 6379 | Session store and OAuth token refresh locks |
 | OpenSearch | You provide it, see the note below | 9200 | Search indexes; every search queries OpenSearch |
 | Hatchet | You provide it, see the note below | set by `HATCHET_CLIENT_HOST_PORT` | Task queue that runs integration syncs |
 | NestJS backend | `pnpm run start:dev` | 8443 | REST API, polling scheduler, OAuth handling, search |
 | Svelte frontend | `pnpm run dev` | 5173 | Browser UI: login, search, integration management |
 
-**Docker Compose** (`infra/docker/docker-compose.yaml`) starts and manages PostgreSQL and Redis. Data is persisted in named Docker volumes so it survives container restarts.
+**Docker Compose** (`infra/docker/docker-compose.yaml`) starts and manages PostgreSQL. Data is persisted in a named Docker volume so it survives container restarts.
 
 > **Known gap:** `infra/docker/docker-compose.yaml` does not include OpenSearch or Hatchet, and there is no documented local recipe for them yet. Without OpenSearch the OpenSearch migrations in Step 4 fail and search returns errors. Without Hatchet the backend starts but logs `Task runner worker failed to start`, and no integration tasks run, so Step 10 produces no content. The homelab compose file (`infra/homelab/docker-compose.yaml`) shows how both services are configured, including the one-time `HATCHET_CLIENT_TOKEN` step in its header comment.
 
-**The backend** runs natively (not in Docker) so you get fast TypeScript watch-mode reloading. It connects to PostgreSQL, Redis, OpenSearch and Hatchet using the settings in `backend/.env`. The schema is created by migrations, see Step 4.
+**The backend** runs natively (not in Docker) so you get fast TypeScript watch-mode reloading. It connects to PostgreSQL, OpenSearch and Hatchet using the settings in `backend/.env`. The schema is created by migrations, see Step 4.
 
 **The frontend** is a Svelte SPA served by Vite's dev server. It talks directly to the backend at `http://localhost:8443`. The backend URL is set in `frontend/public/config.js`, which you create in Step 7.
 
@@ -52,14 +51,14 @@ Install these before you start. If you already have them, skip ahead.
 
 - **Node.js 20** - check with `node --version`
 - **pnpm** - install with `npm install -g pnpm`, then check with `pnpm --version`
-- **Docker** - used to run Postgres and Redis via Docker Compose. Check with `docker --version`
+- **Docker** - used to run Postgres via Docker Compose. Check with `docker --version`
 - **OpenSearch and Hatchet** - see the known gap note above
 
 ---
 
-## Step 1 - Start PostgreSQL and Redis
+## Step 1 - Start PostgreSQL
 
-`infra/docker/docker-compose.yaml` defines both services with credentials that match the default `.env.example` values.
+`infra/docker/docker-compose.yaml` defines it with credentials that match the default `.env.example` values.
 
 From the `infra/docker/` directory, run:
 
@@ -67,13 +66,13 @@ From the `infra/docker/` directory, run:
 docker compose up -d
 ```
 
-Verify both containers are running:
+Verify the container is running:
 
 ```bash
 docker compose ps
 ```
 
-You should see `yew-postgres` and `yew-redis` listed with status `running`.
+You should see `yew-postgres` listed with status `running`.
 
 Also make sure OpenSearch is reachable on `localhost:9200` and Hatchet is running before you continue.
 
@@ -88,7 +87,7 @@ cd backend
 cp .env.example .env
 ```
 
-Open `.env` in your editor. The Postgres, Redis and OpenSearch defaults (`localhost:5432`, `localhost:6379`, `localhost:9200`) match the containers above. Make these changes:
+Open `.env` in your editor. The Postgres and OpenSearch defaults (`localhost:5432`, `localhost:9200`) match the containers above. Make these changes:
 
 **Change 1** - Enable integrations so the polling system runs:
 
@@ -265,7 +264,7 @@ After about a minute, go to the search page and search for `hello`. You should s
 
 ### Backend Will Not Start
 
-- Are Postgres and Redis running? `cd infra/docker && docker compose ps`
+- Is Postgres running? `cd infra/docker && docker compose ps`
 - Did you copy `.env.example` to `.env`? Check with `ls -la backend/.env`
 - Look at the error in the terminal. TypeORM connection errors usually say "Connection refused" and tell you exactly which host/port it tried
 
@@ -397,13 +396,12 @@ It defines these services on the shared `yew` Docker network:
 | Service | Container | Port |
 |---|---|---|
 | PostgreSQL | `yew-postgres` | 5432 |
-| Redis | `yew-redis` | 6379 |
 | Backend | `yew-backend` | 8443 |
 | Frontend | `yew-frontend` | 3000 |
 | Tor proxy for the crawler | `yew-proxy` | none published |
 | Headless browser for the crawler | `headless-crawler` | 3030 |
 
-Backend container config is in `backend/.env.docker-compose`, and frontend config is in `frontend/.env.docker-compose`. Edit those directly rather than the root `.env`, which only covers the Postgres/Redis credentials shared by the root compose invocation.
+Backend container config is in `backend/.env.docker-compose`, and frontend config is in `frontend/.env.docker-compose`. Edit those directly rather than the root `.env`, which only covers the Postgres credentials shared by the root compose invocation.
 
 The individual layers can also be started on their own:
 

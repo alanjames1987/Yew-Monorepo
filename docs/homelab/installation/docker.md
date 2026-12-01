@@ -17,13 +17,12 @@ You need:
 - **An x86_64 (amd64) machine.** The Yew Search images are built for x86_64 only.
 - **Memory for OpenSearch.** OpenSearch reserves 1 GB of heap by default, on top of what the other containers use.
 
-## The Six Containers
+## The Five Containers
 
 | Container | What it does |
 |---|---|
 | `postgres` | Stores Yew Search's data. It also holds a second database, `hatchet`, for the task queue. |
 | `opensearch` | The search index. It has no published port, so only the backend can reach it. |
-| `redis` | Stores login sessions. |
 | `hatchet` | The task queue that runs integration syncs. |
 | `backend` | The API on port `8443`, plus the workers that sync your integrations. |
 | `frontend` | The web app on port `3000`. |
@@ -42,7 +41,6 @@ networks:
 
 volumes:
   postgres:
-  redis:
   opensearch:
   hatchet-config:
 
@@ -74,21 +72,6 @@ services:
       yew:
         aliases:
           - yew-postgres
-
-  redis:
-    image: redis:7
-    restart: unless-stopped
-    volumes:
-      - redis:/data
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks:
-      yew:
-        aliases:
-          - yew-redis
 
   opensearch:
     image: opensearchproject/opensearch:3.5.0
@@ -149,8 +132,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
       opensearch:
         condition: service_healthy
       hatchet:
@@ -173,10 +154,6 @@ services:
       POSTGRES_USERNAME: yew
       POSTGRES_PASSWORD: REPLACE_WITH_POSTGRES_PASSWORD
       POSTGRES_DB: yew
-
-      REDIS_HOST: yew-redis
-      REDIS_PORT: 6379
-      REDIS_DB: 0
 
       OPENSEARCH_HOST: yew-opensearch
       OPENSEARCH_PORT: 9200
@@ -274,13 +251,13 @@ You only do this once. The token keeps working as long as the `hatchet-config` v
 docker compose up -d
 ```
 
-This starts the remaining containers. The backend waits for Postgres, Redis and OpenSearch to report healthy, then runs its database migrations before it starts serving. Check that everything is up:
+This starts the remaining containers. The backend waits for Postgres and OpenSearch to report healthy, then runs its database migrations before it starts serving. Check that everything is up:
 
 ```bash
 docker compose ps
 ```
 
-Every container should be `Up`, and `postgres`, `redis` and `opensearch` should be `healthy`. If the backend keeps restarting, read its log:
+Every container should be `Up`, and `postgres` and `opensearch` should be `healthy`. If the backend keeps restarting, read its log:
 
 ```bash
 docker compose logs backend --tail 100
@@ -327,12 +304,12 @@ If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add
 
 ## Backing Up
 
-Everything lives in four named volumes. Back up these two:
+Everything lives in three named volumes. Back up these two:
 
 - **`postgres`**: all of Yew Search's data, plus Hatchet's database.
 - **`hatchet-config`**: Hatchet's signing keys. Without them, the Hatchet token in your Compose file stops working.
 
-The `opensearch` volume holds the search index, which Yew Search rebuilds from Postgres. The `redis` volume holds login sessions, so losing it only logs everyone out.
+The `opensearch` volume holds the search index, which Yew Search rebuilds from Postgres.
 
 Keep a copy of your `docker-compose.yaml` as well, since it holds your secrets.
 

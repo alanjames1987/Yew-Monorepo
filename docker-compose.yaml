@@ -2,7 +2,7 @@
 #
 #   docker compose up -d
 #
-# brings up Postgres, Redis, the backend API, and the frontend SPA as one
+# brings up Postgres, the backend API, and the frontend SPA as one
 # stack.
 #
 # This file adds no services of its own - it composes the layered compose
@@ -12,7 +12,7 @@
 #
 # Each included file also works standalone for narrower use cases:
 #   docker compose -f infra/docker/docker-compose.yaml up -d
-#     -> Postgres + Redis only, for running the backend natively with
+#     -> Postgres only, for running the backend natively with
 #        `pnpm run start:dev` (see docs/docs/getting-started/local-deployment.md
 #        and the local-stack skill in ai/skills/local-stack/SKILL.md).
 

@@ -214,7 +214,7 @@ OAuth tokens are stored as JSON in the `user_integration.credentials` column in 
 
 ### Token Refresh
 
-When a Google API call returns 401, Gmail and Google Calendar call `refreshCredentials()`. It uses `CredentialService`, which takes a Redis lock per user integration (`oauth:refresh:<userIntegrationId>`, 30 second expiry) so only one task refreshes at a time, then saves the new tokens. If the refresh fails with `invalid_grant` or "Token has been expired or revoked", the task fails and the user integration's `syncStatus` becomes `reauth_required`.
+When a Google API call returns 401, Gmail and Google Calendar call `refreshCredentials()`. It uses `CredentialService`, which takes a lock per user integration (the `oauth_refresh_lock` table, 30 second expiry) so only one task refreshes at a time, then saves the new tokens. If the refresh fails with `invalid_grant` or "Token has been expired or revoked", the task fails and the user integration's `syncStatus` becomes `reauth_required`.
 
 ## Error Handling
 

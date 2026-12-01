@@ -14,7 +14,7 @@ that genuinely needs isolated unit tests.
 | `backend/src/**/entities/*.entity.ts` | **Unit tests** (existing pattern, keep it) | Co-located: `*.entity.spec.ts` |
 
 **Why the split:** the v1 app modules are thin CRUD/orchestration layers over
-Postgres, Redis, and each other - their real behavior only shows up when
+Postgres and each other - their real behavior only shows up when
 exercised through the actual HTTP surface against a real database (auth
 guards, DTO validation, TypeORM relations, session cookies all interacting
 together). Mocking all of that to unit-test a service in isolation tests the
@@ -43,7 +43,7 @@ pnpm run test:cov      # with coverage
 pnpm run test:e2e
 ```
 
-E2E tests need Postgres, Redis and OpenSearch running, and both migration sets applied to the test database first. `App.init()` doesn't run migrations, so run them yourself, the same way CI does in `.github/workflows/push->*->api-lint-e2e.yaml`:
+E2E tests need Postgres and OpenSearch running, and both migration sets applied to the test database first. `App.init()` doesn't run migrations, so run them yourself, the same way CI does in `.github/workflows/push->*->api-lint-e2e.yaml`:
 
 ```bash
 pnpm run migration-pg:run
@@ -57,11 +57,11 @@ E2E tests use `backend/test/util/app.module.ts`'s `App` helper, which boots the 
 
 `backend/test/setup.ts` loads `backend/.env.test` if present (falls back to CI-provided environment variables otherwise). **Point it at a dedicated test database, separate from local dev data.** Check `POSTGRES_DB`/`POSTGRES_URL` in `.env.test` before running `test:e2e` if you're unsure which database it targets. Running the e2e suite truncates every table in that database on every run; never point `.env.test` at a database with data you need.
 
-When you create `.env.test` from `backend/.env.test.example`, check the variable names against `backend/src/common/config/secrets.ts`: the backend reads `REDIS_HOST` and `OPENSEARCH_HOST` / `OPENSEARCH_PORT`, while the example file uses `REDIS_URL` and `OPENSEARCH_CONNECTION_URL`.
+When you create `.env.test` from `backend/.env.test.example`, check the variable names against `backend/src/common/config/secrets.ts`: the backend reads `OPENSEARCH_HOST` / `OPENSEARCH_PORT`, while the example file uses `OPENSEARCH_CONNECTION_URL`.
 
 ### Frontend Tests
 
-The frontend has Playwright tests, run with `pnpm run test` in `frontend/`. They are full-stack: they need a running backend with Postgres, Redis and OpenSearch, and they seed and clear data directly in Postgres. `.github/workflows/push->*->frontend-tests.yaml` shows the full setup CI uses.
+The frontend has Playwright tests, run with `pnpm run test` in `frontend/`. They are full-stack: they need a running backend with Postgres and OpenSearch, and they seed and clear data directly in Postgres. `.github/workflows/push->*->frontend-tests.yaml` shows the full setup CI uses.
 
 ## What This Looks Like in Practice
 

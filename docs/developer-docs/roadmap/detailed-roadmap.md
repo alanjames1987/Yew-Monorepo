@@ -31,7 +31,7 @@ This is a direct consequence of the homelab deployment goal below: running an em
 
 ### Homelab Deployment
 
-**Shipped.** A single, self-contained `docker-compose.yaml` (`infra/homelab/docker-compose.yaml`) - not a Terraform-style `infra/` module - with the six containers needed to run Yew Search on someone's own hardware: Postgres, Redis, OpenSearch, Hatchet, the backend, and the frontend. The agent and web crawler are optional add-ons with their own compose files. This is deliberately distinct from any one person's actual homelab configuration (which mixes in unrelated services); the goal is a file someone with no prior Yew-specific infrastructure can bring up as-is.
+**Shipped.** A single, self-contained `docker-compose.yaml` (`infra/homelab/docker-compose.yaml`) - not a Terraform-style `infra/` module - with the five containers needed to run Yew Search on someone's own hardware: Postgres, OpenSearch, Hatchet, the backend, and the frontend. The agent and web crawler are optional add-ons with their own compose files. This is deliberately distinct from any one person's actual homelab configuration (which mixes in unrelated services); the goal is a file someone with no prior Yew-specific infrastructure can bring up as-is.
 
 Two questions came up while building it:
 

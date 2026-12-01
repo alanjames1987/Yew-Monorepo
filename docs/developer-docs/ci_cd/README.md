@@ -31,7 +31,7 @@ infra/homelab/build-and-push.sh <service> <version>
 
 The script refuses to build unless the working tree is clean and `HEAD` is already on `origin/main`, so every image matches a commit that exists on the remote. It builds for `linux/amd64`, passes `VERSION_TAG` as a build arg, and pushes the SHA, `latest`, and version tags.
 
-`api-docs` is not supported by the script, because its build first generates the OpenAPI spec against a running Postgres and Redis. That build exists only as the GitLab CI `manual-build-api-docs` job.
+`api-docs` is not supported by the script, because its build first generates the OpenAPI spec against a running Postgres. That build exists only as the GitLab CI `manual-build-api-docs` job.
 
 Log in to the registry once before the first push, with a gitlab.com personal access token that has `read_registry` and `write_registry` (or `api`) scope:
 
@@ -96,8 +96,8 @@ All jobs in that pipeline use the same `VERSION_TAG`, so you can start several b
 
 These run on every push to any branch:
 
-- `.github/workflows/push->*->api-lint-e2e.yaml` - lints the backend, runs unit tests, runs the Postgres and OpenSearch migrations, then runs the e2e suite against Postgres, Redis and OpenSearch service containers. This is the workflow that shows whether a backend change is safe.
-- `.github/workflows/push->*->frontend-tests.yaml` - builds and starts the backend against Postgres, Redis and OpenSearch, then runs the frontend Playwright tests.
+- `.github/workflows/push->*->api-lint-e2e.yaml` - lints the backend, runs unit tests, runs the Postgres and OpenSearch migrations, then runs the e2e suite against Postgres and OpenSearch service containers. This is the workflow that shows whether a backend change is safe.
+- `.github/workflows/push->*->frontend-tests.yaml` - builds and starts the backend against Postgres and OpenSearch, then runs the frontend Playwright tests.
 
 ### Manual Build Workflows
 
