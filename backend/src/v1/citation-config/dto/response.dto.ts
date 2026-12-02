@@ -12,8 +12,14 @@ export class CitationConfigResult {
   @ApiProperty({ type: String })
   public id: string;
 
-  @ApiProperty({ type: String })
-  public userId: string;
+  @ApiProperty({
+    type: String,
+    description: 'The organization that owns it',
+  })
+  public organizationId: string;
+
+  @ApiProperty({ type: String, description: 'Who created it' })
+  public createdByUserId: string;
 
   @ApiProperty({ type: String, example: 'infinity' })
   public provider: string;

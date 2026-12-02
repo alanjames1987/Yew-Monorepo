@@ -11,6 +11,9 @@ import { UserIntegrationEntity } from '../../user-integration/entities/user-inte
 
 import { UserIntegrationContentEntity } from './user-integration-content.entity';
 
+// Plain uuid: these tests only load this entity, not organization.
+const ORGANIZATION_ID = '00000000-0000-4000-8000-000000000001';
+
 describe('UserIntegrationContentEntity (Postgres Integration)', () => {
   let moduleRef: TestingModule;
   let dataSource: DataSource;
@@ -88,6 +91,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create user integration (Gmail)
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
+    userIntegration.organizationId = ORGANIZATION_ID;
     userIntegration.integrationDomain = 'gmail';
     userIntegration.credentials = { accessToken: 'test-token' };
     userIntegration.config = {};
@@ -96,6 +100,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create Gmail email content
     const content = new UserIntegrationContentEntity();
     content.userId = user.id;
+    content.organizationId = ORGANIZATION_ID;
     content.userIntegrationId = userIntegration.id;
     content.integrationDomain = 'gmail';
     content.content = {
@@ -160,6 +165,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create user integration (Slack)
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
+    userIntegration.organizationId = ORGANIZATION_ID;
     userIntegration.integrationDomain = 'slack';
     userIntegration.credentials = { accessToken: 'xoxb-test-token' };
     userIntegration.config = { channel: '#engineering' };
@@ -168,6 +174,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create Slack message content
     const content = new UserIntegrationContentEntity();
     content.userId = user.id;
+    content.organizationId = ORGANIZATION_ID;
     content.userIntegrationId = userIntegration.id;
     content.integrationDomain = 'slack';
     content.content = {
@@ -218,6 +225,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create user integration (FTP)
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
+    userIntegration.organizationId = ORGANIZATION_ID;
     userIntegration.integrationDomain = 'ftp';
     userIntegration.credentials = {
       host: 'ftp.example.com',
@@ -230,6 +238,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // Create FTP file content
     const content = new UserIntegrationContentEntity();
     content.userId = user.id;
+    content.organizationId = ORGANIZATION_ID;
     content.userIntegrationId = userIntegration.id;
     content.integrationDomain = 'ftp';
     content.content = {
@@ -283,6 +292,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     const userIntegration = await userIntegrationRepo.save(
       userIntegrationRepo.create({
         userId: user1.id,
+        organizationId: ORGANIZATION_ID,
         integrationDomain: 'hello-world',
         credentials: {},
         config: {},
@@ -291,6 +301,7 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
 
     const content = contentRepo.create({
       userId: user2.id,
+      organizationId: ORGANIZATION_ID,
       userIntegrationId: userIntegration.id,
       integrationDomain: 'hello-world',
       content: {},

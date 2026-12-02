@@ -41,7 +41,7 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
     return { client, transport };
   }
 
-  it("fetches a content record's full body and a distinct user's own integration is not readable", async () => {
+  it("fetches a content record's full body, and someone outside the organization can't", async () => {
     const { user, cookie } = await createUserAndSessionCookie({
       options,
       user: userMock.user,
@@ -73,12 +73,17 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       }),
     );
 
-    // A second user who owns nothing here - proves readOne is actually
-    // ownership-scoped, not just "any authenticated user can read any id."
+    // A second user outside the organization - proves readOne is actually
+    // scoped, not just "any authenticated user can read any id." Members
+    // of the organization share its content (Trello yZHpHevi).
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
     });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [other.user.id],
+    );
 
     const { client, transport } = await connectClient({ Cookie: cookie });
 

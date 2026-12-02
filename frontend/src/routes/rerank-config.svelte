@@ -32,7 +32,8 @@
 
   interface RerankConfigResult {
     id: string;
-    userId: string;
+    organizationId: string;
+    createdByUserId: string;
     provider: string;
     name: string | null;
     model: string;
@@ -334,6 +335,7 @@
         </h1>
         <p class="text-muted-foreground mt-2">
           Cross-encoder rerankers that reorder search results by relevance.
+          Shared with everyone in your organization.
         </p>
       </div>
       <Button onclick={openCreate} class="shrink-0 gap-2">

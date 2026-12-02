@@ -93,7 +93,7 @@ export class EmbeddingOpenSearchService {
    * cosine (near-universal for text embeddings).
    *
    * `engine: 'lucene'` deliberately, not the default `faiss` - every
-   * vector search here is always filtered by userId (see searchVector()
+   * vector search here is always filtered by integration (see searchVector()
    * below), and lucene's efficient k-NN filtering (filter evaluated
    * during graph traversal, not as a post-filter) handles that
    * consistently; faiss's filtering story is engine-version-dependent.
@@ -318,7 +318,9 @@ export class EmbeddingOpenSearchService {
   async searchVector(
     embeddingConfigId: string,
     queryVector: number[],
-    userId: string,
+    // The integrations whose content the caller may see: every integration
+    // in their organization (SearchService.readOrganizationScope)
+    scopeUserIntegrationIds: string[],
     options: {
       k?: number;
       inUserIntegrationIds?: string[];
@@ -337,7 +339,9 @@ export class EmbeddingOpenSearchService {
     const index = embeddingIndexName(embeddingConfigId);
     const k = options.k ?? 10;
 
-    const filter: Record<string, any>[] = [{ term: { userId } }];
+    const filter: Record<string, any>[] = [
+      { terms: { userIntegrationId: scopeUserIntegrationIds } },
+    ];
     if (options.inUserIntegrationIds?.length) {
       filter.push({
         terms: { userIntegrationId: options.inUserIntegrationIds },

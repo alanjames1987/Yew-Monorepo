@@ -370,7 +370,7 @@ describe('SearchController rag (e2e)', () => {
     expect(events[0].type).toBe('error');
   });
 
-  it("(error) error event for another user's RAG config, without calling the model", async () => {
+  it('(success) summarizes with a RAG config another member of the organization made', async () => {
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
@@ -386,9 +386,8 @@ describe('SearchController rag (e2e)', () => {
     const response = await summarize(searchQueryId).expect(200);
     const events = parseSseEvents(response.text);
 
-    expect(events).toHaveLength(1);
-    expect(events[0].type).toBe('error');
-    expect(llm.requests.length).toBe(before);
+    expect(events.map((event) => event.type)).not.toContain('error');
+    expect(llm.requests.length).toBeGreaterThan(before);
   });
 
   it('(error) 400 when the search was created without a ragConfigId', async () => {

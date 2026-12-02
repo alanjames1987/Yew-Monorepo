@@ -16,14 +16,20 @@ import {
 // many results to keep). How a config is wired into search is decided
 // later, not here.
 @Entity('rerank_config')
-@Index(['userId'])
+@Index(['organizationId'])
+@Index(['createdByUserId'])
 export class RerankConfigEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
-  // Whose config this is (and whose API key it holds)
+  // The organization that owns this config (and its API key). Every
+  // member uses the organization's configs (Trello yZHpHevi).
   @Column({ type: 'uuid' })
-  public userId: string;
+  public organizationId: string;
+
+  // Who created it. Kept for auditing; it gives no extra access.
+  @Column({ type: 'uuid' })
+  public createdByUserId: string;
 
   // Routing key for rerank() - code-defined, not a foreign key
   // (e.g. 'infinity', 'cohere', 'jina', 'voyage')

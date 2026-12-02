@@ -30,6 +30,8 @@ import { SearchRagService } from './search-rag.service';
 import { SearchAgentService } from './search-agent.service';
 import { ContentChunkOpenSearchService } from './chunking/content-chunk-opensearch.service';
 import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.service';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
+import { UserIntegrationModule } from '../user-integration/user-integration.module';
 
 @Module({
   imports: [
@@ -42,6 +44,8 @@ import { ContentChunkIndexerService } from './chunking/content-chunk-indexer.ser
     CitationConfigModule,
     RagOutputModule,
     AgentOutputModule,
+    OrganizationUserModule,
+    UserIntegrationModule,
   ],
   controllers: [SearchController, SearchQueryController],
   providers: [

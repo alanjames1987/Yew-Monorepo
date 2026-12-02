@@ -18,14 +18,20 @@ import {
 // How a config is wired into the summary pipeline is decided later, not
 // here.
 @Entity('citation_config')
-@Index(['userId'])
+@Index(['organizationId'])
+@Index(['createdByUserId'])
 export class CitationConfigEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
-  // Whose config this is (and whose API key it holds)
+  // The organization that owns this config (and its API key). Every
+  // member uses the organization's configs (Trello yZHpHevi).
   @Column({ type: 'uuid' })
-  public userId: string;
+  public organizationId: string;
+
+  // Who created it. Kept for auditing; it gives no extra access.
+  @Column({ type: 'uuid' })
+  public createdByUserId: string;
 
   // Routing key for the cross-encoder call - code-defined, not a foreign key
   // (e.g. 'infinity', 'cohere', 'jina', 'voyage')

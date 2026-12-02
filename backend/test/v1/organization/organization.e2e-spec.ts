@@ -67,7 +67,8 @@ describe('Organizations and teams (e2e)', () => {
       const team = await mainTeamOf(organizations[0].id);
       expect(team.name).toBe('Main');
 
-      const expected = [first.id, second.id].sort();
+      // The signed-in account joined when it was created, like every account
+      const expected = [user.id, first.id, second.id].sort();
       const members = await list('organization-user');
       const teamMembers = await list(`team-user?teamId=${team.id}`);
       expect(members.map((m: any) => m.userId).sort()).toEqual(expected);
@@ -95,8 +96,9 @@ describe('Organizations and teams (e2e)', () => {
       );
 
       expect(await list('organization')).toHaveLength(1);
-      expect(await list('organization-user')).toHaveLength(4);
-      expect(await list('team-user')).toHaveLength(4);
+      // the four new accounts and the signed-in one
+      expect(await list('organization-user')).toHaveLength(5);
+      expect(await list('team-user')).toHaveLength(5);
     });
 
     it('the bootstrap account creates the default organization', async () => {
@@ -120,7 +122,8 @@ describe('Organizations and teams (e2e)', () => {
   describe('deleted accounts', () => {
     it('leave every organization and team', async () => {
       await create('organization', { name: 'A' });
-      expect(await list('team-user')).toHaveLength(1);
+      // the default organization's Main team and A's
+      expect(await list('team-user')).toHaveLength(2);
 
       await http('delete', `user/${user.id}`).expect(204);
 
@@ -169,25 +172,17 @@ describe('Organizations and teams (e2e)', () => {
       expect(read.body.result.name).toBe('B');
     });
 
-    it('deleting one deletes its teams and memberships, not its people', async () => {
-      const organization = await create('organization', { name: 'A' });
-      await create('team', { organizationId: organization.id, name: 'T' });
-
-      await http('delete', `organization/${organization.id}`).expect(204);
-
-      expect(await list('organization')).toHaveLength(0);
-      expect(await list('organization-user')).toHaveLength(0);
-      expect(await list('team')).toHaveLength(0);
-      expect(await list('team-user')).toHaveLength(0);
-      await http('get', `user/${user.id}`).expect(200);
-    });
-
-    it("the default one can't be deleted", async () => {
+    it("can't be deleted, the default one included", async () => {
       await createUser();
-      const [organization] = await list('organization');
+      const organization = await create('organization', { name: 'A' });
+      const [defaultOrganization] = (await list('organization')).filter(
+        (o: { isDefault: boolean }) => o.isDefault,
+      );
 
-      await http('delete', `organization/${organization.id}`).expect(409);
-      await http('get', `organization/${organization.id}`).expect(200);
+      for (const { id } of [organization, defaultOrganization]) {
+        await http('delete', `organization/${id}`).expect(404);
+        await http('get', `organization/${id}`).expect(200);
+      }
     });
 
     it('rejects a blank name, an unknown id and a malformed id', async () => {
@@ -235,7 +230,8 @@ describe('Organizations and teams (e2e)', () => {
       await http('delete', `organization-user/${membership.id}`).expect(204);
 
       expect(await list(`team-user?organizationId=${a.id}`)).toHaveLength(0);
-      expect(await list(`team-user?userId=${user.id}`)).toHaveLength(1);
+      // still on the default organization's Main team and B's
+      expect(await list(`team-user?userId=${user.id}`)).toHaveLength(2);
     });
 
     it('rejects a duplicate and an unknown organization', async () => {
@@ -310,7 +306,8 @@ describe('Organizations and teams (e2e)', () => {
 
       await http('delete', `team-user/${member.id}`).expect(204);
       expect(await list(`team-user?teamId=${team.id}`)).toHaveLength(0);
-      expect(await list('organization-user')).toHaveLength(1);
+      // still in the default organization and A
+      expect(await list('organization-user')).toHaveLength(2);
     });
 
     it("rejects someone who isn't in the organization, and an unknown team", async () => {

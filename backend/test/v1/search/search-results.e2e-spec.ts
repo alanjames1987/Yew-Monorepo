@@ -44,10 +44,16 @@ describe('SearchController results (e2e)', () => {
     await clearSearchIndices(app);
   });
 
-  async function seedIntegration(userId: string, name: string) {
+  // organizationId defaults to the owner's (the default organization)
+  async function seedIntegration(
+    userId: string,
+    name: string,
+    organizationId?: string,
+  ) {
     return options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId,
+        organizationId,
         integrationDomain: 'hello-world',
         name,
         lastSyncAt: new Date(),
@@ -131,6 +137,43 @@ describe('SearchController results (e2e)', () => {
     expect(response.body.searchQueryId).toBe(id);
     expect(response.body.pagination.total).toBe(1);
     expect(response.body.results.map((r) => r.id)).toEqual([kept.id]);
+  });
+
+  it("(success) finds other members' content, not another organization's", async () => {
+    // Content is shared with everyone in its organization (Trello yZHpHevi)
+    const other = await createUserAndSessionCookie({
+      options,
+      user: userMock.user2,
+    });
+    const shared = await seedContent(
+      other.user.id,
+      (await seedIntegration(other.user.id, 'Theirs')).id,
+      'shared',
+      'Gary the snail ran away from home',
+    );
+
+    const elsewhere = await request(app.getHttpServer())
+      .post('/v1/organization')
+      .set('Cookie', cookie)
+      .send({ name: 'Elsewhere' })
+      .expect(201);
+    await seedContent(
+      other.user.id,
+      (await seedIntegration(other.user.id, 'Away', elsewhere.body.result.id))
+        .id,
+      'elsewhere',
+      'Gary the snail ran away again',
+    );
+
+    const id = await createSearch({ q: 'snail' });
+
+    const response = await request(app.getHttpServer())
+      .get('/v1/search/results')
+      .query({ searchQueryId: id })
+      .set('Cookie', cookie)
+      .expect(200);
+
+    expect(response.body.results.map((r) => r.id)).toEqual([shared.id]);
   });
 
   it('(success) saves topResults on the first page-1 request only', async () => {

@@ -18,7 +18,8 @@ import {
 // deleted (ON DELETE CASCADE).
 @Entity('rag_config_history')
 @Index(['ragConfigId'])
-@Index(['userId'])
+@Index(['organizationId'])
+@Index(['createdByUserId'])
 export class RagConfigHistoryEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
@@ -28,11 +29,14 @@ export class RagConfigHistoryEntity {
   @Column({ type: 'uuid' })
   public ragConfigId: string;
 
-  // Carried down from the parent rag_config (cascade-FK rule), so history can
-  // be scoped to the owner without a join. Read off the rag_config at write
-  // time.
+  // Carried down from the parent config at write time (ancestor-key rule),
+  // so history can be scoped to the owning organization without a join.
   @Column({ type: 'uuid' })
-  public userId: string;
+  public organizationId: string;
+
+  // Who made the change this row records.
+  @Column({ type: 'uuid' })
+  public createdByUserId: string;
 
   // Full snapshot of the rag_config's fields as they were at this moment.
   // The secret apiKey is deliberately excluded - it's never returned over the

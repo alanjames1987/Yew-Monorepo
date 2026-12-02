@@ -4,10 +4,3 @@ export class OrganizationNotFoundError extends Error {
     this.name = 'organization.notFound';
   }
 }
-
-export class OrganizationDefaultDeleteError extends Error {
-  constructor(public id: string) {
-    super('The default organization cannot be deleted');
-    this.name = 'organization.defaultDelete';
-  }
-}

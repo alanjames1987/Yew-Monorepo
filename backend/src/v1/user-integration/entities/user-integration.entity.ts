@@ -21,6 +21,7 @@ export enum UserIntegrationSyncStatus {
 
 @Entity('user_integration')
 @Index(['userId'])
+@Index(['organizationId'])
 // No uniqueness constraint on (userId, integrationDomain) - a user can have
 // multiple integrations of the same domain (e.g. several crawlers pointed
 // at different sites). Not partial-indexable anyway even if we wanted
@@ -41,6 +42,11 @@ export class UserIntegrationEntity {
   // Foreign key reference to the user who owns this integration
   @Column({ type: 'uuid' })
   public userId: string;
+
+  // The organization this integration's content is shared with. Its
+  // members search it with the organization's embedding configs.
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   // File path or registry key for the integration implementation (e.g., "integrations/slack")
   @Column({ type: 'varchar', length: 255 })

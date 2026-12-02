@@ -44,6 +44,8 @@ import { UserSessionEntity } from '../../src/v1/user-session/entities/user-sessi
 import { UserEntity } from '../../src/v1/user/entities/user.entity';
 import { UserIntegrationEntity } from '../../src/v1/user-integration/entities/user-integration.entity';
 import { UserIntegrationContentEntity } from '../../src/v1/user-integration-content/entities/user-integration-content.entity';
+import { OrganizationService } from '../../src/v1/organization/organization.service';
+import { OrganizationUserService } from '../../src/v1/organization-user/organization-user.service';
 
 // integration polling
 
@@ -55,6 +57,81 @@ let _app: INestApplication;
 let _dataSource: DataSource;
 
 const REPOSITORIES: any = {};
+
+// Tests insert accounts, integrations and content straight through these
+// repositories, skipping the services that handle organizations (Trello
+// yZHpHevi). Do what those services do, so test data looks like real data:
+// a new account joins the default organization (UserService.createOne), an
+// integration goes in its owner's organization (UserIntegrationService),
+// and content takes its integration's (ContentReconciliationService).
+// Only these test-facing wrappers change; the app's repositories don't.
+function fillOrganizationOnSave(app: NestExpressApplication) {
+  const organizationService = app.get(OrganizationService);
+  const organizationUserService = app.get(OrganizationUserService);
+  const dataSource = app.get(DataSource);
+
+  const wrap = (
+    repository: Repository<any>,
+    before: (entity: any) => Promise<void>,
+    after: (entity: any) => Promise<void> = async () => {},
+  ) => {
+    const wrapper = Object.create(repository);
+    wrapper.save = async (entityOrEntities: any, options?: any) => {
+      const entities = Array.isArray(entityOrEntities)
+        ? entityOrEntities
+        : [entityOrEntities];
+      const isNew = entities.map((entity) => !entity.id);
+      for (const entity of entities) {
+        await before(entity);
+      }
+      const saved = await repository.save(entityOrEntities, options);
+      const savedList = Array.isArray(saved) ? saved : [saved];
+      for (const [index, entity] of savedList.entries()) {
+        if (isNew[index]) {
+          await after(entity);
+        }
+      }
+      return saved;
+    };
+    return wrapper;
+  };
+
+  REPOSITORIES.user = wrap(
+    REPOSITORIES.user,
+    async () => {},
+    (user) =>
+      dataSource.transaction((manager) =>
+        organizationService.addUserToDefault(user.id, manager),
+      ),
+  );
+
+  const userIntegrationRepository: Repository<UserIntegrationEntity> =
+    REPOSITORIES.userIntegration;
+  REPOSITORIES.userIntegration = wrap(
+    userIntegrationRepository,
+    async (entity) => {
+      if (!entity.organizationId && entity.userId) {
+        entity.organizationId =
+          await organizationUserService.readOrganizationIdForUser(
+            entity.userId,
+          );
+      }
+    },
+  );
+
+  REPOSITORIES.userIntegrationContent = wrap(
+    REPOSITORIES.userIntegrationContent,
+    async (entity) => {
+      if (!entity.organizationId && entity.userIntegrationId) {
+        const parent = await userIntegrationRepository.findOne({
+          where: { id: entity.userIntegrationId },
+          withDeleted: true,
+        });
+        entity.organizationId = parent?.organizationId;
+      }
+    },
+  );
+}
 
 class NoopLogger implements LoggerService {
   log(message: any, ...optionalParams: any[]) {}
@@ -140,6 +217,8 @@ export class App {
     REPOSITORIES.userIntegrationContent = app.get<
       Repository<UserIntegrationContentEntity>
     >(getRepositoryToken(UserIntegrationContentEntity));
+
+    fillOrganizationOnSave(app);
 
     // Get DataSource for database operations like clearing tables
     _dataSource = app.get(DataSource);

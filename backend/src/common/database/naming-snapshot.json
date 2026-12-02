@@ -4,14 +4,15 @@
       "apiKey": "api_key",
       "baseUrl": "base_url",
       "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
       "id": "id",
       "maxSteps": "max_steps",
       "model": "model",
       "name": "name",
+      "organizationId": "organization_id",
       "prompt": "prompt",
       "provider": "provider",
-      "updatedAt": "updated_at",
-      "userId": "user_id"
+      "updatedAt": "updated_at"
     },
     "primaryKey": [
       "id"
@@ -19,9 +20,15 @@
     "foreignKeys": [],
     "indices": [
       {
-        "name": "IDX_0feda6bff9ed0a31edf8475394",
+        "name": "IDX_353dec54b29c1418ebb691b07d",
         "columns": [
-          "user_id"
+          "created_by_user_id"
+        ]
+      },
+      {
+        "name": "IDX_fe1fde928168dc8c9c7dd01082",
+        "columns": [
+          "organization_id"
         ]
       }
     ],
@@ -31,9 +38,10 @@
     "columns": {
       "agentConfigId": "agent_config_id",
       "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
       "id": "id",
-      "snapshot": "snapshot",
-      "userId": "user_id"
+      "organizationId": "organization_id",
+      "snapshot": "snapshot"
     },
     "primaryKey": [
       "id"
@@ -55,9 +63,15 @@
         ]
       },
       {
-        "name": "IDX_bca431c0122eb48a949408f694",
+        "name": "IDX_728c1d384fd07388984cca74be",
         "columns": [
-          "user_id"
+          "organization_id"
+        ]
+      },
+      {
+        "name": "IDX_fc840099042cdcb467d46b1c0b",
+        "columns": [
+          "created_by_user_id"
         ]
       }
     ],
@@ -152,13 +166,14 @@
       "apiKey": "api_key",
       "baseUrl": "base_url",
       "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
       "id": "id",
       "minConfidence": "min_confidence",
       "model": "model",
       "name": "name",
+      "organizationId": "organization_id",
       "provider": "provider",
-      "updatedAt": "updated_at",
-      "userId": "user_id"
+      "updatedAt": "updated_at"
     },
     "primaryKey": [
       "id"
@@ -166,9 +181,15 @@
     "foreignKeys": [],
     "indices": [
       {
-        "name": "IDX_fef69b4c02311890c44021ebe7",
+        "name": "IDX_cb54de9a72ac9e441ee7eeca8f",
         "columns": [
-          "user_id"
+          "organization_id"
+        ]
+      },
+      {
+        "name": "IDX_cdfe46e9f56e9dae20a740bf8c",
+        "columns": [
+          "created_by_user_id"
         ]
       }
     ],
@@ -182,13 +203,14 @@
       "chunkOverlap": "chunk_overlap",
       "chunkSize": "chunk_size",
       "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
       "dimension": "dimension",
       "id": "id",
       "model": "model",
       "name": "name",
+      "organizationId": "organization_id",
       "provider": "provider",
-      "updatedAt": "updated_at",
-      "userId": "user_id"
+      "updatedAt": "updated_at"
     },
     "primaryKey": [
       "id"
@@ -196,9 +218,15 @@
     "foreignKeys": [],
     "indices": [
       {
-        "name": "IDX_9776dae0d3b711bf63ed247fce",
+        "name": "IDX_120934bc87d3ec7b0bb303add3",
         "columns": [
-          "user_id"
+          "organization_id"
+        ]
+      },
+      {
+        "name": "IDX_2660de45cf72a42864c513e511",
+        "columns": [
+          "created_by_user_id"
         ]
       }
     ],
@@ -479,13 +507,14 @@
       "apiKey": "api_key",
       "baseUrl": "base_url",
       "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
       "id": "id",
       "model": "model",
       "name": "name",
+      "organizationId": "organization_id",
       "prompt": "prompt",
       "provider": "provider",
-      "updatedAt": "updated_at",
-      "userId": "user_id"
+      "updatedAt": "updated_at"
     },
     "primaryKey": [
       "id"
@@ -493,9 +522,15 @@
     "foreignKeys": [],
     "indices": [
       {
-        "name": "IDX_2c78ca63d47a36113d7717a300",
+        "name": "IDX_86f5164333cd25112d614d86a0",
         "columns": [
-          "user_id"
+          "organization_id"
+        ]
+      },
+      {
+        "name": "IDX_f1fe05535f343f76f0280a8553",
+        "columns": [
+          "created_by_user_id"
         ]
       }
     ],
@@ -504,10 +539,11 @@
   "rag_config_history": {
     "columns": {
       "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
       "id": "id",
+      "organizationId": "organization_id",
       "ragConfigId": "rag_config_id",
-      "snapshot": "snapshot",
-      "userId": "user_id"
+      "snapshot": "snapshot"
     },
     "primaryKey": [
       "id"
@@ -515,15 +551,21 @@
     "foreignKeys": [],
     "indices": [
       {
-        "name": "IDX_802d382a592a9bb92513fadeaa",
+        "name": "IDX_87c9a8047c7ed2f8abb6988c41",
         "columns": [
-          "user_id"
+          "created_by_user_id"
         ]
       },
       {
         "name": "IDX_9a5a52740320671eb119f03053",
         "columns": [
           "rag_config_id"
+        ]
+      },
+      {
+        "name": "IDX_f92a7499ae3279bc69c1600c10",
+        "columns": [
+          "organization_id"
         ]
       }
     ],
@@ -582,13 +624,14 @@
       "baseUrl": "base_url",
       "candidateLimit": "candidate_limit",
       "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
       "id": "id",
       "model": "model",
       "name": "name",
+      "organizationId": "organization_id",
       "provider": "provider",
       "topN": "top_n",
-      "updatedAt": "updated_at",
-      "userId": "user_id"
+      "updatedAt": "updated_at"
     },
     "primaryKey": [
       "id"
@@ -596,9 +639,15 @@
     "foreignKeys": [],
     "indices": [
       {
-        "name": "IDX_6f58ff6971a432b2e84cb64eff",
+        "name": "IDX_67b334c1ac36212971b0d30051",
         "columns": [
-          "user_id"
+          "organization_id"
+        ]
+      },
+      {
+        "name": "IDX_b47a664b6600e08fb338a2a65d",
+        "columns": [
+          "created_by_user_id"
         ]
       }
     ],
@@ -838,6 +887,7 @@
       "lastSyncAt": "last_sync_at",
       "name": "name",
       "nextSyncAt": "next_sync_at",
+      "organizationId": "organization_id",
       "pollIntervalMinutes": "poll_interval_minutes",
       "syncState": "sync_state",
       "syncStatus": "sync_status",
@@ -875,6 +925,12 @@
         "columns": [
           "next_sync_at"
         ]
+      },
+      {
+        "name": "IDX_e0876a0025501524c246545227",
+        "columns": [
+          "organization_id"
+        ]
       }
     ],
     "uniques": []
@@ -890,6 +946,7 @@
       "id": "id",
       "integrationDomain": "integration_domain",
       "integrationVersion": "integration_version",
+      "organizationId": "organization_id",
       "searchableText": "searchable_text",
       "updatedAt": "updated_at",
       "userId": "user_id",
@@ -918,6 +975,12 @@
         "name": "IDX_3f147c8e29abe4b31b9a440adb",
         "columns": [
           "external_id"
+        ]
+      },
+      {
+        "name": "IDX_67c54758c0c35450d8580d4c30",
+        "columns": [
+          "organization_id"
         ]
       },
       {

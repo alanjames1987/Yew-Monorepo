@@ -37,7 +37,8 @@
     heading?: 'h1' | 'h2';
     organizationId?: string;
     createDescription: string;
-    deleteDescription: string;
+    // Leave out to hide Delete (organizations can't be deleted for now)
+    deleteDescription?: string;
   } = $props();
 
   const itemsPerPage = 10;
@@ -162,7 +163,10 @@
 
     if (modalParam === 'edit' || modalParam === 'delete') {
       const item = items.find((i) => i.id === modalId);
-      if (item && !(modalParam === 'delete' && item.isDefault)) {
+      if (
+        item &&
+        !(modalParam === 'delete' && (item.isDefault || !deleteDescription))
+      ) {
         target = item;
         name = item.name;
         modal = modalParam;
@@ -238,7 +242,7 @@
               <Pencil class="h-4 w-4" />
               <span class="hidden sm:inline">Edit</span>
             </Button>
-            {#if !item.isDefault}
+            {#if deleteDescription && !item.isDefault}
               <Button
                 variant="outline"
                 size="sm"

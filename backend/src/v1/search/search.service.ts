@@ -31,6 +31,8 @@ import {
   SEARCH_RAG_DEFAULT_TOP_K,
   SEARCH_RAG_MAX_TOP_K,
 } from './search-rag.prompt';
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { UserIntegrationService } from '../user-integration/user-integration.service';
 
 // Fallback passage length (chars) when a candidate has no matching chunk in
 // the chunk index - the reranker gets a truncated slice of searchableText
@@ -374,7 +376,26 @@ export class SearchService {
     private readonly rerankConfigService: RerankConfigService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
+    private readonly userIntegrationService: UserIntegrationService,
   ) {}
+
+  /**
+   * What a search may return: the content of every integration in the
+   * caller's organization, so its members find each other's content
+   * (Trello yZHpHevi). user_id still says whose content it is; permissions
+   * will narrow this later. OpenSearch documents carry userIntegrationId but
+   * no organization id, so the indexes are filtered by integration.
+   */
+  private async readOrganizationScope(
+    userId: string,
+  ): Promise<{ organizationId: string; userIntegrationIds: string[] }> {
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(userId);
+    const userIntegrationIds =
+      await this.userIntegrationService.readIdsByOrganizationId(organizationId);
+    return { organizationId, userIntegrationIds };
+  }
 
   /**
    * Convert UserIntegrationContentEntity to UserIntegrationContent domain object
@@ -387,6 +408,7 @@ export class SearchService {
     return {
       id: entity.id,
       userId: entity.userId,
+      organizationId: entity.organizationId,
       userIntegrationId: entity.userIntegrationId,
       integrationDomain: entity.integrationDomain,
       integrationVersion: entity.integrationVersion,
@@ -815,6 +837,8 @@ export class SearchService {
       return passages;
     }
 
+    const scope = await this.readOrganizationScope(userId);
+
     const request = {
       index: CONTENT_CHUNKS_INDEX,
       body: {
@@ -829,7 +853,7 @@ export class SearchService {
             // matched (see buildChunkPhraseShoulds).
             should: this.buildChunkPhraseShoulds(query),
             filter: [
-              { term: { userId } },
+              { terms: { userIntegrationId: scope.userIntegrationIds } },
               { terms: { contentId: contentIds } },
             ],
           },
@@ -1023,8 +1047,9 @@ export class SearchService {
       // content record - hydrate whatever wasn't already fetched by a
       // text engine in one batch query.
       if (missingIds.size > 0) {
+        const { organizationId } = await this.readOrganizationScope(userId);
         const missingEntities = await this.contentRepository.find({
-          where: { id: In(Array.from(missingIds)), userId },
+          where: { id: In(Array.from(missingIds)), organizationId },
         });
         for (const entity of missingEntities) {
           contentById.set(entity.id, this.toContent(entity));
@@ -1290,7 +1315,10 @@ export class SearchService {
       // a `.keyword` subfield - they're never full-text searched, only
       // filtered via exact term/terms, so no analyzed sibling exists to
       // route around.
-      const filter: Record<string, any>[] = [{ term: { userId } }];
+      const scope = await this.readOrganizationScope(userId);
+      const filter: Record<string, any>[] = [
+        { terms: { userIntegrationId: scope.userIntegrationIds } },
+      ];
 
       if (values.createdAtFrom || values.createdAtTo) {
         const range: Record<string, any> = {};
@@ -1480,6 +1508,7 @@ export class SearchService {
           return {
             id: hit._id as string,
             userId: source.userId,
+            organizationId: scope.organizationId,
             userIntegrationId: source.userIntegrationId,
             integrationDomain: source.integrationDomain,
             integrationVersion: source.integrationVersion,
@@ -1564,7 +1593,10 @@ export class SearchService {
     };
 
     try {
-      const filter: Record<string, any>[] = [{ term: { userId } }];
+      const scope = await this.readOrganizationScope(userId);
+      const filter: Record<string, any>[] = [
+        { terms: { userIntegrationId: scope.userIntegrationIds } },
+      ];
       const mustNot: Record<string, any>[] = [];
 
       if (values.inUserIntegrationIds?.length) {
@@ -1671,7 +1703,10 @@ export class SearchService {
       const entities =
         contentIds.length > 0
           ? await this.contentRepository.find({
-              where: { id: In(contentIds), userId },
+              where: {
+                id: In(contentIds),
+                organizationId: scope.organizationId,
+              },
             })
           : [];
       const contentById = new Map<string, UserIntegrationContent>(
@@ -1779,7 +1814,7 @@ export class SearchService {
         await this.embeddingOpenSearchService.searchVector(
           embeddingConfigId,
           queryVector,
-          userId,
+          (await this.readOrganizationScope(userId)).userIntegrationIds,
           {
             k: (skip + limit) * 4,
             inUserIntegrationIds: values.inUserIntegrationIds,

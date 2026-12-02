@@ -23,7 +23,8 @@ import { AgentConfigEntity } from './agent-config.entity';
 // write-only apiKey secret, so history reads never leak credentials.
 @Entity('agent_config_history')
 @Index(['agentConfigId'])
-@Index(['userId'])
+@Index(['organizationId'])
+@Index(['createdByUserId'])
 export class AgentConfigHistoryEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
@@ -32,9 +33,14 @@ export class AgentConfigHistoryEntity {
   @Column({ type: 'uuid' })
   public agentConfigId: string;
 
-  // Ancestor id carried off the parent agent_config at write time.
+  // Carried down from the parent config at write time (ancestor-key rule),
+  // so history can be scoped to the owning organization without a join.
   @Column({ type: 'uuid' })
-  public userId: string;
+  public organizationId: string;
+
+  // Who made the change this row records.
+  @Column({ type: 'uuid' })
+  public createdByUserId: string;
 
   // Full snapshot of the agent_config's fields as they were when this row was
   // written (public shape - no apiKey).

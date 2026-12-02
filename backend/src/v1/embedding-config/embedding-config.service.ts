@@ -29,11 +29,14 @@ import { embeddingConfigLogs } from './embedding-config.log';
 // FlattenConfigTables migration).
 const DEFAULT_VECTOR_SIMILARITY = 'cosine';
 
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+
 // Domain types
 
 export interface EmbeddingConfig {
   id: string;
-  userId: string;
+  organizationId: string;
+  createdByUserId: string;
   provider: string;
   name: string | null;
   model: string;
@@ -91,7 +94,13 @@ export class EmbeddingConfigService {
     private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
+
+  // Configs belong to the caller's organization (Trello yZHpHevi)
+  private organizationIdFor(userId: string): Promise<string> {
+    return this.organizationUserService.readOrganizationIdForUser(userId);
+  }
 
   private toEmbeddingConfig(
     entity: EmbeddingConfigEntity,
@@ -99,7 +108,8 @@ export class EmbeddingConfigService {
   ): EmbeddingConfig {
     const domainObject: EmbeddingConfig = {
       id: entity.id,
-      userId: entity.userId,
+      organizationId: entity.organizationId,
+      createdByUserId: entity.createdByUserId,
       provider: entity.provider,
       name: entity.name,
       model: entity.model,
@@ -176,7 +186,8 @@ export class EmbeddingConfigService {
     }
 
     const entity = this.embeddingConfigRepository.create({
-      userId: values.userId,
+      organizationId: await this.organizationIdFor(values.userId),
+      createdByUserId: values.userId,
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -235,7 +246,9 @@ export class EmbeddingConfigService {
 
     const qb =
       this.embeddingConfigRepository.createQueryBuilder('embedding_config');
-    qb.where('embedding_config.user_id = :userId', { userId: values.userId });
+    qb.where('embedding_config.organization_id = :organizationId', {
+      organizationId: await this.organizationIdFor(values.userId),
+    });
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('embedding_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -255,13 +268,17 @@ export class EmbeddingConfigService {
   }
 
   /**
-   * Every config this user has marked Always Apply, unpaginated - the set
+   * Every config in this user's organization marked Always Apply,
+   * unpaginated - the set
    * UserIntegrationEmbeddingConfigService.attachAlwaysApplyConfigs attaches
    * to a newly created integration.
    */
   async readManyAlwaysApply(userId: string): Promise<EmbeddingConfig[]> {
     const entities = await this.embeddingConfigRepository.find({
-      where: { userId, alwaysApply: true },
+      where: {
+        organizationId: await this.organizationIdFor(userId),
+        alwaysApply: true,
+      },
       order: { createdAt: 'ASC' },
     });
 
@@ -272,7 +289,10 @@ export class EmbeddingConfigService {
     values: EmbeddingConfigUpdateOneInput,
   ): Promise<EmbeddingConfig> {
     const entity = await this.embeddingConfigRepository.findOne({
-      where: { id: values.id, userId: values.userId },
+      where: {
+        id: values.id,
+        organizationId: await this.organizationIdFor(values.userId),
+      },
     });
 
     if (!entity) {
@@ -293,7 +313,7 @@ export class EmbeddingConfigService {
 
   async readOne(userId: string, id: string): Promise<EmbeddingConfig> {
     const entity = await this.embeddingConfigRepository.findOne({
-      where: { id, userId },
+      where: { id, organizationId: await this.organizationIdFor(userId) },
     });
 
     if (!entity) {
@@ -331,7 +351,7 @@ export class EmbeddingConfigService {
     };
 
     const entity = await this.embeddingConfigRepository.findOne({
-      where: { id, userId },
+      where: { id, organizationId: await this.organizationIdFor(userId) },
     });
 
     if (!entity) {
@@ -353,7 +373,7 @@ export class EmbeddingConfigService {
           context,
         );
 
-        await manager.delete(EmbeddingConfigEntity, { id, userId });
+        await manager.delete(EmbeddingConfigEntity, { id });
       },
     );
 
@@ -391,7 +411,7 @@ export class EmbeddingConfigService {
     id: string,
   ): Promise<EmbeddingConfig> {
     const entity = await this.embeddingConfigRepository.findOne({
-      where: { id, userId },
+      where: { id, organizationId: await this.organizationIdFor(userId) },
     });
 
     if (!entity) {

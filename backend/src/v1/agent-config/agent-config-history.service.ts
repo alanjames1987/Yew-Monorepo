@@ -16,6 +16,8 @@ import { AgentConfig } from './agent-config.service';
 
 import { agentConfigHistoryLogs } from './agent-config-history.log';
 
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+
 // Inputs
 
 export interface AgentConfigHistoryReadManyInput extends BaseReadManyInput {
@@ -39,22 +41,24 @@ export class AgentConfigHistoryService {
     private readonly agentConfigHistoryRepository: Repository<AgentConfigHistoryEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   /**
    * Append a history row snapshotting an agent_config's current public state.
    * Called from AgentConfigService after every successful create/update. The
    * caller passes the already-redacted public AgentConfig (no apiKey), and
-   * user_id is taken off that config per the cascade-FK rule. A failure here
+   * organization_id is taken off that config per the cascade-FK rule;
+   * userId is whoever made the change. A failure here
    * must never break the parent create/update, so everything is caught and
    * logged rather than thrown.
    */
-  async recordSnapshot(config: AgentConfig): Promise<void> {
+  async recordSnapshot(config: AgentConfig, userId: string): Promise<void> {
     const context = {
       module: 'AgentConfigHistoryService',
       method: 'recordSnapshot',
       ...this.contextService.getLoggingContext(),
-      userId: config.userId,
+      userId,
     };
 
     try {
@@ -66,7 +70,8 @@ export class AgentConfigHistoryService {
 
       const entity = this.agentConfigHistoryRepository.create({
         agentConfigId: config.id,
-        userId: config.userId,
+        organizationId: config.organizationId,
+        createdByUserId: userId,
         snapshot,
       });
 
@@ -76,7 +81,7 @@ export class AgentConfigHistoryService {
         agentConfigHistoryLogs.recordSnapshotComplete.replace({
           id: saved.id,
           agentConfigId: config.id,
-          userId: config.userId,
+          userId,
         }),
         context,
       );
@@ -118,8 +123,12 @@ export class AgentConfigHistoryService {
     const qb = this.agentConfigHistoryRepository.createQueryBuilder(
       'agent_config_history',
     );
-    qb.where('agent_config_history.user_id = :userId', {
-      userId: values.userId,
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        values.userId,
+      );
+    qb.where('agent_config_history.organization_id = :organizationId', {
+      organizationId,
     });
 
     if (values.inAgentConfigIds && values.inAgentConfigIds.length > 0) {

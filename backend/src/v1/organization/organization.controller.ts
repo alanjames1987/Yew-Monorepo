@@ -1,10 +1,7 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
-  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -12,14 +9,12 @@ import {
   Query,
   Req,
   UseGuards,
-  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 
 import {
   ApiBody,
   ApiCreatedResponse,
-  ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -27,10 +22,7 @@ import {
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
 
-import {
-  OrganizationDefaultDeleteError,
-  OrganizationNotFoundError,
-} from './organization.error';
+import { OrganizationNotFoundError } from './organization.error';
 
 import { OrganizationService } from './organization.service';
 
@@ -127,20 +119,7 @@ export class OrganizationController {
     }
   }
 
-  @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse()
-  async deleteOne(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    try {
-      await this.organizationService.deleteOne(id);
-    } catch (error) {
-      if (error instanceof OrganizationNotFoundError) {
-        throw new NotFoundException(error.message);
-      }
-      if (error instanceof OrganizationDefaultDeleteError) {
-        throw new ConflictException(error.message);
-      }
-      throw error;
-    }
-  }
+  // No delete for now (Trello yZHpHevi): an organization owns configs, and
+  // deleting one must clean them up first. Moving configs out comes first
+  // (Trello pzE3AUCm).
 }

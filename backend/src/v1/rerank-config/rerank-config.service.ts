@@ -27,11 +27,14 @@ import {
 
 import { rerankConfigLogs } from './rerank-config.log';
 
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+
 // Domain types
 
 export interface RerankConfig {
   id: string;
-  userId: string;
+  organizationId: string;
+  createdByUserId: string;
   provider: string;
   name: string | null;
   model: string;
@@ -83,6 +86,7 @@ export class RerankConfigService {
     private readonly rerankConfigRepository: Repository<RerankConfigEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toRerankConfig(
@@ -91,7 +95,8 @@ export class RerankConfigService {
   ): RerankConfig {
     const domainObject: RerankConfig = {
       id: entity.id,
-      userId: entity.userId,
+      organizationId: entity.organizationId,
+      createdByUserId: entity.createdByUserId,
       provider: entity.provider,
       name: entity.name,
       model: entity.model,
@@ -163,7 +168,11 @@ export class RerankConfigService {
     );
 
     const entity = this.rerankConfigRepository.create({
-      userId: values.userId,
+      organizationId:
+        await this.organizationUserService.readOrganizationIdForUser(
+          values.userId,
+        ),
+      createdByUserId: values.userId,
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -203,7 +212,13 @@ export class RerankConfigService {
     );
 
     const qb = this.rerankConfigRepository.createQueryBuilder('rerank_config');
-    qb.where('rerank_config.user_id = :userId', { userId: values.userId });
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        values.userId,
+      );
+    qb.where('rerank_config.organization_id = :organizationId', {
+      organizationId,
+    });
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('rerank_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -331,8 +346,10 @@ export class RerankConfigService {
     userId: string,
     id: string,
   ): Promise<RerankConfigEntity> {
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(userId);
     const entity = await this.rerankConfigRepository.findOne({
-      where: { id, userId },
+      where: { id, organizationId },
     });
 
     if (!entity) {

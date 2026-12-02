@@ -9,8 +9,14 @@ export class AgentConfigHistoryResult {
   @ApiProperty({ type: String })
   public agentConfigId: string;
 
-  @ApiProperty({ type: String })
-  public userId: string;
+  @ApiProperty({
+    type: String,
+    description: 'The organization that owns it',
+  })
+  public organizationId: string;
+
+  @ApiProperty({ type: String, description: 'Who created it' })
+  public createdByUserId: string;
 
   @ApiProperty({
     type: Object,

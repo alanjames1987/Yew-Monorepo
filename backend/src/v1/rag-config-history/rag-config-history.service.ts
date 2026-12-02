@@ -16,12 +16,15 @@ import { RagConfigHistoryEntity } from './entities/rag-config-history.entity';
 
 import { ragConfigHistoryLogs } from './rag-config-history.log';
 
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+
 // Domain types
 
 export interface RagConfigHistory {
   id: string;
   ragConfigId: string;
-  userId: string;
+  organizationId: string;
+  createdByUserId: string;
   snapshot: Record<string, any>;
   createdAt: Date;
 }
@@ -37,7 +40,7 @@ export interface RagConfigHistoryReadManyInput extends BaseReadManyInput {
 // Service
 //
 // Append-only audit trail of rag_config. Written by RagConfigService after
-// every create/update (see recordSnapshot), read back userId-scoped by the
+// every create/update (see recordSnapshot), read back organization-scoped by the
 // history API. There is deliberately no update/delete - rows only leave when
 // the parent rag_config is deleted (ON DELETE CASCADE).
 
@@ -48,13 +51,15 @@ export class RagConfigHistoryService {
     private readonly ragConfigHistoryRepository: Repository<RagConfigHistoryEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toRagConfigHistory(entity: RagConfigHistoryEntity): RagConfigHistory {
     return {
       id: entity.id,
       ragConfigId: entity.ragConfigId,
-      userId: entity.userId,
+      organizationId: entity.organizationId,
+      createdByUserId: entity.createdByUserId,
       snapshot: entity.snapshot,
       createdAt: entity.createdAt,
     };
@@ -66,7 +71,8 @@ export class RagConfigHistoryService {
   private buildSnapshot(ragConfig: RagConfigEntity): Record<string, any> {
     return {
       id: ragConfig.id,
-      userId: ragConfig.userId,
+      organizationId: ragConfig.organizationId,
+      createdByUserId: ragConfig.createdByUserId,
       provider: ragConfig.provider,
       name: ragConfig.name,
       model: ragConfig.model,
@@ -80,25 +86,29 @@ export class RagConfigHistoryService {
   /**
    * Write hook: snapshot a rag_config's current full state as one history
    * row. Called by RagConfigService after a successful create/update, so
-   * every write path is covered. The userId is carried off the rag_config
-   * itself (cascade-FK rule), never from caller input.
+   * every write path is covered. The organization is carried off the
+   * rag_config itself (cascade-FK rule); userId is whoever made the change.
    *
    * Defensive by design: a history-write failure is logged and swallowed so
    * it can never break the main create/update it's recording.
    */
-  async recordSnapshot(ragConfig: RagConfigEntity): Promise<void> {
+  async recordSnapshot(
+    ragConfig: RagConfigEntity,
+    userId: string,
+  ): Promise<void> {
     const context = {
       module: 'RagConfigHistoryService',
       method: 'recordSnapshot',
       ...this.contextService.getLoggingContext(),
-      userId: ragConfig.userId,
+      userId,
       ragConfigId: ragConfig.id,
     };
 
     try {
       const entity = this.ragConfigHistoryRepository.create({
         ragConfigId: ragConfig.id,
-        userId: ragConfig.userId,
+        organizationId: ragConfig.organizationId,
+        createdByUserId: userId,
         snapshot: this.buildSnapshot(ragConfig),
       });
 
@@ -108,7 +118,7 @@ export class RagConfigHistoryService {
         ragConfigHistoryLogs.recordSnapshotComplete.replace({
           id: saved.id,
           ragConfigId: ragConfig.id,
-          userId: ragConfig.userId,
+          userId,
         }),
         context,
       );
@@ -147,8 +157,12 @@ export class RagConfigHistoryService {
 
     const qb =
       this.ragConfigHistoryRepository.createQueryBuilder('rag_config_history');
-    qb.where('rag_config_history.user_id = :userId', {
-      userId: values.userId,
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        values.userId,
+      );
+    qb.where('rag_config_history.organization_id = :organizationId', {
+      organizationId,
     });
 
     if (values.inRagConfigIds?.length) {

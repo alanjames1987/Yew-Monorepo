@@ -62,7 +62,8 @@
 
   interface ChatModelConfigResult {
     id: string;
-    userId: string;
+    organizationId: string;
+    createdByUserId: string;
     provider: string;
     name: string | null;
     model: string;
@@ -343,7 +344,9 @@
         <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
           {title}
         </h1>
-        <p class="text-muted-foreground mt-2">{description}</p>
+        <p class="text-muted-foreground mt-2">
+          {description} Shared with everyone in your organization.
+        </p>
       </div>
       <Button onclick={openCreate} class="shrink-0 gap-2">
         <Plus class="h-4 w-4" />

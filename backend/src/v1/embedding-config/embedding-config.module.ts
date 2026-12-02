@@ -9,6 +9,7 @@ import { EmbeddingConfigController } from './embedding-config.controller';
 
 import { EmbeddingConfigService } from './embedding-config.service';
 import { EmbeddingOpenSearchService } from './embedding-opensearch.service';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 // Scoped to embedding_config itself - create/validate/provision, list,
 // get. Attaching a config to an integration lives in
@@ -18,6 +19,7 @@ import { EmbeddingOpenSearchService } from './embedding-opensearch.service';
 // circular dependency.
 @Module({
   imports: [
+    OrganizationUserModule,
     TypeOrmModule.forFeature([EmbeddingConfigEntity]),
     forwardRef(() => AuthorizationModule),
   ],

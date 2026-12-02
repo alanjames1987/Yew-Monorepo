@@ -277,6 +277,7 @@ export class ContentReconciliationService {
         saved = await this.contentService.createOne({
           userIntegrationId: userIntegration.id,
           userId: userIntegration.userId,
+          organizationId: userIntegration.organizationId,
           integrationDomain: userIntegration.integrationDomain,
           integrationVersion,
           content,

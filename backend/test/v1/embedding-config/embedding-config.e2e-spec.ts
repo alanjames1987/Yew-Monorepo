@@ -211,7 +211,7 @@ describe('EmbeddingConfigController (e2e)', () => {
         .expect(404);
     });
 
-    it("(error) 404 and nothing deleted for another user's config", async () => {
+    it('(success) deletes a config another member of the organization made', async () => {
       const other = await createUserAndSessionCookie({
         options,
         user: userMock.user2,
@@ -221,11 +221,35 @@ describe('EmbeddingConfigController (e2e)', () => {
       await request(app.getHttpServer())
         .delete(`/v1/embedding-config/${otherId}`)
         .set('Cookie', cookie)
-        .expect(404);
+        .expect(204);
 
       const rows = await options.dataSource.query(
         'SELECT id FROM embedding_config WHERE id = $1',
         [otherId],
+      );
+      expect(rows).toHaveLength(0);
+      expect(deleteIndex).toHaveBeenCalledWith(otherId);
+    });
+
+    it('(error) 403 and nothing deleted for someone outside the organization', async () => {
+      const id = await createConfigId();
+      const outsider = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+      await options.dataSource.query(
+        'DELETE FROM organization_user WHERE user_id = $1',
+        [outsider.user.id],
+      );
+
+      await request(app.getHttpServer())
+        .delete(`/v1/embedding-config/${id}`)
+        .set('Cookie', outsider.cookie)
+        .expect(403);
+
+      const rows = await options.dataSource.query(
+        'SELECT id FROM embedding_config WHERE id = $1',
+        [id],
       );
       expect(rows).toHaveLength(1);
       expect(deleteIndex).not.toHaveBeenCalled();

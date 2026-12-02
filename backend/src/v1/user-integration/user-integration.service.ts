@@ -34,12 +34,15 @@ import {
 } from './user-integration.error';
 
 import { userIntegrationLogs } from './user-integration.log';
+import { OrganizationUserService } from '../organization-user/organization-user.service';
 
 // Domain Types
 
 export interface UserIntegration {
   id: string;
   userId: string;
+  // The organization its content is shared with
+  organizationId: string;
   integrationDomain: string;
   name: string | null;
   // Full credentials on the internal/polling path (includeCredentials).
@@ -122,6 +125,7 @@ export class UserIntegrationService {
     private readonly integrationLoaderService: IntegrationLoaderService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly integrationConfigService: IntegrationConfigService,
+    private readonly organizationUserService: OrganizationUserService,
     // forwardRef: UserIntegrationEmbeddingConfigService also depends on this
     // service (ownership checks), and createOne below calls back into it to
     // attach always-apply embedding configs.
@@ -142,6 +146,7 @@ export class UserIntegrationService {
     const domainObject: UserIntegration = {
       id: entity.id,
       userId: entity.userId,
+      organizationId: entity.organizationId,
       integrationDomain: entity.integrationDomain,
       name: entity.name,
       config: entity.config,
@@ -227,6 +232,10 @@ export class UserIntegrationService {
 
       const userIntegration = this.userIntegrationRepository.create({
         userId: values.userId,
+        organizationId:
+          await this.organizationUserService.readOrganizationIdForUser(
+            values.userId,
+          ),
         integrationDomain: values.integrationDomain,
         name: values.name || null,
         credentials: extracted.credentials,
@@ -546,6 +555,18 @@ export class UserIntegrationService {
    * @returns The user integration domain object
    * @throws {UserIntegrationNotFoundError} When user integration is not found
    */
+  /**
+   * Ids of every live integration in an organization: the content its
+   * members search (Trello yZHpHevi).
+   */
+  async readIdsByOrganizationId(organizationId: string): Promise<string[]> {
+    const rows = await this.userIntegrationRepository.find({
+      select: { id: true },
+      where: { organizationId },
+    });
+    return rows.map((row) => row.id);
+  }
+
   async readOne(values: UserIntegrationReadOneInput): Promise<UserIntegration> {
     const context = {
       module: 'UserIntegrationService',

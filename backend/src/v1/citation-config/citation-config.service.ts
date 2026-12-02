@@ -27,11 +27,14 @@ import { citationConfigLogs } from './citation-config.log';
 // Default support-score cutoff when a config leaves minConfidence unset.
 const CITATION_DEFAULT_MIN_CONFIDENCE = 0.5;
 
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+
 // Domain types
 
 export interface CitationConfig {
   id: string;
-  userId: string;
+  organizationId: string;
+  createdByUserId: string;
   provider: string;
   name: string | null;
   model: string;
@@ -80,6 +83,7 @@ export class CitationConfigService {
     private readonly citationConfigRepository: Repository<CitationConfigEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toCitationConfig(
@@ -88,7 +92,8 @@ export class CitationConfigService {
   ): CitationConfig {
     const domainObject: CitationConfig = {
       id: entity.id,
-      userId: entity.userId,
+      organizationId: entity.organizationId,
+      createdByUserId: entity.createdByUserId,
       provider: entity.provider,
       name: entity.name,
       model: entity.model,
@@ -160,7 +165,11 @@ export class CitationConfigService {
     );
 
     const entity = this.citationConfigRepository.create({
-      userId: values.userId,
+      organizationId:
+        await this.organizationUserService.readOrganizationIdForUser(
+          values.userId,
+        ),
+      createdByUserId: values.userId,
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -200,7 +209,13 @@ export class CitationConfigService {
 
     const qb =
       this.citationConfigRepository.createQueryBuilder('citation_config');
-    qb.where('citation_config.user_id = :userId', { userId: values.userId });
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        values.userId,
+      );
+    qb.where('citation_config.organization_id = :organizationId', {
+      organizationId,
+    });
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('citation_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -312,8 +327,10 @@ export class CitationConfigService {
     userId: string,
     id: string,
   ): Promise<CitationConfigEntity> {
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(userId);
     const entity = await this.citationConfigRepository.findOne({
-      where: { id, userId },
+      where: { id, organizationId },
     });
 
     if (!entity) {

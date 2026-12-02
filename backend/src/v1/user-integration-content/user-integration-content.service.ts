@@ -19,12 +19,15 @@ import {
 import { userIntegrationContentLogs } from './user-integration-content.log';
 import { OpenSearchContentService } from './opensearch-content.service';
 import { EmbeddingOpenSearchService } from '../embedding-config/embedding-opensearch.service';
+import { OrganizationUserService } from '../organization-user/organization-user.service';
 
 // Domain Types
 
 export interface UserIntegrationContent {
   id: string;
   userId: string;
+  // Shared with this organization's members, from its user integration
+  organizationId: string;
   userIntegrationId: string;
   integrationDomain: string;
   integrationVersion: string | null;
@@ -71,6 +74,7 @@ export interface UserIntegrationContentReadKnownExternalIdsByPrefixInput {
 
 export interface UserIntegrationContentCreateOneInput {
   userId: string;
+  organizationId: string;
   userIntegrationId: string;
   integrationDomain: string;
   integrationVersion: string;
@@ -124,6 +128,7 @@ export class UserIntegrationContentService {
     private readonly contextService: ContextService,
     private readonly openSearchContentService: OpenSearchContentService,
     private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   /**
@@ -137,6 +142,7 @@ export class UserIntegrationContentService {
     return {
       id: entity.id,
       userId: entity.userId,
+      organizationId: entity.organizationId,
       userIntegrationId: entity.userIntegrationId,
       integrationDomain: entity.integrationDomain,
       integrationVersion: entity.integrationVersion,
@@ -339,8 +345,14 @@ export class UserIntegrationContentService {
     );
 
     try {
+      // Any member of the organization can open its content (Trello
+      // yZHpHevi); permissions will narrow this later.
+      const organizationId =
+        await this.organizationUserService.readOrganizationIdForUser(
+          values.user.id,
+        );
       const entity = await this.contentRepository.findOne({
-        where: { id: values.id, userId: values.user.id },
+        where: { id: values.id, organizationId },
       });
 
       if (!entity) {
@@ -411,6 +423,7 @@ export class UserIntegrationContentService {
 
       const entity = this.contentRepository.create({
         userId: values.userId,
+        organizationId: values.organizationId,
         userIntegrationId: values.userIntegrationId,
         integrationDomain: values.integrationDomain,
         integrationVersion: values.integrationVersion,

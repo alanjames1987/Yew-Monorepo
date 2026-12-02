@@ -26,11 +26,14 @@ import {
 
 import { ragConfigLogs } from './rag-config.log';
 
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+
 // Domain types
 
 export interface RagConfig {
   id: string;
-  userId: string;
+  organizationId: string;
+  createdByUserId: string;
   provider: string;
   name: string | null;
   model: string;
@@ -81,6 +84,7 @@ export class RagConfigService {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly ragConfigHistoryService: RagConfigHistoryService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toRagConfig(
@@ -89,7 +93,8 @@ export class RagConfigService {
   ): RagConfig {
     const domainObject: RagConfig = {
       id: entity.id,
-      userId: entity.userId,
+      organizationId: entity.organizationId,
+      createdByUserId: entity.createdByUserId,
       provider: entity.provider,
       name: entity.name,
       model: entity.model,
@@ -156,7 +161,11 @@ export class RagConfigService {
     );
 
     const entity = this.ragConfigRepository.create({
-      userId: values.userId,
+      organizationId:
+        await this.organizationUserService.readOrganizationIdForUser(
+          values.userId,
+        ),
+      createdByUserId: values.userId,
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -169,7 +178,7 @@ export class RagConfigService {
 
     // Snapshot the new config into the append-only history. Defensive inside
     // the hook, so a history-write failure can't break the create.
-    await this.ragConfigHistoryService.recordSnapshot(saved);
+    await this.ragConfigHistoryService.recordSnapshot(saved, values.userId);
 
     this.logger.logWithContext(
       ragConfigLogs.createOneComplete.replace({
@@ -199,7 +208,13 @@ export class RagConfigService {
     );
 
     const qb = this.ragConfigRepository.createQueryBuilder('rag_config');
-    qb.where('rag_config.user_id = :userId', { userId: values.userId });
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        values.userId,
+      );
+    qb.where('rag_config.organization_id = :organizationId', {
+      organizationId,
+    });
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('rag_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -267,7 +282,7 @@ export class RagConfigService {
 
     // Snapshot the updated config into the append-only history. Defensive
     // inside the hook, so a history-write failure can't break the update.
-    await this.ragConfigHistoryService.recordSnapshot(saved);
+    await this.ragConfigHistoryService.recordSnapshot(saved, values.userId);
 
     this.logger.logWithContext(
       ragConfigLogs.updateOneComplete.replace({
@@ -314,8 +329,10 @@ export class RagConfigService {
     userId: string,
     id: string,
   ): Promise<RagConfigEntity> {
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(userId);
     const entity = await this.ragConfigRepository.findOne({
-      where: { id, userId },
+      where: { id, organizationId },
     });
 
     if (!entity) {

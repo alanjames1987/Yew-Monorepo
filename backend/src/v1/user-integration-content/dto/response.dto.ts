@@ -25,6 +25,13 @@ export class UserIntegrationContentResult {
   @ApiProperty({
     type: String,
     example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Organization this content is shared with',
+  })
+  public organizationId: string;
+
+  @ApiProperty({
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000',
     description: 'User integration ID that retrieved this content',
   })
   public userIntegrationId: string;

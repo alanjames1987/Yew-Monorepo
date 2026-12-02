@@ -16,10 +16,7 @@ import { ContextService } from '../../common/context/context.service';
 import { OrganizationUserService } from '../organization-user/organization-user.service';
 import { TeamService } from '../team/team.service';
 
-import {
-  OrganizationDefaultDeleteError,
-  OrganizationNotFoundError,
-} from './organization.error';
+import { OrganizationNotFoundError } from './organization.error';
 
 import { OrganizationEntity } from './entities/organization.entity';
 
@@ -217,21 +214,6 @@ export class OrganizationService {
     );
 
     return this.toOrganization(saved);
-  }
-
-  async deleteOne(id: string): Promise<void> {
-    const entity = await this.findOne(id);
-
-    if (entity.isDefault) {
-      throw new OrganizationDefaultDeleteError(id);
-    }
-
-    await this.organizationRepository.delete({ id });
-
-    this.logger.logWithContext(
-      organizationLogs.deleteOneComplete.replace({ id }),
-      this.logContext('deleteOne'),
-    );
   }
 
   private async findOne(id: string): Promise<OrganizationEntity> {

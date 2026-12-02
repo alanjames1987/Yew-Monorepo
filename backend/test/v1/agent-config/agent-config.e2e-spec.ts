@@ -33,14 +33,29 @@ describe('AgentConfigController (e2e)', () => {
       .send(body);
   }
 
-  // A second user with their own config, for ownership checks
+  // A config made by another member of the organization. Configs belong
+  // to the organization, so every member shares it (Trello yZHpHevi).
   async function createOtherUsersConfigId(): Promise<string> {
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
     });
     const response = await createConfig(validBody, other.cookie).expect(201);
+    expect(response.body.result.createdByUserId).toBe(other.user.id);
     return response.body.result.id;
+  }
+
+  // Someone outside the organization: removed from the default one
+  async function createOutsiderCookie(): Promise<string> {
+    const outsider = await createUserAndSessionCookie({
+      options,
+      user: { ...userMock.user2, email: 'outsider@test.com' },
+    });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [outsider.user.id],
+    );
+    return outsider.cookie;
   }
 
   beforeAll(async () => {
@@ -217,7 +232,7 @@ describe('AgentConfigController (e2e)', () => {
   });
 
   describe('GET /v1/agent-config', () => {
-    it("(success) lists only the caller's configs", async () => {
+    it("(success) lists every config in the caller's organization", async () => {
       await createConfig().expect(201);
       await createConfig({ ...validBody, name: 'Second' }).expect(201);
       await createOtherUsersConfigId();
@@ -228,8 +243,8 @@ describe('AgentConfigController (e2e)', () => {
         .expect(200);
 
       expect(response.body.operation).toBe('agentConfig.readMany');
-      expect(response.body.pagination.total).toBe(2);
-      expect(response.body.results).toHaveLength(2);
+      expect(response.body.pagination.total).toBe(3);
+      expect(response.body.results).toHaveLength(3);
       for (const result of response.body.results) {
         expect(result.apiKey).toBeUndefined();
       }
@@ -257,13 +272,27 @@ describe('AgentConfigController (e2e)', () => {
         .expect(404);
     });
 
-    it("(error) 404 for another user's config", async () => {
+    it('(success) reads a config another member made', async () => {
       const otherId = await createOtherUsersConfigId();
 
       await request(app.getHttpServer())
         .get(`/v1/agent-config/${otherId}`)
         .set('Cookie', cookie)
-        .expect(404);
+        .expect(200);
+    });
+
+    it('(error) 403 for someone outside the organization', async () => {
+      const created = await createConfig().expect(201);
+      const outsiderCookie = await createOutsiderCookie();
+
+      await request(app.getHttpServer())
+        .get(`/v1/agent-config/${created.body.result.id}`)
+        .set('Cookie', outsiderCookie)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get('/v1/agent-config')
+        .set('Cookie', outsiderCookie)
+        .expect(403);
     });
   });
 
@@ -383,14 +412,15 @@ describe('AgentConfigController (e2e)', () => {
         .expect(400);
     });
 
-    it("(error) 404 for another user's config", async () => {
+    it('(success) updates a config another member made', async () => {
       const otherId = await createOtherUsersConfigId();
 
-      await request(app.getHttpServer())
+      const response = await request(app.getHttpServer())
         .patch(`/v1/agent-config/${otherId}`)
         .set('Cookie', cookie)
-        .send({ name: 'Hijacked' })
-        .expect(404);
+        .send({ name: 'Renamed' })
+        .expect(200);
+      expect(response.body.result.name).toBe('Renamed');
     });
 
     it('(error) 403 if not authenticated', async () => {
@@ -419,17 +449,33 @@ describe('AgentConfigController (e2e)', () => {
         .expect(404);
     });
 
-    it("(error) 404 and nothing deleted for another user's config", async () => {
+    it('(success) deletes a config another member made', async () => {
       const otherId = await createOtherUsersConfigId();
 
       await request(app.getHttpServer())
         .delete(`/v1/agent-config/${otherId}`)
         .set('Cookie', cookie)
-        .expect(404);
+        .expect(204);
 
       const stillThere = await options.dataSource.query(
         'SELECT id FROM agent_config WHERE id = $1',
         [otherId],
+      );
+      expect(stillThere).toHaveLength(0);
+    });
+
+    it('(error) 403 and nothing deleted for someone outside the organization', async () => {
+      const created = await createConfig().expect(201);
+      const outsiderCookie = await createOutsiderCookie();
+
+      await request(app.getHttpServer())
+        .delete(`/v1/agent-config/${created.body.result.id}`)
+        .set('Cookie', outsiderCookie)
+        .expect(403);
+
+      const stillThere = await options.dataSource.query(
+        'SELECT id FROM agent_config WHERE id = $1',
+        [created.body.result.id],
       );
       expect(stillThere).toHaveLength(1);
     });

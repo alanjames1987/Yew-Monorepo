@@ -11,9 +11,11 @@ import { AgentConfigHistoryController } from './agent-config-history.controller'
 
 import { AgentConfigService } from './agent-config.service';
 import { AgentConfigHistoryService } from './agent-config-history.service';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 @Module({
   imports: [
+    OrganizationUserModule,
     TypeOrmModule.forFeature([AgentConfigEntity, AgentConfigHistoryEntity]),
     forwardRef(() => AuthorizationModule),
   ],

@@ -33,7 +33,8 @@
 
   interface CitationConfigResult {
     id: string;
-    userId: string;
+    organizationId: string;
+    createdByUserId: string;
     provider: string;
     name: string | null;
     model: string;
@@ -305,7 +306,8 @@
         </h1>
         <p class="text-muted-foreground mt-2">
           Cross-encoders that decide which sources are cited in a summary by
-          scoring how well each supports it.
+          scoring how well each supports it. Shared with everyone in your
+          organization.
         </p>
       </div>
       <Button onclick={openCreate} class="shrink-0 gap-2">

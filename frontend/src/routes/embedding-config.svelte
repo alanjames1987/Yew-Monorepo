@@ -29,7 +29,8 @@
 
   interface EmbeddingConfigResult {
     id: string;
-    userId: string;
+    organizationId: string;
+    createdByUserId: string;
     provider: string;
     name: string | null;
     model: string;
@@ -531,7 +532,8 @@
         </h1>
         <p class="text-muted-foreground mt-2">
           Vector embedding providers used for semantic search. Attach one to an
-          integration below, or from the integration's own page.
+          integration below, or from the integration's own page. Shared with
+          everyone in your organization.
         </p>
       </div>
       <Button
@@ -681,8 +683,8 @@
                     Always Apply
                   </label>
                   <p class="text-muted-foreground text-xs">
-                    Attach to every integration you add from now on. Existing
-                    integrations aren't changed.
+                    Attach to every integration anyone in your organization adds
+                    from now on. Existing integrations aren't changed.
                   </p>
                 </div>
                 <Switch
@@ -730,7 +732,8 @@
       <Dialog.Description>
         Creates the config and provisions its vector index. To embed an
         integration's content, attach the config to it afterwards, or turn on
-        Always Apply to attach it to every integration you add from now on.
+        Always Apply to attach it to every integration anyone in your
+        organization adds from now on.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -814,8 +817,8 @@
             Always Apply
           </label>
           <p class="text-muted-foreground text-xs">
-            Attach to every integration you add from now on. Existing
-            integrations aren't changed.
+            Attach to every integration anyone in your organization adds from
+            now on. Existing integrations aren't changed.
           </p>
         </div>
         <Switch id="ec-always-apply" bind:checked={createAlwaysApply} />

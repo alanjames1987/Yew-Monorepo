@@ -11,9 +11,8 @@
       resource="organization"
       title="Organizations"
       heading="h1"
-      description="Every organization on this instance. New accounts join the default one. No permissions yet - any signed-in user can manage all of them."
+      description="Every organization on this instance. New accounts join the default one, and everyone in it shares its configs and content. No permissions yet - any signed-in user can manage all of them. Organizations can't be deleted yet."
       createDescription="Creates the organization and its Main team, with you on both."
-      deleteDescription="This deletes the organization, its teams and its memberships. The people in it keep their accounts. This cannot be undone."
     />
   </div>
 </div>

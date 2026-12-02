@@ -20,9 +20,11 @@ export async function seedUserIntegration(
   userId: string,
   opts: { domain?: string; name?: string } = {},
 ): Promise<string> {
+  // In the default organization, like UserIntegrationService.createOne
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO "user_integration" (user_id, integration_domain, name)
-     VALUES ($1, $2, $3) RETURNING id`,
+    `INSERT INTO "user_integration" (user_id, organization_id, integration_domain, name)
+     VALUES ($1, (SELECT id FROM "organization" WHERE is_default), $2, $3)
+     RETURNING id`,
     [userId, opts.domain ?? 'crawler', opts.name ?? 'My Crawler'],
   );
   return rows[0].id;
@@ -66,8 +68,9 @@ export async function seedContent(
   };
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO "user_integration_content"
-       (user_id, user_integration_id, integration_domain, content, searchable_text)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+       (user_id, organization_id, user_integration_id, integration_domain, content, searchable_text)
+     VALUES ($1, (SELECT organization_id FROM "user_integration" WHERE id = $2), $2, $3, $4, $5)
+     RETURNING id`,
     [
       userId,
       userIntegrationId,

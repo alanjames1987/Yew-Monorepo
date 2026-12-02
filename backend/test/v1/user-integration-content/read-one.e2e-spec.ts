@@ -92,7 +92,8 @@ describe('UserIntegrationContentController (e2e)', () => {
       expect(response.body.result.externalTimestamp).toBeDefined();
     });
 
-    it("(error) should return 404 if trying to access another user's content", async () => {
+    // Content is shared with everyone in its organization (Trello yZHpHevi)
+    async function createOtherUsersContent(organizationId?: string) {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -100,6 +101,7 @@ describe('UserIntegrationContentController (e2e)', () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
+          organizationId,
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -118,9 +120,28 @@ describe('UserIntegrationContentController (e2e)', () => {
             externalTimestamp: new Date(),
           }),
         );
+      return userIntegrationContent;
+    }
+
+    it('(success) returns content another member of the organization synced', async () => {
+      const content = await createOtherUsersContent();
 
       await request(app.getHttpServer())
-        .get(`/v1/user-integration-content/${userIntegrationContent.id}`)
+        .get(`/v1/user-integration-content/${content.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+    });
+
+    it('(error) returns 404 for content in another organization', async () => {
+      const other = await request(app.getHttpServer())
+        .post('/v1/organization')
+        .set('Cookie', cookie)
+        .send({ name: 'Other' })
+        .expect(201);
+      const content = await createOtherUsersContent(other.body.result.id);
+
+      await request(app.getHttpServer())
+        .get(`/v1/user-integration-content/${content.id}`)
         .set('Cookie', cookie)
         .expect(404);
     });

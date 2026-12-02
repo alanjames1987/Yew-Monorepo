@@ -43,12 +43,15 @@ const seedPerson = (
   email = 'jane@example.com',
 ) => post(page, 'user', { name, email, password: 'Passw0rd!23' });
 
-test('creates, renames and deletes an organization', async ({ page }) => {
+test('creates and renames an organization, which has no Delete', async ({
+  page,
+}) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (e) => pageErrors.push(String(e)));
 
   await page.goto('/#/organization');
-  await expect(page.getByText('No organizations yet')).toBeVisible();
+  // The signed-in account is already in the default organization
+  await expect(page.getByRole('link', { name: /Default/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'New Organization' }).click();
   await page.locator('#named-list-name').fill('Acme');
@@ -60,9 +63,9 @@ test('creates, renames and deletes an organization', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('link', { name: /Globex/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Delete Globex' }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText('No organizations yet')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete Globex' })).toHaveCount(
+    0,
+  );
 
   expect(pageErrors).toEqual([]);
 });

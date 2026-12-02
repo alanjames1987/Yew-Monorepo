@@ -24,12 +24,14 @@ import { UserIntegrationContentController } from './user-integration-content.con
 
 import { UserIntegrationContentService } from './user-integration-content.service';
 import { OpenSearchContentService } from './opensearch-content.service';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([UserIntegrationContentEntity]),
     forwardRef(() => AuthorizationModule),
     EmbeddingConfigModule,
+    OrganizationUserModule,
   ],
   controllers: [UserIntegrationContentController],
   providers: [UserIntegrationContentService, OpenSearchContentService],

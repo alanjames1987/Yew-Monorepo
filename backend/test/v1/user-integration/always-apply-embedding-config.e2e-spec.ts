@@ -150,16 +150,16 @@ describe('Always Apply embedding configs (e2e)', () => {
     expect(enqueueReindex).not.toHaveBeenCalled();
   });
 
-  it("(success) never attaches another user's Always Apply config", async () => {
+  it('(success) attaches an Always Apply config another member of the organization made', async () => {
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
     });
-    await createConfig({ alwaysApply: true }, other.cookie);
+    const configId = await createConfig({ alwaysApply: true }, other.cookie);
 
     const userIntegrationId = await createIntegration();
 
-    expect(await attachedConfigIds(userIntegrationId)).toEqual([]);
+    expect(await attachedConfigIds(userIntegrationId)).toEqual([configId]);
   });
 
   it('(success) turning Always Apply on later does not touch existing integrations', async () => {

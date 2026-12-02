@@ -22,6 +22,7 @@ import { UserEntity } from '../user/entities/user.entity';
 import {
   OrganizationUserAlreadyExistsError,
   OrganizationUserInvalidError,
+  OrganizationUserNoOrganizationError,
   OrganizationUserNotFoundError,
 } from './organization-user.error';
 
@@ -189,6 +190,31 @@ export class OrganizationUserService {
       organizationUserLogs.deleteOneComplete.replace({ id }),
       this.logContext('deleteOne'),
     );
+  }
+
+  /**
+   * The organization a person's requests act on: the default organization,
+   * as long as they are in it. There is no way to pick another one yet; that
+   * comes with permissions (Trello yZHpHevi).
+   * @throws {OrganizationUserNoOrganizationError} When they aren't in it
+   */
+  async readOrganizationIdForUser(userId: string): Promise<string> {
+    const row = await this.organizationUserRepository
+      .createQueryBuilder('organization_user')
+      .innerJoin(
+        'organization',
+        'organization',
+        'organization.id = organization_user.organization_id AND organization.is_default',
+      )
+      .select('organization_user.organization_id', 'organizationId')
+      .where('organization_user.user_id = :userId', { userId })
+      .getRawOne<{ organizationId: string }>();
+
+    if (!row) {
+      throw new OrganizationUserNoOrganizationError();
+    }
+
+    return row.organizationId;
   }
 
   /**

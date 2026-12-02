@@ -14,6 +14,12 @@ function buildService(hits: any[], entities: any[]) {
   const contentRepository = { find: jest.fn().mockResolvedValue(entities) };
   const logger = { logWithContext: jest.fn(), errorWithContext: jest.fn() };
   const contextService = { getLoggingContext: jest.fn().mockReturnValue({}) };
+  const organizationUserService = {
+    readOrganizationIdForUser: jest.fn().mockResolvedValue('org-1'),
+  };
+  const userIntegrationService = {
+    readIdsByOrganizationId: jest.fn().mockResolvedValue(['ui-1']),
+  };
   const service = new SearchService(
     contentRepository as any,
     openSearchClient as any,
@@ -22,6 +28,8 @@ function buildService(hits: any[], entities: any[]) {
     undefined as any,
     logger as any,
     contextService as any,
+    organizationUserService as any,
+    userIntegrationService as any,
   );
   return { service, openSearchClient };
 }

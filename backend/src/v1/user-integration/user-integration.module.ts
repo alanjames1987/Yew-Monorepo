@@ -20,6 +20,7 @@ import { UserIntegrationController } from './user-integration.controller';
 // services
 
 import { UserIntegrationService } from './user-integration.service';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 @Module({
   imports: [
@@ -32,6 +33,8 @@ import { UserIntegrationService } from './user-integration.service';
     // Supplies the per-user integration-type config to the OAuth authorize/
     // callback flow (Trello X3rgINAD).
     IntegrationConfigModule,
+    // New integrations join their creator's organization (Trello yZHpHevi)
+    OrganizationUserModule,
     // createOne attaches always-apply embedding configs to every new
     // integration. That module imports this one back (ownership checks), so
     // both sides use forwardRef.

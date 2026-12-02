@@ -14,14 +14,20 @@ import {
 // than a manifest-driven schema per provider - see
 // plans/advanced-search-vector-embeddings.md "V1 scope decision".
 @Entity('embedding_config')
-@Index(['userId'])
+@Index(['organizationId'])
+@Index(['createdByUserId'])
 export class EmbeddingConfigEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
-  // Whose config this is (and whose API key it holds)
+  // The organization that owns this config (and its API key). Every
+  // member uses the organization's configs (Trello yZHpHevi).
   @Column({ type: 'uuid' })
-  public userId: string;
+  public organizationId: string;
+
+  // Who created it. Kept for auditing; it gives no extra access.
+  @Column({ type: 'uuid' })
+  public createdByUserId: string;
 
   // Routing key for buildEmbeddings() - not a foreign key, provider types
   // are code-defined, not a database table (e.g. 'openai', 'ollama',

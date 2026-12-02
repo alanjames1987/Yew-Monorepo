@@ -26,11 +26,14 @@ import {
 
 import { agentConfigLogs } from './agent-config.log';
 
+import { OrganizationUserService } from '../organization-user/organization-user.service';
+
 // Domain types
 
 export interface AgentConfig {
   id: string;
-  userId: string;
+  organizationId: string;
+  createdByUserId: string;
   provider: string;
   name: string | null;
   model: string;
@@ -84,6 +87,7 @@ export class AgentConfigService {
     private readonly agentConfigHistoryService: AgentConfigHistoryService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toAgentConfig(
@@ -92,7 +96,8 @@ export class AgentConfigService {
   ): AgentConfig {
     const domainObject: AgentConfig = {
       id: entity.id,
-      userId: entity.userId,
+      organizationId: entity.organizationId,
+      createdByUserId: entity.createdByUserId,
       provider: entity.provider,
       name: entity.name,
       model: entity.model,
@@ -158,7 +163,11 @@ export class AgentConfigService {
     await this.validate(values.provider, credentials, config, context);
 
     const entity = this.agentConfigRepository.create({
-      userId: values.userId,
+      organizationId:
+        await this.organizationUserService.readOrganizationIdForUser(
+          values.userId,
+        ),
+      createdByUserId: values.userId,
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -175,7 +184,10 @@ export class AgentConfigService {
 
     // Snapshot the newly-created config into agent_config_history. The
     // history service swallows its own failures so this never breaks create.
-    await this.agentConfigHistoryService.recordSnapshot(agentConfig);
+    await this.agentConfigHistoryService.recordSnapshot(
+      agentConfig,
+      values.userId,
+    );
 
     this.logger.logWithContext(
       agentConfigLogs.createOneComplete.replace({
@@ -205,7 +217,13 @@ export class AgentConfigService {
     );
 
     const qb = this.agentConfigRepository.createQueryBuilder('agent_config');
-    qb.where('agent_config.user_id = :userId', { userId: values.userId });
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        values.userId,
+      );
+    qb.where('agent_config.organization_id = :organizationId', {
+      organizationId,
+    });
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('agent_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -283,7 +301,10 @@ export class AgentConfigService {
 
     // Snapshot the updated config into agent_config_history. The history
     // service swallows its own failures so this never breaks update.
-    await this.agentConfigHistoryService.recordSnapshot(agentConfig);
+    await this.agentConfigHistoryService.recordSnapshot(
+      agentConfig,
+      values.userId,
+    );
 
     this.logger.logWithContext(
       agentConfigLogs.updateOneComplete.replace({
@@ -330,8 +351,10 @@ export class AgentConfigService {
     userId: string,
     id: string,
   ): Promise<AgentConfigEntity> {
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(userId);
     const entity = await this.agentConfigRepository.findOne({
-      where: { id, userId },
+      where: { id, organizationId },
     });
 
     if (!entity) {
