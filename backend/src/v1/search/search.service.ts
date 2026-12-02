@@ -381,20 +381,20 @@ export class SearchService {
   ) {}
 
   /**
-   * What a search may return: the content of every integration in the
+   * What a search may return: the content of everyone currently in the
    * caller's organization, so its members find each other's content
-   * (Trello yZHpHevi). user_id still says whose content it is; permissions
-   * will narrow this later. OpenSearch documents carry userIntegrationId but
-   * no organization id, so the indexes are filtered by integration.
+   * (Trello Is7LcIGz). Content belongs to users, so membership decides
+   * access; permissions will narrow this later. The indexes are filtered by
+   * those members' integration ids.
    */
   private async readOrganizationScope(
     userId: string,
-  ): Promise<{ organizationId: string; userIntegrationIds: string[] }> {
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(userId);
+  ): Promise<{ memberUserIds: string[]; userIntegrationIds: string[] }> {
+    const memberUserIds =
+      await this.organizationUserService.readMemberUserIdsForUser(userId);
     const userIntegrationIds =
-      await this.userIntegrationService.readIdsByOrganizationId(organizationId);
-    return { organizationId, userIntegrationIds };
+      await this.userIntegrationService.readIdsByUserIds(memberUserIds);
+    return { memberUserIds, userIntegrationIds };
   }
 
   /**
@@ -408,7 +408,6 @@ export class SearchService {
     return {
       id: entity.id,
       userId: entity.userId,
-      organizationId: entity.organizationId,
       userIntegrationId: entity.userIntegrationId,
       integrationDomain: entity.integrationDomain,
       integrationVersion: entity.integrationVersion,
@@ -1047,9 +1046,9 @@ export class SearchService {
       // content record - hydrate whatever wasn't already fetched by a
       // text engine in one batch query.
       if (missingIds.size > 0) {
-        const { organizationId } = await this.readOrganizationScope(userId);
+        const { memberUserIds } = await this.readOrganizationScope(userId);
         const missingEntities = await this.contentRepository.find({
-          where: { id: In(Array.from(missingIds)), organizationId },
+          where: { id: In(Array.from(missingIds)), userId: In(memberUserIds) },
         });
         for (const entity of missingEntities) {
           contentById.set(entity.id, this.toContent(entity));
@@ -1508,7 +1507,6 @@ export class SearchService {
           return {
             id: hit._id as string,
             userId: source.userId,
-            organizationId: scope.organizationId,
             userIntegrationId: source.userIntegrationId,
             integrationDomain: source.integrationDomain,
             integrationVersion: source.integrationVersion,
@@ -1705,7 +1703,7 @@ export class SearchService {
           ? await this.contentRepository.find({
               where: {
                 id: In(contentIds),
-                organizationId: scope.organizationId,
+                userId: In(scope.memberUserIds),
               },
             })
           : [];

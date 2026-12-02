@@ -9,6 +9,7 @@ import {
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
+import { OrganizationUserService } from '../organization-user/organization-user.service';
 
 import {
   UserIntegrationContentTaskEntity,
@@ -78,6 +79,7 @@ export class UserIntegrationContentTaskService {
     private readonly taskRepository: Repository<UserIntegrationContentTaskEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toTask(
@@ -123,7 +125,13 @@ export class UserIntegrationContentTaskService {
     );
 
     const qb = this.taskRepository.createQueryBuilder('task');
-    qb.where('task.user_id = :userId', { userId: values.userId });
+    // Tasks for the integrations of everyone currently in the caller's
+    // organization (Trello Is7LcIGz); user_id is the integration's owner.
+    qb.where('task.user_id IN (:...memberIds)', {
+      memberIds: await this.organizationUserService.readMemberUserIdsForUser(
+        values.userId,
+      ),
+    });
 
     if (values.inStatuses?.length) {
       qb.andWhere('task.status IN (:...inStatuses)', {
@@ -166,7 +174,14 @@ export class UserIntegrationContentTaskService {
     userId: string,
     id: string,
   ): Promise<UserIntegrationContentTask> {
-    const entity = await this.taskRepository.findOne({ where: { id, userId } });
+    const entity = await this.taskRepository.findOne({
+      where: {
+        id,
+        userId: In(
+          await this.organizationUserService.readMemberUserIdsForUser(userId),
+        ),
+      },
+    });
 
     if (!entity) {
       this.logger.errorWithContext(

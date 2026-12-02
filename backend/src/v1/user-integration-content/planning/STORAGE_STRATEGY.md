@@ -11,6 +11,7 @@ Should we store the entire contents of files (FTP files, email attachments, larg
 Store all content in the `content` JSONB field.
 
 ### Pros
+
 ✅ **Simple architecture** - One system (PostgreSQL), no external dependencies
 ✅ **Atomic operations** - File and metadata saved together, no orphaned data
 ✅ **Transactional** - ACID guarantees for content and metadata
@@ -19,6 +20,7 @@ Store all content in the `content` JSONB field.
 ✅ **No sync issues** - Can't have metadata without content
 
 ### Cons
+
 ❌ **Database bloat** - Large files make database huge and slow
 ❌ **Row size limits** - PostgreSQL max row size is 1GB, but practical limit much lower
 ❌ **Performance degradation** - Large JSONB fields slow down even indexed queries
@@ -28,6 +30,7 @@ Store all content in the `content` JSONB field.
 ❌ **Binary data inefficiency** - Storing binary as base64 increases size 33%
 
 ### When This Works
+
 - Content is always small (< 100KB)
 - You have few records (thousands, not millions)
 - Cost is not a concern
@@ -40,6 +43,7 @@ Store all content in the `content` JSONB field.
 Store all content in blob storage, only reference in database.
 
 ### Pros
+
 ✅ **Unlimited scale** - Files can be any size (GBs, TBs)
 ✅ **Cost-effective** - Blob storage is ~90% cheaper than database storage
 ✅ **Database stays fast** - Small rows, fast queries
@@ -49,6 +53,7 @@ Store all content in blob storage, only reference in database.
 ✅ **Parallel access** - Users can download files without hitting database
 
 ### Cons
+
 ❌ **Two systems** - Database + blob storage to manage
 ❌ **Consistency issues** - Can have orphaned files or missing files
 ❌ **Extra latency** - Need network call to retrieve content
@@ -57,6 +62,7 @@ Store all content in blob storage, only reference in database.
 ❌ **Harder local dev** - Need to run MinIO or mock S3 locally
 
 ### When This Works
+
 - Content is large or varies greatly in size
 - You have millions of records
 - Cost is a concern
@@ -134,7 +140,9 @@ export class UserIntegrationContentService {
     return this.toContent(await this.repository.save(entity));
   }
 
-  async readOneWithContent(id: string): Promise<UserIntegrationContentWithData> {
+  async readOneWithContent(
+    id: string,
+  ): Promise<UserIntegrationContentWithData> {
     const entity = await this.repository.findOne({ where: { id } });
 
     if (!entity) {
@@ -145,7 +153,9 @@ export class UserIntegrationContentService {
 
     if (entity.isExternalContent) {
       // Fetch from external storage
-      const contentJson = await this.storageService.download(entity.contentStorageKey);
+      const contentJson = await this.storageService.download(
+        entity.contentStorageKey,
+      );
       content = JSON.parse(contentJson);
     } else {
       // Already in database
@@ -161,6 +171,7 @@ export class UserIntegrationContentService {
 ```
 
 ### Pros
+
 ✅ **Best of both worlds** - Simple for small, scalable for large
 ✅ **Performance** - Database stays fast, large files in blob storage
 ✅ **Cost-optimized** - Expensive DB storage for small data, cheap blob for large
@@ -168,12 +179,14 @@ export class UserIntegrationContentService {
 ✅ **Transparent to API** - Service layer hides the complexity
 
 ### Cons
+
 ❌ **More complex** - Logic to decide where to store
 ❌ **Two code paths** - Must handle both inline and external cases
 ❌ **Potential bugs** - More complexity = more bugs
 ❌ **Still need blob storage** - Can't avoid external dependency
 
 ### When This Works
+
 - Content size varies widely (some small messages, some large files)
 - You want performance but also simplicity for common cases
 - You expect to scale but starting small
@@ -205,14 +218,14 @@ I recommend **Option 3: Hybrid with smart defaults**
 
 **1. Determine storage based on content type and size:**
 
-| Content Type | Storage Strategy | Reason |
-|--------------|------------------|--------|
+| Content Type          | Storage Strategy                 | Reason                                       |
+| --------------------- | -------------------------------- | -------------------------------------------- |
 | **Email body** (text) | Inline if < 100KB, else external | Most emails are small, JSONB compresses well |
-| **Email attachments** | Always external | Could be GBs, definitely blob storage |
-| **FTP text files** | Inline if < 100KB, else external | Small configs inline, large CSVs external |
-| **FTP binary files** | Always external | PDFs, images, videos - blob storage |
-| **Slack messages** | Always inline | Almost always < 10KB |
-| **API responses** | Inline if < 100KB, else external | Varies by API |
+| **Email attachments** | Always external                  | Could be GBs, definitely blob storage        |
+| **FTP text files**    | Inline if < 100KB, else external | Small configs inline, large CSVs external    |
+| **FTP binary files**  | Always external                  | PDFs, images, videos - blob storage          |
+| **Slack messages**    | Always inline                    | Almost always < 10KB                         |
+| **API responses**     | Inline if < 100KB, else external | Varies by API                                |
 
 **2. Use a two-field approach:**
 
@@ -242,18 +255,21 @@ contentMetadata: {
 **3. Implementation phases:**
 
 **Phase 1 (V1 - Now):**
+
 - Store everything inline for simplicity
 - Add `contentSize` field to track growth
 - Monitor sizes in production
 - Set threshold at 1MB (generous for V1)
 
 **Phase 2 (When needed):**
+
 - Add S3/MinIO integration
 - Implement hybrid logic
 - Migrate large existing records to external storage
 - Lower threshold to 100KB
 
 **Phase 3 (Scale):**
+
 - Make threshold configurable
 - Add compression for inline content
 - Implement CDN for external files
@@ -385,18 +401,19 @@ When this query shows significant numbers, it's time for Phase 2.
 
 ## Decision Matrix
 
-| Scenario | Recommendation |
-|----------|----------------|
-| **MVP/V1** | Everything inline + size tracking |
-| **< 10K records** | Everything inline |
-| **10K-100K records, mostly small** | Hybrid (100KB threshold) |
-| **100K+ records** | Hybrid (100KB threshold) |
-| **Large files expected** | Hybrid or all external |
-| **Millions of records** | All external except tiny content |
+| Scenario                           | Recommendation                    |
+| ---------------------------------- | --------------------------------- |
+| **MVP/V1**                         | Everything inline + size tracking |
+| **< 10K records**                  | Everything inline                 |
+| **10K-100K records, mostly small** | Hybrid (100KB threshold)          |
+| **100K+ records**                  | Hybrid (100KB threshold)          |
+| **Large files expected**           | Hybrid or all external            |
+| **Millions of records**            | All external except tiny content  |
 
 ## Summary
 
 **For Yew V1: Start with everything inline**
+
 - Add `contentSize` field to track growth
 - Add external storage fields (nullable, unused)
 - Log warnings for large content
@@ -404,6 +421,7 @@ When this query shows significant numbers, it's time for Phase 2.
 - Migrate to hybrid when data justifies it
 
 This is the pragmatic, YAGNI approach that balances:
+
 - ✅ Simplicity now (single system)
 - ✅ Monitoring (size tracking)
 - ✅ Future-proof (fields ready for external storage)

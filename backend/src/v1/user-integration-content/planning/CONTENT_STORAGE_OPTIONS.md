@@ -3,6 +3,7 @@
 ## Problem Statement
 
 The `content` field being completely open-ended (any JSON structure) creates several challenges:
+
 - **Querying**: Hard to query specific fields across different content types
 - **Validation**: Difficult to enforce data integrity
 - **Performance**: Large JSON blobs can be slow to query and index
@@ -144,6 +145,7 @@ export class MessageContentEntity {
 ```
 
 ### Pros
+
 ✅ **Type Safety**: Each content type has well-defined schema
 ✅ **Queryability**: Can query email-specific fields directly (e.g., "find emails from sender@example.com")
 ✅ **Performance**: Proper indexes on typed columns
@@ -151,12 +153,14 @@ export class MessageContentEntity {
 ✅ **Clear Migrations**: Schema changes are tracked per table
 
 ### Cons
+
 ❌ **Complexity**: More tables to manage
 ❌ **Joins**: Need to join base table + type table for full content
 ❌ **Rigidity**: Adding new content types requires new tables/migrations
 ❌ **Code Duplication**: Similar CRUD logic per content type
 
 ### When to Use
+
 - You have a **limited, known set of content types** (5-10 types)
 - Each content type has **significantly different fields**
 - You need to **query content-specific fields frequently**
@@ -273,15 +277,17 @@ emailContent.typeData = {
   subject: 'Project Update',
   bodyHtml: '<html>...</html>',
   headers: { 'Message-ID': '<123@example.com>' },
-  attachments: [{ filename: 'report.pdf', storageUrl: 's3://...', size: 15432 }]
+  attachments: [
+    { filename: 'report.pdf', storageUrl: 's3://...', size: 15432 },
+  ],
 } as EmailTypeData;
 
 // Querying
 const emails = await repository.find({
   where: {
     contentType: 'email',
-    sender: 'sender@example.com' // Can query common fields
-  }
+    sender: 'sender@example.com', // Can query common fields
+  },
 });
 
 // For type-specific queries, use JSONB operators
@@ -293,6 +299,7 @@ const emailsWithAttachments = await repository
 ```
 
 ### Pros
+
 ✅ **Balance**: Combines structure (common fields) with flexibility (typeData)
 ✅ **Single Table**: Simpler schema, easier to query across all content
 ✅ **Extensibility**: New content types don't require migrations
@@ -300,12 +307,14 @@ const emailsWithAttachments = await repository
 ✅ **Type Hints**: TypeScript interfaces provide compile-time checking
 
 ### Cons
+
 ❌ **Partial Type Safety**: typeData is still JSONB (validated at app layer, not DB)
 ❌ **JSONB Queries**: Querying type-specific fields requires JSONB syntax
 ❌ **Duplication**: Common fields (sender, title) duplicated from typeData
 ❌ **Validation Logic**: Need custom validation per content type
 
 ### When to Use
+
 - You have **many different content types** (10+)
 - Most queries are on **common fields** (sender, date, status)
 - Occasional queries on **type-specific fields** are acceptable with JSONB syntax
@@ -393,7 +402,10 @@ export class UserIntegrationContentService {
     private readonly storageService: StorageService, // S3, MinIO, etc.
   ) {}
 
-  async createEmailContent(userId: string, emailData: any): Promise<UserIntegrationContent> {
+  async createEmailContent(
+    userId: string,
+    emailData: any,
+  ): Promise<UserIntegrationContent> {
     // Store full content in blob storage
     const storageKey = `users/${userId}/content/${uuid()}.json`;
     await this.storageService.upload(storageKey, JSON.stringify(emailData));
@@ -419,14 +431,18 @@ export class UserIntegrationContentService {
     return this.toContent(await this.repository.save(entity));
   }
 
-  async readOneWithContent(id: string): Promise<UserIntegrationContentWithFullData> {
+  async readOneWithContent(
+    id: string,
+  ): Promise<UserIntegrationContentWithFullData> {
     const entity = await this.repository.findOne({ where: { id } });
     if (!entity) {
       throw new ContentNotFoundError(id);
     }
 
     // Fetch actual content from blob storage
-    const contentJson = await this.storageService.download(entity.contentStorageKey);
+    const contentJson = await this.storageService.download(
+      entity.contentStorageKey,
+    );
     const fullContent = JSON.parse(contentJson);
 
     return {
@@ -438,6 +454,7 @@ export class UserIntegrationContentService {
 ```
 
 ### Pros
+
 ✅ **Scalability**: Database stays small, large content in blob storage
 ✅ **Performance**: Metadata queries are fast (small rows)
 ✅ **Cost**: Blob storage is cheaper than database storage
@@ -446,6 +463,7 @@ export class UserIntegrationContentService {
 ✅ **Backup**: Can backup blob storage separately
 
 ### Cons
+
 ❌ **Two Systems**: Need to manage database + blob storage
 ❌ **Latency**: Retrieving full content requires extra network call
 ❌ **Consistency**: Metadata can drift from actual content
@@ -453,6 +471,7 @@ export class UserIntegrationContentService {
 ❌ **Querying Content**: Can't query fields inside blob content directly
 
 ### When to Use
+
 - Content is **large** (emails with attachments, files, large messages)
 - You primarily query **metadata**, rarely need full content
 - **Cost** is a concern (blob storage is cheaper)
@@ -544,7 +563,10 @@ export class ContentSchemaRegistry {
     this.validators.set(version, ajv.compile(schema));
   }
 
-  validate(schemaVersion: string, content: any): { valid: boolean; errors?: any[] } {
+  validate(
+    schemaVersion: string,
+    content: any,
+  ): { valid: boolean; errors?: any[] } {
     const validator = this.validators.get(schemaVersion);
     if (!validator) {
       throw new Error(`Unknown schema version: ${schemaVersion}`);
@@ -576,7 +598,10 @@ export class UserIntegrationContentService {
   async createOne(values: CreateContentInput): Promise<UserIntegrationContent> {
     // Validate content against schema
     const schemaVersion = `${values.contentType}-v1`;
-    const validation = this.schemaRegistry.validate(schemaVersion, values.content);
+    const validation = this.schemaRegistry.validate(
+      schemaVersion,
+      values.content,
+    );
 
     if (!validation.valid) {
       throw new ContentValidationError(schemaVersion, validation.errors);
@@ -593,6 +618,7 @@ export class UserIntegrationContentService {
 ```
 
 ### Pros
+
 ✅ **Runtime Validation**: Content is validated against schemas before saving
 ✅ **Versioning**: Schema versions support migrations and evolution
 ✅ **Documentation**: Schemas serve as documentation for content structure
@@ -601,12 +627,14 @@ export class UserIntegrationContentService {
 ✅ **Migration Path**: Old schema versions coexist with new ones
 
 ### Cons
+
 ❌ **Complexity**: Need to maintain schema registry
 ❌ **Performance**: Validation adds overhead
 ❌ **JSONB Limitations**: Still can't query deeply nested fields easily
 ❌ **Schema Management**: Need to version and migrate schemas
 
 ### When to Use
+
 - You want **flexibility of JSONB** with **guarantees of validation**
 - You expect **content structure to evolve** over time
 - You need **documentation** of what each content type contains

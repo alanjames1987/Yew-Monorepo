@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
@@ -26,8 +26,6 @@ import { OrganizationUserService } from '../organization-user/organization-user.
 export interface UserIntegrationContent {
   id: string;
   userId: string;
-  // Shared with this organization's members, from its user integration
-  organizationId: string;
   userIntegrationId: string;
   integrationDomain: string;
   integrationVersion: string | null;
@@ -74,7 +72,6 @@ export interface UserIntegrationContentReadKnownExternalIdsByPrefixInput {
 
 export interface UserIntegrationContentCreateOneInput {
   userId: string;
-  organizationId: string;
   userIntegrationId: string;
   integrationDomain: string;
   integrationVersion: string;
@@ -142,7 +139,6 @@ export class UserIntegrationContentService {
     return {
       id: entity.id,
       userId: entity.userId,
-      organizationId: entity.organizationId,
       userIntegrationId: entity.userIntegrationId,
       integrationDomain: entity.integrationDomain,
       integrationVersion: entity.integrationVersion,
@@ -180,18 +176,20 @@ export class UserIntegrationContentService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      // Scope to the authenticated user when a user context is present (the
-      // public controller route always passes one) - this intentionally
-      // overrides any client-supplied inUserIds/ninUserIds, since without an
-      // admin role concept yet, honoring those for an arbitrary user would
-      // let any authenticated caller read any other user's synced content.
+      // A caller sees the content of everyone currently in their
+      // organization (Trello Is7LcIGz); inUserIds/ninUserIds narrow that.
       // Internal/system callers (embedding indexer, polling content-lookup)
-      // don't pass `user` and keep filtering via inUserIntegrationIds only.
+      // don't pass `user` and aren't scoped.
       if (values.user?.id) {
-        queryBuilder.andWhere('content.userId = :scopedUserId', {
-          scopedUserId: values.user.id,
+        queryBuilder.andWhere('content.userId IN (:...memberIds)', {
+          memberIds:
+            await this.organizationUserService.readMemberUserIdsForUser(
+              values.user.id,
+            ),
         });
-      } else if (values.inUserIds?.length) {
+      }
+
+      if (values.inUserIds?.length) {
         queryBuilder.andWhere('content.userId IN (:...inUserIds)', {
           inUserIds: values.inUserIds,
         });
@@ -345,14 +343,14 @@ export class UserIntegrationContentService {
     );
 
     try {
-      // Any member of the organization can open its content (Trello
-      // yZHpHevi); permissions will narrow this later.
-      const organizationId =
-        await this.organizationUserService.readOrganizationIdForUser(
+      // Anyone in the organization can open its members' content (Trello
+      // Is7LcIGz); permissions will narrow this later.
+      const memberIds =
+        await this.organizationUserService.readMemberUserIdsForUser(
           values.user.id,
         );
       const entity = await this.contentRepository.findOne({
-        where: { id: values.id, organizationId },
+        where: { id: values.id, userId: In(memberIds) },
       });
 
       if (!entity) {
@@ -423,7 +421,6 @@ export class UserIntegrationContentService {
 
       const entity = this.contentRepository.create({
         userId: values.userId,
-        organizationId: values.organizationId,
         userIntegrationId: values.userIntegrationId,
         integrationDomain: values.integrationDomain,
         integrationVersion: values.integrationVersion,

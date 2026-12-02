@@ -58,13 +58,11 @@ let _dataSource: DataSource;
 
 const REPOSITORIES: any = {};
 
-// Tests insert accounts, integrations and content straight through these
-// repositories, skipping the services that handle organizations (Trello
-// yZHpHevi). Do what those services do, so test data looks like real data:
-// a new account joins the default organization (UserService.createOne), an
-// integration goes in its owner's organization (UserIntegrationService),
-// and content takes its integration's (ContentReconciliationService).
-// Only these test-facing wrappers change; the app's repositories don't.
+// Tests insert accounts straight through these repositories, skipping
+// UserService.createOne, which puts a new account in the default
+// organization (Trello yZHpHevi). Do the same here so test data looks like
+// real data. Only these test-facing wrappers change; the app's repositories
+// don't.
 function fillOrganizationOnSave(app: NestExpressApplication) {
   const organizationService = app.get(OrganizationService);
   const organizationUserService = app.get(OrganizationUserService);
@@ -103,33 +101,6 @@ function fillOrganizationOnSave(app: NestExpressApplication) {
       dataSource.transaction((manager) =>
         organizationService.addUserToDefault(user.id, manager),
       ),
-  );
-
-  const userIntegrationRepository: Repository<UserIntegrationEntity> =
-    REPOSITORIES.userIntegration;
-  REPOSITORIES.userIntegration = wrap(
-    userIntegrationRepository,
-    async (entity) => {
-      if (!entity.organizationId && entity.userId) {
-        entity.organizationId =
-          await organizationUserService.readOrganizationIdForUser(
-            entity.userId,
-          );
-      }
-    },
-  );
-
-  REPOSITORIES.userIntegrationContent = wrap(
-    REPOSITORIES.userIntegrationContent,
-    async (entity) => {
-      if (!entity.organizationId && entity.userIntegrationId) {
-        const parent = await userIntegrationRepository.findOne({
-          where: { id: entity.userIntegrationId },
-          withDeleted: true,
-        });
-        entity.organizationId = parent?.organizationId;
-      }
-    },
   );
 }
 

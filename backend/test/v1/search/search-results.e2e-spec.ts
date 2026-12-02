@@ -45,15 +45,10 @@ describe('SearchController results (e2e)', () => {
   });
 
   // organizationId defaults to the owner's (the default organization)
-  async function seedIntegration(
-    userId: string,
-    name: string,
-    organizationId?: string,
-  ) {
+  async function seedIntegration(userId: string, name: string) {
     return options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId,
-        organizationId,
         integrationDomain: 'hello-world',
         name,
         lastSyncAt: new Date(),
@@ -139,8 +134,8 @@ describe('SearchController results (e2e)', () => {
     expect(response.body.results.map((r) => r.id)).toEqual([kept.id]);
   });
 
-  it("(success) finds other members' content, not another organization's", async () => {
-    // Content is shared with everyone in its organization (Trello yZHpHevi)
+  it("(success) finds other members' content, not a non-member's", async () => {
+    // Members reach each other's content through membership (Trello Is7LcIGz)
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
@@ -152,15 +147,17 @@ describe('SearchController results (e2e)', () => {
       'Gary the snail ran away from home',
     );
 
-    const elsewhere = await request(app.getHttpServer())
-      .post('/v1/organization')
-      .set('Cookie', cookie)
-      .send({ name: 'Elsewhere' })
-      .expect(201);
+    const outsider = await createUserAndSessionCookie({
+      options,
+      user: { ...userMock.user2, email: 'outsider@test.com' },
+    });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [outsider.user.id],
+    );
     await seedContent(
-      other.user.id,
-      (await seedIntegration(other.user.id, 'Away', elsewhere.body.result.id))
-        .id,
+      outsider.user.id,
+      (await seedIntegration(outsider.user.id, 'Away')).id,
       'elsewhere',
       'Gary the snail ran away again',
     );

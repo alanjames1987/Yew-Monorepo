@@ -82,7 +82,7 @@ describe('UserIntegrationContentController (e2e)', () => {
 
     // TODO: add test for filtering
 
-    it('(success) only returns content owned by the user', async () => {
+    it("(success) includes other organization members' content, filtered by inUserIds/ninUserIds", async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -108,13 +108,19 @@ describe('UserIntegrationContentController (e2e)', () => {
         }),
       );
 
+      // Members reach each other's content (Trello Is7LcIGz)
       const response = await request(app.getHttpServer())
         .get('/v1/user-integration-content')
         .set('Cookie', cookie)
         .expect(200);
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].userId).toBe(user2.id);
 
-      expect(response.body.pagination.total).toBe(0);
-      expect(response.body.results).toEqual([]);
+      const notTheirs = await request(app.getHttpServer())
+        .get(`/v1/user-integration-content?ninUserIds[]=${user2.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(notTheirs.body.pagination.total).toBe(0);
     });
 
     it('(error) returns 403 if not authenticated', async () => {

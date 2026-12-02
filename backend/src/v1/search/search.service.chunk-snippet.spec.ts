@@ -15,10 +15,10 @@ function buildService(hits: any[], entities: any[]) {
   const logger = { logWithContext: jest.fn(), errorWithContext: jest.fn() };
   const contextService = { getLoggingContext: jest.fn().mockReturnValue({}) };
   const organizationUserService = {
-    readOrganizationIdForUser: jest.fn().mockResolvedValue('org-1'),
+    readMemberUserIdsForUser: jest.fn().mockResolvedValue(['user-1']),
   };
   const userIntegrationService = {
-    readIdsByOrganizationId: jest.fn().mockResolvedValue(['ui-1']),
+    readIdsByUserIds: jest.fn().mockResolvedValue(['ui-1']),
   };
   const service = new SearchService(
     contentRepository as any,

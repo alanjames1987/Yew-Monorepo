@@ -1,6 +1,6 @@
 import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
@@ -14,6 +14,7 @@ import {
 import { ContextService } from '../../common/context/context.service';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { EmbeddingConfigService } from '../embedding-config/embedding-config.service';
+import { OrganizationUserService } from '../organization-user/organization-user.service';
 
 import { UserIntegrationEmbeddingConfigEntity } from './entities/user-integration-embedding-config.entity';
 import { EmbeddingReindexProducer } from './embedding-reindex.producer';
@@ -85,6 +86,7 @@ export class UserIntegrationEmbeddingConfigService {
     @Inject(forwardRef(() => UserIntegrationService))
     private readonly userIntegrationService: UserIntegrationService,
     private readonly embeddingConfigService: EmbeddingConfigService,
+    private readonly organizationUserService: OrganizationUserService,
     private readonly embeddingReindexProducer: EmbeddingReindexProducer,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
@@ -303,8 +305,12 @@ export class UserIntegrationEmbeddingConfigService {
     const qb = this.repository.createQueryBuilder(
       'user_integration_embedding_config',
     );
-    qb.where('user_integration_embedding_config.user_id = :userId', {
-      userId: values.userId,
+    // Attachments on the integrations of everyone currently in the caller's
+    // organization (Trello Is7LcIGz). user_id is the integration's owner.
+    qb.where('user_integration_embedding_config.user_id IN (:...memberIds)', {
+      memberIds: await this.organizationUserService.readMemberUserIdsForUser(
+        values.userId,
+      ),
     });
     applyBaseReadManyFilters(qb, values);
 
@@ -357,7 +363,14 @@ export class UserIntegrationEmbeddingConfigService {
     userId: string,
     id: string,
   ): Promise<UserIntegrationEmbeddingConfig> {
-    const entity = await this.repository.findOne({ where: { id, userId } });
+    const entity = await this.repository.findOne({
+      where: {
+        id,
+        userId: In(
+          await this.organizationUserService.readMemberUserIdsForUser(userId),
+        ),
+      },
+    });
 
     if (!entity) {
       this.logger.errorWithContext(
@@ -395,7 +408,14 @@ export class UserIntegrationEmbeddingConfigService {
     );
 
     const entity = await this.repository.findOne({
-      where: { id: values.id, userId: values.userId },
+      where: {
+        id: values.id,
+        userId: In(
+          await this.organizationUserService.readMemberUserIdsForUser(
+            values.userId,
+          ),
+        ),
+      },
     });
 
     if (!entity) {

@@ -18,9 +18,13 @@ export class ExampleService {
 
     // Record a histogram (duration, size, etc.)
     const duration = 0.123;
-    this.metricsService.recordHistogram('operation_duration_seconds', duration, {
-      operation: 'example',
-    });
+    this.metricsService.recordHistogram(
+      'operation_duration_seconds',
+      duration,
+      {
+        operation: 'example',
+      },
+    );
 
     // Set a gauge (current value)
     this.metricsService.setGauge('active_connections', 42);

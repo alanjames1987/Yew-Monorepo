@@ -2,6 +2,7 @@ import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthorizationModule } from '../../common/auth/authorization.module';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 import { UserIntegrationContentTaskEntity } from './entities/user-integration-content-task.entity';
 
@@ -18,6 +19,7 @@ import { UserIntegrationContentTaskService } from './user-integration-content-ta
   imports: [
     TypeOrmModule.forFeature([UserIntegrationContentTaskEntity]),
     forwardRef(() => AuthorizationModule),
+    OrganizationUserModule,
   ],
   controllers: [UserIntegrationContentTaskController],
   providers: [UserIntegrationContentTaskService],

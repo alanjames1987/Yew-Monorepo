@@ -5,6 +5,7 @@ The integration service provides a read-only catalog of available integrations t
 ## Design Philosophy
 
 Following patterns from **Home Assistant** and **N8N**, we use:
+
 - **In-memory catalog** - Integration manifests loaded at startup, no database storage
 - **File-based integrations** - Each integration is a directory with manifest.json and icon.png
 - **Dynamic control flow** - UI forms generated from manifest controlFlow definitions
@@ -16,6 +17,7 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 ### No Database Storage
 
 Unlike other modules, the integration service does **not** store data in the database:
+
 - Integration manifests are loaded from file system at startup
 - Stored in-memory by IntegrationLoaderService
 - Served via read-only API endpoints
@@ -76,6 +78,7 @@ Each integration's `manifest.json` defines its metadata and configuration UI:
 The `controlFlow` array defines the UI and configuration steps:
 
 **OAuth Example:**
+
 ```json
 {
   "type": "oauth",
@@ -88,6 +91,7 @@ The `controlFlow` array defines the UI and configuration steps:
 ```
 
 **Form Input Example:**
+
 ```json
 {
   "type": "input",
@@ -103,6 +107,7 @@ The `controlFlow` array defines the UI and configuration steps:
 ```
 
 **Password Input Example:**
+
 ```json
 {
   "type": "input",
@@ -117,15 +122,15 @@ The `controlFlow` array defines the UI and configuration steps:
 
 ## Integration Manifest
 
-| Field          | Type   | Description                                                  |
-| -------------- | ------ | ------------------------------------------------------------ |
-| **domain**     | string | Unique identifier (snake_case, e.g., `"gmail"`, `"ftp"`)    |
-| **name**       | string | Display name (e.g., `"Gmail"`, `"FTP Server"`)               |
-| **description**| string | Short description of what the integration does               |
-| **version**    | string | Integration version (semver, e.g., `"1.0.0"`)                |
-| **author**     | string | Integration author (e.g., `"Yew Search"`, `"Community"`)            |
-| **manifest**   | string | Manifest schema version (currently `"1.0.0"`)                |
-| **controlFlow**| array  | UI configuration steps (OAuth, forms, etc.)                  |
+| Field           | Type   | Description                                              |
+| --------------- | ------ | -------------------------------------------------------- |
+| **domain**      | string | Unique identifier (snake_case, e.g., `"gmail"`, `"ftp"`) |
+| **name**        | string | Display name (e.g., `"Gmail"`, `"FTP Server"`)           |
+| **description** | string | Short description of what the integration does           |
+| **version**     | string | Integration version (semver, e.g., `"1.0.0"`)            |
+| **author**      | string | Integration author (e.g., `"Yew Search"`, `"Community"`) |
+| **manifest**    | string | Manifest schema version (currently `"1.0.0"`)            |
+| **controlFlow** | array  | UI configuration steps (OAuth, forms, etc.)              |
 
 ## Example Integrations
 
@@ -226,14 +231,17 @@ The `controlFlow` array defines the UI and configuration steps:
 Manifests support runtime variable replacement:
 
 **Available Variables:**
+
 - `{{BACKEND_URL}}` - Backend API URL (e.g., `https://api.example.com`)
 
 **Example:**
+
 ```json
 "authUrl": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize"
 ```
 
 **After interpolation:**
+
 ```json
 "authUrl": "https://api.example.com/v1/user-integration/oauth/gmail/authorize"
 ```
@@ -245,6 +253,7 @@ Manifests support runtime variable replacement:
 List all available integrations with optional filtering.
 
 **Input:**
+
 ```typescript
 {
   q?: string;              // Search query (name, description, domain)
@@ -258,6 +267,7 @@ List all available integrations with optional filtering.
 ```
 
 **Returns:**
+
 ```typescript
 {
   total: number;
@@ -266,18 +276,19 @@ List all available integrations with optional filtering.
 ```
 
 **Example:**
+
 ```typescript
 // Get all integrations
 const { total, results } = await integrationService.readMany({});
 
 // Search for "mail" integrations
 const { results } = await integrationService.readMany({
-  q: 'mail'
+  q: 'mail',
 });
 
 // Get only Gmail and Slack
 const { results } = await integrationService.readMany({
-  inDomains: ['gmail', 'slack']
+  inDomains: ['gmail', 'slack'],
 });
 ```
 
@@ -286,15 +297,17 @@ const { results } = await integrationService.readMany({
 Get a specific integration by domain.
 
 **Input:**
+
 ```typescript
 {
-  domain: string;  // e.g., 'gmail', 'slack', 'ftp'
+  domain: string; // e.g., 'gmail', 'slack', 'ftp'
 }
 ```
 
 **Returns:** Integration manifest object
 
 **Throws:**
+
 - `IntegrationNotFoundError` - Integration not loaded or doesn't exist
 
 ### readOneIcon
@@ -302,6 +315,7 @@ Get a specific integration by domain.
 Get the icon image for an integration.
 
 **Input:**
+
 ```typescript
 {
   domain: string;
@@ -311,6 +325,7 @@ Get the icon image for an integration.
 **Returns:** Buffer containing PNG image data
 
 **Throws:**
+
 - `IntegrationIconNotFoundError` - Icon not found or integration doesn't exist
 
 ## API Endpoints
@@ -322,6 +337,7 @@ GET /v1/integration?q=mail&skip=0&limit=10
 ```
 
 **Query Parameters:**
+
 - `q` - Search query (optional)
 - `inDomains[]` - Include only these domains (optional, repeatable)
 - `ninDomains[]` - Exclude these domains (optional, repeatable)
@@ -331,6 +347,7 @@ GET /v1/integration?q=mail&skip=0&limit=10
 - `sortValue` - Sort direction: 'asc' or 'desc' (optional)
 
 **Response:**
+
 ```json
 {
   "query": {
@@ -362,6 +379,7 @@ GET /v1/integration/gmail
 ```
 
 **Response:**
+
 ```json
 {
   "result": {
@@ -383,6 +401,7 @@ GET /v1/integration/gmail/icon.png
 ```
 
 **Response:**
+
 - Content-Type: `image/png`
 - Cache-Control: `public, max-age=86400` (24 hours)
 - Body: PNG image data (512x512 recommended)
@@ -401,6 +420,7 @@ GET /v1/integration/gmail/icon.png
 Frontend reads `controlFlow` array and generates UI:
 
 **OAuth Step:**
+
 ```typescript
 if (step.type === 'oauth') {
   // Show "Connect" button
@@ -409,6 +429,7 @@ if (step.type === 'oauth') {
 ```
 
 **Input Step:**
+
 ```typescript
 if (step.type === 'input') {
   // Render input field
@@ -465,6 +486,7 @@ Currently, integrations are loaded at startup only. Adding new integrations requ
 
 1. Create directory: `backend/src/integration/my-integration/`
 2. Create `manifest.json`:
+
 ```json
 {
   "domain": "my_integration",
@@ -476,6 +498,7 @@ Currently, integrations are loaded at startup only. Adding new integrations requ
   "controlFlow": [...]
 }
 ```
+
 3. Add `icon.png` (512x512 PNG recommended)
 4. Create `src/main.ts` with integration class
 5. Restart server to load
@@ -483,6 +506,7 @@ Currently, integrations are loaded at startup only. Adding new integrations requ
 ### Control Flow Types
 
 **OAuth:**
+
 ```json
 {
   "type": "oauth",
@@ -495,6 +519,7 @@ Currently, integrations are loaded at startup only. Adding new integrations requ
 ```
 
 **Text Input:**
+
 ```json
 {
   "type": "input",
@@ -509,6 +534,7 @@ Currently, integrations are loaded at startup only. Adding new integrations requ
 ```
 
 **Password Input:**
+
 ```json
 {
   "type": "input",
@@ -532,6 +558,7 @@ GET /v1/integration?q=mail
 ```
 
 Matches:
+
 - `"name": "Gmail"` ✓
 - `"description": "Search your Gmail emails"` ✓
 - `"domain": "gmail"` ✓
@@ -561,6 +588,7 @@ Returns all integrations except FTP.
 ### Icons
 
 Icon images are cached in-memory at startup:
+
 - Loaded once from disk
 - Served from memory on each request
 - HTTP Cache-Control header: 24 hours
@@ -568,6 +596,7 @@ Icon images are cached in-memory at startup:
 ### Manifests
 
 Manifests are cached in-memory:
+
 - Loaded once at startup
 - Variable interpolation happens on each request
 - No HTTP caching (allows dynamic variable updates)
@@ -575,11 +604,13 @@ Manifests are cached in-memory:
 ## Relations
 
 **Integration → UserIntegration:**
+
 - One integration can be connected by many users
 - Integration service is read-only catalog
 - UserIntegration service creates actual connections
 
 **Integration → UserIntegrationContent:**
+
 - Content is retrieved by user-integrations
 - Integration defines content structure and searchableText generation
 

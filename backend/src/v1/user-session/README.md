@@ -8,6 +8,7 @@ The user-session service manages authentication sessions for logged-in users. Ev
 ## Design Philosophy
 
 Following patterns from **Home Assistant** and **N8N**, we use:
+
 - **Session-based auth** - Traditional cookie sessions rather than JWT
 - **Express-session integration** - Compatible with standard Node.js session middleware
 - **Session management UI** - Users can view and revoke their active sessions
@@ -34,16 +35,16 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 
 ## Schema
 
-| Field          | Type      | Indexed | Description                                                   |
-| -------------- | --------- | ------- | ------------------------------------------------------------- |
-| **id**         | UUID      | ✅ PK   | Unique database record identifier                             |
-| **session_id** | varchar   | ✅ UQ   | Session ID from express-session (also the `session` row's key)|
-| **user_id**    | UUID      | ✅ FK   | References the user who owns this session                     |
-| **ip_address** | varchar   | ❌      | IP address of the client (for security tracking)              |
-| **user_agent** | text      | ❌      | User agent string of the client (for device identification)   |
-| **expires_at** | timestamp | ❌      | When the session expires (after this, session is invalid)     |
-| **created_at** | timestamp | ❌      | When the session was created (login time)                     |
-| **updated_at** | timestamp | ❌      | When the session was last updated                             |
+| Field          | Type      | Indexed | Description                                                    |
+| -------------- | --------- | ------- | -------------------------------------------------------------- |
+| **id**         | UUID      | ✅ PK   | Unique database record identifier                              |
+| **session_id** | varchar   | ✅ UQ   | Session ID from express-session (also the `session` row's key) |
+| **user_id**    | UUID      | ✅ FK   | References the user who owns this session                      |
+| **ip_address** | varchar   | ❌      | IP address of the client (for security tracking)               |
+| **user_agent** | text      | ❌      | User agent string of the client (for device identification)    |
+| **expires_at** | timestamp | ❌      | When the session expires (after this, session is invalid)      |
+| **created_at** | timestamp | ❌      | When the session was created (login time)                      |
+| **updated_at** | timestamp | ❌      | When the session was last updated                              |
 
 ## Example Record
 
@@ -67,6 +68,7 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 Authenticates user and creates a new session.
 
 **Input:**
+
 ```typescript
 {
   email: string;
@@ -81,9 +83,11 @@ Authenticates user and creates a new session.
 **Returns:** UserSession object
 
 **Throws:**
+
 - `InvalidCredentialsError` - Email or password incorrect
 
 **Flow:**
+
 1. Looks up user by email
 2. Verifies password with Argon2
 3. Creates the `user_session` row
@@ -94,6 +98,7 @@ Authenticates user and creates a new session.
 Retrieve a specific session for a user.
 
 **Input:**
+
 ```typescript
 {
   userId: string;
@@ -104,6 +109,7 @@ Retrieve a specific session for a user.
 **Returns:** UserSession object
 
 **Throws:**
+
 - `SessionNotFoundError` - Session doesn't exist or doesn't belong to user
 
 ### readMany
@@ -111,6 +117,7 @@ Retrieve a specific session for a user.
 List all active sessions for a user with pagination.
 
 **Input:**
+
 ```typescript
 {
   userId: string;
@@ -122,6 +129,7 @@ List all active sessions for a user with pagination.
 ```
 
 **Returns:**
+
 ```typescript
 {
   total: number;
@@ -136,6 +144,7 @@ List all active sessions for a user with pagination.
 Delete a session's `session` and `user_session` rows.
 
 **Input:**
+
 ```typescript
 {
   sessionId: string;
@@ -145,6 +154,7 @@ Delete a session's `session` and `user_session` rows.
 **Returns:** void
 
 **Flow:**
+
 1. Deletes the `session` row
 2. Deletes the `user_session` row
 3. Clears session cookie (handled by controller)
@@ -179,12 +189,14 @@ AND expires_at > NOW();
 Users can view and manage their active sessions:
 
 **List Sessions:**
+
 - Shows device (parsed from user agent)
 - Shows location (from IP address)
 - Shows last active time
 - Shows current session (highlighted)
 
 **Revoke Session:**
+
 - User clicks "Revoke" on any session
 - Calls `DELETE /v1/user-session/:id`
 - The `session` and `user_session` rows are deleted
@@ -195,6 +207,7 @@ Users can view and manage their active sessions:
 ### IP Address Tracking
 
 Sessions record the IP address of the client:
+
 - Helps detect suspicious login locations
 - Can be used for geo-based alerts
 - Displayed in session management UI
@@ -202,6 +215,7 @@ Sessions record the IP address of the client:
 ### User Agent Tracking
 
 Sessions record the user agent string:
+
 - Helps identify device type (mobile, desktop, browser)
 - Can be used to detect suspicious devices
 - Displayed in session management UI as "Chrome on Mac", etc.
@@ -209,6 +223,7 @@ Sessions record the user agent string:
 ### Expiration
 
 Sessions have hard expiration time:
+
 - Set at login time (typically 7 days)
 - Checked on every request by express-session
 - A cleanup job removes expired `session` rows
@@ -217,6 +232,7 @@ Sessions have hard expiration time:
 ## Relations
 
 **Many-to-One:**
+
 - UserSession → User (many sessions belong to one user)
 
 ## API Endpoints

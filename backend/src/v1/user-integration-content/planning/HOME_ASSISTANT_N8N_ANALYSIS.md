@@ -23,7 +23,9 @@ events table → event_types (event type definitions)
 ### Key Tables
 
 #### states Table
+
 Stores entity state changes:
+
 - `state_id` (PK)
 - `entity_id` - The entity that changed
 - `state` - The actual state value (e.g., "on", "off", "23.5")
@@ -33,17 +35,23 @@ Stores entity state changes:
 - `last_updated_ts` - Timestamp
 
 #### state_attributes Table
+
 Stores entity attributes as **serialized data** (likely JSON):
+
 - Maps to various attribute data for entities
 - Referenced by multiple state records (normalized)
 
 #### states_meta Table
+
 Maps metadata_id to entity_id:
+
 - `metadata_id` (PK)
 - `entity_id` - The entity identifier
 
 #### events Table
+
 Captures system events:
+
 - `event_id` (PK)
 - `event_type_id` (FK)
 - `time_fired_ts`
@@ -51,10 +59,13 @@ Captures system events:
 - Context tracking (context_id, user_id, parent_id)
 
 #### event_data Table
+
 Stores **serialized event parameters** (likely JSON/JSONB)
 
 #### statistics Tables
+
 Two variants for measurements:
+
 - `statistics` (long-term)
 - `statistics_short_term` (5-minute aggregates)
 
@@ -72,6 +83,7 @@ Reference: `statistics_meta` via `metadata_id`
 ### What We Can Learn
 
 **Home Assistant uses a hybrid approach:**
+
 - Core fields (entity_id, state, timestamps) are **typed columns** for fast queries
 - Flexible data (attributes, event data) is **serialized/JSON** for extensibility
 - Metadata is **normalized** to avoid duplication
@@ -98,20 +110,26 @@ execution_data (actual workflow state and output data at runtime)
 ### Key Tables
 
 #### workflow_entity
+
 Stores workflow definitions:
+
 - Workflow JSON definition
 - Workflow settings/configuration
 - Active/inactive status
 
 #### credentials_entity
+
 Stores integration credentials:
+
 - **Encrypted JSON data** for auth credentials
 - Type identifier (which integration)
 - Name and other metadata
 - Data is **encrypted at rest** using encryption keys
 
 #### execution_entity
+
 Stores execution metadata:
+
 - `id` (PK)
 - `workflowId` (FK to workflow_entity)
 - `stoppedAt` - Timestamp
@@ -119,42 +137,55 @@ Stores execution metadata:
 - Timing information
 
 #### execution_data
+
 Stores actual execution data:
+
 - `executionId` (FK)
 - **Workflow state at time of execution**
 - **Input/output data for each node** (JSON)
 - Likely stores large JSON blobs
 
 #### execution_metadata
+
 Custom execution data storage:
+
 - Additional metadata users can attach
 - Flexible key-value storage
 
 #### shared_credentials & shared_workflow
+
 User-to-resource mappings:
+
 - Which users have access to which credentials
 - Which users have access to which workflows
 - Role-based access control
 
 #### webhook_entity
+
 Active webhooks across trigger nodes
 
 #### workflow_history
+
 Previous workflow versions:
+
 - Allows rollback and version tracking
 
 #### workflow_statistics
+
 Execution counts and status summaries:
+
 - Aggregated statistics per workflow
 
 ### External Storage for Binary Data
 
 N8N supports **external blob storage** for binary data:
+
 - AWS S3 (officially supported)
 - S3-compatible services (Cloudflare R2, Backblaze B2)
 - Separates large binary content from database
 
 Configuration:
+
 ```
 EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
 EXECUTIONS_DATA_BINARY_STORAGE_MODE=filesystem
@@ -162,6 +193,7 @@ N8N_BINARY_DATA_STORAGE_PATH=/path/to/storage
 ```
 
 Or for S3:
+
 ```
 EXECUTIONS_DATA_BINARY_STORAGE_MODE=s3
 N8N_BINARY_DATA_S3_BUCKET=bucket-name
@@ -171,6 +203,7 @@ N8N_BINARY_DATA_S3_REGION=us-east-1
 ### Execution Pruning
 
 N8N implements **automatic pruning** of old executions:
+
 - Default retention: 336 hours (14 days)
 - Configurable via `EXECUTIONS_DATA_MAX_AGE`
 - Deletes execution_entity + execution_data + binary data
@@ -188,6 +221,7 @@ N8N implements **automatic pruning** of old executions:
 ### What We Can Learn
 
 **N8N separates concerns more aggressively:**
+
 - **Metadata tables** (execution_entity, credentials_entity) for queries
 - **Data tables** (execution_data) for large JSON blobs
 - **External storage** (S3) for binary content
@@ -195,6 +229,7 @@ N8N implements **automatic pruning** of old executions:
 - **Automatic lifecycle management** for old data
 
 This is a combination of:
+
 - **Option 2**: JSON storage for flexible data (credentials, execution data)
 - **Option 3**: Blob storage for large binary content
 
@@ -202,17 +237,17 @@ This is a combination of:
 
 ## Comparison: Home Assistant vs N8N
 
-| Aspect | Home Assistant | N8N |
-|--------|----------------|-----|
-| **Default DB** | SQLite | SQLite |
-| **ORM** | Native Python | TypeORM |
-| **Flexible Data** | Serialized attributes/events | JSON/JSONB fields |
-| **Normalization** | High (separate metadata tables) | Moderate (separate data tables) |
-| **Binary Storage** | In database | External (S3, filesystem) |
-| **Credentials** | Integration config in YAML | Encrypted JSON in database |
-| **Data Lifecycle** | Configurable retention | Auto-pruning (14 days default) |
-| **Versioning** | Not primary feature | workflow_history table |
-| **Statistics** | Pre-aggregated short/long-term | Per-workflow summaries |
+| Aspect             | Home Assistant                  | N8N                             |
+| ------------------ | ------------------------------- | ------------------------------- |
+| **Default DB**     | SQLite                          | SQLite                          |
+| **ORM**            | Native Python                   | TypeORM                         |
+| **Flexible Data**  | Serialized attributes/events    | JSON/JSONB fields               |
+| **Normalization**  | High (separate metadata tables) | Moderate (separate data tables) |
+| **Binary Storage** | In database                     | External (S3, filesystem)       |
+| **Credentials**    | Integration config in YAML      | Encrypted JSON in database      |
+| **Data Lifecycle** | Configurable retention          | Auto-pruning (14 days default)  |
+| **Versioning**     | Not primary feature             | workflow_history table          |
+| **Statistics**     | Pre-aggregated short/long-term  | Per-workflow summaries          |
 
 ---
 
@@ -223,6 +258,7 @@ Based on this analysis, here's what we should adopt:
 ### 1. Follow Option 2 (Single Table with Type-Specific JSONB)
 
 Like both Home Assistant and N8N, use:
+
 - **Typed columns** for common searchable fields (userId, sender, date, status)
 - **JSONB field** for type-specific flexible data
 
@@ -278,6 +314,7 @@ scheduledDeleteAt: Date;
 ```
 
 Background job:
+
 - Archive content after 90 days
 - Delete archived content after 365 days
 - Move to cold storage for compliance
@@ -405,7 +442,11 @@ export class UserIntegrationContentEntity {
   @Column({ type: 'timestamp' })
   retrievedAt: Date;
 
-  @Column({ type: 'enum', enum: ['active', 'archived', 'deleted'], default: 'active' })
+  @Column({
+    type: 'enum',
+    enum: ['active', 'archived', 'deleted'],
+    default: 'active',
+  })
   lifecycle: string;
 
   @Column({ type: 'timestamp', nullable: true })

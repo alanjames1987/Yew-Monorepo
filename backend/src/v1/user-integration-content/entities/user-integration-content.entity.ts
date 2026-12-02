@@ -14,7 +14,6 @@ import { UserEntity } from '../../user/entities/user.entity';
 
 @Entity('user_integration_content')
 @Index(['userId'])
-@Index(['organizationId'])
 @Index(['userIntegrationId'])
 @Index(['integrationDomain'])
 @Index(['externalId'])
@@ -37,11 +36,6 @@ export class UserIntegrationContentEntity {
   // Foreign key reference to the user who owns this content
   @Column({ type: 'uuid' })
   public userId: string;
-
-  // The organization this content is shared with, carried down from its
-  // user integration (ancestor-key rule).
-  @Column({ type: 'uuid' })
-  public organizationId: string;
 
   // Foreign key reference to the user-integration that retrieved this content
   @Column({ type: 'uuid' })

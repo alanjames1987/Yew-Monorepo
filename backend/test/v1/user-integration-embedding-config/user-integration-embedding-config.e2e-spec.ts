@@ -218,7 +218,6 @@ describe('UserIntegrationEmbeddingConfigController (e2e)', () => {
 
     await contentService.createOne({
       userId,
-      organizationId: userIntegration.body.result.organizationId,
       userIntegrationId,
       integrationDomain: 'hello-world',
       integrationVersion: '1.0.0',

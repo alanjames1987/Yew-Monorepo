@@ -47,7 +47,7 @@ Users can specify which file types to download using the `fileTypes` field:
 - **Examples**:
   - Input: `.md,.txt` → Filters: `md`, `txt`
   - Input: `....md,TXT,.JSON` → Filters: `md`, `txt`, `json`
-  - Input: ` .md , .txt ` → Filters: `md`, `txt`
+  - Input: `.md , .txt` → Filters: `md`, `txt`
 
 ### Default File Types (When Not Specified)
 

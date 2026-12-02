@@ -8,9 +8,6 @@ import { SnakeNamingStrategy } from '../../../common/database/snake-naming.strat
 import { UserIntegrationEntity } from './user-integration.entity';
 import { UserEntity } from '../../user/entities/user.entity';
 
-// Plain uuid: these tests only load this entity, not organization.
-const ORGANIZATION_ID = '00000000-0000-4000-8000-000000000001';
-
 describe('UserIntegrationEntity (Postgres Integration)', () => {
   let moduleRef: TestingModule;
   let dataSource: DataSource;
@@ -59,7 +56,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create user integration
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
-    userIntegration.organizationId = ORGANIZATION_ID;
     userIntegration.integrationDomain = 'slack';
     userIntegration.credentials = {
       accessToken: 'xoxb-test-token',
@@ -107,7 +103,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create user integration
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
-    userIntegration.organizationId = ORGANIZATION_ID;
     userIntegration.integrationDomain = 'notion';
     userIntegration.credentials = {
       apiKey: 'secret-api-key',
@@ -148,7 +143,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     const userIntegration1 = new UserIntegrationEntity();
     userIntegration1.userId = user.id;
-    userIntegration1.organizationId = ORGANIZATION_ID;
     userIntegration1.integrationDomain = 'gmail';
     userIntegration1.credentials = { token: 'test1' };
     userIntegration1.config = {};
@@ -157,7 +151,6 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     const userIntegration2 = new UserIntegrationEntity();
     userIntegration2.userId = user.id;
-    userIntegration2.organizationId = ORGANIZATION_ID;
     userIntegration2.integrationDomain = 'gmail';
     userIntegration2.credentials = { token: 'test2' };
     userIntegration2.config = {};

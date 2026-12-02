@@ -1,6 +1,6 @@
 import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
 
 import {
@@ -41,8 +41,6 @@ import { OrganizationUserService } from '../organization-user/organization-user.
 export interface UserIntegration {
   id: string;
   userId: string;
-  // The organization its content is shared with
-  organizationId: string;
   integrationDomain: string;
   name: string | null;
   // Full credentials on the internal/polling path (includeCredentials).
@@ -147,7 +145,6 @@ export class UserIntegrationService {
     const domainObject: UserIntegration = {
       id: entity.id,
       userId: entity.userId,
-      organizationId: entity.organizationId,
       integrationDomain: entity.integrationDomain,
       name: entity.name,
       config: entity.config,
@@ -233,10 +230,6 @@ export class UserIntegrationService {
 
       const userIntegration = this.userIntegrationRepository.create({
         userId: values.userId,
-        organizationId:
-          await this.organizationUserService.readOrganizationIdForUser(
-            values.userId,
-          ),
         integrationDomain: values.integrationDomain,
         name: values.name || null,
         credentials: extracted.credentials,
@@ -327,18 +320,15 @@ export class UserIntegrationService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      // A caller sees every integration in their organization, not only
-      // their own. Internal callers (no `user`) aren't scoped.
+      // A caller sees the integrations of everyone currently in their
+      // organization. Internal callers (no `user`) aren't scoped.
       if (values.user?.id) {
-        queryBuilder.andWhere(
-          'user_integration.organizationId = :organizationId',
-          {
-            organizationId:
-              await this.organizationUserService.readOrganizationIdForUser(
-                values.user.id,
-              ),
-          },
-        );
+        queryBuilder.andWhere('user_integration.userId IN (:...memberIds)', {
+          memberIds:
+            await this.organizationUserService.readMemberUserIdsForUser(
+              values.user.id,
+            ),
+        });
       }
 
       if (values.inUserIds?.length) {
@@ -563,23 +553,26 @@ export class UserIntegrationService {
   }
 
   /**
+   * Ids of every live integration owned by these users: the content an
+   * organization's members search (Trello Is7LcIGz).
+   */
+  async readIdsByUserIds(userIds: string[]): Promise<string[]> {
+    if (userIds.length === 0) {
+      return [];
+    }
+    const rows = await this.userIntegrationRepository.find({
+      select: { id: true },
+      where: { userId: In(userIds) },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /**
    * Read a single user integration by ID
    * @param values - Input containing the user integration identifier
    * @returns The user integration domain object
    * @throws {UserIntegrationNotFoundError} When user integration is not found
    */
-  /**
-   * Ids of every live integration in an organization: the content its
-   * members search (Trello yZHpHevi).
-   */
-  async readIdsByOrganizationId(organizationId: string): Promise<string[]> {
-    const rows = await this.userIntegrationRepository.find({
-      select: { id: true },
-      where: { organizationId },
-    });
-    return rows.map((row) => row.id);
-  }
-
   async readOne(values: UserIntegrationReadOneInput): Promise<UserIntegration> {
     const context = {
       module: 'UserIntegrationService',
@@ -596,14 +589,15 @@ export class UserIntegrationService {
     try {
       const whereClause: any = { id: values.id };
 
-      // Anyone in the organization can act on any of its integrations, not
+      // Anyone in the organization can act on its members' integrations, not
       // only the owner (permissions come later). Internal callers (polling,
       // credential refresh) pass no `user` and aren't scoped.
       if (values.user?.id) {
-        whereClause.organizationId =
-          await this.organizationUserService.readOrganizationIdForUser(
+        whereClause.userId = In(
+          await this.organizationUserService.readMemberUserIdsForUser(
             values.user.id,
-          );
+          ),
+        );
       }
 
       const entity = await this.userIntegrationRepository.findOne({
@@ -674,14 +668,15 @@ export class UserIntegrationService {
     try {
       const whereClause: any = { id: values.id };
 
-      // Anyone in the organization can act on any of its integrations, not
+      // Anyone in the organization can act on its members' integrations, not
       // only the owner (permissions come later). Internal callers (polling,
       // credential refresh) pass no `user` and aren't scoped.
       if (values.user?.id) {
-        whereClause.organizationId =
-          await this.organizationUserService.readOrganizationIdForUser(
+        whereClause.userId = In(
+          await this.organizationUserService.readMemberUserIdsForUser(
             values.user.id,
-          );
+          ),
+        );
       }
 
       const entity = await this.userIntegrationRepository.findOne({
@@ -819,14 +814,15 @@ export class UserIntegrationService {
     try {
       const whereClause: any = { id: values.id };
 
-      // Anyone in the organization can act on any of its integrations, not
+      // Anyone in the organization can act on its members' integrations, not
       // only the owner (permissions come later). Internal callers (polling,
       // credential refresh) pass no `user` and aren't scoped.
       if (values.user?.id) {
-        whereClause.organizationId =
-          await this.organizationUserService.readOrganizationIdForUser(
+        whereClause.userId = In(
+          await this.organizationUserService.readMemberUserIdsForUser(
             values.user.id,
-          );
+          ),
+        );
       }
 
       const entity = await this.userIntegrationRepository.findOne({

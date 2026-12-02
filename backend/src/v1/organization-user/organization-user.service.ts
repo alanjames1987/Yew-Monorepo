@@ -218,6 +218,21 @@ export class OrganizationUserService {
   }
 
   /**
+   * Everyone in the caller's organization, the caller included. Integrations
+   * and their content belong to users, so this is how members reach each
+   * other's: through current membership, not a stored organization id.
+   * Throws OrganizationUserNoOrganizationError (403) for someone outside it.
+   */
+  async readMemberUserIdsForUser(userId: string): Promise<string[]> {
+    const organizationId = await this.readOrganizationIdForUser(userId);
+    const rows = await this.organizationUserRepository.find({
+      select: { userId: true },
+      where: { organizationId },
+    });
+    return rows.map((row) => row.userId);
+  }
+
+  /**
    * Remove a deleted account from every organization. Accounts are
    * soft-deleted, so the foreign key cascade never fires for them.
    */

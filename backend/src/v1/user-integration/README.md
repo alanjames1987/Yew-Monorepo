@@ -5,6 +5,7 @@ The user-integration service acts as the join table between users and integratio
 ## Design Philosophy
 
 Following patterns from **Home Assistant** and **N8N**, we use:
+
 - **Flexible credentials storage** - JSONB field supports any auth type (OAuth, API keys, passwords)
 - **Separation of concerns** - Credentials (auth), config (user settings), meta (system state)
 - **Polling-based sync** - Background jobs poll integrations at configurable intervals
@@ -13,23 +14,23 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 
 ## Schema
 
-| Field                      | Type      | Indexed | Description                                                            |
-| -------------------------- | --------- | ------- | ---------------------------------------------------------------------- |
-| **id**                     | UUID      | ✅ PK   | Unique record identifier                                               |
-| **user_id**                | UUID      | ✅ FK   | References the user who owns this integration                          |
-| **integration_domain**     | varchar   | ❌      | Registry key used to look up the integration (e.g., `"gmail"`, `"ftp"`, `"slack"`) |
-| **credentials**            | JSONB     | ❌      | Auth details - access tokens, refresh tokens, API keys, passwords      |
-| **config**                 | JSONB     | ❌      | User-provided configuration (URLs, channels, intervals, filters)       |
-| **meta**                   | JSONB     | ❌      | Metadata (token expiry, last sync time, system info)                   |
-| **status**                 | enum      | ❌      | Connection state: `active`, `error`, `revoked`, `pending`              |
-| **last_sync_at**           | timestamp | ❌      | When the last sync completed                                           |
-| **next_sync_at**           | timestamp | ✅      | When the next sync should occur (polled by background jobs)            |
-| **sync_state**             | JSONB     | ❌      | Integration-specific sync state (cursors, tokens, last message IDs)    |
-| **sync_status**            | enum      | ❌      | Polling status: `active`, `paused`, `error`                            |
-| **poll_interval_minutes**  | int       | ❌      | How often to poll this integration (default: 15 minutes)               |
-| **created_at**             | timestamp | ❌      | When this integration was created                                      |
-| **updated_at**             | timestamp | ❌      | When this integration was last updated                                 |
-| **deleted_at**             | timestamp | ❌      | Soft delete timestamp (null for active integrations)                   |
+| Field                     | Type      | Indexed | Description                                                                        |
+| ------------------------- | --------- | ------- | ---------------------------------------------------------------------------------- |
+| **id**                    | UUID      | ✅ PK   | Unique record identifier                                                           |
+| **user_id**               | UUID      | ✅ FK   | References the user who owns this integration                                      |
+| **integration_domain**    | varchar   | ❌      | Registry key used to look up the integration (e.g., `"gmail"`, `"ftp"`, `"slack"`) |
+| **credentials**           | JSONB     | ❌      | Auth details - access tokens, refresh tokens, API keys, passwords                  |
+| **config**                | JSONB     | ❌      | User-provided configuration (URLs, channels, intervals, filters)                   |
+| **meta**                  | JSONB     | ❌      | Metadata (token expiry, last sync time, system info)                               |
+| **status**                | enum      | ❌      | Connection state: `active`, `error`, `revoked`, `pending`                          |
+| **last_sync_at**          | timestamp | ❌      | When the last sync completed                                                       |
+| **next_sync_at**          | timestamp | ✅      | When the next sync should occur (polled by background jobs)                        |
+| **sync_state**            | JSONB     | ❌      | Integration-specific sync state (cursors, tokens, last message IDs)                |
+| **sync_status**           | enum      | ❌      | Polling status: `active`, `paused`, `error`                                        |
+| **poll_interval_minutes** | int       | ❌      | How often to poll this integration (default: 15 minutes)                           |
+| **created_at**            | timestamp | ❌      | When this integration was created                                                  |
+| **updated_at**            | timestamp | ❌      | When this integration was last updated                                             |
+| **deleted_at**            | timestamp | ❌      | Soft delete timestamp (null for active integrations)                               |
 
 ## Example Records
 
@@ -147,6 +148,7 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 JSONB field with integration-specific structure. Credentials are **redacted** in JSON responses via `toJSON()` method.
 
 **OAuth integrations:**
+
 ```json
 {
   "accessToken": "token_here",
@@ -156,6 +158,7 @@ JSONB field with integration-specific structure. Credentials are **redacted** in
 ```
 
 **Password/API Key integrations:**
+
 ```json
 {
   "username": "user",
@@ -169,6 +172,7 @@ JSONB field with integration-specific structure. Credentials are **redacted** in
 User-provided configuration specific to each integration type.
 
 **Examples:**
+
 - Gmail: `{ "labels": ["INBOX"], "excludeSpam": true }`
 - FTP: `{ "host": "ftp.example.com", "path": "/uploads" }`
 - Slack: `{ "channels": ["#engineering"] }`
@@ -178,6 +182,7 @@ User-provided configuration specific to each integration type.
 System-generated metadata about the integration.
 
 **Examples:**
+
 - OAuth token expiry times
 - Last connection test results
 - User email for the connected account
@@ -188,6 +193,7 @@ System-generated metadata about the integration.
 Integration-specific state used for incremental syncing.
 
 **Examples:**
+
 - Gmail: `{ "historyId": "12345", "lastMessageId": "abc" }`
 - Slack: `{ "channelCursors": { "C123": "timestamp" } }`
 - FTP: `{ "lastModified": "2025-10-10T09:00:00Z" }`
@@ -224,22 +230,23 @@ Controls background polling behavior:
 ### nextSyncAt Calculation
 
 ```typescript
-nextSyncAt = lastSyncAt + (pollIntervalMinutes * 60 * 1000)
+nextSyncAt = lastSyncAt + pollIntervalMinutes * 60 * 1000;
 ```
 
 Example:
+
 - Last sync: `2025-10-10T10:00:00Z`
 - Interval: `15` minutes
 - Next sync: `2025-10-10T10:15:00Z`
 
 ### Poll Interval Guidelines
 
-| Integration Type | Recommended Interval | Reason                              |
-| ---------------- | -------------------- | ----------------------------------- |
-| Gmail            | 15 minutes           | Balance freshness and API quota     |
-| Slack            | 15 minutes           | Real-time not critical for search   |
-| FTP              | 60 minutes           | Files don't change frequently       |
-| API              | 30 minutes           | Depends on data freshness needs     |
+| Integration Type | Recommended Interval | Reason                            |
+| ---------------- | -------------------- | --------------------------------- |
+| Gmail            | 15 minutes           | Balance freshness and API quota   |
+| Slack            | 15 minutes           | Real-time not critical for search |
+| FTP              | 60 minutes           | Files don't change frequently     |
+| API              | 30 minutes           | Depends on data freshness needs   |
 
 ## Security Features
 
@@ -260,6 +267,7 @@ toJSON() {
 ### Encryption at Rest
 
 Credentials should be encrypted before storage (future enhancement):
+
 - Use envelope encryption (AWS KMS, Google Cloud KMS)
 - Store encrypted blob in `credentials` field
 - Decrypt only when needed by polling system
@@ -292,6 +300,7 @@ crawlers pointed at different sites, or multiple Gmail connections).
 Create a new user-integration.
 
 **Input:**
+
 ```typescript
 {
   userId: string;
@@ -306,6 +315,7 @@ Create a new user-integration.
 **Returns:** UserIntegration object (credentials redacted)
 
 **Throws:**
+
 - `UserIntegrationAlreadyExistsError` - User already has this integration
 
 ### readOne
@@ -313,6 +323,7 @@ Create a new user-integration.
 Retrieve a specific user-integration by ID.
 
 **Input:**
+
 ```typescript
 {
   id: string;
@@ -322,6 +333,7 @@ Retrieve a specific user-integration by ID.
 **Returns:** UserIntegration object (credentials redacted)
 
 **Throws:**
+
 - `UserIntegrationNotFoundError` - Integration doesn't exist
 
 ### readMany
@@ -331,6 +343,7 @@ every integration in that user's organization, not only their own; readOne,
 updateOne and deleteOne are scoped the same way.
 
 **Input:**
+
 ```typescript
 {
   inUserIds?: string[];   // only these owners
@@ -346,6 +359,7 @@ updateOne and deleteOne are scoped the same way.
 ```
 
 **Returns:**
+
 ```typescript
 {
   total: number;
@@ -358,6 +372,7 @@ updateOne and deleteOne are scoped the same way.
 Update integration configuration or state.
 
 **Input:**
+
 ```typescript
 {
   id: string;
@@ -380,6 +395,7 @@ Update integration configuration or state.
 Soft delete a user-integration.
 
 **Input:**
+
 ```typescript
 {
   id: string;
@@ -419,9 +435,11 @@ AND deleted_at IS NULL;
 ## Relations
 
 **Many-to-One:**
+
 - UserIntegration → User (many integrations belong to one user)
 
 **One-to-Many:**
+
 - UserIntegration → UserIntegrationContent (one integration has many content records)
 
 ## API Endpoints

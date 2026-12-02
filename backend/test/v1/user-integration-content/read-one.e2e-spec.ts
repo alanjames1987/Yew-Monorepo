@@ -92,8 +92,9 @@ describe('UserIntegrationContentController (e2e)', () => {
       expect(response.body.result.externalTimestamp).toBeDefined();
     });
 
-    // Content is shared with everyone in its organization (Trello yZHpHevi)
-    async function createOtherUsersContent(organizationId?: string) {
+    // Members reach each other's content through current membership
+    // (Trello Is7LcIGz)
+    async function createOtherUsersContent() {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -101,7 +102,6 @@ describe('UserIntegrationContentController (e2e)', () => {
       const userIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
-          organizationId,
           integrationDomain: 'hello-world',
           lastSyncAt: new Date(),
           nextSyncAt: new Date(),
@@ -132,13 +132,12 @@ describe('UserIntegrationContentController (e2e)', () => {
         .expect(200);
     });
 
-    it('(error) returns 404 for content in another organization', async () => {
-      const other = await request(app.getHttpServer())
-        .post('/v1/organization')
-        .set('Cookie', cookie)
-        .send({ name: 'Other' })
-        .expect(201);
-      const content = await createOtherUsersContent(other.body.result.id);
+    it('(error) returns 404 once its owner has left the organization', async () => {
+      const content = await createOtherUsersContent();
+      await options.dataSource.query(
+        'DELETE FROM organization_user WHERE user_id = $1',
+        [content.userId],
+      );
 
       await request(app.getHttpServer())
         .get(`/v1/user-integration-content/${content.id}`)

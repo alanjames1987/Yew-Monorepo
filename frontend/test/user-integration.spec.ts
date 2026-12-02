@@ -40,8 +40,8 @@ test('user-integration page lists a seeded integration', async ({ page }) => {
     [userMock.email],
   );
   await db.query(
-    `INSERT INTO "user_integration" (user_id, organization_id, integration_domain, name)
-     VALUES ($1, (SELECT id FROM "organization" WHERE is_default), 'crawler', 'My Crawler')`,
+    `INSERT INTO "user_integration" (user_id, integration_domain, name)
+     VALUES ($1, 'crawler', 'My Crawler')`,
     [rows[0].id],
   );
 

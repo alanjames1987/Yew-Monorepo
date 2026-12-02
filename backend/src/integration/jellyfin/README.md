@@ -65,13 +65,13 @@ the `Authorization` header form (also accepted by 10.x).
 
 ## Configuration
 
-| Field | Required | Notes |
-|---|---|---|
-| Jellyfin Server URL | yes | Base URL, no trailing path. |
-| API Key | yes | Dashboard API key (recommended) or user access token. |
-| User ID | no | Only for a per-user access token. |
-| Item Types | no | Defaults to `Movie,Episode`. |
-| Page Size | no | Defaults to `200`. |
+| Field               | Required | Notes                                                 |
+| ------------------- | -------- | ----------------------------------------------------- |
+| Jellyfin Server URL | yes      | Base URL, no trailing path.                           |
+| API Key             | yes      | Dashboard API key (recommended) or user access token. |
+| User ID             | no       | Only for a per-user access token.                     |
+| Item Types          | no       | Defaults to `Movie,Episode`.                          |
+| Page Size           | no       | Defaults to `200`.                                    |
 
 ## Testing
 

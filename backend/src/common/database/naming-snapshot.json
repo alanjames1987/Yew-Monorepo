@@ -887,7 +887,6 @@
       "lastSyncAt": "last_sync_at",
       "name": "name",
       "nextSyncAt": "next_sync_at",
-      "organizationId": "organization_id",
       "pollIntervalMinutes": "poll_interval_minutes",
       "syncState": "sync_state",
       "syncStatus": "sync_status",
@@ -925,12 +924,6 @@
         "columns": [
           "next_sync_at"
         ]
-      },
-      {
-        "name": "IDX_e0876a0025501524c246545227",
-        "columns": [
-          "organization_id"
-        ]
       }
     ],
     "uniques": []
@@ -946,7 +939,6 @@
       "id": "id",
       "integrationDomain": "integration_domain",
       "integrationVersion": "integration_version",
-      "organizationId": "organization_id",
       "searchableText": "searchable_text",
       "updatedAt": "updated_at",
       "userId": "user_id",
@@ -975,12 +967,6 @@
         "name": "IDX_3f147c8e29abe4b31b9a440adb",
         "columns": [
           "external_id"
-        ]
-      },
-      {
-        "name": "IDX_67c54758c0c35450d8580d4c30",
-        "columns": [
-          "organization_id"
         ]
       },
       {

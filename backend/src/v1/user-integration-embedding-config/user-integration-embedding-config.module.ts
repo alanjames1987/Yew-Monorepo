@@ -5,6 +5,7 @@ import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { UserIntegrationModule } from '../user-integration/user-integration.module';
 import { UserIntegrationContentModule } from '../user-integration-content/user-integration-content.module';
 import { EmbeddingConfigModule } from '../embedding-config/embedding-config.module';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 import { UserIntegrationEmbeddingConfigEntity } from './entities/user-integration-embedding-config.entity';
 
@@ -30,6 +31,7 @@ import { EmbeddingReindexQueue } from './embedding-reindex.queue';
     forwardRef(() => UserIntegrationModule),
     UserIntegrationContentModule,
     EmbeddingConfigModule,
+    OrganizationUserModule,
   ],
   controllers: [UserIntegrationEmbeddingConfigController],
   providers: [
