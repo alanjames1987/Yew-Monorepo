@@ -155,3 +155,63 @@ test('View Details stays available when an integration needs re-authentication',
   await page.getByRole('button', { name: 'View Details' }).click();
   await expect(page).toHaveURL(new RegExp(`#/user-integration/${id}$`));
 });
+
+test('only the owner can re-authenticate an integration', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const myId = await getUserId(db, userMock.email);
+  const mine = await seedUserIntegration(db, myId, {
+    domain: 'gmail',
+    name: 'My Expired Gmail',
+  });
+
+  await seedUser(db, 'housemate@example.com');
+  const theirId = await getUserId(db, 'housemate@example.com');
+  const theirs = await seedUserIntegration(db, theirId, {
+    domain: 'gmail',
+    name: 'Their Expired Gmail',
+  });
+  await db.query(
+    `UPDATE "user_integration" SET sync_status = 'reauth_required' WHERE id = ANY($1)`,
+    [[mine, theirs]],
+  );
+
+  const tooltip =
+    'Re-authentication can only be done by the user who set up the integration.';
+
+  // List page, showing both people
+  await page.goto(`/#/user-integration?users=${myId},${theirId}`);
+  await expect(page.getByText('Their Expired Gmail')).toBeVisible();
+
+  const ownerOnly = page.getByTestId('reauth-owner-only');
+  await expect(ownerOnly).toHaveCount(1);
+  await expect(ownerOnly).toHaveAttribute('aria-disabled', 'true');
+  // Mine stays a normal, enabled button
+  await expect(
+    page
+      .getByRole('button', { name: 'Re-authenticate' })
+      .and(page.locator(':not([aria-disabled])')),
+  ).toBeEnabled();
+
+  await ownerOnly.hover();
+  await expect(page.getByText(tooltip).first()).toBeVisible();
+
+  // Clicking does nothing
+  await ownerOnly.click({ force: true });
+  await expect(page).toHaveURL(/#\/user-integration\?/);
+
+  // Details page for theirs
+  await page.goto(`/#/user-integration/${theirs}`);
+  const detailButton = page.getByTestId('reauth-owner-only');
+  await expect(detailButton).toHaveAttribute('aria-disabled', 'true');
+  await detailButton.hover();
+  await expect(page.getByText(tooltip).first()).toBeVisible();
+
+  // Details page for mine: a normal button. A hash-only change doesn't
+  // remount the page, so load it fresh.
+  await page.goto(`/#/user-integration/${mine}`);
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Re-authenticate Integration' }),
+  ).toBeEnabled();
+  await expect(page.getByTestId('reauth-owner-only')).toHaveCount(0);
+});

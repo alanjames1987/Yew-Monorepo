@@ -169,9 +169,15 @@
   let isLoadingContent = $state(true);
   let isLoadingManifest = $state(true);
   let isFetchingReauth = $state(false);
+  // Signed-in user. Re-authenticating connects the clicker's own account, so
+  // only the integration's owner may do it.
+  let me = $state<string | null>(null);
 
   // Data states
   let userIntegration = $state<UserIntegration | null>(null);
+  const isOwner = $derived(
+    !!userIntegration && !!me && userIntegration.userId === me,
+  );
   let manifest = $state<IntegrationManifest | null>(null);
   let contentItems = $state<UserIntegrationContent[]>([]);
 
@@ -1016,6 +1022,17 @@
     const initialPage =
       pageParam && parseInt(pageParam, 10) > 0 ? parseInt(pageParam, 10) : 1;
 
+    try {
+      const meResponse = await authenticatedFetch(
+        `${config.BACKEND_URL}/v1/user/me`,
+      );
+      if (meResponse.ok) {
+        me = (await meResponse.json()).result.id;
+      }
+    } catch (meError) {
+      console.error('Failed to read the signed-in user:', meError);
+    }
+
     await fetchUserIntegration(id);
     await fetchContent(initialPage);
     await fetchAttachedConfig();
@@ -1258,19 +1275,47 @@
                     credentials may have expired or been revoked. Click the
                     button below to restore access and resume syncing.
                   </p>
-                  <Button
-                    onclick={handleReauth}
-                    disabled={isFetchingReauth}
-                    class="gap-2 bg-yellow-600 hover:bg-yellow-700"
-                  >
-                    {#if isFetchingReauth}
-                      <RefreshCw class="h-4 w-4 animate-spin" />
-                      Loading...
-                    {:else}
-                      <RefreshCw class="h-4 w-4" />
-                      Re-authenticate Integration
-                    {/if}
-                  </Button>
+                  {#if isOwner}
+                    <Button
+                      onclick={handleReauth}
+                      disabled={isFetchingReauth}
+                      class="gap-2 bg-yellow-600 hover:bg-yellow-700"
+                    >
+                      {#if isFetchingReauth}
+                        <RefreshCw class="h-4 w-4 animate-spin" />
+                        Loading...
+                      {:else}
+                        <RefreshCw class="h-4 w-4" />
+                        Re-authenticate Integration
+                      {/if}
+                    </Button>
+                  {:else}
+                    <!-- aria-disabled rather than disabled, so it still
+                         gets hover and focus for the tooltip. -->
+                    <Tooltip.Provider>
+                      <Tooltip.Root>
+                        <Tooltip.Trigger>
+                          {#snippet child({ props })}
+                            <Button
+                              {...props}
+                              aria-disabled="true"
+                              data-testid="reauth-owner-only"
+                              class="cursor-not-allowed gap-2 bg-yellow-600 hover:bg-yellow-600 aria-disabled:pointer-events-auto"
+                              onclick={(event: MouseEvent) =>
+                                event.preventDefault()}
+                            >
+                              <RefreshCw class="h-4 w-4" />
+                              Re-authenticate Integration
+                            </Button>
+                          {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content class="max-w-xs">
+                          Re-authentication can only be done by the user who set
+                          up the integration.
+                        </Tooltip.Content>
+                      </Tooltip.Root>
+                    </Tooltip.Provider>
+                  {/if}
                 </div>
               </div>
             </div>

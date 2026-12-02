@@ -24,6 +24,7 @@
     SelectItem,
     SelectTrigger,
   } from '$lib/components/ui/select';
+  import * as Tooltip from '$lib/components/ui/tooltip';
   import { config } from '$lib/config';
   import { apiRequest, readAll } from '$lib/resource';
   import { authenticatedFetch } from '$lib/api';
@@ -737,7 +738,7 @@
 
               <!-- Right: Action buttons -->
               <div class="flex flex-wrap gap-2">
-                {#if integration.syncStatus === 'reauth_required'}
+                {#if integration.syncStatus === 'reauth_required' && integration.userId === me}
                   <Button
                     variant="default"
                     onclick={() => handleReauthClick(integration)}
@@ -752,6 +753,34 @@
                       Re-authenticate
                     {/if}
                   </Button>
+                {:else if integration.syncStatus === 'reauth_required'}
+                  <!-- Re-authenticating connects the clicker's own account, so
+                       only the owner may. It's aria-disabled rather than
+                       disabled so it still gets hover and focus for the
+                       tooltip. -->
+                  <Tooltip.Provider>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger>
+                        {#snippet child({ props })}
+                          <Button
+                            {...props}
+                            aria-disabled="true"
+                            data-testid="reauth-owner-only"
+                            class="cursor-not-allowed gap-2 bg-yellow-600 hover:bg-yellow-600 aria-disabled:pointer-events-auto"
+                            onclick={(event: MouseEvent) =>
+                              event.preventDefault()}
+                          >
+                            <RefreshCw class="h-4 w-4" />
+                            Re-authenticate
+                          </Button>
+                        {/snippet}
+                      </Tooltip.Trigger>
+                      <Tooltip.Content class="max-w-xs">
+                        Re-authentication can only be done by the user who set
+                        up the integration.
+                      </Tooltip.Content>
+                    </Tooltip.Root>
+                  </Tooltip.Provider>
                 {/if}
                 <!-- Always available: some changes (like attaching an
                      embedding config) don't need re-authentication first. -->
