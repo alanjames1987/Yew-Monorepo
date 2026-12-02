@@ -9,6 +9,10 @@ import { AuthorizationModule } from '../../common/auth/authorization.module';
 // cascades to content) - see UserService.deleteOne(). UserIntegrationModule
 // has no dependency back on this module, so this stays one-directional.
 import { UserIntegrationModule } from '../user-integration/user-integration.module';
+// New accounts join the default organization; deleted ones leave every
+// organization. Neither module depends back on this one.
+import { OrganizationModule } from '../organization/organization.module';
+import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 // entities
 
@@ -27,6 +31,8 @@ import { UserService } from './user.service';
     TypeOrmModule.forFeature([UserEntity]),
     forwardRef(() => AuthorizationModule),
     UserIntegrationModule,
+    OrganizationModule,
+    OrganizationUserModule,
   ],
   controllers: [UserController],
   providers: [UserService],

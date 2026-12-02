@@ -1,0 +1,65 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+import {
+  BaseCreateOneResponseDTO,
+  BaseReadOneResponseDTO,
+  BaseReadManyResponseDTO,
+  BaseUpdateOneResponseDTO,
+} from '../../../common/dto/responses';
+
+export class OrganizationResult {
+  @ApiProperty({ type: String })
+  public id: string;
+
+  @ApiProperty({ type: String })
+  public name: string;
+
+  @ApiProperty({ type: Boolean })
+  public isDefault: boolean;
+
+  @ApiProperty({ type: Date })
+  public createdAt: Date;
+
+  @ApiProperty({ type: Date })
+  public updatedAt: Date;
+}
+
+export class OrganizationCreateOneResponseDTO extends BaseCreateOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'organization.createOne';
+  }
+
+  @ApiProperty({ type: OrganizationResult })
+  public result: OrganizationResult;
+}
+
+export class OrganizationReadOneResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'organization.readOne';
+  }
+
+  @ApiProperty({ type: OrganizationResult })
+  public result: OrganizationResult;
+}
+
+export class OrganizationReadManyResponseDTO extends BaseReadManyResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'organization.readMany';
+  }
+
+  @ApiProperty({ type: [OrganizationResult] })
+  public results: OrganizationResult[];
+}
+
+export class OrganizationUpdateOneResponseDTO extends BaseUpdateOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'organization.updateOne';
+  }
+
+  @ApiProperty({ type: OrganizationResult })
+  public result: OrganizationResult;
+}

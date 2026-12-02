@@ -29,6 +29,10 @@ import { HealthModule } from './common/health/health.module';
 
 import { IntegrationModule } from './v1/integration/integration.module';
 import { UserModule } from './v1/user/user.module';
+import { OrganizationModule } from './v1/organization/organization.module';
+import { OrganizationUserModule } from './v1/organization-user/organization-user.module';
+import { TeamModule } from './v1/team/team.module';
+import { TeamUserModule } from './v1/team-user/team-user.module';
 import { UserSessionModule } from './v1/user-session/user-session.module';
 import { UserIntegrationModule } from './v1/user-integration/user-integration.module';
 import { UserIntegrationContentModule } from './v1/user-integration-content/user-integration-content.module';
@@ -129,6 +133,10 @@ import { RootController } from './app.controller';
 
     IntegrationModule,
     UserModule,
+    OrganizationModule,
+    OrganizationUserModule,
+    TeamModule,
+    TeamUserModule,
     UserSessionModule,
     UserIntegrationModule,
     UserIntegrationContentModule,

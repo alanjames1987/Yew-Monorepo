@@ -33,6 +33,10 @@ import { TutorialStatusEntity } from '../v1/tutorial-status/entities/tutorial-st
 import { RerankConfigEntity } from '../v1/rerank-config/entities/rerank-config.entity';
 import { CitationConfigEntity } from '../v1/citation-config/entities/citation-config.entity';
 import { UserSettingEntity } from '../v1/user-setting/entities/user-setting.entity';
+import { OrganizationEntity } from '../v1/organization/entities/organization.entity';
+import { OrganizationUserEntity } from '../v1/organization-user/entities/organization-user.entity';
+import { TeamEntity } from '../v1/team/entities/team.entity';
+import { TeamUserEntity } from '../v1/team-user/entities/team-user.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file
@@ -94,6 +98,10 @@ export default new DataSource({
     RerankConfigEntity,
     CitationConfigEntity,
     UserSettingEntity,
+    OrganizationEntity,
+    OrganizationUserEntity,
+    TeamEntity,
+    TeamUserEntity,
   ],
 
   // Migration files location

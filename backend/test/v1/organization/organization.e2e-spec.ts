@@ -1,0 +1,342 @@
+import { default as request } from 'supertest';
+
+import { App } from '../../util/app.module';
+
+import { createUserAndSessionCookie, userMock } from '../../util/user.mock';
+
+// organization, organization-user, team and team-user together: none of them
+// means anything without the others (Trello j6DdErcE).
+describe('Organizations and teams (e2e)', () => {
+  let options: Awaited<ReturnType<typeof App.init>>;
+  // seeded straight into the table, so in no organization
+  let user: any;
+  let cookie: string;
+
+  const http = (method: string, path: string, body?: object) =>
+    (request(options.app.getHttpServer()) as any)
+      [method](`/v1/${path}`)
+      .set('Cookie', cookie)
+      .send(body);
+
+  const create = async (path: string, body: object) =>
+    (await http('post', path, body).expect(201)).body.result;
+
+  const list = async (path: string) =>
+    (await http('get', path).expect(200)).body.results;
+
+  const createUser = (email = 'new@test.com') =>
+    create('user', { name: 'New', email, password: 'password' });
+
+  const mainTeamOf = async (organizationId: string) =>
+    (await list(`team?organizationId=${organizationId}`)).find(
+      (team: any) => team.isDefault,
+    );
+
+  beforeAll(async () => {
+    options = await App.init();
+    await App.clearDatabase();
+  });
+
+  beforeEach(async () => {
+    ({ user, cookie } = await createUserAndSessionCookie({
+      options,
+      user: userMock.user,
+    }));
+  });
+
+  afterEach(async () => {
+    await App.clearDatabase();
+  });
+
+  afterAll(async () => {
+    await App.close();
+  });
+
+  describe('new accounts', () => {
+    it('all join one default organization and its Main team', async () => {
+      const first = await createUser('first@test.com');
+      const second = await createUser('second@test.com');
+
+      const organizations = await list('organization');
+      expect(organizations).toHaveLength(1);
+      expect(organizations[0]).toMatchObject({
+        name: 'Default',
+        isDefault: true,
+      });
+
+      const team = await mainTeamOf(organizations[0].id);
+      expect(team.name).toBe('Main');
+
+      const expected = [first.id, second.id].sort();
+      const members = await list('organization-user');
+      const teamMembers = await list(`team-user?teamId=${team.id}`);
+      expect(members.map((m: any) => m.userId).sort()).toEqual(expected);
+      expect(teamMembers.map((m: any) => m.userId).sort()).toEqual(expected);
+    });
+
+    it('join it after it was renamed and others were created', async () => {
+      await createUser('first@test.com');
+      const [organization] = await list('organization');
+      await http('patch', `organization/${organization.id}`, {
+        name: 'Renamed',
+      }).expect(200);
+      await create('organization', { name: 'Other' });
+
+      const second = await createUser('second@test.com');
+
+      const memberships = await list(`organization-user?userId=${second.id}`);
+      expect(memberships).toHaveLength(1);
+      expect(memberships[0].organizationId).toBe(organization.id);
+    });
+
+    it('created at the same time share one default organization', async () => {
+      await Promise.all(
+        [1, 2, 3, 4].map((n) => createUser(`parallel${n}@test.com`)),
+      );
+
+      expect(await list('organization')).toHaveLength(1);
+      expect(await list('organization-user')).toHaveLength(4);
+      expect(await list('team-user')).toHaveLength(4);
+    });
+
+    it('the bootstrap account creates the default organization', async () => {
+      await App.clearDatabase();
+
+      await request(options.app.getHttpServer())
+        .post('/v1/user/bootstrap')
+        .send(userMock.user)
+        .expect(201);
+
+      const login = await request(options.app.getHttpServer())
+        .post('/v1/user-session')
+        .send({ email: userMock.user.email, password: userMock.user.password });
+      cookie = login.headers['set-cookie'][0];
+
+      expect(await list('organization')).toHaveLength(1);
+      expect(await list('team-user')).toHaveLength(1);
+    });
+  });
+
+  describe('deleted accounts', () => {
+    it('leave every organization and team', async () => {
+      await create('organization', { name: 'A' });
+      expect(await list('team-user')).toHaveLength(1);
+
+      await http('delete', `user/${user.id}`).expect(204);
+
+      const [{ count }] = await options.dataSource.query(
+        `SELECT (SELECT count(*) FROM organization_user) + (SELECT count(*) FROM team_user) AS count`,
+      );
+      expect(Number(count)).toBe(0);
+    });
+
+    it("can't be added to an organization", async () => {
+      const organization = await create('organization', { name: 'A' });
+      const other = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+      await options.REPOSITORIES.user.softRemove(other);
+
+      await http('post', 'organization-user', {
+        organizationId: organization.id,
+        userId: other.id,
+      }).expect(422);
+    });
+  });
+
+  describe('organization', () => {
+    it('creating one adds its Main team, with the creator on both', async () => {
+      const organization = await create('organization', { name: ' Acme ' });
+      expect(organization).toMatchObject({ name: 'Acme', isDefault: false });
+
+      const team = await mainTeamOf(organization.id);
+      const members = await list(
+        `organization-user?organizationId=${organization.id}`,
+      );
+      const teamMembers = await list(`team-user?teamId=${team.id}`);
+      expect(members.map((m: any) => m.userId)).toEqual([user.id]);
+      expect(teamMembers.map((m: any) => m.userId)).toEqual([user.id]);
+    });
+
+    it('reads and renames one', async () => {
+      const { id } = await create('organization', { name: 'A' });
+
+      const updated = await http('patch', `organization/${id}`, { name: 'B' });
+      expect(updated.status).toBe(200);
+      expect(updated.body.operation).toBe('organization.updateOne');
+
+      const read = await http('get', `organization/${id}`).expect(200);
+      expect(read.body.result.name).toBe('B');
+    });
+
+    it('deleting one deletes its teams and memberships, not its people', async () => {
+      const organization = await create('organization', { name: 'A' });
+      await create('team', { organizationId: organization.id, name: 'T' });
+
+      await http('delete', `organization/${organization.id}`).expect(204);
+
+      expect(await list('organization')).toHaveLength(0);
+      expect(await list('organization-user')).toHaveLength(0);
+      expect(await list('team')).toHaveLength(0);
+      expect(await list('team-user')).toHaveLength(0);
+      await http('get', `user/${user.id}`).expect(200);
+    });
+
+    it("the default one can't be deleted", async () => {
+      await createUser();
+      const [organization] = await list('organization');
+
+      await http('delete', `organization/${organization.id}`).expect(409);
+      await http('get', `organization/${organization.id}`).expect(200);
+    });
+
+    it('rejects a blank name, an unknown id and a malformed id', async () => {
+      await http('post', 'organization', { name: '  ' }).expect(400);
+      await http('get', `organization/${user.id}`).expect(404);
+      await http('get', 'organization/nope').expect(400);
+    });
+
+    it("can't be created as the default", async () => {
+      await http('post', 'organization', {
+        name: 'A',
+        isDefault: true,
+      }).expect(400);
+    });
+  });
+
+  describe('organization-user', () => {
+    it('adding someone puts them on the Main team too', async () => {
+      const organization = await create('organization', { name: 'A' });
+      const other = await createUser();
+
+      await create('organization-user', {
+        organizationId: organization.id,
+        userId: other.id,
+      });
+
+      const team = await mainTeamOf(organization.id);
+      const onTeam = await list(
+        `team-user?teamId=${team.id}&userId=${other.id}`,
+      );
+      expect(onTeam).toHaveLength(1);
+
+      // the default organization and this one
+      const memberships = await list(`organization-user?userId=${other.id}`);
+      expect(memberships).toHaveLength(2);
+    });
+
+    it('removing someone removes them from its teams only', async () => {
+      const a = await create('organization', { name: 'A' });
+      await create('organization', { name: 'B' });
+      const [membership] = await list(
+        `organization-user?organizationId=${a.id}`,
+      );
+
+      await http('delete', `organization-user/${membership.id}`).expect(204);
+
+      expect(await list(`team-user?organizationId=${a.id}`)).toHaveLength(0);
+      expect(await list(`team-user?userId=${user.id}`)).toHaveLength(1);
+    });
+
+    it('rejects a duplicate and an unknown organization', async () => {
+      const organization = await create('organization', { name: 'A' });
+
+      await http('post', 'organization-user', {
+        organizationId: organization.id,
+        userId: user.id,
+      }).expect(409);
+      await http('post', 'organization-user', {
+        organizationId: user.id,
+        userId: user.id,
+      }).expect(422);
+    });
+  });
+
+  describe('team', () => {
+    it('creates, renames and deletes one', async () => {
+      const organization = await create('organization', { name: 'A' });
+      const team = await create('team', {
+        organizationId: organization.id,
+        name: 'T',
+      });
+      expect(team.isDefault).toBe(false);
+
+      const updated = await http('patch', `team/${team.id}`, { name: 'U' });
+      expect(updated.body.result.name).toBe('U');
+
+      await http('delete', `team/${team.id}`).expect(204);
+      await http('get', `team/${team.id}`).expect(404);
+    });
+
+    it("can't be moved to another organization", async () => {
+      const a = await create('organization', { name: 'A' });
+      const b = await create('organization', { name: 'B' });
+      const team = await create('team', { organizationId: a.id, name: 'T' });
+
+      await http('patch', `team/${team.id}`, {
+        name: 'T',
+        organizationId: b.id,
+      }).expect(400);
+    });
+
+    it("the Main team can't be deleted, even after a rename", async () => {
+      const organization = await create('organization', { name: 'A' });
+      const team = await mainTeamOf(organization.id);
+      await http('patch', `team/${team.id}`, { name: 'Everyone' }).expect(200);
+
+      await http('delete', `team/${team.id}`).expect(409);
+    });
+
+    it('rejects an unknown organization', async () => {
+      await http('post', 'team', {
+        organizationId: user.id,
+        name: 'T',
+      }).expect(404);
+    });
+  });
+
+  describe('team-user', () => {
+    it('adds and removes someone, and leaves their membership alone', async () => {
+      const organization = await create('organization', { name: 'A' });
+      const team = await create('team', {
+        organizationId: organization.id,
+        name: 'T',
+      });
+
+      const body = { teamId: team.id, userId: user.id };
+      const member = await create('team-user', body);
+      expect(member.organizationId).toBe(organization.id);
+      await http('post', 'team-user', body).expect(409);
+
+      await http('delete', `team-user/${member.id}`).expect(204);
+      expect(await list(`team-user?teamId=${team.id}`)).toHaveLength(0);
+      expect(await list('organization-user')).toHaveLength(1);
+    });
+
+    it("rejects someone who isn't in the organization, and an unknown team", async () => {
+      const organization = await create('organization', { name: 'A' });
+      const other = await createUser();
+      const team = await mainTeamOf(organization.id);
+
+      await http('post', 'team-user', {
+        teamId: team.id,
+        userId: other.id,
+      }).expect(422);
+      await http('post', 'team-user', {
+        teamId: other.id,
+        userId: user.id,
+      }).expect(404);
+    });
+  });
+
+  it('every route requires being logged in', async () => {
+    for (const path of [
+      'organization',
+      'organization-user',
+      'team',
+      'team-user',
+    ]) {
+      await request(options.app.getHttpServer()).get(`/v1/${path}`).expect(403);
+    }
+  });
+});

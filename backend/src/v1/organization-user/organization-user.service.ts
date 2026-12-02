@@ -1,0 +1,223 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+
+import {
+  BaseReadManyInput,
+  applyBaseReadManyFilters,
+} from '../../common/service/input';
+
+import {
+  CustomLoggerService,
+  LogContext,
+} from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
+import { isUniqueViolation } from '../../common/database/postgres-error';
+
+import { TeamService } from '../team/team.service';
+import { TeamUserService } from '../team-user/team-user.service';
+import { UserEntity } from '../user/entities/user.entity';
+
+import {
+  OrganizationUserAlreadyExistsError,
+  OrganizationUserInvalidError,
+  OrganizationUserNotFoundError,
+} from './organization-user.error';
+
+import { OrganizationUserEntity } from './entities/organization-user.entity';
+
+import { organizationUserLogs } from './organization-user.log';
+
+// Domain types
+
+export interface OrganizationUser {
+  id: string;
+  organizationId: string;
+  userId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface OrganizationUserCreateOneInput {
+  organizationId: string;
+  userId: string;
+}
+
+export interface OrganizationUserReadManyInput extends BaseReadManyInput {
+  organizationId?: string;
+  userId?: string;
+}
+
+// Service
+
+@Injectable()
+export class OrganizationUserService {
+  constructor(
+    @InjectRepository(OrganizationUserEntity)
+    private readonly organizationUserRepository: Repository<OrganizationUserEntity>,
+    private readonly teamService: TeamService,
+    private readonly teamUserService: TeamUserService,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
+  ) {}
+
+  private toOrganizationUser(entity: OrganizationUserEntity): OrganizationUser {
+    return {
+      id: entity.id,
+      organizationId: entity.organizationId,
+      userId: entity.userId,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
+    };
+  }
+
+  private logContext(method: string): LogContext {
+    return {
+      module: 'OrganizationUserService',
+      method,
+      ...this.contextService.getLoggingContext(),
+    };
+  }
+
+  /**
+   * Add a person to an organization, and to its "Main" team.
+   * @param manager - the caller's transaction, if there is one
+   */
+  async createOne(
+    values: OrganizationUserCreateOneInput,
+    manager?: EntityManager,
+  ): Promise<OrganizationUser> {
+    if (!manager) {
+      return this.organizationUserRepository.manager.transaction(
+        (transaction) => this.createOne(values, transaction),
+      );
+    }
+
+    const { organizationId, userId } = values;
+
+    // Read-only. Accounts are soft-deleted, so the foreign key alone would
+    // accept a deleted one. UserService can't be used here: it depends on
+    // this service.
+    const userExists = await manager
+      .getRepository(UserEntity)
+      .exists({ where: { id: userId } });
+
+    const defaultTeam = await this.teamService.readDefaultOne(
+      organizationId,
+      manager,
+    );
+
+    if (!userExists || !defaultTeam) {
+      throw new OrganizationUserInvalidError();
+    }
+
+    const repository = manager.getRepository(OrganizationUserEntity);
+
+    let saved: OrganizationUserEntity;
+    try {
+      saved = await repository.save(
+        repository.create({ organizationId, userId }),
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new OrganizationUserAlreadyExistsError();
+      }
+      throw error;
+    }
+
+    await this.teamUserService.createOne(
+      { teamId: defaultTeam.id, userId },
+      manager,
+    );
+
+    this.logger.logWithContext(
+      organizationUserLogs.createOneComplete.replace({ id: saved.id }),
+      this.logContext('createOne'),
+    );
+
+    return this.toOrganizationUser(saved);
+  }
+
+  async readMany(
+    values: OrganizationUserReadManyInput,
+  ): Promise<{ total: number; results: OrganizationUser[] }> {
+    const qb =
+      this.organizationUserRepository.createQueryBuilder('organizationUser');
+    applyBaseReadManyFilters(qb, values);
+
+    if (values.organizationId) {
+      qb.andWhere('organizationUser.organizationId = :organizationId', {
+        organizationId: values.organizationId,
+      });
+    }
+
+    if (values.userId) {
+      qb.andWhere('organizationUser.userId = :userId', {
+        userId: values.userId,
+      });
+    }
+
+    qb.orderBy('organizationUser.createdAt', 'DESC');
+    qb.addOrderBy('organizationUser.id', 'ASC');
+    qb.skip(values.skip ?? 0);
+    qb.take(values.limit ?? 10);
+
+    const [entities, total] = await qb.getManyAndCount();
+
+    this.logger.logWithContext(
+      organizationUserLogs.readManyComplete.replace({ total }),
+      this.logContext('readMany'),
+    );
+
+    return {
+      total,
+      results: entities.map((entity) => this.toOrganizationUser(entity)),
+    };
+  }
+
+  async readOne(id: string): Promise<OrganizationUser> {
+    return this.toOrganizationUser(await this.findOne(id));
+  }
+
+  async deleteOne(id: string): Promise<void> {
+    await this.findOne(id);
+
+    await this.organizationUserRepository.delete({ id });
+
+    this.logger.logWithContext(
+      organizationUserLogs.deleteOneComplete.replace({ id }),
+      this.logContext('deleteOne'),
+    );
+  }
+
+  /**
+   * Remove a deleted account from every organization. Accounts are
+   * soft-deleted, so the foreign key cascade never fires for them.
+   */
+  async deleteManyByUserId(userId: string): Promise<void> {
+    await this.organizationUserRepository.delete({ userId });
+
+    this.logger.logWithContext(
+      organizationUserLogs.deleteManyByUserIdComplete.replace({ userId }),
+      this.logContext('deleteManyByUserId'),
+    );
+  }
+
+  private async findOne(id: string): Promise<OrganizationUserEntity> {
+    const entity = await this.organizationUserRepository.findOne({
+      where: { id },
+    });
+
+    if (!entity) {
+      this.logger.errorWithContext(
+        organizationUserLogs.notFoundError.replace({ id }),
+        '',
+        this.logContext('findOne'),
+      );
+      throw new OrganizationUserNotFoundError(id);
+    }
+
+    return entity;
+  }
+}

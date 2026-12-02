@@ -13,6 +13,7 @@
     Quote,
     User,
     Users,
+    Building2,
     KeyRound,
     KeySquare,
     ShieldCheck,
@@ -99,7 +100,10 @@
 
   // No roles/admin concept yet (see docs/docs/backend/permissions.md) -
   // this is just a plain nav section, not gated behind anything.
-  const adminLinks = [{ href: '/#/users', label: 'Users', icon: Users }];
+  const adminLinks = [
+    { href: '/#/users', label: 'Users', icon: Users },
+    { href: '/#/organization', label: 'Organizations', icon: Building2 },
+  ];
 
   // Theme icons
   const themeIcons = {

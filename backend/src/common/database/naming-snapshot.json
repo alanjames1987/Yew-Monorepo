@@ -407,6 +407,73 @@
       }
     ]
   },
+  "organization": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "isDefault": "is_default",
+      "name": "name",
+      "updatedAt": "updated_at"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [],
+    "indices": [
+      {
+        "name": "IDX_5c95bfd0ded7e266f9e8f36f47",
+        "columns": [
+          "is_default"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "organization_user": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "organizationId": "organization_id",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_e2aaa5ea0d28c4e9196b107781e",
+        "columns": [
+          "organization_id"
+        ],
+        "references": "organization(id)"
+      },
+      {
+        "name": "FK_f29cfb2e32f6d58394bf0ce7e5c",
+        "columns": [
+          "user_id"
+        ],
+        "references": "user(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_f29cfb2e32f6d58394bf0ce7e5",
+        "columns": [
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_902dc005457d79e570677b8a098",
+        "columns": [
+          "organization_id",
+          "user_id"
+        ]
+      }
+    ]
+  },
   "rag_config": {
     "columns": {
       "apiKey": "api_key",
@@ -602,6 +669,101 @@
       }
     ],
     "uniques": []
+  },
+  "team": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "isDefault": "is_default",
+      "name": "name",
+      "organizationId": "organization_id",
+      "updatedAt": "updated_at"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_b71618cf6c9cf1d30ff71b0320a",
+        "columns": [
+          "organization_id"
+        ],
+        "references": "organization(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_8f0c6c8b25b1d03132d34d4086",
+        "columns": [
+          "organization_id",
+          "is_default"
+        ]
+      },
+      {
+        "name": "IDX_b71618cf6c9cf1d30ff71b0320",
+        "columns": [
+          "organization_id"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_558dc7813718b23d048649c89ea",
+        "columns": [
+          "id",
+          "organization_id"
+        ]
+      }
+    ]
+  },
+  "team_user": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "organizationId": "organization_id",
+      "teamId": "team_id",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_4c56cc94e82a27b78ed4371e033",
+        "columns": [
+          "team_id",
+          "organization_id"
+        ],
+        "references": "team(id,organization_id)"
+      },
+      {
+        "name": "FK_562f0ef62c98a72ae37c1ef7d89",
+        "columns": [
+          "organization_id",
+          "user_id"
+        ],
+        "references": "organization_user(organization_id,user_id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_562f0ef62c98a72ae37c1ef7d8",
+        "columns": [
+          "organization_id",
+          "user_id"
+        ]
+      }
+    ],
+    "uniques": [
+      {
+        "name": "UQ_8d359395d0718b15545c37c2a0c",
+        "columns": [
+          "team_id",
+          "user_id"
+        ]
+      }
+    ]
   },
   "tutorial_status": {
     "columns": {

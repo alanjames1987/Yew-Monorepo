@@ -7,6 +7,15 @@ import { UserUpdatePasswordCommand } from '../v1/user/commands/user-update-passw
 import { UserEntity } from '../v1/user/entities/user.entity';
 import { UserService } from '../v1/user/user.service';
 
+import { OrganizationEntity } from '../v1/organization/entities/organization.entity';
+import { OrganizationService } from '../v1/organization/organization.service';
+import { OrganizationUserEntity } from '../v1/organization-user/entities/organization-user.entity';
+import { OrganizationUserService } from '../v1/organization-user/organization-user.service';
+import { TeamEntity } from '../v1/team/entities/team.entity';
+import { TeamService } from '../v1/team/team.service';
+import { TeamUserEntity } from '../v1/team-user/entities/team-user.entity';
+import { TeamUserService } from '../v1/team-user/team-user.service';
+
 import { UserIntegrationCreateCommand } from '../v1/user-integration/commands/user-integration-create';
 import { UserIntegrationEntity } from '../v1/user-integration/entities/user-integration.entity';
 import { UserIntegrationService } from '../v1/user-integration/user-integration.service';
@@ -52,6 +61,10 @@ import {
     // Import entities directly, bypassing feature modules and their dependencies
     TypeOrmModule.forFeature([
       UserEntity,
+      OrganizationEntity,
+      OrganizationUserEntity,
+      TeamEntity,
+      TeamUserEntity,
       UserIntegrationEntity,
       UserIntegrationContentEntity,
     ]),
@@ -71,6 +84,10 @@ import {
   providers: [
     // Services
     UserService,
+    OrganizationService,
+    OrganizationUserService,
+    TeamService,
+    TeamUserService,
     UserIntegrationService,
     UserIntegrationContentService,
     // Commands

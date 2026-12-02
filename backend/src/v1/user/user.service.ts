@@ -20,6 +20,8 @@ import {
 import { userLogs } from './user.log';
 
 import { UserIntegrationService } from '../user-integration/user-integration.service';
+import { OrganizationService } from '../organization/organization.service';
+import { OrganizationUserService } from '../organization-user/organization-user.service';
 
 // Domain Types
 
@@ -102,6 +104,8 @@ export class UserService {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly userIntegrationService: UserIntegrationService,
+    private readonly organizationService: OrganizationService,
+    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   /**
@@ -161,7 +165,15 @@ export class UserService {
         password: values.password,
       });
 
-      const savedUser = await this.userRepository.save(user);
+      // The account and its place in the default organization are created
+      // together, so an account never exists outside every organization.
+      const savedUser = await this.userRepository.manager.transaction(
+        async (manager) => {
+          const saved = await manager.getRepository(UserEntity).save(user);
+          await this.organizationService.addUserToDefault(saved.id, manager);
+          return saved;
+        },
+      );
 
       this.logger.logWithContext(
         userLogs.createOneComplete.replace({
@@ -241,6 +253,10 @@ export class UserService {
           });
 
           const savedUser = await transactionalUserRepository.save(entity);
+          await this.organizationService.addUserToDefault(
+            savedUser.id,
+            transactionalEntityManager,
+          );
           createdUser = this.toUser(savedUser);
         },
       );
@@ -606,6 +622,8 @@ export class UserService {
       }
 
       await this.userRepository.softRemove(entity);
+
+      await this.organizationUserService.deleteManyByUserId(values.id);
 
       // Cascade: a deleted user shouldn't leave active integrations (and
       // therefore their content) behind - same orchestrated-call shape
