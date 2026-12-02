@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase, getUserId } from './util/database';
-import { seedAndLogin, userMock } from './util/user.mock';
+import { seedAndLogin, seedUser, userMock } from './util/user.mock';
 import { seedUserIntegration } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
@@ -90,4 +90,44 @@ test('deletes a user integration through the UI', async ({ page }) => {
     .click();
 
   await expect(page.getByText('Delete Me Integration')).toHaveCount(0);
+});
+
+test('shows only your integrations until you pick other people', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const myId = await getUserId(db, userMock.email);
+  await seedUserIntegration(db, myId, { name: 'Mine Integration' });
+
+  await seedUser(db, 'housemate@example.com');
+  const theirId = await getUserId(db, 'housemate@example.com');
+  await seedUserIntegration(db, theirId, { name: 'Their Integration' });
+
+  await page.goto('/#/user-integration');
+
+  // Defaults to yourself
+  const picker = page.getByTestId('integration-people-select');
+  await expect(picker).toHaveText('You');
+  await expect(page.getByText('Mine Integration')).toBeVisible();
+  await expect(page.getByText('Their Integration')).toHaveCount(0);
+
+  // Add the other member
+  await picker.click();
+  await page.getByRole('option', { name: 'housemate@example.com' }).click();
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByText('Their Integration')).toBeVisible();
+  await expect(page.getByText('Mine Integration')).toBeVisible();
+  await expect(page.getByText('Owned by housemate@example.com')).toBeVisible();
+
+  // The choice survives a reload
+  await page.reload();
+  await expect(page.getByText('Their Integration')).toBeVisible();
+
+  // Drop yourself: only theirs
+  await page.getByTestId('integration-people-select').click();
+  await page.getByRole('option', { name: /^You/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Mine Integration')).toHaveCount(0);
+  await expect(page.getByText('Their Integration')).toBeVisible();
 });

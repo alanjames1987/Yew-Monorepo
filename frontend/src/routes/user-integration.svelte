@@ -18,7 +18,14 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Pagination from '$lib/components/ui/pagination';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
+  import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+  } from '$lib/components/ui/select';
   import { config } from '$lib/config';
+  import { apiRequest, readAll } from '$lib/resource';
   import { authenticatedFetch } from '$lib/api';
   import { getIntegrationStatusBadge } from '$lib/integration-status';
 
@@ -52,10 +59,17 @@
     controlFlow: any;
   }
 
+  interface Person {
+    id: string;
+    name: string;
+    email: string;
+  }
+
   // Combined data for display
   interface UserIntegrationDisplay {
     // From user-integration
     id: string;
+    userId: string;
     integrationDomain: string;
     config: Record<string, any>;
     syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
@@ -89,6 +103,66 @@
   // domain -> catalog name, kept around so a rename's fallback label can be
   // recomputed without refetching the integration manifests.
   let manifestNameByDomain = $state<Record<string, string>>({});
+
+  // Whose integrations to show. Everyone in the organization can see each
+  // other's; the page starts with just the signed-in user. The choice lives
+  // in the URL (?users=id,id) so a reload keeps it.
+  let me = $state<string | null>(null);
+  let people = $state<Person[]>([]);
+  let selectedUserIds = $state<string[]>([]);
+
+  function nameOf(userId: string): string {
+    const person = people.find((p) => p.id === userId);
+    return person?.name || person?.email || 'Unknown';
+  }
+
+  const selectionLabel = $derived.by(() => {
+    if (selectedUserIds.length === 0) return 'Choose people';
+    if (selectedUserIds.length === people.length && people.length > 1) {
+      return 'Everyone';
+    }
+    const names = selectedUserIds.map((id) => (id === me ? 'You' : nameOf(id)));
+    return names.length <= 2
+      ? names.join(', ')
+      : `${names[0]} and ${names.length - 1} others`;
+  });
+
+  // Members of the caller's organization, with "You" first
+  async function fetchPeople() {
+    const organizations = await readAll<{ id: string; isDefault: boolean }>(
+      'organization',
+    );
+    const organization =
+      organizations.find((o) => o.isDefault) ?? organizations[0];
+    if (!organization) return;
+    const [memberships, users] = await Promise.all([
+      readAll<{ userId: string }>('organization-user', {
+        organizationId: organization.id,
+      }),
+      readAll<Person>('user'),
+    ]);
+    const memberIds = new Set(memberships.map((m) => m.userId));
+    people = users
+      .filter((u) => memberIds.has(u.id))
+      .sort((a, b) =>
+        a.id === me
+          ? -1
+          : b.id === me
+            ? 1
+            : (a.name || a.email).localeCompare(b.name || b.email),
+      );
+  }
+
+  function handleSelectionChange(userIds: string[]) {
+    selectedUserIds = userIds;
+    currentPage = 1;
+    const isOnlyMe = userIds.length === 1 && userIds[0] === me;
+    updateRouteQuery({
+      users: isOnlyMe ? null : userIds.join(',') || 'none',
+      page: null,
+    });
+    fetchIntegrations();
+  }
 
   // Rename state - one integration editable at a time
   let editingId = $state<string | null>(null);
@@ -289,13 +363,27 @@
    * fetchIntegrations - Fetches integrations from API
    */
   async function fetchIntegrations() {
+    if (selectedUserIds.length === 0) {
+      integrations = [];
+      totalItems = 0;
+      totalPages = 1;
+      return;
+    }
+
     isLoading = true;
 
     try {
       // Step 1: Fetch user integrations with pagination
       const skip = (currentPage - 1) * itemsPerPage;
+      const query = new URLSearchParams({
+        skip: String(skip),
+        limit: String(itemsPerPage),
+      });
+      for (const userId of selectedUserIds) {
+        query.append('inUserIds', userId);
+      }
       const userIntegrationsResponse = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/user-integration?skip=${skip}&limit=${itemsPerPage}`,
+        `${config.BACKEND_URL}/v1/user-integration?${query}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
@@ -363,6 +451,7 @@
         return {
           // From user-integration
           id: ui.id,
+          userId: ui.userId,
           integrationDomain: ui.integrationDomain,
           config: ui.config,
           syncStatus: ui.syncStatus,
@@ -429,6 +518,26 @@
       window.history.replaceState({}, '', newUrl);
     }
 
+    try {
+      const meData = await apiRequest('user/me');
+      me = meData.result.id;
+      await fetchPeople();
+    } catch (error) {
+      console.error('Failed to load people:', error);
+      toast.error('Error', {
+        description: 'Failed to load the people in your organization.',
+      });
+    }
+
+    const usersParam = getRouteParam('users');
+    const known = new Set(people.map((p) => p.id));
+    selectedUserIds =
+      usersParam === null
+        ? me
+          ? [me]
+          : []
+        : usersParam.split(',').filter((id) => known.has(id) || id === me);
+
     await fetchIntegrations();
   });
 </script>
@@ -440,8 +549,39 @@
       <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
         User Integrations
       </h1>
-      <p class="text-muted-foreground mt-2">Your configured data sources.</p>
+      <p class="text-muted-foreground mt-2">
+        Data sources connected by people in your organization.
+      </p>
     </header>
+
+    <div class="mb-6 flex items-center gap-3">
+      <span class="text-muted-foreground text-sm" id="integration-people-label"
+        >Showing</span
+      >
+      <Select
+        type="multiple"
+        value={selectedUserIds}
+        onValueChange={handleSelectionChange}
+      >
+        <SelectTrigger
+          class="w-full sm:w-72"
+          aria-labelledby="integration-people-label"
+          data-testid="integration-people-select"
+        >
+          <span class="truncate">{selectionLabel}</span>
+        </SelectTrigger>
+        <SelectContent>
+          {#each people as person (person.id)}
+            <SelectItem
+              value={person.id}
+              label={person.id === me
+                ? `You (${person.name || person.email})`
+                : person.name || person.email}
+            />
+          {/each}
+        </SelectContent>
+      </Select>
+    </div>
 
     <!-- Loading State -->
     {#if isLoading}
@@ -466,7 +606,11 @@
       <!-- Empty State -->
     {:else if integrations.length === 0}
       <div class="py-12 text-center">
-        <p class="text-muted-foreground text-lg">No integrations available</p>
+        <p class="text-muted-foreground text-lg">
+          {selectedUserIds.length === 0
+            ? 'Choose someone to see their integrations'
+            : 'No integrations available'}
+        </p>
       </div>
 
       <!-- Integration List -->
@@ -582,6 +726,10 @@
                     {integration.description}
                   </p>
                   <div class="text-muted-foreground flex gap-2 text-xs">
+                    {#if integration.userId !== me}
+                      <span>Owned by {nameOf(integration.userId)}</span>
+                      <span aria-hidden="true">·</span>
+                    {/if}
                     <span>Version {integration.version}</span>
                   </div>
                 </div>
