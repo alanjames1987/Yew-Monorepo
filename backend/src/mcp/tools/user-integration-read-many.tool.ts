@@ -58,8 +58,8 @@ export class UserIntegrationReadManyTool {
     @Payload() { skip, limit }: { skip: number; limit: number },
     @McpRawRequest() req: BaseRequest,
   ) {
-    // Same ownership-scoping note as UserIntegrationReadOneTool - passing
-    // `user` here is what restricts this to the caller's own integrations.
+    // Passing `user` scopes this to the caller's organization's
+    // integrations (see UserIntegrationReadOneTool).
     const { total, results } = await this.userIntegrationService.readMany({
       user: { id: req.user.id },
       skip,

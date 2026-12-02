@@ -20,6 +20,19 @@ describe('UserIntegrationController updateOne (e2e)', () => {
     },
   };
 
+  // Someone outside the organization: removed from the default one
+  async function createOutsiderCookie(): Promise<string> {
+    const outsider = await createUserAndSessionCookie({
+      options,
+      user: { ...userMock.user2, email: 'outsider@test.com' },
+    });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [outsider.user.id],
+    );
+    return outsider.cookie;
+  }
+
   beforeAll(async () => {
     options = await App.init();
     app = options.app;
@@ -127,7 +140,7 @@ describe('UserIntegrationController updateOne (e2e)', () => {
         .expect(403);
     });
 
-    it("(error) should return 404 when trying to update another user's integration", async () => {
+    it("(success) updates another organization member's integration", async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -145,7 +158,35 @@ describe('UserIntegrationController updateOne (e2e)', () => {
         .patch(`/v1/user-integration/${otherIntegration.id}`)
         .set('Cookie', cookie)
         .send({ pollIntervalMinutes: 30 })
-        .expect(404);
+        .expect(200);
+
+      const record = await options.REPOSITORIES.userIntegration.findOne({
+        where: { id: otherIntegration.id },
+      });
+      expect(record.pollIntervalMinutes).toBe(30);
+      // Ownership doesn't change
+      expect(record.userId).toBe(user2.id);
+    });
+
+    it('(error) 403 for someone outside the organization', async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user2.id,
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/v1/user-integration/${otherIntegration.id}`)
+        .set('Cookie', await createOutsiderCookie())
+        .send({ pollIntervalMinutes: 30 })
+        .expect(403);
 
       const record = await options.REPOSITORIES.userIntegration.findOne({
         where: { id: otherIntegration.id },

@@ -132,7 +132,7 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
     }
   });
 
-  it("userIntegration.readMany lists only the caller's own integrations", async () => {
+  it("userIntegration.readMany lists every integration in the caller's organization", async () => {
     // Distinct inline users, not userMock.user/user2 - no afterEach
     // clearDatabase() between it() blocks in this file, and both of
     // those emails are already taken by the test above.
@@ -154,7 +154,7 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       options,
       user: { name: 'rm2', email: 'rm2@test.com', password: 'password' },
     });
-    await options.REPOSITORIES.userIntegration.save(
+    const theirs = await options.REPOSITORIES.userIntegration.save(
       options.REPOSITORIES.userIntegration.create({
         userId: other.user.id,
         integrationDomain: 'hello-world',
@@ -172,12 +172,17 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       });
 
       const structured = result.structuredContent as any;
-      expect(structured.total).toBe(1);
-      expect(structured.items).toHaveLength(1);
-      expect(structured.items[0].userIntegrationId).toBe(mine.id);
-      expect(structured.items[0].integrationDomain).toBe('hello-world');
-      expect(structured.items[0].lastSyncAt).toBe('2026-08-12T09:00:00.000Z');
-      expect(structured.items[0].credentials).toBeUndefined();
+      // Earlier tests in this file leave integrations behind, all in the
+      // same organization
+      const ids = structured.items.map((item) => item.userIntegrationId);
+      expect(ids).toContain(mine.id);
+      expect(ids).toContain(theirs.id);
+      const item = structured.items.find(
+        (entry) => entry.userIntegrationId === mine.id,
+      );
+      expect(item.integrationDomain).toBe('hello-world');
+      expect(item.lastSyncAt).toBe('2026-08-12T09:00:00.000Z');
+      expect(item.credentials).toBeUndefined();
     } finally {
       await transport.close();
     }

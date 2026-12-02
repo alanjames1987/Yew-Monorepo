@@ -42,9 +42,8 @@ export class UserIntegrationReadOneTool {
     @Payload() { userIntegrationId }: { userIntegrationId: string },
     @McpRawRequest() req: BaseRequest,
   ) {
-    // Same note as UserIntegrationContentReadOneTool - passing `user`
-    // here is what makes this ownership-scoped; readOne() without it
-    // (the internal polling system's path) reads any user's row.
+    // Passing `user` scopes this to the caller's organization; readOne()
+    // without it (the internal polling system's path) reads any row.
     const integration = await this.userIntegrationService.readOne({
       id: userIntegrationId,
       user: { id: req.user.id },

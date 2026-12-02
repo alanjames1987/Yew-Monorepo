@@ -18,6 +18,19 @@ describe('UserIntegrationController (e2e)', () => {
   let deleteOneSpy: jest.SpyInstance;
   let deleteChunksByContentIdsSpy: jest.SpyInstance;
 
+  // Someone outside the organization: removed from the default one
+  async function createOutsiderCookie(): Promise<string> {
+    const outsider = await createUserAndSessionCookie({
+      options,
+      user: { ...userMock.user2, email: 'outsider@test.com' },
+    });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [outsider.user.id],
+    );
+    return outsider.cookie;
+  }
+
   beforeAll(async () => {
     options = await App.init();
     app = options.app;
@@ -173,7 +186,7 @@ describe('UserIntegrationController (e2e)', () => {
         .expect(403);
     });
 
-    it("(error) should return 404 when trying to delete another user's integration", async () => {
+    it("(success) deletes another organization member's integration", async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -190,7 +203,32 @@ describe('UserIntegrationController (e2e)', () => {
       await request(app.getHttpServer())
         .delete(`/v1/user-integration/${otherIntegration.id}`)
         .set('Cookie', cookie)
-        .expect(404);
+        .expect(204);
+
+      const record = await options.REPOSITORIES.userIntegration.findOne({
+        where: { id: otherIntegration.id },
+      });
+      expect(record).toBeNull();
+    });
+
+    it('(error) 403 for someone outside the organization', async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user2.id,
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      await request(app.getHttpServer())
+        .delete(`/v1/user-integration/${otherIntegration.id}`)
+        .set('Cookie', await createOutsiderCookie())
+        .expect(403);
 
       const record = await options.REPOSITORIES.userIntegration.findOne({
         where: { id: otherIntegration.id },

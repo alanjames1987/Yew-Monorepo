@@ -8,13 +8,19 @@ import {
   IsUUID,
   IsInt,
   IsNumber,
+  IsArray,
   Min,
   Max,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { UserIntegrationSyncStatus } from '../entities/user-integration.entity';
+
+// A querystring with exactly one `inUserIds=x` parses to a bare string, not a
+// single-element array - normalize both so `@IsArray()` accepts it.
+const toArray = ({ value }: { value: unknown }): unknown =>
+  value === undefined || Array.isArray(value) ? value : [value];
 
 export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -23,12 +29,26 @@ export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   }
 
   @ApiPropertyOptional({
-    description: 'Filter by user ID',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Only include integrations owned by these users',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
-  @IsUUID()
-  public userId?: string;
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public inUserIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Leave out integrations owned by these users',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @IsUUID('4', { each: true })
+  public ninUserIds?: string[];
 
   @ApiPropertyOptional({
     description: 'Filter by integration domain',

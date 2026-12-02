@@ -12,6 +12,19 @@ describe('UserIntegrationController (e2e)', () => {
   let cookie;
   let user;
 
+  // Someone outside the organization: removed from the default one
+  async function createOutsiderCookie(): Promise<string> {
+    const outsider = await createUserAndSessionCookie({
+      options,
+      user: { ...userMock.user2, email: 'outsider@test.com' },
+    });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [outsider.user.id],
+    );
+    return outsider.cookie;
+  }
+
   beforeAll(async () => {
     options = await App.init();
     app = options.app;
@@ -80,12 +93,12 @@ describe('UserIntegrationController (e2e)', () => {
       expect(response.body.results[0].credentials).toEqual({});
     });
 
-    it('(success) only user-integrations owned by the user', async () => {
+    it("(success) includes other organization members' integrations", async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
 
-      await options.REPOSITORIES.userIntegration.save(
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
           integrationDomain: 'hello-world',
@@ -99,14 +112,73 @@ describe('UserIntegrationController (e2e)', () => {
         .set('Cookie', cookie)
         .expect(200);
 
-      expect(response.body.requestId).toBeDefined();
-      expect(response.body.timestamp).toBeDefined();
-
-      // api unique values
-
       expect(response.body.operation).toBe('userIntegration.readMany');
+      expect(response.body.pagination.total).toBe(1);
+      expect(response.body.results[0].id).toBe(otherIntegration.id);
+      expect(response.body.results[0].userId).toBe(user2.id);
+    });
 
-      expect(response.body.pagination.total).toBe(0);
+    it('(success) filters by inUserIds and ninUserIds', async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user2.id,
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const mine = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      // A single value arrives as a plain string, not an array
+      const onlyMine = await request(app.getHttpServer())
+        .get(`/v1/user-integration?inUserIds=${user.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(onlyMine.body.pagination.total).toBe(1);
+      expect(onlyMine.body.results[0].id).toBe(mine.id);
+
+      const notMine = await request(app.getHttpServer())
+        .get(`/v1/user-integration?ninUserIds=${user.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(notMine.body.pagination.total).toBe(1);
+      expect(notMine.body.results[0].id).toBe(otherIntegration.id);
+
+      const both = await request(app.getHttpServer())
+        .get(`/v1/user-integration?inUserIds=${user.id}&inUserIds=${user2.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(both.body.pagination.total).toBe(2);
+    });
+
+    it('(error) rejects the removed userId filter and non-uuid ids', async () => {
+      await request(app.getHttpServer())
+        .get(`/v1/user-integration?userId=${user.id}`)
+        .set('Cookie', cookie)
+        .expect(400);
+      await request(app.getHttpServer())
+        .get('/v1/user-integration?inUserIds=not-a-uuid')
+        .set('Cookie', cookie)
+        .expect(400);
+    });
+
+    it('(error) 403 for someone outside the organization', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/user-integration')
+        .set('Cookie', await createOutsiderCookie())
+        .expect(403);
     });
 
     it('(error) throws 403 when not authenticated', async () => {

@@ -326,12 +326,15 @@ Retrieve a specific user-integration by ID.
 
 ### readMany
 
-List user-integrations with optional filtering.
+List user-integrations with optional filtering. With a `user`, it returns
+every integration in that user's organization, not only their own; readOne,
+updateOne and deleteOne are scoped the same way.
 
 **Input:**
 ```typescript
 {
-  userId?: string;
+  inUserIds?: string[];   // only these owners
+  ninUserIds?: string[];  // leave out these owners
   integrationDomain?: string;
   status?: UserIntegrationStatus;
   syncStatus?: UserIntegrationSyncStatus;

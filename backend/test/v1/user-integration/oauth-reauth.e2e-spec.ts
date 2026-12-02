@@ -129,7 +129,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       expect(response.body.url).toContain('https://');
     });
 
-    it('rejects reauth URL for integration user does not own', async () => {
+    it("returns a reauth URL for another organization member's integration", async () => {
       // Create another user
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create({
@@ -152,11 +152,12 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
         }),
       );
 
-      // Try to get reauth URL for user2's integration using user1's cookie
-      await request(app.getHttpServer())
+      // Anyone in the organization can act on its integrations for now
+      const response = await request(app.getHttpServer())
         .get(`/v1/user-integration/${integration2.id}/reauth-url`)
         .set('Cookie', cookie)
-        .expect(404); // Should not find it due to ownership filter
+        .expect(200);
+      expect(response.body.url).toContain('https://');
     });
 
     it('rejects reauth URL for non-existent integration', async () => {

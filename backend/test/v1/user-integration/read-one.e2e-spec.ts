@@ -12,6 +12,19 @@ describe('UserIntegrationController (e2e)', () => {
   let cookie;
   let user;
 
+  // Someone outside the organization: removed from the default one
+  async function createOutsiderCookie(): Promise<string> {
+    const outsider = await createUserAndSessionCookie({
+      options,
+      user: { ...userMock.user2, email: 'outsider@test.com' },
+    });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [outsider.user.id],
+    );
+    return outsider.cookie;
+  }
+
   beforeAll(async () => {
     options = await App.init();
     app = options.app;
@@ -105,12 +118,35 @@ describe('UserIntegrationController (e2e)', () => {
       expect(JSON.stringify(response.body)).not.toContain('oauth-token');
     });
 
-    it("(error) should return 404 if trying to access another user's integration", async () => {
+    it("(success) reads another organization member's integration", async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
 
-      const userIntegration = await options.REPOSITORIES.userIntegration.save(
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user2.id,
+          integrationDomain: 'hello-world',
+          lastSyncAt: new Date(),
+          nextSyncAt: new Date(),
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get(`/v1/user-integration/${otherIntegration.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+
+      expect(response.body.result.id).toBe(otherIntegration.id);
+      expect(response.body.result.userId).toBe(user2.id);
+    });
+
+    it('(error) 403 for someone outside the organization', async () => {
+      const user2 = await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create(userMock.user2),
+      );
+
+      const otherIntegration = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({
           userId: user2.id,
           integrationDomain: 'hello-world',
@@ -120,9 +156,9 @@ describe('UserIntegrationController (e2e)', () => {
       );
 
       await request(app.getHttpServer())
-        .get(`/v1/user-integration/${userIntegration.id}`)
-        .set('Cookie', cookie)
-        .expect(404);
+        .get(`/v1/user-integration/${otherIntegration.id}`)
+        .set('Cookie', await createOutsiderCookie())
+        .expect(403);
     });
 
     it('(error) returns 404 for a non-existent user integration', async () => {

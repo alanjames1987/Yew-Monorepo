@@ -76,7 +76,8 @@ export interface UserIntegrationCreateOneInput {
 
 export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   user?: any;
-  userId?: string;
+  inUserIds?: string[];
+  ninUserIds?: string[];
   integrationDomain?: string;
   syncStatus?: UserIntegrationSyncStatus;
   includeCredentials?: boolean;
@@ -326,21 +327,33 @@ export class UserIntegrationService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      // Scope to the authenticated user when a user context is present (the
-      // public controller route always passes one). This intentionally
-      // overrides any client-supplied userId - without an admin role concept
-      // yet, honoring an arbitrary userId here would let any authenticated
-      // user list any other user's integrations. Internal/system callers
-      // (none currently) can still filter by an explicit userId by omitting
-      // `user`.
+      // A caller sees every integration in their organization, not only
+      // their own. Internal callers (no `user`) aren't scoped.
       if (values.user?.id) {
-        queryBuilder.andWhere('user_integration.userId = :scopedUserId', {
-          scopedUserId: values.user.id,
+        queryBuilder.andWhere(
+          'user_integration.organizationId = :organizationId',
+          {
+            organizationId:
+              await this.organizationUserService.readOrganizationIdForUser(
+                values.user.id,
+              ),
+          },
+        );
+      }
+
+      if (values.inUserIds?.length) {
+        queryBuilder.andWhere('user_integration.userId IN (:...inUserIds)', {
+          inUserIds: values.inUserIds,
         });
-      } else if (values.userId) {
-        queryBuilder.andWhere('user_integration.userId = :userId', {
-          userId: values.userId,
-        });
+      }
+
+      if (values.ninUserIds?.length) {
+        queryBuilder.andWhere(
+          'user_integration.userId NOT IN (:...ninUserIds)',
+          {
+            ninUserIds: values.ninUserIds,
+          },
+        );
       }
 
       if (values.integrationDomain) {
@@ -583,11 +596,14 @@ export class UserIntegrationService {
     try {
       const whereClause: any = { id: values.id };
 
-      // Only filter by userId if user is provided
-      // the polling system can use this service to read credentials used when polling
-      // when the system uses this service it does not pass a user field, which is why it is optional
+      // Anyone in the organization can act on any of its integrations, not
+      // only the owner (permissions come later). Internal callers (polling,
+      // credential refresh) pass no `user` and aren't scoped.
       if (values.user?.id) {
-        whereClause.userId = values.user.id;
+        whereClause.organizationId =
+          await this.organizationUserService.readOrganizationIdForUser(
+            values.user.id,
+          );
       }
 
       const entity = await this.userIntegrationRepository.findOne({
@@ -658,10 +674,14 @@ export class UserIntegrationService {
     try {
       const whereClause: any = { id: values.id };
 
-      // Only filter by userId if user is provided - internal system callers
-      // (credential refresh, polling) update by id without a user context.
+      // Anyone in the organization can act on any of its integrations, not
+      // only the owner (permissions come later). Internal callers (polling,
+      // credential refresh) pass no `user` and aren't scoped.
       if (values.user?.id) {
-        whereClause.userId = values.user.id;
+        whereClause.organizationId =
+          await this.organizationUserService.readOrganizationIdForUser(
+            values.user.id,
+          );
       }
 
       const entity = await this.userIntegrationRepository.findOne({
@@ -799,11 +819,14 @@ export class UserIntegrationService {
     try {
       const whereClause: any = { id: values.id };
 
-      // Only filter by userId if user is provided - deleteOne has no
-      // internal system callers today, but keep the same optional-scoping
-      // pattern as readOne/updateOne in case one is added later.
+      // Anyone in the organization can act on any of its integrations, not
+      // only the owner (permissions come later). Internal callers (polling,
+      // credential refresh) pass no `user` and aren't scoped.
       if (values.user?.id) {
-        whereClause.userId = values.user.id;
+        whereClause.organizationId =
+          await this.organizationUserService.readOrganizationIdForUser(
+            values.user.id,
+          );
       }
 
       const entity = await this.userIntegrationRepository.findOne({

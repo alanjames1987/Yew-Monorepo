@@ -130,7 +130,7 @@ export class UserIntegrationController {
     @Param('id') id: string,
   ): Promise<UserIntegrationReauthUrlResponseDTO> {
     try {
-      // Fetch the user integration to verify ownership and get domain
+      // Fetch the user integration (scoped to the caller's organization) and get domain
       const integration = await this.userIntegrationService.readOne({
         user: req.user,
         id,

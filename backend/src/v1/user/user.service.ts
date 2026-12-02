@@ -633,7 +633,9 @@ export class UserService {
       // UserIntegrationService.readMany), which is what a full cascade
       // needs here, not a page of results.
       const { results: userIntegrations } =
-        await this.userIntegrationService.readMany({ userId: values.id });
+        await this.userIntegrationService.readMany({
+          inUserIds: [values.id],
+        });
 
       this.logger.logWithContext(
         userLogs.deleteOneCascadingToUserIntegrations.replace({
