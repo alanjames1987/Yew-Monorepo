@@ -5,7 +5,6 @@ The search module provides full-text search across user integration content and 
 ## Design Philosophy
 
 Following patterns from **Home Assistant** and **N8N**, we use:
-
 - **PostgreSQL full-text search** - Built-in pg_trgm and ts_vector capabilities
 - **Query recording** - Track what users search for (analytics and history)
 - **User-scoped results** - Users only see their own content
@@ -18,13 +17,11 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 Performs full-text searches against `user_integration_content` table using PostgreSQL's full-text search capabilities.
 
 **What it searches:**
-
 - Content from all user integrations (Gmail, Slack, FTP, etc.)
 - Uses the `searchable_text` field generated during content ingestion
 - Each integration defines how to convert content to searchable text
 
 **How it works:**
-
 1. User submits search query
 2. Query is recorded in `search_query` table (for analytics)
 3. Full-text search runs against `user_integration_content.searchable_text`
@@ -36,13 +33,11 @@ Performs full-text searches against `user_integration_content` table using Postg
 Records search queries for analytics and potential result caching.
 
 **What it stores:**
-
 - Complete query object (search term, filters, pagination)
 - User ID (who searched)
 - Timestamp (when they searched)
 
 **Why it's useful:**
-
 - Analytics: What are users searching for?
 - Popular searches: Identify common queries
 - Search history: Show user their recent searches
@@ -50,12 +45,12 @@ Records search queries for analytics and potential result caching.
 
 ## Search Schema (search_query table)
 
-| Field          | Type      | Indexed | Description                                    |
-| -------------- | --------- | ------- | ---------------------------------------------- |
-| **id**         | UUID      | ✅ PK   | Unique record identifier                       |
-| **user_id**    | UUID      | ✅ FK   | References the user who performed the search   |
-| **query**      | JSONB     | ❌      | Complete query object (q, filters, pagination) |
-| **created_at** | timestamp | ✅      | When the search was performed                  |
+| Field          | Type      | Indexed | Description                                      |
+| -------------- | --------- | ------- | ------------------------------------------------ |
+| **id**         | UUID      | ✅ PK   | Unique record identifier                         |
+| **user_id**    | UUID      | ✅ FK   | References the user who performed the search     |
+| **query**      | JSONB     | ❌      | Complete query object (q, filters, pagination)   |
+| **created_at** | timestamp | ✅      | When the search was performed                    |
 
 ## Example Search Query Record
 
@@ -86,15 +81,15 @@ GET /v1/search?q=meeting+notes&skip=0&limit=10
 
 ### Query Parameters
 
-| Parameter                 | Type     | Required | Description                                    |
-| ------------------------- | -------- | -------- | ---------------------------------------------- |
-| **q**                     | string   | ✅       | Search query string (1-500 characters)         |
-| **skip**                  | number   | ❌       | Number of results to skip (pagination)         |
-| **limit**                 | number   | ❌       | Max results to return (default: 10, max: 100)  |
-| **createdAtFrom**         | datetime | ❌       | Filter: content created after this date        |
-| **createdAtTo**           | datetime | ❌       | Filter: content created before this date       |
-| **inUserIntegrationIds**  | array    | ❌       | Filter: only search these integrations         |
-| **ninUserIntegrationIds** | array    | ❌       | Filter: exclude these integrations from search |
+| Parameter                 | Type     | Required | Description                                           |
+| ------------------------- | -------- | -------- | ----------------------------------------------------- |
+| **q**                     | string   | ✅       | Search query string (1-500 characters)                |
+| **skip**                  | number   | ❌       | Number of results to skip (pagination)                |
+| **limit**                 | number   | ❌       | Max results to return (default: 10, max: 100)         |
+| **createdAtFrom**         | datetime | ❌       | Filter: content created after this date               |
+| **createdAtTo**           | datetime | ❌       | Filter: content created before this date              |
+| **inUserIntegrationIds**  | array    | ❌       | Filter: only search these integrations                |
+| **ninUserIntegrationIds** | array    | ❌       | Filter: exclude these integrations from search        |
 
 ### Response
 
@@ -151,7 +146,6 @@ ORDER BY ts_rank(
 ### Ranking Strategy
 
 Results are ranked by:
-
 1. **ts_rank** - How well the content matches the query (PostgreSQL built-in)
 2. **external_timestamp** - Newer content ranked higher
 
@@ -168,7 +162,6 @@ queryBuilder.addOrderBy('content.external_timestamp', 'DESC');
 Each integration defines how to convert content to searchable text:
 
 **Gmail Example:**
-
 ```typescript
 toSearchableText(content): string {
   return [
@@ -181,7 +174,6 @@ toSearchableText(content): string {
 ```
 
 **Slack Example:**
-
 ```typescript
 toSearchableText(content): string {
   return [
@@ -193,7 +185,6 @@ toSearchableText(content): string {
 ```
 
 **FTP Example:**
-
 ```typescript
 toSearchableText(content): string {
   return [
@@ -254,7 +245,6 @@ queryBuilder.where('content.userId = :userId', { userId });
 ```
 
 **This ensures:**
-
 - Users only see their own content
 - No cross-user data leakage
 - Enforced at database query level
@@ -270,7 +260,6 @@ public q: string;
 ```
 
 **This prevents:**
-
 - Empty searches
 - Excessively long queries (potential DoS)
 - Invalid input
@@ -329,7 +318,6 @@ LIMIT 10;
 Perform full-text search across user content.
 
 **Input:**
-
 ```typescript
 {
   q: string;
@@ -343,7 +331,6 @@ Perform full-text search across user content.
 ```
 
 **Returns:**
-
 ```typescript
 {
   total: number;
@@ -356,11 +343,10 @@ Perform full-text search across user content.
 Record a search query for analytics.
 
 **Input:**
-
 ```typescript
 {
   userId: string;
-  query: Record<string, any>; // Complete query object
+  query: Record<string, any>;  // Complete query object
 }
 ```
 
@@ -418,7 +404,6 @@ LIMIT 10;
 ### Result Caching
 
 Cache results for common queries:
-
 - Store results in a cache with TTL
 - Key: `search:${hash(query)}`
 - Invalidate when new content added
@@ -426,14 +411,12 @@ Cache results for common queries:
 ### Search Suggestions
 
 Auto-complete based on popular searches:
-
 - Query `search_query` table for terms starting with user input
 - Return top 10 most common completions
 
 ### Elasticsearch Migration
 
 When needed (Phase 3):
-
 - Set up Elasticsearch cluster
 - Index content on creation/update
 - Keep PostgreSQL as source of truth
@@ -451,7 +434,6 @@ When needed (Phase 3):
 ### Future (Elasticsearch)
 
 When content exceeds 10M records:
-
 - **Query time:** 10-50ms for complex queries
 - **Scalability:** Handles billions of records
 - **Features:** Faceted search, aggregations, fuzzy matching
@@ -459,11 +441,9 @@ When content exceeds 10M records:
 ## Relations
 
 **SearchQuery → User:**
-
 - Many search queries belong to one user
 
 **Search results come from:**
-
 - UserIntegrationContent table (existing records)
 
 ## API Endpoints

@@ -56,7 +56,7 @@ export class GmailIntegration extends BaseIntegration {
             // Perform actual OAuth refresh with provider
             const oauth2Client = new google.auth.OAuth2(
               currentCreds.clientId,
-              currentCreds.clientSecret,
+              currentCreds.clientSecret
             );
             oauth2Client.setCredentials({
               refresh_token: currentCreds.refreshToken,
@@ -67,10 +67,9 @@ export class GmailIntegration extends BaseIntegration {
             return {
               ...currentCreds,
               accessToken: credentials.access_token,
-              refreshToken:
-                credentials.refresh_token || currentCreds.refreshToken,
+              refreshToken: credentials.refresh_token || currentCreds.refreshToken,
             };
-          },
+          }
         );
 
         // Update local OAuth client with fresh credentials

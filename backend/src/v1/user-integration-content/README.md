@@ -5,7 +5,6 @@ The user-integration-content service stores actual content retrieved from user i
 ## Design Philosophy
 
 Following patterns from **Home Assistant** and **N8N**, we use:
-
 - **Indexed foreign keys** for fast filtering (user, integration, status, dates)
 - **JSONB for flexible content** - each integration type has different fields
 - **Simple V1, evolve based on data** - start with inline storage, migrate to external (S3) when needed
@@ -17,14 +16,12 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 Store all content in PostgreSQL JSONB fields for simplicity.
 
 **Why:**
-
 - Simple architecture (single database)
 - Atomic operations (content + metadata together)
 - Most content is small (emails, messages, API responses)
 - Don't build external storage until data proves we need it
 
 **V1 Monitoring:**
-
 - Track `contentSize` for every record
 - Log warnings when content > 1MB
 - Monitor: "How many records exceed 100KB?"
@@ -35,7 +32,6 @@ Store all content in PostgreSQL JSONB fields for simplicity.
 When data shows large content is common, add external blob storage (S3/MinIO):
 
 **Hybrid Logic:**
-
 - Small content (< 100KB): Store inline in JSONB
 - Large content (> 100KB): Store in S3, reference in database
 - `isExternalContent` flag indicates which storage is used
@@ -45,7 +41,6 @@ When data shows large content is common, add external blob storage (S3/MinIO):
 ### Schema Already Prepared
 
 The schema includes external storage fields (nullable, unused in V1):
-
 - `contentStorageKey` - S3 reference for large content
 - `isExternalContent` - boolean flag
 - `contentChecksum` - for verification
@@ -57,7 +52,6 @@ When we implement external storage, no schema migration needed - just populate t
 ### V1: PostgreSQL Indexed Queries
 
 Fast queries on indexed fields:
-
 - Filter by user, integration, date range, status
 - All foreign keys and common fields are indexed
 - Content/metadata fields are JSONB (not indexed)
@@ -65,7 +59,6 @@ Fast queries on indexed fields:
 ### Future: Elasticsearch
 
 When advanced search is needed:
-
 - Full-text search across email bodies, subjects, file contents
 - Filter by content-specific fields (sender, recipient, file type, etc.)
 - Aggregations and faceted search
@@ -73,20 +66,20 @@ When advanced search is needed:
 
 ## Schema
 
-| Field                   | Type      | Indexed | V1 Usage | Description                                                         |
-| ----------------------- | --------- | ------- | -------- | ------------------------------------------------------------------- |
-| **id**                  | UUID      | ✅ PK   | ✅       | Unique record identifier                                            |
-| **user_id**             | UUID      | ✅ FK   | ✅       | References the user who owns this content                           |
-| **user_integration_id** | UUID      | ✅ FK   | ✅       | References the user-integration that retrieved this content         |
-| **integration_domain**  | varchar   | ✅      | ✅       | Integration source (e.g. `gmail`, `ftp`, `slack`)                   |
-| **content**             | JSONB     | ❌      | ✅       | The actual content data - flexible structure per integration        |
-| **content_size**        | int       | ❌      | ✅       | Size in bytes - used to track if external storage is needed         |
-| **external_id**         | varchar   | ✅      | ✅       | Original ID from external system (Gmail message ID, FTP path, etc.) |
-| **external_timestamp**  | timestamp | ✅      | ✅       | When content was created in the external system                     |
-| **searchable_text**     | text      | ❌      | ✅       | Searchable text generated from content for full-text search         |
-| **created_at**          | timestamp | ❌      | ✅       | When this record was created                                        |
-| **updated_at**          | timestamp | ❌      | ✅       | When this record was last updated                                   |
-| **deleted_at**          | timestamp | ❌      | ✅       | Soft delete timestamp                                               |
+| Field                       | Type            | Indexed | V1 Usage | Description                                                                          |
+| --------------------------- | --------------- | ------- | -------- | ------------------------------------------------------------------------------------ |
+| **id**                      | UUID            | ✅ PK   | ✅       | Unique record identifier                                                             |
+| **user_id**                 | UUID            | ✅ FK   | ✅       | References the user who owns this content                                            |
+| **user_integration_id**     | UUID            | ✅ FK   | ✅       | References the user-integration that retrieved this content                          |
+| **integration_domain**      | varchar         | ✅      | ✅       | Integration source (e.g. `gmail`, `ftp`, `slack`)                                    |
+| **content**                 | JSONB           | ❌      | ✅       | The actual content data - flexible structure per integration                         |
+| **content_size**            | int             | ❌      | ✅       | Size in bytes - used to track if external storage is needed                          |
+| **external_id**             | varchar         | ✅      | ✅       | Original ID from external system (Gmail message ID, FTP path, etc.)                  |
+| **external_timestamp**      | timestamp       | ✅      | ✅       | When content was created in the external system                                      |
+| **searchable_text**         | text            | ❌      | ✅       | Searchable text generated from content for full-text search                          |
+| **created_at**              | timestamp       | ❌      | ✅       | When this record was created                                                         |
+| **updated_at**              | timestamp       | ❌      | ✅       | When this record was last updated                                                    |
+| **deleted_at**              | timestamp       | ❌      | ✅       | Soft delete timestamp                                                                |
 
 ## Example Records
 
@@ -131,8 +124,8 @@ When advanced search is needed:
     "message": "Hey team, the deployment is complete!",
     "mentions": ["@jane", "@bob"],
     "reactions": [
-      { "emoji": "thumbsup", "count": 5 },
-      { "emoji": "rocket", "count": 3 }
+      {"emoji": "thumbsup", "count": 5},
+      {"emoji": "rocket", "count": 3}
     ],
     "threadTs": null
   },
@@ -162,7 +155,6 @@ The `searchable_text` field enables full-text search across all content. Each in
 ### Integration Examples
 
 **Gmail Integration:**
-
 ```typescript
 toSearchableText(content): string {
   return [
@@ -177,7 +169,6 @@ toSearchableText(content): string {
 Result: `"Project Update sender@example.com user@example.com Here is the latest update on the project..."`
 
 **Slack Integration:**
-
 ```typescript
 toSearchableText(content): string {
   return [
@@ -191,7 +182,6 @@ toSearchableText(content): string {
 Result: `"engineering John Doe Hey team, the deployment is complete!"`
 
 **FTP Integration:**
-
 ```typescript
 toSearchableText(content): string {
   return [
@@ -284,14 +274,12 @@ ORDER BY max_size_bytes DESC;
 | FTP binary files       | 1MB-1GB      | S3 ref     | S3             |
 
 **V1 Warnings:**
-
 - Content > 1MB: Log warning (might want external storage)
 - Content > 10MB: Log error (should use external storage)
 
 ## Migration Path
 
 ### Phase 1: V1 (Current)
-
 - ✅ Store all content inline in JSONB
 - ✅ Track `contentSize` for monitoring
 - ✅ Log warnings for large content
@@ -300,13 +288,11 @@ ORDER BY max_size_bytes DESC;
 ### Phase 2: Add External Storage (When Data Justifies)
 
 Triggers:
-
 - Many records > 100KB
 - Database size growing too fast
 - Performance degradation on queries
 
 Implementation:
-
 1. Set up S3/MinIO bucket
 2. Add storage service (upload/download)
 3. Implement hybrid logic in service layer
@@ -316,13 +302,11 @@ Implementation:
 ### Phase 3: Elasticsearch (When Search Needed)
 
 Triggers:
-
 - Users need to search within email bodies
 - Need to filter by sender, recipient, etc.
 - Want faceted search and aggregations
 
 Implementation:
-
 1. Set up Elasticsearch cluster
 2. Create index mapping per content type
 3. Index on content creation/update (event-driven)
@@ -389,14 +373,12 @@ async readOne(values: ReadOneInput): Promise<UserIntegrationContent> {
 ## Summary
 
 **V1 Focus:**
-
 - ✅ Simple architecture (PostgreSQL only)
 - ✅ Fast development (no external storage to configure)
 - ✅ Monitoring (track content sizes)
 - ✅ Future-ready (schema prepared for external storage)
 
 **Decision Points:**
-
 - Add S3/MinIO when: Many records > 100KB OR database growing too fast
 - Add Elasticsearch when: Users need content-specific search
 

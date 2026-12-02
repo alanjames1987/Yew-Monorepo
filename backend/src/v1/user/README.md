@@ -5,7 +5,6 @@ The user service manages user accounts for the application. Each user has a uniq
 ## Design Philosophy
 
 Following patterns from **Home Assistant** and **N8N**, we use:
-
 - **Argon2 password hashing** for secure credential storage
 - **Soft deletes** to preserve data integrity when users are removed
 - **Email normalization** to prevent duplicate accounts
@@ -13,15 +12,15 @@ Following patterns from **Home Assistant** and **N8N**, we use:
 
 ## Schema
 
-| Field          | Type      | Indexed | Description                                              |
-| -------------- | --------- | ------- | -------------------------------------------------------- |
-| **id**         | UUID      | ✅ PK   | Unique user identifier                                   |
-| **name**       | varchar   | ❌      | User's display name                                      |
-| **email**      | varchar   | ✅ UQ   | User's email address (unique, normalized to lowercase)   |
-| **password**   | text      | ❌      | Argon2-hashed password (excluded from SELECT by default) |
-| **created_at** | timestamp | ❌      | When the user account was created                        |
-| **updated_at** | timestamp | ❌      | When the user account was last updated                   |
-| **deleted_at** | timestamp | ❌      | Soft delete timestamp (null for active users)            |
+| Field          | Type      | Indexed | Description                                                      |
+| -------------- | --------- | ------- | ---------------------------------------------------------------- |
+| **id**         | UUID      | ✅ PK   | Unique user identifier                                           |
+| **name**       | varchar   | ❌      | User's display name                                              |
+| **email**      | varchar   | ✅ UQ   | User's email address (unique, normalized to lowercase)           |
+| **password**   | text      | ❌      | Argon2-hashed password (excluded from SELECT by default)         |
+| **created_at** | timestamp | ❌      | When the user account was created                                |
+| **updated_at** | timestamp | ❌      | When the user account was last updated                           |
+| **deleted_at** | timestamp | ❌      | Soft delete timestamp (null for active users)                    |
 
 ## Example Record
 
@@ -69,7 +68,6 @@ transformer: {
 ```
 
 This ensures:
-
 - `John.Doe@Example.com` → `john.doe@example.com`
 - `john.doe@example.com ` → `john.doe@example.com` (removes whitespace)
 
@@ -90,7 +88,6 @@ async verifyPassword(plainPassword: string): Promise<boolean> {
 ### Soft Deletes
 
 Users are soft-deleted to preserve referential integrity:
-
 - Setting `deleted_at` timestamp instead of hard deletion
 - Unique constraint on email excludes soft-deleted records
 - Allows same email to be reused after account deletion
@@ -102,7 +99,6 @@ Users are soft-deleted to preserve referential integrity:
 Create a new user account.
 
 **Input:**
-
 ```typescript
 {
   name: string;
@@ -114,7 +110,6 @@ Create a new user account.
 **Returns:** User object (without password)
 
 **Throws:**
-
 - `UserAlreadyExistsError` - Email already registered
 
 ### readOne
@@ -122,7 +117,6 @@ Create a new user account.
 Retrieve a user by ID or email.
 
 **Input:**
-
 ```typescript
 {
   id?: string;
@@ -133,7 +127,6 @@ Retrieve a user by ID or email.
 **Returns:** User object
 
 **Throws:**
-
 - `UserNotFoundError` - User doesn't exist
 
 ### readOneMe
@@ -141,7 +134,6 @@ Retrieve a user by ID or email.
 Retrieve the currently authenticated user.
 
 **Input:**
-
 ```typescript
 {
   user: User; // From auth context
@@ -155,7 +147,6 @@ Retrieve the currently authenticated user.
 Retrieve multiple users with pagination and filtering.
 
 **Input:**
-
 ```typescript
 {
   skip?: number;
@@ -168,7 +159,6 @@ Retrieve multiple users with pagination and filtering.
 ```
 
 **Returns:**
-
 ```typescript
 {
   total: number;
@@ -181,7 +171,6 @@ Retrieve multiple users with pagination and filtering.
 Update user profile information (currently only name).
 
 **Input:**
-
 ```typescript
 {
   id: string;
@@ -192,7 +181,6 @@ Update user profile information (currently only name).
 **Returns:** Updated user object
 
 **Throws:**
-
 - `UserNotFoundError` - User doesn't exist
 
 ### updatePassword
@@ -200,7 +188,6 @@ Update user profile information (currently only name).
 Update a user's password (CLI only, not exposed via API).
 
 **Input:**
-
 ```typescript
 {
   id?: string;
@@ -212,7 +199,6 @@ Update a user's password (CLI only, not exposed via API).
 **Returns:** User object
 
 **Throws:**
-
 - `UserNotFoundError` - User doesn't exist
 
 ### deleteOne
@@ -220,7 +206,6 @@ Update a user's password (CLI only, not exposed via API).
 Soft delete a user account.
 
 **Input:**
-
 ```typescript
 {
   id: string;
@@ -230,7 +215,6 @@ Soft delete a user account.
 **Returns:** void
 
 **Throws:**
-
 - `UserNotFoundError` - User doesn't exist
 
 ## Query Patterns
@@ -260,7 +244,6 @@ WHERE deleted_at IS NULL;
 ## Relations
 
 **One-to-Many:**
-
 - User → UserSession (one user has many sessions)
 - User → UserIntegration (one user has many integrations)
 - User → UserIntegrationContent (one user has many content records)
