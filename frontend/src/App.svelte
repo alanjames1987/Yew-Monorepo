@@ -19,6 +19,7 @@
   import Users from './routes/users.svelte';
   import Organization from './routes/organization.svelte';
   import OrganizationById from './routes/organization-by-id.svelte';
+  import Team from './routes/team.svelte';
   import TeamById from './routes/team-by-id.svelte';
   import UserIntegration from './routes/user-integration.svelte';
   import UserIntegrationById from './routes/user-integration-by-id.svelte';
@@ -66,6 +67,10 @@
     }),
     '/organization/:id': wrap({
       component: OrganizationById as any,
+      conditions: [authGuard],
+    }),
+    '/team': wrap({
+      component: Team as any,
       conditions: [authGuard],
     }),
     '/team/:id': wrap({

@@ -14,6 +14,7 @@
     User,
     Users,
     Building2,
+    UsersRound,
     KeyRound,
     KeySquare,
     ShieldCheck,
@@ -103,6 +104,7 @@
   const adminLinks = [
     { href: '/#/users', label: 'Users', icon: Users },
     { href: '/#/organization', label: 'Organizations', icon: Building2 },
+    { href: '/#/team', label: 'Teams', icon: UsersRound },
   ];
 
   // Theme icons
