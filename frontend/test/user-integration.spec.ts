@@ -131,3 +131,27 @@ test('shows only your integrations until you pick other people', async ({
   await expect(page.getByText('Mine Integration')).toHaveCount(0);
   await expect(page.getByText('Their Integration')).toBeVisible();
 });
+
+test('View Details stays available when an integration needs re-authentication', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const id = await seedUserIntegration(db, userId, {
+    domain: 'gmail',
+    name: 'Expired Gmail',
+  });
+  await db.query(
+    `UPDATE "user_integration" SET sync_status = 'reauth_required' WHERE id = $1`,
+    [id],
+  );
+
+  await page.goto('/#/user-integration');
+
+  await expect(page.getByText('Expired Gmail')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Re-authenticate' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'View Details' }).click();
+  await expect(page).toHaveURL(new RegExp(`#/user-integration/${id}$`));
+});

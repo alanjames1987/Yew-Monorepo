@@ -752,16 +752,17 @@
                       Re-authenticate
                     {/if}
                   </Button>
-                {:else}
-                  <Button
-                    variant="outline"
-                    onclick={() => handleViewDetailsClick(integration)}
-                    class="gap-2"
-                  >
-                    <Eye class="h-4 w-4" />
-                    View Details
-                  </Button>
                 {/if}
+                <!-- Always available: some changes (like attaching an
+                     embedding config) don't need re-authentication first. -->
+                <Button
+                  variant="outline"
+                  onclick={() => handleViewDetailsClick(integration)}
+                  class="gap-2"
+                >
+                  <Eye class="h-4 w-4" />
+                  View Details
+                </Button>
                 <Button
                   variant="destructive"
                   onclick={() => handleRemoveClick(integration)}
