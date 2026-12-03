@@ -135,4 +135,29 @@ describe('Grant guard on endpoints (e2e)', () => {
         .expect(409);
     });
   });
+
+  describe('integrations and their content', () => {
+    it('refuses each resource without its own grant', async () => {
+      await grantOnly('userIntegration.readMany');
+
+      await get('/v1/user-integration').expect(200);
+      await get('/v1/user-integration-content').expect(403);
+      await get('/v1/user-integration-content-task').expect(403);
+      await get('/v1/user-integration-embedding-config').expect(403);
+    });
+
+    it('needs userIntegration.sync to sync', async () => {
+      await grantOnly('userIntegration.readMany', 'userIntegration.readOne');
+
+      await request(app.getHttpServer())
+        .post(`/v1/user-integration/sync/${organizationId}`)
+        .set('Cookie', cookie)
+        .expect(403);
+    });
+
+    it('allows the .others form of an action', async () => {
+      await grantOnly('userIntegrationContent.readMany.others');
+      await get('/v1/user-integration-content').expect(200);
+    });
+  });
 });

@@ -11,6 +11,10 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { UserIntegrationService } from '../user-integration/user-integration.service';
@@ -27,6 +31,8 @@ import { PollingProducer } from '../../integration/_polling/polling.producer';
 // item from the external source and then re-embeds what changed.
 @ApiTags('User Integration Resync')
 @UseGuards(AuthorizationGuard)
+// Syncing is an action on the integration itself
+@HasGrantResource('userIntegration')
 @Controller({
   version: '1',
   path: 'user-integration',
@@ -44,6 +50,7 @@ export class UserIntegrationResyncController {
   // fans out the rest through the normal task-runner pipeline.
   @Post('resync/:userIntegrationId')
   @HttpCode(HttpStatus.OK)
+  @HasGrantAction('sync')
   async resync(
     @Req() req: BaseRequest,
     @Param('userIntegrationId') userIntegrationId: string,
@@ -82,6 +89,7 @@ export class UserIntegrationResyncController {
   // processor resets nextSyncAt from now, as for a timed run.
   @Post('sync/:userIntegrationId')
   @HttpCode(HttpStatus.OK)
+  @HasGrantAction('sync')
   async sync(
     @Req() req: BaseRequest,
     @Param('userIntegrationId') userIntegrationId: string,

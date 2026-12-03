@@ -11,6 +11,10 @@ import {
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { UserIntegrationContentTaskService } from './user-integration-content-task.service';
@@ -30,6 +34,7 @@ import {
 // inStatuses. Scoped to the authenticated user.
 @ApiTags('User Integration Content Task')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('userIntegrationContentTask')
 @Controller({
   version: '1',
   path: 'user-integration-content-task',
@@ -41,6 +46,7 @@ export class UserIntegrationContentTaskController {
 
   @Get()
   @ApiOkResponse({ type: UserIntegrationContentTaskReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationContentTaskReadManyQueryDTO,
@@ -59,6 +65,7 @@ export class UserIntegrationContentTaskController {
 
   @Get(':id')
   @ApiOkResponse({ type: UserIntegrationContentTaskReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

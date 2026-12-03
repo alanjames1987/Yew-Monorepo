@@ -11,6 +11,10 @@ import {
 import { ApiOkResponse, ApiParam, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 
 import { BaseRequest } from '../../common/dto/requests';
 
@@ -26,6 +30,7 @@ import {
 } from './dto/response.dto';
 
 @ApiTags('User Integration Content')
+@HasGrantResource('userIntegrationContent')
 @Controller({
   version: '1',
   path: 'user-integration-content',
@@ -38,6 +43,7 @@ export class UserIntegrationContentController {
   @Get()
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: UserIntegrationContentReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationContentReadManyQueryDTO,
@@ -81,6 +87,7 @@ export class UserIntegrationContentController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserIntegrationContentReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

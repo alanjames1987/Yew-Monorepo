@@ -27,6 +27,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 
 import { BaseRequest } from '../../common/dto/requests';
 
@@ -58,6 +62,11 @@ import { UserIntegrationSyncStatus } from './entities/user-integration.entity';
 
 @ApiTags('User Integration')
 @UseGuards(AuthorizationGuard)
+// Starting OAuth (authorize) needs createOne, and getting a re-authentication
+// link needs updateOne. The OAuth callback is excluded: the provider
+// redirects back to it mid-flow, authorize already checked the grant, and
+// the state token ties it to that request. It still needs a login.
+@HasGrantResource('userIntegration', { exclude: ['callback'] })
 @Controller({
   version: '1',
   path: 'user-integration',
@@ -70,6 +79,7 @@ export class UserIntegrationController {
   @Post()
   @ApiBody({ type: UserIntegrationCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserIntegrationCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: UserIntegrationCreateOneBodyDTO,
@@ -101,6 +111,7 @@ export class UserIntegrationController {
 
   @Get()
   @ApiOkResponse({ type: UserIntegrationReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationReadManyQueryDTO,
@@ -125,6 +136,7 @@ export class UserIntegrationController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserIntegrationReauthUrlResponseDTO })
+  @HasGrantAction('updateOne')
   async getReauthUrl(
     @Req() req: any, // Use 'any' to access session
     @Param('id') id: string,
@@ -175,6 +187,7 @@ export class UserIntegrationController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserIntegrationReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -205,6 +218,7 @@ export class UserIntegrationController {
   })
   @ApiBody({ type: UserIntegrationUpdateOneBodyDTO })
   @ApiOkResponse({ type: UserIntegrationUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -240,6 +254,7 @@ export class UserIntegrationController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @HttpCode(HttpStatus.NO_CONTENT)
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -258,6 +273,7 @@ export class UserIntegrationController {
   }
 
   @Get('oauth/:integration/authorize')
+  @HasGrantAction('createOne')
   async authorize(
     @Param('integration') integration: string,
     @Query('name') name: string,

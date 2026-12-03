@@ -22,6 +22,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { UserIntegrationEmbeddingConfigService } from './user-integration-embedding-config.service';
@@ -55,6 +59,7 @@ import {
 // plans/advanced-search-vector-embeddings.md.
 @ApiTags('User Integration Embedding Config')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('userIntegrationEmbeddingConfig')
 @Controller({
   version: '1',
   path: 'user-integration-embedding-config',
@@ -71,6 +76,7 @@ export class UserIntegrationEmbeddingConfigController {
   @ApiCreatedResponse({
     type: UserIntegrationEmbeddingConfigCreateOneResponseDTO,
   })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: UserIntegrationEmbeddingConfigCreateOneBodyDTO,
@@ -110,6 +116,7 @@ export class UserIntegrationEmbeddingConfigController {
   // them.
   @Post('reindex/:userIntegrationId')
   @HttpCode(HttpStatus.OK)
+  @HasGrantAction('reindex')
   async reindex(
     @Req() req: BaseRequest,
     @Param('userIntegrationId') userIntegrationId: string,
@@ -135,6 +142,7 @@ export class UserIntegrationEmbeddingConfigController {
 
   @Get()
   @ApiOkResponse({ type: UserIntegrationEmbeddingConfigReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationEmbeddingConfigReadManyQueryDTO,
@@ -153,6 +161,7 @@ export class UserIntegrationEmbeddingConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: UserIntegrationEmbeddingConfigReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -170,6 +179,7 @@ export class UserIntegrationEmbeddingConfigController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
