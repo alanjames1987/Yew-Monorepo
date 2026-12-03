@@ -40,7 +40,9 @@
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import {
     Sheet,
+    SheetClose,
     SheetContent,
+    SheetFooter,
     SheetHeader,
     SheetTitle,
   } from '$lib/components/ui/sheet';
@@ -1875,7 +1877,7 @@
 <!-- Content sheet for internal-display items (sZYLN4YC): shows the content
      body in place of navigating to a non-browsable source. -->
 <Sheet bind:open={contentSheetOpen}>
-  <SheetContent class="w-full gap-0 overflow-y-auto sm:w-1/2 sm:max-w-none">
+  <SheetContent class="w-full gap-0 sm:w-1/2 sm:max-w-none">
     <SheetHeader>
       <SheetTitle>
         {contentSheetItem?.content?.title ||
@@ -1884,7 +1886,7 @@
       </SheetTitle>
     </SheetHeader>
     {#if contentSheetItem}
-      <div class="p-4">
+      <div class="overflow-y-auto p-4">
         <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">
           {contentSheetItem.content?.body ||
             contentSheetItem.content?.summary ||
@@ -1893,5 +1895,12 @@
         </p>
       </div>
     {/if}
+    <SheetFooter>
+      <SheetClose>
+        {#snippet child({ props })}
+          <Button {...props} variant="outline">Close</Button>
+        {/snippet}
+      </SheetClose>
+    </SheetFooter>
   </SheetContent>
 </Sheet>

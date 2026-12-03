@@ -16,7 +16,9 @@
   } from '$lib/components/ui/table';
   import {
     Sheet,
+    SheetClose,
     SheetContent,
+    SheetFooter,
     SheetHeader,
     SheetTitle,
   } from '$lib/components/ui/sheet';
@@ -459,13 +461,13 @@
 
 <!-- Detail Sheet -->
 <Sheet bind:open={isDetailOpen}>
-  <SheetContent class="w-full gap-0 overflow-y-auto sm:w-1/2 sm:max-w-none">
+  <SheetContent class="w-full gap-0 sm:w-1/2 sm:max-w-none">
     <SheetHeader>
       <SheetTitle>Task Detail</SheetTitle>
     </SheetHeader>
 
     {#if selectedTask}
-      <div class="space-y-4 p-4">
+      <div class="space-y-4 overflow-y-auto p-4">
         <dl class="grid grid-cols-3 gap-x-4 gap-y-2 text-sm">
           <dt class="text-muted-foreground">Status</dt>
           <dd class="col-span-2">
@@ -526,5 +528,12 @@
         </div>
       </div>
     {/if}
+    <SheetFooter>
+      <SheetClose>
+        {#snippet child({ props })}
+          <Button {...props} variant="outline">Close</Button>
+        {/snippet}
+      </SheetClose>
+    </SheetFooter>
   </SheetContent>
 </Sheet>
