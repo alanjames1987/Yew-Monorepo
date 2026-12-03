@@ -160,4 +160,23 @@ describe('Grant guard on endpoints (e2e)', () => {
       await get('/v1/user-integration-content').expect(200);
     });
   });
+
+  describe('search', () => {
+    it('refuses searching without search.results', async () => {
+      await grantOnly('searchQuery.readMany');
+      await get('/v1/search/results?query=hello').expect(403);
+      await get('/v1/search-query').expect(200);
+      await get('/v1/rag-output').expect(403);
+      await get('/v1/agent-output').expect(403);
+    });
+
+    it('lets anyone logged in save a search to their history', async () => {
+      await grantOnly();
+      const res = await request(app.getHttpServer())
+        .post('/v1/search-query')
+        .set('Cookie', cookie)
+        .send({});
+      expect(res.status).not.toBe(403);
+    });
+  });
 });

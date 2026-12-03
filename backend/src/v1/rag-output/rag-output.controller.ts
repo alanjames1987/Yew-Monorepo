@@ -3,6 +3,10 @@ import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { RagOutputService } from './rag-output.service';
@@ -17,6 +21,7 @@ import {
 // search path (see RagOutputService); this is just the list side.
 @ApiTags('Rag Output')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('ragOutput')
 @Controller({
   version: '1',
   path: 'rag-output',
@@ -26,6 +31,7 @@ export class RagOutputController {
 
   @Get()
   @ApiOkResponse({ type: RagOutputReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RagOutputReadManyQueryDTO,

@@ -13,6 +13,10 @@ import { Response } from 'express';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { SearchService } from './search.service';
@@ -47,6 +51,7 @@ import {
 import { SearchReadManyResponseDTO } from './dto/response.dto';
 
 @ApiTags('Search')
+@HasGrantResource('search')
 @Controller({
   version: '1',
   path: 'search',
@@ -83,6 +88,7 @@ export class SearchController {
   @Get('results')
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: SearchReadManyResponseDTO })
+  @HasGrantAction('results')
   async results(
     @Req() req: BaseRequest,
     @Query() query: SearchResultsQueryDTO,
@@ -152,6 +158,7 @@ export class SearchController {
   // ends with a 'done' event; see its status. Trello card UI3QRycB.
   @Get('rag')
   @UseGuards(AuthorizationGuard)
+  @HasGrantAction('rag')
   async rag(
     @Req() req: BaseRequest,
     @Query() query: SearchRagQueryDTO,
@@ -324,6 +331,7 @@ export class SearchController {
   // never have an answer; a new search with one is needed.
   @Get('agent')
   @UseGuards(AuthorizationGuard)
+  @HasGrantAction('agent')
   async agent(
     @Req() req: BaseRequest,
     @Query() query: AgentSearchQueryDTO,

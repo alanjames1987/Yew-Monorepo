@@ -3,6 +3,10 @@ import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { AgentOutputService } from './agent-output.service';
@@ -17,6 +21,7 @@ import {
 // controller, which injects AgentOutputService); this is just the list side.
 @ApiTags('Agent Output')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('agentOutput')
 @Controller({
   version: '1',
   path: 'agent-output',
@@ -26,6 +31,7 @@ export class AgentOutputController {
 
   @Get()
   @ApiOkResponse({ type: AgentOutputReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: AgentOutputReadManyQueryDTO,

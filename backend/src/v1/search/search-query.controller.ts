@@ -14,6 +14,10 @@ import {
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { SearchQueryService } from './search-query.service';
@@ -34,6 +38,8 @@ import {
 // lets #/search-query?id=... restore an open item on a hard refresh (mR5ZwVFt).
 @ApiTags('Search Query')
 @UseGuards(AuthorizationGuard)
+// Saving a search to your own history needs no grant; reading history does
+@HasGrantResource('searchQuery', { exclude: ['createOne'] })
 @Controller({
   version: '1',
   path: 'search-query',
@@ -81,6 +87,7 @@ export class SearchQueryController {
 
   @Get()
   @ApiOkResponse({ type: SearchQueryReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: SearchQueryReadManyQueryDTO,
@@ -102,6 +109,7 @@ export class SearchQueryController {
 
   @Get(':id')
   @ApiOkResponse({ type: SearchQueryReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
