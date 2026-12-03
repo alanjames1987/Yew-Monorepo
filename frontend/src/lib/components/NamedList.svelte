@@ -14,6 +14,7 @@
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import ListPagination from '$lib/components/ListPagination.svelte';
   import ListSkeleton from '$lib/components/ListSkeleton.svelte';
+  import IconButton from '$lib/components/IconButton.svelte';
 
   interface NamedResult {
     id: string;
@@ -185,10 +186,13 @@
     </svelte:element>
     <p class="text-muted-foreground mt-2">{description}</p>
   </div>
-  <Button onclick={() => openModal('create')} class="shrink-0 gap-2">
+  <IconButton
+    label={`New ${label}`}
+    class="shrink-0"
+    onclick={() => openModal('create')}
+  >
     <Plus class="h-4 w-4" />
-    New {label}
-  </Button>
+  </IconButton>
 </header>
 
 {#if isLoading}
@@ -228,27 +232,20 @@
           </a>
 
           <div class="flex shrink-0 items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              class="gap-2"
-              aria-label={`Edit ${item.name}`}
+            <IconButton
+              label={`Edit ${item.name}`}
               onclick={() => openModal('edit', item)}
             >
               <Pencil class="h-4 w-4" />
-              <span class="hidden sm:inline">Edit</span>
-            </Button>
+            </IconButton>
             {#if !item.isDefault}
-              <Button
-                variant="outline"
-                size="sm"
-                class="text-destructive hover:text-destructive gap-2"
-                aria-label={`Delete ${item.name}`}
+              <IconButton
+                label={`Delete ${item.name}`}
+                variant="destructive"
                 onclick={() => openModal('delete', item)}
               >
                 <Trash2 class="h-4 w-4" />
-                <span class="hidden sm:inline">Delete</span>
-              </Button>
+              </IconButton>
             {/if}
           </div>
         </div>

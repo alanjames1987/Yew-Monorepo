@@ -4,6 +4,7 @@
   import { Pencil, Check, X, Plus, Trash2, Link2, Star } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
@@ -534,14 +535,14 @@
           integration below, or from the integration's own page.
         </p>
       </div>
-      <Button
-        onclick={() => (isCreateOpen = true)}
-        class="shrink-0 gap-2"
+      <IconButton
+        label="New Config"
+        class="shrink-0"
         data-tutorial-anchor="create-embedding-config-button"
+        onclick={() => (isCreateOpen = true)}
       >
         <Plus class="h-4 w-4" />
-        New Config
-      </Button>
+      </IconButton>
     </header>
 
     <!-- Loading -->
@@ -635,15 +636,13 @@
                       </Tooltip.Provider>
                     {/if}
                   </Card.Title>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    class="h-8 w-8"
+                  <IconButton
+                    label="Delete"
+                    variant="destructive"
                     onclick={() => (configToDelete = c)}
-                    aria-label="Delete"
                   >
                     <Trash2 class="h-4 w-4" />
-                  </Button>
+                  </IconButton>
                 {/if}
               </div>
               <Card.Description>
@@ -693,15 +692,12 @@
                 />
               </div>
               <div class="mt-4 flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="gap-2"
+                <IconButton
+                  label="Attach Integrations"
                   onclick={() => handleOpenIntegrationPicker(c)}
                 >
                   <Link2 class="h-4 w-4" />
-                  Attach Integrations
-                </Button>
+                </IconButton>
                 {#if c.id !== defaultConfigId}
                   <Button
                     variant="outline"

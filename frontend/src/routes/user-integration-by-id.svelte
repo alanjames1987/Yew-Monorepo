@@ -15,10 +15,12 @@
     Check,
     X,
     Settings,
+    Unlink,
   } from 'lucide-svelte';
 
   import { Card } from '$lib/components/ui/card';
   import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { Checkbox } from '$lib/components/ui/checkbox';
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -1036,15 +1038,13 @@
 <div class="bg-background min-h-screen">
   <div class="text-foreground mx-auto max-w-4xl p-6">
     <!-- Back Button -->
-    <Button
-      variant="ghost"
+    <IconButton
+      label="Back to User Integrations"
+      class="mb-6"
       onclick={handleBackClick}
-      class="mb-6 gap-2"
-      aria-label="Back to user integrations"
     >
       <ArrowLeft class="h-4 w-4" />
-      Back to User Integrations
-    </Button>
+    </IconButton>
 
     <!-- Error State -->
     {#if error && !isLoadingIntegration}
@@ -1054,7 +1054,9 @@
           The integration you're looking for doesn't exist or you don't have
           permission to view it.
         </p>
-        <Button onclick={handleBackClick}>← Back to User Integrations</Button>
+        <IconButton label="Back to User Integrations" onclick={handleBackClick}>
+          <ArrowLeft class="h-4 w-4" />
+        </IconButton>
       </Card>
     {:else}
       <!-- Header Section -->
@@ -1176,57 +1178,23 @@
                   </Tooltip.Content>
                 </Tooltip.Root>
               </Tooltip.Provider>
-              <Tooltip.Provider>
-                <Tooltip.Root>
-                  <Tooltip.Trigger>
-                    {#snippet child({ props })}
-                      <Button
-                        {...props}
-                        variant="outline"
-                        size="sm"
-                        class="gap-2"
-                        disabled={isResyncing}
-                        onclick={() => (isResyncDialogOpen = true)}
-                      >
-                        <DownloadCloud
-                          class="h-4 w-4 {isResyncing ? 'animate-spin' : ''}"
-                        />
-                        {isResyncing ? 'Resyncing...' : 'Resync'}
-                      </Button>
-                    {/snippet}
-                  </Tooltip.Trigger>
-                  <Tooltip.Content class="max-w-xs">
-                    Re-pulls all data for this integration from its source,
-                    re-fetching every item even if Yew Search already has it
-                    (e.g. to pick up data a newer version of the integration now
-                    captures). Unlike Reindex, which only re-embeds what's
-                    already stored, this goes back out to the source.
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </Tooltip.Provider>
-              <Tooltip.Provider>
-                <Tooltip.Root>
-                  <Tooltip.Trigger>
-                    {#snippet child({ props })}
-                      <Button
-                        {...props}
-                        variant="outline"
-                        size="sm"
-                        class="gap-2"
-                        onclick={openEditSettings}
-                      >
-                        <Settings class="h-4 w-4" />
-                        Edit Settings
-                      </Button>
-                    {/snippet}
-                  </Tooltip.Trigger>
-                  <Tooltip.Content side="bottom" class="max-w-xs">
-                    Edit this integration's connection settings (the same fields
-                    used when you set it up). Leave a field blank to keep its
-                    current value.
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </Tooltip.Provider>
+              <IconButton
+                label="Resync"
+                tooltip="Resync: re-pulls all data for this integration from its source, re-fetching every item even if Yew Search already has it (e.g. to pick up data a newer version of the integration now captures). Unlike Reindex, which only re-embeds what's already stored, this goes back out to the source."
+                disabled={isResyncing}
+                onclick={() => (isResyncDialogOpen = true)}
+              >
+                <DownloadCloud
+                  class="h-4 w-4 {isResyncing ? 'animate-spin' : ''}"
+                />
+              </IconButton>
+              <IconButton
+                label="Edit Settings"
+                tooltip="Edit Settings: change this integration's connection settings (the same fields used when you set it up). Leave a field blank to keep its current value."
+                onclick={openEditSettings}
+              >
+                <Settings class="h-4 w-4" />
+              </IconButton>
             </div>
           </div>
           <p class="text-muted-foreground">
@@ -1260,19 +1228,16 @@
                     credentials may have expired or been revoked. Click the
                     button below to restore access and resume syncing.
                   </p>
-                  <Button
+                  <IconButton
+                    label="Re-authenticate Integration"
                     onclick={handleReauth}
                     disabled={isFetchingReauth}
-                    class="gap-2 bg-yellow-600 hover:bg-yellow-700"
+                    class="bg-yellow-600 hover:bg-yellow-700"
                   >
-                    {#if isFetchingReauth}
-                      <RefreshCw class="h-4 w-4 animate-spin" />
-                      Loading...
-                    {:else}
-                      <RefreshCw class="h-4 w-4" />
-                      Re-authenticate Integration
-                    {/if}
-                  </Button>
+                    <RefreshCw
+                      class="h-4 w-4 {isFetchingReauth ? 'animate-spin' : ''}"
+                    />
+                  </IconButton>
                 </div>
               </div>
             </div>
@@ -1433,28 +1398,25 @@
                           {attachedConfigName(item)}
                         </p>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Detach ${attachedConfigName(item)}`}
+                      <IconButton
+                        label={`Detach ${attachedConfigName(item)}`}
+                        variant="destructive"
                         onclick={() => (attachmentToDetach = item)}
                       >
-                        Detach
-                      </Button>
+                        <Unlink class="h-4 w-4" />
+                      </IconButton>
                     </li>
                   {/each}
                 </ul>
                 <div
                   class="mt-4 flex flex-wrap items-center justify-between gap-3"
                 >
-                  <Button
+                  <IconButton
+                    label="Attach Another"
                     onclick={handleOpenAttachDialog}
-                    variant="outline"
-                    class="gap-2"
                   >
                     <Link2 class="h-4 w-4" />
-                    Attach Another
-                  </Button>
+                  </IconButton>
                   <Tooltip.Provider>
                     <Tooltip.Root>
                       <Tooltip.Trigger>
@@ -1493,10 +1455,13 @@
                     Embedding configs with Always Apply turned on are attached
                     to new integrations automatically.
                   </p>
-                  <Button onclick={handleOpenAttachDialog} class="gap-2">
+                  <IconButton
+                    label="Attach Embedding Config"
+                    class="shrink-0"
+                    onclick={handleOpenAttachDialog}
+                  >
                     <Link2 class="h-4 w-4" />
-                    Attach Embedding Config
-                  </Button>
+                  </IconButton>
                 </div>
               {/if}
             </Card>

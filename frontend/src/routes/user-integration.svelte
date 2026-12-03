@@ -9,9 +9,11 @@
     Pencil,
     Check,
     X,
+    Trash2,
   } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
@@ -583,37 +585,34 @@
               <!-- Right: Action buttons -->
               <div class="flex flex-wrap gap-2">
                 {#if integration.syncStatus === 'reauth_required'}
-                  <Button
-                    variant="default"
+                  <IconButton
+                    label="Re-authenticate"
                     onclick={() => handleReauthClick(integration)}
                     disabled={fetchingReauthId !== null}
-                    class="gap-2 bg-yellow-600 hover:bg-yellow-700"
+                    class="bg-yellow-600 hover:bg-yellow-700"
                   >
-                    {#if fetchingReauthId === integration.id}
-                      <RefreshCw class="h-4 w-4 animate-spin" />
-                      Loading...
-                    {:else}
-                      <RefreshCw class="h-4 w-4" />
-                      Re-authenticate
-                    {/if}
-                  </Button>
+                    <RefreshCw
+                      class="h-4 w-4 {fetchingReauthId === integration.id
+                        ? 'animate-spin'
+                        : ''}"
+                    />
+                  </IconButton>
                 {:else}
-                  <Button
-                    variant="outline"
+                  <IconButton
+                    label="View Details"
                     href={`/#/user-integration/${integration.id}`}
-                    class="gap-2"
                   >
                     <Eye class="h-4 w-4" />
-                    View Details
-                  </Button>
+                  </IconButton>
                 {/if}
-                <Button
+                <IconButton
+                  label="Remove Integration"
                   variant="destructive"
                   onclick={() => handleRemoveClick(integration)}
                   disabled={isDeletingId !== null}
                 >
-                  Remove Integration
-                </Button>
+                  <Trash2 class="h-4 w-4" />
+                </IconButton>
               </div>
             </div>
           </li>

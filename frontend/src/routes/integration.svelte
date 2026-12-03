@@ -3,7 +3,7 @@
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
-  import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import {
@@ -15,9 +15,10 @@
   } from '$lib/components/ui/dialog';
   import * as Pagination from '$lib/components/ui/pagination';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import * as Tooltip from '$lib/components/ui/tooltip';
   import { Toaster } from '$lib/components/ui/sonner';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Settings from '@lucide/svelte/icons/settings';
 
   import DynamicIntegrationForm from '$lib/components/integration/DynamicIntegrationForm.svelte';
   import IntegrationAvailabilityNotice from '$lib/components/IntegrationAvailabilityNotice.svelte';
@@ -443,37 +444,27 @@
               {#if hasConfigFlow && !isConfigured}
                 <!-- Not configured yet: the integration can't be added until
                      its credentials are configured, so hide "Add". -->
-                <Button
-                  variant="outline"
+                <IconButton
+                  label="Configure Integration"
                   onclick={() => handleConfigureClick(integration)}
                 >
-                  Configure Integration
-                </Button>
+                  <Settings class="h-4 w-4" />
+                </IconButton>
               {:else}
                 {#if hasConfigFlow && isConfigured}
-                  <Tooltip.Provider>
-                    <Tooltip.Root>
-                      <Tooltip.Trigger>
-                        {#snippet child({ props })}
-                          <Button
-                            {...props}
-                            variant="outline"
-                            size="icon"
-                            class="h-9 w-9"
-                            aria-label="Reconfigure Integration"
-                            onclick={() => handleReconfigureClick(integration)}
-                          >
-                            <Pencil class="h-4 w-4" />
-                          </Button>
-                        {/snippet}
-                      </Tooltip.Trigger>
-                      <Tooltip.Content>Reconfigure Integration</Tooltip.Content>
-                    </Tooltip.Root>
-                  </Tooltip.Provider>
+                  <IconButton
+                    label="Reconfigure Integration"
+                    onclick={() => handleReconfigureClick(integration)}
+                  >
+                    <Pencil class="h-4 w-4" />
+                  </IconButton>
                 {/if}
-                <Button onclick={() => handleAddClick(integration)}>
-                  Add Integration
-                </Button>
+                <IconButton
+                  label="Add Integration"
+                  onclick={() => handleAddClick(integration)}
+                >
+                  <Plus class="h-4 w-4" />
+                </IconButton>
               {/if}
             </div>
           </li>

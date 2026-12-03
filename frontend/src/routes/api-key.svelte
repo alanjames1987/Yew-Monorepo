@@ -5,6 +5,7 @@
   import { Plus, Pencil, Trash2, Copy, Check } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { Label } from '$lib/components/ui/label';
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -245,10 +246,13 @@
           >. A key acts as you, with full access - there are no scopes yet.
         </p>
       </div>
-      <Button onclick={() => (isCreateOpen = true)} class="shrink-0 gap-2">
+      <IconButton
+        label="New API Key"
+        class="shrink-0"
+        onclick={() => (isCreateOpen = true)}
+      >
         <Plus class="h-4 w-4" />
-        New API Key
-      </Button>
+      </IconButton>
     </header>
 
     <!-- Loading -->
@@ -296,24 +300,16 @@
               </div>
 
               <div class="flex shrink-0 items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="gap-2"
-                  onclick={() => startEdit(apiKey)}
-                >
+                <IconButton label="Edit" onclick={() => startEdit(apiKey)}>
                   <Pencil class="h-4 w-4" />
-                  Edit
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="text-destructive hover:text-destructive gap-2"
+                </IconButton>
+                <IconButton
+                  label="Revoke"
+                  variant="destructive"
                   onclick={() => (keyBeingDeleted = apiKey)}
                 >
                   <Trash2 class="h-4 w-4" />
-                  Revoke
-                </Button>
+                </IconButton>
               </div>
             </div>
           </li>

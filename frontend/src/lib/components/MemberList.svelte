@@ -18,6 +18,7 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
   import ListPagination from '$lib/components/ListPagination.svelte';
+  import IconButton from '$lib/components/IconButton.svelte';
   import ListSkeleton from '$lib/components/ListSkeleton.svelte';
 
   interface Membership {
@@ -216,10 +217,9 @@
         : 'The people in this organization. Adding someone also puts them on its default team.'}
     </p>
   </div>
-  <Button onclick={openAdd} class="shrink-0 gap-2">
+  <IconButton label="Add Member" class="shrink-0" onclick={openAdd}>
     <Plus class="h-4 w-4" />
-    Add Member
-  </Button>
+  </IconButton>
 </header>
 
 {#if isLoading}
@@ -246,16 +246,14 @@
             </p>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            class="text-destructive hover:text-destructive shrink-0 gap-2"
-            aria-label={`Remove ${nameOf(user)}`}
+          <IconButton
+            label={`Remove ${nameOf(user)}`}
+            variant="destructive"
+            class="shrink-0"
             onclick={() => openRemove(member)}
           >
             <UserMinus class="h-4 w-4" />
-            <span class="hidden sm:inline">Remove</span>
-          </Button>
+          </IconButton>
         </div>
       </li>
     {/each}
