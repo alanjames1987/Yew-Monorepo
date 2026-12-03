@@ -16,14 +16,15 @@ export function createDbClient(): Client {
 }
 
 // Truncate every table (cascading FKs, resetting identities) except the
-// migration ledger - the frontend equivalent of the backend's
-// App.clearDatabase() (test/util/app.module.ts). Discovers tables
-// dynamically so new entities are covered automatically. Call in beforeEach
-// so every test is atomic.
+// migration ledger and `permission`, which migrations fill - the frontend
+// equivalent of the backend's App.clearDatabase() (test/util/app.module.ts).
+// Discovers tables dynamically so new entities are covered automatically.
+// Call in beforeEach so every test is atomic.
 export async function clearDatabase(db: Client): Promise<void> {
   const { rows } = await db.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables
-     WHERE schemaname = 'public' AND tablename <> 'migrations'`,
+     WHERE schemaname = 'public'
+       AND tablename NOT IN ('migrations', 'permission')`,
   );
   if (rows.length === 0) {
     return;

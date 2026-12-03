@@ -232,6 +232,97 @@
     ],
     "uniques": []
   },
+  "grant": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "organizationId": "organization_id",
+      "permission": "permission",
+      "teamId": "team_id",
+      "updatedAt": "updated_at",
+      "userId": "user_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_072d7699e3e4f4563fa990a10cb",
+        "columns": [
+          "organization_id",
+          "user_id"
+        ],
+        "references": "organization_user(organization_id,user_id)"
+      },
+      {
+        "name": "FK_112a5ba4a39ab13610e3b6793a9",
+        "columns": [
+          "user_id"
+        ],
+        "references": "user(id)"
+      },
+      {
+        "name": "FK_1aeb2dac590f1bcb326d5e351bf",
+        "columns": [
+          "permission"
+        ],
+        "references": "permission(name)"
+      },
+      {
+        "name": "FK_2d0607a2f88e9df242cd06271a6",
+        "columns": [
+          "organization_id"
+        ],
+        "references": "organization(id)"
+      },
+      {
+        "name": "FK_433ff66f75af8d43db0a460bca9",
+        "columns": [
+          "team_id"
+        ],
+        "references": "team(id)"
+      },
+      {
+        "name": "FK_895de344697bd2d68b646ad18c1",
+        "columns": [
+          "team_id",
+          "user_id"
+        ],
+        "references": "team_user(team_id,user_id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_2d0607a2f88e9df242cd06271a",
+        "columns": [
+          "organization_id"
+        ]
+      },
+      {
+        "name": "IDX_3da35c7606c8b4d22b8cd3cdea",
+        "columns": [
+          "user_id",
+          "organization_id",
+          "permission"
+        ]
+      },
+      {
+        "name": "IDX_433ff66f75af8d43db0a460bca",
+        "columns": [
+          "team_id"
+        ]
+      },
+      {
+        "name": "IDX_ab67bcad8b271a505b8a3610e4",
+        "columns": [
+          "user_id",
+          "team_id",
+          "permission"
+        ]
+      }
+    ],
+    "uniques": []
+  },
   "integration_config": {
     "columns": {
       "createdAt": "created_at",
@@ -501,6 +592,17 @@
         ]
       }
     ]
+  },
+  "permission": {
+    "columns": {
+      "name": "name"
+    },
+    "primaryKey": [
+      "name"
+    ],
+    "foreignKeys": [],
+    "indices": [],
+    "uniques": []
   },
   "rag_config": {
     "columns": {

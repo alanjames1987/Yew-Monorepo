@@ -224,15 +224,17 @@ export class App {
       return;
     }
 
-    const entities = _dataSource.entityMetadatas;
+    // One statement for every table: truncating them in parallel deadlocks
+    // on tables several others point at, like `grant`. `permission` is
+    // filled by migrations, not by tests, so it's kept.
+    const tables = _dataSource.entityMetadatas
+      .map((entity) => entity.tableName)
+      .filter((tableName) => tableName !== 'permission')
+      .map((tableName) => `"${tableName}"`)
+      .join(', ');
 
-    const truncatePromises = entities.map((entity) => {
-      const repository = _dataSource.getRepository(entity.name);
-      return repository.query(
-        `TRUNCATE TABLE "${entity.tableName}" RESTART IDENTITY CASCADE;`,
-      );
-    });
-
-    await Promise.all(truncatePromises);
+    await _dataSource.query(
+      `TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE;`,
+    );
   }
 }
