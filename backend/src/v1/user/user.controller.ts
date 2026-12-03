@@ -35,6 +35,7 @@ import {
   UserAlreadyExistsError,
   UserFirstUserAlreadyCreatedError,
 } from './user.error';
+import { OrganizationFirstOrganizationMissingError } from '../organization/organization.error';
 
 import {
   UserReadManyQueryDTO,
@@ -91,6 +92,12 @@ export class UserController {
         throw new ConflictException({
           message: error.message,
           code: 'FIRST_USER_ALREADY_CREATED',
+        });
+      }
+      if (error instanceof OrganizationFirstOrganizationMissingError) {
+        throw new ConflictException({
+          message: error.message,
+          code: 'FIRST_ORGANIZATION_MISSING',
         });
       }
       if (error instanceof UserAlreadyExistsError) {

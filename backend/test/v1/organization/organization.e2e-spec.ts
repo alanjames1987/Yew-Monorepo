@@ -101,9 +101,13 @@ describe('Organizations and teams (e2e)', () => {
       expect(await list('team-user')).toHaveLength(5);
     });
 
-    it('the bootstrap account creates the default organization', async () => {
+    it('the bootstrap account joins the first organization', async () => {
       await App.clearDatabase();
 
+      await request(options.app.getHttpServer())
+        .post('/v1/organization/bootstrap')
+        .send({ name: 'Acme' })
+        .expect(201);
       await request(options.app.getHttpServer())
         .post('/v1/user/bootstrap')
         .send(userMock.user)

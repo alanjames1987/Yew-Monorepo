@@ -63,3 +63,33 @@ export class OrganizationUpdateOneResponseDTO extends BaseUpdateOneResponseDTO {
   @ApiProperty({ type: OrganizationResult })
   public result: OrganizationResult;
 }
+
+export class OrganizationCreateBootstrapResponseDTO extends BaseCreateOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'organization.createBootstrap';
+  }
+
+  @ApiProperty({ type: OrganizationResult })
+  public result: OrganizationResult;
+}
+
+export class OrganizationBootstrapStatusResult {
+  @ApiProperty({
+    type: Boolean,
+    example: true,
+    description:
+      'Whether the first organization can be created from the bootstrap endpoint',
+  })
+  public canCreateFirstOrganization: boolean;
+}
+
+export class OrganizationReadBootstrapStatusResponseDTO extends BaseReadOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'organization.readBootstrapStatus';
+  }
+
+  @ApiProperty({ type: OrganizationBootstrapStatusResult })
+  public result: OrganizationBootstrapStatusResult;
+}

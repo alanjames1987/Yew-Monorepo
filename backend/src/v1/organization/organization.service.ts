@@ -17,7 +17,11 @@ import { OrganizationUserService } from '../organization-user/organization-user.
 import { TeamService } from '../team/team.service';
 import { GrantService } from '../grant/grant.service';
 
-import { OrganizationNotFoundError } from './organization.error';
+import {
+  OrganizationFirstOrganizationAlreadyCreatedError,
+  OrganizationFirstOrganizationMissingError,
+  OrganizationNotFoundError,
+} from './organization.error';
 
 import { OrganizationEntity } from './entities/organization.entity';
 
@@ -40,6 +44,14 @@ export interface OrganizationCreateOneInput {
   // the creator, who becomes its first member
   userId: string;
   name: string;
+}
+
+export interface OrganizationCreateBootstrapInput {
+  name: string;
+}
+
+export interface OrganizationBootstrapStatus {
+  canCreateFirstOrganization: boolean;
 }
 
 export interface OrganizationUpdateOneInput {
@@ -114,6 +126,88 @@ export class OrganizationService {
     );
 
     return this.toOrganization(entity);
+  }
+
+  /**
+   * First run: create the first organization, as the default one, with its
+   * "Main" team. Refused once any organization exists. Shares the lock that
+   * creating the default organization takes, so the two can't both create
+   * one.
+   */
+  async createBootstrap(
+    values: OrganizationCreateBootstrapInput,
+  ): Promise<Organization> {
+    const entity = await this.organizationRepository.manager.transaction(
+      async (manager) => {
+        await manager.query('SELECT pg_advisory_xact_lock($1)', [
+          DEFAULT_ORGANIZATION_ADVISORY_LOCK_KEY,
+        ]);
+
+        const existing = await manager
+          .getRepository(OrganizationEntity)
+          .count();
+        if (existing > 0) {
+          throw new OrganizationFirstOrganizationAlreadyCreatedError();
+        }
+
+        return this.insertWithMainTeam(
+          { name: values.name, isDefault: true },
+          manager,
+        );
+      },
+    );
+
+    this.logger.logWithContext(
+      organizationLogs.createBootstrapComplete.replace({ id: entity.id }),
+      this.logContext('createBootstrap'),
+    );
+
+    return this.toOrganization(entity);
+  }
+
+  // First run: whether the first organization can still be created
+  async readBootstrapStatus(): Promise<OrganizationBootstrapStatus> {
+    const count = await this.organizationRepository.count();
+
+    this.logger.logWithContext(
+      organizationLogs.readBootstrapStatusComplete.replace({
+        count: count.toString(),
+      }),
+      this.logContext('readBootstrapStatus'),
+    );
+
+    return { canCreateFirstOrganization: count === 0 };
+  }
+
+  /**
+   * First run: add the first account to the first organization (and its
+   * "Main" team) and give it `*` there, in the transaction that creates the
+   * account. The organization must already exist.
+   */
+  async addBootstrapUser(
+    userId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const organization = await manager
+      .getRepository(OrganizationEntity)
+      .findOne({ where: { isDefault: true } });
+    if (!organization) {
+      throw new OrganizationFirstOrganizationMissingError();
+    }
+
+    await this.organizationUserService.createOne(
+      { organizationId: organization.id, userId },
+      manager,
+    );
+    await this.grantService.createOne(
+      { organizationId: organization.id, userId, permission: '*' },
+      manager,
+    );
+
+    this.logger.logWithContext(
+      organizationLogs.bootstrapUserAdded.replace({ id: userId }),
+      this.logContext('addBootstrapUser'),
+    );
   }
 
   /**

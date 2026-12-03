@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   UseGuards,
+  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -22,7 +23,10 @@ import {
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
 
-import { OrganizationNotFoundError } from './organization.error';
+import {
+  OrganizationFirstOrganizationAlreadyCreatedError,
+  OrganizationNotFoundError,
+} from './organization.error';
 
 import { OrganizationService } from './organization.service';
 
@@ -33,8 +37,10 @@ import {
 } from './dto/request.dto';
 
 import {
+  OrganizationCreateBootstrapResponseDTO,
   OrganizationCreateOneResponseDTO,
   OrganizationReadManyResponseDTO,
+  OrganizationReadBootstrapStatusResponseDTO,
   OrganizationReadOneResponseDTO,
   OrganizationUpdateOneResponseDTO,
 } from './dto/response.dto';
@@ -43,7 +49,6 @@ import {
 // row here. Membership grants nothing until permissions exist, and this has
 // to be locked down before it does (Trello j6DdErcE).
 @ApiTags('Organization')
-@UseGuards(AuthorizationGuard)
 @Controller({
   version: '1',
   path: 'organization',
@@ -51,7 +56,41 @@ import {
 export class OrganizationController {
   constructor(private readonly organizationService: OrganizationService) {}
 
+  // First run only, before anyone can log in: refused once any organization
+  // exists. The first account is created after it (POST /v1/user/bootstrap).
+  @Get('bootstrap-status')
+  @ApiOkResponse({ type: OrganizationReadBootstrapStatusResponseDTO })
+  async readBootstrapStatus(): Promise<OrganizationReadBootstrapStatusResponseDTO> {
+    const result = await this.organizationService.readBootstrapStatus();
+
+    return new OrganizationReadBootstrapStatusResponseDTO({ result });
+  }
+
+  @Post('bootstrap')
+  @ApiBody({ type: OrganizationCreateOneBodyDTO })
+  @ApiCreatedResponse({ type: OrganizationCreateBootstrapResponseDTO })
+  async createBootstrap(
+    @Body() body: OrganizationCreateOneBodyDTO,
+  ): Promise<OrganizationCreateBootstrapResponseDTO> {
+    try {
+      const result = await this.organizationService.createBootstrap({
+        name: body.name,
+      });
+
+      return new OrganizationCreateBootstrapResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof OrganizationFirstOrganizationAlreadyCreatedError) {
+        throw new ConflictException({
+          message: error.message,
+          code: 'FIRST_ORGANIZATION_ALREADY_CREATED',
+        });
+      }
+      throw error;
+    }
+  }
+
   @Post()
+  @UseGuards(AuthorizationGuard)
   @ApiBody({ type: OrganizationCreateOneBodyDTO })
   @ApiCreatedResponse({ type: OrganizationCreateOneResponseDTO })
   async createOne(
@@ -67,6 +106,7 @@ export class OrganizationController {
   }
 
   @Get()
+  @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: OrganizationReadManyResponseDTO })
   async readMany(
     @Query() query: OrganizationReadManyQueryDTO,
@@ -81,6 +121,7 @@ export class OrganizationController {
   }
 
   @Get(':id')
+  @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: OrganizationReadOneResponseDTO })
   async readOne(
     @Param('id', ParseUUIDPipe) id: string,
@@ -98,6 +139,7 @@ export class OrganizationController {
   }
 
   @Patch(':id')
+  @UseGuards(AuthorizationGuard)
   @ApiBody({ type: OrganizationUpdateOneBodyDTO })
   @ApiOkResponse({ type: OrganizationUpdateOneResponseDTO })
   async updateOne(

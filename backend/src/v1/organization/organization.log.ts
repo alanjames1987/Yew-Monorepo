@@ -6,4 +6,8 @@ export const organizationLogs = createLogs('organizationLogs', {
   notFoundError: 'Organization not found for id: $ID',
   updateOneComplete: 'Organization $ID updated',
   defaultCreated: 'Default organization $ID created',
+  createBootstrapComplete: 'First organization $ID created',
+  readBootstrapStatusComplete:
+    'Organization bootstrap status read with existing organization count: $COUNT',
+  bootstrapUserAdded: 'First user $ID added to the first organization with *',
 });

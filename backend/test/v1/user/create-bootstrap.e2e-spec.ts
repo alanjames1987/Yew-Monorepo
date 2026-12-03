@@ -37,6 +37,14 @@ describe('UserController Bootstrap (e2e)', () => {
     await App.clearDatabase();
   });
 
+  // The first account goes into the first organization, created before it
+  async function createFirstOrganization() {
+    await request(app.getHttpServer())
+      .post('/v1/organization/bootstrap')
+      .send({ name: 'Acme' })
+      .expect(201);
+  }
+
   describe('POST /v1/user/bootstrap', () => {
     it('(status) returns canCreateFirstUser=true when no users exist', async () => {
       const response = await request(app.getHttpServer())
@@ -60,6 +68,7 @@ describe('UserController Bootstrap (e2e)', () => {
     });
 
     it('(success) creates first user when database is empty', async () => {
+      await createFirstOrganization();
       const response = await request(app.getHttpServer())
         .post('/v1/user/bootstrap')
         .send({
@@ -106,6 +115,7 @@ describe('UserController Bootstrap (e2e)', () => {
     });
 
     it('(race condition) only one parallel request can create first user', async () => {
+      await createFirstOrganization();
       const payload = {
         name: mockData.user.name,
         email: mockData.user.email,

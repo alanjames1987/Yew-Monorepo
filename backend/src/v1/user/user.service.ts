@@ -21,6 +21,7 @@ import { userLogs } from './user.log';
 
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { OrganizationService } from '../organization/organization.service';
+import { OrganizationFirstOrganizationMissingError } from '../organization/organization.error';
 import { OrganizationUserService } from '../organization-user/organization-user.service';
 
 // Domain Types
@@ -205,6 +206,8 @@ export class UserService {
    * @param values - Input parameters including email and password
    * @returns The created user domain object
    * @throws {UserFirstUserAlreadyCreatedError} When any user already exists
+   * @throws {OrganizationFirstOrganizationMissingError} Before the first
+   * organization is created (POST /v1/organization/bootstrap)
    */
   async createBootstrap(values: UserCreateOneInput): Promise<User> {
     const context = {
@@ -253,7 +256,8 @@ export class UserService {
           });
 
           const savedUser = await transactionalUserRepository.save(entity);
-          await this.organizationService.addUserToDefault(
+          // Into the first organization, created just before, with `*`
+          await this.organizationService.addBootstrapUser(
             savedUser.id,
             transactionalEntityManager,
           );
@@ -278,7 +282,10 @@ export class UserService {
 
       return createdUser;
     } catch (error) {
-      if (!(error instanceof UserFirstUserAlreadyCreatedError)) {
+      if (
+        !(error instanceof UserFirstUserAlreadyCreatedError) &&
+        !(error instanceof OrganizationFirstOrganizationMissingError)
+      ) {
         this.logger.errorWithContext(
           userLogs.createBootstrapUnexpectedError.replace({
             email: values.email,
