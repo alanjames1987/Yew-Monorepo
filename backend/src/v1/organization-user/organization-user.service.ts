@@ -13,7 +13,10 @@ import {
 } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
-import { isUniqueViolation } from '../../common/database/postgres-error';
+import {
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../../common/database/postgres-error';
 
 import { TeamService } from '../team/team.service';
 import { TeamUserService } from '../team-user/team-user.service';
@@ -22,9 +25,9 @@ import { UserEntity } from '../user/entities/user.entity';
 import {
   OrganizationUserAlreadyExistsError,
   OrganizationUserInvalidError,
-  OrganizationUserLastMemberError,
   OrganizationUserNoOrganizationError,
   OrganizationUserNotFoundError,
+  OrganizationUserOwnerError,
 } from './organization-user.error';
 
 import { OrganizationUserEntity } from './entities/organization-user.entity';
@@ -185,40 +188,42 @@ export class OrganizationUserService {
 
   /**
    * Remove someone from an organization, and so from its teams. Refused for
-   * the last member, so an organization always has someone in it. The
-   * organization row is locked so two removals at once can't both pass.
-   * @throws {OrganizationUserLastMemberError} When they are the last member
+   * the owner, who must transfer ownership first (Trello KN5RHk0D). The
+   * database refuses it too, which also covers a transfer to them happening
+   * at the same moment.
+   * @throws {OrganizationUserOwnerError} When they own the organization
    */
   async deleteOne(id: string): Promise<void> {
     const entity = await this.findOne(id);
 
-    await this.organizationUserRepository.manager.transaction(
-      async (manager) => {
-        await manager
-          .getRepository(OrganizationEntity)
-          .createQueryBuilder('organization')
-          .setLock('pessimistic_write')
-          .where('organization.id = :id', { id: entity.organizationId })
-          .getOne();
+    const organization = await this.organizationUserRepository.manager
+      .getRepository(OrganizationEntity)
+      .findOne({ where: { id: entity.organizationId } });
+    if (organization?.ownerUserId === entity.userId) {
+      this.logOwnerError(id);
+      throw new OrganizationUserOwnerError();
+    }
 
-        const members = await manager
-          .getRepository(OrganizationUserEntity)
-          .count({ where: { organizationId: entity.organizationId } });
-        if (members <= 1) {
-          this.logger.errorWithContext(
-            organizationUserLogs.lastMemberError.replace({ id }),
-            '',
-            this.logContext('deleteOne'),
-          );
-          throw new OrganizationUserLastMemberError();
-        }
-
-        await manager.getRepository(OrganizationUserEntity).delete({ id });
-      },
-    );
+    try {
+      await this.organizationUserRepository.delete({ id });
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        this.logOwnerError(id);
+        throw new OrganizationUserOwnerError();
+      }
+      throw error;
+    }
 
     this.logger.logWithContext(
       organizationUserLogs.deleteOneComplete.replace({ id }),
+      this.logContext('deleteOne'),
+    );
+  }
+
+  private logOwnerError(id: string): void {
+    this.logger.errorWithContext(
+      organizationUserLogs.ownerError.replace({ id }),
+      '',
       this.logContext('deleteOne'),
     );
   }

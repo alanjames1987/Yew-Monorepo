@@ -14,11 +14,13 @@ export class OrganizationUserAlreadyExistsError extends Error {
   }
 }
 
-// Removing them would leave the organization with nobody in it
-export class OrganizationUserLastMemberError extends Error {
+// The owner can't leave; ownership has to be transferred first
+export class OrganizationUserOwnerError extends Error {
   constructor() {
-    super('The last member of an organization cannot be removed');
-    this.name = 'organizationUser.lastMember';
+    super(
+      'The owner cannot be removed from the organization. Transfer ownership first.',
+    );
+    this.name = 'organizationUser.owner';
   }
 }
 

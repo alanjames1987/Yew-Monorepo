@@ -172,15 +172,19 @@ describe('Permissions and grants (e2e)', () => {
   });
 
   it('removes all grants when someone leaves the organization', async () => {
-    const teamId = await createTeam([userId]);
-    await grant({ userId, organizationId, permission: '*' });
-    await grant({ userId, teamId, permission: 'team.readOne' });
+    // The other user, since the first one owns the organization and can't
+    // leave it
+    const teamId = await createTeam([otherUserId]);
     await grant({ userId: otherUserId, organizationId, permission: '*' });
+    await grant({ userId: otherUserId, teamId, permission: 'team.readOne' });
+    await grant({ userId, organizationId, permission: '*' });
 
-    await query('DELETE FROM organization_user WHERE user_id = $1', [userId]);
+    await query('DELETE FROM organization_user WHERE user_id = $1', [
+      otherUserId,
+    ]);
 
     const left = await query('SELECT user_id FROM "grant"');
-    expect(left).toEqual([{ user_id: otherUserId }]);
+    expect(left).toEqual([{ user_id: userId }]);
   });
 
   it('keeps a permission that is still granted from being removed', async () => {

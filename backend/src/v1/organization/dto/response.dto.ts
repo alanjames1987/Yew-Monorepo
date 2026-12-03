@@ -17,6 +17,12 @@ export class OrganizationResult {
   @ApiProperty({ type: Boolean })
   public isDefault: boolean;
 
+  @ApiProperty({
+    type: String,
+    description: 'The owner, who always has every permission in it',
+  })
+  public ownerUserId: string;
+
   @ApiProperty({ type: Date })
   public createdAt: Date;
 

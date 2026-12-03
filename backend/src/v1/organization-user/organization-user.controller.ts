@@ -32,8 +32,8 @@ import {
 import {
   OrganizationUserAlreadyExistsError,
   OrganizationUserInvalidError,
-  OrganizationUserLastMemberError,
   OrganizationUserNotFoundError,
+  OrganizationUserOwnerError,
 } from './organization-user.error';
 
 import { OrganizationUserService } from './organization-user.service';
@@ -131,10 +131,10 @@ export class OrganizationUserController {
       if (error instanceof OrganizationUserNotFoundError) {
         throw new NotFoundException(error.message);
       }
-      if (error instanceof OrganizationUserLastMemberError) {
+      if (error instanceof OrganizationUserOwnerError) {
         throw new ConflictException({
           message: error.message,
-          code: 'LAST_ORGANIZATION_MEMBER',
+          code: 'ORGANIZATION_OWNER',
         });
       }
       throw error;

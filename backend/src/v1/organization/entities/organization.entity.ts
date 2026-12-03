@@ -5,14 +5,25 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  JoinColumn,
+  ManyToOne,
 } from 'typeorm';
 
-// A group of people. Being in one does nothing yet (Trello j6DdErcE).
+import { OrganizationUserEntity } from '../../organization-user/entities/organization-user.entity';
+
+// A group of people.
+//
+// Every organization has exactly one owner, who always has `*` in it
+// (Trello KN5RHk0D). The owner must be a member: a composite foreign key to
+// organization_user enforces it, and refuses removing the owner's
+// membership. It is deferred to the end of the transaction, so an
+// organization and its owner's membership can be inserted together.
 //
 // Rows are deleted for real, not soft-deleted: the foreign keys cascade to
 // the organization's teams and memberships (never to the users).
 @Entity('organization')
 @Index(['isDefault'], { unique: true, where: '"is_default"' })
+@Index(['ownerUserId'])
 export class OrganizationEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
@@ -24,6 +35,19 @@ export class OrganizationEntity {
   // deleted. A flag rather than a name match, so it can be renamed.
   @Column({ type: 'boolean', default: false })
   public isDefault: boolean;
+
+  @Column({ type: 'uuid' })
+  public ownerUserId: string;
+
+  @ManyToOne(() => OrganizationUserEntity, {
+    onDelete: 'RESTRICT',
+    deferrable: 'INITIALLY DEFERRED',
+  })
+  @JoinColumn([
+    { name: 'id', referencedColumnName: 'organizationId' },
+    { name: 'owner_user_id', referencedColumnName: 'userId' },
+  ])
+  public ownerMembership: OrganizationUserEntity;
 
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;

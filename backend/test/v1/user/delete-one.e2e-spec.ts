@@ -42,6 +42,17 @@ describe('UserController (e2e)', () => {
 
   describe('DELETE /v1/user/:id', () => {
     beforeEach(async () => {
+      // The first account owns the default organization, and an owner
+      // can't delete their account (Trello KN5RHk0D), so the account these
+      // tests delete is the second one
+      await options.REPOSITORIES.user.save(
+        options.REPOSITORIES.user.create({
+          name: 'Owner',
+          email: 'owner@test.com',
+          password: 'password',
+        }),
+      );
+
       const values = await createUserAndSessionCookie({
         options: options,
         user: userMock.user,
@@ -129,6 +140,27 @@ describe('UserController (e2e)', () => {
         });
       expect(contentAfterDelete).not.toBeNull();
       expect(contentAfterDelete.deletedAt).toBeInstanceOf(Date);
+    });
+
+    it('(error) throws 409 for an account that owns an organization, and deletes nothing', async () => {
+      const organization = await request(app.getHttpServer())
+        .post('/v1/organization')
+        .set('Cookie', cookie)
+        .send({ name: 'Acme' })
+        .expect(201);
+      expect(organization.body.result.ownerUserId).toBe(user.id);
+
+      const response = await request(app.getHttpServer())
+        .delete(`/v1/user/${user.id}`)
+        .set('Cookie', cookie)
+        .expect(409);
+      expect(response.body.code).toBe('ORGANIZATION_OWNER');
+
+      const record = await options.REPOSITORIES.user.findOne({
+        where: { id: user.id },
+        withDeleted: true,
+      });
+      expect(record.deletedAt).toBeNull();
     });
 
     it("(error) throws 403 deleting another user's account, and deletes nothing", async () => {

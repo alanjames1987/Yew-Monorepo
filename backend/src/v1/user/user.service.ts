@@ -13,9 +13,10 @@ import { ContextService } from '../../common/context/context.service';
 import { UserEntity } from './entities/user.entity';
 
 import {
-  UserNotFoundError,
   UserAlreadyExistsError,
   UserFirstUserAlreadyCreatedError,
+  UserNotFoundError,
+  UserOwnsOrganizationError,
 } from './user.error';
 import { userLogs } from './user.log';
 
@@ -617,6 +618,17 @@ export class UserService {
           context,
         );
         throw new UserNotFoundError(values.id);
+      }
+
+      // An organization always has an owner (Trello KN5RHk0D): they
+      // transfer it first, like on GitHub and Slack
+      if ((await this.organizationService.countOwnedBy(values.id)) > 0) {
+        this.logger.errorWithContext(
+          userLogs.deleteOneOwnsOrganizationError.replace({ id: values.id }),
+          '',
+          context,
+        );
+        throw new UserOwnsOrganizationError();
       }
 
       await this.userRepository.softRemove(entity);

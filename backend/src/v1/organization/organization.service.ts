@@ -35,6 +35,7 @@ export interface Organization {
   id: string;
   name: string;
   isDefault: boolean;
+  ownerUserId: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -81,6 +82,7 @@ export class OrganizationService {
       id: entity.id,
       name: entity.name,
       isDefault: entity.isDefault,
+      ownerUserId: entity.ownerUserId,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
@@ -102,7 +104,7 @@ export class OrganizationService {
     const entity = await this.organizationRepository.manager.transaction(
       async (manager) => {
         const saved = await this.insertWithMainTeam(
-          { name: values.name, isDefault: false },
+          { name: values.name, isDefault: false, ownerUserId: values.userId },
           manager,
         );
 
@@ -152,7 +154,7 @@ export class OrganizationService {
         }
 
         const saved = await this.insertWithMainTeam(
-          { name: values.name, isDefault: true },
+          { name: values.name, isDefault: true, ownerUserId: values.userId },
           manager,
         );
 
@@ -200,7 +202,7 @@ export class OrganizationService {
     userId: string,
     manager: EntityManager,
   ): Promise<void> {
-    const organization = await this.getOrCreateDefault(manager);
+    const organization = await this.getOrCreateDefault(userId, manager);
 
     await this.organizationUserService.createOne(
       { organizationId: organization.id, userId },
@@ -208,7 +210,9 @@ export class OrganizationService {
     );
   }
 
+  // Creating it makes the account being added its owner
   private async getOrCreateDefault(
+    userId: string,
     manager: EntityManager,
   ): Promise<OrganizationEntity> {
     const repository = manager.getRepository(OrganizationEntity);
@@ -231,7 +235,7 @@ export class OrganizationService {
     }
 
     const created = await this.insertWithMainTeam(
-      { name: DEFAULT_ORGANIZATION_NAME, isDefault: true },
+      { name: DEFAULT_ORGANIZATION_NAME, isDefault: true, ownerUserId: userId },
       manager,
     );
 
@@ -243,8 +247,10 @@ export class OrganizationService {
     return created;
   }
 
+  // The owner's membership has to be added in the same transaction: the
+  // foreign key that requires it is checked when the transaction commits
   private async insertWithMainTeam(
-    values: { name: string; isDefault: boolean },
+    values: { name: string; isDefault: boolean; ownerUserId: string },
     manager: EntityManager,
   ): Promise<OrganizationEntity> {
     const repository = manager.getRepository(OrganizationEntity);
@@ -253,6 +259,13 @@ export class OrganizationService {
     await this.teamService.createDefaultOne(saved.id, manager);
 
     return saved;
+  }
+
+  // How many organizations the user owns
+  async countOwnedBy(userId: string): Promise<number> {
+    return this.organizationRepository.count({
+      where: { ownerUserId: userId },
+    });
   }
 
   async readMany(

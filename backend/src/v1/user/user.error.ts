@@ -39,3 +39,13 @@ export class UserInvalidCredentialsError extends Error {
     this.name = 'user.invalidCredentialsError';
   }
 }
+
+// They own an organization, which can't be left without an owner
+export class UserOwnsOrganizationError extends Error {
+  constructor() {
+    super(
+      'This account owns an organization. Transfer ownership before deleting it.',
+    );
+    this.name = 'user.ownsOrganization';
+  }
+}

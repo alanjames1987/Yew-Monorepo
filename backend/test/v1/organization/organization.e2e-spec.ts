@@ -123,16 +123,35 @@ describe('Organizations and teams (e2e)', () => {
 
   describe('deleted accounts', () => {
     it('leave every organization and team', async () => {
-      await create('organization', { name: 'A' });
+      // Not the owner of either organization (the owner can't delete their
+      // account), but in both
+      const a = await create('organization', { name: 'A' });
+      const other = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+      await create('organization-user', {
+        organizationId: a.id,
+        userId: other.user.id,
+      });
       // the default organization's Main team and A's
-      expect(await list('team-user')).toHaveLength(2);
+      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(2);
 
-      await http('delete', `user/${user.id}`).expect(204);
+      await request(options.app.getHttpServer())
+        .delete(`/v1/user/${other.user.id}`)
+        .set('Cookie', other.cookie)
+        .expect(204);
 
       const [{ count }] = await options.dataSource.query(
-        `SELECT (SELECT count(*) FROM organization_user) + (SELECT count(*) FROM team_user) AS count`,
+        `SELECT (SELECT count(*) FROM organization_user WHERE user_id = $1) + (SELECT count(*) FROM team_user WHERE user_id = $1) AS count`,
+        [other.user.id],
       );
       expect(Number(count)).toBe(0);
+    });
+
+    it('are refused while they own an organization', async () => {
+      const res = await http('delete', `user/${user.id}`).expect(409);
+      expect(res.body.code).toBe('ORGANIZATION_OWNER');
     });
 
     it("can't be added to an organization", async () => {
@@ -152,7 +171,11 @@ describe('Organizations and teams (e2e)', () => {
   describe('organization', () => {
     it('creating one adds its Main team, with the creator on both', async () => {
       const organization = await create('organization', { name: ' Acme ' });
-      expect(organization).toMatchObject({ name: 'Acme', isDefault: false });
+      expect(organization).toMatchObject({
+        name: 'Acme',
+        isDefault: false,
+        ownerUserId: user.id,
+      });
 
       const team = await mainTeamOf(organization.id);
       const members = await list(
@@ -240,8 +263,28 @@ describe('Organizations and teams (e2e)', () => {
 
     it('removing someone removes them from its teams only', async () => {
       const a = await create('organization', { name: 'A' });
-      await create('organization', { name: 'B' });
-      // someone else stays in A
+      const b = await create('organization', { name: 'B' });
+      // someone who isn't the owner, in both
+      const other = await createUser();
+      for (const organizationId of [a.id, b.id]) {
+        await create('organization-user', { organizationId, userId: other.id });
+      }
+      const [membership] = await list(
+        `organization-user?organizationId=${a.id}&userId=${other.id}`,
+      );
+
+      await http('delete', `organization-user/${membership.id}`).expect(204);
+
+      expect(
+        await list(`team-user?organizationId=${a.id}&userId=${other.id}`),
+      ).toHaveLength(0);
+      // still on the default organization's Main team and B's
+      expect(await list(`team-user?userId=${other.id}`)).toHaveLength(2);
+    });
+
+    it("can't remove the owner", async () => {
+      const a = await create('organization', { name: 'A' });
+      // someone else is in it too, so it isn't about being the last one
       const other = await createUser();
       await create('organization-user', {
         organizationId: a.id,
@@ -251,56 +294,14 @@ describe('Organizations and teams (e2e)', () => {
         `organization-user?organizationId=${a.id}&userId=${user.id}`,
       );
 
-      await http('delete', `organization-user/${membership.id}`).expect(204);
-
-      expect(
-        await list(`team-user?organizationId=${a.id}&userId=${user.id}`),
-      ).toHaveLength(0);
-      // still on the default organization's Main team and B's
-      expect(await list(`team-user?userId=${user.id}`)).toHaveLength(2);
-    });
-
-    it("can't remove the last member", async () => {
-      const a = await create('organization', { name: 'A' });
-      const [membership] = await list(
-        `organization-user?organizationId=${a.id}`,
-      );
-
       const res = await http(
         'delete',
         `organization-user/${membership.id}`,
       ).expect(409);
-      expect(res.body.code).toBe('LAST_ORGANIZATION_MEMBER');
+      expect(res.body.code).toBe('ORGANIZATION_OWNER');
       expect(
         await list(`organization-user?organizationId=${a.id}`),
-      ).toHaveLength(1);
-    });
-
-    it('keeps one member when the last two are removed at once', async () => {
-      const a = await create('organization', { name: 'A' });
-      const other = await createUser();
-      await create('organization-user', {
-        organizationId: a.id,
-        userId: other.id,
-      });
-      const memberships = await list(
-        `organization-user?organizationId=${a.id}`,
-      );
-
-      const statuses = (
-        await Promise.all(
-          memberships.map((m: any) =>
-            http('delete', `organization-user/${m.id}`),
-          ),
-        )
-      )
-        .map((res) => res.status)
-        .sort();
-
-      expect(statuses).toEqual([204, 409]);
-      expect(
-        await list(`organization-user?organizationId=${a.id}`),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
     });
 
     it('rejects a duplicate and an unknown organization', async () => {

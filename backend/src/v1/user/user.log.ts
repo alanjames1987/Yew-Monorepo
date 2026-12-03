@@ -60,6 +60,8 @@ export const userLogs = createLogs('userLogs', {
     'Unexpected error during user update for id: $ID with error: $ERROR',
 
   // deleteOne method
+  deleteOneOwnsOrganizationError:
+    'User $ID owns an organization and was not deleted',
   deleteOneStarting: 'User deletion process initiated for id: $ID',
   deleteOneComplete: 'User successfully deleted for id: $ID',
   deleteOneNotFoundError: 'User not found for id: $ID',

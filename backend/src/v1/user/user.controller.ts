@@ -35,9 +35,10 @@ import { BaseRequest } from '../../common/dto/requests';
 import { UserService } from './user.service';
 
 import {
-  UserNotFoundError,
   UserAlreadyExistsError,
   UserFirstUserAlreadyCreatedError,
+  UserNotFoundError,
+  UserOwnsOrganizationError,
 } from './user.error';
 import { UserSessionService } from '../user-session/user-session.service';
 
@@ -298,6 +299,12 @@ export class UserController {
     } catch (error) {
       if (error instanceof UserNotFoundError) {
         throw new NotFoundException(error.message);
+      }
+      if (error instanceof UserOwnsOrganizationError) {
+        throw new ConflictException({
+          message: error.message,
+          code: 'ORGANIZATION_OWNER',
+        });
       }
       throw error;
     }

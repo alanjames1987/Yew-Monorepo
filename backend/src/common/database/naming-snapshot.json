@@ -532,13 +532,29 @@
       "id": "id",
       "isDefault": "is_default",
       "name": "name",
+      "ownerUserId": "owner_user_id",
       "updatedAt": "updated_at"
     },
     "primaryKey": [
       "id"
     ],
-    "foreignKeys": [],
+    "foreignKeys": [
+      {
+        "name": "FK_b8542a382f653cce1ddafebfd5c",
+        "columns": [
+          "id",
+          "owner_user_id"
+        ],
+        "references": "organization_user(organization_id,user_id)"
+      }
+    ],
     "indices": [
+      {
+        "name": "IDX_046d51ce4adb4d92dcc1791cab",
+        "columns": [
+          "owner_user_id"
+        ]
+      },
       {
         "name": "IDX_5c95bfd0ded7e266f9e8f36f47",
         "columns": [
