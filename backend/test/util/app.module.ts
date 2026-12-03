@@ -61,8 +61,8 @@ const REPOSITORIES: any = {};
 // Tests insert accounts straight through these repositories, skipping
 // UserService.createOne, which puts a new account in the default
 // organization (Trello yZHpHevi). Do the same here so test data looks like
-// real data. Only these test-facing wrappers change; the app's repositories
-// don't.
+// real data, and give them `*` there. Only these test-facing wrappers
+// change; the app's repositories don't.
 function fillOrganizationOnSave(app: NestExpressApplication) {
   const organizationService = app.get(OrganizationService);
   const organizationUserService = app.get(OrganizationUserService);
@@ -98,9 +98,17 @@ function fillOrganizationOnSave(app: NestExpressApplication) {
     REPOSITORIES.user,
     async () => {},
     (user) =>
-      dataSource.transaction((manager) =>
-        organizationService.addUserToDefault(user.id, manager),
-      ),
+      dataSource.transaction(async (manager) => {
+        await organizationService.addUserToDefault(user.id, manager);
+        // Every test user may do everything, like the existing accounts the
+        // permissions migration gave `*` to. Tests about missing grants
+        // delete them.
+        await manager.query(
+          `INSERT INTO "grant" (organization_id, user_id, permission)
+           SELECT id, $1, '*' FROM organization WHERE is_default`,
+          [user.id],
+        );
+      }),
   );
 }
 

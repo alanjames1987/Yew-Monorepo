@@ -18,7 +18,8 @@ export const userMock = {
 // Insert a user exactly like the backend's UserEntity hashPassword hook
 // (argon2.hash of the plaintext). id / name / timestamps take column
 // defaults. Like UserService.createOne, the account joins the default
-// organization and its Main team, creating them if this is the first one.
+// organization and its Main team, creating them if this is the first one,
+// and gets `*` there.
 export async function seedUser(
   db: Client,
   email: string = userMock.email,
@@ -52,6 +53,13 @@ export async function seedUser(
      SELECT t.organization_id, t.id, $1 FROM "team" t
      JOIN "organization" o ON o.id = t.organization_id
      WHERE o.is_default AND t.is_default`,
+    [userId],
+  );
+  // Every test user may do everything, like the existing accounts the
+  // permissions migration gave `*` to
+  await db.query(
+    `INSERT INTO "grant" (organization_id, user_id, permission)
+     SELECT id, $1, '*' FROM "organization" WHERE is_default`,
     [userId],
   );
 }

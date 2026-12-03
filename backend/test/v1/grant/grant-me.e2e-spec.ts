@@ -46,6 +46,9 @@ describe('GET /v1/grant/me (e2e)', () => {
     );
     defaultOrganizationId = membership.organization_id;
 
+    // Start without the `*` every test user is given
+    await query('DELETE FROM "grant"');
+
     // A second organization, with me on one of its teams
     const acme = await request(app.getHttpServer())
       .post('/v1/organization')

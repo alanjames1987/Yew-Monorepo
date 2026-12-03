@@ -46,6 +46,9 @@ describe('Permissions and grants (e2e)', () => {
       [userId],
     );
     organizationId = membership.organization_id;
+
+    // Start without the `*` every test user is given
+    await query('DELETE FROM "grant"');
   });
 
   afterEach(async () => {
