@@ -20,6 +20,9 @@ import { OauthAccessTokenEntity } from './entities/oauth-access-token.entity';
 import { OauthAccessTokenNotFoundError } from './oauth-access-token.error';
 import { oauthAccessTokenLogs } from './oauth-access-token.log';
 import { ACCESS_TOKEN_TTL_MS } from './oauth-access-token.constants';
+import { Caller, callerLabel } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { oauthAccessTokenRecipe } from './oauth-access-token.permission';
 
 // Domain types
 
@@ -46,7 +49,7 @@ export interface OauthAccessTokenValidation {
 }
 
 export interface OauthAccessTokenReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 // Service
@@ -143,17 +146,20 @@ export class OauthAccessTokenService {
       module: 'OauthAccessTokenService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      oauthAccessTokenLogs.readManyStarting.replace({ userId: values.userId }),
+      oauthAccessTokenLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb =
       this.oauthAccessTokenRepository.createQueryBuilder('oauth_access_token');
-    qb.where('oauth_access_token.user_id = :userId', { userId: values.userId });
+    // Only rows this caller's grants reach
+    secure(qb, oauthAccessTokenRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('oauth_access_token.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -172,15 +178,15 @@ export class OauthAccessTokenService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<OauthAccessToken> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<OauthAccessToken> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toOauthAccessToken(entity);
   }
 
   // Revokes by db id - used by the authenticated management CRUD endpoint
   // (a human explicitly revoking one token) and by consent-grant cascade.
-  async revokeOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async revokeOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'revokeOne');
     await this.revokeEntity(entity);
   }
 
@@ -224,13 +230,21 @@ export class OauthAccessTokenService {
     );
   }
 
+  // Finds a row only if this caller's grants reach it with this method, so
+  // anyone else's is "not found"
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
+    method: 'readOne' | 'revokeOne',
   ): Promise<OauthAccessTokenEntity> {
-    const entity = await this.oauthAccessTokenRepository.findOne({
-      where: { id, userId },
-    });
+    const entity = await secure(
+      this.oauthAccessTokenRepository
+        .createQueryBuilder('oauth_access_token')
+        .where('oauth_access_token.id = :id', { id }),
+      oauthAccessTokenRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

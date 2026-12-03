@@ -13,6 +13,7 @@ import { AgentConfigHistoryService } from './agent-config-history.service';
 
 import { AgentConfigHistoryReadManyQueryDTO } from './dto/history-request.dto';
 import { AgentConfigHistoryReadManyResponseDTO } from './dto/history-response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('Agent Config History')
 @UseGuards(AuthorizationGuard)
@@ -34,7 +35,7 @@ export class AgentConfigHistoryController {
     @Query() query: AgentConfigHistoryReadManyQueryDTO,
   ): Promise<AgentConfigHistoryReadManyResponseDTO> {
     const { total, results } = await this.agentConfigHistoryService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 

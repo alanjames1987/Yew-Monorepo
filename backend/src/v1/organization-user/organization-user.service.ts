@@ -34,6 +34,9 @@ import { OrganizationUserEntity } from './entities/organization-user.entity';
 import { OrganizationEntity } from '../organization/entities/organization.entity';
 
 import { organizationUserLogs } from './organization-user.log';
+import { Caller, systemCaller } from '../../common/permission/caller';
+import { secure, assertWrite } from '../../common/permission/secure';
+import { organizationUserRecipe } from './organization-user.permission';
 
 // Domain types
 
@@ -46,16 +49,22 @@ export interface OrganizationUser {
 }
 
 export interface OrganizationUserCreateOneInput {
+  caller: Caller;
   organizationId: string;
   userId: string;
 }
 
 export interface OrganizationUserReadManyInput extends BaseReadManyInput {
+  caller: Caller;
   organizationId?: string;
   userId?: string;
 }
 
 // Service
+
+const ADD_TO_MAIN_TEAM = systemCaller(
+  'OrganizationUserService, putting a new member on the Main team',
+);
 
 @Injectable()
 export class OrganizationUserService {
@@ -102,6 +111,15 @@ export class OrganizationUserService {
 
     const { organizationId, userId } = values;
 
+    // Only into an organization where the caller holds organizationUser.createOne
+    await assertWrite(
+      manager,
+      organizationUserRecipe,
+      'createOne',
+      values.caller,
+      { organizationId },
+    );
+
     // Read-only. Accounts are soft-deleted, so the foreign key alone would
     // accept a deleted one. UserService can't be used here: it depends on
     // this service.
@@ -132,8 +150,10 @@ export class OrganizationUserService {
       throw error;
     }
 
+    // Everyone in an organization is on its Main team; adding them to the
+    // organization is the permission that counts
     await this.teamUserService.createOne(
-      { teamId: defaultTeam.id, userId },
+      { caller: ADD_TO_MAIN_TEAM, teamId: defaultTeam.id, userId },
       manager,
     );
 
@@ -150,6 +170,8 @@ export class OrganizationUserService {
   ): Promise<{ total: number; results: OrganizationUser[] }> {
     const qb =
       this.organizationUserRepository.createQueryBuilder('organizationUser');
+    // Only rows in organizations (or teams) where this caller holds the grant
+    secure(qb, organizationUserRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     if (values.organizationId) {
@@ -182,8 +204,8 @@ export class OrganizationUserService {
     };
   }
 
-  async readOne(id: string): Promise<OrganizationUser> {
-    return this.toOrganizationUser(await this.findOne(id));
+  async readOne(caller: Caller, id: string): Promise<OrganizationUser> {
+    return this.toOrganizationUser(await this.findOne(caller, id, 'readOne'));
   }
 
   /**
@@ -193,8 +215,8 @@ export class OrganizationUserService {
    * at the same moment.
    * @throws {OrganizationUserOwnerError} When they own the organization
    */
-  async deleteOne(id: string): Promise<void> {
-    const entity = await this.findOne(id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOne(caller, id, 'deleteOne');
 
     const organization = await this.organizationUserRepository.manager
       .getRepository(OrganizationEntity)
@@ -281,10 +303,21 @@ export class OrganizationUserService {
     );
   }
 
-  private async findOne(id: string): Promise<OrganizationUserEntity> {
-    const entity = await this.organizationUserRepository.findOne({
-      where: { id },
-    });
+  // Finds a row only if this caller's grants reach it with this method, so
+  // one in another organization is "not found"
+  private async findOne(
+    caller: Caller,
+    id: string,
+    method: 'readOne' | 'deleteOne',
+  ): Promise<OrganizationUserEntity> {
+    const entity = await secure(
+      this.organizationUserRepository
+        .createQueryBuilder('organizationUser')
+        .where('organizationUser.id = :id', { id }),
+      organizationUserRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

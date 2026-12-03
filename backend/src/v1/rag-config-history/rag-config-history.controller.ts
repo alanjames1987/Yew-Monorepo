@@ -14,6 +14,7 @@ import { RagConfigHistoryService } from './rag-config-history.service';
 import { RagConfigHistoryReadManyQueryDTO } from './dto/request.dto';
 
 import { RagConfigHistoryReadManyResponseDTO } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('RAG Config History')
 @UseGuards(AuthorizationGuard)
@@ -35,7 +36,7 @@ export class RagConfigHistoryController {
     @Query() query: RagConfigHistoryReadManyQueryDTO,
   ): Promise<RagConfigHistoryReadManyResponseDTO> {
     const { total, results } = await this.ragConfigHistoryService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 

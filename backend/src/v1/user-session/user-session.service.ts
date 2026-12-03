@@ -19,6 +19,9 @@ import {
 } from './user-session.error';
 
 import { userSessionLogs } from './user-session.log';
+import { Caller, callerLabel } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { userSessionRecipe } from './user-session.permission';
 
 // Domain Types
 
@@ -45,15 +48,16 @@ export interface UserSessionCreateInput {
 }
 
 export interface UserSessionReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 export interface UserSessionReadOneInput {
-  userId: string;
+  caller: Caller;
   sessionId: string;
 }
 
 export interface UserSessionDeleteOneInput {
+  caller: Caller;
   sessionId: string;
 }
 
@@ -227,30 +231,35 @@ export class UserSessionService {
       method: 'readOne',
       ...this.contextService.getLoggingContext(),
       sessionId: values.sessionId,
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
       userSessionLogs.readOneStarting.replace({
         sessionId: values.sessionId,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
 
     try {
-      const entity = await this.sessionRepository.findOne({
-        where: {
-          sessionId: values.sessionId,
-          userId: values.userId,
-        },
-      });
+      // Only a session this caller's grants reach is found
+      const entity = await secure(
+        this.sessionRepository
+          .createQueryBuilder('session')
+          .where('session.sessionId = :sessionId', {
+            sessionId: values.sessionId,
+          }),
+        userSessionRecipe,
+        'readOne',
+        values.caller,
+      ).getOne();
 
       if (!entity) {
         this.logger.errorWithContext(
           userSessionLogs.readOneNotFoundError.replace({
             sessionId: values.sessionId,
-            userId: values.userId,
+            userId: callerLabel(values.caller),
           }),
           '',
           context,
@@ -261,7 +270,7 @@ export class UserSessionService {
       this.logger.logWithContext(
         userSessionLogs.readOneComplete.replace({
           sessionId: values.sessionId,
-          userId: values.userId,
+          userId: callerLabel(values.caller),
         }),
         context,
       );
@@ -273,7 +282,7 @@ export class UserSessionService {
         this.logger.errorWithContext(
           userSessionLogs.readOneUnexpectedError.replace({
             sessionId: values.sessionId,
-            userId: values.userId,
+            userId: callerLabel(values.caller),
             error: error instanceof Error ? error.message : String(error),
           }),
           error instanceof Error ? error.stack || '' : String(error),
@@ -306,11 +315,13 @@ export class UserSessionService {
       module: 'UserSessionService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      userSessionLogs.readManyStarting.replace({ userId: values.userId }),
+      userSessionLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
@@ -320,10 +331,8 @@ export class UserSessionService {
       // Apply base filters (skip, limit, sortKey, sortValue, date filters)
       applyBaseReadManyFilters(queryBuilder, values);
 
-      // User-specific filter
-      queryBuilder.andWhere('session.userId = :userId', {
-        userId: values.userId,
-      });
+      // Only sessions this caller's grants reach
+      secure(queryBuilder, userSessionRecipe, 'readMany', values.caller);
 
       // Only show non-expired sessions
       queryBuilder.andWhere('session.expiresAt > :now', { now: new Date() });
@@ -354,7 +363,7 @@ export class UserSessionService {
 
       this.logger.logWithContext(
         userSessionLogs.readManyComplete.replace({
-          userId: values.userId,
+          userId: callerLabel(values.caller),
           total: total.toString(),
           returned: results.length.toString(),
         }),
@@ -368,7 +377,7 @@ export class UserSessionService {
     } catch (error) {
       this.logger.errorWithContext(
         userSessionLogs.readManyUnexpectedError.replace({
-          userId: values.userId,
+          userId: callerLabel(values.caller),
           error: error instanceof Error ? error.message : String(error),
         }),
         error instanceof Error ? error.stack || '' : String(error),
@@ -404,6 +413,21 @@ export class UserSessionService {
       }),
       context,
     );
+
+    // Only a session this caller's grants reach can be deleted
+    const entity = await secure(
+      this.sessionRepository
+        .createQueryBuilder('session')
+        .where('session.sessionId = :sessionId', {
+          sessionId: values.sessionId,
+        }),
+      userSessionRecipe,
+      'deleteOne',
+      values.caller,
+    ).getOne();
+    if (!entity) {
+      throw new SessionNotFoundError();
+    }
 
     try {
       // The stored session first: once it's gone the cookie is logged out,

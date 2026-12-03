@@ -25,6 +25,13 @@ import {
 } from './tutorial-status.error';
 
 import { tutorialStatusLogs } from './tutorial-status.log';
+import {
+  Caller,
+  actingUserId,
+  callerLabel,
+} from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { tutorialStatusRecipe } from './tutorial-status.permission';
 
 // Domain types
 
@@ -39,21 +46,21 @@ export interface TutorialStatus {
 }
 
 export interface TutorialStatusCreateOneInput {
-  userId: string;
+  caller: Caller;
   tutorialName: string;
   lastStep?: string;
   status?: TutorialProgressStatus;
 }
 
 export interface TutorialStatusUpdateOneInput {
-  userId: string;
+  caller: Caller;
   tutorialName: string;
   lastStep?: string | null;
   status?: TutorialProgressStatus;
 }
 
 export interface TutorialStatusReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
   inStatus?: TutorialProgressStatus[];
   ninStatus?: TutorialProgressStatus[];
   inTutorialName?: string[];
@@ -90,23 +97,33 @@ export class TutorialStatusService {
   async createOne(
     values: TutorialStatusCreateOneInput,
   ): Promise<TutorialStatus> {
+    // Only for yourself: the row's owner is the caller
+    const userId = actingUserId(values.caller);
+    await assertWrite(
+      this.tutorialStatusRepository.manager,
+      tutorialStatusRecipe,
+      'createOne',
+      values.caller,
+      { userId },
+    );
+
     const context: LogContext = {
       module: 'TutorialStatusService',
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: userId,
     };
 
     this.logger.logWithContext(
       tutorialStatusLogs.createOneStarting.replace({
-        userId: values.userId,
+        userId: userId,
         tutorialName: values.tutorialName,
       }),
       context,
     );
 
     const entity = this.tutorialStatusRepository.create({
-      userId: values.userId,
+      userId: userId,
       tutorialName: values.tutorialName,
       lastStep: values.lastStep ?? null,
       status: values.status ?? TutorialProgressStatus.IN_PROGRESS,
@@ -118,7 +135,7 @@ export class TutorialStatusService {
       this.logger.logWithContext(
         tutorialStatusLogs.createOneComplete.replace({
           id: saved.id,
-          userId: values.userId,
+          userId: userId,
           tutorialName: values.tutorialName,
         }),
         context,
@@ -134,7 +151,7 @@ export class TutorialStatusService {
       if (pgCode === '23505') {
         this.logger.errorWithContext(
           tutorialStatusLogs.createOneAlreadyExistsError.replace({
-            userId: values.userId,
+            userId: userId,
             tutorialName: values.tutorialName,
           }),
           '',
@@ -153,17 +170,20 @@ export class TutorialStatusService {
       module: 'TutorialStatusService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      tutorialStatusLogs.readManyStarting.replace({ userId: values.userId }),
+      tutorialStatusLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb =
       this.tutorialStatusRepository.createQueryBuilder('tutorial_status');
-    qb.where('tutorial_status.user_id = :userId', { userId: values.userId });
+    // `own`: only the caller's rows
+    secure(qb, tutorialStatusRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     if (values.inStatus?.length) {
@@ -201,17 +221,22 @@ export class TutorialStatusService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<TutorialStatus> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<TutorialStatus> {
+    const entity = await this.findOwned(caller, id);
     return this.toTutorialStatus(entity);
   }
 
   // All of the caller's rows, unpaginated - what the frontend calls at
   // login to decide which tutorials to auto-start.
-  async readMe(userId: string): Promise<TutorialStatus[]> {
-    const entities = await this.tutorialStatusRepository.find({
-      where: { userId },
-    });
+  async readMe(caller: Caller): Promise<TutorialStatus[]> {
+    // `own`: only the caller's rows
+    const entities = await secure(
+      this.tutorialStatusRepository.createQueryBuilder('tutorial_status'),
+      tutorialStatusRecipe,
+      'readMe',
+      caller,
+    ).getMany();
+    const userId = callerLabel(caller);
 
     this.logger.logWithContext(
       tutorialStatusLogs.readMeComplete.replace({
@@ -232,28 +257,37 @@ export class TutorialStatusService {
   async updateOne(
     values: TutorialStatusUpdateOneInput,
   ): Promise<TutorialStatus> {
+    const userId = callerLabel(values.caller);
     const context = {
       module: 'TutorialStatusService',
       method: 'updateOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: userId,
     };
 
-    const entity = await this.tutorialStatusRepository.findOne({
-      where: { userId: values.userId, tutorialName: values.tutorialName },
-    });
+    // `own`: only the caller's row is found
+    const entity = await secure(
+      this.tutorialStatusRepository
+        .createQueryBuilder('tutorial_status')
+        .where('tutorial_status.tutorial_name = :tutorialName', {
+          tutorialName: values.tutorialName,
+        }),
+      tutorialStatusRecipe,
+      'updateOne',
+      values.caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(
         tutorialStatusLogs.updateOneNotFoundError.replace({
-          userId: values.userId,
+          userId: userId,
           tutorialName: values.tutorialName,
         }),
         '',
         context,
       );
       throw new TutorialStatusNotFoundByTutorialNameError(
-        values.userId,
+        userId,
         values.tutorialName,
       );
     }
@@ -270,7 +304,7 @@ export class TutorialStatusService {
 
     this.logger.logWithContext(
       tutorialStatusLogs.updateOneComplete.replace({
-        userId: values.userId,
+        userId: userId,
         tutorialName: values.tutorialName,
       }),
       context,
@@ -280,12 +314,18 @@ export class TutorialStatusService {
   }
 
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
   ): Promise<TutorialStatusEntity> {
-    const entity = await this.tutorialStatusRepository.findOne({
-      where: { id, userId },
-    });
+    // `own`: only the caller's row is found
+    const entity = await secure(
+      this.tutorialStatusRepository
+        .createQueryBuilder('tutorial_status')
+        .where('tutorial_status.id = :id', { id }),
+      tutorialStatusRecipe,
+      'readOne',
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

@@ -47,6 +47,12 @@ import {
   UserSessionCreateOneResponseDTO,
   UserSessionDeleteResponseDTO,
 } from './dto/response.dto';
+import { callerOf, systemCaller } from '../../common/permission/caller';
+
+// Reading or ending the session the request came in on
+const CURRENT_SESSION = systemCaller(
+  "the session the request's own cookie belongs to",
+);
 
 @ApiTags('User Session')
 // Logging in, and reading or ending your own session (me), need no grant
@@ -103,7 +109,7 @@ export class UserSessionController {
     @Query() query: UserSessionReadManyQueryDTO,
   ): Promise<UserSessionReadManyResponseDTO> {
     const { total, results } = await this.userSessionService.readMany({
-      userId: req.session.userId,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -121,8 +127,9 @@ export class UserSessionController {
     @Req() req: BaseRequest,
   ): Promise<UserSessionReadOneResponseDTO> {
     try {
+      // The cookie proves this session is yours, so no grant is needed
       const result = await this.userSessionService.readOne({
-        userId: req.user.id,
+        caller: CURRENT_SESSION,
         sessionId: req.session.id,
       });
 
@@ -152,7 +159,7 @@ export class UserSessionController {
   ): Promise<UserSessionReadOneResponseDTO> {
     try {
       const result = await this.userSessionService.readOne({
-        userId: req.user!.id,
+        caller: callerOf(req),
         sessionId: id,
       });
 
@@ -174,7 +181,9 @@ export class UserSessionController {
   async deleteCurrent(
     @Req() req: BaseRequest,
   ): Promise<UserSessionDeleteResponseDTO> {
+    // Logging out needs no grant: the cookie proves this session is yours
     await this.userSessionService.deleteOne({
+      caller: CURRENT_SESSION,
       sessionId: req.session.id,
     });
 
@@ -208,12 +217,8 @@ export class UserSessionController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.userSessionService.readOne({
-        userId: req.user.id,
-        sessionId: id,
-      });
-
       await this.userSessionService.deleteOne({
+        caller: callerOf(req),
         sessionId: id,
       });
     } catch (error) {

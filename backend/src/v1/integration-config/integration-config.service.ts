@@ -18,6 +18,13 @@ import {
 } from './integration-config.error';
 
 import { integrationConfigLogs } from './integration-config.log';
+import {
+  Caller,
+  callerLabel,
+  actingUserId,
+} from '../../common/permission/caller';
+import { secure, assertWrite } from '../../common/permission/secure';
+import { integrationConfigRecipe } from './integration-config.permission';
 
 // Domain types
 
@@ -33,19 +40,19 @@ export interface IntegrationConfig {
 }
 
 export interface IntegrationConfigCreateOneInput {
-  userId: string;
+  caller: Caller;
   integrationDomain: string;
   credentials: Record<string, any>;
 }
 
 export interface IntegrationConfigUpdateOneInput {
-  userId: string;
+  caller: Caller;
   id: string;
   credentials?: Record<string, any>;
 }
 
 export interface IntegrationConfigReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
   inIntegrationDomains?: string[];
   ninIntegrationDomains?: string[];
 }
@@ -92,34 +99,44 @@ export class IntegrationConfigService {
   async createOne(
     values: IntegrationConfigCreateOneInput,
   ): Promise<IntegrationConfig> {
+    const userId = actingUserId(values.caller);
     const context = {
       module: 'IntegrationConfigService',
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: userId,
       integrationDomain: values.integrationDomain,
     };
 
     this.logger.logWithContext(
       integrationConfigLogs.createOneStarting.replace({
-        userId: values.userId,
+        userId: userId,
         integrationDomain: values.integrationDomain,
       }),
       context,
+    );
+
+    // Only for yourself: the config's owner is the caller
+    await assertWrite(
+      this.integrationConfigRepository.manager,
+      integrationConfigRecipe,
+      'createOne',
+      values.caller,
+      { userId },
     );
 
     // (userId, integrationDomain) is unique - reject rather than let the DB
     // throw, so the caller gets a clean 409 and knows to update instead.
     const existing = await this.integrationConfigRepository.findOne({
       where: {
-        userId: values.userId,
+        userId: userId,
         integrationDomain: values.integrationDomain,
       },
     });
     if (existing) {
       this.logger.logWithContext(
         integrationConfigLogs.createOneAlreadyExists.replace({
-          userId: values.userId,
+          userId: userId,
           integrationDomain: values.integrationDomain,
         }),
         context,
@@ -128,7 +145,7 @@ export class IntegrationConfigService {
     }
 
     const entity = this.integrationConfigRepository.create({
-      userId: values.userId,
+      userId: userId,
       integrationDomain: values.integrationDomain,
       credentials: values.credentials || {},
     });
@@ -138,7 +155,7 @@ export class IntegrationConfigService {
     this.logger.logWithContext(
       integrationConfigLogs.createOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: userId,
         integrationDomain: values.integrationDomain,
       }),
       context,
@@ -154,19 +171,20 @@ export class IntegrationConfigService {
       module: 'IntegrationConfigService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
       integrationConfigLogs.readManyStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
 
     const qb =
       this.integrationConfigRepository.createQueryBuilder('integration_config');
-    qb.where('integration_config.user_id = :userId', { userId: values.userId });
+    // Only rows this caller's grants reach
+    secure(qb, integrationConfigRecipe, 'readMany', values.caller);
     if (values.inIntegrationDomains?.length) {
       qb.andWhere(
         'integration_config.integration_domain IN (:...inIntegrationDomains)',
@@ -197,8 +215,8 @@ export class IntegrationConfigService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<IntegrationConfig> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<IntegrationConfig> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toIntegrationConfig(entity);
   }
 
@@ -209,10 +227,10 @@ export class IntegrationConfigService {
       module: 'IntegrationConfigService',
       method: 'updateOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
-    const entity = await this.findOwned(values.userId, values.id);
+    const entity = await this.findOwned(values.caller, values.id, 'updateOne');
 
     if (values.credentials !== undefined) {
       entity.credentials = values.credentials || {};
@@ -223,7 +241,7 @@ export class IntegrationConfigService {
     this.logger.logWithContext(
       integrationConfigLogs.updateOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
@@ -231,18 +249,21 @@ export class IntegrationConfigService {
     return this.toIntegrationConfig(saved);
   }
 
-  async deleteOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'deleteOne');
 
     await this.integrationConfigRepository.remove(entity);
 
     this.logger.logWithContext(
-      integrationConfigLogs.deleteOneComplete.replace({ id, userId }),
+      integrationConfigLogs.deleteOneComplete.replace({
+        id,
+        userId: callerLabel(caller),
+      }),
       {
         module: 'IntegrationConfigService',
         method: 'deleteOne',
         ...this.contextService.getLoggingContext(),
-        userId,
+        userId: callerLabel(caller),
       },
     );
   }
@@ -266,13 +287,21 @@ export class IntegrationConfigService {
     return entity?.credentials || {};
   }
 
+  // Finds a row only if this caller's grants reach it with this method, so
+  // anyone else's is "not found"
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
+    method: 'readOne' | 'updateOne' | 'deleteOne',
   ): Promise<IntegrationConfigEntity> {
-    const entity = await this.integrationConfigRepository.findOne({
-      where: { id, userId },
-    });
+    const entity = await secure(
+      this.integrationConfigRepository
+        .createQueryBuilder('integration_config')
+        .where('integration_config.id = :id', { id }),
+      integrationConfigRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

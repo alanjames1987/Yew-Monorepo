@@ -13,6 +13,7 @@ import {
   UseGuards,
   ConflictException,
   NotFoundException,
+  Req,
 } from '@nestjs/common';
 
 import {
@@ -46,10 +47,12 @@ import {
   TeamReadOneResponseDTO,
   TeamUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { BaseRequest } from '../../common/dto/requests';
+import { callerOf } from '../../common/permission/caller';
 
-// Grants decide which actions can be called, but not yet which
-// organizations or teams they reach: anyone with the grant can act on any
-// row here (Trello jvDLQgTu).
+// Grants decide which actions can be called (the guard), and the service's
+// permission recipe decides which organizations they reach: only rows in an
+// organization where the caller holds the grant are found (Trello RF4uCiqn).
 @ApiTags('Team')
 @UseGuards(AuthorizationGuard)
 @HasGrantResource('team')
@@ -65,10 +68,14 @@ export class TeamController {
   @ApiCreatedResponse({ type: TeamCreateOneResponseDTO })
   @HasGrantAction('createOne')
   async createOne(
+    @Req() req: BaseRequest,
     @Body() body: TeamCreateOneBodyDTO,
   ): Promise<TeamCreateOneResponseDTO> {
     try {
-      const result = await this.teamService.createOne(body);
+      const result = await this.teamService.createOne({
+        caller: callerOf(req),
+        ...body,
+      });
 
       return new TeamCreateOneResponseDTO({ result });
     } catch (error) {
@@ -83,9 +90,13 @@ export class TeamController {
   @ApiOkResponse({ type: TeamReadManyResponseDTO })
   @HasGrantAction('readMany')
   async readMany(
+    @Req() req: BaseRequest,
     @Query() query: TeamReadManyQueryDTO,
   ): Promise<TeamReadManyResponseDTO> {
-    const { total, results } = await this.teamService.readMany(query);
+    const { total, results } = await this.teamService.readMany({
+      caller: callerOf(req),
+      ...query,
+    });
 
     return new TeamReadManyResponseDTO({
       query,
@@ -98,10 +109,11 @@ export class TeamController {
   @ApiOkResponse({ type: TeamReadOneResponseDTO })
   @HasGrantAction('readOne')
   async readOne(
+    @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TeamReadOneResponseDTO> {
     try {
-      const result = await this.teamService.readOne(id);
+      const result = await this.teamService.readOne(callerOf(req), id);
 
       return new TeamReadOneResponseDTO({ result });
     } catch (error) {
@@ -117,11 +129,16 @@ export class TeamController {
   @ApiOkResponse({ type: TeamUpdateOneResponseDTO })
   @HasGrantAction('updateOne')
   async updateOne(
+    @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: TeamUpdateOneBodyDTO,
   ): Promise<TeamUpdateOneResponseDTO> {
     try {
-      const result = await this.teamService.updateOne({ id, name: body.name });
+      const result = await this.teamService.updateOne({
+        caller: callerOf(req),
+        id,
+        name: body.name,
+      });
 
       return new TeamUpdateOneResponseDTO({ result });
     } catch (error) {
@@ -136,9 +153,12 @@ export class TeamController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   @HasGrantAction('deleteOne')
-  async deleteOne(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
     try {
-      await this.teamService.deleteOne(id);
+      await this.teamService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof TeamNotFoundError) {
         throw new NotFoundException(error.message);

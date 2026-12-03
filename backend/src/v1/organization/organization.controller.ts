@@ -56,14 +56,15 @@ import {
   OrganizationTransferOneResponseDTO,
   OrganizationUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
-// Grants decide which actions can be called, but not yet which
-// organizations or teams they reach: anyone with the grant can act on any
-// row here (Trello jvDLQgTu).
+// Grants decide which actions can be called (the guard), and the service's
+// permission recipe decides which organizations they reach: only rows in an
+// organization where the caller holds the grant are found (Trello RF4uCiqn).
 //
 // The bootstrap routes work during first run only. Anyone logged in can
-// create an organization and gets `*` in it. Listing them has no permission
-// yet, so it stays open.
+// create an organization and gets `*` in it. Listing them shows the ones
+// where the caller holds organization.readOne.
 @ApiTags('Organization')
 @HasGrantResource('organization', {
   exclude: [
@@ -138,9 +139,13 @@ export class OrganizationController {
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: OrganizationReadManyResponseDTO })
   async readMany(
+    @Req() req: BaseRequest,
     @Query() query: OrganizationReadManyQueryDTO,
   ): Promise<OrganizationReadManyResponseDTO> {
-    const { total, results } = await this.organizationService.readMany(query);
+    const { total, results } = await this.organizationService.readMany({
+      caller: callerOf(req),
+      ...query,
+    });
 
     return new OrganizationReadManyResponseDTO({
       query,
@@ -154,10 +159,11 @@ export class OrganizationController {
   @ApiOkResponse({ type: OrganizationReadOneResponseDTO })
   @HasGrantAction('readOne')
   async readOne(
+    @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<OrganizationReadOneResponseDTO> {
     try {
-      const result = await this.organizationService.readOne(id);
+      const result = await this.organizationService.readOne(callerOf(req), id);
 
       return new OrganizationReadOneResponseDTO({ result });
     } catch (error) {
@@ -174,11 +180,13 @@ export class OrganizationController {
   @ApiOkResponse({ type: OrganizationUpdateOneResponseDTO })
   @HasGrantAction('updateOne')
   async updateOne(
+    @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: OrganizationUpdateOneBodyDTO,
   ): Promise<OrganizationUpdateOneResponseDTO> {
     try {
       const result = await this.organizationService.updateOne({
+        caller: callerOf(req),
         id,
         name: body.name,
       });
@@ -207,7 +215,7 @@ export class OrganizationController {
     try {
       const result = await this.organizationService.transferOne({
         id,
-        userId: req.user.id,
+        caller: callerOf(req),
         ownerUserId: body.ownerUserId,
       });
 

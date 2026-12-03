@@ -28,6 +28,13 @@ import {
   OauthAccessTokenService,
   type OauthAccessToken,
 } from '../oauth-access-token/oauth-access-token.service';
+import {
+  Caller,
+  callerLabel,
+  systemCaller,
+} from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { oauthRefreshTokenRecipe } from './oauth-refresh-token.permission';
 
 // Domain types
 
@@ -50,7 +57,7 @@ export interface OauthRefreshTokenIssueOneInput {
 }
 
 export interface OauthRefreshTokenReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 export interface OauthRefreshTokenRotateOutput {
@@ -154,8 +161,9 @@ export class OauthRefreshTokenService {
       throw new OauthRefreshTokenInvalidError();
     }
 
+    // The refresh token itself is the proof of ownership here
     await this.oauthAccessTokenService.revokeOne(
-      payload.userId,
+      systemCaller('refresh rotation, revoking the access token it replaces'),
       payload.accessTokenId,
     );
     await this.revokeByToken(token);
@@ -185,12 +193,12 @@ export class OauthRefreshTokenService {
       module: 'OauthRefreshTokenService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
       oauthRefreshTokenLogs.readManyStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
@@ -198,9 +206,8 @@ export class OauthRefreshTokenService {
     const qb = this.oauthRefreshTokenRepository.createQueryBuilder(
       'oauth_refresh_token',
     );
-    qb.where('oauth_refresh_token.user_id = :userId', {
-      userId: values.userId,
-    });
+    // Only rows this caller's grants reach
+    secure(qb, oauthRefreshTokenRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('oauth_refresh_token.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -219,13 +226,13 @@ export class OauthRefreshTokenService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<OauthRefreshToken> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<OauthRefreshToken> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toOauthRefreshToken(entity);
   }
 
-  async revokeOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async revokeOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'revokeOne');
     await this.revokeEntity(entity);
   }
 
@@ -266,13 +273,21 @@ export class OauthRefreshTokenService {
     );
   }
 
+  // Finds a row only if this caller's grants reach it with this method, so
+  // anyone else's is "not found"
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
+    method: 'readOne' | 'revokeOne',
   ): Promise<OauthRefreshTokenEntity> {
-    const entity = await this.oauthRefreshTokenRepository.findOne({
-      where: { id, userId },
-    });
+    const entity = await secure(
+      this.oauthRefreshTokenRepository
+        .createQueryBuilder('oauth_refresh_token')
+        .where('oauth_refresh_token.id = :id', { id }),
+      oauthRefreshTokenRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

@@ -20,6 +20,9 @@ import { oauthConsentLogs } from './oauth-consent.log';
 
 import { OauthAccessTokenService } from '../oauth-access-token/oauth-access-token.service';
 import { OauthRefreshTokenService } from '../oauth-refresh-token/oauth-refresh-token.service';
+import { Caller, callerLabel } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { oauthConsentRecipe } from './oauth-consent.permission';
 
 // Domain types
 
@@ -38,7 +41,7 @@ export interface OauthConsentCreateOneInput {
 }
 
 export interface OauthConsentReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 // Service
@@ -113,16 +116,19 @@ export class OauthConsentService {
       module: 'OauthConsentService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      oauthConsentLogs.readManyStarting.replace({ userId: values.userId }),
+      oauthConsentLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb = this.oauthConsentRepository.createQueryBuilder('oauth_consent');
-    qb.where('oauth_consent.user_id = :userId', { userId: values.userId });
+    // Only rows this caller's grants reach
+    secure(qb, oauthConsentRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('oauth_consent.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -141,8 +147,8 @@ export class OauthConsentService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<OauthConsent> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<OauthConsent> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toOauthConsent(entity);
   }
 
@@ -163,8 +169,8 @@ export class OauthConsentService {
   // Revoking consent is a full, immediate cutoff - cascades to soft-delete
   // every access/refresh token issued under it, not just "stop issuing new
   // ones while old ones keep working until they expire."
-  async deleteOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'deleteOne');
     await this.revokeEntityAndCascade(entity);
   }
 
@@ -204,13 +210,21 @@ export class OauthConsentService {
     );
   }
 
+  // Finds a row only if this caller's grants reach it with this method, so
+  // anyone else's is "not found"
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
+    method: 'readOne' | 'deleteOne',
   ): Promise<OauthConsentEntity> {
-    const entity = await this.oauthConsentRepository.findOne({
-      where: { id, userId },
-    });
+    const entity = await secure(
+      this.oauthConsentRepository
+        .createQueryBuilder('oauth_consent')
+        .where('oauth_consent.id = :id', { id }),
+      oauthConsentRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

@@ -45,6 +45,7 @@ import {
   ApiKeyReadOneResponseDTO,
   ApiKeyUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('API Key')
 @UseGuards(AuthorizationGuard)
@@ -65,7 +66,7 @@ export class ApiKeyController {
     @Body() body: ApiKeyCreateOneBodyDTO,
   ): Promise<ApiKeyCreateOneResponseDTO> {
     const result = await this.apiKeyService.createOne({
-      userId: req.user.id,
+      caller: callerOf(req),
       name: body.name,
     });
 
@@ -80,7 +81,7 @@ export class ApiKeyController {
     @Query() query: ApiKeyReadManyQueryDTO,
   ): Promise<ApiKeyReadManyResponseDTO> {
     const { total, results } = await this.apiKeyService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -99,7 +100,7 @@ export class ApiKeyController {
     @Param('id') id: string,
   ): Promise<ApiKeyReadOneResponseDTO> {
     try {
-      const result = await this.apiKeyService.readOne(req.user.id, id);
+      const result = await this.apiKeyService.readOne(callerOf(req), id);
       return new ApiKeyReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof ApiKeyNotFoundError) {
@@ -120,7 +121,7 @@ export class ApiKeyController {
   ): Promise<ApiKeyUpdateOneResponseDTO> {
     try {
       const result = await this.apiKeyService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         id,
         name: body.name,
       });
@@ -143,7 +144,7 @@ export class ApiKeyController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.apiKeyService.deleteOne(req.user.id, id);
+      await this.apiKeyService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof ApiKeyNotFoundError) {
         throw new NotFoundException(error.message);

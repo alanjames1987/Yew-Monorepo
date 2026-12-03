@@ -30,6 +30,7 @@ import {
   OauthRefreshTokenReadManyResponseDTO,
   OauthRefreshTokenReadOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Management/revocation CRUD - not where tokens are issued or rotated
 // (that's POST /oauth/token - see oauth-flow.controller.ts). No PATCH, no
@@ -54,7 +55,7 @@ export class OauthRefreshTokenController {
     @Query() query: OauthRefreshTokenReadManyQueryDTO,
   ): Promise<OauthRefreshTokenReadManyResponseDTO> {
     const { total, results } = await this.oauthRefreshTokenService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -74,7 +75,7 @@ export class OauthRefreshTokenController {
   ): Promise<OauthRefreshTokenReadOneResponseDTO> {
     try {
       const result = await this.oauthRefreshTokenService.readOne(
-        req.user.id,
+        callerOf(req),
         id,
       );
       return new OauthRefreshTokenReadOneResponseDTO({ result });
@@ -95,7 +96,7 @@ export class OauthRefreshTokenController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.oauthRefreshTokenService.revokeOne(req.user.id, id);
+      await this.oauthRefreshTokenService.revokeOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof OauthRefreshTokenNotFoundError) {
         throw new NotFoundException(error.message);

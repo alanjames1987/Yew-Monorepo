@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 
 import { ApiOkResponse, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
@@ -28,6 +29,8 @@ import {
   OauthClientReadManyResponseDTO,
   OauthClientReadOneResponseDTO,
 } from './dto/response.dto';
+import { BaseRequest } from '../../common/dto/requests';
+import { callerOf } from '../../common/permission/caller';
 
 // Management/revocation CRUD for registered clients - not where clients get
 // created (that's POST /register, Dynamic Client Registration, a separate
@@ -47,9 +50,13 @@ export class OauthClientController {
   @ApiOkResponse({ type: OauthClientReadManyResponseDTO })
   @HasGrantAction('readMany')
   async readMany(
+    @Req() req: BaseRequest,
     @Query() query: OauthClientReadManyQueryDTO,
   ): Promise<OauthClientReadManyResponseDTO> {
-    const { total, results } = await this.oauthClientService.readMany(query);
+    const { total, results } = await this.oauthClientService.readMany({
+      caller: callerOf(req),
+      ...query,
+    });
 
     return new OauthClientReadManyResponseDTO({
       query,
@@ -62,10 +69,11 @@ export class OauthClientController {
   @ApiOkResponse({ type: OauthClientReadOneResponseDTO })
   @HasGrantAction('readOne')
   async readOne(
+    @Req() req: BaseRequest,
     @Param('id') id: string,
   ): Promise<OauthClientReadOneResponseDTO> {
     try {
-      const result = await this.oauthClientService.readOne(id);
+      const result = await this.oauthClientService.readOne(callerOf(req), id);
       return new OauthClientReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof OauthClientNotFoundError) {
@@ -79,9 +87,12 @@ export class OauthClientController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   @HasGrantAction('deleteOne')
-  async deleteOne(@Param('id') id: string): Promise<void> {
+  async deleteOne(
+    @Req() req: BaseRequest,
+    @Param('id') id: string,
+  ): Promise<void> {
     try {
-      await this.oauthClientService.deleteOne(id);
+      await this.oauthClientService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof OauthClientNotFoundError) {
         throw new NotFoundException(error.message);

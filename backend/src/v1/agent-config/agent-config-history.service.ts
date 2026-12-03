@@ -16,12 +16,14 @@ import { AgentConfig } from './agent-config.service';
 
 import { agentConfigHistoryLogs } from './agent-config-history.log';
 
-import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { Caller, callerLabel } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { agentConfigHistoryRecipe } from './agent-config-history.permission';
 
 // Inputs
 
 export interface AgentConfigHistoryReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
   // Standard in* array filter - only include snapshots for these parent
   // agent_configs. Omitted = no constraint on agent_config_id.
   inAgentConfigIds?: string[];
@@ -41,7 +43,6 @@ export class AgentConfigHistoryService {
     private readonly agentConfigHistoryRepository: Repository<AgentConfigHistoryEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   /**
@@ -110,12 +111,12 @@ export class AgentConfigHistoryService {
       module: 'AgentConfigHistoryService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
       agentConfigHistoryLogs.readManyStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
@@ -123,13 +124,8 @@ export class AgentConfigHistoryService {
     const qb = this.agentConfigHistoryRepository.createQueryBuilder(
       'agent_config_history',
     );
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        values.userId,
-      );
-    qb.where('agent_config_history.organization_id = :organizationId', {
-      organizationId,
-    });
+    // Only snapshots in organizations where this caller holds the grant
+    secure(qb, agentConfigHistoryRecipe, 'readMany', values.caller);
 
     if (values.inAgentConfigIds && values.inAgentConfigIds.length > 0) {
       qb.andWhere(

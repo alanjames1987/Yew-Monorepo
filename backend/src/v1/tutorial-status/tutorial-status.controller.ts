@@ -44,6 +44,7 @@ import {
   TutorialStatusUpdateOneResponseDTO,
 } from './dto/response.dto';
 import { GrantPublic } from '../../common/auth/grant.decorator';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('Tutorial Status')
 @UseGuards(AuthorizationGuard)
@@ -64,7 +65,7 @@ export class TutorialStatusController {
   ): Promise<TutorialStatusCreateOneResponseDTO> {
     try {
       const result = await this.tutorialStatusService.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         tutorialName: body.tutorialName,
         lastStep: body.lastStep,
         status: body.status,
@@ -86,7 +87,7 @@ export class TutorialStatusController {
     @Query() query: TutorialStatusReadManyQueryDTO,
   ): Promise<TutorialStatusReadManyResponseDTO> {
     const { total, results } = await this.tutorialStatusService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -104,7 +105,7 @@ export class TutorialStatusController {
   async readMe(
     @Req() req: BaseRequest,
   ): Promise<TutorialStatusReadMeResponseDTO> {
-    const results = await this.tutorialStatusService.readMe(req.user.id);
+    const results = await this.tutorialStatusService.readMe(callerOf(req));
 
     return new TutorialStatusReadMeResponseDTO({
       pagination: { total: results.length },
@@ -119,7 +120,10 @@ export class TutorialStatusController {
     @Param('id') id: string,
   ): Promise<TutorialStatusReadOneResponseDTO> {
     try {
-      const result = await this.tutorialStatusService.readOne(req.user.id, id);
+      const result = await this.tutorialStatusService.readOne(
+        callerOf(req),
+        id,
+      );
       return new TutorialStatusReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof TutorialStatusNotFoundError) {
@@ -139,7 +143,7 @@ export class TutorialStatusController {
   ): Promise<TutorialStatusUpdateOneResponseDTO> {
     try {
       const result = await this.tutorialStatusService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         tutorialName,
         lastStep: body.lastStep,
         status: body.status,

@@ -18,6 +18,13 @@ import { ApiKeyNotFoundError } from './api-key.error';
 import { apiKeyLogs } from './api-key.log';
 
 import { hashApiKey } from './api-key.hash';
+import {
+  Caller,
+  callerLabel,
+  actingUserId,
+} from '../../common/permission/caller';
+import { secure, assertWrite } from '../../common/permission/secure';
+import { apiKeyRecipe } from './api-key.permission';
 
 // Domain types
 
@@ -37,19 +44,19 @@ export interface ApiKey {
 }
 
 export interface ApiKeyCreateOneInput {
-  userId: string;
+  caller: Caller;
   name?: string | null;
 }
 
 export interface ApiKeyUpdateOneInput {
-  userId: string;
+  caller: Caller;
   id: string;
   // Only the name is mutable.
   name?: string | null;
 }
 
 export interface ApiKeyReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 @Injectable()
@@ -86,22 +93,34 @@ export class ApiKeyService {
       module: 'ApiKeyService',
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      apiKeyLogs.createOneStarting.replace({ userId: values.userId }),
+      apiKeyLogs.createOneStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     // The raw key is a UUID - high entropy, shown to the user exactly once, and
     // never stored. We persist only its SHA-256 digest (for lookup) and its last
     // segment (for a masked display).
+    // Only for yourself: the key's owner is the caller
+    const userId = actingUserId(values.caller);
+    await assertWrite(
+      this.apiKeyRepository.manager,
+      apiKeyRecipe,
+      'createOne',
+      values.caller,
+      { userId },
+    );
+
     const rawKey = randomUUID();
     const lastSegment = rawKey.split('-').pop() as string;
 
     const entity = this.apiKeyRepository.create({
-      userId: values.userId,
+      userId,
       keyHash: hashApiKey(rawKey),
       lastSegment,
       name: values.name ?? null,
@@ -112,7 +131,7 @@ export class ApiKeyService {
     this.logger.logWithContext(
       apiKeyLogs.createOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId,
       }),
       context,
     );
@@ -127,16 +146,19 @@ export class ApiKeyService {
       module: 'ApiKeyService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      apiKeyLogs.readManyStarting.replace({ userId: values.userId }),
+      apiKeyLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb = this.apiKeyRepository.createQueryBuilder('api_key');
-    qb.where('api_key.user_id = :userId', { userId: values.userId });
+    // Only rows this caller's grants reach
+    secure(qb, apiKeyRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('api_key.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -155,8 +177,8 @@ export class ApiKeyService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<ApiKey> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<ApiKey> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toApiKey(entity);
   }
 
@@ -165,10 +187,10 @@ export class ApiKeyService {
       module: 'ApiKeyService',
       method: 'updateOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
-    const entity = await this.findOwned(values.userId, values.id);
+    const entity = await this.findOwned(values.caller, values.id, 'updateOne');
 
     if (values.name !== undefined) {
       entity.name = values.name;
@@ -179,7 +201,7 @@ export class ApiKeyService {
     this.logger.logWithContext(
       apiKeyLogs.updateOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
@@ -187,28 +209,42 @@ export class ApiKeyService {
     return this.toApiKey(saved);
   }
 
-  async deleteOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'deleteOne');
 
     // Soft delete - the row (and its hash) is retained but excluded from every
     // read and from auth lookups, so a deleted key can never authenticate again.
     await this.apiKeyRepository.softRemove(entity);
 
     this.logger.logWithContext(
-      apiKeyLogs.deleteOneComplete.replace({ id, userId }),
+      apiKeyLogs.deleteOneComplete.replace({
+        id,
+        userId: callerLabel(caller),
+      }),
       {
         module: 'ApiKeyService',
         method: 'deleteOne',
         ...this.contextService.getLoggingContext(),
-        userId,
+        userId: callerLabel(caller),
       },
     );
   }
 
-  private async findOwned(userId: string, id: string): Promise<ApiKeyEntity> {
-    const entity = await this.apiKeyRepository.findOne({
-      where: { id, userId },
-    });
+  // Finds a row only if this caller's grants reach it with this method, so
+  // anyone else's is "not found"
+  private async findOwned(
+    caller: Caller,
+    id: string,
+    method: 'readOne' | 'updateOne' | 'deleteOne',
+  ): Promise<ApiKeyEntity> {
+    const entity = await secure(
+      this.apiKeyRepository
+        .createQueryBuilder('api_key')
+        .where('api_key.id = :id', { id }),
+      apiKeyRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

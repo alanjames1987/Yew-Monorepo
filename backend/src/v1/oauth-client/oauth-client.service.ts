@@ -21,6 +21,9 @@ import { OauthClientNotFoundError } from './oauth-client.error';
 import { oauthClientLogs } from './oauth-client.log';
 
 import { OauthConsentService } from '../oauth-consent/oauth-consent.service';
+import { Caller } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { oauthClientRecipe } from './oauth-client.permission';
 
 // Domain types
 
@@ -39,6 +42,7 @@ export interface OauthClientRegisterInput {
 }
 
 export interface OauthClientReadManyInput extends BaseReadManyInput {
+  caller: Caller;
   clientName?: string;
 }
 
@@ -119,6 +123,8 @@ export class OauthClientService {
     this.logger.logWithContext(oauthClientLogs.readManyStarting, context);
 
     const qb = this.oauthClientRepository.createQueryBuilder('oauth_client');
+    // `all`: every client, for anyone holding oauthClient.readMany
+    secure(qb, oauthClientRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     if (values.clientName) {
@@ -144,8 +150,8 @@ export class OauthClientService {
     };
   }
 
-  async readOne(id: string): Promise<OauthClient> {
-    const entity = await this.findById(id);
+  async readOne(caller: Caller, id: string): Promise<OauthClient> {
+    const entity = await this.findById(caller, id, 'readOne');
     return this.toOauthClient(entity);
   }
 
@@ -162,8 +168,8 @@ export class OauthClientService {
 
   // Deleting a client cascades to every consent (and therefore every
   // access/refresh token) tied to it - a superset of revoking one consent.
-  async deleteOne(id: string): Promise<void> {
-    const entity = await this.findById(id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findById(caller, id, 'deleteOne');
 
     await this.oauthConsentService.revokeAllForClient(entity.id);
 
@@ -179,10 +185,19 @@ export class OauthClientService {
     );
   }
 
-  private async findById(id: string): Promise<OauthClientEntity> {
-    const entity = await this.oauthClientRepository.findOne({
-      where: { id },
-    });
+  private async findById(
+    caller: Caller,
+    id: string,
+    method: 'readOne' | 'deleteOne',
+  ): Promise<OauthClientEntity> {
+    const entity = await secure(
+      this.oauthClientRepository
+        .createQueryBuilder('oauth_client')
+        .where('oauth_client.id = :id', { id }),
+      oauthClientRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

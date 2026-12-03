@@ -30,6 +30,9 @@ import {
 import { TeamUserEntity } from './entities/team-user.entity';
 
 import { teamUserLogs } from './team-user.log';
+import { Caller } from '../../common/permission/caller';
+import { secure, assertWrite } from '../../common/permission/secure';
+import { teamUserRecipe } from './team-user.permission';
 
 // Domain types
 
@@ -43,11 +46,13 @@ export interface TeamUser {
 }
 
 export interface TeamUserCreateOneInput {
+  caller: Caller;
   teamId: string;
   userId: string;
 }
 
 export interface TeamUserReadManyInput extends BaseReadManyInput {
+  caller: Caller;
   organizationId?: string;
   teamId?: string;
   userId?: string;
@@ -100,6 +105,12 @@ export class TeamUserService {
       throw new TeamNotFoundError(values.teamId);
     }
 
+    // Only onto a team in an organization where the caller holds
+    // teamUser.createOne
+    await assertWrite(manager, teamUserRecipe, 'createOne', values.caller, {
+      organizationId: team.organizationId,
+    });
+
     const repository = manager.getRepository(TeamUserEntity);
 
     try {
@@ -132,6 +143,8 @@ export class TeamUserService {
     values: TeamUserReadManyInput,
   ): Promise<{ total: number; results: TeamUser[] }> {
     const qb = this.teamUserRepository.createQueryBuilder('teamUser');
+    // Only rows in organizations (or teams) where this caller holds the grant
+    secure(qb, teamUserRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     if (values.organizationId) {
@@ -166,12 +179,12 @@ export class TeamUserService {
     };
   }
 
-  async readOne(id: string): Promise<TeamUser> {
-    return this.toTeamUser(await this.findOne(id));
+  async readOne(caller: Caller, id: string): Promise<TeamUser> {
+    return this.toTeamUser(await this.findOne(caller, id, 'readOne'));
   }
 
-  async deleteOne(id: string): Promise<void> {
-    await this.findOne(id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    await this.findOne(caller, id, 'deleteOne');
 
     await this.teamUserRepository.delete({ id });
 
@@ -181,8 +194,21 @@ export class TeamUserService {
     );
   }
 
-  private async findOne(id: string): Promise<TeamUserEntity> {
-    const entity = await this.teamUserRepository.findOne({ where: { id } });
+  // Finds a row only if this caller's grants reach it with this method, so
+  // one in another organization is "not found"
+  private async findOne(
+    caller: Caller,
+    id: string,
+    method: 'readOne' | 'deleteOne',
+  ): Promise<TeamUserEntity> {
+    const entity = await secure(
+      this.teamUserRepository
+        .createQueryBuilder('teamUser')
+        .where('teamUser.id = :id', { id }),
+      teamUserRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

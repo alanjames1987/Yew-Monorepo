@@ -15,6 +15,9 @@ import { ContextService } from '../../common/context/context.service';
 import { GrantEntity } from './entities/grant.entity';
 
 import { grantLogs } from './grant.log';
+import { Caller } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { grantRecipe } from './grant.permission';
 
 // Domain types
 
@@ -37,7 +40,7 @@ export interface GrantCreateOneInput {
 }
 
 export interface GrantReadMeInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
   // A team grant counts as being in its team's organization
   inOrganizationIds?: string[];
   ninOrganizationIds?: string[];
@@ -106,8 +109,9 @@ export class GrantService {
   ): Promise<{ total: number; results: Grant[] }> {
     const qb = this.grantRepository
       .createQueryBuilder('grant')
-      .leftJoin('grant.team', 'team')
-      .where('grant.userId = :userId', { userId: values.userId });
+      .leftJoin('grant.team', 'team');
+    // `own`: only the caller's own grants
+    secure(qb, grantRecipe, 'readMe', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     const organizationId =

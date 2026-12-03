@@ -28,6 +28,9 @@ import { OrganizationEntity } from './entities/organization.entity';
 import { OrganizationUserEntity } from '../organization-user/entities/organization-user.entity';
 
 import { organizationLogs } from './organization.log';
+import { Caller, systemCaller } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { organizationRecipe } from './organization.permission';
 
 const DEFAULT_ORGANIZATION_NAME = 'Default';
 const DEFAULT_ORGANIZATION_ADVISORY_LOCK_KEY = 424243;
@@ -62,7 +65,7 @@ export interface OrganizationBootstrapStatus {
 export interface OrganizationTransferOneInput {
   id: string;
   // who is asking: only the owner can transfer
-  userId: string;
+  caller: Caller;
   // the new owner, who must already be a member
   ownerUserId: string;
 }
@@ -73,13 +76,27 @@ export interface OrganizationSetOwnerInput {
 }
 
 export interface OrganizationUpdateOneInput {
+  caller: Caller;
   id: string;
   name: string;
 }
 
-export type OrganizationReadManyInput = BaseReadManyInput;
+export interface OrganizationReadManyInput extends BaseReadManyInput {
+  caller: Caller;
+}
 
 // Service
+
+// Joins that are part of a bigger operation that was already allowed
+const CREATOR_JOINS = systemCaller(
+  'OrganizationService, adding the creator to their new organization',
+);
+const JOIN_DEFAULT = systemCaller(
+  'OrganizationService.addUserToDefault, adding a new account',
+);
+const SET_OWNER = systemCaller(
+  'the organization:set-owner command, adding the new owner first',
+);
 
 @Injectable()
 export class OrganizationService {
@@ -125,7 +142,11 @@ export class OrganizationService {
         );
 
         await this.organizationUserService.createOne(
-          { organizationId: saved.id, userId: values.userId },
+          {
+            caller: CREATOR_JOINS,
+            organizationId: saved.id,
+            userId: values.userId,
+          },
           manager,
         );
 
@@ -175,7 +196,11 @@ export class OrganizationService {
         );
 
         await this.organizationUserService.createOne(
-          { organizationId: saved.id, userId: values.userId },
+          {
+            caller: CREATOR_JOINS,
+            organizationId: saved.id,
+            userId: values.userId,
+          },
           manager,
         );
         await this.grantService.createOne(
@@ -221,7 +246,7 @@ export class OrganizationService {
     const organization = await this.getOrCreateDefault(userId, manager);
 
     await this.organizationUserService.createOne(
-      { organizationId: organization.id, userId },
+      { caller: JOIN_DEFAULT, organizationId: organization.id, userId },
       manager,
     );
   }
@@ -288,6 +313,8 @@ export class OrganizationService {
     values: OrganizationReadManyInput,
   ): Promise<{ total: number; results: Organization[] }> {
     const qb = this.organizationRepository.createQueryBuilder('organization');
+    // Only rows in organizations (or teams) where this caller holds the grant
+    secure(qb, organizationRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     qb.orderBy('organization.isDefault', 'DESC');
@@ -309,12 +336,12 @@ export class OrganizationService {
     };
   }
 
-  async readOne(id: string): Promise<Organization> {
-    return this.toOrganization(await this.findOne(id));
+  async readOne(caller: Caller, id: string): Promise<Organization> {
+    return this.toOrganization(await this.findOne(caller, id, 'readOne'));
   }
 
   async updateOne(values: OrganizationUpdateOneInput): Promise<Organization> {
-    const entity = await this.findOne(values.id);
+    const entity = await this.findOne(values.caller, values.id, 'updateOne');
 
     entity.name = values.name;
 
@@ -341,16 +368,31 @@ export class OrganizationService {
     const saved = await this.organizationRepository.manager.transaction(
       async (manager) => {
         const repository = manager.getRepository(OrganizationEntity);
-        const entity = await repository
-          .createQueryBuilder('organization')
-          .setLock('pessimistic_write')
-          .where('organization.id = :id', { id: values.id })
-          .getOne();
+        // `own`: only found when the caller owns it
+        const entity = await secure(
+          repository
+            .createQueryBuilder('organization')
+            .setLock('pessimistic_write')
+            .where('organization.id = :id', { id: values.id }),
+          organizationRecipe,
+          'transferOne',
+          values.caller,
+        ).getOne();
         if (!entity) {
+          // A member who isn't the owner is told why; anyone else gets
+          // "not found"
+          const isMember =
+            values.caller.kind === 'user' &&
+            (await manager.getRepository(OrganizationUserEntity).exists({
+              where: {
+                organizationId: values.id,
+                userId: values.caller.userId,
+              },
+            }));
+          if (isMember) {
+            throw new OrganizationNotOwnerError();
+          }
           throw new OrganizationNotFoundError(values.id);
-        }
-        if (entity.ownerUserId !== values.userId) {
-          throw new OrganizationNotOwnerError();
         }
 
         const isMember = await manager
@@ -403,7 +445,11 @@ export class OrganizationService {
           });
         if (!isMember) {
           await this.organizationUserService.createOne(
-            { organizationId: values.id, userId: values.ownerUserId },
+            {
+              caller: SET_OWNER,
+              organizationId: values.id,
+              userId: values.ownerUserId,
+            },
             manager,
           );
         }
@@ -424,8 +470,21 @@ export class OrganizationService {
     return this.toOrganization(saved);
   }
 
-  private async findOne(id: string): Promise<OrganizationEntity> {
-    const entity = await this.organizationRepository.findOne({ where: { id } });
+  // Finds a row only if this caller's grants reach it with this method, so
+  // one in another organization is "not found"
+  private async findOne(
+    caller: Caller,
+    id: string,
+    method: 'readOne' | 'updateOne',
+  ): Promise<OrganizationEntity> {
+    const entity = await secure(
+      this.organizationRepository
+        .createQueryBuilder('organization')
+        .where('organization.id = :id', { id }),
+      organizationRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

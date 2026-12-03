@@ -30,6 +30,7 @@ import {
   OauthConsentReadManyResponseDTO,
   OauthConsentReadOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Management/revocation CRUD for persistent consent grants - not where
 // consent is created (that's the authorize flow's consent page - see
@@ -52,7 +53,7 @@ export class OauthConsentController {
     @Query() query: OauthConsentReadManyQueryDTO,
   ): Promise<OauthConsentReadManyResponseDTO> {
     const { total, results } = await this.oauthConsentService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -71,7 +72,7 @@ export class OauthConsentController {
     @Param('id') id: string,
   ): Promise<OauthConsentReadOneResponseDTO> {
     try {
-      const result = await this.oauthConsentService.readOne(req.user.id, id);
+      const result = await this.oauthConsentService.readOne(callerOf(req), id);
       return new OauthConsentReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof OauthConsentNotFoundError) {
@@ -92,7 +93,7 @@ export class OauthConsentController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.oauthConsentService.deleteOne(req.user.id, id);
+      await this.oauthConsentService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof OauthConsentNotFoundError) {
         throw new NotFoundException(error.message);

@@ -22,6 +22,9 @@ import { TeamDefaultDeleteError, TeamNotFoundError } from './team.error';
 import { TeamEntity } from './entities/team.entity';
 
 import { teamLogs } from './team.log';
+import { Caller } from '../../common/permission/caller';
+import { secure, assertWrite } from '../../common/permission/secure';
+import { teamRecipe } from './team.permission';
 
 const DEFAULT_TEAM_NAME = 'Main';
 
@@ -37,16 +40,19 @@ export interface Team {
 }
 
 export interface TeamCreateOneInput {
+  caller: Caller;
   organizationId: string;
   name: string;
 }
 
 export interface TeamUpdateOneInput {
+  caller: Caller;
   id: string;
   name: string;
 }
 
 export interface TeamReadManyInput extends BaseReadManyInput {
+  caller: Caller;
   organizationId?: string;
 }
 
@@ -81,6 +87,15 @@ export class TeamService {
   }
 
   async createOne(values: TeamCreateOneInput): Promise<Team> {
+    // Only into an organization where the caller holds team.createOne
+    await assertWrite(
+      this.teamRepository.manager,
+      teamRecipe,
+      'createOne',
+      values.caller,
+      { organizationId: values.organizationId },
+    );
+
     try {
       const saved = await this.teamRepository.save(
         this.teamRepository.create({
@@ -137,6 +152,8 @@ export class TeamService {
     values: TeamReadManyInput,
   ): Promise<{ total: number; results: Team[] }> {
     const qb = this.teamRepository.createQueryBuilder('team');
+    // Only rows in organizations (or teams) where this caller holds the grant
+    secure(qb, teamRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     if (values.organizationId) {
@@ -164,12 +181,12 @@ export class TeamService {
     };
   }
 
-  async readOne(id: string): Promise<Team> {
-    return this.toTeam(await this.findOne(id));
+  async readOne(caller: Caller, id: string): Promise<Team> {
+    return this.toTeam(await this.findOne(caller, id, 'readOne'));
   }
 
   async updateOne(values: TeamUpdateOneInput): Promise<Team> {
-    const entity = await this.findOne(values.id);
+    const entity = await this.findOne(values.caller, values.id, 'updateOne');
 
     entity.name = values.name;
 
@@ -183,8 +200,8 @@ export class TeamService {
     return this.toTeam(saved);
   }
 
-  async deleteOne(id: string): Promise<void> {
-    const entity = await this.findOne(id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOne(caller, id, 'deleteOne');
 
     if (entity.isDefault) {
       throw new TeamDefaultDeleteError(id);
@@ -198,8 +215,21 @@ export class TeamService {
     );
   }
 
-  private async findOne(id: string): Promise<TeamEntity> {
-    const entity = await this.teamRepository.findOne({ where: { id } });
+  // Finds a row only if this caller's grants reach it with this method, so
+  // one in another organization is "not found"
+  private async findOne(
+    caller: Caller,
+    id: string,
+    method: 'readOne' | 'updateOne' | 'deleteOne',
+  ): Promise<TeamEntity> {
+    const entity = await secure(
+      this.teamRepository
+        .createQueryBuilder('team')
+        .where('team.id = :id', { id }),
+      teamRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

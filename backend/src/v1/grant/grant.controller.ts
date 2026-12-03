@@ -9,6 +9,7 @@ import { GrantService } from './grant.service';
 import { GrantReadMeQueryDTO } from './dto/request.dto';
 import { GrantReadMeResponseDTO } from './dto/response.dto';
 import { GrantPublic } from '../../common/auth/grant.decorator';
+import { callerOf } from '../../common/permission/caller';
 
 // Everyone can read their own grants, so no grant is needed here
 @ApiTags('Grant')
@@ -29,7 +30,7 @@ export class GrantController {
   ): Promise<GrantReadMeResponseDTO> {
     const { total, results } = await this.grantService.readMe({
       ...query,
-      userId: req.user.id,
+      caller: callerOf(req),
     });
 
     return new GrantReadMeResponseDTO({

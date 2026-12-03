@@ -16,7 +16,9 @@ import { RagConfigHistoryEntity } from './entities/rag-config-history.entity';
 
 import { ragConfigHistoryLogs } from './rag-config-history.log';
 
-import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { Caller, callerLabel } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { ragConfigHistoryRecipe } from './rag-config-history.permission';
 
 // Domain types
 
@@ -30,7 +32,7 @@ export interface RagConfigHistory {
 }
 
 export interface RagConfigHistoryReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
   // Standard in*/nin* array filters on the parent rag_config - include only /
   // exclude snapshots belonging to these configs. Omitted = no constraint.
   inRagConfigIds?: string[];
@@ -51,7 +53,6 @@ export class RagConfigHistoryService {
     private readonly ragConfigHistoryRepository: Repository<RagConfigHistoryEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toRagConfigHistory(entity: RagConfigHistoryEntity): RagConfigHistory {
@@ -147,23 +148,20 @@ export class RagConfigHistoryService {
       module: 'RagConfigHistoryService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      ragConfigHistoryLogs.readManyStarting.replace({ userId: values.userId }),
+      ragConfigHistoryLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb =
       this.ragConfigHistoryRepository.createQueryBuilder('rag_config_history');
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        values.userId,
-      );
-    qb.where('rag_config_history.organization_id = :organizationId', {
-      organizationId,
-    });
+    // Only snapshots in organizations where this caller holds the grant
+    secure(qb, ragConfigHistoryRecipe, 'readMany', values.caller);
 
     if (values.inRagConfigIds?.length) {
       qb.andWhere('rag_config_history.rag_config_id IN (:...inRagConfigIds)', {

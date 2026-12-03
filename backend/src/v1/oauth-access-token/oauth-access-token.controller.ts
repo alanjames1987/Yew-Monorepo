@@ -30,6 +30,7 @@ import {
   OauthAccessTokenReadManyResponseDTO,
   OauthAccessTokenReadOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Management/revocation CRUD - not where tokens are issued (that's
 // POST /oauth/token - see oauth-flow.controller.ts). No PATCH, no POST -
@@ -54,7 +55,7 @@ export class OauthAccessTokenController {
     @Query() query: OauthAccessTokenReadManyQueryDTO,
   ): Promise<OauthAccessTokenReadManyResponseDTO> {
     const { total, results } = await this.oauthAccessTokenService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -74,7 +75,7 @@ export class OauthAccessTokenController {
   ): Promise<OauthAccessTokenReadOneResponseDTO> {
     try {
       const result = await this.oauthAccessTokenService.readOne(
-        req.user.id,
+        callerOf(req),
         id,
       );
       return new OauthAccessTokenReadOneResponseDTO({ result });
@@ -95,7 +96,7 @@ export class OauthAccessTokenController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.oauthAccessTokenService.revokeOne(req.user.id, id);
+      await this.oauthAccessTokenService.revokeOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof OauthAccessTokenNotFoundError) {
         throw new NotFoundException(error.message);

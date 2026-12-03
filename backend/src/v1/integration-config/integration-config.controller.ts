@@ -49,6 +49,7 @@ import {
   IntegrationConfigReadOneResponseDTO,
   IntegrationConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('Integration Config')
 @UseGuards(AuthorizationGuard)
@@ -72,7 +73,7 @@ export class IntegrationConfigController {
   ): Promise<IntegrationConfigCreateOneResponseDTO> {
     try {
       const result = await this.integrationConfigService.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         integrationDomain: body.integrationDomain,
         credentials: body.credentials,
       });
@@ -94,7 +95,7 @@ export class IntegrationConfigController {
     @Query() query: IntegrationConfigReadManyQueryDTO,
   ): Promise<IntegrationConfigReadManyResponseDTO> {
     const { total, results } = await this.integrationConfigService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -114,7 +115,7 @@ export class IntegrationConfigController {
   ): Promise<IntegrationConfigReadOneResponseDTO> {
     try {
       const result = await this.integrationConfigService.readOne(
-        req.user.id,
+        callerOf(req),
         id,
       );
       return new IntegrationConfigReadOneResponseDTO({ result });
@@ -137,7 +138,7 @@ export class IntegrationConfigController {
   ): Promise<IntegrationConfigUpdateOneResponseDTO> {
     try {
       const result = await this.integrationConfigService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         id,
         credentials: body.credentials,
       });
@@ -160,7 +161,7 @@ export class IntegrationConfigController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.integrationConfigService.deleteOne(req.user.id, id);
+      await this.integrationConfigService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof IntegrationConfigNotFoundError) {
         throw new NotFoundException(error.message);
