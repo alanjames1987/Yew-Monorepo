@@ -56,8 +56,11 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async () => {
-  // Clean slate per test (cascades from "user"); each test seeds its own.
-  await db.query('TRUNCATE TABLE "user" RESTART IDENTITY CASCADE');
+  // Clean slate per test (cascades from "user" and "organization"); each
+  // test seeds its own.
+  await db.query(
+    'TRUNCATE TABLE "user", "organization" RESTART IDENTITY CASCADE',
+  );
 });
 
 test('login page redirects to bootstrap when no users exist', async ({
@@ -65,10 +68,11 @@ test('login page redirects to bootstrap when no users exist', async ({
 }) => {
   await page.goto('/#/login');
 
-  // No users -> canCreateFirstUser, so login.svelte sends us to bootstrap.
+  // No users -> canCreateFirstUser, so login.svelte sends us to bootstrap,
+  // which starts with the organization since there is none yet.
   await expect(page).toHaveURL(/#\/bootstrap/);
   await expect(
-    page.getByRole('button', { name: 'Create First User' }),
+    page.getByRole('button', { name: 'Create Organization' }),
   ).toBeVisible();
 });
 
@@ -86,12 +90,22 @@ test('a seeded user can log in', async ({ page }) => {
   await expect(page.locator('a[href="/#/search"]')).toBeVisible();
 });
 
-test('the bootstrap page creates the first user', async ({ page }) => {
+test('the bootstrap page creates the organization, then the first user', async ({
+  page,
+}) => {
   await page.goto('/#/bootstrap');
+
+  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 1 of 2');
+  await page.getByPlaceholder('Organization name').fill('Playwright Org');
+  await page.getByRole('button', { name: 'Create Organization' }).click();
+
+  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
 
   await page.getByPlaceholder('Name (optional)').fill('Playwright Bootstrap');
   await page.getByPlaceholder('Email').fill(BOOTSTRAP_EMAIL);
-  await page.getByPlaceholder('Password', { exact: true }).fill(BOOTSTRAP_PASSWORD);
+  await page
+    .getByPlaceholder('Password', { exact: true })
+    .fill(BOOTSTRAP_PASSWORD);
   await page.getByPlaceholder('Confirm Password').fill(BOOTSTRAP_PASSWORD);
   await page.getByRole('button', { name: 'Create First User' }).click();
 
@@ -104,4 +118,33 @@ test('the bootstrap page creates the first user', async ({ page }) => {
     [BOOTSTRAP_EMAIL],
   );
   expect(result.rows[0].count).toBe(1);
+
+  // In the new organization, with every permission
+  const grants = await db.query(
+    `SELECT o.name, g.permission FROM "grant" g
+     JOIN "organization" o ON o.id = g.organization_id
+     JOIN "user" u ON u.id = g.user_id
+     WHERE u.email = $1`,
+    [BOOTSTRAP_EMAIL],
+  );
+  expect(grants.rows).toEqual([{ name: 'Playwright Org', permission: '*' }]);
+});
+
+test('the bootstrap page skips to the user when the organization exists', async ({
+  page,
+}) => {
+  await db.query(
+    `INSERT INTO "organization" (name, is_default) VALUES ('Existing', true)`,
+  );
+  await db.query(
+    `INSERT INTO "team" (organization_id, name, is_default)
+     SELECT id, 'Main', true FROM "organization"`,
+  );
+
+  await page.goto('/#/bootstrap');
+
+  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
+  await expect(
+    page.getByRole('button', { name: 'Create First User' }),
+  ).toBeVisible();
 });

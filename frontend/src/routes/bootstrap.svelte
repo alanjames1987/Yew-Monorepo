@@ -32,6 +32,29 @@
     return null;
   }
 
+  // First run is two steps: the organization, then the first account in it
+  async function getCanCreateFirstOrganization(): Promise<boolean | null> {
+    try {
+      const response = await fetch(
+        config.BACKEND_URL + '/v1/organization/bootstrap-status',
+        {
+          method: 'GET',
+          credentials: 'include',
+        },
+      );
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const data = await response.json();
+      const value = data?.result?.canCreateFirstOrganization;
+      return typeof value === 'boolean' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
   export async function getBootstrapStatus(): Promise<BootstrapStatus | null> {
     try {
       const response = await fetch(
@@ -54,6 +77,11 @@
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  let step = $state<'organization' | 'user'>('user');
+
+  let organizationName = $state('');
+  let organizationNameError = $state('');
 
   let name = $state('');
   let email = $state('');
@@ -78,8 +106,66 @@
     if (status.deploymentMode !== 'homelab' || !status.canCreateFirstUser) {
       toast('Initial setup is already complete. Please log in.');
       push('/login');
+      return;
+    }
+
+    if (await getCanCreateFirstOrganization()) {
+      step = 'organization';
     }
   });
+
+  async function handleSubmitOrganization(event: Event) {
+    event.preventDefault();
+
+    formError = '';
+
+    const trimmedName = organizationName.trim();
+    if (!trimmedName) {
+      organizationNameError = 'Organization name is required';
+      return;
+    }
+    organizationNameError = '';
+
+    isSubmitting = true;
+
+    try {
+      const response = await fetch(
+        config.BACKEND_URL + '/v1/organization/bootstrap',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ name: trimmedName }),
+        },
+      );
+
+      const errorData = response.ok
+        ? {}
+        : await response.json().catch(() => ({}));
+
+      // Created now, or by someone else a moment ago: either way the
+      // account comes next
+      if (
+        response.ok ||
+        (response.status === 409 &&
+          errorData?.code === 'FIRST_ORGANIZATION_ALREADY_CREATED')
+      ) {
+        step = 'user';
+        return;
+      }
+
+      if (response.status === 400 && Array.isArray(errorData?.message)) {
+        formError = (errorData.message as string[]).join(', ');
+        return;
+      }
+
+      formError = 'Failed to create the organization. Please try again.';
+    } catch {
+      formError = 'Failed to create the organization. Please try again.';
+    } finally {
+      isSubmitting = false;
+    }
+  }
 
   function handleValidateName(): boolean {
     nameError = '';
@@ -184,6 +270,15 @@
         return;
       }
 
+      if (
+        response.status === 409 &&
+        errorData?.code === 'FIRST_ORGANIZATION_MISSING'
+      ) {
+        step = 'organization';
+        formError = 'Create the organization first.';
+        return;
+      }
+
       if (response.status === 400 && Array.isArray(errorData?.message)) {
         const messages = errorData.message as string[];
         formError = messages.join(', ');
@@ -206,83 +301,121 @@
     class="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8"
   >
     <div class="w-full max-w-md space-y-8">
+      <p
+        class="text-muted-foreground text-center text-sm"
+        data-testid="bootstrap-step"
+      >
+        Step {step === 'organization' ? 1 : 2} of 2
+      </p>
+
       <h1
         class="text-foreground text-center text-3xl font-bold tracking-tight md:text-4xl"
       >
-        Create Your First User
+        {step === 'organization'
+          ? 'Create Your Organization'
+          : 'Create Your First User'}
       </h1>
 
       <p class="text-muted-foreground text-center text-sm">
-        This is only available during initial setup.
+        {step === 'organization'
+          ? 'Everyone you add later joins it. This is only available during initial setup.'
+          : 'You get every permission in the organization. This is only available during initial setup.'}
       </p>
 
-      <form onsubmit={handleSubmit} class="mt-8 space-y-4">
-        <div class="space-y-2">
-          <Input
-            id="name"
-            type="text"
-            bind:value={name}
-            onblur={handleValidateName}
-            placeholder="Name (optional)"
-            disabled={isSubmitting}
-            aria-invalid={nameError ? 'true' : 'false'}
-          />
-          {#if nameError}
-            <p class="text-destructive text-sm">{nameError}</p>
+      {#if step === 'organization'}
+        <form onsubmit={handleSubmitOrganization} class="mt-8 space-y-4">
+          <div class="space-y-2">
+            <Input
+              id="organization-name"
+              type="text"
+              bind:value={organizationName}
+              placeholder="Organization name"
+              maxlength={255}
+              disabled={isSubmitting}
+              aria-invalid={organizationNameError ? 'true' : 'false'}
+            />
+            {#if organizationNameError}
+              <p class="text-destructive text-sm">{organizationNameError}</p>
+            {/if}
+          </div>
+
+          {#if formError}
+            <p class="text-destructive text-sm">{formError}</p>
           {/if}
-        </div>
 
-        <div class="space-y-2">
-          <Input
-            id="email"
-            type="email"
-            bind:value={email}
-            onblur={handleValidateEmail}
-            placeholder="Email"
-            disabled={isSubmitting}
-            aria-invalid={emailError ? 'true' : 'false'}
-          />
-          {#if emailError}
-            <p class="text-destructive text-sm">{emailError}</p>
+          <Button type="submit" disabled={isSubmitting} class="w-full">
+            {isSubmitting ? 'Creating Organization...' : 'Create Organization'}
+          </Button>
+        </form>
+      {:else}
+        <form onsubmit={handleSubmit} class="mt-8 space-y-4">
+          <div class="space-y-2">
+            <Input
+              id="name"
+              type="text"
+              bind:value={name}
+              onblur={handleValidateName}
+              placeholder="Name (optional)"
+              disabled={isSubmitting}
+              aria-invalid={nameError ? 'true' : 'false'}
+            />
+            {#if nameError}
+              <p class="text-destructive text-sm">{nameError}</p>
+            {/if}
+          </div>
+
+          <div class="space-y-2">
+            <Input
+              id="email"
+              type="email"
+              bind:value={email}
+              onblur={handleValidateEmail}
+              placeholder="Email"
+              disabled={isSubmitting}
+              aria-invalid={emailError ? 'true' : 'false'}
+            />
+            {#if emailError}
+              <p class="text-destructive text-sm">{emailError}</p>
+            {/if}
+          </div>
+
+          <div class="space-y-2">
+            <PasswordInput
+              id="password"
+              bind:value={password}
+              onblur={handleValidatePassword}
+              placeholder="Password"
+              disabled={isSubmitting}
+              aria-invalid={passwordError ? 'true' : 'false'}
+            />
+            {#if passwordError}
+              <p class="text-destructive text-sm">{passwordError}</p>
+            {/if}
+          </div>
+
+          <div class="space-y-2">
+            <PasswordInput
+              id="confirm-password"
+              bind:value={confirmPassword}
+              onblur={handleValidateConfirmPassword}
+              placeholder="Confirm Password"
+              disabled={isSubmitting}
+              aria-invalid={confirmPasswordError ? 'true' : 'false'}
+            />
+            {#if confirmPasswordError}
+              <p class="text-destructive text-sm">{confirmPasswordError}</p>
+            {/if}
+          </div>
+
+          {#if formError}
+            <p class="text-destructive text-sm">{formError}</p>
           {/if}
-        </div>
 
-        <div class="space-y-2">
-          <PasswordInput
-            id="password"
-            bind:value={password}
-            onblur={handleValidatePassword}
-            placeholder="Password"
-            disabled={isSubmitting}
-            aria-invalid={passwordError ? 'true' : 'false'}
-          />
-          {#if passwordError}
-            <p class="text-destructive text-sm">{passwordError}</p>
-          {/if}
-        </div>
-
-        <div class="space-y-2">
-          <PasswordInput
-            id="confirm-password"
-            bind:value={confirmPassword}
-            onblur={handleValidateConfirmPassword}
-            placeholder="Confirm Password"
-            disabled={isSubmitting}
-            aria-invalid={confirmPasswordError ? 'true' : 'false'}
-          />
-          {#if confirmPasswordError}
-            <p class="text-destructive text-sm">{confirmPasswordError}</p>
-          {/if}
-        </div>
-
-        {#if formError}
-          <p class="text-destructive text-sm">{formError}</p>
-        {/if}
-
-        <Button type="submit" disabled={isSubmitting} class="w-full">
-          {isSubmitting ? 'Creating User...' : 'Create First User'}
-        </Button>
-      </form>
+          <Button type="submit" disabled={isSubmitting} class="w-full">
+            {isSubmitting ? 'Creating User...' : 'Create First User'}
+          </Button>
+        </form>
+      {/if}
 
       <div class="mt-6 flex justify-center">
         <StuckLink />
