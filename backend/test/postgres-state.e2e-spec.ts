@@ -26,6 +26,7 @@ import { OauthCodeEntity } from '../src/v1/oauth-flow/entities/oauth-code.entity
 import { OauthRefreshTokenService } from '../src/v1/oauth-refresh-token/oauth-refresh-token.service';
 import { OauthRefreshTokenEntity } from '../src/v1/oauth-refresh-token/entities/oauth-refresh-token.entity';
 import { OauthRefreshTokenInvalidError } from '../src/v1/oauth-refresh-token/oauth-refresh-token.error';
+import { systemCaller } from '../src/common/permission/caller';
 
 // Login sessions, OAuth refresh locks, authorization codes and MCP tokens
 // all live in Postgres. Postgres doesn't expire rows itself, so most of
@@ -252,7 +253,7 @@ describe('State kept in Postgres (e2e)', () => {
       const { grant, access } = await issue();
 
       expect(await service.validateOne(access.token)).toEqual(grant);
-      await service.revokeOne(grant.userId, access.accessToken.id);
+      await service.revokeOne(systemCaller('test'), access.accessToken.id);
       expect(await service.validateOne(access.token)).toBeNull();
       expect(await service.validateOne('never-issued')).toBeNull();
     });

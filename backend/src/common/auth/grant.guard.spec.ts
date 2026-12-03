@@ -130,8 +130,10 @@ describe('GrantGuard', () => {
 
   function setup(grants: string[], request: Record<string, any> = {}) {
     const userService = { readOne: jest.fn().mockResolvedValue(user) };
+    const caller = { kind: 'user', userId: user.id, grants: [] };
     const grantAuthService = {
       readPermissionsForUser: jest.fn().mockResolvedValue(grants),
+      readCaller: jest.fn().mockResolvedValue(caller),
     };
     const guard = new GrantGuard(
       userService as any,
@@ -167,6 +169,8 @@ describe('GrantGuard', () => {
     await expect(guard.canActivate(context('readMany'))).resolves.toBe(true);
     expect(req.user).toBe(user);
     expect(req.grants).toEqual(['userSession.readMany']);
+    // and who services act for
+    expect(req.caller).toEqual({ kind: 'user', userId: user.id, grants: [] });
   });
 
   it('allows everything with *', async () => {

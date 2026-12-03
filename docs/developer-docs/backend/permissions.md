@@ -8,7 +8,7 @@
 > trail - but until it's implemented, treat every code sample as a
 > proposal, not current behavior.
 >
-> API keys and the MCP server were built before this permission system. Today an API key or MCP OAuth token acts as its owning user, with that user's full access and no scopes, and services scope data by `userId` only.
+> API keys and the MCP server were built before this permission system. Today an API key or MCP OAuth token acts as its owning user, with that user's full access and no scopes. Services scope data with their permission recipes; see [Permission Recipes](./permission-recipes.md).
 >
 > **This document reflects three deliberate architecture pivots.** (1)
 > Earlier drafts proposed one dedicated, foreign-key-constrained join

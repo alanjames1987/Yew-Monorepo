@@ -19,7 +19,30 @@ function methodBody(source: string, method: string): string | null {
   if (start < 0) {
     return null;
   }
-  const open = source.indexOf('{', source.indexOf(')', start));
+  // Past the parameter list, matching parentheses since parameters can hold
+  // their own
+  let close = source.indexOf('(', start);
+  for (let parens = 0; close < source.length; close += 1) {
+    if (source[close] === '(') parens += 1;
+    if (source[close] === ')') parens -= 1;
+    if (parens === 0) break;
+  }
+  // The body's brace: the first { outside the return type's own <...> and
+  // {...}, e.g. Promise<{ total: number }>
+  let open = -1;
+  for (let i = close + 1, angles = 0, braces = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (char === '<') angles += 1;
+    if (char === '>' && source[i - 1] !== '=') angles -= 1;
+    if (char === '}') braces -= 1;
+    if (char === '{') {
+      if (angles === 0 && braces === 0) {
+        open = i;
+        break;
+      }
+      braces += 1;
+    }
+  }
   let depth = 0;
   for (let i = open; i < source.length; i += 1) {
     if (source[i] === '{') depth += 1;
@@ -30,6 +53,51 @@ function methodBody(source: string, method: string): string | null {
   }
   return null;
 }
+
+// The method's body plus every same-file helper it calls (this.helper(...)),
+// so a readOne that looks its row up through a private findOwned() counts
+function reachableBody(
+  source: string,
+  method: string,
+  seen = new Set<string>(),
+): string {
+  if (seen.has(method)) {
+    return '';
+  }
+  seen.add(method);
+  const body = methodBody(source, method) ?? '';
+  const helpers = [...body.matchAll(/\bthis\.(\w+)\(/g)].map(
+    (match) => match[1],
+  );
+  return [
+    body,
+    ...helpers.map((helper) => reachableBody(source, helper, seen)),
+  ].join('\n');
+}
+
+// Entry points allowed to call a worker-only or internal method, and why.
+// Each is a deliberate hole: review this list.
+const EXEMPT: Record<string, Record<string, string>> = {
+  'internal-worker.controller.ts': {
+    '*': 'behind the worker token, not a user session: workers act for the system',
+  },
+  'oauth-flow.controller.ts': {
+    issueOne:
+      'the OAuth protocol (authorization code + PKCE) proves who the token is for',
+    createOne:
+      'records the consent the signed-in user just gave, for themselves',
+    readOneForUserAndClient: "looks up the signed-in user's own consent",
+  },
+  'user-integration-resync.controller.ts': {
+    readOnePolling:
+      'only after a secure()d readOne of the same row with the same caller',
+  },
+  'search.controller.ts': {
+    summarize:
+      'takes the caller; every read it makes goes through a secured service',
+    run: 'takes the caller; every read it makes goes through a secured service',
+  },
+};
 
 const serviceFile = (m: RecipeMethod) =>
   m.file.replace(/\.permission\.ts$/, '.service.ts');
@@ -48,9 +116,14 @@ describe('Permission enforcement', () => {
   );
 
   it.each(table(narrowing))('%s calls secure()', (_label, m) => {
-    const body = methodBody(fs.readFileSync(serviceFile(m), 'utf8'), m.method);
-    expect(body).not.toBeNull();
-    expect(body).toMatch(/\bsecure\(/);
+    const source = fs.readFileSync(serviceFile(m), 'utf8');
+    expect(methodBody(source, m.method)).not.toBeNull();
+    // reachableUserIds() is secure() for OpenSearch, which has no SQL. A
+    // create under an `own` rule has no row to find: assertWrite() checks it.
+    const pattern = m.rule.own
+      ? /\b(secure|assertWrite)\(/
+      : /\b(secure|reachableUserIds)\(/;
+    expect(reachableBody(source, m.method)).toMatch(pattern);
   });
 
   it.each(table(writing))('%s calls assertWrite()', (_label, m) => {
@@ -61,10 +134,11 @@ describe('Permission enforcement', () => {
 
   // Controllers and MCP tools are where users come in. A worker-only or
   // internal method called from one is a hole, whatever its recipe says.
+  // Guards are left out: they are what loads the caller in the first place.
   const entryPoints = [
     ...filesIn(path.join(__dirname, '../../src/v1'), '.controller.ts'),
     ...filesIn(path.join(__dirname, '../../src/mcp'), '.ts'),
-  ];
+  ].filter((file) => !file.endsWith('.guard.ts'));
   const restricted = methods.filter((m) => m.rule.system || m.rule.internal);
 
   it.each(table(restricted))(
@@ -73,6 +147,10 @@ describe('Permission enforcement', () => {
       const service = path.basename(serviceFile(m), '.service.ts');
       const callers = entryPoints.filter((file) => {
         const source = fs.readFileSync(file, 'utf8');
+        const exempt = EXEMPT[path.basename(file)] ?? {};
+        if (exempt['*'] || exempt[m.method]) {
+          return false;
+        }
         // Only files that use this service, calling this method
         return (
           source.includes(`${service}.service`) &&

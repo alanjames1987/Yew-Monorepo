@@ -193,6 +193,7 @@ describe('PollingService', () => {
     });
 
     expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
+      caller: expect.objectContaining({ kind: 'system' }),
       id: 'ui-1',
       syncState: { syncToken: 'new', windowEnd: null, other: 'kept' },
     });

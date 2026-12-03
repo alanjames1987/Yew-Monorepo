@@ -55,6 +55,7 @@ describe('CredentialService refresh-lock steps', () => {
     ).resolves.toBe(true);
 
     expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
+      caller: expect.objectContaining({ kind: 'system' }),
       id: 'ui-1',
       credentials: { at: 'new' },
     });

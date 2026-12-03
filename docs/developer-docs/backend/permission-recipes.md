@@ -1,9 +1,10 @@
 # Permission Recipes: From a Query to a Permission-Safe Query
 
-> **Status: prototype on the `experimental/permission-recipes` branch
-> (Trello RF4uCiqn).** The recipes, `secure()` and `assertWrite()` exist and
-> are tested against real rows, but no service calls them yet. The
-> "Using It in a Service" section shows the intended shape, not current code.
+> **Status: wired in on the `experimental/permission-recipes` branch
+> (Trello RF4uCiqn).** Every service method that reads or writes rows for a
+> person goes through `secure()` or `assertWrite()` with its recipe. See
+> "Using It in a Service" for the shape, and "Testing" for how that's
+> checked.
 
 Every service has a permission file next to it, for example
 `user-integration.permission.ts` beside `user-integration.service.ts`. The
@@ -311,26 +312,111 @@ configs to it.
 
 ## Using It in a Service
 
-This is the intended shape. Nothing is wired in yet. Services would take a
-`Caller` instead of a bare `userId`:
+### Where the Caller Comes From
+
+`AuthorizationGuard` (and `McpAuthorizationGuard` for MCP) loads the
+signed-in user's `Caller` once per request and puts it on the request. A
+controller passes it on with `callerOf(req)`:
 
 ```ts
-async readMany(caller: Caller): Promise<UserIntegrationEntity[]> {
-  const qb = this.repository.createQueryBuilder('user_integration');
-  return secure(qb, userIntegrationRecipe, 'readMany', caller).getMany();
-}
-
-async createOne(caller: Caller, dto: CreateUserIntegrationDto) {
-  await assertWrite(this.repository.manager, userIntegrationRecipe, 'createOne', caller, dto);
-  return this.repository.save(this.repository.create(dto));
+@Get()
+@HasGrantAction('readMany')
+async readMany(@Req() req: BaseRequest, @Query() query: ReadManyQueryDTO) {
+  return this.userIntegrationService.readMany({ caller: callerOf(req), ...query });
 }
 ```
 
-The controller still checks the grant with `@HasGrantAction` first.
-`secure()` is the second layer, and it decides **which rows** the caller
-reaches.
+The controller still checks the grant with `@HasGrantAction` first. That
+decides **whether** the caller may call the method at all. `secure()` is the
+second layer and decides **which rows** they reach.
 
-## Coverage Checks
+### The Service Takes a Caller, Not a userId
+
+Every service input that used to take `userId` (or an optional `user`) now
+takes a required `caller: Caller`. Because it's required, code that doesn't
+say who it acts for doesn't compile. There is no default to fall back on.
+
+```ts
+async readMany(values: ReadManyInput) {
+  const qb = this.repository.createQueryBuilder('user_integration');
+  secure(qb, userIntegrationRecipe, 'readMany', values.caller);
+  // ...filters, sorting and paging as before
+  return qb.getManyAndCount();
+}
+
+async createOne(values: CreateOneInput) {
+  await assertWrite(this.repository.manager, userIntegrationRecipe, 'createOne',
+    values.caller, { userId: values.userId });
+  return this.repository.save(this.repository.create({ ... }));
+}
+```
+
+`readOne`, `updateOne` and `deleteOne` usually share one private helper that
+finds the row through `secure()`, so a row out of reach is "not found":
+
+```ts
+private async findOwned(caller: Caller, id: string, method: 'readOne' | 'updateOne' | 'deleteOne') {
+  const entity = await secure(
+    this.repository.createQueryBuilder('api_key').where('api_key.id = :id', { id }),
+    apiKeyRecipe, method, caller,
+  ).getOne();
+  if (!entity) throw new ApiKeyNotFoundError(id);
+  return entity;
+}
+```
+
+### Workers, the CLI and Cascades: `systemCaller('why')`
+
+Code that doesn't act for a person passes a system caller with a reason.
+The reason is what shows up in logs, and it is what a reviewer reads:
+
+```ts
+const POLLER = systemCaller('the poller');
+await this.userIntegrationService.updateOne({ caller: POLLER, id, syncState });
+```
+
+Some examples:
+- The poller and the worker endpoints (behind the worker token).
+- The OAuth callback and credential refresh.
+- CLI commands.
+- The guards loading the user a session belongs to.
+- Adding the creator to their own new organization.
+- Logging out of the session the request came in on.
+
+`actingUserId(caller)` gives the user id for something that must be stored
+against a person, such as `createdByUserId`. It throws for a system caller.
+`callerLabel(caller)` is for logs.
+
+### Search
+
+OpenSearch has no SQL, so search can't take a query builder.
+`reachableUserIds(manager, caller, searchRecipe, method)` runs the same
+`rows` rule as a list would and returns the user ids it reaches. Search turns
+those into a `terms` filter on integration ids.
+
+## Testing
+
+The permission tests have their own suite and their own small world of
+users, organizations and teams (`backend/test/permission/`). They run
+against the e2e Postgres:
+
+```sh
+npm run test:permission
+```
+
+- **invariants** run every recipe method as each person with no grants, a
+  grant on an organization, a grant on a team, and `.others`. They check who
+  sees what.
+- **writes** check owner fields, references, and that an update can't move a
+  row to another owner.
+- **scenarios** are named stories, such as "a Finance lead sees Finance's
+  integrations but not Sales'".
+- **enforcement** reads the source:
+  - Every method whose rule narrows a query must reach `secure()`
+    (directly or through a same-file helper).
+  - Every create with owner or reference checks must call `assertWrite()`.
+  - No controller or MCP tool may call a `system` or `internal` method
+    unless it's on the reasoned exemption list in that file.
 
 `recipe.coverage.spec.ts` checks what the compiler can't:
 
@@ -340,9 +426,10 @@ reaches.
 
 ## Not Built Yet
 
-- Wiring `secure()` and `Caller` into the services.
-- An OpenSearch version of `secure()` for search. Search's recipe is
-  written, but only the SQL version exists.
+- **Giving grants.** Only `OrganizationService` writes grants, giving an
+  organization's creator `*`. There's no endpoint for a person to give one,
+  so there's no rule for it yet. The tests for "nobody can give more than
+  they hold" are written and skipped in `writes.permission-spec.ts`.
 - Narrowing MCP and API key callers by their consent or key scopes. The plan
   is for `loadCaller` to keep only the grants the scope also covers, so
   `secure()` itself doesn't change.

@@ -145,6 +145,7 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
       new Set(['jellyfin:x']),
     );
     expect(contentService.readMany).toHaveBeenCalledWith({
+      caller: expect.objectContaining({ kind: 'system' }),
       inUserIntegrationIds: [UI_ID],
       inExternalIds: ['a', 'b'],
     });
@@ -285,6 +286,7 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     ).resolves.toEqual({ clientId: 'c' });
     await client.setSyncStatus(UI_ID, 'reauth_required');
     expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
+      caller: expect.objectContaining({ kind: 'system' }),
       id: UI_ID,
       syncStatus: 'reauth_required',
     });

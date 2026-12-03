@@ -116,6 +116,7 @@ describe('InternalWorkerController', () => {
       }),
     ).resolves.toEqual({ externalIds: ['a'] });
     expect(contentService.readMany).toHaveBeenCalledWith({
+      caller: expect.objectContaining({ kind: 'system' }),
       inUserIntegrationIds: ['ui-1'],
       inExternalIds: ['a', 'b'],
     });
@@ -166,6 +167,7 @@ describe('InternalWorkerController', () => {
       syncStatus: 'error' as any,
     });
     expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
+      caller: expect.objectContaining({ kind: 'system' }),
       id: 'ui-1',
       syncStatus: 'error',
     });

@@ -19,6 +19,7 @@
     "test:cov": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --experimental-vm-modules --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/jest/bin/jest.js --runInBand",
     "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --maxWorkers=1 --workerIdleMemoryLimit=1G",
+    "test:permission": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/permission/jest-permission.json --maxWorkers=1",
     "typeorm": "typeorm-ts-node-commonjs",
     "typeorm:prod": "node ./node_modules/typeorm/cli.js",
     "migration-pg:generate": "npm run typeorm -- migration:generate -d src/config/typeorm.config.ts",

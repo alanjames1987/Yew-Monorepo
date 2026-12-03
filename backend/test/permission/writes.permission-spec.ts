@@ -77,7 +77,10 @@ describe('Permission writes', () => {
     });
 
     it("can't write someone else as the owner, even with .others", async () => {
-      const ownsUsers = Object.values(m.rule.values!).includes('self');
+      // .others only exists where the recipe reaches other people's rows
+      const ownsUsers = Object.values(m.recipe.methods).some(
+        (rule: any) => rule?.rows?.withOthers,
+      );
       await world.setGrants({
         alice: [`${m.permission}${ownsUsers ? '.others' : ''} @ Default`],
       });
@@ -165,7 +168,12 @@ describe('Permission writes', () => {
   // Granting is the most important rule in the system: nobody can hand out
   // more than they hold. These describe how creating a grant should behave
   // once people (not only OrganizationService) can do it.
-  describe('granting', () => {
+  //
+  // Skipped: there is no way for a person to give a grant yet. The only
+  // writer is OrganizationService giving a new organization's creator `*`,
+  // so grant.createOne is `internal` and has no rule to test. Unskip these
+  // with the grant endpoint and its rule.
+  describe.skip('granting', () => {
     const giveGrant = (
       from: 'alice',
       values: {
