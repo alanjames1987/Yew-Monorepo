@@ -67,6 +67,11 @@ export interface OrganizationTransferOneInput {
   ownerUserId: string;
 }
 
+export interface OrganizationSetOwnerInput {
+  id: string;
+  ownerUserId: string;
+}
+
 export interface OrganizationUpdateOneInput {
   id: string;
   name: string;
@@ -368,6 +373,52 @@ export class OrganizationService {
         userId: saved.ownerUserId,
       }),
       this.logContext('transferOne'),
+    );
+
+    return this.toOrganization(saved);
+  }
+
+  /**
+   * Recovery only, from the server's CLI (organization:set-owner): make an
+   * account the owner without the current owner, adding them as a member
+   * first if needed. The API's transfer is owner-only.
+   */
+  async setOwner(values: OrganizationSetOwnerInput): Promise<Organization> {
+    const saved = await this.organizationRepository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(OrganizationEntity);
+        const entity = await repository
+          .createQueryBuilder('organization')
+          .setLock('pessimistic_write')
+          .where('organization.id = :id', { id: values.id })
+          .getOne();
+        if (!entity) {
+          throw new OrganizationNotFoundError(values.id);
+        }
+
+        const isMember = await manager
+          .getRepository(OrganizationUserEntity)
+          .exists({
+            where: { organizationId: values.id, userId: values.ownerUserId },
+          });
+        if (!isMember) {
+          await this.organizationUserService.createOne(
+            { organizationId: values.id, userId: values.ownerUserId },
+            manager,
+          );
+        }
+
+        entity.ownerUserId = values.ownerUserId;
+        return repository.save(entity);
+      },
+    );
+
+    this.logger.logWithContext(
+      organizationLogs.setOwnerComplete.replace({
+        id: saved.id,
+        userId: saved.ownerUserId,
+      }),
+      this.logContext('setOwner'),
     );
 
     return this.toOrganization(saved);

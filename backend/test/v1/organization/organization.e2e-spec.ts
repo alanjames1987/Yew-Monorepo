@@ -1,5 +1,6 @@
 import { default as request } from 'supertest';
 
+import { OrganizationService } from '../../../src/v1/organization/organization.service';
 import { App } from '../../util/app.module';
 
 import { createUserAndSessionCookie, userMock } from '../../util/user.mock';
@@ -284,6 +285,27 @@ describe('Organizations and teams (e2e)', () => {
         .set('Cookie', other.cookie)
         .send({ ownerUserId: other.user.id })
         .expect(403);
+    });
+
+    it('can be set from the server for recovery, adding the member if needed', async () => {
+      const a = await create('organization', { name: 'A' });
+      // in the default organization, not in A
+      const rescuer = await createUser();
+
+      // what the organization:set-owner command runs
+      const result = await options.app
+        .get(OrganizationService)
+        .setOwner({ id: a.id, ownerUserId: rescuer.id });
+
+      expect(result.ownerUserId).toBe(rescuer.id);
+      const members = await list(`organization-user?organizationId=${a.id}`);
+      expect(members.map((m: any) => m.userId).sort()).toEqual(
+        [user.id, rescuer.id].sort(),
+      );
+      const team = await mainTeamOf(a.id);
+      expect(
+        await list(`team-user?teamId=${team.id}&userId=${rescuer.id}`),
+      ).toHaveLength(1);
     });
 
     it('only to a member', async () => {

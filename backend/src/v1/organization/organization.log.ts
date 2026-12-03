@@ -6,6 +6,8 @@ export const organizationLogs = createLogs('organizationLogs', {
   notFoundError: 'Organization not found for id: $ID',
   updateOneComplete: 'Organization $ID updated',
   transferOneComplete: 'Organization $ID transferred to $USER_ID',
+  setOwnerComplete:
+    'Organization $ID owner set to $USER_ID from the command line',
   defaultCreated: 'Default organization $ID created',
   createBootstrapComplete: 'First organization $ID created',
   readBootstrapStatusComplete:

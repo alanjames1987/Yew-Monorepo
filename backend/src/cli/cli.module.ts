@@ -9,6 +9,7 @@ import { UserService } from '../v1/user/user.service';
 
 import { OrganizationEntity } from '../v1/organization/entities/organization.entity';
 import { OrganizationService } from '../v1/organization/organization.service';
+import { OrganizationSetOwnerCommand } from '../v1/organization/commands/organization-set-owner';
 import { OrganizationUserEntity } from '../v1/organization-user/entities/organization-user.entity';
 import { OrganizationUserService } from '../v1/organization-user/organization-user.service';
 import { TeamEntity } from '../v1/team/entities/team.entity';
@@ -99,6 +100,7 @@ import {
     // Commands
     UserCreateCommand,
     UserUpdatePasswordCommand,
+    OrganizationSetOwnerCommand,
     UserIntegrationCreateCommand,
     OpenSearchPingCommand,
   ],
