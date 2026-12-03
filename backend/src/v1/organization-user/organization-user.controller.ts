@@ -32,6 +32,7 @@ import {
 import {
   OrganizationUserAlreadyExistsError,
   OrganizationUserInvalidError,
+  OrganizationUserLastMemberError,
   OrganizationUserNotFoundError,
 } from './organization-user.error';
 
@@ -129,6 +130,12 @@ export class OrganizationUserController {
     } catch (error) {
       if (error instanceof OrganizationUserNotFoundError) {
         throw new NotFoundException(error.message);
+      }
+      if (error instanceof OrganizationUserLastMemberError) {
+        throw new ConflictException({
+          message: error.message,
+          code: 'LAST_ORGANIZATION_MEMBER',
+        });
       }
       throw error;
     }

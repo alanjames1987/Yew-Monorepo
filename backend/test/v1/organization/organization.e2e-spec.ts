@@ -243,15 +243,66 @@ describe('Organizations and teams (e2e)', () => {
     it('removing someone removes them from its teams only', async () => {
       const a = await create('organization', { name: 'A' });
       await create('organization', { name: 'B' });
+      // someone else stays in A
+      const other = await createUser();
+      await create('organization-user', {
+        organizationId: a.id,
+        userId: other.id,
+      });
       const [membership] = await list(
-        `organization-user?organizationId=${a.id}`,
+        `organization-user?organizationId=${a.id}&userId=${user.id}`,
       );
 
       await http('delete', `organization-user/${membership.id}`).expect(204);
 
-      expect(await list(`team-user?organizationId=${a.id}`)).toHaveLength(0);
+      expect(
+        await list(`team-user?organizationId=${a.id}&userId=${user.id}`),
+      ).toHaveLength(0);
       // still on the default organization's Main team and B's
       expect(await list(`team-user?userId=${user.id}`)).toHaveLength(2);
+    });
+
+    it("can't remove the last member", async () => {
+      const a = await create('organization', { name: 'A' });
+      const [membership] = await list(
+        `organization-user?organizationId=${a.id}`,
+      );
+
+      const res = await http(
+        'delete',
+        `organization-user/${membership.id}`,
+      ).expect(409);
+      expect(res.body.code).toBe('LAST_ORGANIZATION_MEMBER');
+      expect(
+        await list(`organization-user?organizationId=${a.id}`),
+      ).toHaveLength(1);
+    });
+
+    it('keeps one member when the last two are removed at once', async () => {
+      const a = await create('organization', { name: 'A' });
+      const other = await createUser();
+      await create('organization-user', {
+        organizationId: a.id,
+        userId: other.id,
+      });
+      const memberships = await list(
+        `organization-user?organizationId=${a.id}`,
+      );
+
+      const statuses = (
+        await Promise.all(
+          memberships.map((m: any) =>
+            http('delete', `organization-user/${m.id}`),
+          ),
+        )
+      )
+        .map((res) => res.status)
+        .sort();
+
+      expect(statuses).toEqual([204, 409]);
+      expect(
+        await list(`organization-user?organizationId=${a.id}`),
+      ).toHaveLength(1);
     });
 
     it('rejects a duplicate and an unknown organization', async () => {

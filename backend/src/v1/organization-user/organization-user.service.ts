@@ -22,11 +22,13 @@ import { UserEntity } from '../user/entities/user.entity';
 import {
   OrganizationUserAlreadyExistsError,
   OrganizationUserInvalidError,
+  OrganizationUserLastMemberError,
   OrganizationUserNoOrganizationError,
   OrganizationUserNotFoundError,
 } from './organization-user.error';
 
 import { OrganizationUserEntity } from './entities/organization-user.entity';
+import { OrganizationEntity } from '../organization/entities/organization.entity';
 
 import { organizationUserLogs } from './organization-user.log';
 
@@ -181,10 +183,39 @@ export class OrganizationUserService {
     return this.toOrganizationUser(await this.findOne(id));
   }
 
+  /**
+   * Remove someone from an organization, and so from its teams. Refused for
+   * the last member, so an organization always has someone in it. The
+   * organization row is locked so two removals at once can't both pass.
+   * @throws {OrganizationUserLastMemberError} When they are the last member
+   */
   async deleteOne(id: string): Promise<void> {
-    await this.findOne(id);
+    const entity = await this.findOne(id);
 
-    await this.organizationUserRepository.delete({ id });
+    await this.organizationUserRepository.manager.transaction(
+      async (manager) => {
+        await manager
+          .getRepository(OrganizationEntity)
+          .createQueryBuilder('organization')
+          .setLock('pessimistic_write')
+          .where('organization.id = :id', { id: entity.organizationId })
+          .getOne();
+
+        const members = await manager
+          .getRepository(OrganizationUserEntity)
+          .count({ where: { organizationId: entity.organizationId } });
+        if (members <= 1) {
+          this.logger.errorWithContext(
+            organizationUserLogs.lastMemberError.replace({ id }),
+            '',
+            this.logContext('deleteOne'),
+          );
+          throw new OrganizationUserLastMemberError();
+        }
+
+        await manager.getRepository(OrganizationUserEntity).delete({ id });
+      },
+    );
 
     this.logger.logWithContext(
       organizationUserLogs.deleteOneComplete.replace({ id }),

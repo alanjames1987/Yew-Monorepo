@@ -14,6 +14,14 @@ export class OrganizationUserAlreadyExistsError extends Error {
   }
 }
 
+// Removing them would leave the organization with nobody in it
+export class OrganizationUserLastMemberError extends Error {
+  constructor() {
+    super('The last member of an organization cannot be removed');
+    this.name = 'organizationUser.lastMember';
+  }
+}
+
 // The organization or the user doesn't exist (or the account was deleted).
 export class OrganizationUserInvalidError extends Error {
   constructor() {
