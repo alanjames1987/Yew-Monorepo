@@ -25,6 +25,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 
 import { BaseRequest } from '../../common/dto/requests';
 
@@ -54,6 +58,10 @@ import {
 } from './dto/response.dto';
 
 @ApiTags('User')
+// First run and your own account (me) need no grant
+@HasGrantResource('user', {
+  exclude: ['readBootstrapStatus', 'createBootstrap', 'readOneMe'],
+})
 @Controller({
   version: '1',
   path: 'user',
@@ -115,6 +123,7 @@ export class UserController {
   @UseGuards(AuthorizationGuard)
   @ApiBody({ type: UserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: UserCreateOneBodyDTO,
@@ -141,6 +150,7 @@ export class UserController {
   @Get()
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: UserReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserReadManyQueryDTO,
@@ -186,6 +196,7 @@ export class UserController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -217,6 +228,7 @@ export class UserController {
   })
   @ApiBody({ type: UserUpdateOneBodyDTO })
   @ApiOkResponse({ type: UserUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -255,6 +267,7 @@ export class UserController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @HttpCode(HttpStatus.NO_CONTENT)
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

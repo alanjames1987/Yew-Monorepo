@@ -179,4 +179,33 @@ describe('Grant guard on endpoints (e2e)', () => {
       expect(res.status).not.toBe(403);
     });
   });
+
+  describe('users and sessions', () => {
+    it('leaves logging in and your own account open', async () => {
+      await grantOnly();
+
+      await get('/v1/user/me').expect(200);
+      await get('/v1/user-session/me').expect(200);
+      await get('/v1/user/bootstrap-status').expect(200);
+      await request(app.getHttpServer())
+        .post('/v1/user-session')
+        .send({ email: userMock.user.email, password: userMock.user.password })
+        .expect(201);
+    });
+
+    it('refuses other users and sessions without a grant', async () => {
+      await grantOnly();
+      await get('/v1/user').expect(403);
+      await get(`/v1/user/${userId}`).expect(403);
+      await get('/v1/user-session').expect(403);
+    });
+
+    it('logs out without a grant', async () => {
+      await grantOnly();
+      await request(app.getHttpServer())
+        .delete('/v1/user-session/me')
+        .set('Cookie', cookie)
+        .expect((res) => expect(res.status).not.toBe(403));
+    });
+  });
 });

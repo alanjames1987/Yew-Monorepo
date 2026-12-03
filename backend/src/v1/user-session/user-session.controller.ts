@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { UserSessionService } from './user-session.service';
@@ -45,6 +49,10 @@ import {
 } from './dto/response.dto';
 
 @ApiTags('User Session')
+// Logging in, and reading or ending your own session (me), need no grant
+@HasGrantResource('userSession', {
+  exclude: ['createOne', 'readCurrent', 'deleteCurrent'],
+})
 @Controller({
   version: '1',
   path: 'user-session',
@@ -89,6 +97,7 @@ export class UserSessionController {
   @Get()
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: UserSessionReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserSessionReadManyQueryDTO,
@@ -136,6 +145,7 @@ export class UserSessionController {
     description: 'Session ID (sessionId from user_session table)',
   })
   @ApiOkResponse({ type: UserSessionReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -192,6 +202,7 @@ export class UserSessionController {
     description: 'Session ID to delete',
   })
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
