@@ -1,0 +1,109 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import {
+  BaseReadManyInput,
+  applyBaseReadManyFilters,
+} from '../../common/service/input';
+import {
+  CustomLoggerService,
+  LogContext,
+} from '../../common/logger/logger.service';
+import { ContextService } from '../../common/context/context.service';
+
+import { GrantEntity } from './entities/grant.entity';
+
+import { grantLogs } from './grant.log';
+
+// Domain types
+
+export interface Grant {
+  id: string;
+  userId: string;
+  organizationId: string | null;
+  teamId: string | null;
+  permission: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface GrantReadMeInput extends BaseReadManyInput {
+  userId: string;
+  // A team grant counts as being in its team's organization
+  inOrganizationIds?: string[];
+  ninOrganizationIds?: string[];
+}
+
+// Service
+
+@Injectable()
+export class GrantService {
+  constructor(
+    @InjectRepository(GrantEntity)
+    private readonly grantRepository: Repository<GrantEntity>,
+    private readonly logger: CustomLoggerService,
+    private readonly contextService: ContextService,
+  ) {}
+
+  private toGrant(entity: GrantEntity): Grant {
+    return {
+      id: entity.id,
+      userId: entity.userId,
+      organizationId: entity.organizationId,
+      teamId: entity.teamId,
+      permission: entity.permission,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
+    };
+  }
+
+  private logContext(method: string): LogContext {
+    return {
+      module: 'GrantService',
+      method,
+      ...this.contextService.getLoggingContext(),
+    };
+  }
+
+  // The caller's own grants, in every organization and team
+  async readMe(
+    values: GrantReadMeInput,
+  ): Promise<{ total: number; results: Grant[] }> {
+    const qb = this.grantRepository
+      .createQueryBuilder('grant')
+      .leftJoin('grant.team', 'team')
+      .where('grant.userId = :userId', { userId: values.userId });
+    applyBaseReadManyFilters(qb, values);
+
+    const organizationId =
+      'COALESCE(grant.organizationId, team.organizationId)';
+    if (values.inOrganizationIds?.length) {
+      qb.andWhere(`${organizationId} IN (:...inOrganizationIds)`, {
+        inOrganizationIds: values.inOrganizationIds,
+      });
+    }
+    if (values.ninOrganizationIds?.length) {
+      qb.andWhere(`${organizationId} NOT IN (:...ninOrganizationIds)`, {
+        ninOrganizationIds: values.ninOrganizationIds,
+      });
+    }
+
+    qb.orderBy('grant.permission', 'ASC');
+    qb.addOrderBy('grant.id', 'ASC');
+    qb.skip(values.skip ?? 0);
+    qb.take(values.limit ?? 10);
+
+    const [entities, total] = await qb.getManyAndCount();
+
+    this.logger.logWithContext(
+      grantLogs.readMeComplete.replace({ total }),
+      this.logContext('readMe'),
+    );
+
+    return {
+      total,
+      results: entities.map((entity) => this.toGrant(entity)),
+    };
+  }
+}
