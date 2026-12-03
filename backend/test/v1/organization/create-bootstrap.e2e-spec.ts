@@ -3,9 +3,9 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 
-// First run: the first organization, then the first account in it with `*`
-// (Trello jvDLQgTu). Both endpoints work without a login and only once.
-describe('Organization bootstrap (e2e)', () => {
+// First run (Trello 03zrcDkj): the first account is created and logged in,
+// then it names the first organization and joins it with `*`.
+describe('First run (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
 
@@ -34,26 +34,43 @@ describe('Organization bootstrap (e2e)', () => {
     return options.dataSource.query(sql, parameters);
   }
 
-  function createOrganization(name = 'Acme') {
-    return request(app.getHttpServer())
+  // The first account; returns its session cookie
+  async function createFirstUser(): Promise<{ id: string; cookie: string }> {
+    const res = await request(app.getHttpServer())
+      .post('/v1/user/bootstrap')
+      .send(firstUser)
+      .expect(201);
+    return { id: res.body.result.id, cookie: res.headers['set-cookie'][0] };
+  }
+
+  function createOrganization(cookie: string | null, name = 'Acme') {
+    const req = request(app.getHttpServer())
       .post('/v1/organization/bootstrap')
       .send({ name });
+    return cookie ? req.set('Cookie', cookie) : req;
   }
 
-  function createUser() {
-    return request(app.getHttpServer())
-      .post('/v1/user/bootstrap')
-      .send(firstUser);
-  }
+  it('logs the first account in, in no organization yet', async () => {
+    const { id, cookie } = await createFirstUser();
+
+    const me = await request(app.getHttpServer())
+      .get('/v1/user/me')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(me.body.result.id).toBe(id);
+    expect(await query('SELECT id FROM organization_user')).toHaveLength(0);
+  });
 
   it('reports whether the first organization can be created', async () => {
+    const { cookie } = await createFirstUser();
+
     const before = await request(app.getHttpServer())
       .get('/v1/organization/bootstrap-status')
       .expect(200);
     expect(before.body.operation).toBe('organization.readBootstrapStatus');
     expect(before.body.result.canCreateFirstOrganization).toBe(true);
 
-    await createOrganization().expect(201);
+    await createOrganization(cookie).expect(201);
 
     const after = await request(app.getHttpServer())
       .get('/v1/organization/bootstrap-status')
@@ -61,56 +78,60 @@ describe('Organization bootstrap (e2e)', () => {
     expect(after.body.result.canCreateFirstOrganization).toBe(false);
   });
 
-  it('creates the first organization as the default, with its Main team', async () => {
-    const res = await createOrganization(' Acme ').expect(201);
+  it('needs the first account to be logged in', async () => {
+    await createFirstUser();
+    await createOrganization(null).expect(403);
+    expect(await query('SELECT id FROM organization')).toHaveLength(0);
+  });
+
+  it('creates the default organization, with the account on it with *', async () => {
+    const { id, cookie } = await createFirstUser();
+
+    const res = await createOrganization(cookie, ' Acme ').expect(201);
+    const organization = res.body.result;
 
     expect(res.body.operation).toBe('organization.createBootstrap');
-    expect(res.body.result).toMatchObject({ name: 'Acme', isDefault: true });
-    const teams = await query(
-      'SELECT name, is_default FROM team WHERE organization_id = $1',
-      [res.body.result.id],
-    );
-    expect(teams).toEqual([{ name: 'Main', is_default: true }]);
+    expect(organization).toMatchObject({ name: 'Acme', isDefault: true });
+    expect(
+      await query(
+        'SELECT name, is_default FROM team WHERE organization_id = $1',
+        [organization.id],
+      ),
+    ).toEqual([{ name: 'Main', is_default: true }]);
+    expect(
+      await query('SELECT organization_id, user_id FROM organization_user'),
+    ).toEqual([{ organization_id: organization.id, user_id: id }]);
+    expect(await query('SELECT user_id FROM team_user')).toEqual([
+      { user_id: id },
+    ]);
+    expect(
+      await query('SELECT user_id, organization_id, permission FROM "grant"'),
+    ).toEqual([
+      { user_id: id, organization_id: organization.id, permission: '*' },
+    ]);
   });
 
   it('refuses once any organization exists', async () => {
-    await createOrganization().expect(201);
+    const { cookie } = await createFirstUser();
+    await createOrganization(cookie).expect(201);
 
-    const res = await createOrganization('Second').expect(409);
+    const res = await createOrganization(cookie, 'Second').expect(409);
     expect(res.body.code).toBe('FIRST_ORGANIZATION_ALREADY_CREATED');
   });
 
   it('lets only one of two parallel requests create it', async () => {
+    const { cookie } = await createFirstUser();
+
     const statuses = (
-      await Promise.all([createOrganization('A'), createOrganization('B')])
+      await Promise.all([
+        createOrganization(cookie, 'A'),
+        createOrganization(cookie, 'B'),
+      ])
     )
       .map((res) => res.status)
       .sort();
 
     expect(statuses).toEqual([201, 409]);
     expect(await query('SELECT id FROM organization')).toHaveLength(1);
-  });
-
-  it('refuses the first account before the first organization', async () => {
-    const res = await createUser().expect(409);
-    expect(res.body.code).toBe('FIRST_ORGANIZATION_MISSING');
-    expect(await query('SELECT id FROM "user"')).toHaveLength(0);
-  });
-
-  it('puts the first account in it, on its Main team, with *', async () => {
-    const organization = (await createOrganization().expect(201)).body.result;
-    const user = (await createUser().expect(201)).body.result;
-
-    expect(
-      await query('SELECT organization_id FROM organization_user'),
-    ).toEqual([{ organization_id: organization.id }]);
-    expect(await query('SELECT user_id FROM team_user')).toEqual([
-      { user_id: user.id },
-    ]);
-    expect(
-      await query('SELECT user_id, organization_id, permission FROM "grant"'),
-    ).toEqual([
-      { user_id: user.id, organization_id: organization.id, permission: '*' },
-    ]);
   });
 });

@@ -13,6 +13,8 @@ import { UserIntegrationModule } from '../user-integration/user-integration.modu
 // organization. Neither module depends back on this one.
 import { OrganizationModule } from '../organization/organization.module';
 import { OrganizationUserModule } from '../organization-user/organization-user.module';
+// First run logs the new account in (UserSessionModule imports this one too)
+import { UserSessionModule } from '../user-session/user-session.module';
 
 // entities
 
@@ -33,6 +35,7 @@ import { UserService } from './user.service';
     UserIntegrationModule,
     OrganizationModule,
     OrganizationUserModule,
+    forwardRef(() => UserSessionModule),
   ],
   controllers: [UserController],
   providers: [UserService],

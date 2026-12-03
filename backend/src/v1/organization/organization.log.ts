@@ -9,5 +9,4 @@ export const organizationLogs = createLogs('organizationLogs', {
   createBootstrapComplete: 'First organization $ID created',
   readBootstrapStatusComplete:
     'Organization bootstrap status read with existing organization count: $COUNT',
-  bootstrapUserAdded: 'First user $ID added to the first organization with *',
 });

@@ -39,7 +39,7 @@ import {
   UserAlreadyExistsError,
   UserFirstUserAlreadyCreatedError,
 } from './user.error';
-import { OrganizationFirstOrganizationMissingError } from '../organization/organization.error';
+import { UserSessionService } from '../user-session/user-session.service';
 
 import {
   UserReadManyQueryDTO,
@@ -67,7 +67,10 @@ import {
   path: 'user',
 })
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(
+    private readonly userService: UserService,
+    private readonly userSessionService: UserSessionService,
+  ) {}
 
   @Get('bootstrap-status')
   @ApiOkResponse({ type: UserReadBootstrapStatusResponseDTO })
@@ -83,6 +86,7 @@ export class UserController {
   @ApiBody({ type: UserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserCreateBootstrapResponseDTO })
   async createBootstrap(
+    @Req() req: BaseRequest,
     @Body() body: UserCreateOneBodyDTO,
   ): Promise<UserCreateBootstrapResponseDTO> {
     try {
@@ -92,6 +96,20 @@ export class UserController {
         password: body.password,
       });
 
+      // Logged in straight away, the same way POST /v1/user-session does it,
+      // so first run goes on to naming the organization without a login
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+      const session = await this.userSessionService.createOne({
+        email: body.email,
+        password: body.password,
+        sessionId: req.session.id,
+        ipAddress: req.ip || req.connection.remoteAddress,
+        userAgent: req.get('user-agent'),
+        expiresAt,
+      });
+      req.session.userId = session.userId;
+
       return new UserCreateBootstrapResponseDTO({
         result,
       });
@@ -100,12 +118,6 @@ export class UserController {
         throw new ConflictException({
           message: error.message,
           code: 'FIRST_USER_ALREADY_CREATED',
-        });
-      }
-      if (error instanceof OrganizationFirstOrganizationMissingError) {
-        throw new ConflictException({
-          message: error.message,
-          code: 'FIRST_ORGANIZATION_MISSING',
         });
       }
       if (error instanceof UserAlreadyExistsError) {

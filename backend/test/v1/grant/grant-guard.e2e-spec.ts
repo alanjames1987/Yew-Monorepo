@@ -124,13 +124,15 @@ describe('Grant guard on endpoints (e2e)', () => {
       await get(`/v1/organization/${acme.body.result.id}`).expect(200);
     });
 
-    it('leaves the first-run routes open without a login', async () => {
+    it('needs no grant for the first-run routes', async () => {
+      await grantOnly();
       await request(app.getHttpServer())
         .get('/v1/organization/bootstrap-status')
         .expect(200);
-      // Refused because an organization exists, not for lack of a login
+      // Refused because an organization exists, not for lack of a grant
       await request(app.getHttpServer())
         .post('/v1/organization/bootstrap')
+        .set('Cookie', cookie)
         .send({ name: 'Second' })
         .expect(409);
     });

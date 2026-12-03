@@ -19,7 +19,6 @@ import { GrantService } from '../grant/grant.service';
 
 import {
   OrganizationFirstOrganizationAlreadyCreatedError,
-  OrganizationFirstOrganizationMissingError,
   OrganizationNotFoundError,
 } from './organization.error';
 
@@ -47,6 +46,8 @@ export interface OrganizationCreateOneInput {
 }
 
 export interface OrganizationCreateBootstrapInput {
+  // the first account, who becomes its first member
+  userId: string;
   name: string;
 }
 
@@ -129,10 +130,10 @@ export class OrganizationService {
   }
 
   /**
-   * First run: create the first organization, as the default one, with its
-   * "Main" team. Refused once any organization exists. Shares the lock that
-   * creating the default organization takes, so the two can't both create
-   * one.
+   * First run: the first account creates the first organization, as the
+   * default one, with its "Main" team, and joins it with `*`. Refused once
+   * any organization exists. Shares the lock that creating the default
+   * organization takes, so the two can't both create one.
    */
   async createBootstrap(
     values: OrganizationCreateBootstrapInput,
@@ -150,10 +151,21 @@ export class OrganizationService {
           throw new OrganizationFirstOrganizationAlreadyCreatedError();
         }
 
-        return this.insertWithMainTeam(
+        const saved = await this.insertWithMainTeam(
           { name: values.name, isDefault: true },
           manager,
         );
+
+        await this.organizationUserService.createOne(
+          { organizationId: saved.id, userId: values.userId },
+          manager,
+        );
+        await this.grantService.createOne(
+          { organizationId: saved.id, userId: values.userId, permission: '*' },
+          manager,
+        );
+
+        return saved;
       },
     );
 
@@ -177,37 +189,6 @@ export class OrganizationService {
     );
 
     return { canCreateFirstOrganization: count === 0 };
-  }
-
-  /**
-   * First run: add the first account to the first organization (and its
-   * "Main" team) and give it `*` there, in the transaction that creates the
-   * account. The organization must already exist.
-   */
-  async addBootstrapUser(
-    userId: string,
-    manager: EntityManager,
-  ): Promise<void> {
-    const organization = await manager
-      .getRepository(OrganizationEntity)
-      .findOne({ where: { isDefault: true } });
-    if (!organization) {
-      throw new OrganizationFirstOrganizationMissingError();
-    }
-
-    await this.organizationUserService.createOne(
-      { organizationId: organization.id, userId },
-      manager,
-    );
-    await this.grantService.createOne(
-      { organizationId: organization.id, userId, permission: '*' },
-      manager,
-    );
-
-    this.logger.logWithContext(
-      organizationLogs.bootstrapUserAdded.replace({ id: userId }),
-      this.logContext('addBootstrapUser'),
-    );
   }
 
   /**

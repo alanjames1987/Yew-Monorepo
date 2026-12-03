@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { SessionModule } from '../../common/session/session.module';
@@ -11,7 +11,8 @@ import { UserSessionController } from './user-session.controller';
 @Module({
   imports: [
     TypeOrmModule.forFeature([UserEntity, UserSessionEntity]),
-    UserModule,
+    // UserModule uses UserSessionService to log the first account in
+    forwardRef(() => UserModule),
     SessionModule,
   ],
   controllers: [UserSessionController],

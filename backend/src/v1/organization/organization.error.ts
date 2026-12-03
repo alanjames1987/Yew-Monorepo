@@ -11,10 +11,3 @@ export class OrganizationFirstOrganizationAlreadyCreatedError extends Error {
     this.name = 'organization.firstOrganizationAlreadyCreated';
   }
 }
-
-export class OrganizationFirstOrganizationMissingError extends Error {
-  constructor() {
-    super('The first organization has to be created before the first user');
-    this.name = 'organization.firstOrganizationMissing';
-  }
-}

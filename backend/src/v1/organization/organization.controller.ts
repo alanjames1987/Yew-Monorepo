@@ -53,7 +53,7 @@ import {
 // organizations or teams they reach: anyone with the grant can act on any
 // row here (Trello jvDLQgTu).
 //
-// The bootstrap routes are open during first run only. Anyone logged in can
+// The bootstrap routes work during first run only. Anyone logged in can
 // create an organization and gets `*` in it. Listing them has no permission
 // yet, so it stays open.
 @ApiTags('Organization')
@@ -67,8 +67,9 @@ import {
 export class OrganizationController {
   constructor(private readonly organizationService: OrganizationService) {}
 
-  // First run only, before anyone can log in: refused once any organization
-  // exists. The first account is created after it (POST /v1/user/bootstrap).
+  // First run only: the first account (POST /v1/user/bootstrap logs it in)
+  // names the organization. Refused once any organization exists. No grant
+  // is needed, since nobody has any yet.
   @Get('bootstrap-status')
   @ApiOkResponse({ type: OrganizationReadBootstrapStatusResponseDTO })
   async readBootstrapStatus(): Promise<OrganizationReadBootstrapStatusResponseDTO> {
@@ -78,13 +79,16 @@ export class OrganizationController {
   }
 
   @Post('bootstrap')
+  @UseGuards(AuthorizationGuard)
   @ApiBody({ type: OrganizationCreateOneBodyDTO })
   @ApiCreatedResponse({ type: OrganizationCreateBootstrapResponseDTO })
   async createBootstrap(
+    @Req() req: BaseRequest,
     @Body() body: OrganizationCreateOneBodyDTO,
   ): Promise<OrganizationCreateBootstrapResponseDTO> {
     try {
       const result = await this.organizationService.createBootstrap({
+        userId: req.user.id,
         name: body.name,
       });
 

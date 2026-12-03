@@ -104,19 +104,17 @@ describe('Organizations and teams (e2e)', () => {
     it('the bootstrap account joins the first organization', async () => {
       await App.clearDatabase();
 
-      await request(options.app.getHttpServer())
-        .post('/v1/organization/bootstrap')
-        .send({ name: 'Acme' })
-        .expect(201);
-      await request(options.app.getHttpServer())
+      // Logged in by bootstrap, then names the organization
+      const first = await request(options.app.getHttpServer())
         .post('/v1/user/bootstrap')
         .send(userMock.user)
         .expect(201);
-
-      const login = await request(options.app.getHttpServer())
-        .post('/v1/user-session')
-        .send({ email: userMock.user.email, password: userMock.user.password });
-      cookie = login.headers['set-cookie'][0];
+      cookie = first.headers['set-cookie'][0];
+      await request(options.app.getHttpServer())
+        .post('/v1/organization/bootstrap')
+        .set('Cookie', cookie)
+        .send({ name: 'Acme' })
+        .expect(201);
 
       expect(await list('organization')).toHaveLength(1);
       expect(await list('team-user')).toHaveLength(1);
