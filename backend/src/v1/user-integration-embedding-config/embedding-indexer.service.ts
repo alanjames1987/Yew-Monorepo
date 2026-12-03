@@ -17,6 +17,7 @@ import {
   UserIntegrationEmbeddingConfigService,
   AttachedEmbeddingConfig,
 } from './user-integration-embedding-config.service';
+import { systemCaller } from '../../common/permission/caller';
 
 const DEFAULT_CHUNK_SIZE = 2000;
 const DEFAULT_CHUNK_OVERLAP = 200;
@@ -167,6 +168,7 @@ export class EmbeddingIndexerService {
 
     const { results, total } =
       await this.userIntegrationContentService.readMany({
+        caller: systemCaller('the embedding indexer'),
         inUserIntegrationIds: [userIntegrationId],
         skip,
         limit: pageSize,

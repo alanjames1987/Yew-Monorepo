@@ -49,6 +49,7 @@ import {
   RagConfigReadOneResponseDTO,
   RagConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('RAG Config')
 @UseGuards(AuthorizationGuard)
@@ -70,7 +71,7 @@ export class RagConfigController {
   ): Promise<RagConfigCreateOneResponseDTO> {
     try {
       const result = await this.ragConfigService.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,
@@ -96,7 +97,7 @@ export class RagConfigController {
     @Query() query: RagConfigReadManyQueryDTO,
   ): Promise<RagConfigReadManyResponseDTO> {
     const { total, results } = await this.ragConfigService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -115,7 +116,7 @@ export class RagConfigController {
     @Param('id') id: string,
   ): Promise<RagConfigReadOneResponseDTO> {
     try {
-      const result = await this.ragConfigService.readOne(req.user.id, id);
+      const result = await this.ragConfigService.readOne(callerOf(req), id);
       return new RagConfigReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof RagConfigNotFoundError) {
@@ -136,7 +137,7 @@ export class RagConfigController {
   ): Promise<RagConfigUpdateOneResponseDTO> {
     try {
       const result = await this.ragConfigService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         id,
         provider: body.provider,
         apiKey: body.apiKey,
@@ -167,7 +168,7 @@ export class RagConfigController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.ragConfigService.deleteOne(req.user.id, id);
+      await this.ragConfigService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof RagConfigNotFoundError) {
         throw new NotFoundException(error.message);

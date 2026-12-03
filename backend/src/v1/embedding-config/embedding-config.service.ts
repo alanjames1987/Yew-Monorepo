@@ -30,6 +30,13 @@ import { embeddingConfigLogs } from './embedding-config.log';
 const DEFAULT_VECTOR_SIMILARITY = 'cosine';
 
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import {
+  Caller,
+  actingUserId,
+  callerLabel,
+} from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { embeddingConfigRecipe } from './embedding-config.permission';
 
 // Domain types
 
@@ -53,7 +60,7 @@ export interface EmbeddingConfig {
 }
 
 export interface EmbeddingConfigCreateOneInput {
-  userId: string;
+  caller: Caller;
   provider: string;
   model: string;
   baseUrl?: string;
@@ -65,14 +72,14 @@ export interface EmbeddingConfigCreateOneInput {
 }
 
 export interface EmbeddingConfigUpdateOneInput {
-  userId: string;
+  caller: Caller;
   id: string;
   name?: string;
   alwaysApply?: boolean;
 }
 
 export interface EmbeddingConfigReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 // Service
@@ -100,6 +107,24 @@ export class EmbeddingConfigService {
   // Configs belong to the caller's organization (Trello yZHpHevi)
   private organizationIdFor(userId: string): Promise<string> {
     return this.organizationUserService.readOrganizationIdForUser(userId);
+  }
+
+  // A config this caller's grants reach with this method, or null, so one
+  // outside their organizations is "not found"
+  private findReachable(
+    caller: Caller,
+    id: string,
+    method:
+      'readOne' | 'updateOne' | 'deleteOne' | 'readOneWithCredentialsForUser',
+  ): Promise<EmbeddingConfigEntity | null> {
+    return secure(
+      this.embeddingConfigRepository
+        .createQueryBuilder('embedding_config')
+        .where('embedding_config.id = :id', { id }),
+      embeddingConfigRecipe,
+      method,
+      caller,
+    ).getOne();
   }
 
   private toEmbeddingConfig(
@@ -144,13 +169,13 @@ export class EmbeddingConfigService {
       module: 'EmbeddingConfigService',
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
       provider: values.provider,
     };
 
     this.logger.logWithContext(
       embeddingConfigLogs.createOneStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
       }),
       context,
@@ -185,9 +210,22 @@ export class EmbeddingConfigService {
       throw new EmbeddingConfigValidationFailedError(reason);
     }
 
+    // A new config goes into the caller's organization, which has to be one
+    // where they hold the create grant
+    const organizationId = await this.organizationIdFor(
+      actingUserId(values.caller),
+    );
+    await assertWrite(
+      this.embeddingConfigRepository.manager,
+      embeddingConfigRecipe,
+      'createOne',
+      values.caller,
+      { organizationId },
+    );
+
     const entity = this.embeddingConfigRepository.create({
-      organizationId: await this.organizationIdFor(values.userId),
-      createdByUserId: values.userId,
+      organizationId,
+      createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -219,7 +257,7 @@ export class EmbeddingConfigService {
     this.logger.logWithContext(
       embeddingConfigLogs.createOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
         dimension,
       }),
@@ -236,19 +274,20 @@ export class EmbeddingConfigService {
       module: 'EmbeddingConfigService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      embeddingConfigLogs.readManyStarting.replace({ userId: values.userId }),
+      embeddingConfigLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb =
       this.embeddingConfigRepository.createQueryBuilder('embedding_config');
-    qb.where('embedding_config.organization_id = :organizationId', {
-      organizationId: await this.organizationIdFor(values.userId),
-    });
+    // Only configs in organizations where this caller holds the grant
+    secure(qb, embeddingConfigRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('embedding_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -288,12 +327,11 @@ export class EmbeddingConfigService {
   async updateOne(
     values: EmbeddingConfigUpdateOneInput,
   ): Promise<EmbeddingConfig> {
-    const entity = await this.embeddingConfigRepository.findOne({
-      where: {
-        id: values.id,
-        organizationId: await this.organizationIdFor(values.userId),
-      },
-    });
+    const entity = await this.findReachable(
+      values.caller,
+      values.id,
+      'updateOne',
+    );
 
     if (!entity) {
       throw new EmbeddingConfigNotFoundError(values.id);
@@ -311,10 +349,8 @@ export class EmbeddingConfigService {
     return this.toEmbeddingConfig(saved);
   }
 
-  async readOne(userId: string, id: string): Promise<EmbeddingConfig> {
-    const entity = await this.embeddingConfigRepository.findOne({
-      where: { id, organizationId: await this.organizationIdFor(userId) },
-    });
+  async readOne(caller: Caller, id: string): Promise<EmbeddingConfig> {
+    const entity = await this.findReachable(caller, id, 'readOne');
 
     if (!entity) {
       this.logger.errorWithContext(
@@ -341,7 +377,8 @@ export class EmbeddingConfigService {
    * there leaves an orphaned index (logged) rather than a config with no
    * index.
    */
-  async deleteOne(userId: string, id: string): Promise<void> {
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const userId = callerLabel(caller);
     const context = {
       module: 'EmbeddingConfigService',
       method: 'deleteOne',
@@ -350,9 +387,7 @@ export class EmbeddingConfigService {
       id,
     };
 
-    const entity = await this.embeddingConfigRepository.findOne({
-      where: { id, organizationId: await this.organizationIdFor(userId) },
-    });
+    const entity = await this.findReachable(caller, id, 'deleteOne');
 
     if (!entity) {
       throw new EmbeddingConfigNotFoundError(id);
@@ -407,12 +442,14 @@ export class EmbeddingConfigService {
    * user's config id and run a vector search using their credentials.
    */
   async readOneWithCredentialsForUser(
-    userId: string,
+    caller: Caller,
     id: string,
   ): Promise<EmbeddingConfig> {
-    const entity = await this.embeddingConfigRepository.findOne({
-      where: { id, organizationId: await this.organizationIdFor(userId) },
-    });
+    const entity = await this.findReachable(
+      caller,
+      id,
+      'readOneWithCredentialsForUser',
+    );
 
     if (!entity) {
       throw new EmbeddingConfigNotFoundError(id);

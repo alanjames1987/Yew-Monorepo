@@ -3,7 +3,6 @@
 // turns a recipe into the conditions a query needs; services never write
 // permission logic themselves.
 //
-// PROTOTYPE for review. Nothing calls secure() yet, so no behaviour changes.
 
 import type { GrantAction, GrantResource } from '../auth/grant.decorator';
 

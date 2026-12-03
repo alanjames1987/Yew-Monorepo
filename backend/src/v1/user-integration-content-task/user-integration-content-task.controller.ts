@@ -27,6 +27,7 @@ import {
   UserIntegrationContentTaskReadManyResponseDTO,
   UserIntegrationContentTaskReadOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Read-only. Tasks are written internally by TaskMirrorService off Bull events;
 // there is no create/update/delete. The live view (queued/active) and the
@@ -52,7 +53,7 @@ export class UserIntegrationContentTaskController {
     @Query() query: UserIntegrationContentTaskReadManyQueryDTO,
   ): Promise<UserIntegrationContentTaskReadManyResponseDTO> {
     const { total, results } = await this.taskService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -71,7 +72,7 @@ export class UserIntegrationContentTaskController {
     @Param('id') id: string,
   ): Promise<UserIntegrationContentTaskReadOneResponseDTO> {
     try {
-      const result = await this.taskService.readOne(req.user.id, id);
+      const result = await this.taskService.readOne(callerOf(req), id);
       return new UserIntegrationContentTaskReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof UserIntegrationContentTaskNotFoundError) {

@@ -49,6 +49,7 @@ import {
   RerankConfigReadOneResponseDTO,
   RerankConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('Rerank Config')
 @UseGuards(AuthorizationGuard)
@@ -70,7 +71,7 @@ export class RerankConfigController {
   ): Promise<RerankConfigCreateOneResponseDTO> {
     try {
       const result = await this.rerankConfigService.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,
@@ -97,7 +98,7 @@ export class RerankConfigController {
     @Query() query: RerankConfigReadManyQueryDTO,
   ): Promise<RerankConfigReadManyResponseDTO> {
     const { total, results } = await this.rerankConfigService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -116,7 +117,7 @@ export class RerankConfigController {
     @Param('id') id: string,
   ): Promise<RerankConfigReadOneResponseDTO> {
     try {
-      const result = await this.rerankConfigService.readOne(req.user.id, id);
+      const result = await this.rerankConfigService.readOne(callerOf(req), id);
       return new RerankConfigReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof RerankConfigNotFoundError) {
@@ -137,7 +138,7 @@ export class RerankConfigController {
   ): Promise<RerankConfigUpdateOneResponseDTO> {
     try {
       const result = await this.rerankConfigService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         id,
         provider: body.provider,
         apiKey: body.apiKey,
@@ -169,7 +170,7 @@ export class RerankConfigController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.rerankConfigService.deleteOne(req.user.id, id);
+      await this.rerankConfigService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof RerankConfigNotFoundError) {
         throw new NotFoundException(error.message);

@@ -8,6 +8,12 @@ import {
   buildSearchRagUserPrompt,
 } from './search-rag.prompt';
 
+const caller = {
+  kind: 'user' as const,
+  userId: 'user-1',
+  grants: [{ permission: '*', organizationId: 'org-1', teamId: null }],
+};
+
 jest.mock('../../common/llm/build-chat-model', () => ({
   buildChatModel: jest.fn(),
 }));
@@ -89,7 +95,7 @@ describe('SearchRagService', () => {
 
   it('summarizes the passages and strips the apiKey from the config', async () => {
     const output = await service.summarize(
-      'user-1',
+      caller,
       { ragConfigId: 'rag-1', q: 'plans', limit: 5 },
       onChunk,
     );
@@ -101,7 +107,7 @@ describe('SearchRagService', () => {
 
     // The page's ragConfigId is stripped; the rest of the search input is
     // forwarded to the summary-specific retrieval.
-    expect(searchService.searchForRag).toHaveBeenCalledWith('user-1', {
+    expect(searchService.searchForRag).toHaveBeenCalledWith(caller, {
       q: 'plans',
       limit: 5,
     });
@@ -127,7 +133,7 @@ describe('SearchRagService', () => {
     stream.mockResolvedValue(streamOf('Part one. ', 'Part two.'));
 
     const output = await service.summarize(
-      'user-1',
+      caller,
       { ragConfigId: 'rag-1', q: 'plans' },
       onChunk,
     );
@@ -146,7 +152,7 @@ describe('SearchRagService', () => {
     );
 
     const output = await service.summarize(
-      'user-1',
+      caller,
       { ragConfigId: 'rag-1', q: 'plans' },
       onChunk,
     );
@@ -163,7 +169,7 @@ describe('SearchRagService', () => {
     searchService.searchForRag.mockResolvedValue({ total: 20, items });
 
     const output = await service.summarize(
-      'user-1',
+      caller,
       { ragConfigId: 'rag-1', q: 'plans' },
       onChunk,
     );
@@ -185,7 +191,7 @@ describe('SearchRagService', () => {
     searchService.searchForRag.mockResolvedValue({ total: 0, items: [] });
 
     const output = await service.summarize(
-      'user-1',
+      caller,
       { ragConfigId: 'rag-1', q: 'plans' },
       onChunk,
     );
@@ -202,7 +208,7 @@ describe('SearchRagService', () => {
     stream.mockRejectedValue(new Error('401 invalid x-api-key'));
 
     const output = await service.summarize(
-      'user-1',
+      caller,
       { ragConfigId: 'rag-1', q: 'plans' },
       onChunk,
     );
@@ -228,11 +234,7 @@ describe('SearchRagService', () => {
     );
 
     await expect(
-      service.summarize(
-        'user-1',
-        { ragConfigId: 'rag-1', q: 'plans' },
-        onChunk,
-      ),
+      service.summarize(caller, { ragConfigId: 'rag-1', q: 'plans' }, onChunk),
     ).rejects.toBeInstanceOf(RagConfigNotFoundError);
     expect(searchService.searchForRag).not.toHaveBeenCalled();
   });

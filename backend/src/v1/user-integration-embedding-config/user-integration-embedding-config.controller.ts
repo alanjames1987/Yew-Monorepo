@@ -49,6 +49,7 @@ import {
   UserIntegrationEmbeddingConfigReadManyResponseDTO,
   UserIntegrationEmbeddingConfigReadOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Full first-class resource (createOne/readMany/readOne/deleteOne) -
 // deliberately not a nested "attach/detach" action under
@@ -83,7 +84,7 @@ export class UserIntegrationEmbeddingConfigController {
   ): Promise<UserIntegrationEmbeddingConfigCreateOneResponseDTO> {
     try {
       const result = await this.service.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         userIntegrationId: body.userIntegrationId,
         embeddingConfigId: body.embeddingConfigId,
       });
@@ -125,7 +126,7 @@ export class UserIntegrationEmbeddingConfigController {
       // Ownership check - throws UserIntegrationNotFoundError if this
       // integration isn't the caller's.
       await this.userIntegrationService.readOne({
-        user: { id: req.user.id },
+        caller: callerOf(req),
         id: userIntegrationId,
       });
 
@@ -148,7 +149,7 @@ export class UserIntegrationEmbeddingConfigController {
     @Query() query: UserIntegrationEmbeddingConfigReadManyQueryDTO,
   ): Promise<UserIntegrationEmbeddingConfigReadManyResponseDTO> {
     const { total, results } = await this.service.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -167,7 +168,7 @@ export class UserIntegrationEmbeddingConfigController {
     @Param('id') id: string,
   ): Promise<UserIntegrationEmbeddingConfigReadOneResponseDTO> {
     try {
-      const result = await this.service.readOne(req.user.id, id);
+      const result = await this.service.readOne(callerOf(req), id);
       return new UserIntegrationEmbeddingConfigReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof UserIntegrationEmbeddingConfigNotFoundError) {
@@ -185,7 +186,7 @@ export class UserIntegrationEmbeddingConfigController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.service.deleteOne({ userId: req.user.id, id });
+      await this.service.deleteOne({ caller: callerOf(req), id });
     } catch (error) {
       if (error instanceof UserIntegrationEmbeddingConfigNotFoundError) {
         throw new NotFoundException(error.message);

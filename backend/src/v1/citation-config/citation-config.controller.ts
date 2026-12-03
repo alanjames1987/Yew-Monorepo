@@ -49,6 +49,7 @@ import {
   CitationConfigReadOneResponseDTO,
   CitationConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('Citation Config')
 @UseGuards(AuthorizationGuard)
@@ -70,7 +71,7 @@ export class CitationConfigController {
   ): Promise<CitationConfigCreateOneResponseDTO> {
     try {
       const result = await this.citationConfigService.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,
@@ -96,7 +97,7 @@ export class CitationConfigController {
     @Query() query: CitationConfigReadManyQueryDTO,
   ): Promise<CitationConfigReadManyResponseDTO> {
     const { total, results } = await this.citationConfigService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -115,7 +116,10 @@ export class CitationConfigController {
     @Param('id') id: string,
   ): Promise<CitationConfigReadOneResponseDTO> {
     try {
-      const result = await this.citationConfigService.readOne(req.user.id, id);
+      const result = await this.citationConfigService.readOne(
+        callerOf(req),
+        id,
+      );
       return new CitationConfigReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof CitationConfigNotFoundError) {
@@ -136,7 +140,7 @@ export class CitationConfigController {
   ): Promise<CitationConfigUpdateOneResponseDTO> {
     try {
       const result = await this.citationConfigService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         id,
         provider: body.provider,
         apiKey: body.apiKey,
@@ -167,7 +171,7 @@ export class CitationConfigController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.citationConfigService.deleteOne(req.user.id, id);
+      await this.citationConfigService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof CitationConfigNotFoundError) {
         throw new NotFoundException(error.message);

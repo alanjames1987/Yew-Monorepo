@@ -23,6 +23,13 @@ import { userLogs } from './user.log';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { OrganizationService } from '../organization/organization.service';
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import {
+  systemCaller,
+  Caller,
+  callerLabel,
+} from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { userRecipe } from './user.permission';
 
 // Domain Types
 
@@ -37,38 +44,36 @@ export interface User {
 // inputs
 
 export interface UserCreateOneInput {
-  user?: User;
+  caller: Caller;
   name: string;
   email: string;
   password: string;
 }
 
 export interface UserReadManyInput extends BaseReadManyInput {
-  user: User;
+  caller: Caller;
 }
 
-// this can be used by the system during auth, by the controller, or by CLI
-// so the user is optional
-// if a string is provided the string is representing the system during auth
-// either id or email must be provided
+// Used by the system during auth and by the CLI (with a system caller) and
+// by the controller. Either id or email must be provided.
 export interface UserReadOneInput {
-  user?: User | string;
+  caller: Caller;
   id?: string;
   email?: string;
 }
 
 export interface UserReadOneMeInput {
-  user: User;
+  caller: Caller;
 }
 
 export interface UserUpdateOneInput {
-  user: User;
+  caller: Caller;
   id: string;
   name?: string;
 }
 
 export interface UserDeleteOneInput {
-  user: User;
+  caller: Caller;
   id: string;
 }
 
@@ -143,6 +148,15 @@ export class UserService {
       context,
     );
 
+    // Needs user.createOne somewhere; a new account has no owner field
+    await assertWrite(
+      this.userRepository.manager,
+      userRecipe,
+      'createOne',
+      values.caller,
+      {},
+    );
+
     try {
       // Check if user already exists
       const existingUser = await this.userRepository.findOne({
@@ -207,7 +221,9 @@ export class UserService {
    * @returns The created user domain object
    * @throws {UserFirstUserAlreadyCreatedError} When any user already exists
    */
-  async createBootstrap(values: UserCreateOneInput): Promise<User> {
+  async createBootstrap(
+    values: Omit<UserCreateOneInput, 'caller'>,
+  ): Promise<User> {
     const context = {
       module: 'UserService',
       method: 'createBootstrap',
@@ -342,10 +358,8 @@ export class UserService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      // Deliberately unscoped - any authenticated caller can list every
-      // user, not just themselves. No roles/admin concept exists yet (see
-      // docs/docs/backend/permissions.md); Alan's call ahead of building
-      // that out for real.
+      // Yourself, plus the people your .others grants reach
+      secure(queryBuilder, userRecipe, 'readMany', values.caller);
       const total = await queryBuilder.getCount();
 
       if (values.sortKey && values.sortValue) {
@@ -413,18 +427,26 @@ export class UserService {
     try {
       let entity: UserEntity | null = null;
 
+      // Only someone this caller's grants reach is found
       if (values.id) {
-        entity = await this.userRepository.findOne({
-          where: { id: values.id },
-        });
+        entity = await secure(
+          this.userRepository
+            .createQueryBuilder('user')
+            .where('user.id = :id', { id: values.id }),
+          userRecipe,
+          'readOne',
+          values.caller,
+        ).getOne();
       } else if (values.email) {
-        entity = await this.userRepository.findOne({
-          where: { email: values.email },
-        });
+        entity = await secure(
+          this.userRepository
+            .createQueryBuilder('user')
+            .where('user.email = :email', { email: values.email }),
+          userRecipe,
+          'readOne',
+          values.caller,
+        ).getOne();
       }
-
-      // Deliberately unscoped - any authenticated caller can read any
-      // user, not just themselves (see readMany's same note).
       if (!entity) {
         this.logger.errorWithContext(
           userLogs.readOneNotFoundError.replace({ id: identifier }),
@@ -469,31 +491,34 @@ export class UserService {
       module: 'UserService',
       method: 'readOneMe',
       ...this.contextService.getLoggingContext(),
-      id: values.user.id,
+      id: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      userLogs.readOneMeStarting.replace({ id: values.user.id }),
+      userLogs.readOneMeStarting.replace({ id: callerLabel(values.caller) }),
       context,
     );
 
     try {
-      // The AuthorizationGuard ensures values.user.id is always present
-      // No need for a null check here.
-
-      const entity = await this.userRepository.findOne({
-        where: { id: values.user.id },
-      });
+      // `own`: only the caller's own row
+      const entity = await secure(
+        this.userRepository.createQueryBuilder('user'),
+        userRecipe,
+        'readOneMe',
+        values.caller,
+      ).getOne();
 
       if (!entity) {
         // This case should ideally not be hit if AuthorizationGuard works correctly
         // but is kept for defensive programming.
         this.logger.errorWithContext(
-          userLogs.readOneMeNotFoundError.replace({ id: values.user.id }),
+          userLogs.readOneMeNotFoundError.replace({
+            id: callerLabel(values.caller),
+          }),
           '',
           context,
         );
-        throw new UserNotFoundError(values.user.id);
+        throw new UserNotFoundError(callerLabel(values.caller));
       }
 
       this.logger.logWithContext(
@@ -509,7 +534,7 @@ export class UserService {
       if (!(error instanceof UserNotFoundError)) {
         this.logger.errorWithContext(
           userLogs.readOneMeUnexpectedError.replace({
-            id: values.user.id,
+            id: callerLabel(values.caller),
             error: error instanceof Error ? error.message : String(error),
           }),
           error instanceof Error ? error.stack || '' : String(error),
@@ -540,12 +565,16 @@ export class UserService {
     );
 
     try {
-      const entity = await this.userRepository.findOne({
-        where: { id: values.id },
-      });
+      // Only someone this caller's grants reach is found
+      const entity = await secure(
+        this.userRepository
+          .createQueryBuilder('user')
+          .where('user.id = :id', { id: values.id }),
+        userRecipe,
+        'updateOne',
+        values.caller,
+      ).getOne();
 
-      // Deliberately unscoped - any authenticated caller can update any
-      // user, not just themselves (see readMany's same note).
       if (!entity) {
         this.logger.errorWithContext(
           userLogs.updateOneNotFoundError.replace({ id: values.id }),
@@ -605,12 +634,16 @@ export class UserService {
     );
 
     try {
-      const entity = await this.userRepository.findOne({
-        where: { id: values.id },
-      });
+      // Only someone this caller's grants reach is found
+      const entity = await secure(
+        this.userRepository
+          .createQueryBuilder('user')
+          .where('user.id = :id', { id: values.id }),
+        userRecipe,
+        'deleteOne',
+        values.caller,
+      ).getOne();
 
-      // Deliberately unscoped - any authenticated caller can delete any
-      // user, not just themselves (see readMany's same note).
       if (!entity) {
         this.logger.errorWithContext(
           userLogs.deleteOneNotFoundError.replace({ id: values.id }),
@@ -644,6 +677,9 @@ export class UserService {
       // needs here, not a page of results.
       const { results: userIntegrations } =
         await this.userIntegrationService.readMany({
+          caller: systemCaller(
+            "UserService.deleteOne, cascading to the user's integrations",
+          ),
           inUserIds: [values.id],
         });
 
@@ -657,6 +693,9 @@ export class UserService {
 
       for (const userIntegration of userIntegrations) {
         await this.userIntegrationService.deleteOne({
+          caller: systemCaller(
+            "UserService.deleteOne, cascading to the user's integrations",
+          ),
           id: userIntegration.id,
         });
       }

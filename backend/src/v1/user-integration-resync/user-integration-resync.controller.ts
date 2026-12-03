@@ -20,6 +20,7 @@ import { BaseRequest } from '../../common/dto/requests';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { UserIntegrationNotFoundError } from '../user-integration/user-integration.error';
 import { PollingProducer } from '../../integration/_polling/polling.producer';
+import { callerOf } from '../../common/permission/caller';
 
 // Force re-sync (Trello eIoT1kGG). A single action endpoint, deliberately in
 // its own module rather than on UserIntegrationController: the handler needs
@@ -59,7 +60,7 @@ export class UserIntegrationResyncController {
       // Ownership check - throws UserIntegrationNotFoundError if this
       // integration isn't the caller's (it omits credentials).
       await this.userIntegrationService.readOne({
-        user: { id: req.user.id },
+        caller: callerOf(req),
         id: userIntegrationId,
       });
 
@@ -96,7 +97,7 @@ export class UserIntegrationResyncController {
   ): Promise<{ queued: boolean }> {
     try {
       await this.userIntegrationService.readOne({
-        user: { id: req.user.id },
+        caller: callerOf(req),
         id: userIntegrationId,
       });
 

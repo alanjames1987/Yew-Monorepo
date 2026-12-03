@@ -5,6 +5,7 @@ import { CustomLoggerService } from '../logger/logger.service';
 import { ContextService } from '../context/context.service';
 import { OauthRefreshLockService } from './oauth-refresh-lock.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
+import { systemCaller } from '../permission/caller';
 
 export type CredentialRefreshCallback = (
   currentCredentials: any,
@@ -85,6 +86,7 @@ export class CredentialService {
     }
     try {
       await this.userIntegrationService.updateOne({
+        caller: systemCaller('OAuth credential refresh, from a remote worker'),
         id: userIntegrationId,
         credentials,
       });
@@ -185,6 +187,7 @@ export class CredentialService {
 
           // Update database
           await this.userIntegrationService.updateOne({
+            caller: systemCaller('OAuth credential refresh'),
             id: userIntegrationId,
             credentials: newCredentials,
           });

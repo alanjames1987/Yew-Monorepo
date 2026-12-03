@@ -31,6 +31,7 @@ import {
   WorkerUserIntegrationDTO,
 } from './dto/request.dto';
 import { GrantPublic } from '../../common/auth/grant.decorator';
+import { systemCaller } from '../../common/permission/caller';
 
 /**
  * Internal worker API (Epic Ur41rC5J, Phase 3 step 4): everything an
@@ -121,6 +122,7 @@ export class InternalWorkerController {
       return { externalIds: [] };
     }
     const { results } = await this.contentService.readMany({
+      caller: systemCaller('a worker, through the worker token'),
       inUserIntegrationIds: [body.userIntegrationId],
       inExternalIds: body.externalIds,
     });
@@ -189,6 +191,7 @@ export class InternalWorkerController {
   @HttpCode(HttpStatus.OK)
   async syncStatus(@Body() body: WorkerSyncStatusDTO): Promise<{ ok: true }> {
     await this.userIntegrationService.updateOne({
+      caller: systemCaller('a worker, through the worker token'),
       id: body.userIntegrationId,
       syncStatus: body.syncStatus,
     });

@@ -28,6 +28,7 @@ import {
   UserIntegrationContentReadManyResponseDTO,
   UserIntegrationContentReadOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('User Integration Content')
 @HasGrantResource('userIntegrationContent')
@@ -50,7 +51,7 @@ export class UserIntegrationContentController {
   ): Promise<UserIntegrationContentReadManyResponseDTO> {
     const { total, results } =
       await this.userIntegrationContentService.readMany({
-        user: req.user,
+        caller: callerOf(req),
         inUserIds: query.inUserIds,
         ninUserIds: query.ninUserIds,
         inUserIntegrationIds: query.inUserIntegrationIds,
@@ -94,7 +95,7 @@ export class UserIntegrationContentController {
   ): Promise<UserIntegrationContentReadOneResponseDTO> {
     try {
       const result = await this.userIntegrationContentService.readOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
       });
 

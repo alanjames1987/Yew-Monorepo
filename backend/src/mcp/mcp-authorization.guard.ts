@@ -9,12 +9,14 @@ import { UserService } from '../v1/user/user.service';
 import { OauthAccessTokenService } from '../v1/oauth-access-token/oauth-access-token.service';
 
 import { ApiKeyAuthService } from '../v1/api-key/api-key-auth.service';
+import { GrantAuthService } from '../v1/grant/grant-auth.service';
 
 import { PROTECTED_RESOURCE_METADATA_URL } from '../v1/oauth-flow/oauth-flow.constants';
 
 import { CustomLoggerService } from '../common/logger/logger.service';
 
 import { mcpLogs } from './mcp.log';
+import { systemCaller } from '../common/permission/caller';
 
 const MCP_REQUEST_ID_PREFIX = 'mcp-';
 
@@ -40,12 +42,18 @@ const MCP_REQUEST_ID_PREFIX = 'mcp-';
 // service. The "which tool, with what args" half of the audit trail is
 // logged directly here too, since that's MCP-specific information no
 // domain service has any reason to know about.
+// Loading who a credential belongs to happens before there is a caller
+const SIGNING_IN = systemCaller(
+  'signing in: loading the user a session or token belongs to',
+);
+
 @Injectable()
 export class McpAuthorizationGuard implements CanActivate {
   constructor(
     private readonly oauthAccessTokenService: OauthAccessTokenService,
     private readonly userService: UserService,
     private readonly apiKeyAuthService: ApiKeyAuthService,
+    private readonly grantAuthService: GrantAuthService,
     private readonly logger: CustomLoggerService,
   ) {}
 
@@ -77,11 +85,12 @@ export class McpAuthorizationGuard implements CanActivate {
       }
 
       const user = await this.userService.readOne({
-        user: 'system',
+        caller: SIGNING_IN,
         id: userId!,
       });
 
       request.user = user;
+      request.caller = await this.grantAuthService.readCaller(user.id);
       this.logMcpRequest(request, user.id);
       return true;
     }
@@ -93,11 +102,12 @@ export class McpAuthorizationGuard implements CanActivate {
     }
 
     const user = await this.userService.readOne({
-      user: 'system',
+      caller: SIGNING_IN,
       id: request.session.userId,
     });
 
     request.user = user;
+    request.caller = await this.grantAuthService.readCaller(user.id);
     this.logMcpRequest(request, user.id);
     return true;
   }

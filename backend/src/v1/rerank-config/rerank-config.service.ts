@@ -28,6 +28,13 @@ import {
 import { rerankConfigLogs } from './rerank-config.log';
 
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import {
+  Caller,
+  actingUserId,
+  callerLabel,
+} from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { rerankConfigRecipe } from './rerank-config.permission';
 
 // Domain types
 
@@ -48,7 +55,7 @@ export interface RerankConfig {
 }
 
 export interface RerankConfigCreateOneInput {
-  userId: string;
+  caller: Caller;
   provider: string;
   apiKey?: string;
   model: string;
@@ -59,7 +66,7 @@ export interface RerankConfigCreateOneInput {
 }
 
 export interface RerankConfigUpdateOneInput {
-  userId: string;
+  caller: Caller;
   id: string;
   provider?: string;
   apiKey?: string;
@@ -71,7 +78,7 @@ export interface RerankConfigUpdateOneInput {
 }
 
 export interface RerankConfigReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 // Service
@@ -142,13 +149,13 @@ export class RerankConfigService {
       module: 'RerankConfigService',
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
       provider: values.provider,
     };
 
     this.logger.logWithContext(
       rerankConfigLogs.createOneStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
       }),
       context,
@@ -167,12 +174,25 @@ export class RerankConfigService {
       context,
     );
 
+    // A new config goes into the caller's organization, which has to be one
+    // where they hold the create grant
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        actingUserId(values.caller),
+      );
+    await assertWrite(
+      this.rerankConfigRepository.manager,
+      rerankConfigRecipe,
+      'createOne',
+      values.caller,
+      {
+        organizationId,
+      },
+    );
+
     const entity = this.rerankConfigRepository.create({
-      organizationId:
-        await this.organizationUserService.readOrganizationIdForUser(
-          values.userId,
-        ),
-      createdByUserId: values.userId,
+      organizationId,
+      createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -187,7 +207,7 @@ export class RerankConfigService {
     this.logger.logWithContext(
       rerankConfigLogs.createOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
       }),
       context,
@@ -203,22 +223,19 @@ export class RerankConfigService {
       module: 'RerankConfigService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      rerankConfigLogs.readManyStarting.replace({ userId: values.userId }),
+      rerankConfigLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb = this.rerankConfigRepository.createQueryBuilder('rerank_config');
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        values.userId,
-      );
-    qb.where('rerank_config.organization_id = :organizationId', {
-      organizationId,
-    });
+    // Only configs in organizations where this caller holds the grant
+    secure(qb, rerankConfigRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('rerank_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -237,8 +254,8 @@ export class RerankConfigService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<RerankConfig> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<RerankConfig> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toRerankConfig(entity);
   }
 
@@ -247,10 +264,10 @@ export class RerankConfigService {
       module: 'RerankConfigService',
       method: 'updateOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
-    const entity = await this.findOwned(values.userId, values.id);
+    const entity = await this.findOwned(values.caller, values.id, 'updateOne');
 
     // Only re-validate when something rerank() is built from changed
     if (
@@ -291,7 +308,7 @@ export class RerankConfigService {
     this.logger.logWithContext(
       rerankConfigLogs.updateOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
@@ -299,18 +316,21 @@ export class RerankConfigService {
     return this.toRerankConfig(saved);
   }
 
-  async deleteOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'deleteOne');
 
     await this.rerankConfigRepository.remove(entity);
 
     this.logger.logWithContext(
-      rerankConfigLogs.deleteOneComplete.replace({ id, userId }),
+      rerankConfigLogs.deleteOneComplete.replace({
+        id,
+        userId: callerLabel(caller),
+      }),
       {
         module: 'RerankConfigService',
         method: 'deleteOne',
         ...this.contextService.getLoggingContext(),
-        userId,
+        userId: callerLabel(caller),
       },
     );
   }
@@ -322,10 +342,14 @@ export class RerankConfigService {
    * (readOne()).
    */
   async readOneWithCredentialsForUser(
-    userId: string,
+    caller: Caller,
     id: string,
   ): Promise<RerankConfig> {
-    const entity = await this.findOwned(userId, id);
+    const entity = await this.findOwned(
+      caller,
+      id,
+      'readOneWithCredentialsForUser',
+    );
     return this.toRerankConfig(entity, { includeCredentials: true });
   }
 
@@ -342,15 +366,22 @@ export class RerankConfigService {
     }
   }
 
+  // Finds a config only if this caller's grants reach it with this method,
+  // so one outside their organizations is "not found"
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
+    method:
+      'readOne' | 'updateOne' | 'deleteOne' | 'readOneWithCredentialsForUser',
   ): Promise<RerankConfigEntity> {
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(userId);
-    const entity = await this.rerankConfigRepository.findOne({
-      where: { id, organizationId },
-    });
+    const entity = await secure(
+      this.rerankConfigRepository
+        .createQueryBuilder('rerank_config')
+        .where('rerank_config.id = :id', { id }),
+      rerankConfigRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

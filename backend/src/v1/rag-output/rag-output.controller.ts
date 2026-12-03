@@ -15,6 +15,7 @@ import {
   RagOutputReadManyQueryDTO,
   RagOutputReadManyResponseDTO,
 } from './dto/rag-output.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Read-only list of the caller's generated RAG summaries, newest first.
 // Claiming (create-first) and completing (update-last) happen inline on the
@@ -37,7 +38,7 @@ export class RagOutputController {
     @Query() query: RagOutputReadManyQueryDTO,
   ): Promise<RagOutputReadManyResponseDTO> {
     const { total, results } = await this.ragOutputService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       skip: query.skip,
       limit: query.limit,
       inSearchQueryIds: query.inSearchQueryIds,

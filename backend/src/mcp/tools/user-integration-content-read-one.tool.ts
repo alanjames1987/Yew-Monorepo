@@ -8,6 +8,7 @@ import { BaseRequest } from '../../common/dto/requests';
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
 
 import { mcpToolResult } from '../mcp-tool-result';
+import { callerOf } from '../../common/permission/caller';
 
 const outputSchema = z.object({
   userIntegrationContentId: z.string(),
@@ -52,7 +53,7 @@ export class UserIntegrationContentReadOneTool {
     // polling system does) skips ownership filtering entirely.
     const content = await this.userIntegrationContentService.readOne({
       id: userIntegrationContentId,
-      user: { id: req.user.id },
+      caller: callerOf(req),
     });
 
     const item = {

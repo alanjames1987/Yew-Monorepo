@@ -28,10 +28,10 @@ export class GrantGuard extends AuthorizationGuard {
   constructor(
     userService: UserService,
     apiKeyAuthService: ApiKeyAuthService,
-    private readonly grantAuthService: GrantAuthService,
+    grantAuthService: GrantAuthService,
     private readonly reflector: Reflector,
   ) {
-    super(userService, apiKeyAuthService);
+    super(userService, apiKeyAuthService, grantAuthService);
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

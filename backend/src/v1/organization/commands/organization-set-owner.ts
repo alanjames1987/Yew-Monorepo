@@ -4,6 +4,7 @@ import { UserService } from '../../user/user.service';
 import { UserNotFoundError } from '../../user/user.error';
 import { OrganizationService } from '../organization.service';
 import { OrganizationNotFoundError } from '../organization.error';
+import { systemCaller } from '../../../common/permission/caller';
 
 // Recovery for a self-hosted install that lost access to an organization's
 // owner (Trello KN5RHk0D), like n8n's user-management reset or Mattermost's
@@ -36,7 +37,7 @@ export class OrganizationSetOwnerCommand extends CommandRunner {
 
     try {
       const user = await this.userService.readOne({
-        user: 'system',
+        caller: systemCaller('the organization:set-owner CLI command'),
         id,
         email,
       });

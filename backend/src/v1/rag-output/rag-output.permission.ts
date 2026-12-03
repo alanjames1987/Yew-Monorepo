@@ -8,18 +8,14 @@ export const ragOutputRecipe = defineRecipe<RagOutputEntity, RagOutputService>({
   resource: 'ragOutput',
   entity: RagOutputEntity,
   methods: {
-    // No restriction here: only another service calls this, and that service
-    // has already restricted the request (see the reason).
-    claim: {
-      internal:
-        'the search controller while answering, after search.rag is checked',
-    },
-    // No restriction here: only another service calls this, and that service
-    // has already restricted the request (see the reason).
-    complete: {
-      internal:
-        'the search controller while answering, after search.rag is checked',
-    },
+    // Only for yourself, with no grant needed: the new row's userId must be
+    // you, or the write is refused. The search controller checks the search
+    // grant before claiming.
+    claim: { own: 'userId' },
+    // Only your own rows, with no grant needed: includes rows whose userId is
+    // you and nothing else. The row to change is looked up through this
+    // filter, so a row outside it is "not found".
+    complete: { own: 'userId' },
     // Includes rows whose userId is you, if you hold ragOutput.readMany in any
     // organization or team. Every other row is left out, and without the grant
     // no rows match.

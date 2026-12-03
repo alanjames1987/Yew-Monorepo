@@ -28,6 +28,13 @@ import { citationConfigLogs } from './citation-config.log';
 const CITATION_DEFAULT_MIN_CONFIDENCE = 0.5;
 
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import {
+  Caller,
+  actingUserId,
+  callerLabel,
+} from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { citationConfigRecipe } from './citation-config.permission';
 
 // Domain types
 
@@ -47,7 +54,7 @@ export interface CitationConfig {
 }
 
 export interface CitationConfigCreateOneInput {
-  userId: string;
+  caller: Caller;
   provider: string;
   apiKey?: string;
   model: string;
@@ -57,7 +64,7 @@ export interface CitationConfigCreateOneInput {
 }
 
 export interface CitationConfigUpdateOneInput {
-  userId: string;
+  caller: Caller;
   id: string;
   provider?: string;
   apiKey?: string;
@@ -68,7 +75,7 @@ export interface CitationConfigUpdateOneInput {
 }
 
 export interface CitationConfigReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 // Service
@@ -143,13 +150,13 @@ export class CitationConfigService {
       module: 'CitationConfigService',
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
       provider: values.provider,
     };
 
     this.logger.logWithContext(
       citationConfigLogs.createOneStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
       }),
       context,
@@ -164,12 +171,25 @@ export class CitationConfigService {
       context,
     );
 
+    // A new config goes into the caller's organization, which has to be one
+    // where they hold the create grant
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        actingUserId(values.caller),
+      );
+    await assertWrite(
+      this.citationConfigRepository.manager,
+      citationConfigRecipe,
+      'createOne',
+      values.caller,
+      {
+        organizationId,
+      },
+    );
+
     const entity = this.citationConfigRepository.create({
-      organizationId:
-        await this.organizationUserService.readOrganizationIdForUser(
-          values.userId,
-        ),
-      createdByUserId: values.userId,
+      organizationId,
+      createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -183,7 +203,7 @@ export class CitationConfigService {
     this.logger.logWithContext(
       citationConfigLogs.createOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
       }),
       context,
@@ -199,23 +219,20 @@ export class CitationConfigService {
       module: 'CitationConfigService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      citationConfigLogs.readManyStarting.replace({ userId: values.userId }),
+      citationConfigLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb =
       this.citationConfigRepository.createQueryBuilder('citation_config');
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        values.userId,
-      );
-    qb.where('citation_config.organization_id = :organizationId', {
-      organizationId,
-    });
+    // Only configs in organizations where this caller holds the grant
+    secure(qb, citationConfigRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('citation_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -234,8 +251,8 @@ export class CitationConfigService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<CitationConfig> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<CitationConfig> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toCitationConfig(entity);
   }
 
@@ -246,10 +263,10 @@ export class CitationConfigService {
       module: 'CitationConfigService',
       method: 'updateOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
-    const entity = await this.findOwned(values.userId, values.id);
+    const entity = await this.findOwned(values.caller, values.id, 'updateOne');
 
     // Only re-validate when something the cross-encoder call is built from
     // changed
@@ -285,7 +302,7 @@ export class CitationConfigService {
     this.logger.logWithContext(
       citationConfigLogs.updateOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
@@ -293,18 +310,21 @@ export class CitationConfigService {
     return this.toCitationConfig(saved);
   }
 
-  async deleteOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'deleteOne');
 
     await this.citationConfigRepository.remove(entity);
 
     this.logger.logWithContext(
-      citationConfigLogs.deleteOneComplete.replace({ id, userId }),
+      citationConfigLogs.deleteOneComplete.replace({
+        id,
+        userId: callerLabel(caller),
+      }),
       {
         module: 'CitationConfigService',
         method: 'deleteOne',
         ...this.contextService.getLoggingContext(),
-        userId,
+        userId: callerLabel(caller),
       },
     );
   }
@@ -316,22 +336,33 @@ export class CitationConfigService {
    * path (readOne()).
    */
   async readOneWithCredentialsForUser(
-    userId: string,
+    caller: Caller,
     id: string,
   ): Promise<CitationConfig> {
-    const entity = await this.findOwned(userId, id);
+    const entity = await this.findOwned(
+      caller,
+      id,
+      'readOneWithCredentialsForUser',
+    );
     return this.toCitationConfig(entity, { includeCredentials: true });
   }
 
+  // Finds a config only if this caller's grants reach it with this method,
+  // so one outside their organizations is "not found"
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
+    method:
+      'readOne' | 'updateOne' | 'deleteOne' | 'readOneWithCredentialsForUser',
   ): Promise<CitationConfigEntity> {
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(userId);
-    const entity = await this.citationConfigRepository.findOne({
-      where: { id, organizationId },
-    });
+    const entity = await secure(
+      this.citationConfigRepository
+        .createQueryBuilder('citation_config')
+        .where('citation_config.id = :id', { id }),
+      citationConfigRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

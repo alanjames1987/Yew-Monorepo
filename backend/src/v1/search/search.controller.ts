@@ -49,6 +49,7 @@ import {
   AgentSearchQueryDTO,
 } from './dto/request.dto';
 import { SearchReadManyResponseDTO } from './dto/response.dto';
+import { Caller, callerOf } from '../../common/permission/caller';
 
 @ApiTags('Search')
 @HasGrantResource('search')
@@ -94,7 +95,7 @@ export class SearchController {
     @Query() query: SearchResultsQueryDTO,
   ): Promise<SearchReadManyResponseDTO> {
     const searchQuery = await this.searchQueryService.readOne({
-      userId: req.user.id,
+      caller: callerOf(req),
       id: query.searchQueryId,
     });
     if (!searchQuery) {
@@ -105,7 +106,7 @@ export class SearchController {
 
     const stored = searchInputFromQuery(searchQuery.query);
     const { total, results, debug } = await this.searchService.search(
-      req.user.id,
+      callerOf(req),
       {
         q: stored.q,
         inIds: stored.inIds,
@@ -128,6 +129,7 @@ export class SearchController {
 
     if (!query.skip) {
       await this.searchQueryService.setTopResultsIfEmpty(
+        callerOf(req),
         searchQuery.id,
         results.slice(0, 10).map((result, index) => ({
           contentId: result.id,
@@ -165,7 +167,7 @@ export class SearchController {
     @Res() res: Response,
   ): Promise<void> {
     const searchQuery = await this.searchQueryService.readOne({
-      userId: req.user.id,
+      caller: callerOf(req),
       id: query.searchQueryId,
     });
     if (!searchQuery) {
@@ -182,7 +184,7 @@ export class SearchController {
 
     // Already generated (or being generated) for this search.
     const existing = await this.ragOutputService.readOneForSearch(
-      req.user.id,
+      callerOf(req),
       searchQuery.id,
     );
     if (existing) {
@@ -196,7 +198,7 @@ export class SearchController {
         res.end();
         return;
       }
-      await this.replayStoredSummary(req.user.id, existing, res);
+      await this.replayStoredSummary(callerOf(req), existing, res);
       return;
     }
 
@@ -206,7 +208,7 @@ export class SearchController {
     let ragOutput: { id: string };
     try {
       ragOutput = await this.ragOutputService.claim({
-        userId: req.user.id,
+        caller: callerOf(req),
         searchQueryId: searchQuery.id,
         ragConfigId: stored.ragConfigId,
       });
@@ -235,7 +237,7 @@ export class SearchController {
 
     try {
       const result = await this.searchRagService.summarize(
-        req.user.id,
+        callerOf(req),
         {
           ragConfigId: stored.ragConfigId,
           citationConfigId: stored.citationConfigId,
@@ -258,10 +260,15 @@ export class SearchController {
 
       // Update the claim row with the generated summary (update-last), plus
       // what a replay needs to look identical.
-      await this.ragOutputService.complete(ragOutput.id, fullText, {
-        status: result.status,
-        sources: result.sources as unknown as Record<string, any>[],
-      });
+      await this.ragOutputService.complete(
+        callerOf(req),
+        ragOutput.id,
+        fullText,
+        {
+          status: result.status,
+          sources: result.sources as unknown as Record<string, any>[],
+        },
+      );
 
       res.write(
         `data: ${JSON.stringify({ type: 'done', status: result.status, ragConfig: result.ragConfig, sources: result.sources })}\n\n`,
@@ -287,7 +294,7 @@ export class SearchController {
   // (public fields only, no apiKey); deleting a config cascades its outputs,
   // so it exists whenever its output does.
   private async replayStoredSummary(
-    userId: string,
+    caller: Caller,
     stored: {
       ragConfigId: string;
       output: string | null;
@@ -298,7 +305,7 @@ export class SearchController {
   ): Promise<void> {
     try {
       const ragConfig = await this.ragConfigService.readOne(
-        userId,
+        caller,
         stored.ragConfigId,
       );
       if (stored.output) {
@@ -338,7 +345,7 @@ export class SearchController {
     @Res() res: Response,
   ): Promise<void> {
     const searchQuery = await this.searchQueryService.readOne({
-      userId: req.user.id,
+      caller: callerOf(req),
       id: query.searchQueryId,
     });
     if (!searchQuery) {
@@ -354,7 +361,7 @@ export class SearchController {
     }
 
     const existing = await this.agentOutputService.readOneForSearch(
-      req.user.id,
+      callerOf(req),
       searchQuery.id,
     );
     if (existing) {
@@ -385,7 +392,10 @@ export class SearchController {
     // agent_output.agent_config_id is a foreign key, so claiming against a
     // missing config would be a constraint error, not a clean 404.
     try {
-      await this.agentConfigService.readOne(req.user.id, stored.agentConfigId);
+      await this.agentConfigService.readOne(
+        callerOf(req),
+        stored.agentConfigId,
+      );
     } catch (error) {
       if (error instanceof AgentConfigNotFoundError) {
         throw new NotFoundException(error.message);
@@ -399,7 +409,7 @@ export class SearchController {
     let agentOutput: { id: string };
     try {
       agentOutput = await this.agentOutputService.claim({
-        userId: req.user.id,
+        caller: callerOf(req),
         searchQueryId: searchQuery.id,
         agentConfigId: stored.agentConfigId,
       });
@@ -419,7 +429,7 @@ export class SearchController {
     let upstream: globalThis.Response;
     try {
       upstream = await this.searchAgentService.run({
-        userId: req.user.id,
+        caller: callerOf(req),
         requestId: req.requestId,
         // Forward whichever credential authenticated this request so the agent
         // can replay it when it calls back into the MCP endpoint: a session
@@ -520,7 +530,12 @@ export class SearchController {
       void requestId;
       void timestamp;
       await this.agentOutputService
-        .complete(agentOutput.id, finalCompletion.answer, completion)
+        .complete(
+          callerOf(req),
+          agentOutput.id,
+          finalCompletion.answer,
+          completion,
+        )
         .catch(() => undefined);
     }
   }

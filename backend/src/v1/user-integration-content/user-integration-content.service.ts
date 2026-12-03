@@ -20,6 +20,9 @@ import { userIntegrationContentLogs } from './user-integration-content.log';
 import { OpenSearchContentService } from './opensearch-content.service';
 import { EmbeddingOpenSearchService } from '../embedding-config/embedding-opensearch.service';
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { Caller } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { userIntegrationContentRecipe } from './user-integration-content.permission';
 
 // Domain Types
 
@@ -44,7 +47,7 @@ export interface UserIntegrationContent {
 // Inputs
 
 export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
-  user?: any;
+  caller: Caller;
   inUserIds?: string[];
   ninUserIds?: string[];
   inUserIntegrationIds?: string[];
@@ -56,7 +59,7 @@ export interface UserIntegrationContentReadManyInput extends BaseReadManyInput {
 }
 
 export interface UserIntegrationContentReadOneInput {
-  user?: any;
+  caller: Caller;
   id: string;
 }
 
@@ -125,7 +128,6 @@ export class UserIntegrationContentService {
     private readonly contextService: ContextService,
     private readonly openSearchContentService: OpenSearchContentService,
     private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   /**
@@ -176,18 +178,14 @@ export class UserIntegrationContentService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      // A caller sees the content of everyone currently in their
-      // organization (Trello Is7LcIGz); inUserIds/ninUserIds narrow that.
-      // Internal/system callers (embedding indexer, polling content-lookup)
-      // don't pass `user` and aren't scoped.
-      if (values.user?.id) {
-        queryBuilder.andWhere('content.userId IN (:...memberIds)', {
-          memberIds:
-            await this.organizationUserService.readMemberUserIdsForUser(
-              values.user.id,
-            ),
-        });
-      }
+      // Only content this caller's grants reach; inUserIds/ninUserIds
+      // narrow that further
+      secure(
+        queryBuilder,
+        userIntegrationContentRecipe,
+        'readMany',
+        values.caller,
+      );
 
       if (values.inUserIds?.length) {
         queryBuilder.andWhere('content.userId IN (:...inUserIds)', {
@@ -343,15 +341,15 @@ export class UserIntegrationContentService {
     );
 
     try {
-      // Anyone in the organization can open its members' content (Trello
-      // Is7LcIGz); permissions will narrow this later.
-      const memberIds =
-        await this.organizationUserService.readMemberUserIdsForUser(
-          values.user.id,
-        );
-      const entity = await this.contentRepository.findOne({
-        where: { id: values.id, userId: In(memberIds) },
-      });
+      // Only content this caller's grants reach is found
+      const entity = await secure(
+        this.contentRepository
+          .createQueryBuilder('content')
+          .where('content.id = :id', { id: values.id }),
+        userIntegrationContentRecipe,
+        'readOne',
+        values.caller,
+      ).getOne();
 
       if (!entity) {
         this.logger.errorWithContext(

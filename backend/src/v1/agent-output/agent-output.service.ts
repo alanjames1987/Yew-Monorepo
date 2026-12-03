@@ -10,17 +10,20 @@ import {
   AgentOutputSearchQueryNotFoundError,
   AgentOutputAlreadyExistsError,
 } from './agent-output.error';
+import { Caller, actingUserId } from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { agentOutputRecipe } from './agent-output.permission';
 
 // Inputs
 
 export interface ClaimAgentOutputInput {
-  userId: string;
+  caller: Caller;
   searchQueryId: string;
   agentConfigId: string;
 }
 
 export interface ReadManyAgentOutputInput {
-  userId: string;
+  caller: Caller;
   skip?: number;
   limit?: number;
   // Standard in* array filter - only include answers for these searches.
@@ -53,6 +56,18 @@ export class AgentOutputService {
    * constraint violation on insert as "already exists" (race backstop).
    */
   async claim(input: ClaimAgentOutputInput): Promise<AgentOutputEntity> {
+    // Only for yourself: the new row's userId is the caller
+    const userId = actingUserId(input.caller);
+    await assertWrite(
+      this.agentOutputRepository.manager,
+      agentOutputRecipe,
+      'claim',
+      input.caller,
+      {
+        userId,
+      },
+    );
+
     // (a) The target search must exist.
     const searchQueryCount = await this.searchQueryRepository.count({
       where: { id: input.searchQueryId },
@@ -73,7 +88,7 @@ export class AgentOutputService {
 
     // (c) Insert the claim row (output null) and return it.
     const claim = this.agentOutputRepository.create({
-      userId: input.userId,
+      userId,
       searchQueryId: input.searchQueryId,
       agentConfigId: input.agentConfigId,
       output: null,
@@ -98,10 +113,23 @@ export class AgentOutputService {
    * (update-last). Sets output and bumps updatedAt for the given id.
    */
   async complete(
+    caller: Caller,
     id: string,
     output: string,
     completion: Record<string, any> | null = null,
   ): Promise<void> {
+    // Only your own claimed row can be completed
+    const own = await secure(
+      this.agentOutputRepository
+        .createQueryBuilder('agentOutput')
+        .where('agentOutput.id = :id', { id }),
+      agentOutputRecipe,
+      'complete',
+      caller,
+    ).getOne();
+    if (!own) {
+      return;
+    }
     await this.agentOutputRepository.update(id, {
       output,
       completion,
@@ -115,12 +143,17 @@ export class AgentOutputService {
    * (qpjOXRxe).
    */
   async readOneForSearch(
-    userId: string,
+    caller: Caller,
     searchQueryId: string,
   ): Promise<AgentOutputEntity | null> {
-    return await this.agentOutputRepository.findOne({
-      where: { userId, searchQueryId },
-    });
+    return await secure(
+      this.agentOutputRepository
+        .createQueryBuilder('agentOutput')
+        .where('agentOutput.searchQueryId = :searchQueryId', { searchQueryId }),
+      agentOutputRecipe,
+      'readOneForSearch',
+      caller,
+    ).getOne();
   }
 
   /**
@@ -131,9 +164,10 @@ export class AgentOutputService {
   async readMany(
     values: ReadManyAgentOutputInput,
   ): Promise<{ total: number; results: AgentOutputEntity[] }> {
-    const queryBuilder = this.agentOutputRepository
-      .createQueryBuilder('agentOutput')
-      .where('agentOutput.userId = :userId', { userId: values.userId });
+    const queryBuilder =
+      this.agentOutputRepository.createQueryBuilder('agentOutput');
+    // Only answers this caller's grants reach
+    secure(queryBuilder, agentOutputRecipe, 'readMany', values.caller);
 
     if (values.inSearchQueryIds && values.inSearchQueryIds.length > 0) {
       queryBuilder.andWhere(

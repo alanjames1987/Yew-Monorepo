@@ -9,17 +9,20 @@ import {
   RagOutputSearchQueryNotFoundError,
   RagOutputAlreadyExistsError,
 } from './rag-output.error';
+import { Caller, actingUserId } from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { ragOutputRecipe } from './rag-output.permission';
 
 // Inputs
 
 export interface ClaimRagOutputInput {
-  userId: string;
+  caller: Caller;
   searchQueryId: string;
   ragConfigId: string;
 }
 
 export interface ReadManyRagOutputInput {
-  userId: string;
+  caller: Caller;
   skip?: number;
   limit?: number;
   // Standard in* array filter - include only rag_outputs for these searches.
@@ -47,6 +50,18 @@ export class RagOutputService {
    * @returns the newly claimed rag_output row
    */
   async claim(input: ClaimRagOutputInput): Promise<RagOutputEntity> {
+    // Only for yourself: the new row's userId is the caller
+    const userId = actingUserId(input.caller);
+    await assertWrite(
+      this.ragOutputRepository.manager,
+      ragOutputRecipe,
+      'claim',
+      input.caller,
+      {
+        userId,
+      },
+    );
+
     // (a) The search being summarized must exist.
     const searchQueryCount = await this.searchQueryRepository.count({
       where: { id: input.searchQueryId },
@@ -67,7 +82,7 @@ export class RagOutputService {
 
     // (c) Insert the claim row with output = null.
     const ragOutput = this.ragOutputRepository.create({
-      userId: input.userId,
+      userId,
       searchQueryId: input.searchQueryId,
       ragConfigId: input.ragConfigId,
       output: null,
@@ -92,10 +107,23 @@ export class RagOutputService {
    * already-claimed rag_output; updatedAt advances via @UpdateDateColumn.
    */
   async complete(
+    caller: Caller,
     id: string,
     output: string,
     extra: { status?: string; sources?: Record<string, any>[] } = {},
   ): Promise<void> {
+    // Only your own claimed row can be completed
+    const own = await secure(
+      this.ragOutputRepository
+        .createQueryBuilder('ragOutput')
+        .where('ragOutput.id = :id', { id }),
+      ragOutputRecipe,
+      'complete',
+      caller,
+    ).getOne();
+    if (!own) {
+      return;
+    }
     await this.ragOutputRepository.update(
       { id },
       {
@@ -111,12 +139,17 @@ export class RagOutputService {
    * to replay a stored summary instead of generating it again (qpjOXRxe).
    */
   async readOneForSearch(
-    userId: string,
+    caller: Caller,
     searchQueryId: string,
   ): Promise<RagOutputEntity | null> {
-    return await this.ragOutputRepository.findOne({
-      where: { userId, searchQueryId },
-    });
+    return await secure(
+      this.ragOutputRepository
+        .createQueryBuilder('ragOutput')
+        .where('ragOutput.searchQueryId = :searchQueryId', { searchQueryId }),
+      ragOutputRecipe,
+      'readOneForSearch',
+      caller,
+    ).getOne();
   }
 
   /**
@@ -126,9 +159,10 @@ export class RagOutputService {
   async readMany(
     input: ReadManyRagOutputInput,
   ): Promise<{ total: number; results: RagOutputEntity[] }> {
-    const queryBuilder = this.ragOutputRepository
-      .createQueryBuilder('ragOutput')
-      .where('ragOutput.userId = :userId', { userId: input.userId });
+    const queryBuilder =
+      this.ragOutputRepository.createQueryBuilder('ragOutput');
+    // Only answers this caller's grants reach
+    secure(queryBuilder, ragOutputRecipe, 'readMany', input.caller);
 
     if (input.inSearchQueryIds && input.inSearchQueryIds.length > 0) {
       queryBuilder.andWhere(

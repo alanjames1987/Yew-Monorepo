@@ -27,6 +27,13 @@ import {
 import { ragConfigLogs } from './rag-config.log';
 
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import {
+  Caller,
+  actingUserId,
+  callerLabel,
+} from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { ragConfigRecipe } from './rag-config.permission';
 
 // Domain types
 
@@ -46,7 +53,7 @@ export interface RagConfig {
 }
 
 export interface RagConfigCreateOneInput {
-  userId: string;
+  caller: Caller;
   provider: string;
   apiKey?: string;
   model: string;
@@ -56,7 +63,7 @@ export interface RagConfigCreateOneInput {
 }
 
 export interface RagConfigUpdateOneInput {
-  userId: string;
+  caller: Caller;
   id: string;
   provider?: string;
   apiKey?: string;
@@ -67,7 +74,7 @@ export interface RagConfigUpdateOneInput {
 }
 
 export interface RagConfigReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
 }
 
 // Service
@@ -139,13 +146,13 @@ export class RagConfigService {
       module: 'RagConfigService',
       method: 'createOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
       provider: values.provider,
     };
 
     this.logger.logWithContext(
       ragConfigLogs.createOneStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
       }),
       context,
@@ -160,12 +167,25 @@ export class RagConfigService {
       context,
     );
 
+    // A new config goes into the caller's organization, which has to be one
+    // where they hold the create grant
+    const organizationId =
+      await this.organizationUserService.readOrganizationIdForUser(
+        actingUserId(values.caller),
+      );
+    await assertWrite(
+      this.ragConfigRepository.manager,
+      ragConfigRecipe,
+      'createOne',
+      values.caller,
+      {
+        organizationId,
+      },
+    );
+
     const entity = this.ragConfigRepository.create({
-      organizationId:
-        await this.organizationUserService.readOrganizationIdForUser(
-          values.userId,
-        ),
-      createdByUserId: values.userId,
+      organizationId,
+      createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
       model: values.model,
@@ -178,12 +198,15 @@ export class RagConfigService {
 
     // Snapshot the new config into the append-only history. Defensive inside
     // the hook, so a history-write failure can't break the create.
-    await this.ragConfigHistoryService.recordSnapshot(saved, values.userId);
+    await this.ragConfigHistoryService.recordSnapshot(
+      saved,
+      actingUserId(values.caller),
+    );
 
     this.logger.logWithContext(
       ragConfigLogs.createOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
         provider: values.provider,
       }),
       context,
@@ -199,22 +222,19 @@ export class RagConfigService {
       module: 'RagConfigService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      ragConfigLogs.readManyStarting.replace({ userId: values.userId }),
+      ragConfigLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb = this.ragConfigRepository.createQueryBuilder('rag_config');
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        values.userId,
-      );
-    qb.where('rag_config.organization_id = :organizationId', {
-      organizationId,
-    });
+    // Only configs in organizations where this caller holds the grant
+    secure(qb, ragConfigRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('rag_config.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -233,8 +253,8 @@ export class RagConfigService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<RagConfig> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<RagConfig> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toRagConfig(entity);
   }
 
@@ -243,10 +263,10 @@ export class RagConfigService {
       module: 'RagConfigService',
       method: 'updateOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
-    const entity = await this.findOwned(values.userId, values.id);
+    const entity = await this.findOwned(values.caller, values.id, 'updateOne');
 
     // Only re-validate when something the adapter is built from changed
     if (
@@ -282,12 +302,15 @@ export class RagConfigService {
 
     // Snapshot the updated config into the append-only history. Defensive
     // inside the hook, so a history-write failure can't break the update.
-    await this.ragConfigHistoryService.recordSnapshot(saved, values.userId);
+    await this.ragConfigHistoryService.recordSnapshot(
+      saved,
+      actingUserId(values.caller),
+    );
 
     this.logger.logWithContext(
       ragConfigLogs.updateOneComplete.replace({
         id: saved.id,
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
@@ -295,18 +318,21 @@ export class RagConfigService {
     return this.toRagConfig(saved);
   }
 
-  async deleteOne(userId: string, id: string): Promise<void> {
-    const entity = await this.findOwned(userId, id);
+  async deleteOne(caller: Caller, id: string): Promise<void> {
+    const entity = await this.findOwned(caller, id, 'deleteOne');
 
     await this.ragConfigRepository.remove(entity);
 
     this.logger.logWithContext(
-      ragConfigLogs.deleteOneComplete.replace({ id, userId }),
+      ragConfigLogs.deleteOneComplete.replace({
+        id,
+        userId: callerLabel(caller),
+      }),
       {
         module: 'RagConfigService',
         method: 'deleteOne',
         ...this.contextService.getLoggingContext(),
-        userId,
+        userId: callerLabel(caller),
       },
     );
   }
@@ -318,22 +344,33 @@ export class RagConfigService {
    * path (readOne()).
    */
   async readOneWithCredentialsForUser(
-    userId: string,
+    caller: Caller,
     id: string,
   ): Promise<RagConfig> {
-    const entity = await this.findOwned(userId, id);
+    const entity = await this.findOwned(
+      caller,
+      id,
+      'readOneWithCredentialsForUser',
+    );
     return this.toRagConfig(entity, { includeCredentials: true });
   }
 
+  // Finds a config only if this caller's grants reach it with this method,
+  // so one outside their organizations is "not found"
   private async findOwned(
-    userId: string,
+    caller: Caller,
     id: string,
+    method:
+      'readOne' | 'updateOne' | 'deleteOne' | 'readOneWithCredentialsForUser',
   ): Promise<RagConfigEntity> {
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(userId);
-    const entity = await this.ragConfigRepository.findOne({
-      where: { id, organizationId },
-    });
+    const entity = await secure(
+      this.ragConfigRepository
+        .createQueryBuilder('rag_config')
+        .where('rag_config.id = :id', { id }),
+      ragConfigRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

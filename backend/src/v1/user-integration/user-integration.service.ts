@@ -34,7 +34,9 @@ import {
 } from './user-integration.error';
 
 import { userIntegrationLogs } from './user-integration.log';
-import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { userIntegrationRecipe } from './user-integration.permission';
+import { Caller, systemCaller } from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
 
 // Domain Types
 
@@ -63,7 +65,7 @@ export interface UserIntegration {
 // inputs
 
 export interface UserIntegrationCreateOneInput {
-  user?: any;
+  caller: Caller;
   userId: string;
   integrationDomain: string;
   name?: string;
@@ -73,7 +75,7 @@ export interface UserIntegrationCreateOneInput {
 }
 
 export interface UserIntegrationReadManyInput extends BaseReadManyInput {
-  user?: any;
+  caller: Caller;
   inUserIds?: string[];
   ninUserIds?: string[];
   integrationDomain?: string;
@@ -82,12 +84,12 @@ export interface UserIntegrationReadManyInput extends BaseReadManyInput {
 }
 
 export interface UserIntegrationReadOneInput {
-  user?: any;
+  caller: Caller;
   id: string;
 }
 
 export interface UserIntegrationUpdateOneInput {
-  user?: any;
+  caller: Caller;
   id: string;
   integrationDomain?: string;
   name?: string | null;
@@ -101,7 +103,7 @@ export interface UserIntegrationUpdateOneInput {
 }
 
 export interface UserIntegrationDeleteOneInput {
-  user?: any;
+  caller: Caller;
   id: string;
 }
 
@@ -111,6 +113,13 @@ export interface UserIntegrationReadManyOutput {
   total: number;
   results: UserIntegration[];
 }
+
+// The OAuth callback acts for the user who started authorize(), which
+// already checked their grant; the state token in their session ties the
+// two together, and the reauth path checks they own the integration.
+const OAUTH_CALLBACK = systemCaller(
+  'the OAuth callback, for the user who started authorize',
+);
 
 // Service
 
@@ -124,7 +133,6 @@ export class UserIntegrationService {
     private readonly integrationLoaderService: IntegrationLoaderService,
     private readonly userIntegrationContentService: UserIntegrationContentService,
     private readonly integrationConfigService: IntegrationConfigService,
-    private readonly organizationUserService: OrganizationUserService,
     // forwardRef: UserIntegrationEmbeddingConfigService also depends on this
     // service (ownership checks), and createOne below calls back into it to
     // attach always-apply embedding configs.
@@ -221,6 +229,14 @@ export class UserIntegrationService {
     if (!this.integrationLoaderService.get(values.integrationDomain)) {
       throw new UserIntegrationDomainNotFoundError(values.integrationDomain);
     }
+
+    await assertWrite(
+      this.userIntegrationRepository.manager,
+      userIntegrationRecipe,
+      'createOne',
+      values.caller,
+      { userId: values.userId },
+    );
 
     try {
       const now = new Date();
@@ -320,16 +336,8 @@ export class UserIntegrationService {
 
       applyBaseReadManyFilters(queryBuilder, values);
 
-      // A caller sees the integrations of everyone currently in their
-      // organization. Internal callers (no `user`) aren't scoped.
-      if (values.user?.id) {
-        queryBuilder.andWhere('user_integration.userId IN (:...memberIds)', {
-          memberIds:
-            await this.organizationUserService.readMemberUserIdsForUser(
-              values.user.id,
-            ),
-        });
-      }
+      // Only the integrations this caller's grants reach
+      secure(queryBuilder, userIntegrationRecipe, 'readMany', values.caller);
 
       if (values.inUserIds?.length) {
         queryBuilder.andWhere('user_integration.userId IN (:...inUserIds)', {
@@ -587,22 +595,15 @@ export class UserIntegrationService {
     );
 
     try {
-      const whereClause: any = { id: values.id };
-
-      // Anyone in the organization can act on its members' integrations, not
-      // only the owner (permissions come later). Internal callers (polling,
-      // credential refresh) pass no `user` and aren't scoped.
-      if (values.user?.id) {
-        whereClause.userId = In(
-          await this.organizationUserService.readMemberUserIdsForUser(
-            values.user.id,
-          ),
-        );
-      }
-
-      const entity = await this.userIntegrationRepository.findOne({
-        where: whereClause,
-      });
+      // Only an integration this caller's grants reach is found
+      const entity = await secure(
+        this.userIntegrationRepository
+          .createQueryBuilder('user_integration')
+          .where('user_integration.id = :id', { id: values.id }),
+        userIntegrationRecipe,
+        'readOne',
+        values.caller,
+      ).getOne();
 
       if (!entity) {
         this.logger.errorWithContext(
@@ -666,22 +667,15 @@ export class UserIntegrationService {
     );
 
     try {
-      const whereClause: any = { id: values.id };
-
-      // Anyone in the organization can act on its members' integrations, not
-      // only the owner (permissions come later). Internal callers (polling,
-      // credential refresh) pass no `user` and aren't scoped.
-      if (values.user?.id) {
-        whereClause.userId = In(
-          await this.organizationUserService.readMemberUserIdsForUser(
-            values.user.id,
-          ),
-        );
-      }
-
-      const entity = await this.userIntegrationRepository.findOne({
-        where: whereClause,
-      });
+      // Only an integration this caller's grants reach is found
+      const entity = await secure(
+        this.userIntegrationRepository
+          .createQueryBuilder('user_integration')
+          .where('user_integration.id = :id', { id: values.id }),
+        userIntegrationRecipe,
+        'updateOne',
+        values.caller,
+      ).getOne();
 
       if (!entity) {
         this.logger.errorWithContext(
@@ -812,22 +806,15 @@ export class UserIntegrationService {
     );
 
     try {
-      const whereClause: any = { id: values.id };
-
-      // Anyone in the organization can act on its members' integrations, not
-      // only the owner (permissions come later). Internal callers (polling,
-      // credential refresh) pass no `user` and aren't scoped.
-      if (values.user?.id) {
-        whereClause.userId = In(
-          await this.organizationUserService.readMemberUserIdsForUser(
-            values.user.id,
-          ),
-        );
-      }
-
-      const entity = await this.userIntegrationRepository.findOne({
-        where: whereClause,
-      });
+      // Only an integration this caller's grants reach is found
+      const entity = await secure(
+        this.userIntegrationRepository
+          .createQueryBuilder('user_integration')
+          .where('user_integration.id = :id', { id: values.id }),
+        userIntegrationRecipe,
+        'deleteOne',
+        values.caller,
+      ).getOne();
 
       if (!entity) {
         this.logger.errorWithContext(
@@ -884,11 +871,22 @@ export class UserIntegrationService {
    * @throws {Error} When integration is not found or doesn't support OAuth
    */
   async authorize(
+    caller: Caller,
     integrationDomain: string,
     userId: string,
     session: any,
     name?: string,
   ): Promise<string> {
+    // Starting OAuth creates an integration for userId once it completes, so
+    // it needs the same grant and owner check as createOne
+    await assertWrite(
+      this.userIntegrationRepository.manager,
+      userIntegrationRecipe,
+      'authorize',
+      caller,
+      { userId },
+    );
+
     // Load integration class
     const integrationData =
       this.integrationLoaderService.get(integrationDomain);
@@ -1074,6 +1072,7 @@ export class UserIntegrationService {
 
         // Verify the integration exists and user owns it
         const existingIntegration = await this.readOne({
+          caller: OAUTH_CALLBACK,
           id: userIntegrationId,
         });
 
@@ -1087,6 +1086,7 @@ export class UserIntegrationService {
 
         // Update credentials and reset syncStatus to ACTIVE
         await this.updateOne({
+          caller: OAUTH_CALLBACK,
           id: userIntegrationId,
           credentials,
           syncStatus: UserIntegrationSyncStatus.ACTIVE,
@@ -1104,6 +1104,7 @@ export class UserIntegrationService {
 
         // Save integration to database
         const userIntegration = await this.createOne({
+          caller: OAUTH_CALLBACK,
           userId: session.oauth.userId,
           integrationDomain: manifest.domain,
           credentials,

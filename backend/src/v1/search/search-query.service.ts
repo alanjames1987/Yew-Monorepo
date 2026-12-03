@@ -6,11 +6,14 @@ import {
   SearchQueryEntity,
   SearchQuerySource,
 } from './entities/search-query.entity';
+import { Caller, actingUserId } from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { searchQueryRecipe } from './search-query.permission';
 
 // Inputs
 
 export interface CreateSearchQueryInput {
-  userId: string;
+  caller: Caller;
   query: Record<string, any>;
   source: SearchQuerySource;
   // The first (up to) 10 results this search returned, in rank order. Optional
@@ -24,7 +27,7 @@ export interface CreateSearchQueryInput {
 }
 
 export interface ReadManySearchQueryInput {
-  userId: string;
+  caller: Caller;
   skip?: number;
   limit?: number;
   // Standard in*/nin* array filters on origin - include only / exclude these
@@ -48,8 +51,18 @@ export class SearchQueryService {
    * @returns The created search query record
    */
   async createOne(values: CreateSearchQueryInput): Promise<SearchQueryEntity> {
+    // Only for yourself: the new row's userId is the caller
+    const userId = actingUserId(values.caller);
+    await assertWrite(
+      this.searchQueryRepository.manager,
+      searchQueryRecipe,
+      'createOne',
+      values.caller,
+      { userId },
+    );
+
     const searchQuery = this.searchQueryRepository.create({
-      userId: values.userId,
+      userId,
       query: values.query,
       source: values.source,
       topResults: values.topResults ?? null,
@@ -66,9 +79,22 @@ export class SearchQueryService {
    * button) never overwrites the snapshot taken when the search first ran.
    */
   async setTopResultsIfEmpty(
+    caller: Caller,
     id: string,
     topResults: Record<string, any>[],
   ): Promise<void> {
+    // Only your own search can be written to
+    const own = await secure(
+      this.searchQueryRepository
+        .createQueryBuilder('searchQuery')
+        .where('searchQuery.id = :id', { id }),
+      searchQueryRecipe,
+      'setTopResultsIfEmpty',
+      caller,
+    ).getOne();
+    if (!own) {
+      return;
+    }
     await this.searchQueryRepository.update(
       { id, topResults: IsNull() },
       { topResults },
@@ -81,12 +107,17 @@ export class SearchQueryService {
    * endpoint never reveals another user's query ids).
    */
   async readOne(values: {
-    userId: string;
+    caller: Caller;
     id: string;
   }): Promise<SearchQueryEntity | null> {
-    return await this.searchQueryRepository.findOne({
-      where: { id: values.id, userId: values.userId },
-    });
+    return await secure(
+      this.searchQueryRepository
+        .createQueryBuilder('searchQuery')
+        .where('searchQuery.id = :id', { id: values.id }),
+      searchQueryRecipe,
+      'readOne',
+      values.caller,
+    ).getOne();
   }
 
   /**
@@ -98,9 +129,10 @@ export class SearchQueryService {
   ): Promise<{ total: number; results: SearchQueryEntity[] }> {
     // Query builder (not findAndCount's object `where`) so inSources and
     // ninSources can both constrain the same `source` column at once.
-    const queryBuilder = this.searchQueryRepository
-      .createQueryBuilder('searchQuery')
-      .where('searchQuery.userId = :userId', { userId: values.userId });
+    const queryBuilder =
+      this.searchQueryRepository.createQueryBuilder('searchQuery');
+    // Only searches this caller's grants reach
+    secure(queryBuilder, searchQueryRecipe, 'readMany', values.caller);
 
     if (values.inSources && values.inSources.length > 0) {
       queryBuilder.andWhere('searchQuery.source IN (:...inSources)', {

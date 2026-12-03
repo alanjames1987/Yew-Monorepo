@@ -59,6 +59,7 @@ import {
 } from './dto/response.dto';
 
 import { UserIntegrationSyncStatus } from './entities/user-integration.entity';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('User Integration')
 @UseGuards(AuthorizationGuard)
@@ -86,7 +87,7 @@ export class UserIntegrationController {
   ): Promise<UserIntegrationCreateOneResponseDTO> {
     try {
       const result = await this.userIntegrationService.createOne({
-        user: req.user,
+        caller: callerOf(req),
         userId: req.user.id,
         integrationDomain: body.integrationDomain,
         name: body.name,
@@ -117,7 +118,7 @@ export class UserIntegrationController {
     @Query() query: UserIntegrationReadManyQueryDTO,
   ): Promise<UserIntegrationReadManyResponseDTO> {
     const { total, results } = await this.userIntegrationService.readMany({
-      user: req.user,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -144,7 +145,7 @@ export class UserIntegrationController {
     try {
       // Fetch the user integration (scoped to the caller's organization) and get domain
       const integration = await this.userIntegrationService.readOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
       });
 
@@ -160,6 +161,7 @@ export class UserIntegrationController {
       // Use existing authorize() method to generate OAuth URL
       // This will create session.oauth with state, userId, integration domain
       const authUrl = await this.userIntegrationService.authorize(
+        callerOf(req),
         integration.integrationDomain,
         req.session.userId,
         req.session,
@@ -194,7 +196,7 @@ export class UserIntegrationController {
   ): Promise<UserIntegrationReadOneResponseDTO> {
     try {
       const result = await this.userIntegrationService.readOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
       });
 
@@ -226,7 +228,7 @@ export class UserIntegrationController {
   ): Promise<UserIntegrationUpdateOneResponseDTO> {
     try {
       const result = await this.userIntegrationService.updateOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
         name: body.name,
         credentials: body.credentials,
@@ -261,7 +263,7 @@ export class UserIntegrationController {
   ): Promise<void> {
     try {
       await this.userIntegrationService.deleteOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
       });
     } catch (error) {
@@ -288,6 +290,7 @@ export class UserIntegrationController {
       // OAuth session so it can be applied when the integration is created in
       // the callback (OAuth integrations aren't created via the POST API).
       const authUrl = await this.userIntegrationService.authorize(
+        callerOf(req),
         integration,
         userId,
         req.session,

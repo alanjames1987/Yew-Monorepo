@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { loadCaller, UserCaller } from '../../common/permission/caller';
+
 import { GrantEntity } from './entities/grant.entity';
 import { OrganizationEntity } from '../organization/entities/organization.entity';
 
@@ -13,6 +15,13 @@ export class GrantAuthService {
     @InjectRepository(GrantEntity)
     private readonly grantRepository: Repository<GrantEntity>,
   ) {}
+
+  // Who a signed-in request acts for: the user and every grant they hold,
+  // with the organization or team each one is on. Services narrow their
+  // queries with it (Trello RF4uCiqn).
+  async readCaller(userId: string): Promise<UserCaller> {
+    return loadCaller(this.grantRepository.manager, userId);
+  }
 
   // Every permission the user holds, in any organization or team. An
   // organization's owner always has `*` (Trello KN5RHk0D), whatever their

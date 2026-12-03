@@ -3,6 +3,7 @@ import { UserService } from '../../user/user.service';
 import { UserIntegrationService } from '../user-integration.service';
 import { UserNotFoundError } from '../../user/user.error';
 import { UserIntegrationAlreadyExistsError } from '../user-integration.error';
+import { systemCaller } from '../../../common/permission/caller';
 
 @Command({
   name: 'user-integration:create',
@@ -34,13 +35,20 @@ export class UserIntegrationCreateCommand extends CommandRunner {
       // Find user by email or id
       let user;
       if (userId) {
-        user = await this.userService.readOne({ id: userId });
+        user = await this.userService.readOne({
+          caller: systemCaller('the user-integration:create CLI command'),
+          id: userId,
+        });
       } else {
-        user = await this.userService.readOne({ email: email });
+        user = await this.userService.readOne({
+          caller: systemCaller('the user-integration:create CLI command'),
+          email,
+        });
       }
 
       // Create the integration
       const integration = await this.integrationService.createOne({
+        caller: systemCaller('the user-integration:create CLI command'),
         userId: user.id,
         integrationDomain: domain,
         credentials: {}, // Empty credentials for hello-world

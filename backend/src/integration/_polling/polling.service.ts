@@ -81,6 +81,7 @@ import { BaseTaskOutput } from '../_base/main';
 import { ContentReconciliationService } from './content-reconciliation.service';
 import { pollingLogs } from './polling.log';
 import { OutputSaveFailedError } from './polling.error';
+import { systemCaller } from '../../common/permission/caller';
 
 @Injectable()
 export class PollingService {
@@ -120,6 +121,7 @@ export class PollingService {
       // `user` passed - this is the internal/polling access path, not a
       // user-scoped request (see UserIntegrationService.readOne).
       const userIntegration = await this.userIntegrationService.readOne({
+        caller: systemCaller('the poller'),
         id: userIntegrationId,
       });
 
@@ -179,6 +181,7 @@ export class PollingService {
     const nextSyncAt = new Date(now.getTime() + pollIntervalMinutes * 60000);
 
     await this.userIntegrationService.updateOne({
+      caller: systemCaller('the poller'),
       id: userIntegrationId,
       lastSyncAt: now,
       nextSyncAt,
@@ -210,10 +213,12 @@ export class PollingService {
     };
 
     const userIntegration = await this.userIntegrationService.readOne({
+      caller: systemCaller('the poller'),
       id: userIntegrationId,
     });
 
     await this.userIntegrationService.updateOne({
+      caller: systemCaller('the poller'),
       id: userIntegrationId,
       syncState: { ...(userIntegration.syncState || {}), ...syncState },
     });

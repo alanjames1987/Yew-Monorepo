@@ -25,6 +25,9 @@ import {
 } from './user-integration-embedding-config.error';
 
 import { userIntegrationEmbeddingConfigLogs } from './user-integration-embedding-config.log';
+import { Caller, systemCaller } from '../../common/permission/caller';
+import { assertWrite, secure } from '../../common/permission/secure';
+import { userIntegrationEmbeddingConfigRecipe } from './user-integration-embedding-config.permission';
 
 // Domain types
 
@@ -38,13 +41,13 @@ export interface UserIntegrationEmbeddingConfig {
 }
 
 export interface UserIntegrationEmbeddingConfigCreateOneInput {
-  userId: string;
+  caller: Caller;
   userIntegrationId: string;
   embeddingConfigId: string;
 }
 
 export interface UserIntegrationEmbeddingConfigReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
   inUserIntegrationIds?: string[];
   ninUserIntegrationIds?: string[];
   inEmbeddingConfigIds?: string[];
@@ -52,7 +55,7 @@ export interface UserIntegrationEmbeddingConfigReadManyInput extends BaseReadMan
 }
 
 export interface UserIntegrationEmbeddingConfigDeleteOneInput {
-  userId: string;
+  caller: Caller;
   id: string;
 }
 
@@ -86,7 +89,6 @@ export class UserIntegrationEmbeddingConfigService {
     @Inject(forwardRef(() => UserIntegrationService))
     private readonly userIntegrationService: UserIntegrationService,
     private readonly embeddingConfigService: EmbeddingConfigService,
-    private readonly organizationUserService: OrganizationUserService,
     private readonly embeddingReindexProducer: EmbeddingReindexProducer,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
@@ -124,21 +126,30 @@ export class UserIntegrationEmbeddingConfigService {
       context,
     );
 
-    // Ownership check on both sides - throws UserIntegrationNotFoundError
-    // / EmbeddingConfigNotFoundError if either doesn't belong to this
-    // user. Also doubles as the parent lookup that denormalized fields
-    // get copied from below - every parent id a child needs comes from
-    // its immediate parent's own row, not from request input, so each
-    // level only ever has to look one step up (see
-    // plans/advanced-search-vector-embeddings.md).
+    // The integration has to be one the caller could update, and the
+    // config one they could read (the recipe's references), or either is
+    // "not found"
+    await assertWrite(
+      this.repository.manager,
+      userIntegrationEmbeddingConfigRecipe,
+      'createOne',
+      values.caller,
+      {
+        userIntegrationId: values.userIntegrationId,
+        embeddingConfigId: values.embeddingConfigId,
+      },
+    );
+
+    // The parent lookup that denormalized fields get copied from below -
+    // every parent id a child needs comes from its immediate parent's own
+    // row, not from request input (see
+    // plans/advanced-search-vector-embeddings.md). Already checked above.
     const userIntegration = await this.userIntegrationService.readOne({
-      user: { id: values.userId },
+      caller: systemCaller(
+        'UserIntegrationEmbeddingConfigService.createOne, after assertWrite',
+      ),
       id: values.userIntegrationId,
     });
-    await this.embeddingConfigService.readOne(
-      values.userId,
-      values.embeddingConfigId,
-    );
 
     const entity = this.repository.create({
       userId: userIntegration.userId,
@@ -257,7 +268,9 @@ export class UserIntegrationEmbeddingConfigService {
       try {
         attached.push(
           await this.createOne({
-            userId,
+            caller: systemCaller(
+              'attachAlwaysApplyConfigs, for a new integration of this user',
+            ),
             userIntegrationId,
             embeddingConfigId: config.id,
           }),
@@ -294,7 +307,6 @@ export class UserIntegrationEmbeddingConfigService {
       module: 'UserIntegrationEmbeddingConfigService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
     };
 
     this.logger.logWithContext(
@@ -305,13 +317,9 @@ export class UserIntegrationEmbeddingConfigService {
     const qb = this.repository.createQueryBuilder(
       'user_integration_embedding_config',
     );
-    // Attachments on the integrations of everyone currently in the caller's
-    // organization (Trello Is7LcIGz). user_id is the integration's owner.
-    qb.where('user_integration_embedding_config.user_id IN (:...memberIds)', {
-      memberIds: await this.organizationUserService.readMemberUserIdsForUser(
-        values.userId,
-      ),
-    });
+    // Only attachments this caller's grants reach. user_id is the
+    // integration's owner.
+    secure(qb, userIntegrationEmbeddingConfigRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
     if (values.inUserIntegrationIds?.length) {
@@ -360,17 +368,17 @@ export class UserIntegrationEmbeddingConfigService {
   }
 
   async readOne(
-    userId: string,
+    caller: Caller,
     id: string,
   ): Promise<UserIntegrationEmbeddingConfig> {
-    const entity = await this.repository.findOne({
-      where: {
-        id,
-        userId: In(
-          await this.organizationUserService.readMemberUserIdsForUser(userId),
-        ),
-      },
-    });
+    const entity = await secure(
+      this.repository
+        .createQueryBuilder('user_integration_embedding_config')
+        .where('user_integration_embedding_config.id = :id', { id }),
+      userIntegrationEmbeddingConfigRecipe,
+      'readOne',
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(
@@ -407,16 +415,16 @@ export class UserIntegrationEmbeddingConfigService {
       context,
     );
 
-    const entity = await this.repository.findOne({
-      where: {
-        id: values.id,
-        userId: In(
-          await this.organizationUserService.readMemberUserIdsForUser(
-            values.userId,
-          ),
-        ),
-      },
-    });
+    const entity = await secure(
+      this.repository
+        .createQueryBuilder('user_integration_embedding_config')
+        .where('user_integration_embedding_config.id = :id', {
+          id: values.id,
+        }),
+      userIntegrationEmbeddingConfigRecipe,
+      'deleteOne',
+      values.caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

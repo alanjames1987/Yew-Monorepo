@@ -27,6 +27,7 @@ import {
   buildSearchRagUserPrompt,
   searchRagStatus,
 } from './search-rag.prompt';
+import { Caller, callerLabel } from '../../common/permission/caller';
 
 // Inputs
 
@@ -87,7 +88,7 @@ export class SearchRagService {
   ) {}
 
   async summarize(
-    userId: string,
+    caller: Caller,
     input: SearchRagInput,
     onChunk: (text: string) => void,
   ): Promise<SearchRagOutput> {
@@ -96,13 +97,13 @@ export class SearchRagService {
       module: 'SearchRagService',
       method: 'summarize',
       ...this.contextService.getLoggingContext(),
-      userId,
+      userId: callerLabel(caller),
       ragConfigId,
     };
 
     // Throws RagConfigNotFoundError (-> 404) before any search runs
     const ragConfig = await this.ragConfigService.readOneWithCredentialsForUser(
-      userId,
+      caller,
       ragConfigId,
     );
     const { apiKey, ...publicRagConfig } = ragConfig;
@@ -117,7 +118,7 @@ export class SearchRagService {
     // result page stuffed into the model. See
     // SearchService.searchForRag.
     const { items } = await this.searchService.searchForRag(
-      userId,
+      caller,
       searchInput,
     );
 
@@ -171,7 +172,7 @@ export class SearchRagService {
         try {
           const citationConfig =
             await this.citationConfigService.readOneWithCredentialsForUser(
-              userId,
+              caller,
               citationConfigId,
             );
           sources = await this.scoreCitations(

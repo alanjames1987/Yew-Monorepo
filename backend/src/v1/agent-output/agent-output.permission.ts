@@ -11,20 +11,14 @@ export const agentOutputRecipe = defineRecipe<
   resource: 'agentOutput',
   entity: AgentOutputEntity,
   methods: {
-    // No restriction here: only another service calls this, and that service
-    // has already restricted the request (see the reason).
-    // Question: should saving an answer need its own grant, or is search.agent
-    // enough?
-    claim: {
-      internal:
-        'the search controller while answering, after search.agent is checked',
-    },
-    // No restriction here: only another service calls this, and that service
-    // has already restricted the request (see the reason).
-    complete: {
-      internal:
-        'the search controller while answering, after search.agent is checked',
-    },
+    // Only for yourself, with no grant needed: the new row's userId must be
+    // you, or the write is refused. The search controller checks the search
+    // grant before claiming.
+    claim: { own: 'userId' },
+    // Only your own rows, with no grant needed: includes rows whose userId is
+    // you and nothing else. The row to change is looked up through this
+    // filter, so a row outside it is "not found".
+    complete: { own: 'userId' },
     // Includes rows whose userId is you, if you hold agentOutput.readMany in
     // any organization or team. Every other row is left out, and without the
     // grant no rows match.

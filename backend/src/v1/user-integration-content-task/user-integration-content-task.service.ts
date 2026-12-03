@@ -20,6 +20,9 @@ import {
 import { UserIntegrationContentTaskNotFoundError } from './user-integration-content-task.error';
 
 import { userIntegrationContentTaskLogs } from './user-integration-content-task.log';
+import { Caller, callerLabel } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { userIntegrationContentTaskRecipe } from './user-integration-content-task.permission';
 
 // Domain type
 
@@ -43,7 +46,7 @@ export interface UserIntegrationContentTask {
 }
 
 export interface UserIntegrationContentTaskReadManyInput extends BaseReadManyInput {
-  userId: string;
+  caller: Caller;
   inStatuses?: string[];
   inIntegrationDomains?: string[];
   ninIntegrationDomains?: string[];
@@ -79,7 +82,6 @@ export class UserIntegrationContentTaskService {
     private readonly taskRepository: Repository<UserIntegrationContentTaskEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toTask(
@@ -114,24 +116,20 @@ export class UserIntegrationContentTaskService {
       module: 'UserIntegrationContentTaskService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
       userIntegrationContentTaskLogs.readManyStarting.replace({
-        userId: values.userId,
+        userId: callerLabel(values.caller),
       }),
       context,
     );
 
     const qb = this.taskRepository.createQueryBuilder('task');
-    // Tasks for the integrations of everyone currently in the caller's
-    // organization (Trello Is7LcIGz); user_id is the integration's owner.
-    qb.where('task.user_id IN (:...memberIds)', {
-      memberIds: await this.organizationUserService.readMemberUserIdsForUser(
-        values.userId,
-      ),
-    });
+    // Only tasks this caller's grants reach; user_id is the integration's
+    // owner
+    secure(qb, userIntegrationContentTaskRecipe, 'readMany', values.caller);
 
     if (values.inStatuses?.length) {
       qb.andWhere('task.status IN (:...inStatuses)', {
@@ -171,17 +169,17 @@ export class UserIntegrationContentTaskService {
   }
 
   async readOne(
-    userId: string,
+    caller: Caller,
     id: string,
   ): Promise<UserIntegrationContentTask> {
-    const entity = await this.taskRepository.findOne({
-      where: {
-        id,
-        userId: In(
-          await this.organizationUserService.readMemberUserIdsForUser(userId),
-        ),
-      },
-    });
+    const entity = await secure(
+      this.taskRepository
+        .createQueryBuilder('task')
+        .where('task.id = :id', { id }),
+      userIntegrationContentTaskRecipe,
+      'readOne',
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(

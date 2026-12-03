@@ -5,18 +5,31 @@ import { SearchService } from './search.service';
 // came back with snippet: '' and the agent (which only sees snippets) had no
 // evidence the match was real - e.g. "I am vengeance. I am the night." whose
 // OCR'd transcript reads "l am vengeance. lam the night." only matched here.
+const access = {
+  caller: {
+    kind: 'user',
+    userId: 'user-1',
+    grants: [
+      { permission: 'search.results', organizationId: 'org-1', teamId: null },
+    ],
+  },
+  method: 'search',
+};
+
 function buildService(hits: any[], entities: any[]) {
   const openSearchClient = {
     search: jest.fn().mockResolvedValue({
       body: { hits: { total: { value: hits.length }, hits } },
     }),
   };
-  const contentRepository = { find: jest.fn().mockResolvedValue(entities) };
+  // reachableUserIds reads members through the manager; user-1 holds only
+  // the plain search grant here, so it reaches just themselves
+  const contentRepository = {
+    find: jest.fn().mockResolvedValue(entities),
+    manager: { query: jest.fn().mockResolvedValue([]) },
+  };
   const logger = { logWithContext: jest.fn(), errorWithContext: jest.fn() };
   const contextService = { getLoggingContext: jest.fn().mockReturnValue({}) };
-  const organizationUserService = {
-    readMemberUserIdsForUser: jest.fn().mockResolvedValue(['user-1']),
-  };
   const userIntegrationService = {
     readIdsByUserIds: jest.fn().mockResolvedValue(['ui-1']),
   };
@@ -28,7 +41,6 @@ function buildService(hits: any[], entities: any[]) {
     undefined as any,
     logger as any,
     contextService as any,
-    organizationUserService as any,
     userIntegrationService as any,
   );
   return { service, openSearchClient };
@@ -54,7 +66,7 @@ function entity(id: string) {
 describe('searchOpenSearchChunks snippet', () => {
   it('requests a chunkText highlight', async () => {
     const { service, openSearchClient } = buildService([], []);
-    await (service as any).searchOpenSearchChunks('user-1', { q: 'x' });
+    await (service as any).searchOpenSearchChunks(access, { q: 'x' });
     const body = openSearchClient.search.mock.calls[0][0].body;
     expect(body.highlight.fields).toEqual({ chunkText: {} });
     expect(body.highlight.number_of_fragments).toBe(1);
@@ -74,7 +86,7 @@ describe('searchOpenSearchChunks snippet', () => {
       ],
       [entity('c2'), entity('c1')],
     );
-    const result = await (service as any).searchOpenSearchChunks('user-1', {
+    const result = await (service as any).searchOpenSearchChunks(access, {
       q: 'I am vengeance. I am the night.',
     });
     expect(result.results.map((r: any) => [r.id, r.snippet])).toEqual([

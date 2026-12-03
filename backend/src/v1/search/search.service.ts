@@ -33,6 +33,9 @@ import {
 } from './search-rag.prompt';
 import { OrganizationUserService } from '../organization-user/organization-user.service';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
+import { Caller, callerLabel } from '../../common/permission/caller';
+import { reachableUserIds } from '../../common/permission/secure';
+import { searchRecipe } from './search.permission';
 
 // Fallback passage length (chars) when a candidate has no matching chunk in
 // the chunk index - the reranker gets a truncated slice of searchableText
@@ -364,6 +367,13 @@ interface EngineSearchResult {
 
 // Service
 
+// Who a search acts for, and which of search's methods decides what they
+// reach (search.results for search, search.rag for searchForRag)
+interface SearchAccess {
+  caller: Caller;
+  method: 'search' | 'searchForRag';
+}
+
 @Injectable()
 export class SearchService {
   constructor(
@@ -376,22 +386,25 @@ export class SearchService {
     private readonly rerankConfigService: RerankConfigService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
     private readonly userIntegrationService: UserIntegrationService,
   ) {}
 
   /**
-   * What a search may return: the content of everyone currently in the
-   * caller's organization, so its members find each other's content
-   * (Trello Is7LcIGz). Content belongs to users, so membership decides
-   * access; permissions will narrow this later. The indexes are filtered by
-   * those members' integration ids.
+   * What a search may return: the content of the people this caller's
+   * search grant reaches - themselves, plus everyone their `.others` grants
+   * cover (Trello RF4uCiqn). The indexes are filtered by those people's
+   * integration ids; OpenSearch can't run secure()'s SQL, so this is the
+   * same rule turned into a list.
    */
   private async readOrganizationScope(
-    userId: string,
+    access: SearchAccess,
   ): Promise<{ memberUserIds: string[]; userIntegrationIds: string[] }> {
-    const memberUserIds =
-      await this.organizationUserService.readMemberUserIdsForUser(userId);
+    const memberUserIds = await reachableUserIds(
+      this.contentRepository.manager,
+      access.caller,
+      searchRecipe,
+      access.method,
+    );
     const userIntegrationIds =
       await this.userIntegrationService.readIdsByUserIds(memberUserIds);
     return { memberUserIds, userIntegrationIds };
@@ -591,14 +604,14 @@ export class SearchService {
 
   private dispatchEngine(
     engine: SearchEngine,
-    userId: string,
+    access: SearchAccess,
     values: SearchReadManyInput,
   ): Promise<EngineSearchResult> {
     switch (engine) {
       case SearchEngine.OPENSEARCH:
-        return this.searchOpenSearch(userId, values);
+        return this.searchOpenSearch(access, values);
       case SearchEngine.OPENSEARCH_CHUNKS:
-        return this.searchOpenSearchChunks(userId, values);
+        return this.searchOpenSearchChunks(access, values);
       default:
         throw new Error(`Unsupported search engine: ${engine}`);
     }
@@ -722,7 +735,7 @@ export class SearchService {
    * (pagination owns limit); topN is a summary-stage concern.
    */
   private async applyRerank(
-    userId: string,
+    access: SearchAccess,
     values: SearchReadManyInput,
     rerankConfig: RerankConfig,
     candidateWindow: number,
@@ -740,7 +753,7 @@ export class SearchService {
         .filter((c): c is UserIntegrationContent => Boolean(c));
     }
 
-    const passages = await this.getBestPassages(userId, values.q, windowIds);
+    const passages = await this.getBestPassages(access, values.q, windowIds);
 
     const documents = windowIds.map((id) => {
       const chunk = passages.get(id);
@@ -827,7 +840,7 @@ export class SearchService {
    * searchableText). Mirrors searchOpenSearchChunks' matcher.
    */
   private async getBestPassages(
-    userId: string,
+    access: SearchAccess,
     query: string,
     contentIds: string[],
   ): Promise<Map<string, string>> {
@@ -836,7 +849,7 @@ export class SearchService {
       return passages;
     }
 
-    const scope = await this.readOrganizationScope(userId);
+    const scope = await this.readOrganizationScope(access);
 
     const request = {
       index: CONTENT_CHUNKS_INDEX,
@@ -891,14 +904,18 @@ export class SearchService {
    * @returns Object containing total count and array of content domain objects
    */
   async search(
-    userId: string,
+    caller: Caller,
     values: SearchReadManyInput,
+    // Which grant decides whose content is searched: search.results, or
+    // search.rag when searchForRag calls this
+    method: SearchAccess['method'] = 'search',
   ): Promise<SearchReadManyOutput> {
+    const access: SearchAccess = { caller, method };
     const context = {
       module: 'SearchService',
       method: 'search',
       ...this.contextService.getLoggingContext(),
-      userId,
+      userId: callerLabel(access.caller),
       query: values.q,
     };
 
@@ -928,7 +945,7 @@ export class SearchService {
         try {
           rerankConfig =
             await this.rerankConfigService.readOneWithCredentialsForUser(
-              userId,
+              access.caller,
               values.rerankConfigId,
             );
         } catch (error) {
@@ -973,12 +990,12 @@ export class SearchService {
       const [engineResults, vectorResults] = await Promise.all([
         Promise.all(
           engines.map((engine) =>
-            this.dispatchEngine(engine, userId, matchValues),
+            this.dispatchEngine(engine, access, matchValues),
           ),
         ),
         Promise.all(
           embeddingConfigId
-            ? [this.searchVectorConfig(userId, embeddingConfigId, matchValues)]
+            ? [this.searchVectorConfig(access, embeddingConfigId, matchValues)]
             : [],
         ),
       ]);
@@ -1046,7 +1063,7 @@ export class SearchService {
       // content record - hydrate whatever wasn't already fetched by a
       // text engine in one batch query.
       if (missingIds.size > 0) {
-        const { memberUserIds } = await this.readOrganizationScope(userId);
+        const { memberUserIds } = await this.readOrganizationScope(access);
         const missingEntities = await this.contentRepository.find({
           where: { id: In(Array.from(missingIds)), userId: In(memberUserIds) },
         });
@@ -1131,7 +1148,7 @@ export class SearchService {
       if (rerankConfig) {
         try {
           results = await this.applyRerank(
-            userId,
+            access,
             values,
             rerankConfig,
             candidateWindow,
@@ -1235,18 +1252,19 @@ export class SearchService {
    * caller falls back to its searchableText.
    */
   async searchForRag(
-    userId: string,
+    caller: Caller,
     values: SearchReadManyInput,
   ): Promise<{
     total: number;
     items: { content: UserIntegrationContent; passage: string | null }[];
   }> {
+    const access: SearchAccess = { caller, method: 'searchForRag' };
     let topK = SEARCH_RAG_DEFAULT_TOP_K;
     if (values.rerankConfigId) {
       try {
         const rerankConfig =
           await this.rerankConfigService.readOneWithCredentialsForUser(
-            userId,
+            access.caller,
             values.rerankConfigId,
           );
         if (rerankConfig.topN) {
@@ -1263,15 +1281,19 @@ export class SearchService {
     // rerankConfigId is present, so these K are the reranked best - not just
     // the fusion-order top K. Force offset 0 / limit K regardless of any
     // page skip/limit the caller passed through.
-    const { total, results } = await this.search(userId, {
-      ...values,
-      skip: 0,
-      limit: topK,
-      debug: false,
-    });
+    const { total, results } = await this.search(
+      caller,
+      {
+        ...values,
+        skip: 0,
+        limit: topK,
+        debug: false,
+      },
+      'searchForRag',
+    );
 
     const passages = await this.getBestPassages(
-      userId,
+      access,
       values.q,
       results.map((result) => result.id),
     );
@@ -1291,14 +1313,14 @@ export class SearchService {
    * filters.
    */
   private async searchOpenSearch(
-    userId: string,
+    access: SearchAccess,
     values: SearchReadManyInput,
   ): Promise<EngineSearchResult> {
     const context = {
       module: 'SearchService',
       method: 'searchOpenSearch',
       ...this.contextService.getLoggingContext(),
-      userId,
+      userId: callerLabel(access.caller),
       query: values.q,
     };
 
@@ -1314,7 +1336,7 @@ export class SearchService {
       // a `.keyword` subfield - they're never full-text searched, only
       // filtered via exact term/terms, so no analyzed sibling exists to
       // route around.
-      const scope = await this.readOrganizationScope(userId);
+      const scope = await this.readOrganizationScope(access);
       const filter: Record<string, any>[] = [
         { terms: { userIntegrationId: scope.userIntegrationIds } },
       ];
@@ -1579,19 +1601,19 @@ export class SearchService {
    * contentIds-only contract).
    */
   private async searchOpenSearchChunks(
-    userId: string,
+    access: SearchAccess,
     values: SearchReadManyInput,
   ): Promise<EngineSearchResult> {
     const context = {
       module: 'SearchService',
       method: 'searchOpenSearchChunks',
       ...this.contextService.getLoggingContext(),
-      userId,
+      userId: callerLabel(access.caller),
       query: values.q,
     };
 
     try {
-      const scope = await this.readOrganizationScope(userId);
+      const scope = await this.readOrganizationScope(access);
       const filter: Record<string, any>[] = [
         { terms: { userIntegrationId: scope.userIntegrationIds } },
       ];
@@ -1764,7 +1786,7 @@ export class SearchService {
    * list and crowd out a genuinely different result.
    */
   private async searchVectorConfig(
-    userId: string,
+    access: SearchAccess,
     embeddingConfigId: string,
     values: SearchReadManyInput,
   ): Promise<{
@@ -1777,7 +1799,7 @@ export class SearchService {
       module: 'SearchService',
       method: 'searchVectorConfig',
       ...this.contextService.getLoggingContext(),
-      userId,
+      userId: callerLabel(access.caller),
       embeddingConfigId,
       query: values.q,
     };
@@ -1785,7 +1807,7 @@ export class SearchService {
     try {
       const config =
         await this.embeddingConfigService.readOneWithCredentialsForUser(
-          userId,
+          access.caller,
           embeddingConfigId,
         );
 
@@ -1812,7 +1834,7 @@ export class SearchService {
         await this.embeddingOpenSearchService.searchVector(
           embeddingConfigId,
           queryVector,
-          (await this.readOrganizationScope(userId)).userIntegrationIds,
+          (await this.readOrganizationScope(access)).userIntegrationIds,
           {
             k: (skip + limit) * 4,
             inUserIntegrationIds: values.inUserIntegrationIds,

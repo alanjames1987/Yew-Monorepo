@@ -14,6 +14,7 @@ import { SearchQueryService } from '../../v1/search/search-query.service';
 import { SearchReadManyQueryDTO } from '../../v1/search/dto/request.dto';
 
 import { mcpToolResult } from '../mcp-tool-result';
+import { callerOf, UserCaller } from '../../common/permission/caller';
 
 // Header the agent sends naming the user search it is answering (qpjOXRxe).
 // Must match PARENT_SEARCH_QUERY_ID_HEADER in agent/src/mcp-client.ts.
@@ -179,7 +180,7 @@ export class SearchTool {
     },
     @McpRawRequest() req: BaseRequest,
   ) {
-    const userId = req.user.id;
+    const caller = callerOf(req);
 
     // z.iso.datetime() validated these as ISO strings - the rest of the
     // pipeline (SearchQueryService, SearchReadManyQueryDTO) still wants
@@ -204,17 +205,17 @@ export class SearchTool {
       embeddingConfigId,
     });
 
-    const { total, results } = await this.searchService.search(userId, query);
+    const { total, results } = await this.searchService.search(caller, query);
 
     const parentSearchQueryId = await this.resolveParentSearchQueryId(
-      userId,
+      caller,
       req,
     );
 
     // Record the search after running it so we can keep the first 10 results
     // in rank order on the row (ddB2QGJ2), same as the REST search path.
     await this.searchQueryService.createOne({
-      userId,
+      caller,
       source: 'mcp',
       parentSearchQueryId,
       ipAddress: req.ip ?? null,
@@ -260,7 +261,7 @@ export class SearchTool {
   // attach their searches to another user's history. Anything else (no
   // header, malformed, someone else's, deleted) records no parent.
   private async resolveParentSearchQueryId(
-    userId: string,
+    caller: UserCaller,
     req: BaseRequest,
   ): Promise<string | null> {
     const raw = req.headers?.[PARENT_SEARCH_QUERY_ID_HEADER];
@@ -268,7 +269,12 @@ export class SearchTool {
     if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
       return null;
     }
-    const parent = await this.searchQueryService.readOne({ userId, id: value });
-    return parent ? parent.id : null;
+    const parent = await this.searchQueryService.readOne({
+      caller,
+      id: value,
+    });
+    // Reading it may reach other people's searches (with .others); only the
+    // caller's own can be a parent
+    return parent && parent.userId === caller.userId ? parent.id : null;
   }
 }

@@ -49,6 +49,7 @@ import {
   EmbeddingConfigReadOneResponseDTO,
   EmbeddingConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Scoped to embedding_config itself - create/validate/provision, list,
 // get, rename, delete. Attaching a config to an integration is a separate resource, see
@@ -76,7 +77,7 @@ export class EmbeddingConfigController {
   ): Promise<EmbeddingConfigCreateOneResponseDTO> {
     try {
       const result = await this.embeddingConfigService.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         provider: body.provider,
         model: body.model,
         baseUrl: body.baseUrl,
@@ -104,7 +105,7 @@ export class EmbeddingConfigController {
     @Query() query: EmbeddingConfigReadManyQueryDTO,
   ): Promise<EmbeddingConfigReadManyResponseDTO> {
     const { total, results } = await this.embeddingConfigService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -123,7 +124,10 @@ export class EmbeddingConfigController {
     @Param('id') id: string,
   ): Promise<EmbeddingConfigReadOneResponseDTO> {
     try {
-      const result = await this.embeddingConfigService.readOne(req.user.id, id);
+      const result = await this.embeddingConfigService.readOne(
+        callerOf(req),
+        id,
+      );
       return new EmbeddingConfigReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof EmbeddingConfigNotFoundError) {
@@ -144,7 +148,7 @@ export class EmbeddingConfigController {
   ): Promise<EmbeddingConfigUpdateOneResponseDTO> {
     try {
       const result = await this.embeddingConfigService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         id,
         name: body.name,
         alwaysApply: body.alwaysApply,
@@ -170,7 +174,7 @@ export class EmbeddingConfigController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.embeddingConfigService.deleteOne(req.user.id, id);
+      await this.embeddingConfigService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof EmbeddingConfigNotFoundError) {
         throw new NotFoundException(error.message);

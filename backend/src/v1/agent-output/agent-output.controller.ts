@@ -15,6 +15,7 @@ import {
   AgentOutputReadManyQueryDTO,
   AgentOutputReadManyResponseDTO,
 } from './dto/agent-output.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // Read-only list of the caller's generated agent answers, newest first.
 // Claiming and completing happen inline on the search flow (see the search
@@ -37,7 +38,7 @@ export class AgentOutputController {
     @Query() query: AgentOutputReadManyQueryDTO,
   ): Promise<AgentOutputReadManyResponseDTO> {
     const { total, results } = await this.agentOutputService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       skip: query.skip,
       limit: query.limit,
       inSearchQueryIds: query.inSearchQueryIds,

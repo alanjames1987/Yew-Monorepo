@@ -65,6 +65,7 @@ import {
 } from '../_base/main';
 
 import { UserIntegrationContentService } from '../../v1/user-integration-content/user-integration-content.service';
+import { systemCaller } from '../../common/permission/caller';
 
 /**
  * The "have I already got this?" lookups an integration needs while running
@@ -89,6 +90,7 @@ export class UserIntegrationContentLookup {
     }
 
     const { results } = await this.userIntegrationContentService.readMany({
+      caller: systemCaller('the poller, looking up content it already synced'),
       inUserIntegrationIds: [this.userIntegrationId],
       inExternalIds: externalIds,
     });

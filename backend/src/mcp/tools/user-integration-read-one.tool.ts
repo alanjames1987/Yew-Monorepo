@@ -8,6 +8,7 @@ import { BaseRequest } from '../../common/dto/requests';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 
 import { mcpToolResult } from '../mcp-tool-result';
+import { callerOf } from '../../common/permission/caller';
 
 const outputSchema = z.object({
   userIntegrationId: z.string(),
@@ -46,7 +47,7 @@ export class UserIntegrationReadOneTool {
     // without it (the internal polling system's path) reads any row.
     const integration = await this.userIntegrationService.readOne({
       id: userIntegrationId,
-      user: { id: req.user.id },
+      caller: callerOf(req),
     });
 
     const item = {

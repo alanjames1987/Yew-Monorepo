@@ -57,6 +57,7 @@ import {
   UserReadBootstrapStatusResponseDTO,
   UserUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('User')
 // First run and your own account (me) need no grant
@@ -143,7 +144,7 @@ export class UserController {
   ): Promise<UserCreateOneResponseDTO> {
     try {
       const result = await this.userService.createOne({
-        user: req.user,
+        caller: callerOf(req),
         name: body.name,
         email: body.email,
         password: body.password,
@@ -169,7 +170,7 @@ export class UserController {
     @Query() query: UserReadManyQueryDTO,
   ): Promise<UserReadManyResponseDTO> {
     const { total, results } = await this.userService.readMany({
-      user: req.user,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -186,7 +187,7 @@ export class UserController {
   async readOneMe(@Req() req: BaseRequest): Promise<UserReadOneMeResponseDTO> {
     try {
       const result = await this.userService.readOneMe({
-        user: req.user,
+        caller: callerOf(req),
       });
 
       return new UserReadOneMeResponseDTO({
@@ -216,7 +217,7 @@ export class UserController {
   ): Promise<UserReadOneResponseDTO> {
     try {
       const result = await this.userService.readOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
       });
 
@@ -255,7 +256,7 @@ export class UserController {
     }
     try {
       const result = await this.userService.updateOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
         name: body.name,
       });
@@ -293,7 +294,7 @@ export class UserController {
     }
     try {
       await this.userService.deleteOne({
-        user: req.user,
+        caller: callerOf(req),
         id,
       });
     } catch (error) {

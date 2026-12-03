@@ -1,3 +1,4 @@
+import type { UserCaller } from '../permission/caller';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 import { Request } from 'express';
@@ -28,11 +29,16 @@ export interface BaseRequest extends Request {
   // this property is attached to the request by express-session
   session: any;
 
-  // this property is attached to the request by AuthorizationGuard
-  user: any;
+  // this property is attached to the request by AuthorizationGuard. Its id
+  // is typed so it can't be passed where a Caller is expected.
+  user: { id: string; [key: string]: any };
 
   // every permission the user holds, attached by GrantGuard
   grants?: string[];
+
+  // who services act for: the user and their grants, attached by
+  // AuthorizationGuard and McpAuthorizationGuard (Trello RF4uCiqn)
+  caller?: UserCaller;
 
   // these properties are attached by TracingInterceptor for distributed tracing
   traceId?: string;

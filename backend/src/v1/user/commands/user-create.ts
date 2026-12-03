@@ -2,6 +2,7 @@ import { Command, CommandRunner, Option } from 'nest-commander';
 import { UserService } from '../user.service';
 import { UserAlreadyExistsError } from '../user.error';
 import { password } from '@inquirer/prompts';
+import { systemCaller } from '../../../common/permission/caller';
 
 @Command({
   name: 'user:create',
@@ -29,6 +30,7 @@ export class UserCreateCommand extends CommandRunner {
 
       // Create user
       const user = await this.userService.createOne({
+        caller: systemCaller('the user:create CLI command'),
         email,
         name: name || '',
         password: passwordValue,

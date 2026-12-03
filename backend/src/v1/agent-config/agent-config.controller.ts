@@ -51,6 +51,7 @@ import {
   AgentConfigServiceStatusResponseDTO,
   AgentConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { callerOf } from '../../common/permission/caller';
 
 @ApiTags('Agent Config')
 @UseGuards(AuthorizationGuard)
@@ -72,7 +73,7 @@ export class AgentConfigController {
   ): Promise<AgentConfigCreateOneResponseDTO> {
     try {
       const result = await this.agentConfigService.createOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,
@@ -99,7 +100,7 @@ export class AgentConfigController {
     @Query() query: AgentConfigReadManyQueryDTO,
   ): Promise<AgentConfigReadManyResponseDTO> {
     const { total, results } = await this.agentConfigService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -127,7 +128,7 @@ export class AgentConfigController {
     @Param('id') id: string,
   ): Promise<AgentConfigReadOneResponseDTO> {
     try {
-      const result = await this.agentConfigService.readOne(req.user.id, id);
+      const result = await this.agentConfigService.readOne(callerOf(req), id);
       return new AgentConfigReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof AgentConfigNotFoundError) {
@@ -148,7 +149,7 @@ export class AgentConfigController {
   ): Promise<AgentConfigUpdateOneResponseDTO> {
     try {
       const result = await this.agentConfigService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         id,
         provider: body.provider,
         apiKey: body.apiKey,
@@ -180,7 +181,7 @@ export class AgentConfigController {
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.agentConfigService.deleteOne(req.user.id, id);
+      await this.agentConfigService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof AgentConfigNotFoundError) {
         throw new NotFoundException(error.message);

@@ -8,9 +8,10 @@ import { AgentConfigService } from '../agent-config/agent-config.service';
 import { CitationConfigService } from '../citation-config/citation-config.service';
 
 import { AgentBootstrapRequest } from './search-agent.types';
+import { Caller, callerLabel } from '../../common/permission/caller';
 
 export interface SearchAgentInput {
-  userId: string;
+  caller: Caller;
   requestId: string;
   cookie: string;
   // The full `Authorization` header value (e.g. `Bearer <apiKey>`) when the
@@ -64,13 +65,13 @@ export class SearchAgentService {
       module: 'SearchAgentService',
       method: 'run',
       ...this.contextService.getLoggingContext(),
-      userId: input.userId,
+      userId: callerLabel(input.caller),
       agentConfigId: input.agentConfigId,
     };
 
     const agentConfig =
       await this.agentConfigService.readOneWithCredentialsForUser(
-        input.userId,
+        input.caller,
         input.agentConfigId,
       );
 
@@ -79,7 +80,7 @@ export class SearchAgentService {
     // Optional: omitted => the agent emits no sources.
     const citationConfig = input.citationConfigId
       ? await this.citationConfigService.readOneWithCredentialsForUser(
-          input.userId,
+          input.caller,
           input.citationConfigId,
         )
       : null;

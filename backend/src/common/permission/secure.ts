@@ -9,7 +9,6 @@ import { MethodRule, Recipe } from './recipe';
 // back the same query, narrowed. Writes go through assertWrite instead,
 // since a new row has nothing to filter on.
 //
-// PROTOTYPE for review: nothing calls these yet.
 
 export class SecureRefusedError extends ForbiddenException {
   constructor(reason: string) {
@@ -207,6 +206,22 @@ export async function assertWrite(
     throw new SecureRefusedError(`Missing the grant ${permission}`);
   }
 
+  // An update may change the field that says who owns the row: the new
+  // owner has to be one the caller could reach with this same rule, so a
+  // row can't be moved out of the caller's reach (or into someone else's)
+  if (rule.rows && rule.rows.field in values) {
+    const value = values[rule.rows.field];
+    const reachable =
+      rule.rows.is === 'self'
+        ? await reachableUserIds(manager, user, recipe, method)
+        : await reachableOrganizationIds(manager, user, permission);
+    if (!reachable.includes(value as string)) {
+      throw new SecureRefusedError(
+        `${rule.rows.field} has to be someone or somewhere you can reach with ${permission}`,
+      );
+    }
+  }
+
   for (const [key, subject] of Object.entries(rule.values ?? {})) {
     const value = values[key];
     if (subject === 'self' && value !== user.userId) {
@@ -253,4 +268,77 @@ export async function assertWrite(
       throw new SecureRefusedError(`${key} was not found`);
     }
   }
+}
+
+// The organizations where the caller holds a permission, directly or
+// through a grant on one of the organization's teams
+async function reachableOrganizationIds(
+  manager: EntityManager,
+  caller: UserCaller,
+  permission: string,
+): Promise<string[]> {
+  const held = scopesHolding(caller, permission);
+  const teamOrganizations: { organization_id: string }[] = held.teamIds.length
+    ? await manager.query(
+        'SELECT organization_id FROM team WHERE id = ANY($1)',
+        [held.teamIds],
+      )
+    : [];
+  return [
+    ...new Set([
+      ...held.organizationIds,
+      ...teamOrganizations.map((row) => row.organization_id),
+    ]),
+  ];
+}
+
+/**
+ * The user ids whose rows a caller reaches with a method whose rule is
+ * `rows: { is: 'self' }`: themselves if they hold the grant anywhere, plus
+ * everyone their `.others` grants cover. For stores secure() can't narrow
+ * with SQL, like OpenSearch, which filter on these ids instead. A system
+ * caller is refused: it isn't narrowed, so it has no list.
+ */
+export async function reachableUserIds(
+  manager: EntityManager,
+  caller: Caller,
+  recipe: Recipe<any, any>,
+  method: string,
+): Promise<string[]> {
+  const rule = ruleFor(recipe, method);
+  if (caller.kind === 'system') {
+    throw new Error(
+      `reachableUserIds is for user callers; ${method} was called by the system`,
+    );
+  }
+  if (!rule.rows || rule.rows.is !== 'self') {
+    throw new Error(`${method} doesn't own rows by user, so has no user ids`);
+  }
+  const permission = permissionFor(recipe, method, rule);
+  const ids = new Set<string>();
+
+  const held = scopesHolding(caller, permission);
+  if (held.organizationIds.length || held.teamIds.length) {
+    ids.add(caller.userId);
+  }
+
+  if (rule.rows.withOthers === 'members') {
+    const others = scopesHolding(caller, `${permission}.others`);
+    if (others.organizationIds.length) {
+      const rows: { user_id: string }[] = await manager.query(
+        'SELECT user_id FROM organization_user WHERE organization_id = ANY($1)',
+        [others.organizationIds],
+      );
+      rows.forEach((row) => ids.add(row.user_id));
+    }
+    if (others.teamIds.length) {
+      const rows: { user_id: string }[] = await manager.query(
+        'SELECT user_id FROM team_user WHERE team_id = ANY($1)',
+        [others.teamIds],
+      );
+      rows.forEach((row) => ids.add(row.user_id));
+    }
+  }
+
+  return [...ids];
 }

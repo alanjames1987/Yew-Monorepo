@@ -31,6 +31,7 @@ import {
   SearchQueryReadOneResponseDTO,
   SearchQueryResult,
 } from './dto/search-query.dto';
+import { callerOf } from '../../common/permission/caller';
 
 // A search is a saved record (qpjOXRxe): POST creates it and starts the chain
 // (results, summary and agent then run by its id, see SearchController); the
@@ -57,7 +58,7 @@ export class SearchQueryController {
     @Body() body: SearchQueryCreateOneBodyDTO,
   ): Promise<SearchQueryCreateOneResponseDTO> {
     const entity = await this.searchQueryService.createOne({
-      userId: req.user.id,
+      caller: callerOf(req),
       source: 'api',
       ipAddress: req.ip ?? null,
       query: {
@@ -93,7 +94,7 @@ export class SearchQueryController {
     @Query() query: SearchQueryReadManyQueryDTO,
   ): Promise<SearchQueryReadManyResponseDTO> {
     const { total, results } = await this.searchQueryService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       skip: query.skip,
       limit: query.limit,
       inSources: query.inSources,
@@ -115,7 +116,7 @@ export class SearchQueryController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<SearchQueryReadOneResponseDTO> {
     const entity = await this.searchQueryService.readOne({
-      userId: req.user.id,
+      caller: callerOf(req),
       id,
     });
     if (!entity) {

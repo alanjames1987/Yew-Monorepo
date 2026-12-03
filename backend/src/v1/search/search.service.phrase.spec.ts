@@ -13,7 +13,6 @@ function build(query: string, field?: string): Record<string, any>[] {
     undefined as any,
     undefined as any,
     undefined as any,
-    undefined as any,
   );
   return (service as any).buildChunkPhraseShoulds(query, field);
 }

@@ -22,6 +22,7 @@ import {
   UserSettingUpdateOneResponseDTO,
 } from './dto/response.dto';
 import { GrantPublic } from '../../common/auth/grant.decorator';
+import { callerOf } from '../../common/permission/caller';
 
 // A singleton per-user resource (one row, lazily created), so there is no
 // collection: GET reads the caller's settings and PATCH updates them. No
@@ -39,7 +40,7 @@ export class UserSettingController {
   @Get()
   @ApiOkResponse({ type: UserSettingReadOneResponseDTO })
   async read(@Req() req: BaseRequest): Promise<UserSettingReadOneResponseDTO> {
-    const result = await this.userSettingService.read(req.user.id);
+    const result = await this.userSettingService.read(callerOf(req));
     return new UserSettingReadOneResponseDTO({ result });
   }
 
@@ -52,7 +53,7 @@ export class UserSettingController {
   ): Promise<UserSettingUpdateOneResponseDTO> {
     try {
       const result = await this.userSettingService.updateOne({
-        userId: req.user.id,
+        caller: callerOf(req),
         defaultSearchEmbeddingConfigId: body.defaultSearchEmbeddingConfigId,
         defaultRagConfigId: body.defaultRagConfigId,
         defaultAgentConfigId: body.defaultAgentConfigId,

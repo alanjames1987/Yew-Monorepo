@@ -5,12 +5,21 @@ import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { UserService } from '../../v1/user/user.service';
 
 import { ApiKeyAuthService } from '../../v1/api-key/api-key-auth.service';
+import { GrantAuthService } from '../../v1/grant/grant-auth.service';
+import { systemCaller } from '../permission/caller';
+
+// Loading who a credential belongs to happens before there is a caller
+const SIGNING_IN = systemCaller(
+  'signing in: loading the user a session or token belongs to',
+);
 
 @Injectable()
 export class AuthorizationGuard implements CanActivate {
   constructor(
     private readonly userService: UserService,
     private readonly apiKeyAuthService: ApiKeyAuthService,
+    // From the @Global GrantAuthModule, like ApiKeyAuthService
+    protected readonly grantAuthService: GrantAuthService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -38,9 +47,10 @@ export class AuthorizationGuard implements CanActivate {
       }
 
       request.user = await this.userService.readOne({
-        user: 'system',
+        caller: SIGNING_IN,
         id: userId,
       });
+      request.caller = await this.grantAuthService.readCaller(userId);
 
       return true;
     }
@@ -54,11 +64,14 @@ export class AuthorizationGuard implements CanActivate {
     }
 
     const user = await this.userService.readOne({
-      user: 'system',
+      caller: SIGNING_IN,
       id: request.session.userId,
     });
 
     request.user = user;
+    // Who services act for: every query they run is narrowed to what this
+    // caller's grants reach (Trello RF4uCiqn)
+    request.caller = await this.grantAuthService.readCaller(user.id);
 
     return true;
   }

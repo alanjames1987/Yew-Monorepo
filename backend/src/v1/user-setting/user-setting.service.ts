@@ -19,6 +19,9 @@ import { CitationConfigNotFoundError } from '../citation-config/citation-config.
 import { UserSettingEntity } from './entities/user-setting.entity';
 import { UserSettingConfigNotFoundError } from './user-setting.error';
 import { userSettingLogs } from './user-setting.log';
+import { Caller, actingUserId } from '../../common/permission/caller';
+import { secure } from '../../common/permission/secure';
+import { userSettingRecipe } from './user-setting.permission';
 
 // Domain types
 
@@ -37,7 +40,7 @@ export interface UserSetting {
 // Every field is optional. Omitted (undefined) leaves the current value
 // untouched; an explicit null clears that default.
 export interface UserSettingUpdateOneInput {
-  userId: string;
+  caller: Caller;
   defaultSearchEmbeddingConfigId?: string | null;
   defaultRagConfigId?: string | null;
   defaultAgentConfigId?: string | null;
@@ -82,10 +85,23 @@ export class UserSettingService {
 
   // Lazily get-or-create the singleton row. A user always has conceptual
   // settings; the row just doesn't exist until first touched.
-  private async getOrCreateEntity(userId: string): Promise<UserSettingEntity> {
-    const existing = await this.userSettingRepository.findOne({
-      where: { userId },
-    });
+  //
+  // The recipe's `own` rule narrows the read to the caller's own row, so a
+  // caller only ever gets their own settings.
+  private async getOrCreateEntity(
+    caller: Caller,
+    method: 'read' | 'updateOne',
+  ): Promise<UserSettingEntity> {
+    const userId = actingUserId(caller);
+    const findOwn = () =>
+      secure(
+        this.userSettingRepository.createQueryBuilder('user_setting'),
+        userSettingRecipe,
+        method,
+        caller,
+      ).getOne();
+
+    const existing = await findOwn();
     if (existing) {
       return existing;
     }
@@ -105,9 +121,7 @@ export class UserSettingService {
     try {
       return await this.userSettingRepository.save(created);
     } catch (error) {
-      const fallback = await this.userSettingRepository.findOne({
-        where: { userId },
-      });
+      const fallback = await findOwn();
       if (fallback) {
         return fallback;
       }
@@ -115,7 +129,8 @@ export class UserSettingService {
     }
   }
 
-  async read(userId: string): Promise<UserSetting> {
+  async read(caller: Caller): Promise<UserSetting> {
+    const userId = actingUserId(caller);
     const context = {
       module: 'UserSettingService',
       method: 'read',
@@ -128,7 +143,7 @@ export class UserSettingService {
       context,
     );
 
-    const entity = await this.getOrCreateEntity(userId);
+    const entity = await this.getOrCreateEntity(caller, 'read');
 
     this.logger.logWithContext(
       userSettingLogs.readComplete.replace({ userId }),
@@ -139,15 +154,16 @@ export class UserSettingService {
   }
 
   async updateOne(values: UserSettingUpdateOneInput): Promise<UserSetting> {
+    const userId = actingUserId(values.caller);
     const context = {
       module: 'UserSettingService',
       method: 'updateOne',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId,
     };
 
     this.logger.logWithContext(
-      userSettingLogs.updateStarting.replace({ userId: values.userId }),
+      userSettingLogs.updateStarting.replace({ userId }),
       context,
     );
 
@@ -156,42 +172,42 @@ export class UserSettingService {
     // readOne against the owning config service (scoped by userId) is what
     // enforces that. A null clears the default and skips validation.
     await this.assertOwned(
-      values.userId,
+      userId,
       'embedding',
       values.defaultSearchEmbeddingConfigId,
-      (id) => this.embeddingConfigService.readOne(values.userId, id),
+      (id) => this.embeddingConfigService.readOne(values.caller, id),
       EmbeddingConfigNotFoundError,
     );
     await this.assertOwned(
-      values.userId,
+      userId,
       'rag',
       values.defaultRagConfigId,
-      (id) => this.ragConfigService.readOne(values.userId, id),
+      (id) => this.ragConfigService.readOne(values.caller, id),
       RagConfigNotFoundError,
     );
     await this.assertOwned(
-      values.userId,
+      userId,
       'agent',
       values.defaultAgentConfigId,
-      (id) => this.agentConfigService.readOne(values.userId, id),
+      (id) => this.agentConfigService.readOne(values.caller, id),
       AgentConfigNotFoundError,
     );
     await this.assertOwned(
-      values.userId,
+      userId,
       'rerank',
       values.defaultRerankConfigId,
-      (id) => this.rerankConfigService.readOne(values.userId, id),
+      (id) => this.rerankConfigService.readOne(values.caller, id),
       RerankConfigNotFoundError,
     );
     await this.assertOwned(
-      values.userId,
+      userId,
       'citation',
       values.defaultCitationConfigId,
-      (id) => this.citationConfigService.readOne(values.userId, id),
+      (id) => this.citationConfigService.readOne(values.caller, id),
       CitationConfigNotFoundError,
     );
 
-    const entity = await this.getOrCreateEntity(values.userId);
+    const entity = await this.getOrCreateEntity(values.caller, 'updateOne');
 
     if (values.defaultSearchEmbeddingConfigId !== undefined) {
       entity.defaultSearchEmbeddingConfigId =
@@ -213,7 +229,7 @@ export class UserSettingService {
     const saved = await this.userSettingRepository.save(entity);
 
     this.logger.logWithContext(
-      userSettingLogs.updateComplete.replace({ userId: values.userId }),
+      userSettingLogs.updateComplete.replace({ userId }),
       context,
     );
 

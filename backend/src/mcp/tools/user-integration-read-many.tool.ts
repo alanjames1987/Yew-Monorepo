@@ -8,6 +8,7 @@ import { BaseRequest } from '../../common/dto/requests';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 
 import { mcpToolResult } from '../mcp-tool-result';
+import { callerOf } from '../../common/permission/caller';
 
 const outputSchema = z.object({
   items: z.array(
@@ -61,7 +62,7 @@ export class UserIntegrationReadManyTool {
     // Passing `user` scopes this to the caller's organization's
     // integrations (see UserIntegrationReadOneTool).
     const { total, results } = await this.userIntegrationService.readMany({
-      user: { id: req.user.id },
+      caller: callerOf(req),
       skip,
       limit,
     });
