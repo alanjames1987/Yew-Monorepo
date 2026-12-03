@@ -14,6 +14,12 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
   resource: 'userIntegrationEmbeddingConfig',
   entity: UserIntegrationEmbeddingConfigEntity,
   methods: {
+    // A write, so nothing is filtered: it is refused unless you hold
+    // userIntegrationEmbeddingConfig.createOne in some organization or team.
+    // userIntegrationId must point at a userIntegration you could updateOne
+    // (checked with that recipe), or it is "not found". embeddingConfigId must
+    // point at a embeddingConfig you could readOne (checked with that recipe),
+    // or it is "not found".
     // The owner is copied from the integration, so there's no owner value to
     // check: you attach to an integration you could update, with a config you
     // could read
@@ -30,13 +36,36 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
         },
       },
     },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
     attachAlwaysApplyConfigs: {
       internal:
         'UserIntegrationService.createOne, attaching the always-apply configs',
     },
+    // Includes rows whose userId is you, if you hold
+    // userIntegrationEmbeddingConfig.readMany in any organization or team. With
+    // userIntegrationEmbeddingConfig.readMany.others on an organization, also
+    // rows whose userId is any member of it; on a team, only that team's
+    // members. Every other row is left out, and without the grant no rows
+    // match.
     readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // Includes rows whose userId is you, if you hold
+    // userIntegrationEmbeddingConfig.readOne in any organization or team. With
+    // userIntegrationEmbeddingConfig.readOne.others on an organization, also
+    // rows whose userId is any member of it; on a team, only that team's
+    // members. Every other row is left out, and without the grant no rows
+    // match.
     readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // Includes rows whose userId is you, if you hold
+    // userIntegrationEmbeddingConfig.deleteOne in any organization or team.
+    // With userIntegrationEmbeddingConfig.deleteOne.others on an organization,
+    // also rows whose userId is any member of it; on a team, only that team's
+    // members. Every other row is left out, and without the grant no rows
+    // match. The row to change is looked up through this filter, so a row
+    // outside it is "not found".
     deleteOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     readManyAttached: { system: 'the embedding indexer' },
   },
 });

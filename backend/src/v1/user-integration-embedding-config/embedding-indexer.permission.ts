@@ -7,8 +7,14 @@ export const embeddingIndexerRecipe = defineRecipe<
   EmbeddingIndexerService
 >({
   methods: {
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     indexOne: { system: 'embedding indexing' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     deleteOne: { system: 'embedding deletion' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     reindexPage: { system: 'the reindex processor' },
   },
 });

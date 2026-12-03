@@ -10,10 +10,21 @@ export const tutorialStatusRecipe = defineRecipe<
 >({
   entity: TutorialStatusEntity,
   methods: {
+    // Only for yourself, with no grant needed: the new row's userId must be
+    // you, or the write is refused.
     createOne: { own: 'userId' },
+    // Only your own rows, with no grant needed: includes rows whose userId is
+    // you and nothing else.
     readMany: { own: 'userId' },
+    // Only your own rows, with no grant needed: includes rows whose userId is
+    // you and nothing else.
     readOne: { own: 'userId' },
+    // Only your own rows, with no grant needed: includes rows whose userId is
+    // you and nothing else.
     readMe: { own: 'userId' },
+    // Only your own rows, with no grant needed: includes rows whose userId is
+    // you and nothing else. The row to change is looked up through this filter,
+    // so a row outside it is "not found".
     updateOne: { own: 'userId' },
   },
 });

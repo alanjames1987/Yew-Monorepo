@@ -12,15 +12,41 @@ export const userIntegrationContentTaskRecipe = defineRecipe<
   resource: 'userIntegrationContentTask',
   entity: UserIntegrationContentTaskEntity,
   methods: {
+    // Includes rows whose userId is you, if you hold
+    // userIntegrationContentTask.readMany in any organization or team. With
+    // userIntegrationContentTask.readMany.others on an organization, also rows
+    // whose userId is any member of it; on a team, only that team's members.
+    // Every other row is left out, and without the grant no rows match.
     readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // Includes rows whose userId is you, if you hold
+    // userIntegrationContentTask.readOne in any organization or team. With
+    // userIntegrationContentTask.readOne.others on an organization, also rows
+    // whose userId is any member of it; on a team, only that team's members.
+    // Every other row is left out, and without the grant no rows match.
     readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     recordQueued: { system: 'the task mirror' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     markActive: { system: 'the task mirror' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     markCompleted: { system: 'the task mirror' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     markFailed: { system: 'the task mirror' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     markStalled: { system: 'the task mirror' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     createQueued: { system: 'the polling producer' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     reconcileOrphanedLiveTasks: { system: 'startup reconciliation' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     reconcileStalled: { system: 'scheduled reconciliation' },
   },
 });

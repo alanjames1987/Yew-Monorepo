@@ -7,7 +7,11 @@ export const openSearchContentRecipe = defineRecipe<
   OpenSearchContentService
 >({
   methods: {
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     indexOne: { system: 'content indexing' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     deleteOne: { system: 'content deletion' },
   },
 });

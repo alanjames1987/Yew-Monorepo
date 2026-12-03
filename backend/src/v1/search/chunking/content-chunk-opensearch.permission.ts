@@ -7,7 +7,11 @@ export const contentChunkOpenSearchRecipe = defineRecipe<
   ContentChunkOpenSearchService
 >({
   methods: {
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     indexChunks: { system: 'content indexing' },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
     deleteChunksByContentId: { system: 'content deletion' },
   },
 });

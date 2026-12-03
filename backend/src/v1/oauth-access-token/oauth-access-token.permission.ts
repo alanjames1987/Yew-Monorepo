@@ -12,19 +12,42 @@ export const oauthAccessTokenRecipe = defineRecipe<
   resource: 'oauthAccessToken',
   entity: OauthAccessTokenEntity,
   methods: {
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
     issueOne: { internal: 'the OAuth flow, after the user consents' },
+    // No restriction: this runs without a caller (see the reason).
     validateOne: {
       open: 'the MCP guard resolves a bearer token before there is a caller',
     },
+    // Includes rows whose userId is you, if you hold oauthAccessToken.readMany
+    // in any organization or team. With oauthAccessToken.readMany.others on an
+    // organization, also rows whose userId is any member of it; on a team, only
+    // that team's members. Every other row is left out, and without the grant
+    // no rows match.
     readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // Includes rows whose userId is you, if you hold oauthAccessToken.readOne
+    // in any organization or team. With oauthAccessToken.readOne.others on an
+    // organization, also rows whose userId is any member of it; on a team, only
+    // that team's members. Every other row is left out, and without the grant
+    // no rows match.
     readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // Includes rows whose userId is you, if you hold oauthAccessToken.deleteOne
+    // in any organization or team. With oauthAccessToken.deleteOne.others on an
+    // organization, also rows whose userId is any member of it; on a team, only
+    // that team's members. Every other row is left out, and without the grant
+    // no rows match. The row to change is looked up through this filter, so a
+    // row outside it is "not found".
     revokeOne: {
       permission: 'deleteOne',
       rows: { field: 'userId', is: 'self', withOthers: 'members' },
     },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
     revokeByToken: {
       internal: 'OauthRefreshTokenService, rotating a refresh token',
     },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
     revokeAllForConsent: { internal: 'OauthConsentService.deleteOne' },
   },
 });
