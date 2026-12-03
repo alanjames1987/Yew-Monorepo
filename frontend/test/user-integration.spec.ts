@@ -91,3 +91,18 @@ test('deletes a user integration through the UI', async ({ page }) => {
 
   await expect(page.getByText('Delete Me Integration')).toHaveCount(0);
 });
+
+// u7d20ujX: View Details is a real link, so ctrl/cmd-click and middle-click
+// open the integration in a new tab.
+test('View Details is a link to the integration page', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const id = await seedUserIntegration(db, userId, { name: 'Linked Host' });
+
+  await page.goto('/#/user-integration');
+  const link = page.getByRole('link', { name: 'View Details' });
+  await expect(link).toHaveAttribute('href', `/#/user-integration/${id}`);
+
+  await link.click();
+  await expect.poll(() => page.url()).toContain(`#/user-integration/${id}`);
+});

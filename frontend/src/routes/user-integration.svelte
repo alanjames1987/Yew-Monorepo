@@ -98,13 +98,6 @@
   // handlers
 
   /**
-   * handleViewDetailsClick - Navigates to integration detail page
-   */
-  function handleViewDetailsClick(integration: UserIntegrationDisplay) {
-    window.location.href = `/#/user-integration/${integration.id}`;
-  }
-
-  /**
    * handleRemoveClick - Opens confirmation dialog
    */
   function handleRemoveClick(integration: UserIntegrationDisplay) {
@@ -607,7 +600,7 @@
                 {:else}
                   <Button
                     variant="outline"
-                    onclick={() => handleViewDetailsClick(integration)}
+                    href={`/#/user-integration/${integration.id}`}
                     class="gap-2"
                   >
                     <Eye class="h-4 w-4" />
