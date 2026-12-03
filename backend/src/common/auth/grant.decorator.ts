@@ -1,4 +1,5 @@
 import { SetMetadata, UseGuards, applyDecorators } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
 
 import { PERMISSIONS, Permission } from '../../v1/permission/permission.list';
 
@@ -30,10 +31,10 @@ export interface GrantResourceOptions {
 
 const permissions = new Set<string>(PERMISSIONS);
 
-// On a controller: every method needs a grant for this resource, and a
+// On a controller: every route needs a grant for this resource, and a
 // HasGrantAction naming the action, unless it is excluded. Mistakes fail at
 // startup: an action that makes no permission, an excluded name that isn't a
-// method, or a method with neither.
+// route, or a route with neither.
 export function HasGrantResource(
   resource: GrantResource,
   options: GrantResourceOptions = {},
@@ -42,14 +43,18 @@ export function HasGrantResource(
 
   const validate: ClassDecorator = (target) => {
     const prototype = target.prototype;
+    // Route handlers only (@Get, @Post, ...), not helper methods
     const methods = Object.getOwnPropertyNames(prototype).filter(
-      (name) => name !== 'constructor' && typeof prototype[name] === 'function',
+      (name) =>
+        name !== 'constructor' &&
+        typeof prototype[name] === 'function' &&
+        Reflect.getMetadata(PATH_METADATA, prototype[name]) !== undefined,
     );
 
     for (const name of exclude) {
       if (!methods.includes(name)) {
         throw new Error(
-          `${target.name}: excluded "${name}" is not a method of the controller`,
+          `${target.name}: excluded "${name}" is not a route of the controller`,
         );
       }
     }

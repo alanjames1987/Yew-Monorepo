@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, Get } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 
@@ -39,6 +39,7 @@ describe('HasGrantResource', () => {
   it('adds GrantGuard to the controller', () => {
     @HasGrantResource('team')
     class TeamController {
+      @Get()
       @HasGrantAction('readMany')
       readMany() {}
     }
@@ -51,6 +52,7 @@ describe('HasGrantResource', () => {
     expect(() => {
       @HasGrantResource('team')
       class TeamController {
+        @Get()
         readMany() {}
       }
       return TeamController;
@@ -59,11 +61,26 @@ describe('HasGrantResource', () => {
     );
   });
 
+  it('ignores methods that are not routes', () => {
+    expect(() => {
+      @HasGrantResource('team')
+      class TeamController {
+        @Get()
+        @HasGrantAction('readMany')
+        readMany() {}
+
+        helper() {}
+      }
+      return TeamController;
+    }).not.toThrow();
+  });
+
   it('refuses an action that makes no permission', () => {
     expect(() => {
       // oauthClient has no createOne
       @HasGrantResource('oauthClient')
       class OauthClientController {
+        @Get()
         @HasGrantAction('createOne')
         createOne() {}
       }
@@ -75,17 +92,19 @@ describe('HasGrantResource', () => {
     expect(() => {
       @HasGrantResource('userSession', { exclude: ['create'] })
       class UserSessionController {
+        @Get()
         @HasGrantAction('readMany')
         readMany() {}
       }
       return UserSessionController;
-    }).toThrow('excluded "create" is not a method');
+    }).toThrow('excluded "create" is not a route');
   });
 
   it('refuses a method that is excluded and has an action', () => {
     expect(() => {
       @HasGrantResource('userSession', { exclude: ['readMany'] })
       class UserSessionController {
+        @Get()
         @HasGrantAction('readMany')
         readMany() {}
       }
@@ -97,9 +116,12 @@ describe('HasGrantResource', () => {
 describe('GrantGuard', () => {
   @HasGrantResource('userSession', { exclude: ['createOne', 'readMe'] })
   class UserSessionController {
+    @Get()
     createOne() {}
+    @Get()
     readMe() {}
 
+    @Get()
     @HasGrantAction('readMany')
     readMany() {}
   }
