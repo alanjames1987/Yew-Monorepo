@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 
 import {
   TeamUserAlreadyExistsError,
@@ -45,11 +49,12 @@ import {
   TeamUserReadOneResponseDTO,
 } from './dto/response.dto';
 
-// Deliberately no permission checks yet: any logged-in user can manage any
-// row here. Membership grants nothing until permissions exist, and this has
-// to be locked down before it does (Trello j6DdErcE).
+// Grants decide which actions can be called, but not yet which
+// organizations or teams they reach: anyone with the grant can act on any
+// row here (Trello jvDLQgTu).
 @ApiTags('Team User')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('teamUser')
 @Controller({
   version: '1',
   path: 'team-user',
@@ -60,6 +65,7 @@ export class TeamUserController {
   @Post()
   @ApiBody({ type: TeamUserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: TeamUserCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Body() body: TeamUserCreateOneBodyDTO,
   ): Promise<TeamUserCreateOneResponseDTO> {
@@ -83,6 +89,7 @@ export class TeamUserController {
 
   @Get()
   @ApiOkResponse({ type: TeamUserReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Query() query: TeamUserReadManyQueryDTO,
   ): Promise<TeamUserReadManyResponseDTO> {
@@ -97,6 +104,7 @@ export class TeamUserController {
 
   @Get(':id')
   @ApiOkResponse({ type: TeamUserReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TeamUserReadOneResponseDTO> {
@@ -115,6 +123,7 @@ export class TeamUserController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     try {
       await this.teamUserService.deleteOne(id);

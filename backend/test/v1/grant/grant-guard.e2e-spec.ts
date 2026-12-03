@@ -100,4 +100,39 @@ describe('Grant guard on endpoints (e2e)', () => {
       await get('/v1/agent-config/service-status').expect(200);
     });
   });
+
+  describe('organizations and teams', () => {
+    it('refuses team endpoints without a team grant', async () => {
+      await grantOnly('organization.readOne');
+      await get('/v1/team').expect(403);
+      await get('/v1/team-user').expect(403);
+      await get(`/v1/organization/${organizationId}`).expect(200);
+    });
+
+    it('lets anyone logged in create and list organizations', async () => {
+      await grantOnly();
+      await get('/v1/organization').expect(200);
+      await get(`/v1/organization/${organizationId}`).expect(403);
+
+      const acme = await request(app.getHttpServer())
+        .post('/v1/organization')
+        .set('Cookie', cookie)
+        .send({ name: 'Acme' })
+        .expect(201);
+
+      // The creator gets `*` in Acme, which opens the endpoint
+      await get(`/v1/organization/${acme.body.result.id}`).expect(200);
+    });
+
+    it('leaves the first-run routes open without a login', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/organization/bootstrap-status')
+        .expect(200);
+      // Refused because an organization exists, not for lack of a login
+      await request(app.getHttpServer())
+        .post('/v1/organization/bootstrap')
+        .send({ name: 'Second' })
+        .expect(409);
+    });
+  });
 });

@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 
 import { TeamDefaultDeleteError, TeamNotFoundError } from './team.error';
 import { OrganizationNotFoundError } from '../organization/organization.error';
@@ -43,11 +47,12 @@ import {
   TeamUpdateOneResponseDTO,
 } from './dto/response.dto';
 
-// Deliberately no permission checks yet: any logged-in user can manage any
-// row here. Membership grants nothing until permissions exist, and this has
-// to be locked down before it does (Trello j6DdErcE).
+// Grants decide which actions can be called, but not yet which
+// organizations or teams they reach: anyone with the grant can act on any
+// row here (Trello jvDLQgTu).
 @ApiTags('Team')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('team')
 @Controller({
   version: '1',
   path: 'team',
@@ -58,6 +63,7 @@ export class TeamController {
   @Post()
   @ApiBody({ type: TeamCreateOneBodyDTO })
   @ApiCreatedResponse({ type: TeamCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Body() body: TeamCreateOneBodyDTO,
   ): Promise<TeamCreateOneResponseDTO> {
@@ -75,6 +81,7 @@ export class TeamController {
 
   @Get()
   @ApiOkResponse({ type: TeamReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Query() query: TeamReadManyQueryDTO,
   ): Promise<TeamReadManyResponseDTO> {
@@ -89,6 +96,7 @@ export class TeamController {
 
   @Get(':id')
   @ApiOkResponse({ type: TeamReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TeamReadOneResponseDTO> {
@@ -107,6 +115,7 @@ export class TeamController {
   @Patch(':id')
   @ApiBody({ type: TeamUpdateOneBodyDTO })
   @ApiOkResponse({ type: TeamUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: TeamUpdateOneBodyDTO,
@@ -126,6 +135,7 @@ export class TeamController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     try {
       await this.teamService.deleteOne(id);

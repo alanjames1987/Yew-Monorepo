@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 
 import {
   OrganizationUserAlreadyExistsError,
@@ -44,11 +48,12 @@ import {
   OrganizationUserReadOneResponseDTO,
 } from './dto/response.dto';
 
-// Deliberately no permission checks yet: any logged-in user can manage any
-// row here. Membership grants nothing until permissions exist, and this has
-// to be locked down before it does (Trello j6DdErcE).
+// Grants decide which actions can be called, but not yet which
+// organizations or teams they reach: anyone with the grant can act on any
+// row here (Trello jvDLQgTu).
 @ApiTags('Organization User')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('organizationUser')
 @Controller({
   version: '1',
   path: 'organization-user',
@@ -61,6 +66,7 @@ export class OrganizationUserController {
   @Post()
   @ApiBody({ type: OrganizationUserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: OrganizationUserCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Body() body: OrganizationUserCreateOneBodyDTO,
   ): Promise<OrganizationUserCreateOneResponseDTO> {
@@ -81,6 +87,7 @@ export class OrganizationUserController {
 
   @Get()
   @ApiOkResponse({ type: OrganizationUserReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Query() query: OrganizationUserReadManyQueryDTO,
   ): Promise<OrganizationUserReadManyResponseDTO> {
@@ -96,6 +103,7 @@ export class OrganizationUserController {
 
   @Get(':id')
   @ApiOkResponse({ type: OrganizationUserReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<OrganizationUserReadOneResponseDTO> {
@@ -114,6 +122,7 @@ export class OrganizationUserController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     try {
       await this.organizationUserService.deleteOne(id);

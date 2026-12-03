@@ -21,6 +21,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import {
@@ -45,10 +49,17 @@ import {
   OrganizationUpdateOneResponseDTO,
 } from './dto/response.dto';
 
-// Deliberately no permission checks yet: any logged-in user can manage any
-// row here. Membership grants nothing until permissions exist, and this has
-// to be locked down before it does (Trello j6DdErcE).
+// Grants decide which actions can be called, but not yet which
+// organizations or teams they reach: anyone with the grant can act on any
+// row here (Trello jvDLQgTu).
+//
+// The bootstrap routes are open during first run only. Anyone logged in can
+// create an organization and gets `*` in it. Listing them has no permission
+// yet, so it stays open.
 @ApiTags('Organization')
+@HasGrantResource('organization', {
+  exclude: ['readBootstrapStatus', 'createBootstrap', 'createOne', 'readMany'],
+})
 @Controller({
   version: '1',
   path: 'organization',
@@ -123,6 +134,7 @@ export class OrganizationController {
   @Get(':id')
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: OrganizationReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<OrganizationReadOneResponseDTO> {
@@ -142,6 +154,7 @@ export class OrganizationController {
   @UseGuards(AuthorizationGuard)
   @ApiBody({ type: OrganizationUpdateOneBodyDTO })
   @ApiOkResponse({ type: OrganizationUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: OrganizationUpdateOneBodyDTO,
