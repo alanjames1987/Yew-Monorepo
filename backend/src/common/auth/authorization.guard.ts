@@ -16,6 +16,11 @@ export class AuthorizationGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
+    // Already signed in by an earlier guard (GrantGuard extends this one)
+    if (request.user) {
+      return true;
+    }
+
     // API key auth (Authorization: Bearer <key>) - stateless, no session. A
     // presented bearer token is validated as an API key; if it is missing or
     // invalid we reject outright rather than silently falling through to the

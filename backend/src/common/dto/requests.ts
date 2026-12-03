@@ -31,6 +31,9 @@ export interface BaseRequest extends Request {
   // this property is attached to the request by AuthorizationGuard
   user: any;
 
+  // every permission the user holds, attached by GrantGuard
+  grants?: string[];
+
   // these properties are attached by TracingInterceptor for distributed tracing
   traceId?: string;
   spanId?: string;
