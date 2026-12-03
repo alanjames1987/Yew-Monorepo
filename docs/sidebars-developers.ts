@@ -24,6 +24,7 @@ const sidebars: SidebarsConfig = {
         'backend/authorization',
         'backend/permissions',
         'backend/permissions-scenarios',
+        'backend/permission-recipes',
         'backend/module',
         'backend/controller',
         'backend/dto',
