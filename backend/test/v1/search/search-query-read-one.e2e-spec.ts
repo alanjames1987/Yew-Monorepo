@@ -5,6 +5,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { asMember } from '../../util/as-member';
 
 // GET /v1/search-query/:id - lets the Search History page restore an open item
 // from #/search-query?id=... on a hard refresh (mR5ZwVFt).
@@ -64,10 +65,13 @@ describe('SearchQueryController readOne (e2e)', () => {
     });
     const id = await insertSearchQuery(other.user.id);
 
-    const { cookie } = await createUserAndSessionCookie({
+    const reader = await createUserAndSessionCookie({
       options,
       user: userMock.user,
     });
+    // a plain member: an admin with `*` would reach it through .others
+    await asMember(options.dataSource, reader.user.id);
+    const { cookie } = reader;
 
     await request(app.getHttpServer())
       .get(`/v1/search-query/${id}`)

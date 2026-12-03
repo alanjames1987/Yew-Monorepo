@@ -5,6 +5,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { asMember } from '../../util/as-member';
 
 // API keys (Trello TcetCGoM): the raw key is a UUID returned exactly once at
 // creation, stored only as a SHA-256 digest, and accepted as
@@ -145,6 +146,8 @@ describe('ApiKeyController (e2e)', () => {
         options,
         user: userMock.user2,
       });
+      // a plain member, not an admin with `*`
+      await asMember(options.dataSource, other.user.id);
 
       await request(app.getHttpServer())
         .get(`/v1/api-key/${id}`)
@@ -155,6 +158,23 @@ describe('ApiKeyController (e2e)', () => {
         .delete(`/v1/api-key/${id}`)
         .set('Cookie', other.cookie)
         .expect(404);
+    });
+  });
+
+  describe('ownership by an admin', () => {
+    it("an organization admin (`*`, so apiKey.readOne.others) can read a member's key", async () => {
+      const created = await createKey({ name: 'mine' }).expect(201);
+
+      // test users hold `*` in the default organization
+      const admin = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+
+      await request(app.getHttpServer())
+        .get(`/v1/api-key/${created.body.result.id}`)
+        .set('Cookie', admin.cookie)
+        .expect(200);
     });
   });
 

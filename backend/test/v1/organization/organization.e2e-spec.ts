@@ -396,7 +396,8 @@ describe('Organizations and teams (e2e)', () => {
       await http('post', 'organization-user', {
         organizationId: user.id,
         userId: user.id,
-      }).expect(422);
+        // an unknown organization looks the same as one you can't reach
+      }).expect(403);
     });
   });
 
@@ -439,7 +440,8 @@ describe('Organizations and teams (e2e)', () => {
       await http('post', 'team', {
         organizationId: user.id,
         name: 'T',
-      }).expect(404);
+        // an unknown organization looks the same as one you can't reach
+      }).expect(403);
     });
   });
 

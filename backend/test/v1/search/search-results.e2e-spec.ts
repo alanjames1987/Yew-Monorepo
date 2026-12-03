@@ -9,6 +9,7 @@ import {
   indexContentForSearch,
   clearSearchIndices,
 } from '../../util/index-content-for-search';
+import { asMember } from '../../util/as-member';
 
 // GET /v1/search/results runs a saved search (qpjOXRxe). q, filters and
 // configs come from the search_query row; only the page is passed in.
@@ -236,20 +237,23 @@ describe('SearchController results (e2e)', () => {
   });
 
   it("(error) throws 404 for another user's search", async () => {
+    // The first test user owns the default organization, so always has `*`.
+    // They search; a plain member tries to read it.
+    const response = await request(app.getHttpServer())
+      .post('/v1/search-query')
+      .set('Cookie', cookie)
+      .send({ q: 'snail' })
+      .expect(201);
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
     });
-    const response = await request(app.getHttpServer())
-      .post('/v1/search-query')
-      .set('Cookie', other.cookie)
-      .send({ q: 'snail' })
-      .expect(201);
+    await asMember(options.dataSource, other.user.id);
 
     await request(app.getHttpServer())
       .get('/v1/search/results')
       .query({ searchQueryId: response.body.result.id })
-      .set('Cookie', cookie)
+      .set('Cookie', other.cookie)
       .expect(404);
   });
 

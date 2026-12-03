@@ -18,6 +18,7 @@ import {
   indexContentForSearch,
   clearSearchIndices,
 } from '../../util/index-content-for-search';
+import { asMember } from '../../util/as-member';
 
 // GET /v1/search/rag summarizes a saved search (qpjOXRxe): q, filters and
 // configs come from the search_query row created by POST /v1/search-query.
@@ -397,16 +398,16 @@ describe('SearchController rag (e2e)', () => {
   });
 
   it("(error) 404 for another user's search", async () => {
+    // The first test user owns the default organization, so always has `*`.
+    // They search; a plain member tries to read it.
+    const ragConfigId = await createRagConfigId(cookie);
+    const searchQueryId = await createSearch({ q: 'kickoff', ragConfigId });
     const other = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
     });
-    const otherRagConfigId = await createRagConfigId(other.cookie);
-    const searchQueryId = await createSearch(
-      { q: 'kickoff', ragConfigId: otherRagConfigId },
-      other.cookie,
-    );
-    await summarize(searchQueryId).expect(404);
+    await asMember(options.dataSource, other.user.id);
+    await summarize(searchQueryId, other.cookie).expect(404);
   });
 
   it('(error) 404 for a search that does not exist', async () => {

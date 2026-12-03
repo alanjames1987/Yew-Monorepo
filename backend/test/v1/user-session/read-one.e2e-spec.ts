@@ -5,6 +5,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { asMember } from '../../util/as-member';
 
 describe('UserSessionController (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
@@ -63,21 +64,17 @@ describe('UserSessionController (e2e)', () => {
     });
 
     it("(error) should return 404 if trying to access another user's session", async () => {
-      const user2 = await options.REPOSITORIES.user.save(
-        options.REPOSITORIES.user.create(userMock.user2),
-      );
-
-      const session2 = await options.REPOSITORIES.userSession.save(
-        options.REPOSITORIES.userSession.create({
-          userId: user2.id,
-          sessionId: 'test-session-2',
-          expiresAt: new Date(Date.now() + 86400000), // 24 hours from now
-        }),
-      );
+      // The first test user owns the default organization, so always has
+      // `*`. A plain member tries to read the first user's session.
+      const other = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+      await asMember(options.dataSource, other.user.id);
 
       await request(app.getHttpServer())
-        .get(`/v1/user-session/${session2.sessionId}`)
-        .set('Cookie', cookie)
+        .get(`/v1/user-session/${session.sessionId}`)
+        .set('Cookie', other.cookie)
         .expect(404);
     });
 
