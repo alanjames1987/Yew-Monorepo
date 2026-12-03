@@ -14,6 +14,10 @@ import {
 import { ApiOkResponse, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { OauthAccessTokenService } from './oauth-access-token.service';
@@ -32,6 +36,7 @@ import {
 // the token value itself is never accepted or returned here, only metadata.
 @ApiTags('OAuth Access Token')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('oauthAccessToken')
 @Controller({
   version: '1',
   path: 'oauth-access-token',
@@ -43,6 +48,7 @@ export class OauthAccessTokenController {
 
   @Get()
   @ApiOkResponse({ type: OauthAccessTokenReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: OauthAccessTokenReadManyQueryDTO,
@@ -61,6 +67,7 @@ export class OauthAccessTokenController {
 
   @Get(':id')
   @ApiOkResponse({ type: OauthAccessTokenReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -82,6 +89,7 @@ export class OauthAccessTokenController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

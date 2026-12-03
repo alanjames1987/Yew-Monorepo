@@ -14,6 +14,10 @@ import {
 import { ApiOkResponse, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { OauthConsentService } from './oauth-consent.service';
@@ -32,6 +36,7 @@ import {
 // oauth-flow.controller.ts). No PATCH.
 @ApiTags('OAuth Consent')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('oauthConsent')
 @Controller({
   version: '1',
   path: 'oauth-consent',
@@ -41,6 +46,7 @@ export class OauthConsentController {
 
   @Get()
   @ApiOkResponse({ type: OauthConsentReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: OauthConsentReadManyQueryDTO,
@@ -59,6 +65,7 @@ export class OauthConsentController {
 
   @Get(':id')
   @ApiOkResponse({ type: OauthConsentReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -79,6 +86,7 @@ export class OauthConsentController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

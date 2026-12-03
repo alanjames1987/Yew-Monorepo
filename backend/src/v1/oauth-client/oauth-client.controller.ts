@@ -13,6 +13,10 @@ import {
 import { ApiOkResponse, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 
 import { OauthClientService } from './oauth-client.service';
 
@@ -31,6 +35,7 @@ import {
 // PATCH - redirect_uris etc. are fixed at registration time.
 @ApiTags('OAuth Client')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('oauthClient')
 @Controller({
   version: '1',
   path: 'oauth-client',
@@ -40,6 +45,7 @@ export class OauthClientController {
 
   @Get()
   @ApiOkResponse({ type: OauthClientReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Query() query: OauthClientReadManyQueryDTO,
   ): Promise<OauthClientReadManyResponseDTO> {
@@ -54,6 +60,7 @@ export class OauthClientController {
 
   @Get(':id')
   @ApiOkResponse({ type: OauthClientReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Param('id') id: string,
   ): Promise<OauthClientReadOneResponseDTO> {
@@ -71,6 +78,7 @@ export class OauthClientController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(@Param('id') id: string): Promise<void> {
     try {
       await this.oauthClientService.deleteOne(id);

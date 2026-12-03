@@ -208,4 +208,15 @@ describe('Grant guard on endpoints (e2e)', () => {
         .expect((res) => expect(res.status).not.toBe(403));
     });
   });
+
+  describe('API keys and OAuth', () => {
+    it('refuses each without its own grant', async () => {
+      await grantOnly('apiKey.readMany');
+      await get('/v1/api-key').expect(200);
+      await get('/v1/oauth-access-token').expect(403);
+      await get('/v1/oauth-refresh-token').expect(403);
+      await get('/v1/oauth-consent').expect(403);
+      await get('/v1/oauth-client').expect(403);
+    });
+  });
 });

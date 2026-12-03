@@ -14,6 +14,10 @@ import {
 import { ApiOkResponse, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { OauthRefreshTokenService } from './oauth-refresh-token.service';
@@ -32,6 +36,7 @@ import {
 // POST - the token value itself is never accepted or returned here.
 @ApiTags('OAuth Refresh Token')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('oauthRefreshToken')
 @Controller({
   version: '1',
   path: 'oauth-refresh-token',
@@ -43,6 +48,7 @@ export class OauthRefreshTokenController {
 
   @Get()
   @ApiOkResponse({ type: OauthRefreshTokenReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: OauthRefreshTokenReadManyQueryDTO,
@@ -61,6 +67,7 @@ export class OauthRefreshTokenController {
 
   @Get(':id')
   @ApiOkResponse({ type: OauthRefreshTokenReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -82,6 +89,7 @@ export class OauthRefreshTokenController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

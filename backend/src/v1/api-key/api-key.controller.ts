@@ -23,6 +23,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { ApiKeyService } from './api-key.service';
@@ -44,6 +48,7 @@ import {
 
 @ApiTags('API Key')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('apiKey')
 @Controller({
   version: '1',
   path: 'api-key',
@@ -54,6 +59,7 @@ export class ApiKeyController {
   @Post()
   @ApiBody({ type: ApiKeyCreateOneBodyDTO })
   @ApiCreatedResponse({ type: ApiKeyCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: ApiKeyCreateOneBodyDTO,
@@ -68,6 +74,7 @@ export class ApiKeyController {
 
   @Get()
   @ApiOkResponse({ type: ApiKeyReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: ApiKeyReadManyQueryDTO,
@@ -86,6 +93,7 @@ export class ApiKeyController {
 
   @Get(':id')
   @ApiOkResponse({ type: ApiKeyReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -104,6 +112,7 @@ export class ApiKeyController {
   @Patch(':id')
   @ApiBody({ type: ApiKeyUpdateOneBodyDTO })
   @ApiOkResponse({ type: ApiKeyUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -128,6 +137,7 @@ export class ApiKeyController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
