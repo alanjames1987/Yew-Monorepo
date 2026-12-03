@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SnakeNamingStrategy } from '../../../common/database/snake-naming.strategy';
+import { createEntityTestSchema } from '../../../common/database/entity-test-schema';
 
 import { UserIntegrationEntity } from './user-integration.entity';
 import { UserEntity } from '../../user/entities/user.entity';
@@ -24,6 +25,8 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
           database: process.env.POSTGRES_DB,
           entities: [UserIntegrationEntity, UserEntity],
           synchronize: true,
+          // never public, where migrations build the e2e tables
+          schema: await createEntityTestSchema(),
           // delete the table/schema before each test
           dropSchema: true,
           logging: false,

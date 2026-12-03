@@ -4,6 +4,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { SnakeNamingStrategy } from '../../../common/database/snake-naming.strategy';
+import {
+  ENTITY_TEST_SCHEMA,
+  createEntityTestSchema,
+} from '../../../common/database/entity-test-schema';
 
 import { UserEntity } from '../../user/entities/user.entity';
 
@@ -31,6 +35,8 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
             UserEntity,
           ],
           synchronize: true,
+          // never public, where migrations build the e2e tables
+          schema: await createEntityTestSchema(),
           // delete the table/schema before each test
           dropSchema: true,
           logging: false,
@@ -55,13 +61,13 @@ describe('UserIntegrationContentEntity (Postgres Integration)', () => {
     // silently testing nothing. See docs/docs/testing/README.md.
     await dataSource.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS "IDX_user_integration_user_id_id"
-      ON "user_integration" ("user_id", "id");
+      ON "${ENTITY_TEST_SCHEMA}"."user_integration" ("user_id", "id");
     `);
     await dataSource.query(`
-      ALTER TABLE "user_integration_content"
+      ALTER TABLE "${ENTITY_TEST_SCHEMA}"."user_integration_content"
       ADD CONSTRAINT "FK_user_integration_content_user_id_user_integration_id"
       FOREIGN KEY ("user_id", "user_integration_id")
-      REFERENCES "user_integration" ("user_id", "id")
+      REFERENCES "${ENTITY_TEST_SCHEMA}"."user_integration" ("user_id", "id")
       ON DELETE NO ACTION
       ON UPDATE NO ACTION;
     `);
