@@ -240,6 +240,66 @@ describe('Organizations and teams (e2e)', () => {
     });
   });
 
+  describe('ownership', () => {
+    it('the owner hands it to another member, who can then be the one kept', async () => {
+      const a = await create('organization', { name: 'A' });
+      const other = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+      await create('organization-user', {
+        organizationId: a.id,
+        userId: other.user.id,
+      });
+
+      const res = await http('post', `organization/${a.id}/transfer`, {
+        ownerUserId: other.user.id,
+      }).expect(200);
+      expect(res.body.operation).toBe('organization.transferOne');
+      expect(res.body.result.ownerUserId).toBe(other.user.id);
+
+      // The old owner can leave now, and the new one can't
+      const memberships = await list(
+        `organization-user?organizationId=${a.id}`,
+      );
+      const mine = memberships.find((m: any) => m.userId === user.id);
+      const theirs = memberships.find((m: any) => m.userId === other.user.id);
+      await http('delete', `organization-user/${theirs.id}`).expect(409);
+      await http('delete', `organization-user/${mine.id}`).expect(204);
+    });
+
+    it('only the owner can transfer', async () => {
+      const a = await create('organization', { name: 'A' });
+      const other = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+      await create('organization-user', {
+        organizationId: a.id,
+        userId: other.user.id,
+      });
+
+      await request(options.app.getHttpServer())
+        .post(`/v1/organization/${a.id}/transfer`)
+        .set('Cookie', other.cookie)
+        .send({ ownerUserId: other.user.id })
+        .expect(403);
+    });
+
+    it('only to a member', async () => {
+      const a = await create('organization', { name: 'A' });
+      // in the default organization, not in A
+      const outsider = await createUser();
+
+      await http('post', `organization/${a.id}/transfer`, {
+        ownerUserId: outsider.id,
+      }).expect(422);
+      await http('post', `organization/${user.id}/transfer`, {
+        ownerUserId: outsider.id,
+      }).expect(404);
+    });
+  });
+
   describe('organization-user', () => {
     it('adding someone puts them on the Main team too', async () => {
       const organization = await create('organization', { name: 'A' });

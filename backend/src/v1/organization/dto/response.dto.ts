@@ -99,3 +99,13 @@ export class OrganizationReadBootstrapStatusResponseDTO extends BaseReadOneRespo
   @ApiProperty({ type: OrganizationBootstrapStatusResult })
   public result: OrganizationBootstrapStatusResult;
 }
+
+export class OrganizationTransferOneResponseDTO extends BaseUpdateOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'organization.transferOne';
+  }
+
+  @ApiProperty({ type: OrganizationResult })
+  public result: OrganizationResult;
+}

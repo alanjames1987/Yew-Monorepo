@@ -11,3 +11,17 @@ export class OrganizationFirstOrganizationAlreadyCreatedError extends Error {
     this.name = 'organization.firstOrganizationAlreadyCreated';
   }
 }
+
+export class OrganizationNotOwnerError extends Error {
+  constructor() {
+    super('Only the owner can transfer the organization');
+    this.name = 'organization.notOwner';
+  }
+}
+
+export class OrganizationOwnerNotMemberError extends Error {
+  constructor() {
+    super('The new owner has to be a member of the organization');
+    this.name = 'organization.ownerNotMember';
+  }
+}

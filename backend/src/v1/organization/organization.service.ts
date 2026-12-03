@@ -20,9 +20,12 @@ import { GrantService } from '../grant/grant.service';
 import {
   OrganizationFirstOrganizationAlreadyCreatedError,
   OrganizationNotFoundError,
+  OrganizationNotOwnerError,
+  OrganizationOwnerNotMemberError,
 } from './organization.error';
 
 import { OrganizationEntity } from './entities/organization.entity';
+import { OrganizationUserEntity } from '../organization-user/entities/organization-user.entity';
 
 import { organizationLogs } from './organization.log';
 
@@ -54,6 +57,14 @@ export interface OrganizationCreateBootstrapInput {
 
 export interface OrganizationBootstrapStatus {
   canCreateFirstOrganization: boolean;
+}
+
+export interface OrganizationTransferOneInput {
+  id: string;
+  // who is asking: only the owner can transfer
+  userId: string;
+  // the new owner, who must already be a member
+  ownerUserId: string;
 }
 
 export interface OrganizationUpdateOneInput {
@@ -307,6 +318,56 @@ export class OrganizationService {
     this.logger.logWithContext(
       organizationLogs.updateOneComplete.replace({ id: saved.id }),
       this.logContext('updateOne'),
+    );
+
+    return this.toOrganization(saved);
+  }
+
+  /**
+   * Hand the organization to another member (Trello KN5RHk0D). Only the
+   * owner can. The new owner always has `*`; the old one keeps whatever
+   * grants they had.
+   * @throws {OrganizationNotOwnerError} When the caller isn't the owner
+   * @throws {OrganizationOwnerNotMemberError} When the new owner isn't in it
+   */
+  async transferOne(
+    values: OrganizationTransferOneInput,
+  ): Promise<Organization> {
+    const saved = await this.organizationRepository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(OrganizationEntity);
+        const entity = await repository
+          .createQueryBuilder('organization')
+          .setLock('pessimistic_write')
+          .where('organization.id = :id', { id: values.id })
+          .getOne();
+        if (!entity) {
+          throw new OrganizationNotFoundError(values.id);
+        }
+        if (entity.ownerUserId !== values.userId) {
+          throw new OrganizationNotOwnerError();
+        }
+
+        const isMember = await manager
+          .getRepository(OrganizationUserEntity)
+          .exists({
+            where: { organizationId: values.id, userId: values.ownerUserId },
+          });
+        if (!isMember) {
+          throw new OrganizationOwnerNotMemberError();
+        }
+
+        entity.ownerUserId = values.ownerUserId;
+        return repository.save(entity);
+      },
+    );
+
+    this.logger.logWithContext(
+      organizationLogs.transferOneComplete.replace({
+        id: saved.id,
+        userId: saved.ownerUserId,
+      }),
+      this.logContext('transferOne'),
     );
 
     return this.toOrganization(saved);

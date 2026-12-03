@@ -10,7 +10,11 @@ import {
   Req,
   UseGuards,
   ConflictException,
+  HttpCode,
+  HttpStatus,
+  ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 
 import {
@@ -30,6 +34,8 @@ import { BaseRequest } from '../../common/dto/requests';
 import {
   OrganizationFirstOrganizationAlreadyCreatedError,
   OrganizationNotFoundError,
+  OrganizationNotOwnerError,
+  OrganizationOwnerNotMemberError,
 } from './organization.error';
 
 import { OrganizationService } from './organization.service';
@@ -37,6 +43,7 @@ import { OrganizationService } from './organization.service';
 import {
   OrganizationCreateOneBodyDTO,
   OrganizationReadManyQueryDTO,
+  OrganizationTransferOneBodyDTO,
   OrganizationUpdateOneBodyDTO,
 } from './dto/request.dto';
 
@@ -46,6 +53,7 @@ import {
   OrganizationReadManyResponseDTO,
   OrganizationReadBootstrapStatusResponseDTO,
   OrganizationReadOneResponseDTO,
+  OrganizationTransferOneResponseDTO,
   OrganizationUpdateOneResponseDTO,
 } from './dto/response.dto';
 
@@ -58,7 +66,13 @@ import {
 // yet, so it stays open.
 @ApiTags('Organization')
 @HasGrantResource('organization', {
-  exclude: ['readBootstrapStatus', 'createBootstrap', 'createOne', 'readMany'],
+  exclude: [
+    'readBootstrapStatus',
+    'createBootstrap',
+    'createOne',
+    'readMany',
+    'transferOne',
+  ],
 })
 @Controller({
   version: '1',
@@ -173,6 +187,40 @@ export class OrganizationController {
     } catch (error) {
       if (error instanceof OrganizationNotFoundError) {
         throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  // Owner only, checked by the service rather than a grant: giving away the
+  // organization isn't something `*` alone should allow
+  @Post(':id/transfer')
+  @UseGuards(AuthorizationGuard)
+  @ApiBody({ type: OrganizationTransferOneBodyDTO })
+  @ApiOkResponse({ type: OrganizationTransferOneResponseDTO })
+  @HttpCode(HttpStatus.OK)
+  async transferOne(
+    @Req() req: BaseRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: OrganizationTransferOneBodyDTO,
+  ): Promise<OrganizationTransferOneResponseDTO> {
+    try {
+      const result = await this.organizationService.transferOne({
+        id,
+        userId: req.user.id,
+        ownerUserId: body.ownerUserId,
+      });
+
+      return new OrganizationTransferOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof OrganizationNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      if (error instanceof OrganizationNotOwnerError) {
+        throw new ForbiddenException(error.message);
+      }
+      if (error instanceof OrganizationOwnerNotMemberError) {
+        throw new UnprocessableEntityException(error.message);
       }
       throw error;
     }

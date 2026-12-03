@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { Trim } from '../../../common/dto/transforms';
@@ -35,4 +35,18 @@ export class OrganizationReadManyQueryDTO extends BaseReadManyQueryDTO {
     super(value);
     Object.assign(this, value);
   }
+}
+
+export class OrganizationTransferOneBodyDTO {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  @ApiProperty({
+    type: String,
+    description: 'The new owner, who must already be a member',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID('4')
+  public ownerUserId: string;
 }

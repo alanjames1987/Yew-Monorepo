@@ -5,6 +5,7 @@ export const organizationLogs = createLogs('organizationLogs', {
   readManyComplete: 'Organization list retrieval completed with total: $TOTAL',
   notFoundError: 'Organization not found for id: $ID',
   updateOneComplete: 'Organization $ID updated',
+  transferOneComplete: 'Organization $ID transferred to $USER_ID',
   defaultCreated: 'Default organization $ID created',
   createBootstrapComplete: 'First organization $ID created',
   readBootstrapStatusComplete:
