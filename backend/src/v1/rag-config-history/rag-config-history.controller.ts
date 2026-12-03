@@ -3,6 +3,10 @@ import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { RagConfigHistoryService } from './rag-config-history.service';
@@ -13,6 +17,7 @@ import { RagConfigHistoryReadManyResponseDTO } from './dto/response.dto';
 
 @ApiTags('RAG Config History')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('ragConfig')
 @Controller({
   version: '1',
   path: 'rag-config-history',
@@ -24,6 +29,7 @@ export class RagConfigHistoryController {
 
   @Get()
   @ApiOkResponse({ type: RagConfigHistoryReadManyResponseDTO })
+  @HasGrantAction('readOne')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RagConfigHistoryReadManyQueryDTO,

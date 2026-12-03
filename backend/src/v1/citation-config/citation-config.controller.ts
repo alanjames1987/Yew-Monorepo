@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { CitationConfigService } from './citation-config.service';
@@ -48,6 +52,7 @@ import {
 
 @ApiTags('Citation Config')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('citationConfig')
 @Controller({
   version: '1',
   path: 'citation-config',
@@ -58,6 +63,7 @@ export class CitationConfigController {
   @Post()
   @ApiBody({ type: CitationConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: CitationConfigCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: CitationConfigCreateOneBodyDTO,
@@ -84,6 +90,7 @@ export class CitationConfigController {
 
   @Get()
   @ApiOkResponse({ type: CitationConfigReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: CitationConfigReadManyQueryDTO,
@@ -102,6 +109,7 @@ export class CitationConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: CitationConfigReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -120,6 +128,7 @@ export class CitationConfigController {
   @Patch(':id')
   @ApiBody({ type: CitationConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: CitationConfigUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -152,6 +161,7 @@ export class CitationConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

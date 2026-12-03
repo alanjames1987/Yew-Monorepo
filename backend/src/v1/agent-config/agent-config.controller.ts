@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { AgentConfigService } from './agent-config.service';
@@ -50,6 +54,7 @@ import {
 
 @ApiTags('Agent Config')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('agentConfig')
 @Controller({
   version: '1',
   path: 'agent-config',
@@ -60,6 +65,7 @@ export class AgentConfigController {
   @Post()
   @ApiBody({ type: AgentConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: AgentConfigCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: AgentConfigCreateOneBodyDTO,
@@ -87,6 +93,7 @@ export class AgentConfigController {
 
   @Get()
   @ApiOkResponse({ type: AgentConfigReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: AgentConfigReadManyQueryDTO,
@@ -106,6 +113,7 @@ export class AgentConfigController {
   // Declared before GET :id so "service-status" isn't read as an id.
   @Get('service-status')
   @ApiOkResponse({ type: AgentConfigServiceStatusResponseDTO })
+  @HasGrantAction('readMany')
   async readServiceStatus(): Promise<AgentConfigServiceStatusResponseDTO> {
     const result = await readAgentServiceStatus();
     return new AgentConfigServiceStatusResponseDTO({ result });
@@ -113,6 +121,7 @@ export class AgentConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: AgentConfigReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -131,6 +140,7 @@ export class AgentConfigController {
   @Patch(':id')
   @ApiBody({ type: AgentConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: AgentConfigUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -164,6 +174,7 @@ export class AgentConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

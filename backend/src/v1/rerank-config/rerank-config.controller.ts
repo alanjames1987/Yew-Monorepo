@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { RerankConfigService } from './rerank-config.service';
@@ -48,6 +52,7 @@ import {
 
 @ApiTags('Rerank Config')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('rerankConfig')
 @Controller({
   version: '1',
   path: 'rerank-config',
@@ -58,6 +63,7 @@ export class RerankConfigController {
   @Post()
   @ApiBody({ type: RerankConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: RerankConfigCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: RerankConfigCreateOneBodyDTO,
@@ -85,6 +91,7 @@ export class RerankConfigController {
 
   @Get()
   @ApiOkResponse({ type: RerankConfigReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RerankConfigReadManyQueryDTO,
@@ -103,6 +110,7 @@ export class RerankConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: RerankConfigReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -121,6 +129,7 @@ export class RerankConfigController {
   @Patch(':id')
   @ApiBody({ type: RerankConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: RerankConfigUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -154,6 +163,7 @@ export class RerankConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

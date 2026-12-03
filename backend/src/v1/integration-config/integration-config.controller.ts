@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { IntegrationConfigService } from './integration-config.service';
@@ -48,6 +52,7 @@ import {
 
 @ApiTags('Integration Config')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('integrationConfig')
 @Controller({
   version: '1',
   path: 'integration-config',
@@ -60,6 +65,7 @@ export class IntegrationConfigController {
   @Post()
   @ApiBody({ type: IntegrationConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: IntegrationConfigCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: IntegrationConfigCreateOneBodyDTO,
@@ -82,6 +88,7 @@ export class IntegrationConfigController {
 
   @Get()
   @ApiOkResponse({ type: IntegrationConfigReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: IntegrationConfigReadManyQueryDTO,
@@ -100,6 +107,7 @@ export class IntegrationConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: IntegrationConfigReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -121,6 +129,7 @@ export class IntegrationConfigController {
   @Patch(':id')
   @ApiBody({ type: IntegrationConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: IntegrationConfigUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -145,6 +154,7 @@ export class IntegrationConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { RagConfigService } from './rag-config.service';
@@ -48,6 +52,7 @@ import {
 
 @ApiTags('RAG Config')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('ragConfig')
 @Controller({
   version: '1',
   path: 'rag-config',
@@ -58,6 +63,7 @@ export class RagConfigController {
   @Post()
   @ApiBody({ type: RagConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: RagConfigCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: RagConfigCreateOneBodyDTO,
@@ -84,6 +90,7 @@ export class RagConfigController {
 
   @Get()
   @ApiOkResponse({ type: RagConfigReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RagConfigReadManyQueryDTO,
@@ -102,6 +109,7 @@ export class RagConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: RagConfigReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -120,6 +128,7 @@ export class RagConfigController {
   @Patch(':id')
   @ApiBody({ type: RagConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: RagConfigUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -152,6 +161,7 @@ export class RagConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

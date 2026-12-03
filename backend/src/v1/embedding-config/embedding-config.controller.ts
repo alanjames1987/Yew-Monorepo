@@ -24,6 +24,10 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
+import {
+  HasGrantAction,
+  HasGrantResource,
+} from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { EmbeddingConfigService } from './embedding-config.service';
@@ -52,6 +56,7 @@ import {
 // (/v1/user-integration-embedding-config).
 @ApiTags('Embedding Config')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('embeddingConfig')
 @Controller({
   version: '1',
   path: 'embedding-config',
@@ -64,6 +69,7 @@ export class EmbeddingConfigController {
   @Post()
   @ApiBody({ type: EmbeddingConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: EmbeddingConfigCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: EmbeddingConfigCreateOneBodyDTO,
@@ -92,6 +98,7 @@ export class EmbeddingConfigController {
 
   @Get()
   @ApiOkResponse({ type: EmbeddingConfigReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: EmbeddingConfigReadManyQueryDTO,
@@ -110,6 +117,7 @@ export class EmbeddingConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: EmbeddingConfigReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -128,6 +136,7 @@ export class EmbeddingConfigController {
   @Patch(':id')
   @ApiBody({ type: EmbeddingConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: EmbeddingConfigUpdateOneResponseDTO })
+  @HasGrantAction('updateOne')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -155,6 +164,7 @@ export class EmbeddingConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
