@@ -161,6 +161,22 @@ describe('Organizations and teams (e2e)', () => {
       expect(teamMembers.map((m: any) => m.userId)).toEqual([user.id]);
     });
 
+    it('gives the creator * in it', async () => {
+      const organization = await create('organization', { name: 'Acme' });
+
+      const grants = await http(
+        'get',
+        `grant/me?inOrganizationIds=${organization.id}`,
+      ).expect(200);
+      expect(grants.body.results).toEqual([
+        expect.objectContaining({
+          organizationId: organization.id,
+          teamId: null,
+          permission: '*',
+        }),
+      ]);
+    });
+
     it('reads and renames one', async () => {
       const { id } = await create('organization', { name: 'A' });
 

@@ -46,9 +46,6 @@ describe('GET /v1/grant/me (e2e)', () => {
     );
     defaultOrganizationId = membership.organization_id;
 
-    // Start without the `*` every test user is given
-    await query('DELETE FROM "grant"');
-
     // A second organization, with me on one of its teams
     const acme = await request(app.getHttpServer())
       .post('/v1/organization')
@@ -67,6 +64,10 @@ describe('GET /v1/grant/me (e2e)', () => {
        VALUES ($1, $2, $3)`,
       [acmeId, acmeTeamId, userId],
     );
+
+    // Start without the `*` every test user is given, and the one creating
+    // Acme gave me
+    await query('DELETE FROM "grant"');
 
     await grant(userId, defaultOrganizationId, null, '*');
     await grant(userId, null, acmeTeamId, 'embeddingConfig.readMany');

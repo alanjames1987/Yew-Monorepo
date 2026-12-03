@@ -15,6 +15,7 @@ import { ContextService } from '../../common/context/context.service';
 
 import { OrganizationUserService } from '../organization-user/organization-user.service';
 import { TeamService } from '../team/team.service';
+import { GrantService } from '../grant/grant.service';
 
 import { OrganizationNotFoundError } from './organization.error';
 
@@ -57,6 +58,7 @@ export class OrganizationService {
     private readonly organizationRepository: Repository<OrganizationEntity>,
     private readonly organizationUserService: OrganizationUserService,
     private readonly teamService: TeamService,
+    private readonly grantService: GrantService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -80,8 +82,8 @@ export class OrganizationService {
   }
 
   /**
-   * Create an organization together with its "Main" team, and add the
-   * creator to both.
+   * Create an organization together with its "Main" team, add the creator
+   * to both, and give them `*` in it.
    */
   async createOne(values: OrganizationCreateOneInput): Promise<Organization> {
     const entity = await this.organizationRepository.manager.transaction(
@@ -93,6 +95,12 @@ export class OrganizationService {
 
         await this.organizationUserService.createOne(
           { organizationId: saved.id, userId: values.userId },
+          manager,
+        );
+
+        // The creator may do everything in it
+        await this.grantService.createOne(
+          { organizationId: saved.id, userId: values.userId, permission: '*' },
           manager,
         );
 

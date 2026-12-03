@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
@@ -26,6 +26,14 @@ export interface Grant {
   permission: string;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface GrantCreateOneInput {
+  userId: string;
+  // exactly one of these two
+  organizationId?: string | null;
+  teamId?: string | null;
+  permission: string;
 }
 
 export interface GrantReadMeInput extends BaseReadManyInput {
@@ -64,6 +72,32 @@ export class GrantService {
       method,
       ...this.contextService.getLoggingContext(),
     };
+  }
+
+  // Pass a manager to write inside the caller's transaction
+  async createOne(
+    values: GrantCreateOneInput,
+    manager: EntityManager = this.grantRepository.manager,
+  ): Promise<Grant> {
+    const repository = manager.getRepository(GrantEntity);
+    const saved = await repository.save(
+      repository.create({
+        userId: values.userId,
+        organizationId: values.organizationId ?? null,
+        teamId: values.teamId ?? null,
+        permission: values.permission,
+      }),
+    );
+
+    this.logger.logWithContext(
+      grantLogs.createOneComplete.replace({
+        id: saved.id,
+        permission: saved.permission,
+      }),
+      this.logContext('createOne'),
+    );
+
+    return this.toGrant(saved);
   }
 
   // The caller's own grants, in every organization and team
