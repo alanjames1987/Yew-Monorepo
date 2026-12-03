@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { GrantEntity } from './entities/grant.entity';
+import { OrganizationEntity } from '../organization/entities/organization.entity';
 
 // Reads a user's grants for GrantGuard. Kept apart from any grant API so the
 // @Global GrantAuthModule stays small and free of module cycles.
@@ -13,13 +14,24 @@ export class GrantAuthService {
     private readonly grantRepository: Repository<GrantEntity>,
   ) {}
 
-  // Every permission the user holds, in any organization or team
+  // Every permission the user holds, in any organization or team. An
+  // organization's owner always has `*` (Trello KN5RHk0D), whatever their
+  // grant rows say, so removing grants can never lock the owner out.
   async readPermissionsForUser(userId: string): Promise<string[]> {
     const rows = await this.grantRepository
       .createQueryBuilder('grant')
       .select('DISTINCT grant.permission', 'permission')
       .where('grant.userId = :userId', { userId })
       .getRawMany<{ permission: string }>();
-    return rows.map((row) => row.permission);
+    const permissions = rows.map((row) => row.permission);
+
+    const ownsOrganization = await this.grantRepository.manager
+      .getRepository(OrganizationEntity)
+      .exists({ where: { ownerUserId: userId } });
+    if (ownsOrganization && !permissions.includes('*')) {
+      permissions.push('*');
+    }
+
+    return permissions;
   }
 }

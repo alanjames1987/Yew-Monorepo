@@ -13,6 +13,8 @@ describe('Grant guard on endpoints (e2e)', () => {
 
   let cookie: string;
   let userId: string;
+  let ownerCookie: string;
+  let ownerId: string;
   let organizationId: string;
 
   beforeAll(async () => {
@@ -27,6 +29,15 @@ describe('Grant guard on endpoints (e2e)', () => {
   });
 
   beforeEach(async () => {
+    // The first account owns the default organization, and an owner always
+    // has `*`, so the limited user in these tests is the second one
+    const owner = await createUserAndSessionCookie({
+      options,
+      user: userMock.user2,
+    });
+    ownerCookie = owner.cookie;
+    ownerId = owner.user.id;
+
     const me = await createUserAndSessionCookie({
       options,
       user: userMock.user,
@@ -219,6 +230,26 @@ describe('Grant guard on endpoints (e2e)', () => {
       await get('/v1/oauth-refresh-token').expect(403);
       await get('/v1/oauth-consent').expect(403);
       await get('/v1/oauth-client').expect(403);
+    });
+  });
+
+  describe('the organization owner', () => {
+    it('has * even without any grant', async () => {
+      const [organization] = await options.dataSource.query(
+        'SELECT owner_user_id FROM organization WHERE id = $1',
+        [organizationId],
+      );
+      expect(organization.owner_user_id).toBe(ownerId);
+
+      await options.dataSource.query('DELETE FROM "grant" WHERE user_id = $1', [
+        ownerId,
+      ]);
+      for (const path of ['/v1/embedding-config', '/v1/user']) {
+        await request(app.getHttpServer())
+          .get(path)
+          .set('Cookie', ownerCookie)
+          .expect(200);
+      }
     });
   });
 });
