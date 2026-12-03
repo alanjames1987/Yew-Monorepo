@@ -133,7 +133,8 @@ test('detaches an embedding config through the UI', async ({ page }) => {
   await page.getByRole('button', { name: 'Detach Detachable EC' }).click();
   const confirm = page.getByRole('alertdialog');
   await confirm.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByText('Detachable EC')).toBeVisible();
+  // Exact: focus returns to the Detach button, whose tooltip also names it.
+  await expect(page.getByText('Detachable EC', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Detach Detachable EC' }).click();
   await confirm.getByRole('button', { name: 'Detach' }).click();
