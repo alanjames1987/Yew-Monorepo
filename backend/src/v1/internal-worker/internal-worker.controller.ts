@@ -30,6 +30,7 @@ import {
   WorkerTaskEventDTO,
   WorkerUserIntegrationDTO,
 } from './dto/request.dto';
+import { GrantPublic } from '../../common/auth/grant.decorator';
 
 /**
  * Internal worker API (Epic Ur41rC5J, Phase 3 step 4): everything an
@@ -50,6 +51,7 @@ import {
  */
 @ApiExcludeController()
 @UseGuards(WorkerTokenGuard)
+@GrantPublic('Only workers call it, with the worker token')
 @Controller({ version: '1', path: 'internal/worker' })
 export class InternalWorkerController {
   constructor(

@@ -1,6 +1,8 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import { CustomMetricsService } from './metrics.service';
+import { GrantPublic } from '../auth/grant.decorator';
 
+@GrantPublic('Metrics are scraped by Prometheus, not by users')
 @Controller()
 export class MetricsController {
   constructor(private readonly metricsService: CustomMetricsService) {}

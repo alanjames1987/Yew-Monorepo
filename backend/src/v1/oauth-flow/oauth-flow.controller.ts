@@ -26,6 +26,7 @@ import {
   PROTECTED_RESOURCE_METADATA_URL,
 } from './oauth-flow.constants';
 import { FRONTEND_URL } from '../../common/config/secrets';
+import { GrantPublic } from '../../common/auth/grant.decorator';
 
 // All of the actual OAuth protocol surface - see
 // plans/mcp-oauth-authorization.md. Unversioned (no /v1/ prefix - OAuth
@@ -35,6 +36,7 @@ import { FRONTEND_URL } from '../../common/config/secrets';
 // passthrough the interceptor already has for /metrics, rather than
 // letting it splice requestId/duration/timestamp into a spec-defined
 // shape.
+@GrantPublic('The OAuth login flow runs before a login exists')
 @Controller()
 export class OauthFlowController {
   constructor(

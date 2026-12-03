@@ -21,12 +21,14 @@ import {
   UserSettingReadOneResponseDTO,
   UserSettingUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { GrantPublic } from '../../common/auth/grant.decorator';
 
 // A singleton per-user resource (one row, lazily created), so there is no
 // collection: GET reads the caller's settings and PATCH updates them. No
 // POST/DELETE - a user always conceptually has settings.
 @ApiTags('User Setting')
 @UseGuards(AuthorizationGuard)
+@GrantPublic('Only your own settings')
 @Controller({
   version: '1',
   path: 'user-setting',

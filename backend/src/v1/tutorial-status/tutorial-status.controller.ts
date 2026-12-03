@@ -43,9 +43,11 @@ import {
   TutorialStatusReadOneResponseDTO,
   TutorialStatusUpdateOneResponseDTO,
 } from './dto/response.dto';
+import { GrantPublic } from '../../common/auth/grant.decorator';
 
 @ApiTags('Tutorial Status')
 @UseGuards(AuthorizationGuard)
+@GrantPublic('Only your own tutorial progress')
 @Controller({
   version: '1',
   path: 'tutorial-status',

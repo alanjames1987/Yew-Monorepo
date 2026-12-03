@@ -8,10 +8,12 @@ import { GrantService } from './grant.service';
 
 import { GrantReadMeQueryDTO } from './dto/request.dto';
 import { GrantReadMeResponseDTO } from './dto/response.dto';
+import { GrantPublic } from '../../common/auth/grant.decorator';
 
 // Everyone can read their own grants, so no grant is needed here
 @ApiTags('Grant')
 @UseGuards(AuthorizationGuard)
+@GrantPublic('Only your own grants')
 @Controller({
   version: '1',
   path: 'grant',

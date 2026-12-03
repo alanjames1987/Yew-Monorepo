@@ -27,9 +27,11 @@ import {
   IntegrationReadManyResponseDTO,
   IntegrationReadOneResponseDTO,
 } from './dto/response.dto';
+import { GrantPublic } from '../../common/auth/grant.decorator';
 
 @ApiTags('Integration')
 @UseGuards(AuthorizationGuard)
+@GrantPublic('The list of integration types is the same for everyone')
 @Controller({
   version: '1',
   path: 'integration',

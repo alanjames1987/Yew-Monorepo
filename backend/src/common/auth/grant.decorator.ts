@@ -6,6 +6,7 @@ import { PERMISSIONS, Permission } from '../../v1/permission/permission.list';
 import {
   GRANT_ACTION_KEY,
   GRANT_EXCLUDE_KEY,
+  GRANT_PUBLIC_KEY,
   GRANT_RESOURCE_KEY,
 } from './grant.constants';
 import { GrantGuard } from './grant.guard';
@@ -92,4 +93,10 @@ export function HasGrantResource(
 // controller's resource (userIntegration + readMany).
 export function HasGrantAction(action: GrantAction): MethodDecorator {
   return SetMetadata(GRANT_ACTION_KEY, action);
+}
+
+// On a controller that needs no grant at all, saying why. Every controller
+// has either this or HasGrantResource (grant.coverage.spec.ts).
+export function GrantPublic(reason: string): ClassDecorator {
+  return SetMetadata(GRANT_PUBLIC_KEY, reason);
 }

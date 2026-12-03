@@ -3,8 +3,10 @@ import { ApiTags, ApiOkResponse } from '@nestjs/swagger';
 import { HealthService } from './health.service';
 import { AuthorizationGuard } from '../auth/authorization.guard';
 import { FullStatusResponseDTO, HealthResponseDTO } from './dto/response.dto';
+import { GrantPublic } from '../auth/grant.decorator';
 
 @ApiTags('Health')
+@GrantPublic('Health checks run before anyone logs in')
 @Controller('health')
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}
