@@ -5,7 +5,7 @@ sidebar_label: Users
 
 # Users
 
-**Users** lists every account on this install. A homelab install has no roles or admins: every user who's logged in sees every account and can add new ones. That suits a household or a small group that trusts each other. Each user's integrations, configs and searches stay their own.
+**Users** lists the accounts you're allowed to see: your own, plus the people your [permissions](./permissions.md) cover.
 
 {/* Screenshot: the Users page. */}
 
