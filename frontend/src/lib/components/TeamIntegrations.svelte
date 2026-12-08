@@ -7,6 +7,7 @@
   import { Plus, X } from 'lucide-svelte';
 
   import { apiRequest, readAll } from '$lib/resource';
+  import { config } from '$lib/config';
   import { currentUserId } from '$lib/current-user';
   import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
@@ -36,7 +37,15 @@
 
   let { teamId }: { teamId: string } = $props();
 
+  interface Manifest {
+    domain: string;
+    name: string;
+    description?: string;
+  }
+
   let shares = $state<Share[]>([]);
+  // The integration catalog, for names and descriptions (domain -> manifest)
+  let manifests = $state<Record<string, Manifest>>({});
   let owners = $state<Record<string, string>>({});
   let me = $state<string | null>(null);
   let isLoading = $state(true);
@@ -50,8 +59,23 @@
   );
   const selected = $derived(shareable.find((i) => i.id === selectedId));
 
+  // Like the Integrations page: its own name, else the catalog's name for
+  // its kind (e.g. "Gmail"), else the domain
   function label(name: string | null, domain: string) {
-    return name || domain;
+    return name || manifests[domain]?.name || domain;
+  }
+
+  function iconOf(domain: string) {
+    return `${config.BACKEND_URL}/v1/integration/${domain}/icon.png`;
+  }
+
+  async function loadManifests() {
+    try {
+      const catalog = await readAll<Manifest>('integration');
+      manifests = Object.fromEntries(catalog.map((m) => [m.domain, m]));
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   function showError(error: unknown) {
@@ -125,7 +149,7 @@
 
   onMount(async () => {
     me = await currentUserId();
-    await load();
+    await Promise.all([load(), loadManifests()]);
   });
 </script>
 
@@ -151,21 +175,42 @@
 {:else}
   <ul>
     {#each shares as share (share.id)}
+      {@const name = label(
+        share.userIntegrationName,
+        share.userIntegrationDomain,
+      )}
       <li class="border-border border-b">
-        <div class="flex items-center justify-between gap-4 px-2 py-4">
+        <div
+          class="hover:bg-accent/50 flex items-center justify-between gap-4 px-2 py-4 transition-colors"
+        >
           <button
             type="button"
-            class="flex min-w-0 flex-col gap-1 text-left"
+            class="flex min-w-0 items-center gap-4 text-left"
             onclick={() => push(`/user-integration/${share.userIntegrationId}`)}
           >
-            <h3 class="truncate text-lg font-semibold">
-              {label(share.userIntegrationName, share.userIntegrationDomain)}
-            </h3>
-            <p class="text-muted-foreground text-sm">
-              {share.ownerUserId === me
-                ? 'Yours'
-                : `Shared by ${owners[share.ownerUserId] ?? 'someone'}`}
-            </p>
+            <img
+              src={iconOf(share.userIntegrationDomain)}
+              alt={`${name} icon`}
+              onerror={(e) => {
+                (e.currentTarget as HTMLImageElement).src = '/images/icon.png';
+              }}
+              class="h-12 w-12 shrink-0 rounded"
+            />
+            <div class="flex min-w-0 flex-col gap-1">
+              <h3 class="text-foreground truncate text-lg font-semibold">
+                {name}
+              </h3>
+              {#if manifests[share.userIntegrationDomain]?.description}
+                <p class="text-muted-foreground truncate text-sm">
+                  {manifests[share.userIntegrationDomain].description}
+                </p>
+              {/if}
+              <p class="text-muted-foreground text-xs">
+                {share.ownerUserId === me
+                  ? 'Shared by you'
+                  : `Shared by ${owners[share.ownerUserId] ?? 'someone'}`}
+              </p>
+            </div>
           </button>
           {#if share.ownerUserId === me}
             <IconButton
