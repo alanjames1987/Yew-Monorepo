@@ -283,9 +283,24 @@
   >({});
   let filtersLoaded = $state(false);
 
+  // Which kinds of config this person can list, and so pick (Trello
+  // 8rgMr2wW). For the rest the server uses their team's configs; the
+  // search it creates says which, so the summary and agent still work.
+  let canPick = $state({
+    embedding: true,
+    rag: true,
+    agent: true,
+    rerank: true,
+    citation: true,
+  });
+
   // The config/integration dropdowns are "Advanced Options", hidden behind a
   // toggle so the default search UI is just a search box. Trello 5Jln7nLD.
   let showAdvancedOptions = $state(false);
+  // Answer tabs: when this person can pick configs, or their team's
+  // configs include one
+  let showSummary = $derived(ragConfigs.length > 0 || !!selectedRagConfigId);
+  let showAgent = $derived(agentConfigs.length > 0 || !!selectedAgentConfigId);
   let hasAdvancedOptions = $derived(
     embeddingConfigs.length > 0 ||
       ragConfigs.length > 0 ||
@@ -459,6 +474,14 @@
       if (userSettingRes.ok) {
         userSetting = (await userSettingRes.json()).result;
       }
+
+      canPick = {
+        embedding: embeddingConfigsRes.status !== 403,
+        rag: ragConfigsRes.status !== 403,
+        agent: agentConfigsRes.status !== 403,
+        rerank: rerankConfigsRes.status !== 403,
+        citation: citationConfigsRes.status !== 403,
+      };
 
       if (embeddingConfigsRes.ok) {
         const data = await embeddingConfigsRes.json();
@@ -921,13 +944,17 @@
     summaryText = null;
     summarySources = [];
 
+    // Kinds this person can't pick are left to the server (team configs)
     const body: Record<string, unknown> = { q: searchQuery };
-    if (selectedEmbeddingConfigId)
+    if (canPick.embedding && selectedEmbeddingConfigId)
       body.embeddingConfigId = selectedEmbeddingConfigId;
-    if (selectedRerankConfigId) body.rerankConfigId = selectedRerankConfigId;
-    if (selectedRagConfigId) body.ragConfigId = selectedRagConfigId;
-    if (selectedAgentConfigId) body.agentConfigId = selectedAgentConfigId;
-    if (selectedCitationConfigId)
+    if (canPick.rerank && selectedRerankConfigId)
+      body.rerankConfigId = selectedRerankConfigId;
+    if (canPick.rag && selectedRagConfigId)
+      body.ragConfigId = selectedRagConfigId;
+    if (canPick.agent && selectedAgentConfigId)
+      body.agentConfigId = selectedAgentConfigId;
+    if (canPick.citation && selectedCitationConfigId)
       body.citationConfigId = selectedCitationConfigId;
     if (selectedIntegrationIds.length > 0) {
       body.inUserIntegrationIds = selectedIntegrationIds;
@@ -947,7 +974,16 @@
       }
       const data = await response.json();
       currentSearchQueryId = data.result.id;
-      currentSearchAgentConfigId = selectedAgentConfigId || null;
+      // The configs the server chose for kinds this person can't pick
+      const used = data.result.query ?? {};
+      if (!canPick.embedding)
+        selectedEmbeddingConfigId = used.embeddingConfigId ?? '';
+      if (!canPick.rerank) selectedRerankConfigId = used.rerankConfigId ?? '';
+      if (!canPick.rag) selectedRagConfigId = used.ragConfigId ?? '';
+      if (!canPick.agent) selectedAgentConfigId = used.agentConfigId ?? '';
+      if (!canPick.citation)
+        selectedCitationConfigId = used.citationConfigId ?? '';
+      currentSearchAgentConfigId = used.agentConfigId ?? null;
     } catch (error) {
       console.error('Search error:', error);
       toast.error(
@@ -1483,18 +1519,18 @@
       <!-- Summary and agent answers belong to the search as a whole, so
            they only show with page 1 (qpjOXRxe). Paging away and back
            keeps them without regenerating. -->
-      {#if (ragConfigs.length > 0 || agentConfigs.length > 0) && currentPage === 1}
+      {#if (showSummary || showAgent) && currentPage === 1}
         <Tabs bind:value={activeAnswerTab} class="mb-6">
           <TabsList>
-            {#if ragConfigs.length > 0}
+            {#if showSummary}
               <TabsTrigger value="summary">Summary</TabsTrigger>
             {/if}
-            {#if agentConfigs.length > 0}
+            {#if showAgent}
               <TabsTrigger value="agent">Agent</TabsTrigger>
             {/if}
           </TabsList>
 
-          {#if ragConfigs.length > 0}
+          {#if showSummary}
             <TabsContent value="summary">
               <div
                 class="bg-muted rounded-lg p-4"
@@ -1529,7 +1565,7 @@
             </TabsContent>
           {/if}
 
-          {#if agentConfigs.length > 0}
+          {#if showAgent}
             <TabsContent value="agent">
               <div
                 class="bg-muted rounded-lg p-4"
@@ -1538,36 +1574,38 @@
               >
                 {#if !hasAgentRun}
                   <div class="flex flex-wrap items-end gap-2">
-                    <div class="flex flex-col gap-1">
-                      <Label class="text-muted-foreground text-xs font-normal"
-                        >Agent Model</Label
-                      >
-                      <Select
-                        type="single"
-                        value={selectedAgentConfigId}
-                        onValueChange={(v) => (selectedAgentConfigId = v)}
-                      >
-                        <SelectTrigger class="w-56" aria-label="Agent config">
-                          {agentConfigs.find(
-                            (c) => c.id === selectedAgentConfigId,
-                          )
-                            ? agentConfigLabel(
-                                agentConfigs.find(
-                                  (c) => c.id === selectedAgentConfigId,
-                                )!,
-                              )
-                            : 'Agent config'}
-                        </SelectTrigger>
-                        <SelectContent>
-                          {#each agentConfigs as c}
-                            <SelectItem
-                              value={c.id}
-                              label={agentConfigLabel(c)}
-                            />
-                          {/each}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    {#if agentConfigs.length > 0}
+                      <div class="flex flex-col gap-1">
+                        <Label class="text-muted-foreground text-xs font-normal"
+                          >Agent Model</Label
+                        >
+                        <Select
+                          type="single"
+                          value={selectedAgentConfigId}
+                          onValueChange={(v) => (selectedAgentConfigId = v)}
+                        >
+                          <SelectTrigger class="w-56" aria-label="Agent config">
+                            {agentConfigs.find(
+                              (c) => c.id === selectedAgentConfigId,
+                            )
+                              ? agentConfigLabel(
+                                  agentConfigs.find(
+                                    (c) => c.id === selectedAgentConfigId,
+                                  )!,
+                                )
+                              : 'Agent config'}
+                          </SelectTrigger>
+                          <SelectContent>
+                            {#each agentConfigs as c}
+                              <SelectItem
+                                value={c.id}
+                                label={agentConfigLabel(c)}
+                              />
+                            {/each}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    {/if}
                     <Button
                       onclick={runAgent}
                       disabled={!selectedAgentConfigId}

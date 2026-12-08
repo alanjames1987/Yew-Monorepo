@@ -8,6 +8,11 @@ import {
 } from './entities/search-query.entity';
 import { Caller, actingUserId } from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
+import {
+  CONFIG_KINDS,
+  canListConfigs,
+  teamDefaultConfigIds,
+} from '../../common/permission/team-defaults';
 import { searchQueryRecipe } from './search-query.permission';
 
 // Inputs
@@ -63,7 +68,7 @@ export class SearchQueryService {
 
     const searchQuery = this.searchQueryRepository.create({
       userId,
-      query: values.query,
+      query: await this.withTeamDefaults(values.caller, values.query),
       source: values.source,
       topResults: values.topResults ?? null,
       parentSearchQueryId: values.parentSearchQueryId ?? null,
@@ -71,6 +76,36 @@ export class SearchQueryService {
     });
 
     return await this.searchQueryRepository.save(searchQuery);
+  }
+
+  /**
+   * Fills in the team's configs (Trello 8rgMr2wW) for each kind of config
+   * the caller can't list, so can't have picked: someone without
+   * ragConfig.readMany still gets summaries from their team's rag config.
+   * Someone who can list them picked deliberately, "none" included, so
+   * their choice stands.
+   */
+  private async withTeamDefaults(
+    caller: Caller,
+    query: Record<string, any>,
+  ): Promise<Record<string, any>> {
+    const missing = CONFIG_KINDS.filter(
+      (kind) => !query[`${kind}ConfigId`] && !canListConfigs(caller, kind),
+    );
+    if (missing.length === 0 || caller.kind !== 'user') {
+      return query;
+    }
+    const defaults = await teamDefaultConfigIds(
+      this.searchQueryRepository.manager,
+      caller.userId,
+    );
+    const filled = { ...query };
+    for (const kind of missing) {
+      if (defaults[kind]) {
+        filled[`${kind}ConfigId`] = defaults[kind];
+      }
+    }
+    return filled;
   }
 
   /**

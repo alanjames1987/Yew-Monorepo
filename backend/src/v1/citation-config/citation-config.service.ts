@@ -33,6 +33,7 @@ import {
   actingUserId,
   callerLabel,
 } from '../../common/permission/caller';
+import { isTeamDefaultConfig } from '../../common/permission/team-defaults';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { citationConfigRecipe } from './citation-config.permission';
 
@@ -339,12 +340,41 @@ export class CitationConfigService {
     caller: Caller,
     id: string,
   ): Promise<CitationConfig> {
-    const entity = await this.findOwned(
-      caller,
-      id,
-      'readOneWithCredentialsForUser',
-    );
+    const entity = await this.findUsable(caller, id);
     return this.toCitationConfig(entity, { includeCredentials: true });
+  }
+
+  /**
+   * The config without its credentials, for showing which one a search
+   * used. Reachable like readOneWithCredentialsForUser.
+   */
+  async readOneUsable(caller: Caller, id: string): Promise<CitationConfig> {
+    const entity = await this.findUsable(caller, id);
+    return this.toCitationConfig(entity);
+  }
+
+  // A config the caller can read, or one of their team defaults, which
+  // they can use without reading it (Trello 8rgMr2wW)
+  private async findUsable(
+    caller: Caller,
+    id: string,
+  ): Promise<CitationConfigEntity> {
+    if (
+      await isTeamDefaultConfig(
+        this.citationConfigRepository.manager,
+        caller,
+        'citation',
+        id,
+      )
+    ) {
+      const entity = await this.citationConfigRepository.findOne({
+        where: { id },
+      });
+      if (entity) {
+        return entity;
+      }
+    }
+    return this.findOwned(caller, id, 'readOneWithCredentialsForUser');
   }
 
   // Finds a config only if this caller's grants reach it with this method,

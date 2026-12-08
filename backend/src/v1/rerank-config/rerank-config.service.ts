@@ -33,6 +33,7 @@ import {
   actingUserId,
   callerLabel,
 } from '../../common/permission/caller';
+import { isTeamDefaultConfig } from '../../common/permission/team-defaults';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { rerankConfigRecipe } from './rerank-config.permission';
 
@@ -345,12 +346,41 @@ export class RerankConfigService {
     caller: Caller,
     id: string,
   ): Promise<RerankConfig> {
-    const entity = await this.findOwned(
-      caller,
-      id,
-      'readOneWithCredentialsForUser',
-    );
+    const entity = await this.findUsable(caller, id);
     return this.toRerankConfig(entity, { includeCredentials: true });
+  }
+
+  /**
+   * The config without its credentials, for showing which one a search
+   * used. Reachable like readOneWithCredentialsForUser.
+   */
+  async readOneUsable(caller: Caller, id: string): Promise<RerankConfig> {
+    const entity = await this.findUsable(caller, id);
+    return this.toRerankConfig(entity);
+  }
+
+  // A config the caller can read, or one of their team defaults, which
+  // they can use without reading it (Trello 8rgMr2wW)
+  private async findUsable(
+    caller: Caller,
+    id: string,
+  ): Promise<RerankConfigEntity> {
+    if (
+      await isTeamDefaultConfig(
+        this.rerankConfigRepository.manager,
+        caller,
+        'rerank',
+        id,
+      )
+    ) {
+      const entity = await this.rerankConfigRepository.findOne({
+        where: { id },
+      });
+      if (entity) {
+        return entity;
+      }
+    }
+    return this.findOwned(caller, id, 'readOneWithCredentialsForUser');
   }
 
   // The reranker can't return more results than it was given to consider,

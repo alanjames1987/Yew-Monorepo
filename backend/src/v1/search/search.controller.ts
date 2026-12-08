@@ -304,7 +304,7 @@ export class SearchController {
     res: Response,
   ): Promise<void> {
     try {
-      const ragConfig = await this.ragConfigService.readOne(
+      const ragConfig = await this.ragConfigService.readOneUsable(
         caller,
         stored.ragConfigId,
       );
@@ -392,7 +392,7 @@ export class SearchController {
     // agent_output.agent_config_id is a foreign key, so claiming against a
     // missing config would be a constraint error, not a clean 404.
     try {
-      await this.agentConfigService.readOne(
+      await this.agentConfigService.readOneUsable(
         callerOf(req),
         stored.agentConfigId,
       );

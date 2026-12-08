@@ -80,10 +80,18 @@ export const BUNDLES: Bundle[] = [
     key: 'configs',
     label: 'Manage configs',
     description:
-      'Create, change and delete the embedding, rerank, answer, agent and citation configs everyone uses.',
+      "Create, change and delete the embedding, rerank, summary, agent and citation configs, and choose each team's configs.",
     matches: (p) =>
       (CONFIGS.includes(resourceOf(p)) && !isRead(p)) ||
+      resourceOf(p) === 'teamConfig' ||
       p === 'oauthClient.deleteOne',
+  },
+  {
+    key: 'pick-configs',
+    label: 'See and choose configs',
+    description:
+      "See the organization's configs and choose which ones a search uses. Without this, they search with the team's configs (set on Configs) and never see them.",
+    matches: (p) => CONFIGS.includes(resourceOf(p)) && isRead(p),
   },
   {
     key: 'people',
@@ -115,6 +123,7 @@ export function bundleOf(permission: string): Bundle {
 // "use" first: it's what most teams want
 export const DISPLAY_ORDER = [
   'use',
+  'pick-configs',
   'shared-read',
   'shared-manage',
   'history',

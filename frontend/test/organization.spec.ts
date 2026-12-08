@@ -8,7 +8,11 @@ import {
   getUserId,
 } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
-import { seedUserIntegration, skipFirstRunTutorial } from './util/seed';
+import {
+  createConfigViaApi,
+  seedUserIntegration,
+  skipFirstRunTutorial,
+} from './util/seed';
 
 let db: Client;
 
@@ -245,4 +249,29 @@ test('an owner shares an integration with a team, and stops sharing it', async (
   await expect(page.getByRole('link', { name: 'Main' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop sharing with Main' }).click();
   await expect(page.getByText('Not shared with any team.')).toBeVisible();
+});
+
+test("an admin sets a team's configs", async ({ page }) => {
+  const ragConfig = await createConfigViaApi(page, 'rag-config', {
+    name: 'Team summary',
+  });
+  const [{ id: teamId }] = (
+    await db.query(
+      `SELECT t.id FROM team t JOIN organization o ON o.id = t.organization_id
+       WHERE o.is_default AND t.is_default`,
+    )
+  ).rows;
+
+  await page.goto(`/#/team/${teamId}`);
+  await page.getByRole('tab', { name: 'Configs' }).click();
+  await page.locator('#team-config-ragConfigId').click();
+  await page.getByRole('option', { name: 'Team summary' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Configs saved.')).toBeVisible();
+
+  const { rows } = await db.query(
+    'SELECT rag_config_id FROM team_config WHERE team_id = $1',
+    [teamId],
+  );
+  expect(rows).toEqual([{ rag_config_id: ragConfig.id }]);
 });

@@ -44,5 +44,11 @@ export const ragConfigRecipe = defineRecipe<RagConfigEntity, RagConfigService>({
       permission: 'readOne',
       rows: { field: 'organizationId', is: 'organizations' },
     },
+    // Like readOneWithCredentialsForUser, without the credentials: which
+    // config a search used. Team defaults are usable too (see the service).
+    readOneUsable: {
+      permission: 'readOne',
+      rows: { field: 'organizationId', is: 'organizations' },
+    },
   },
 });

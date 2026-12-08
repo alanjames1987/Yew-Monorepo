@@ -35,6 +35,7 @@ import {
   actingUserId,
   callerLabel,
 } from '../../common/permission/caller';
+import { isTeamDefaultConfig } from '../../common/permission/team-defaults';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { embeddingConfigRecipe } from './embedding-config.permission';
 
@@ -445,11 +446,17 @@ export class EmbeddingConfigService {
     caller: Caller,
     id: string,
   ): Promise<EmbeddingConfig> {
-    const entity = await this.findReachable(
-      caller,
-      id,
-      'readOneWithCredentialsForUser',
-    );
+    // A team default can be used without being readable (Trello 8rgMr2wW)
+    const entity =
+      (await this.findReachable(caller, id, 'readOneWithCredentialsForUser')) ??
+      ((await isTeamDefaultConfig(
+        this.embeddingConfigRepository.manager,
+        caller,
+        'embedding',
+        id,
+      ))
+        ? await this.embeddingConfigRepository.findOne({ where: { id } })
+        : null);
 
     if (!entity) {
       throw new EmbeddingConfigNotFoundError(id);

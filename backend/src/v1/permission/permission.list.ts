@@ -50,6 +50,11 @@ export const PERMISSIONS = [
   'teamUserIntegration.readMany',
   'teamUserIntegration.deleteOne',
 
+  // The configs a team searches with (Trello 8rgMr2wW): admins set them,
+  // and the team uses them without reading the configs
+  'teamConfig.readOne',
+  'teamConfig.updateOne',
+
   'embeddingConfig.createOne',
   'embeddingConfig.readMany',
   'embeddingConfig.readOne',
@@ -208,6 +213,8 @@ export const ADMIN_ONLY_PERMISSIONS: readonly Permission[] = [
   'teamUser.deleteOne',
   'teamGrant.readMany',
   'teamGrant.updateMany',
+  'teamConfig.readOne',
+  'teamConfig.updateOne',
   'user.createOne',
   'oauthClient.deleteOne',
   'embeddingConfig.createOne',

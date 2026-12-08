@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase, getUserId } from './util/database';
-import { seedAndLogin, userMock } from './util/user.mock';
+import { login, seedAndLogin, seedUser, userMock } from './util/user.mock';
 import {
   seedUserIntegration,
   seedContent,
@@ -235,4 +235,71 @@ test('paging reuses the search and a hard refresh restores it', async ({
   await expect(titles).toHaveCount(2);
   expect(searchQueryIdFrom(page.url())).toBe(id);
   expect(await countRows('SELECT count(*) AS c FROM search_query')).toBe(1);
+});
+
+test("someone who can't see configs gets summaries from their team's", async ({
+  page,
+}) => {
+  // The admin makes a summary config and gives it to the Family team
+  await seedAndLogin(db, page);
+  const ragConfig = await createConfigViaApi(page, 'rag-config', {
+    name: 'Family summary',
+  });
+  const [{ id: teamId, organization_id: organizationId }] = (
+    await db.query(
+      `INSERT INTO team (organization_id, name)
+       SELECT id, 'Family' FROM organization WHERE is_default
+       RETURNING id, organization_id`,
+    )
+  ).rows;
+  // Everything for themselves, except seeing configs
+  await db.query(
+    `INSERT INTO team_grant (team_id, permission)
+     SELECT $1, name FROM permission
+     WHERE name <> '*' AND name NOT LIKE '%.others'
+       AND name !~ '^(embedding|rag|agent|rerank|citation)Config\.'`,
+    [teamId],
+  );
+  const setConfig = await page.request.put(`${BACKEND_URL}/v1/team-config`, {
+    data: { teamId, ragConfigId: ragConfig.id },
+  });
+  expect(setConfig.ok(), await setConfig.text()).toBeTruthy();
+
+  // Megan is only on Family
+  await seedUser(db, 'megan@example.com');
+  const meganId = await getUserId(db, 'megan@example.com');
+  await db.query('DELETE FROM team_user WHERE user_id = $1', [meganId]);
+  await db.query(
+    'INSERT INTO team_user (organization_id, team_id, user_id) VALUES ($1, $2, $3)',
+    [organizationId, teamId, meganId],
+  );
+  await skipFirstRunTutorial(db, meganId);
+  const userIntegrationId = await seedUserIntegration(db, meganId);
+  await indexSearchContent({
+    userId: meganId,
+    userIntegrationId,
+    title: 'Garden Plans',
+    body: 'the tomato garden plans',
+  });
+
+  await page.context().clearCookies();
+  await login(page, 'megan@example.com');
+  const configs = await page.request.get(`${BACKEND_URL}/v1/rag-config`);
+  expect(configs.status()).toBe(403);
+
+  await page.goto('/#/search');
+  await searchFor(page, 'tomato');
+  await expect(page.getByText('Garden Plans').first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Summary' })).toBeVisible();
+
+  const searchQueryId = searchQueryIdFrom(page.url());
+  await expect
+    .poll(() =>
+      countRows(
+        `SELECT count(*) AS c FROM rag_output
+         WHERE search_query_id = $1 AND rag_config_id = $2`,
+        [searchQueryId, ragConfig.id],
+      ),
+    )
+    .toBe(1);
 });

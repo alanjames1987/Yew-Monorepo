@@ -32,6 +32,7 @@ import {
   actingUserId,
   callerLabel,
 } from '../../common/permission/caller';
+import { isTeamDefaultConfig } from '../../common/permission/team-defaults';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { ragConfigRecipe } from './rag-config.permission';
 
@@ -347,12 +348,41 @@ export class RagConfigService {
     caller: Caller,
     id: string,
   ): Promise<RagConfig> {
-    const entity = await this.findOwned(
-      caller,
-      id,
-      'readOneWithCredentialsForUser',
-    );
+    const entity = await this.findUsable(caller, id);
     return this.toRagConfig(entity, { includeCredentials: true });
+  }
+
+  /**
+   * The config without its credentials, for showing which one a search
+   * used. Reachable like readOneWithCredentialsForUser.
+   */
+  async readOneUsable(caller: Caller, id: string): Promise<RagConfig> {
+    const entity = await this.findUsable(caller, id);
+    return this.toRagConfig(entity);
+  }
+
+  // A config the caller can read, or one of their team defaults, which
+  // they can use without reading it (Trello 8rgMr2wW)
+  private async findUsable(
+    caller: Caller,
+    id: string,
+  ): Promise<RagConfigEntity> {
+    if (
+      await isTeamDefaultConfig(
+        this.ragConfigRepository.manager,
+        caller,
+        'rag',
+        id,
+      )
+    ) {
+      const entity = await this.ragConfigRepository.findOne({
+        where: { id },
+      });
+      if (entity) {
+        return entity;
+      }
+    }
+    return this.findOwned(caller, id, 'readOneWithCredentialsForUser');
   }
 
   // Finds a config only if this caller's grants reach it with this method,

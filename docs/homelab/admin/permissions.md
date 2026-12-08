@@ -51,11 +51,20 @@ Open a team and choose **Permissions**. The switches are in plain words:
 | **Manage integrations shared with this team** | Change, sync and delete integrations shared with the team |
 | **See teammates' search history** | See the searches of people on the team |
 | **Manage teammates' accounts** | Edit teammates' accounts, API keys and sessions |
-| **Manage configs** | Create, change and delete the organization's configs |
+| **See and choose configs** | See the organization's configs and pick which ones a search uses |
+| **Manage configs** | Create, change and delete the organization's configs, and set each team's configs |
 | **Manage members and teams** | Add and remove people, and create, rename and delete teams |
 | **Change team permissions** | Change what any team can do, including its own |
 
 **Advanced** lists every single permission, if you need something finer. Someone on several teams can do what any of their teams can do.
+
+## Team Configs
+
+Open a team and choose **Configs** to pick what the team searches with: vector search, rerank, summary, agent and citations.
+
+People on the team without **See and choose configs** never see a config. Their searches, summaries and agents simply use the team's. People with it pick their own on the search page, and their choice stands, including choosing none.
+
+If someone is on several teams, a team other than Main wins, then teams in alphabetical order.
 
 ## Sharing Integrations
 
@@ -72,6 +81,10 @@ What the team can do with a shared integration is set by the team's permissions.
 Jo and Max each connect their school email and share it with **Parents**. Alex turns on **See integrations shared with this team** for **Parents**.
 
 Alex and Sam can now search the kids' school email. They can't see the kids' personal accounts, because those weren't shared. Jo and Max can't see anything of each other's, because nothing was shared with **Kids**.
+
+### Jo Searches Without Seeing the Configs
+
+Alex sets **Kids** to use the household's summary config, and turns off **See and choose configs** for **Kids**. Jo searches and gets summaries, but the configs pages are empty for Jo and the search page has no config choices.
 
 ### Sam Manages the Configs
 
