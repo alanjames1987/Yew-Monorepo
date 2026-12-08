@@ -180,3 +180,49 @@ test('unknown ids show a not found message', async ({ page }) => {
   await page.goto(`/#/team/${missing}`);
   await expect(page.getByText('Team Not Found')).toBeVisible();
 });
+
+test('gives someone permissions, with a preview of whose things they reach', async ({
+  page,
+}) => {
+  const jane = await seedPerson(page);
+  const [{ id: organizationId }] = (
+    await db.query('SELECT id FROM organization WHERE is_default')
+  ).rows;
+
+  await page.goto(`/#/organization/${organizationId}`);
+  await page.getByRole('tab', { name: 'Members' }).click();
+  const janeRow = page.getByRole('listitem').filter({ hasText: jane.email });
+  await expect(janeRow.getByTestId('permission-summary')).toHaveText(
+    'No permissions',
+  );
+
+  await page.getByRole('button', { name: 'Permissions for Jane Doe' }).click();
+  const dialog = page.getByTestId('permission-dialog');
+  await expect(dialog).toBeVisible();
+  const integrations = dialog.getByTestId('reach-userIntegration');
+  await expect(integrations).toHaveText('Nobody');
+
+  // Nothing -> their own -> their own and others'
+  const cell = dialog.getByTestId('cell-userIntegration.readMany');
+  await cell.click();
+  await expect(cell).toHaveText('Own');
+  await expect(integrations).toHaveText('Jane Doe (own)');
+  await cell.click();
+  await expect(cell).toHaveText("Own + others'");
+  await expect(integrations).toContainText(userMock.email);
+
+  await expect(dialog.getByText('2 added, 0 removed')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(janeRow.getByTestId('permission-summary')).toHaveText(
+    '2 permissions',
+  );
+
+  // Saved: reopening shows the same cell
+  await page.getByRole('button', { name: 'Permissions for Jane Doe' }).click();
+  await expect(
+    page
+      .getByTestId('permission-dialog')
+      .getByTestId('cell-userIntegration.readMany'),
+  ).toHaveText("Own + others'");
+});

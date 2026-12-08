@@ -3,7 +3,7 @@
   // page and any open modal live in the URL.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Plus, UserMinus } from 'lucide-svelte';
+  import { Plus, Shield, UserMinus } from 'lucide-svelte';
 
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { apiRequest, readAll } from '$lib/resource';
@@ -20,6 +20,7 @@
   import ListPagination from '$lib/components/ListPagination.svelte';
   import IconButton from '$lib/components/IconButton.svelte';
   import ListSkeleton from '$lib/components/ListSkeleton.svelte';
+  import PermissionDialog from '$lib/components/PermissionDialog.svelte';
 
   interface Membership {
     id: string;
@@ -49,6 +50,79 @@
   let total = $state(0);
   let page = $state(1);
   let isLoading = $state(true);
+
+  // Permissions: only loaded if the viewer may manage them (Trello 8rgMr2wW)
+  interface GrantResult {
+    userId: string;
+    permission: string;
+  }
+  let canManage = $state(false);
+  let grants = $state<GrantResult[]>([]);
+  let available = $state<string[]>([]);
+  let ownerUserId = $state<string | null>(null);
+  let placeName = $state('');
+  let allNames = $state<Record<string, string>>({});
+  let permissionsFor = $state<Membership | null>(null);
+
+  function permissionsOf(userId: string): string[] {
+    return grants
+      .filter((grant) => grant.userId === userId)
+      .map((grant) => grant.permission);
+  }
+
+  async function fetchGrants() {
+    try {
+      const data = await apiRequest(`grant?${new URLSearchParams(owner)}`);
+      grants = data.results;
+      available = data.available;
+      canManage = true;
+    } catch {
+      // No grant.readMany here: the column and button stay hidden
+      canManage = false;
+    }
+  }
+
+  async function fetchPlace() {
+    try {
+      const organization = await apiRequest(`organization/${organizationId}`);
+      ownerUserId = organization.result.ownerUserId;
+      placeName = organization.result.name;
+      if (teamId) {
+        const team = await apiRequest(`team/${teamId}`);
+        placeName = `the ${team.result.name} team`;
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async function openPermissions(member: Membership) {
+    permissionsFor = member;
+    updateRouteQuery({ modal: 'permissions', modalId: member.id });
+    if (Object.keys(allNames).length === 0) {
+      try {
+        const everyone = await readAll<UserResult>('user');
+        allNames = Object.fromEntries(
+          everyone.map((user) => [user.id, nameOf(user)]),
+        );
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+
+  function closePermissions() {
+    permissionsFor = null;
+    updateRouteQuery({ modal: null, modalId: null });
+  }
+
+  function summary(userId: string): string {
+    if (!teamId && userId === ownerUserId) return 'Owner: everything';
+    const held = permissionsOf(userId);
+    if (held.includes('*')) return 'Everything (*)';
+    if (held.length === 0) return 'No permissions';
+    return held.length === 1 ? '1 permission' : `${held.length} permissions`;
+  }
 
   let modal = $state<'add' | 'remove' | null>(null);
   let target = $state<Membership | null>(null);
@@ -190,7 +264,13 @@
     const modalId = getRouteParam('modalId');
 
     if (modalParam === 'add') openAdd();
-    await fetchMembers();
+    await Promise.all([fetchMembers(), fetchGrants(), fetchPlace()]);
+
+    if (modalParam === 'permissions' && canManage) {
+      const member = members.find((m) => m.id === modalId);
+      if (member) openPermissions(member);
+      else closePermissions();
+    }
 
     if (modalParam === 'remove') {
       const member = members.find((m) => m.id === modalId);
@@ -243,17 +323,31 @@
             <p class="text-muted-foreground truncate text-sm">{user?.email}</p>
             <p class="text-muted-foreground text-xs">
               Added {new Date(member.createdAt).toLocaleDateString()}
+              {#if canManage}
+                · <span data-testid="permission-summary"
+                  >{summary(member.userId)}</span
+                >
+              {/if}
             </p>
           </div>
 
-          <IconButton
-            label={`Remove ${nameOf(user)}`}
-            variant="destructive"
-            class="shrink-0"
-            onclick={() => openRemove(member)}
-          >
-            <UserMinus class="h-4 w-4" />
-          </IconButton>
+          <div class="flex shrink-0 items-center gap-2">
+            {#if canManage}
+              <IconButton
+                label={`Permissions for ${nameOf(user)}`}
+                onclick={() => openPermissions(member)}
+              >
+                <Shield class="h-4 w-4" />
+              </IconButton>
+            {/if}
+            <IconButton
+              label={`Remove ${nameOf(user)}`}
+              variant="destructive"
+              onclick={() => openRemove(member)}
+            >
+              <UserMinus class="h-4 w-4" />
+            </IconButton>
+          </div>
         </div>
       </li>
     {/each}
@@ -355,3 +449,27 @@
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>
+
+{#if permissionsFor}
+  {@const person = users[permissionsFor.userId]}
+  <PermissionDialog
+    open={permissionsFor !== null}
+    {organizationId}
+    {teamId}
+    {placeName}
+    userId={permissionsFor.userId}
+    personName={nameOf(person)}
+    isOwner={permissionsFor.userId === ownerUserId}
+    initial={permissionsOf(permissionsFor.userId)}
+    {available}
+    names={{
+      ...allNames,
+      ...Object.fromEntries(Object.values(users).map((u) => [u.id, nameOf(u)])),
+    }}
+    onClose={closePermissions}
+    onSaved={async () => {
+      await fetchGrants();
+      closePermissions();
+    }}
+  />
+{/if}

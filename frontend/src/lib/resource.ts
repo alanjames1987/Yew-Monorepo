@@ -7,7 +7,7 @@ const MAX_PAGE_SIZE = 100;
 
 export async function apiRequest(
   path: string,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE' = 'GET',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET',
   body?: object,
 ): Promise<any> {
   const response = await authenticatedFetch(

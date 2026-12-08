@@ -272,7 +272,7 @@ export async function assertWrite(
 
 // The organizations where the caller holds a permission, directly or
 // through a grant on one of the organization's teams
-async function reachableOrganizationIds(
+export async function reachableOrganizationIds(
   manager: EntityManager,
   caller: UserCaller,
   permission: string,

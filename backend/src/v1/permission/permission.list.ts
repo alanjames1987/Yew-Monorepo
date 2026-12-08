@@ -37,6 +37,12 @@ export const PERMISSIONS = [
   'teamUser.readOne',
   'teamUser.deleteOne',
 
+  // Seeing and changing other people's grants. Only `*` holders have these
+  // for now, and nothing stops them giving more than they hold (Trello
+  // 8rgMr2wW): it's for trying the system out.
+  'grant.readMany',
+  'grant.updateMany',
+
   'embeddingConfig.createOne',
   'embeddingConfig.readMany',
   'embeddingConfig.readOne',

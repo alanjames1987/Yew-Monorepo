@@ -6,6 +6,7 @@ import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { GrantEntity } from './entities/grant.entity';
 
 import { GrantController } from './grant.controller';
+import { GrantManageController } from './grant-manage.controller';
 
 import { GrantService } from './grant.service';
 
@@ -14,7 +15,7 @@ import { GrantService } from './grant.service';
     TypeOrmModule.forFeature([GrantEntity]),
     forwardRef(() => AuthorizationModule),
   ],
-  controllers: [GrantController],
+  controllers: [GrantController, GrantManageController],
   providers: [GrantService],
   exports: [GrantService],
 })
