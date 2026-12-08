@@ -101,3 +101,26 @@ test('search history detail shows the generated summary and agent answer', async
     sheet.getByText('No agent answer was generated for this search.'),
   ).toBeVisible();
 });
+
+// cMePj5Gj: the detail sheet has a Close button in its footer that stays on
+// screen while the body scrolls.
+test('search history detail closes from its footer button', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  const id = await seedSearchQuery(userId, 'snail '.repeat(2000).trim());
+
+  await page.goto(`/#/search-query?id=${id}`);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Search Detail')).toBeVisible();
+  const close = sheet
+    .locator('[data-slot="sheet-footer"]')
+    .getByRole('button', { name: 'Close' });
+  await expect(close).toBeInViewport();
+
+  await close.click();
+  await expect(sheet).toBeHidden();
+  expect(page.url()).not.toContain(`id=${id}`);
+});

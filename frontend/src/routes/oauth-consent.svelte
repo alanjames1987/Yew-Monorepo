@@ -3,7 +3,8 @@
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
-  import { Button } from '$lib/components/ui/button';
+  import { Trash2 } from 'lucide-svelte';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import * as Pagination from '$lib/components/ui/pagination';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
@@ -258,13 +259,14 @@
             </div>
 
             <!-- Right: Revoke button -->
-            <Button
+            <IconButton
+              label="Revoke"
               variant="destructive"
               onclick={() => handleRevokeClick(consent.id)}
               disabled={isRevokingId !== null}
             >
-              Revoke
-            </Button>
+              <Trash2 class="h-4 w-4" />
+            </IconButton>
           </li>
         {/each}
       </ul>

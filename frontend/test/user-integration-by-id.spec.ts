@@ -133,7 +133,8 @@ test('detaches an embedding config through the UI', async ({ page }) => {
   await page.getByRole('button', { name: 'Detach Detachable EC' }).click();
   const confirm = page.getByRole('alertdialog');
   await confirm.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByText('Detachable EC')).toBeVisible();
+  // Exact: focus returns to the Detach button, whose tooltip also names it.
+  await expect(page.getByText('Detachable EC', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Detach Detachable EC' }).click();
   await confirm.getByRole('button', { name: 'Detach' }).click();
@@ -149,4 +150,31 @@ test('detaches an embedding config through the UI', async ({ page }) => {
     [id],
   );
   expect(rows).toHaveLength(0);
+});
+
+// cMePj5Gj: the content sheet has a Close button in its footer that stays on
+// screen while the body scrolls.
+test('content sheet closes from its footer button', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const id = await seedUserIntegration(db, userId, {
+    domain: 'ftp',
+    name: 'Sheet Host',
+  });
+  await seedContent(db, userId, id, {
+    domain: 'ftp',
+    title: 'Long Notes',
+    body: 'A very long line of notes\n'.repeat(200),
+  });
+
+  await page.goto(`/#/user-integration/${id}`);
+  await page.getByRole('button', { name: 'View Content' }).click();
+  const sheet = page.getByRole('dialog');
+  const close = sheet
+    .locator('[data-slot="sheet-footer"]')
+    .getByRole('button', { name: 'Close' });
+  await expect(close).toBeInViewport();
+
+  await close.click();
+  await expect(sheet).toBeHidden();
 });

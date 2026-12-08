@@ -11,6 +11,7 @@
   import * as Tooltip from '$lib/components/ui/tooltip';
 
   import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
@@ -338,10 +339,9 @@
           Shared with everyone in your organization.
         </p>
       </div>
-      <Button onclick={openCreate} class="shrink-0 gap-2">
+      <IconButton label="New Config" class="shrink-0" onclick={openCreate}>
         <Plus class="h-4 w-4" />
-        New Config
-      </Button>
+      </IconButton>
     </header>
 
     <!-- Loading -->
@@ -396,24 +396,16 @@
                   {/if}
                 </Card.Title>
                 <div class="flex items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    class="h-8 w-8"
-                    onclick={() => openEdit(c)}
-                    aria-label="Edit"
-                  >
+                  <IconButton label="Edit" onclick={() => openEdit(c)}>
                     <Pencil class="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    class="h-8 w-8"
+                  </IconButton>
+                  <IconButton
+                    label="Delete"
+                    variant="destructive"
                     onclick={() => (configToDelete = c)}
-                    aria-label="Delete"
                   >
                     <Trash2 class="h-4 w-4" />
-                  </Button>
+                  </IconButton>
                 </div>
               </div>
               <Card.Description>

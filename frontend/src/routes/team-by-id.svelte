@@ -4,7 +4,7 @@
   import { ArrowLeft } from 'lucide-svelte';
 
   import { apiRequest } from '$lib/resource';
-  import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Card } from '$lib/components/ui/card';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -38,17 +38,14 @@
 
 <div class="bg-background min-h-screen">
   <div class="text-foreground mx-auto max-w-4xl p-6">
-    <Button
-      variant="ghost"
+    <IconButton
+      label={`Back to ${team ? organizationName : 'Organizations'}`}
+      class="mb-6"
       onclick={() =>
         push(team ? `/organization/${team.organizationId}` : '/organization')}
-      class="mb-6 max-w-full gap-2"
     >
       <ArrowLeft class="h-4 w-4" />
-      <span class="truncate">
-        Back to {team ? organizationName : 'Organizations'}
-      </span>
-    </Button>
+    </IconButton>
 
     {#if hasError}
       <Card class="p-8 text-center">

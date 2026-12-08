@@ -14,7 +14,9 @@ What production receives today is structured logs (with `requestId` and, for bac
 
 ## Website and Docs Traffic Analytics (Matomo)
 
-**Resolved for the website, not for the docs.** A Matomo instance runs on the production homelab server. The marketing website loads the Matomo tracking snippet from its shared layout (`website/src/layouts/Layout.astro`), so website traffic is tracked. The docs site has no Matomo snippet, so docs traffic is not tracked.
+**Resolved.** A Matomo instance runs on the production homelab server at `analytics.yewsearch.com`. The tracker endpoints are public, and the admin UI is guarded by Matomo's own login. Each site has its own Matomo site ID: the marketing website is site 1 (snippet in `website/src/layouts/Layout.astro`), the docs are site 2 (snippet in `docs/docusaurus.config.ts`, with `docs/src/clientModules/matomo.ts` tracking client-side page changes), and answers.yewsearch.com is site 3 (snippet in `answers/src/app.html`).
+
+Docker image pull counts aren't tracked. The images are published to the GitLab container registry, which doesn't report pulls.
 
 ## Open Questions, Not Yet Decided
 

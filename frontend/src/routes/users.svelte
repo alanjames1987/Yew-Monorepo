@@ -5,6 +5,7 @@
   import { Plus, Pencil } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
@@ -237,10 +238,13 @@
           add accounts, and you can only edit or delete your own.
         </p>
       </div>
-      <Button onclick={() => (isCreateOpen = true)} class="shrink-0 gap-2">
+      <IconButton
+        label="New User"
+        class="shrink-0"
+        onclick={() => (isCreateOpen = true)}
+      >
         <Plus class="h-4 w-4" />
-        New User
-      </Button>
+      </IconButton>
     </header>
 
     <!-- Loading -->
@@ -284,15 +288,9 @@
               </div>
 
               {#if user.id === currentUserId}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="gap-2"
-                  onclick={() => startEdit(user)}
-                >
+                <IconButton label="Edit" onclick={() => startEdit(user)}>
                   <Pencil class="h-4 w-4" />
-                  Edit
-                </Button>
+                </IconButton>
               {/if}
             </div>
           </li>

@@ -152,7 +152,7 @@ test('View Details stays available when an integration needs re-authentication',
   await expect(
     page.getByRole('button', { name: 'Re-authenticate' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'View Details' }).click();
+  await page.getByRole('link', { name: 'View Details' }).click();
   await expect(page).toHaveURL(new RegExp(`#/user-integration/${id}$`));
 });
 
@@ -214,4 +214,19 @@ test('only the owner can re-authenticate an integration', async ({ page }) => {
     page.getByRole('button', { name: 'Re-authenticate Integration' }),
   ).toBeEnabled();
   await expect(page.getByTestId('reauth-owner-only')).toHaveCount(0);
+});
+
+// u7d20ujX: View Details is a real link, so ctrl/cmd-click and middle-click
+// open the integration in a new tab.
+test('View Details is a link to the integration page', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  const id = await seedUserIntegration(db, userId, { name: 'Linked Host' });
+
+  await page.goto('/#/user-integration');
+  const link = page.getByRole('link', { name: 'View Details' });
+  await expect(link).toHaveAttribute('href', `/#/user-integration/${id}`);
+
+  await link.click();
+  await expect.poll(() => page.url()).toContain(`#/user-integration/${id}`);
 });

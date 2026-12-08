@@ -9,9 +9,11 @@
     Pencil,
     Check,
     X,
+    Trash2,
   } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
+  import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { SidebarTrigger } from '$lib/components/ui/sidebar';
@@ -24,7 +26,6 @@
     SelectItem,
     SelectTrigger,
   } from '$lib/components/ui/select';
-  import * as Tooltip from '$lib/components/ui/tooltip';
   import { config } from '$lib/config';
   import { apiRequest, readAll } from '$lib/resource';
   import { authenticatedFetch } from '$lib/api';
@@ -171,13 +172,6 @@
   let isSavingRename = $state(false);
 
   // handlers
-
-  /**
-   * handleViewDetailsClick - Navigates to integration detail page
-   */
-  function handleViewDetailsClick(integration: UserIntegrationDisplay) {
-    window.location.href = `/#/user-integration/${integration.id}`;
-  }
 
   /**
    * handleRemoveClick - Opens confirmation dialog
@@ -739,66 +733,50 @@
               <!-- Right: Action buttons -->
               <div class="flex flex-wrap gap-2">
                 {#if integration.syncStatus === 'reauth_required' && integration.userId === me}
-                  <Button
-                    variant="default"
+                  <IconButton
+                    label="Re-authenticate"
                     onclick={() => handleReauthClick(integration)}
                     disabled={fetchingReauthId !== null}
-                    class="gap-2 bg-yellow-600 hover:bg-yellow-700"
+                    class="bg-yellow-600 hover:bg-yellow-700"
                   >
-                    {#if fetchingReauthId === integration.id}
-                      <RefreshCw class="h-4 w-4 animate-spin" />
-                      Loading...
-                    {:else}
-                      <RefreshCw class="h-4 w-4" />
-                      Re-authenticate
-                    {/if}
-                  </Button>
+                    <RefreshCw
+                      class="h-4 w-4 {fetchingReauthId === integration.id
+                        ? 'animate-spin'
+                        : ''}"
+                    />
+                  </IconButton>
                 {:else if integration.syncStatus === 'reauth_required'}
                   <!-- Re-authenticating connects the clicker's own account, so
                        only the owner may. It's aria-disabled rather than
                        disabled so it still gets hover and focus for the
                        tooltip. -->
-                  <Tooltip.Provider>
-                    <Tooltip.Root>
-                      <Tooltip.Trigger>
-                        {#snippet child({ props })}
-                          <Button
-                            {...props}
-                            aria-disabled="true"
-                            data-testid="reauth-owner-only"
-                            class="cursor-not-allowed gap-2 bg-yellow-600 hover:bg-yellow-600 aria-disabled:pointer-events-auto"
-                            onclick={(event: MouseEvent) =>
-                              event.preventDefault()}
-                          >
-                            <RefreshCw class="h-4 w-4" />
-                            Re-authenticate
-                          </Button>
-                        {/snippet}
-                      </Tooltip.Trigger>
-                      <Tooltip.Content class="max-w-xs">
-                        Re-authentication can only be done by the user who set
-                        up the integration.
-                      </Tooltip.Content>
-                    </Tooltip.Root>
-                  </Tooltip.Provider>
+                  <IconButton
+                    label="Re-authenticate"
+                    tooltip="Re-authentication can only be done by the user who set up the integration."
+                    aria-disabled="true"
+                    data-testid="reauth-owner-only"
+                    class="cursor-not-allowed bg-yellow-600 hover:bg-yellow-600 aria-disabled:pointer-events-auto"
+                    onclick={(event: MouseEvent) => event.preventDefault()}
+                  >
+                    <RefreshCw class="h-4 w-4" />
+                  </IconButton>
                 {/if}
                 <!-- Always available: some changes (like attaching an
                      embedding config) don't need re-authentication first. -->
-                <Button
-                  variant="outline"
-                  onclick={() => handleViewDetailsClick(integration)}
-                  class="gap-2"
+                <IconButton
+                  label="View Details"
+                  href={`/#/user-integration/${integration.id}`}
                 >
                   <Eye class="h-4 w-4" />
-                  View Details
-                </Button>
-                <Button
+                </IconButton>
+                <IconButton
+                  label="Remove Integration"
                   variant="destructive"
                   onclick={() => handleRemoveClick(integration)}
                   disabled={isDeletingId !== null}
                 >
-                  Remove Integration
-                </Button>
+                  <Trash2 class="h-4 w-4" />
+                </IconButton>
               </div>
             </div>
           </li>

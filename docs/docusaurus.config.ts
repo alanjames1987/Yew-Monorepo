@@ -22,7 +22,28 @@ const config: Config = {
       tagName: 'link',
       attributes: { rel: 'apple-touch-icon', sizes: '180x180', href: '/img/apple-touch-icon.png' },
     },
+    // Matomo, self-hosted at analytics.yewsearch.com (site 2 is the docs).
+    // This tracks the first page view; src/clientModules/matomo.ts tracks
+    // the client-side page changes after it.
+    {
+      tagName: 'script',
+      attributes: {},
+      innerHTML: `
+        var _paq = window._paq = window._paq || [];
+        _paq.push(['trackPageView']);
+        _paq.push(['enableLinkTracking']);
+        (function() {
+          var u="https://analytics.yewsearch.com/";
+          _paq.push(['setTrackerUrl', u+'matomo.php']);
+          _paq.push(['setSiteId', '2']);
+          var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+          g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+        })();
+      `,
+    },
   ],
+
+  clientModules: ['./src/clientModules/matomo.ts'],
 
   future: {
     // Spelled out instead of `v4: true`: Docusaurus 3.10 added two flags to
