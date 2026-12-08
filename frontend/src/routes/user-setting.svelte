@@ -8,6 +8,9 @@
   // Backend: GET/PATCH /v1/user-setting. Ticket Ju0Sn9jt. These are search
   // defaults only - which configs index an integration's content is set by
   // attaching configs to it, or by a config's Always Apply flag.
+  //
+  // With ?userId= an admin chooses someone else's configs (Trello 8rgMr2wW):
+  // the configs they search with when they can't see configs themselves.
 
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
@@ -22,8 +25,15 @@
     SelectItem,
     SelectTrigger,
   } from '$lib/components/ui/select';
+  import { push } from 'svelte-spa-router';
+  import { ArrowLeft } from 'lucide-svelte';
+
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import { getRouteParam } from '$lib/url';
+  import { apiRequest, readAll } from '$lib/resource';
+  import { currentUserId } from '$lib/current-user';
+  import IconButton from '$lib/components/IconButton.svelte';
 
   // Types
 
@@ -33,6 +43,7 @@
     name?: string | null;
     model?: string | null;
     provider?: string | null;
+    organizationId?: string;
   }
 
   interface ConfigOption {
@@ -93,6 +104,13 @@
   // State
 
   let isLoading = $state(true);
+
+  // Someone else's settings, when an admin opened this with ?userId=
+  let forUserId = $state<string | null>(null);
+  let forUserName = $state('');
+  let cannotEdit = $state(false);
+  // Kinds of config this viewer can't list: shown as chosen by an admin
+  let hidden = $state<Record<string, boolean>>({});
   let savingField = $state<SettingField | null>(null);
 
   let optionsByField = $state<Record<SettingField, ConfigOption[]>>({
@@ -132,23 +150,44 @@
 
   // Data
 
-  async function fetchList(endpoint: string): Promise<ConfigOption[]> {
+  // null when this viewer can't list that kind of config
+  async function fetchList(
+    endpoint: string,
+    organizationIds: Set<string> | null,
+  ): Promise<ConfigOption[] | null> {
     const response = await authenticatedFetch(
       `${config.BACKEND_URL}/v1/${endpoint}?limit=100`,
       { method: 'GET', headers: { 'Content-Type': 'application/json' } },
     );
+    if (response.status === 403) {
+      return null;
+    }
     if (!response.ok) {
       throw new Error(`Failed to fetch ${endpoint}`);
     }
     const data = await response.json();
-    return (data.results as ConfigResult[]).map(toOption);
+    // For someone else: only configs in organizations they're in, the only
+    // ones they could use
+    return (data.results as ConfigResult[])
+      .filter(
+        (c) =>
+          !organizationIds ||
+          !c.organizationId ||
+          organizationIds.has(c.organizationId),
+      )
+      .map(toOption);
   }
 
   async function fetchSetting(): Promise<UserSetting> {
+    const query = forUserId ? `?userId=${encodeURIComponent(forUserId)}` : '';
     const response = await authenticatedFetch(
-      `${config.BACKEND_URL}/v1/user-setting`,
+      `${config.BACKEND_URL}/v1/user-setting${query}`,
       { method: 'GET', headers: { 'Content-Type': 'application/json' } },
     );
+    if (response.status === 404 && forUserId) {
+      cannotEdit = true;
+      throw new Error("You can't change this person's settings");
+    }
     if (!response.ok) {
       throw new Error('Failed to fetch user settings');
     }
@@ -159,22 +198,47 @@
   async function loadAll() {
     isLoading = true;
     try {
-      const [embedding, rag, agent, rerank, citation, setting] =
-        await Promise.all([
-          fetchList('embedding-config'),
-          fetchList('rag-config'),
-          fetchList('agent-config'),
-          fetchList('rerank-config'),
-          fetchList('citation-config'),
-          fetchSetting(),
-        ]);
+      const requested = getRouteParam('userId');
+      const me = await currentUserId();
+      forUserId = requested && requested !== me ? requested : null;
 
-      optionsByField = {
+      let organizationIds: Set<string> | null = null;
+      if (forUserId) {
+        const [person, memberships] = await Promise.all([
+          apiRequest(`user/${forUserId}`).catch(() => null),
+          readAll<{ organizationId: string }>('organization-user', {
+            userId: forUserId,
+          }).catch(() => []),
+        ]);
+        forUserName = person?.result?.name || person?.result?.email || '';
+        organizationIds = new Set(memberships.map((m) => m.organizationId));
+      }
+
+      const setting = await fetchSetting();
+      const [embedding, rag, agent, rerank, citation] = await Promise.all([
+        fetchList('embedding-config', organizationIds),
+        fetchList('rag-config', organizationIds),
+        fetchList('agent-config', organizationIds),
+        fetchList('rerank-config', organizationIds),
+        fetchList('citation-config', organizationIds),
+      ]);
+
+      const lists = {
         defaultSearchEmbeddingConfigId: embedding,
         defaultRagConfigId: rag,
         defaultAgentConfigId: agent,
         defaultRerankConfigId: rerank,
         defaultCitationConfigId: citation,
+      };
+      hidden = Object.fromEntries(
+        Object.entries(lists).map(([field, list]) => [field, list === null]),
+      );
+      optionsByField = {
+        defaultSearchEmbeddingConfigId: embedding ?? [],
+        defaultRagConfigId: rag ?? [],
+        defaultAgentConfigId: agent ?? [],
+        defaultRerankConfigId: rerank ?? [],
+        defaultCitationConfigId: citation ?? [],
       };
 
       selected = {
@@ -187,9 +251,11 @@
       };
     } catch (error) {
       console.error('Failed to load user settings:', error);
-      toast.error('Error', {
-        description: 'Failed to load your settings. Please try again.',
-      });
+      if (!cannotEdit) {
+        toast.error('Error', {
+          description: 'Failed to load the settings. Please try again.',
+        });
+      }
     } finally {
       isLoading = false;
     }
@@ -211,7 +277,10 @@
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ [field]: value === NONE ? null : value }),
+          body: JSON.stringify({
+            ...(forUserId ? { userId: forUserId } : {}),
+            [field]: value === NONE ? null : value,
+          }),
         },
       );
 
@@ -252,9 +321,25 @@
 <div class="bg-background min-h-screen">
   <div class="text-foreground mx-auto max-w-4xl p-6">
     <!-- Header -->
+    {#if forUserId}
+      <IconButton
+        label="Back"
+        class="mb-6"
+        onclick={() =>
+          window.history.length > 1 ? history.back() : push('/organization')}
+      >
+        <ArrowLeft class="h-4 w-4" />
+      </IconButton>
+    {/if}
     <header class="mb-8">
-      <h1 class="text-3xl font-bold tracking-tight md:text-4xl">Settings</h1>
-      <p class="text-muted-foreground mt-2">Manage your account preferences.</p>
+      <h1 class="text-3xl font-bold tracking-tight md:text-4xl">
+        {forUserId ? `Settings for ${forUserName || 'Someone'}` : 'Settings'}
+      </h1>
+      <p class="text-muted-foreground mt-2">
+        {forUserId
+          ? "The configs they search with. If they can't see configs themselves, their searches, summaries and agents always use these."
+          : 'Manage your account preferences.'}
+      </p>
     </header>
 
     <section class="mb-4">
@@ -269,7 +354,13 @@
       </p>
     </section>
 
-    {#if isLoading}
+    {#if cannotEdit}
+      <Card.Root>
+        <Card.Content class="text-muted-foreground p-8 text-center">
+          You can't see or change this person's settings.
+        </Card.Content>
+      </Card.Root>
+    {:else if isLoading}
       <div class="space-y-4">
         {#each Array(5) as _}
           <Skeleton class="h-16 w-full rounded-lg" />
@@ -291,22 +382,33 @@
                 </p>
               </div>
               <div class="sm:w-72 sm:shrink-0">
-                <Select
-                  type="single"
-                  value={selected[f.field]}
-                  onValueChange={(v) => save(f.field, v)}
-                  disabled={savingField === f.field}
-                >
-                  <SelectTrigger id={`select-${f.field}`} class="w-full">
-                    {triggerLabel(f.field)}
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE} label="None" />
-                    {#each optionsByField[f.field] as option (option.id)}
-                      <SelectItem value={option.id} label={option.label} />
-                    {/each}
-                  </SelectContent>
-                </Select>
+                {#if hidden[f.field]}
+                  <p
+                    class="text-muted-foreground text-sm"
+                    data-testid={`chosen-by-admin-${f.field}`}
+                  >
+                    {selected[f.field] === NONE
+                      ? 'None'
+                      : 'Chosen by your admin'}
+                  </p>
+                {:else}
+                  <Select
+                    type="single"
+                    value={selected[f.field]}
+                    onValueChange={(v) => save(f.field, v)}
+                    disabled={savingField === f.field}
+                  >
+                    <SelectTrigger id={`select-${f.field}`} class="w-full">
+                      {triggerLabel(f.field)}
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE} label="None" />
+                      {#each optionsByField[f.field] as option (option.id)}
+                        <SelectItem value={option.id} label={option.label} />
+                      {/each}
+                    </SelectContent>
+                  </Select>
+                {/if}
               </div>
             </div>
           {/each}

@@ -4,6 +4,7 @@ import {
   Get,
   NotFoundException,
   Patch,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -14,9 +15,15 @@ import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import { BaseRequest } from '../../common/dto/requests';
 
 import { UserSettingService } from './user-setting.service';
-import { UserSettingConfigNotFoundError } from './user-setting.error';
+import {
+  UserSettingConfigNotFoundError,
+  UserSettingUserNotFoundError,
+} from './user-setting.error';
 
-import { UserSettingUpdateOneBodyDTO } from './dto/request.dto';
+import {
+  UserSettingReadQueryDTO,
+  UserSettingUpdateOneBodyDTO,
+} from './dto/request.dto';
 import {
   UserSettingReadOneResponseDTO,
   UserSettingUpdateOneResponseDTO,
@@ -29,7 +36,9 @@ import { callerOf } from '../../common/permission/caller';
 // POST/DELETE - a user always conceptually has settings.
 @ApiTags('User Setting')
 @UseGuards(AuthorizationGuard)
-@GrantPublic('Only your own settings')
+@GrantPublic(
+  "Your own settings need no grant; someone else's are checked by the service's recipe",
+)
 @Controller({
   version: '1',
   path: 'user-setting',
@@ -39,9 +48,22 @@ export class UserSettingController {
 
   @Get()
   @ApiOkResponse({ type: UserSettingReadOneResponseDTO })
-  async read(@Req() req: BaseRequest): Promise<UserSettingReadOneResponseDTO> {
-    const result = await this.userSettingService.read(callerOf(req));
-    return new UserSettingReadOneResponseDTO({ result });
+  async read(
+    @Req() req: BaseRequest,
+    @Query() query: UserSettingReadQueryDTO,
+  ): Promise<UserSettingReadOneResponseDTO> {
+    try {
+      const result = await this.userSettingService.read(
+        callerOf(req),
+        query.userId,
+      );
+      return new UserSettingReadOneResponseDTO({ result });
+    } catch (error) {
+      if (error instanceof UserSettingUserNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
   }
 
   @Patch()
@@ -54,6 +76,7 @@ export class UserSettingController {
     try {
       const result = await this.userSettingService.updateOne({
         caller: callerOf(req),
+        userId: body.userId,
         defaultSearchEmbeddingConfigId: body.defaultSearchEmbeddingConfigId,
         defaultRagConfigId: body.defaultRagConfigId,
         defaultAgentConfigId: body.defaultAgentConfigId,
@@ -63,7 +86,10 @@ export class UserSettingController {
 
       return new UserSettingUpdateOneResponseDTO({ result });
     } catch (error) {
-      if (error instanceof UserSettingConfigNotFoundError) {
+      if (
+        error instanceof UserSettingConfigNotFoundError ||
+        error instanceof UserSettingUserNotFoundError
+      ) {
         throw new NotFoundException(error.message);
       }
       throw error;

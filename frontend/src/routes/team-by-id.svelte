@@ -13,7 +13,6 @@
   import MemberList from '$lib/components/MemberList.svelte';
   import TeamPermissions from '$lib/components/TeamPermissions.svelte';
   import TeamIntegrations from '$lib/components/TeamIntegrations.svelte';
-  import TeamConfigs from '$lib/components/TeamConfigs.svelte';
 
   let { params = { id: '' } }: { params: { id: string } } = $props();
 
@@ -39,11 +38,7 @@
 
   onMount(async () => {
     const tabParam = getRouteParam('tab');
-    if (
-      tabParam === 'permissions' ||
-      tabParam === 'integrations' ||
-      tabParam === 'configs'
-    ) {
+    if (tabParam === 'permissions' || tabParam === 'integrations') {
       tab = tabParam;
     }
     try {
@@ -87,7 +82,6 @@
           <TabsTrigger value="members">Members</TabsTrigger>
           <TabsTrigger value="permissions">Permissions</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
-          <TabsTrigger value="configs">Configs</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -95,8 +89,6 @@
         <TeamPermissions teamId={team.id} />
       {:else if tab === 'integrations'}
         <TeamIntegrations teamId={team.id} />
-      {:else if tab === 'configs'}
-        <TeamConfigs teamId={team.id} />
       {:else}
         <MemberList organizationId={team.organizationId} teamId={team.id} />
       {/if}

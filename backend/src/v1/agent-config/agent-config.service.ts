@@ -32,7 +32,7 @@ import {
   actingUserId,
   callerLabel,
 } from '../../common/permission/caller';
-import { isTeamDefaultConfig } from '../../common/permission/team-defaults';
+import { isSettingConfig } from '../../common/permission/setting-configs';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { agentConfigRecipe } from './agent-config.permission';
 
@@ -377,14 +377,14 @@ export class AgentConfigService {
     return this.toAgentConfig(entity);
   }
 
-  // A config the caller can read, or one of their team defaults, which
+  // A config the caller can read, or one in their own settings, which
   // they can use without reading it (Trello 8rgMr2wW)
   private async findUsable(
     caller: Caller,
     id: string,
   ): Promise<AgentConfigEntity> {
     if (
-      await isTeamDefaultConfig(
+      await isSettingConfig(
         this.agentConfigRepository.manager,
         caller,
         'agent',

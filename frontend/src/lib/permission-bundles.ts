@@ -74,23 +74,23 @@ export const BUNDLES: Bundle[] = [
     label: "Manage teammates' accounts",
     description:
       'Edit and delete the accounts, API keys, sessions and app connections of people on this team.',
-    matches: (p) => isOthers(p),
+    matches: (p) => isOthers(p) && resourceOf(p) !== 'userSetting',
   },
   {
     key: 'configs',
     label: 'Manage configs',
     description:
-      "Create, change and delete the embedding, rerank, summary, agent and citation configs, and choose each team's configs.",
+      'Create, change and delete the embedding, rerank, summary, agent and citation configs, and choose which configs each person searches with.',
     matches: (p) =>
       (CONFIGS.includes(resourceOf(p)) && !isRead(p)) ||
-      resourceOf(p) === 'teamConfig' ||
+      (resourceOf(p) === 'userSetting' && isOthers(p)) ||
       p === 'oauthClient.deleteOne',
   },
   {
     key: 'pick-configs',
     label: 'See and choose configs',
     description:
-      "See the organization's configs and choose which ones a search uses. Without this, they search with the team's configs (set on Configs) and never see them.",
+      "See the organization's configs and choose which ones a search uses. Without this, they search with the configs an admin chose in their settings, and never see them.",
     matches: (p) => CONFIGS.includes(resourceOf(p)) && isRead(p),
   },
   {

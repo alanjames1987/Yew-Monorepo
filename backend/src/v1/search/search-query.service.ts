@@ -11,8 +11,8 @@ import { assertWrite, secure } from '../../common/permission/secure';
 import {
   CONFIG_KINDS,
   canListConfigs,
-  teamDefaultConfigIds,
-} from '../../common/permission/team-defaults';
+  settingConfigIds,
+} from '../../common/permission/setting-configs';
 import { searchQueryRecipe } from './search-query.permission';
 
 // Inputs
@@ -68,7 +68,7 @@ export class SearchQueryService {
 
     const searchQuery = this.searchQueryRepository.create({
       userId,
-      query: await this.withTeamDefaults(values.caller, values.query),
+      query: await this.withSettings(values.caller, values.query),
       source: values.source,
       topResults: values.topResults ?? null,
       parentSearchQueryId: values.parentSearchQueryId ?? null,
@@ -79,13 +79,13 @@ export class SearchQueryService {
   }
 
   /**
-   * Fills in the team's configs (Trello 8rgMr2wW) for each kind of config
-   * the caller can't list, so can't have picked: someone without
-   * ragConfig.readMany still gets summaries from their team's rag config.
-   * Someone who can list them picked deliberately, "none" included, so
-   * their choice stands.
+   * Fills in the configs from the caller's settings (Trello 8rgMr2wW) for
+   * each kind of config they can't list, so can't have picked: someone
+   * without ragConfig.readMany still gets summaries from the rag config an
+   * admin put in their settings. Someone who can list them picked
+   * deliberately, "none" included, so their choice stands.
    */
-  private async withTeamDefaults(
+  private async withSettings(
     caller: Caller,
     query: Record<string, any>,
   ): Promise<Record<string, any>> {
@@ -95,7 +95,7 @@ export class SearchQueryService {
     if (missing.length === 0 || caller.kind !== 'user') {
       return query;
     }
-    const defaults = await teamDefaultConfigIds(
+    const defaults = await settingConfigIds(
       this.searchQueryRepository.manager,
       caller.userId,
     );

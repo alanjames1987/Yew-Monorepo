@@ -15,9 +15,10 @@ import { MEMBER_PERMISSIONS } from '../../../src/v1/permission/permission.list';
 import { RagConfigService } from '../../../src/v1/rag-config/rag-config.service';
 import { RagConfigNotFoundError } from '../../../src/v1/rag-config/rag-config.error';
 
-// A team's configs (Trello 8rgMr2wW): people on the team search and
-// summarize with them without being able to read or list any config.
-describe('Team configs (e2e)', () => {
+// An admin chooses the configs someone searches with (Trello 8rgMr2wW).
+// They then search and summarize with them without being able to read or
+// list any config.
+describe('Settings chosen by an admin (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let llm: FakeLlmServer;
@@ -25,7 +26,6 @@ describe('Team configs (e2e)', () => {
   let adminCookie: string;
   let memberCookie: string;
   let memberId: string;
-  let teamId: string;
   let ragConfigId: string;
   let otherRagConfigId: string;
 
@@ -65,11 +65,11 @@ describe('Team configs (e2e)', () => {
     return response.body.result.id;
   }
 
-  function setTeamConfig(cookie: string, body: object) {
+  function setTheirs(cookie: string, body: object) {
     return request(server())
-      .put('/v1/team-config')
+      .patch('/v1/user-setting')
       .set('Cookie', cookie)
-      .send({ teamId, ...body });
+      .send({ userId: memberId, ...body });
   }
 
   beforeEach(async () => {
@@ -85,64 +85,80 @@ describe('Team configs (e2e)', () => {
     memberCookie = member.cookie;
     memberId = member.user.id;
 
-    ragConfigId = await createRagConfig('Team answers');
-    otherRagConfigId = await createRagConfig('Not for the team');
+    ragConfigId = await createRagConfig('Their answers');
+    otherRagConfigId = await createRagConfig('Not theirs');
 
-    // The member is alone on a team that can't read configs
     await onlyPermissions(options.dataSource, memberId, NO_CONFIG_READS);
-    const [team] = await options.dataSource.query(
-      'SELECT team_id AS id FROM team_user WHERE user_id = $1',
-      [memberId],
-    );
-    teamId = team.id;
   });
 
   afterEach(async () => {
     await App.clearDatabase();
   });
 
-  describe('setting them', () => {
-    it('an admin sets and reads a team’s configs', async () => {
-      const empty = await request(server())
-        .get('/v1/team-config')
-        .query({ teamId })
+  describe('choosing them', () => {
+    it("an admin reads and sets someone's settings", async () => {
+      const before = await request(server())
+        .get('/v1/user-setting')
+        .query({ userId: memberId })
         .set('Cookie', adminCookie)
         .expect(200);
-      expect(empty.body.result.ragConfigId).toBeNull();
+      expect(before.body.result).toMatchObject({
+        userId: memberId,
+        defaultRagConfigId: null,
+      });
 
-      const set = await setTeamConfig(adminCookie, { ragConfigId }).expect(200);
-      expect(set.body.result.ragConfigId).toBe(ragConfigId);
-
-      const cleared = await setTeamConfig(adminCookie, {
-        ragConfigId: null,
+      const set = await setTheirs(adminCookie, {
+        defaultRagConfigId: ragConfigId,
       }).expect(200);
-      expect(cleared.body.result.ragConfigId).toBeNull();
+      expect(set.body.result.defaultRagConfigId).toBe(ragConfigId);
+
+      // It's theirs, not the admin's
+      const mine = await request(server())
+        .get('/v1/user-setting')
+        .set('Cookie', adminCookie)
+        .expect(200);
+      expect(mine.body.result.defaultRagConfigId).toBeNull();
     });
 
-    it("refuses someone who isn't an admin", async () => {
-      await setTeamConfig(memberCookie, { ragConfigId }).expect(403);
+    it("someone else can't read or set another person's", async () => {
+      const admin = await request(server())
+        .get('/v1/user-setting')
+        .set('Cookie', adminCookie)
+        .expect(200);
+      await request(server())
+        .get('/v1/user-setting')
+        .query({ userId: admin.body.result.userId })
+        .set('Cookie', memberCookie)
+        .expect(404);
+      await request(server())
+        .patch('/v1/user-setting')
+        .set('Cookie', memberCookie)
+        .send({ userId: admin.body.result.userId, defaultRagConfigId: null })
+        .expect(404);
     });
 
-    it("refuses a config that doesn't exist in the organization", async () => {
-      await setTeamConfig(adminCookie, {
-        ragConfigId: '00000000-0000-4000-8000-000000000000',
-      }).expect(422);
+    it("refuses a config from an organization they aren't in", async () => {
+      await setTheirs(adminCookie, {
+        defaultRagConfigId: '00000000-0000-4000-8000-000000000000',
+      }).expect(404);
     });
   });
 
   describe('using them', () => {
     beforeEach(async () => {
-      await setTeamConfig(adminCookie, { ragConfigId }).expect(200);
+      await setTheirs(adminCookie, { defaultRagConfigId: ragConfigId }).expect(
+        200,
+      );
     });
 
-    it("the member can't list or read configs", async () => {
+    it("they can't list or read configs", async () => {
       await request(server())
         .get('/v1/rag-config')
         .set('Cookie', memberCookie)
         .expect(403);
     });
 
-    it("a search gets the team's config when its maker can't pick one", async () => {
+    it('their searches get the configs in their settings', async () => {
       const response = await request(server())
         .post('/v1/search-query')
         .set('Cookie', memberCookie)
@@ -152,6 +168,11 @@ describe('Team configs (e2e)', () => {
     });
 
     it('someone who can pick configs keeps their choice, none included', async () => {
+      await request(server())
+        .patch('/v1/user-setting')
+        .set('Cookie', adminCookie)
+        .send({ defaultRagConfigId: ragConfigId })
+        .expect(200);
       const response = await request(server())
         .post('/v1/search-query')
         .set('Cookie', adminCookie)
@@ -160,7 +181,7 @@ describe('Team configs (e2e)', () => {
       expect(response.body.result.query.ragConfigId).toBeUndefined();
     });
 
-    it("the team's config can be used, and no other", async () => {
+    it('the config in their settings can be used, and no other', async () => {
       const service = options.app.get(RagConfigService);
       const caller = await loadCaller(options.dataSource, memberId);
 
@@ -175,7 +196,7 @@ describe('Team configs (e2e)', () => {
       ).rejects.toBeInstanceOf(RagConfigNotFoundError);
     });
 
-    it('the member gets a summary with it', async () => {
+    it('they get a summary with it', async () => {
       const created = await request(server())
         .post('/v1/search-query')
         .set('Cookie', memberCookie)

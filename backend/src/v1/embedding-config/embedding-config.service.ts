@@ -35,7 +35,7 @@ import {
   actingUserId,
   callerLabel,
 } from '../../common/permission/caller';
-import { isTeamDefaultConfig } from '../../common/permission/team-defaults';
+import { isSettingConfig } from '../../common/permission/setting-configs';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { embeddingConfigRecipe } from './embedding-config.permission';
 
@@ -446,10 +446,11 @@ export class EmbeddingConfigService {
     caller: Caller,
     id: string,
   ): Promise<EmbeddingConfig> {
-    // A team default can be used without being readable (Trello 8rgMr2wW)
+    // A config in their own settings can be used without being readable
+    // (Trello 8rgMr2wW)
     const entity =
       (await this.findReachable(caller, id, 'readOneWithCredentialsForUser')) ??
-      ((await isTeamDefaultConfig(
+      ((await isSettingConfig(
         this.embeddingConfigRepository.manager,
         caller,
         'embedding',

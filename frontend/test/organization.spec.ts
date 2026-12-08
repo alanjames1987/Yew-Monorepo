@@ -251,27 +251,31 @@ test('an owner shares an integration with a team, and stops sharing it', async (
   await expect(page.getByText('Not shared with any team.')).toBeVisible();
 });
 
-test("an admin sets a team's configs", async ({ page }) => {
+test('an admin chooses the configs someone searches with', async ({ page }) => {
   const ragConfig = await createConfigViaApi(page, 'rag-config', {
-    name: 'Team summary',
+    name: 'Family summary',
   });
-  const [{ id: teamId }] = (
-    await db.query(
-      `SELECT t.id FROM team t JOIN organization o ON o.id = t.organization_id
-       WHERE o.is_default AND t.is_default`,
-    )
+  const jane = await seedPerson(page);
+  const [{ id: organizationId }] = (
+    await db.query('SELECT id FROM organization WHERE is_default')
   ).rows;
 
-  await page.goto(`/#/team/${teamId}`);
-  await page.getByRole('tab', { name: 'Configs' }).click();
-  await page.locator('#team-config-ragConfigId').click();
-  await page.getByRole('option', { name: 'Team summary' }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Configs saved.')).toBeVisible();
+  await page.goto(`/#/organization/${organizationId}?tab=members`);
+  await page.getByRole('tab', { name: 'Members' }).click();
+  await page.getByRole('button', { name: 'Settings for Jane Doe' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Settings for Jane Doe' }),
+  ).toBeVisible();
+  await page.locator('#select-defaultRagConfigId').click();
+  await page.getByRole('option', { name: 'Family summary' }).click();
+  await expect(
+    page.getByText('Search default Summary config updated.'),
+  ).toBeVisible();
 
   const { rows } = await db.query(
-    'SELECT rag_config_id FROM team_config WHERE team_id = $1',
-    [teamId],
+    'SELECT user_id, default_rag_config_id FROM user_setting WHERE default_rag_config_id IS NOT NULL',
   );
-  expect(rows).toEqual([{ rag_config_id: ragConfig.id }]);
+  expect(rows).toEqual([
+    { user_id: jane.id, default_rag_config_id: ragConfig.id },
+  ]);
 });

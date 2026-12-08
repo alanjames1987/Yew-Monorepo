@@ -3,7 +3,8 @@
   // page and any open modal live in the URL.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Plus, UserMinus } from 'lucide-svelte';
+  import { Plus, SlidersHorizontal, UserMinus } from 'lucide-svelte';
+  import { push } from 'svelte-spa-router';
 
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { apiRequest, readAll } from '$lib/resource';
@@ -247,6 +248,16 @@
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
+            <!-- Choose the configs they search with (Trello 8rgMr2wW) -->
+            <IconButton
+              label={`Settings for ${nameOf(user)}`}
+              onclick={() =>
+                push(
+                  `/user-setting?userId=${encodeURIComponent(member.userId)}`,
+                )}
+            >
+              <SlidersHorizontal class="h-4 w-4" />
+            </IconButton>
             <IconButton
               label={`Remove ${nameOf(user)}`}
               variant="destructive"

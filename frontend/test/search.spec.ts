@@ -237,10 +237,10 @@ test('paging reuses the search and a hard refresh restores it', async ({
   expect(await countRows('SELECT count(*) AS c FROM search_query')).toBe(1);
 });
 
-test("someone who can't see configs gets summaries from their team's", async ({
+test("someone who can't see configs gets summaries from the configs an admin chose", async ({
   page,
 }) => {
-  // The admin makes a summary config and gives it to the Family team
+  // The admin makes a summary config; Family can't see configs
   await seedAndLogin(db, page);
   const ragConfig = await createConfigViaApi(page, 'rag-config', {
     name: 'Family summary',
@@ -260,10 +260,6 @@ test("someone who can't see configs gets summaries from their team's", async ({
        AND name !~ '^(embedding|rag|agent|rerank|citation)Config\.'`,
     [teamId],
   );
-  const setConfig = await page.request.put(`${BACKEND_URL}/v1/team-config`, {
-    data: { teamId, ragConfigId: ragConfig.id },
-  });
-  expect(setConfig.ok(), await setConfig.text()).toBeTruthy();
 
   // Megan is only on Family
   await seedUser(db, 'megan@example.com');
@@ -274,6 +270,11 @@ test("someone who can't see configs gets summaries from their team's", async ({
     [organizationId, teamId, meganId],
   );
   await skipFirstRunTutorial(db, meganId);
+  // The admin puts it in her settings
+  const setConfig = await page.request.patch(`${BACKEND_URL}/v1/user-setting`, {
+    data: { userId: meganId, defaultRagConfigId: ragConfig.id },
+  });
+  expect(setConfig.ok(), await setConfig.text()).toBeTruthy();
   const userIntegrationId = await seedUserIntegration(db, meganId);
   await indexSearchContent({
     userId: meganId,

@@ -46,7 +46,6 @@ import { ApiKeyAuthModule } from './v1/api-key/api-key-auth.module';
 import { GrantAuthModule } from './v1/grant/grant-auth.module';
 import { TeamGrantModule } from './v1/team-grant/team-grant.module';
 import { TeamUserIntegrationModule } from './v1/team-user-integration/team-user-integration.module';
-import { TeamConfigModule } from './v1/team-config/team-config.module';
 import { UserIntegrationContentTaskModule } from './v1/user-integration-content-task/user-integration-content-task.module';
 import { RerankConfigModule } from './v1/rerank-config/rerank-config.module';
 import { CitationConfigModule } from './v1/citation-config/citation-config.module';
@@ -146,7 +145,6 @@ import { RootController } from './app.controller';
     TeamUserModule,
     TeamGrantModule,
     TeamUserIntegrationModule,
-    TeamConfigModule,
     UserSessionModule,
     UserIntegrationModule,
     UserIntegrationContentModule,

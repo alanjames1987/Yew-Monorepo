@@ -12,3 +12,11 @@ export class UserSettingConfigNotFoundError extends Error {
     this.name = 'userSetting.configNotFound';
   }
 }
+
+// Someone whose settings the caller can't reach, or who doesn't exist
+export class UserSettingUserNotFoundError extends Error {
+  constructor(public userId: string) {
+    super(`User with id '${userId}' not found`);
+    this.name = 'userSetting.userNotFound';
+  }
+}

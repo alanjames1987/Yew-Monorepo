@@ -20,7 +20,6 @@ import { TeamGrantEntity } from '../v1/team-grant/entities/team-grant.entity';
 import { PermissionEntity } from '../v1/permission/entities/permission.entity';
 import { TeamGrantService } from '../v1/team-grant/team-grant.service';
 import { TeamUserIntegrationEntity } from '../v1/team-user-integration/entities/team-user-integration.entity';
-import { TeamConfigEntity } from '../v1/team-config/entities/team-config.entity';
 import { TeamUserIntegrationService } from '../v1/team-user-integration/team-user-integration.service';
 
 import { UserIntegrationCreateCommand } from '../v1/user-integration/commands/user-integration-create';
@@ -74,7 +73,6 @@ import {
       TeamUserEntity,
       TeamGrantEntity,
       TeamUserIntegrationEntity,
-      TeamConfigEntity,
       PermissionEntity,
       UserIntegrationEntity,
       UserIntegrationContentEntity,

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsUUID } from 'class-validator';
 
 // Every field is optional. Omitted = leave that default unchanged; an
@@ -8,7 +8,25 @@ import { IsOptional, IsUUID } from 'class-validator';
 // @IsOptional() skips validation for both undefined and null, so null
 // passes through to the service to clear the default while a string is
 // still validated as a uuid.
+// ?userId= reads someone else's settings, for an admin (Trello 8rgMr2wW)
+export class UserSettingReadQueryDTO {
+  constructor(value: any) {
+    Object.assign(this, value);
+  }
+
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsUUID()
+  public userId?: string;
+}
+
 export class UserSettingUpdateOneBodyDTO {
+  // Someone else's settings, for an admin; omitted for your own
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsUUID()
+  public userId?: string;
+
   constructor(value: any) {
     Object.assign(this, value);
   }

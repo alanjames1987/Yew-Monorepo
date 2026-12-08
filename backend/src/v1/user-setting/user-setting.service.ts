@@ -17,10 +17,13 @@ import { CitationConfigService } from '../citation-config/citation-config.servic
 import { CitationConfigNotFoundError } from '../citation-config/citation-config.error';
 
 import { UserSettingEntity } from './entities/user-setting.entity';
-import { UserSettingConfigNotFoundError } from './user-setting.error';
+import {
+  UserSettingConfigNotFoundError,
+  UserSettingUserNotFoundError,
+} from './user-setting.error';
 import { userSettingLogs } from './user-setting.log';
 import { Caller, actingUserId } from '../../common/permission/caller';
-import { secure } from '../../common/permission/secure';
+import { reachableUserIds, secure } from '../../common/permission/secure';
 import { userSettingRecipe } from './user-setting.permission';
 
 // Domain types
@@ -41,6 +44,9 @@ export interface UserSetting {
 // untouched; an explicit null clears that default.
 export interface UserSettingUpdateOneInput {
   caller: Caller;
+  // Someone else's settings, for an admin (Trello 8rgMr2wW); omitted for
+  // your own
+  userId?: string;
   defaultSearchEmbeddingConfigId?: string | null;
   defaultRagConfigId?: string | null;
   defaultAgentConfigId?: string | null;
@@ -90,12 +96,27 @@ export class UserSettingService {
   // caller only ever gets their own settings.
   private async getOrCreateEntity(
     caller: Caller,
-    method: 'read' | 'updateOne',
+    method: 'read' | 'updateOne' | 'readForUser' | 'updateOneForUser',
+    userId: string = actingUserId(caller),
   ): Promise<UserSettingEntity> {
-    const userId = actingUserId(caller);
+    // Someone else's: only if the caller's grants reach them, even before
+    // their row exists
+    if (method === 'readForUser' || method === 'updateOneForUser') {
+      const reachable = await reachableUserIds(
+        this.userSettingRepository.manager,
+        caller,
+        userSettingRecipe,
+        method,
+      );
+      if (!reachable.includes(userId)) {
+        throw new UserSettingUserNotFoundError(userId);
+      }
+    }
     const findOwn = () =>
       secure(
-        this.userSettingRepository.createQueryBuilder('user_setting'),
+        this.userSettingRepository
+          .createQueryBuilder('user_setting')
+          .where('user_setting.userId = :userId', { userId }),
         userSettingRecipe,
         method,
         caller,
@@ -129,8 +150,27 @@ export class UserSettingService {
     }
   }
 
-  async read(caller: Caller): Promise<UserSetting> {
-    const userId = actingUserId(caller);
+  /**
+   * Someone's settings: your own, or with `userId` someone else's, for an
+   * admin choosing their configs (Trello 8rgMr2wW).
+   */
+  async read(caller: Caller, forUserId?: string): Promise<UserSetting> {
+    if (forUserId && forUserId !== actingUserId(caller)) {
+      return this.readForUser(caller, forUserId);
+    }
+    return this.readAs(caller, actingUserId(caller), 'read');
+  }
+
+  /** Someone else's settings, for an admin choosing their configs. */
+  async readForUser(caller: Caller, userId: string): Promise<UserSetting> {
+    return this.readAs(caller, userId, 'readForUser');
+  }
+
+  private async readAs(
+    caller: Caller,
+    userId: string,
+    method: 'read' | 'readForUser',
+  ): Promise<UserSetting> {
     const context = {
       module: 'UserSettingService',
       method: 'read',
@@ -143,7 +183,7 @@ export class UserSettingService {
       context,
     );
 
-    const entity = await this.getOrCreateEntity(caller, 'read');
+    const entity = await this.getOrCreateEntity(caller, method, userId);
 
     this.logger.logWithContext(
       userSettingLogs.readComplete.replace({ userId }),
@@ -154,7 +194,31 @@ export class UserSettingService {
   }
 
   async updateOne(values: UserSettingUpdateOneInput): Promise<UserSetting> {
-    const userId = actingUserId(values.caller);
+    if (values.userId && values.userId !== actingUserId(values.caller)) {
+      return this.updateOneForUser({ ...values, userId: values.userId });
+    }
+    return this.updateAs(values, actingUserId(values.caller), 'updateOne');
+  }
+
+  /**
+   * Set someone else's settings, for an admin choosing the configs they
+   * search with (Trello 8rgMr2wW).
+   */
+  async updateOneForUser(
+    values: UserSettingUpdateOneInput & { userId: string },
+  ): Promise<UserSetting> {
+    return this.updateAs(values, values.userId, 'updateOneForUser');
+  }
+
+  private async updateAs(
+    values: UserSettingUpdateOneInput,
+    userId: string,
+    method: 'updateOne' | 'updateOneForUser',
+  ): Promise<UserSetting> {
+    const forSomeoneElse = method === 'updateOneForUser';
+    // Reached before any config is checked, so someone out of reach is
+    // "not found" whatever the body says
+    const entity = await this.getOrCreateEntity(values.caller, method, userId);
     const context = {
       module: 'UserSettingService',
       method: 'updateOne',
@@ -207,7 +271,11 @@ export class UserSettingService {
       CitationConfigNotFoundError,
     );
 
-    const entity = await this.getOrCreateEntity(values.caller, 'updateOne');
+    // Someone else's configs must also be in an organization they're in,
+    // or they couldn't use them
+    if (forSomeoneElse) {
+      await this.assertInTheirOrganizations(userId, values);
+    }
 
     if (values.defaultSearchEmbeddingConfigId !== undefined) {
       entity.defaultSearchEmbeddingConfigId =
@@ -234,6 +302,34 @@ export class UserSettingService {
     );
 
     return this.toUserSetting(saved);
+  }
+
+  private async assertInTheirOrganizations(
+    userId: string,
+    values: UserSettingUpdateOneInput,
+  ): Promise<void> {
+    const chosen: [string, string | null | undefined][] = [
+      ['embedding', values.defaultSearchEmbeddingConfigId],
+      ['rag', values.defaultRagConfigId],
+      ['agent', values.defaultAgentConfigId],
+      ['rerank', values.defaultRerankConfigId],
+      ['citation', values.defaultCitationConfigId],
+    ];
+    for (const [kind, id] of chosen) {
+      if (!id) {
+        continue;
+      }
+      const [found] = await this.userSettingRepository.manager.query(
+        `SELECT 1 FROM ${kind}_config config
+         JOIN organization_user
+           ON organization_user.organization_id = config.organization_id
+         WHERE config.id = $1 AND organization_user.user_id = $2`,
+        [id, userId],
+      );
+      if (!found) {
+        throw new UserSettingConfigNotFoundError(kind, id);
+      }
+    }
   }
 
   // Runs the owning config service's ownership-checked readOne for a config

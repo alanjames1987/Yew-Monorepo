@@ -52,19 +52,19 @@ Open a team and choose **Permissions**. The switches are in plain words:
 | **See teammates' search history** | See the searches of people on the team |
 | **Manage teammates' accounts** | Edit teammates' accounts, API keys and sessions |
 | **See and choose configs** | See the organization's configs and pick which ones a search uses |
-| **Manage configs** | Create, change and delete the organization's configs, and set each team's configs |
+| **Manage configs** | Create, change and delete the organization's configs, and choose the configs each person searches with |
 | **Manage members and teams** | Add and remove people, and create, rename and delete teams |
 | **Change team permissions** | Change what any team can do, including its own |
 
 **Advanced** lists every single permission, if you need something finer. Someone on several teams can do what any of their teams can do.
 
-## Team Configs
+## Choosing Someone's Configs
 
-Open a team and choose **Configs** to pick what the team searches with: vector search, rerank, summary, agent and citations.
+Each person's **Settings** page sets the configs they search with: vector search, rerank, summary, agent and citations. An admin can set them for someone else: open the organization or a team, choose **Members**, and select the settings button next to the person.
 
-People on the team without **See and choose configs** never see a config. Their searches, summaries and agents simply use the team's. People with it pick their own on the search page, and their choice stands, including choosing none.
+People without **See and choose configs** never see a config. Their searches, summaries and agents simply use the ones in their settings, and their Settings page shows those as chosen by an admin. People with it pick their own on the search page, and their choice stands, including choosing none.
 
-If someone is on several teams, a team other than Main wins, then teams in alphabetical order.
+Everyone has exactly one set of settings, so someone on several teams, or in several organizations, always gets the same configs. An admin can only choose configs from an organization the person is in.
 
 ## Sharing Integrations
 
@@ -84,7 +84,7 @@ Alex and Sam can now search the kids' school email. They can't see the kids' per
 
 ### Jo Searches Without Seeing the Configs
 
-Alex sets **Kids** to use the household's summary config, and turns off **See and choose configs** for **Kids**. Jo searches and gets summaries, but the configs pages are empty for Jo and the search page has no config choices.
+Alex sets Jo's summary config from Jo's settings, and turns off **See and choose configs** for **Kids**. Jo searches and gets summaries, but the configs pages are empty for Jo and the search page has no config choices.
 
 ### Sam Manages the Configs
 
