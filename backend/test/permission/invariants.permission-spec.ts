@@ -152,14 +152,18 @@ describe('Permission invariants', () => {
       expect(onOrganization).toEqual(expect.arrayContaining(onTeam));
     });
 
-    it('the owner sees everything in their organizations and nothing outside them', async () => {
+    // olivia is on both organizations' Admins teams (`*`), alone. Owning
+    // gives nothing (Trello 8rgMr2wW): `*` reaches the organizations'
+    // things, but other people's only through teammates, and she has none.
+    it("an admin reaches their organizations' things, but only their teammates' own things", async () => {
       requireSeeded(m);
+      // The people directory reaches everyone in her organizations
       const expected =
-        m.rule.rows!.is === 'self'
-          ? m.rule.rows!.withOthers === 'members'
+        m.rule.rows!.is !== 'self'
+          ? ['Acme', 'Default']
+          : m.rule.rows!.withOthers === 'organization'
             ? sorted([...MEMBERS.Default, ...MEMBERS.Acme])
-            : ['olivia']
-          : ['Acme', 'Default'];
+            : ['olivia'];
       expect(
         await world.visible(m.recipe, m.method, await world.caller('olivia')),
       ).toEqual(expected);
@@ -178,9 +182,9 @@ describe('Permission invariants', () => {
       expect(seen).not.toContain('Acme');
     });
 
-    it('a grant held by someone else gives you nothing', async () => {
+    it("a team you're not on gives you nothing", async () => {
       requireSeeded(m);
-      await world.setGrants({ bob: [`${others(m)} @ Finance`] });
+      await world.setGrants({ carol: [`${others(m)} @ Sales`] });
       expect(
         await world.visible(m.recipe, m.method, await world.caller('alice')),
       ).toEqual([]);

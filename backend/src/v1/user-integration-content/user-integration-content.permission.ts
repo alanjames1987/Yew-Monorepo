@@ -14,16 +14,30 @@ export const userIntegrationContentRecipe = defineRecipe<
   methods: {
     // Includes rows whose userId is you, if you hold
     // userIntegrationContent.readMany in any organization or team. With
-    // userIntegrationContent.readMany.others on an organization, also rows
-    // whose userId is any member of it; on a team, only that team's members.
-    // Every other row is left out, and without the grant no rows match.
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // userIntegrationContent.readMany.others on a team, also rows of
+    // integrations their owners shared with that team. Every other row is left
+    // out, and without the grant no rows match.
+    readMany: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'userIntegrationId',
+      },
+    },
     // Includes rows whose userId is you, if you hold
     // userIntegrationContent.readOne in any organization or team. With
-    // userIntegrationContent.readOne.others on an organization, also rows whose
-    // userId is any member of it; on a team, only that team's members. Every
-    // other row is left out, and without the grant no rows match.
-    readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // userIntegrationContent.readOne.others on a team, also rows of
+    // integrations their owners shared with that team. Every other row is left
+    // out, and without the grant no rows match.
+    readOne: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'userIntegrationId',
+      },
+    },
     // No restriction for workers, which see every row. A user calling this is
     // refused before any query runs.
     createOne: { system: 'workers write synced content' },

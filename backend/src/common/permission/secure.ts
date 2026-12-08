@@ -161,6 +161,31 @@ export function secure<Entity>(
     }
   }
 
+  if (rule.rows.withOthers === 'organization') {
+    const held = scopesHolding(user, `${permission}.others`);
+    if (held.teamIds.length) {
+      const teams = parameterName('organization_teams');
+      conditions.push([
+        `${field} IN (SELECT secure_in.user_id FROM organization_user secure_in JOIN team secure_in_team ON secure_in_team.organization_id = secure_in.organization_id WHERE secure_in_team.id IN (:...${teams}))`,
+        { [teams]: held.teamIds },
+      ]);
+    }
+  }
+
+  if (rule.rows.withOthers === 'shared') {
+    const held = scopesHolding(user, `${permission}.others`);
+    if (held.teamIds.length) {
+      if (!rule.rows.integration) {
+        throw new Error(`${method} shares by integration but names no field`);
+      }
+      const teams = parameterName('shared_teams');
+      conditions.push([
+        `${qb.alias}.${rule.rows.integration} IN (SELECT secure_shared.user_integration_id FROM team_user_integration secure_shared WHERE secure_shared.team_id IN (:...${teams}))`,
+        { [teams]: held.teamIds },
+      ]);
+    }
+  }
+
   // Nothing allowed: match no rows rather than every row
   if (conditions.length === 0) {
     return qb.andWhere('1 = 0');
@@ -322,6 +347,19 @@ export async function reachableUserIds(
     ids.add(caller.userId);
   }
 
+  if (rule.rows.withOthers === 'organization') {
+    const others = scopesHolding(caller, `${permission}.others`);
+    if (others.teamIds.length) {
+      const rows: { user_id: string }[] = await manager.query(
+        `SELECT organization_user.user_id FROM organization_user
+         JOIN team ON team.organization_id = organization_user.organization_id
+         WHERE team.id = ANY($1)`,
+        [others.teamIds],
+      );
+      rows.forEach((row) => ids.add(row.user_id));
+    }
+  }
+
   if (rule.rows.withOthers === 'members') {
     const others = scopesHolding(caller, `${permission}.others`);
     if (others.organizationIds.length) {
@@ -337,6 +375,53 @@ export async function reachableUserIds(
         [others.teamIds],
       );
       rows.forEach((row) => ids.add(row.user_id));
+    }
+  }
+
+  return [...ids];
+}
+
+/**
+ * The integration ids whose rows a caller reaches with a method whose rule is
+ * `rows: { is: 'self', withOthers: 'shared' }`: their own integrations if
+ * they hold the grant, plus every integration shared with a team holding
+ * its `.others` form. For OpenSearch, which filters on these ids.
+ */
+export async function reachableUserIntegrationIds(
+  manager: EntityManager,
+  caller: Caller,
+  recipe: Recipe<any, any>,
+  method: string,
+): Promise<string[]> {
+  const rule = ruleFor(recipe, method);
+  if (caller.kind === 'system') {
+    throw new Error(
+      `reachableUserIntegrationIds is for user callers; ${method} was called by the system`,
+    );
+  }
+  if (!rule.rows || rule.rows.is !== 'self') {
+    throw new Error(`${method} doesn't own rows by user`);
+  }
+  const permission = permissionFor(recipe, method, rule);
+  const ids = new Set<string>();
+
+  const held = scopesHolding(caller, permission);
+  if (held.organizationIds.length || held.teamIds.length) {
+    const rows: { id: string }[] = await manager.query(
+      'SELECT id FROM user_integration WHERE user_id = $1 AND deleted_at IS NULL',
+      [caller.userId],
+    );
+    rows.forEach((row) => ids.add(row.id));
+  }
+
+  if (rule.rows.withOthers === 'shared') {
+    const others = scopesHolding(caller, `${permission}.others`);
+    if (others.teamIds.length) {
+      const rows: { user_integration_id: string }[] = await manager.query(
+        'SELECT user_integration_id FROM team_user_integration WHERE team_id = ANY($1)',
+        [others.teamIds],
+      );
+      rows.forEach((row) => ids.add(row.user_integration_id));
     }
   }
 

@@ -3,7 +3,7 @@ import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, seedUser, userMock } from './util/user.mock';
-import { seedUserIntegration } from './util/seed';
+import { seedUserIntegration, shareWithAdmins } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -101,7 +101,11 @@ test('shows only your integrations until you pick other people', async ({
 
   await seedUser(db, 'housemate@example.com');
   const theirId = await getUserId(db, 'housemate@example.com');
-  await seedUserIntegration(db, theirId, { name: 'Their Integration' });
+  // They share it with a team I'm on (Trello 8rgMr2wW)
+  await shareWithAdmins(
+    db,
+    await seedUserIntegration(db, theirId, { name: 'Their Integration' }),
+  );
 
   await page.goto('/#/user-integration');
 
@@ -170,6 +174,7 @@ test('only the owner can re-authenticate an integration', async ({ page }) => {
     domain: 'gmail',
     name: 'Their Expired Gmail',
   });
+  await shareWithAdmins(db, theirs);
   await db.query(
     `UPDATE "user_integration" SET sync_status = 'reauth_required' WHERE id = ANY($1)`,
     [[mine, theirs]],

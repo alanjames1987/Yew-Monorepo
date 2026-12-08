@@ -59,11 +59,27 @@ export async function seedUser(
      WHERE o.is_default AND t.is_default`,
     [userId],
   );
-  // Every test user may do everything, like the existing accounts the
-  // permissions migration gave `*` to
+  // Every test user may do everything: they're on the default
+  // organization's Admins team, which holds `*` (Trello 8rgMr2wW)
   await db.query(
-    `INSERT INTO "grant" (organization_id, user_id, permission)
-     SELECT id, $1, '*' FROM "organization" WHERE is_default`,
+    `INSERT INTO "team" (organization_id, name, is_default)
+     SELECT o.id, 'Admins', false FROM "organization" o
+     WHERE o.is_default AND NOT EXISTS (
+       SELECT 1 FROM "team" t WHERE t.organization_id = o.id AND t.name = 'Admins'
+     )`,
+  );
+  await db.query(
+    `INSERT INTO "team_grant" (team_id, permission)
+     SELECT t.id, '*' FROM "team" t
+     JOIN "organization" o ON o.id = t.organization_id
+     WHERE o.is_default AND t.name = 'Admins'
+     ON CONFLICT DO NOTHING`,
+  );
+  await db.query(
+    `INSERT INTO "team_user" (organization_id, team_id, user_id)
+     SELECT t.organization_id, t.id, $1 FROM "team" t
+     JOIN "organization" o ON o.id = t.organization_id
+     WHERE o.is_default AND t.name = 'Admins'`,
     [userId],
   );
   await db.query('COMMIT');

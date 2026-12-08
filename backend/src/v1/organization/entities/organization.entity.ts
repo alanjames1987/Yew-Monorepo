@@ -13,8 +13,9 @@ import { OrganizationUserEntity } from '../../organization-user/entities/organiz
 
 // A group of people.
 //
-// Every organization has exactly one owner, who always has `*` in it
-// (Trello KN5RHk0D). The owner must be a member: a composite foreign key to
+// Every organization has exactly one owner (Trello KN5RHk0D). Owning it
+// gives no permissions: those come only from teams, and running it means
+// being on a team holding `*`, like Admins (Trello 8rgMr2wW). The owner must be a member: a composite foreign key to
 // organization_user enforces it, and refuses removing the owner's
 // membership. It is deferred to the end of the transaction, so an
 // organization and its owner's membership can be inserted together.

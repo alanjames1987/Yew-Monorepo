@@ -18,16 +18,20 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
     createBootstrap: { open: 'first run only; refused once any user exists' },
     // No restriction: this runs without a caller (see the reason).
     readBootstrapStatus: { open: 'first run, before anyone exists' },
-    // Includes rows whose id is you, if you hold user.readMany in any
-    // organization or team. With user.readMany.others on an organization, also
-    // rows whose id is any member of it; on a team, only that team's members.
+    // Includes rows whose id is you, if you hold user.readMany on any team. With
+    // user.readMany.others on a team, also everyone in that team's organization:
+    // the people directory, so admins can find who to add (Trello 8rgMr2wW).
     // Every other row is left out, and without the grant no rows match.
-    readMany: { rows: { field: 'id', is: 'self', withOthers: 'members' } },
-    // Includes rows whose id is you, if you hold user.readOne in any
-    // organization or team. With user.readOne.others on an organization, also
-    // rows whose id is any member of it; on a team, only that team's members.
+    readMany: {
+      rows: { field: 'id', is: 'self', withOthers: 'organization' },
+    },
+    // Includes rows whose id is you, if you hold user.readOne on any team. With
+    // user.readOne.others on a team, also everyone in that team's organization:
+    // the people directory, so admins can find who to add (Trello 8rgMr2wW).
     // Every other row is left out, and without the grant no rows match.
-    readOne: { rows: { field: 'id', is: 'self', withOthers: 'members' } },
+    readOne: {
+      rows: { field: 'id', is: 'self', withOthers: 'organization' },
+    },
     // Only your own rows, with no grant needed: includes rows whose id is you
     // and nothing else.
     readOneMe: { own: 'id' },

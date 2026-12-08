@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthorizationModule } from '../../common/auth/authorization.module';
 import { TeamModule } from '../team/team.module';
 import { TeamUserModule } from '../team-user/team-user.module';
+import { TeamUserIntegrationModule } from '../team-user-integration/team-user-integration.module';
 
 import { OrganizationUserEntity } from './entities/organization-user.entity';
 
@@ -17,6 +18,7 @@ import { OrganizationUserService } from './organization-user.service';
     forwardRef(() => AuthorizationModule),
     TeamModule,
     TeamUserModule,
+    TeamUserIntegrationModule,
   ],
   controllers: [OrganizationUserController],
   providers: [OrganizationUserService],

@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { shareWithAdmins } from '../../util/as-member';
 
 import { default as request } from 'supertest';
 
@@ -106,6 +107,7 @@ describe('UserIntegrationController (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
+      await shareWithAdmins(options.dataSource, otherIntegration.id);
 
       const response = await request(app.getHttpServer())
         .get('/v1/user-integration')
@@ -131,6 +133,7 @@ describe('UserIntegrationController (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
+      await shareWithAdmins(options.dataSource, otherIntegration.id);
 
       const mine = await options.REPOSITORIES.userIntegration.save(
         options.REPOSITORIES.userIntegration.create({

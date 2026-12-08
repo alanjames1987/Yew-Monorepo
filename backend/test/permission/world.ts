@@ -19,6 +19,14 @@ import { secure } from '../../src/common/permission/secure';
 //     Ops team:     gina, erin
 //   in no organization: zoe
 //
+// Permissions belong to teams (Trello 8rgMr2wW). Behind the scenes each
+// organization also has:
+//   - an Admins team: olivia, holding `*`
+//   - an Everyone team: all its members, which holds what a test gives
+//     "@ Default" or "@ Acme"
+// and every person's integrations are shared with each named team they're
+// on (Finance, Sales, Ops), never with Admins or Everyone.
+//
 // Results are compared by name ("alice", "Default"), never by id, so a
 // failure reads as "alice saw carol's integration".
 
@@ -64,7 +72,8 @@ const STRUCTURE = new Set([
   'organization_user',
   'team',
   'team_user',
-  'grant',
+  'team_grant',
+  'team_user_integration',
   'permission',
 ]);
 
@@ -191,7 +200,41 @@ export class World {
       }
     }
 
+    // Admins (olivia, `*`) and Everyone in each organization
+    for (const organization of ORGANIZATIONS) {
+      const organizationId = this.id(organization);
+      for (const [suffix, members] of [
+        ['admins', ['olivia']],
+        ['everyone', MEMBERS[organization]],
+      ] as const) {
+        const [{ id }] = await query(
+          'INSERT INTO team (organization_id, name) VALUES ($1, $2) RETURNING id',
+          [organizationId, `${organization} ${suffix}`],
+        );
+        this.remember(`${organization} ${suffix}`, id);
+        for (const member of members) {
+          await query(
+            'INSERT INTO team_user (organization_id, team_id, user_id) VALUES ($1, $2, $3)',
+            [organizationId, id, this.id(member)],
+          );
+        }
+      }
+    }
+
     await this.seedProtectedTables();
+
+    // Every named team's members share their integrations with it, so
+    // `.others` on Finance reaches alice's, bob's and erin's integrations.
+    // Nothing is shared with the Admins or Everyone teams.
+    for (const team of TEAMS) {
+      await query(
+        `INSERT INTO team_user_integration (team_id, user_integration_id)
+         SELECT $1, user_integration.id FROM user_integration
+         WHERE user_integration.user_id = ANY($2)`,
+        [this.id(team), MEMBERS[team].map((member) => this.id(member))],
+      );
+    }
+
     await this.setGrants({});
   }
 
@@ -447,12 +490,23 @@ export class World {
     return column.length ? text.slice(-Number(column.length)) : text;
   }
 
-  // Replace every grant with these. Keys are user names, values are
-  // "permission @ Default" or "permission @ Finance". The owner, olivia,
-  // still gets `*` in both organizations from loadCaller.
+  // Replace every team's permissions with these. Keys are user names, for
+  // reading, but a permission belongs to a team, so everyone on it gets it:
+  // "permission @ Finance" goes to the Finance team, and "permission @
+  // Default" to Default's Everyone team. olivia keeps `*` from Admins.
   async setGrants(grants: Partial<Record<UserName, string[]>>) {
-    await this.dataSource.query('DELETE FROM "grant"');
-    for (const [user, list] of Object.entries(grants)) {
+    await this.dataSource.query(
+      'DELETE FROM team_grant WHERE team_id <> ALL($1)',
+      [ORGANIZATIONS.map((name) => this.id(`${name} admins`))],
+    );
+    for (const organization of ORGANIZATIONS) {
+      await this.dataSource.query(
+        `INSERT INTO team_grant (team_id, permission) VALUES ($1, '*')
+         ON CONFLICT DO NOTHING`,
+        [this.id(`${organization} admins`)],
+      );
+    }
+    for (const list of Object.values(grants)) {
       for (const entry of list ?? []) {
         const [permission, scope] = entry.split(' @ ').map((s) => s.trim());
         const isTeam = (TEAMS as readonly string[]).includes(scope);
@@ -466,13 +520,9 @@ export class World {
           );
         }
         await this.dataSource.query(
-          `INSERT INTO "grant" (user_id, organization_id, team_id, permission) VALUES ($1, $2, $3, $4)`,
-          [
-            this.id(user),
-            isTeam ? null : this.id(scope),
-            isTeam ? this.id(scope) : null,
-            permission,
-          ],
+          `INSERT INTO team_grant (team_id, permission) VALUES ($1, $2)
+           ON CONFLICT DO NOTHING`,
+          [this.id(isTeam ? scope : `${scope} everyone`), permission],
         );
       }
     }

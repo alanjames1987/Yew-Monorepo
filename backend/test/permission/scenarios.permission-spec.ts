@@ -27,51 +27,46 @@ const scenarios: Scenario[] = [
     expect: {
       alice: { integrations: [], teams: [] },
       zoe: { integrations: [], teams: [] },
+      // olivia's Admins team holds `*`: every team in her organizations,
+      // but only her own integrations, since she has no teammates
       olivia: {
-        integrations: [
-          'alice',
-          'bob',
-          'carol',
-          'dave',
-          'erin',
-          'frank',
-          'gina',
-          'olivia',
+        integrations: ['olivia'],
+        teams: [
+          'Acme admins',
+          'Acme everyone',
+          'Default admins',
+          'Default everyone',
+          'Finance',
+          'Ops',
+          'Sales',
         ],
-        teams: ['Finance', 'Ops', 'Sales'],
       },
     },
   },
   {
     name: 'a regular member sees their own integrations',
     grant: { bob: ['userIntegration.readMany @ Default'] },
-    expect: { bob: { integrations: ['bob'] }, alice: { integrations: [] } },
+    // Given to Default's Everyone team, so alice holds it too
+    expect: {
+      bob: { integrations: ['bob'] },
+      alice: { integrations: ['alice'] },
+    },
   },
   {
     name: 'team admin: alice holds .others on Finance',
     grant: { alice: ['userIntegration.readMany.others @ Finance'] },
     expect: {
       alice: { integrations: ['alice', 'bob', 'erin'] },
-      // the grant is alice's, not the team's
-      bob: { integrations: [] },
+      // the permission is the team's, so bob holds it too
+      bob: { integrations: ['alice', 'bob', 'erin'] },
     },
   },
   {
-    name: 'organization admin: carol holds .others on Default',
+    name: ".others for everyone in Default reaches only what's shared with them",
     grant: { carol: ['userIntegration.readMany.others @ Default'] },
-    expect: {
-      carol: {
-        integrations: [
-          'alice',
-          'bob',
-          'carol',
-          'dave',
-          'erin',
-          'frank',
-          'olivia',
-        ],
-      },
-    },
+    // Nobody shared an integration with Default's Everyone team, so carol
+    // sees only her own (Trello 8rgMr2wW)
+    expect: { carol: { integrations: ['carol'] } },
   },
   {
     name: 'erin is on two teams and holds .others on both',
@@ -102,8 +97,10 @@ const scenarios: Scenario[] = [
   },
   {
     name: 'gina holds .others on Acme and never reaches Default',
-    grant: { gina: ['userIntegration.readMany.others @ Acme'] },
-    expect: { gina: { integrations: ['erin', 'gina', 'olivia'] } },
+    grant: { gina: ['userIntegration.readMany.others @ Ops'] },
+    // Ops is Acme's team: erin shared hers with it, but never anything of
+    // Default's
+    expect: { gina: { integrations: ['erin', 'gina'] } },
   },
   {
     name: "frank is on no team, so a team grant he doesn't have can't help him",
@@ -113,12 +110,16 @@ const scenarios: Scenario[] = [
   {
     name: 'team grant on teams: alice reaches the teams of her organization',
     grant: { alice: ['team.readMany @ Finance'] },
-    expect: { alice: { teams: ['Finance', 'Sales'] } },
+    expect: {
+      alice: {
+        teams: ['Default admins', 'Default everyone', 'Finance', 'Sales'],
+      },
+    },
   },
   {
     name: 'a team grant in Acme reaches only Acme teams',
     grant: { erin: ['team.readMany @ Ops'] },
-    expect: { erin: { teams: ['Ops'] } },
+    expect: { erin: { teams: ['Acme admins', 'Acme everyone', 'Ops'] } },
   },
   {
     name: 'a grant on readOne is not a grant on readMany',

@@ -15,7 +15,7 @@ import { ContextService } from '../../common/context/context.service';
 
 import { OrganizationUserService } from '../organization-user/organization-user.service';
 import { TeamService } from '../team/team.service';
-import { GrantService } from '../grant/grant.service';
+import { TeamUserService } from '../team-user/team-user.service';
 
 import {
   OrganizationFirstOrganizationAlreadyCreatedError,
@@ -94,6 +94,9 @@ const CREATOR_JOINS = systemCaller(
 const JOIN_DEFAULT = systemCaller(
   'OrganizationService.addUserToDefault, adding a new account',
 );
+const JOIN_ADMINS = systemCaller(
+  "OrganizationService, putting an organization's creator or recovered owner on its Admins team",
+);
 const SET_OWNER = systemCaller(
   'the organization:set-owner command, adding the new owner first',
 );
@@ -105,7 +108,7 @@ export class OrganizationService {
     private readonly organizationRepository: Repository<OrganizationEntity>,
     private readonly organizationUserService: OrganizationUserService,
     private readonly teamService: TeamService,
-    private readonly grantService: GrantService,
+    private readonly teamUserService: TeamUserService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -130,8 +133,8 @@ export class OrganizationService {
   }
 
   /**
-   * Create an organization together with its "Main" team, add the creator
-   * to both, and give them `*` in it.
+   * Create an organization together with its "Main" and "Admins" teams, and
+   * add the creator to both, so they can do everything (`*`) in it.
    */
   async createOne(values: OrganizationCreateOneInput): Promise<Organization> {
     const entity = await this.organizationRepository.manager.transaction(
@@ -150,11 +153,8 @@ export class OrganizationService {
           manager,
         );
 
-        // The creator may do everything in it
-        await this.grantService.createOne(
-          { organizationId: saved.id, userId: values.userId, permission: '*' },
-          manager,
-        );
+        // The creator runs it, from its Admins team
+        await this.joinAdmins(saved.id, values.userId, manager);
 
         return saved;
       },
@@ -170,7 +170,7 @@ export class OrganizationService {
 
   /**
    * First run: the first account creates the first organization, as the
-   * default one, with its "Main" team, and joins it with `*`. Refused once
+   * default one, with its "Main" and "Admins" teams, and joins both. Refused once
    * any organization exists. Shares the lock that creating the default
    * organization takes, so the two can't both create one.
    */
@@ -203,10 +203,7 @@ export class OrganizationService {
           },
           manager,
         );
-        await this.grantService.createOne(
-          { organizationId: saved.id, userId: values.userId, permission: '*' },
-          manager,
-        );
+        await this.joinAdmins(saved.id, values.userId, manager);
 
         return saved;
       },
@@ -243,25 +240,57 @@ export class OrganizationService {
     userId: string,
     manager: EntityManager,
   ): Promise<void> {
-    const organization = await this.getOrCreateDefault(userId, manager);
+    const { organization, created } = await this.getOrCreateDefault(
+      userId,
+      manager,
+    );
 
     await this.organizationUserService.createOne(
       { caller: JOIN_DEFAULT, organizationId: organization.id, userId },
       manager,
     );
+
+    // The account that created it runs it
+    if (created) {
+      await this.joinAdmins(organization.id, userId, manager);
+    }
+  }
+
+  /**
+   * Put someone on the organization's Admins team (any team holding `*`),
+   * creating one if there's none. They must already be a member.
+   */
+  private async joinAdmins(
+    organizationId: string,
+    userId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const admins =
+      (await this.teamService.readAdminsOne(organizationId, manager)) ??
+      (await this.teamService.createAdminsOne(organizationId, manager));
+    const [already] = await manager.query(
+      'SELECT 1 FROM team_user WHERE team_id = $1 AND user_id = $2',
+      [admins.id, userId],
+    );
+    if (!already) {
+      await this.teamUserService.createOne(
+        { caller: JOIN_ADMINS, teamId: admins.id, userId },
+        manager,
+      );
+    }
   }
 
   // Creating it makes the account being added its owner
   private async getOrCreateDefault(
     userId: string,
     manager: EntityManager,
-  ): Promise<OrganizationEntity> {
+  ): Promise<{ organization: OrganizationEntity; created: boolean }> {
     const repository = manager.getRepository(OrganizationEntity);
     const where = { isDefault: true };
 
     const existing = await repository.findOne({ where });
     if (existing) {
-      return existing;
+      return { organization: existing, created: false };
     }
 
     // Two first accounts at once must not both create it: wait for the lock,
@@ -272,7 +301,7 @@ export class OrganizationService {
 
     const createdMeanwhile = await repository.findOne({ where });
     if (createdMeanwhile) {
-      return createdMeanwhile;
+      return { organization: createdMeanwhile, created: false };
     }
 
     const created = await this.insertWithMainTeam(
@@ -285,7 +314,7 @@ export class OrganizationService {
       this.logContext('getOrCreateDefault'),
     );
 
-    return created;
+    return { organization: created, created: true };
   }
 
   // The owner's membership has to be added in the same transaction: the
@@ -298,6 +327,7 @@ export class OrganizationService {
     const saved = await repository.save(repository.create(values));
 
     await this.teamService.createDefaultOne(saved.id, manager);
+    await this.teamService.createAdminsOne(saved.id, manager);
 
     return saved;
   }
@@ -357,8 +387,8 @@ export class OrganizationService {
 
   /**
    * Hand the organization to another member (Trello KN5RHk0D). Only the
-   * owner can. The new owner always has `*`; the old one keeps whatever
-   * grants they had.
+   * owner can. Ownership gives no permissions of its own, so the new owner
+   * is put on the Admins team; the old one stays on the teams they're on.
    * @throws {OrganizationNotOwnerError} When the caller isn't the owner
    * @throws {OrganizationOwnerNotMemberError} When the new owner isn't in it
    */
@@ -405,7 +435,9 @@ export class OrganizationService {
         }
 
         entity.ownerUserId = values.ownerUserId;
-        return repository.save(entity);
+        const saved = await repository.save(entity);
+        await this.joinAdmins(values.id, values.ownerUserId, manager);
+        return saved;
       },
     );
 
@@ -453,6 +485,9 @@ export class OrganizationService {
             manager,
           );
         }
+
+        // Recovery means being able to run it again
+        await this.joinAdmins(values.id, values.ownerUserId, manager);
 
         entity.ownerUserId = values.ownerUserId;
         return repository.save(entity);

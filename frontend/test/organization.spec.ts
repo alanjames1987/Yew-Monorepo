@@ -8,7 +8,7 @@ import {
   getUserId,
 } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
-import { skipFirstRunTutorial } from './util/seed';
+import { seedUserIntegration, skipFirstRunTutorial } from './util/seed';
 
 let db: Client;
 
@@ -181,48 +181,68 @@ test('unknown ids show a not found message', async ({ page }) => {
   await expect(page.getByText('Team Not Found')).toBeVisible();
 });
 
-test('gives someone permissions, with a preview of whose things they reach', async ({
+test("a team's permissions are switched on in plain words", async ({
   page,
 }) => {
-  const jane = await seedPerson(page);
-  const [{ id: organizationId }] = (
-    await db.query('SELECT id FROM organization WHERE is_default')
+  const [{ id: teamId }] = (
+    await db.query(
+      `SELECT t.id FROM team t JOIN organization o ON o.id = t.organization_id
+       WHERE o.is_default AND t.is_default`,
+    )
   ).rows;
 
-  await page.goto(`/#/organization/${organizationId}`);
-  await page.getByRole('tab', { name: 'Members' }).click();
-  const janeRow = page.getByRole('listitem').filter({ hasText: jane.email });
-  await expect(janeRow.getByTestId('permission-summary')).toHaveText(
-    'No permissions',
+  await page.goto(`/#/team/${teamId}`);
+  await page.getByRole('tab', { name: 'Permissions' }).click();
+  const configs = page.getByRole('switch', { name: /Manage configs/ });
+  await expect(configs).not.toBeChecked();
+
+  await configs.click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Permissions saved.')).toBeVisible();
+
+  const { rows } = await db.query(
+    `SELECT permission FROM team_grant WHERE team_id = $1
+     AND permission = 'embeddingConfig.createOne'`,
+    [teamId],
   );
+  expect(rows).toHaveLength(1);
 
-  await page.getByRole('button', { name: 'Permissions for Jane Doe' }).click();
-  const dialog = page.getByTestId('permission-dialog');
-  await expect(dialog).toBeVisible();
-  const integrations = dialog.getByTestId('reach-userIntegration');
-  await expect(integrations).toHaveText('Nobody');
-
-  // Nothing -> their own -> their own and others'
-  const cell = dialog.getByTestId('cell-userIntegration.readMany');
-  await cell.click();
-  await expect(cell).toHaveText('Own');
-  await expect(integrations).toHaveText('Jane Doe (own)');
-  await cell.click();
-  await expect(cell).toHaveText("Own + others'");
-  await expect(integrations).toContainText(userMock.email);
-
-  await expect(dialog.getByText('2 added, 0 removed')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(janeRow.getByTestId('permission-summary')).toHaveText(
-    '2 permissions',
-  );
-
-  // Saved: reopening shows the same cell
-  await page.getByRole('button', { name: 'Permissions for Jane Doe' }).click();
+  // Saved: a reload shows it on
+  await page.reload();
   await expect(
-    page
-      .getByTestId('permission-dialog')
-      .getByTestId('cell-userIntegration.readMany'),
-  ).toHaveText("Own + others'");
+    page.getByRole('switch', { name: /Manage configs/ }),
+  ).toBeChecked();
+});
+
+test('an owner shares an integration with a team, and stops sharing it', async ({
+  page,
+}) => {
+  const userId = await getUserId(db, userMock.email);
+  const integrationId = await seedUserIntegration(db, userId, {
+    name: 'Work Crawler',
+  });
+  const [{ id: teamId }] = (
+    await db.query(
+      `SELECT t.id FROM team t JOIN organization o ON o.id = t.organization_id
+       WHERE o.is_default AND t.is_default`,
+    )
+  ).rows;
+
+  await page.goto(`/#/team/${teamId}`);
+  await page.getByRole('tab', { name: 'Integrations' }).click();
+  await expect(page.getByText('Nothing shared yet')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Share an Integration' }).click();
+  await page.locator('#share-integration').click();
+  await page.getByRole('option', { name: 'Work Crawler' }).click();
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Work Crawler' }),
+  ).toBeVisible();
+
+  // The integration's page lists the team
+  await page.goto(`/#/user-integration/${integrationId}`);
+  await expect(page.getByRole('link', { name: 'Main' })).toBeVisible();
+  await page.getByRole('button', { name: 'Stop sharing with Main' }).click();
+  await expect(page.getByText('Not shared with any team.')).toBeVisible();
 });

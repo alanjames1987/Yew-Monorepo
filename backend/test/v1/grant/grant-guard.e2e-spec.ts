@@ -3,10 +3,11 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { onlyPermissions } from '../../util/as-member';
 
 // HasGrantResource / HasGrantAction on the real controllers (Trello
-// jvDLQgTu). Test users are given `*`; these replace it with the grants a
-// case needs.
+// jvDLQgTu). Test users are on the Admins team (`*`); these move them to a
+// team holding just what a case needs.
 describe('Grant guard on endpoints (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
@@ -55,18 +56,9 @@ describe('Grant guard on endpoints (e2e)', () => {
     await App.clearDatabase();
   });
 
-  // Replace the user's grants with exactly these
+  // Leave the user on one team holding exactly these
   async function grantOnly(...permissions: string[]) {
-    await options.dataSource.query('DELETE FROM "grant" WHERE user_id = $1', [
-      userId,
-    ]);
-    for (const permission of permissions) {
-      await options.dataSource.query(
-        `INSERT INTO "grant" (user_id, organization_id, permission)
-         VALUES ($1, $2, $3)`,
-        [userId, organizationId, permission],
-      );
-    }
+    await onlyPermissions(options.dataSource, userId, permissions);
   }
 
   function get(path: string) {
@@ -234,22 +226,23 @@ describe('Grant guard on endpoints (e2e)', () => {
   });
 
   describe('the organization owner', () => {
-    it('has * even without any grant', async () => {
+    // Owning gives no permissions (Trello 8rgMr2wW): only teams do
+    it('has nothing beyond their teams', async () => {
       const [organization] = await options.dataSource.query(
         'SELECT owner_user_id FROM organization WHERE id = $1',
         [organizationId],
       );
       expect(organization.owner_user_id).toBe(ownerId);
 
-      await options.dataSource.query('DELETE FROM "grant" WHERE user_id = $1', [
-        ownerId,
-      ]);
-      for (const path of ['/v1/embedding-config', '/v1/user']) {
-        await request(app.getHttpServer())
-          .get(path)
-          .set('Cookie', ownerCookie)
-          .expect(200);
-      }
+      await onlyPermissions(options.dataSource, ownerId, ['user.readMany']);
+      await request(app.getHttpServer())
+        .get('/v1/user')
+        .set('Cookie', ownerCookie)
+        .expect(200);
+      await request(app.getHttpServer())
+        .get('/v1/embedding-config')
+        .set('Cookie', ownerCookie)
+        .expect(403);
     });
   });
 });

@@ -142,3 +142,20 @@ export async function createConfigViaApi(
   }
   return (await res.json()).result;
 }
+
+// Its owner shares an integration with the default organization's Admins
+// team, the one test users are on, so they can see it (Trello 8rgMr2wW):
+// nothing of someone else's integration shows otherwise.
+export async function shareWithAdmins(
+  db: Client,
+  userIntegrationId: string,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO team_user_integration (team_id, user_integration_id)
+     SELECT t.id, $1 FROM team t
+     JOIN organization o ON o.id = t.organization_id
+     WHERE o.is_default AND t.name = 'Admins'
+     ON CONFLICT DO NOTHING`,
+    [userIntegrationId],
+  );
+}

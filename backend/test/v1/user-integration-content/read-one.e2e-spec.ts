@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { shareWithAdmins } from '../../util/as-member';
 
 import { default as request } from 'supertest';
 
@@ -107,6 +108,7 @@ describe('UserIntegrationContentController (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
+      await shareWithAdmins(options.dataSource, userIntegration.id);
 
       const userIntegrationContent =
         await options.REPOSITORIES.userIntegrationContent.save(
@@ -132,11 +134,11 @@ describe('UserIntegrationContentController (e2e)', () => {
         .expect(200);
     });
 
-    it('(error) returns 404 once its owner has left the organization', async () => {
+    it('(error) returns 404 once its owner stops sharing it', async () => {
       const content = await createOtherUsersContent();
       await options.dataSource.query(
-        'DELETE FROM organization_user WHERE user_id = $1',
-        [content.userId],
+        'DELETE FROM team_user_integration WHERE user_integration_id = $1',
+        [content.userIntegrationId],
       );
 
       await request(app.getHttpServer())

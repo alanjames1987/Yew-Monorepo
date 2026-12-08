@@ -8,7 +8,11 @@
   import { Card } from '$lib/components/ui/card';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
+  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import { Tabs, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
   import MemberList from '$lib/components/MemberList.svelte';
+  import TeamPermissions from '$lib/components/TeamPermissions.svelte';
+  import TeamIntegrations from '$lib/components/TeamIntegrations.svelte';
 
   let { params = { id: '' } }: { params: { id: string } } = $props();
 
@@ -19,8 +23,24 @@
   } | null>(null);
   let organizationName = $state('');
   let hasError = $state(false);
+  let tab = $state('members');
+
+  function handleTabChange(value: string) {
+    tab = value;
+    // the page and modal belong to the tab being left
+    updateRouteQuery({
+      tab: value === 'members' ? null : value,
+      page: null,
+      modal: null,
+      modalId: null,
+    });
+  }
 
   onMount(async () => {
+    const tabParam = getRouteParam('tab');
+    if (tabParam === 'permissions' || tabParam === 'integrations') {
+      tab = tabParam;
+    }
     try {
       const result = (await apiRequest(`team/${params.id}`)).result;
       organizationName = (
@@ -57,7 +77,21 @@
       <h1 class="mb-6 text-3xl font-bold tracking-tight md:text-4xl">
         {team.name}
       </h1>
-      <MemberList organizationId={team.organizationId} teamId={team.id} />
+      <Tabs value={tab} onValueChange={handleTabChange} class="mb-6">
+        <TabsList>
+          <TabsTrigger value="members">Members</TabsTrigger>
+          <TabsTrigger value="permissions">Permissions</TabsTrigger>
+          <TabsTrigger value="integrations">Integrations</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {#if tab === 'permissions'}
+        <TeamPermissions teamId={team.id} />
+      {:else if tab === 'integrations'}
+        <TeamIntegrations teamId={team.id} />
+      {:else}
+        <MemberList organizationId={team.organizationId} teamId={team.id} />
+      {/if}
     {/if}
   </div>
 </div>

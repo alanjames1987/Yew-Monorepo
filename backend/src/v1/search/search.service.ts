@@ -34,7 +34,7 @@ import {
 import { OrganizationUserService } from '../organization-user/organization-user.service';
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { Caller, callerLabel } from '../../common/permission/caller';
-import { reachableUserIds } from '../../common/permission/secure';
+import { reachableUserIntegrationIds } from '../../common/permission/secure';
 import { searchRecipe } from './search.permission';
 
 // Fallback passage length (chars) when a candidate has no matching chunk in
@@ -390,24 +390,21 @@ export class SearchService {
   ) {}
 
   /**
-   * What a search may return: the content of the people this caller's
-   * search grant reaches - themselves, plus everyone their `.others` grants
-   * cover (Trello RF4uCiqn). The indexes are filtered by those people's
-   * integration ids; OpenSearch can't run secure()'s SQL, so this is the
-   * same rule turned into a list.
+   * What a search may return: the content of the caller's own integrations,
+   * plus every integration shared with a team holding the search grant's
+   * `.others` form (Trello 8rgMr2wW). OpenSearch can't run secure()'s SQL,
+   * so this is the same rule turned into a list of integration ids.
    */
   private async readOrganizationScope(
     access: SearchAccess,
-  ): Promise<{ memberUserIds: string[]; userIntegrationIds: string[] }> {
-    const memberUserIds = await reachableUserIds(
+  ): Promise<{ userIntegrationIds: string[] }> {
+    const userIntegrationIds = await reachableUserIntegrationIds(
       this.contentRepository.manager,
       access.caller,
       searchRecipe,
       access.method,
     );
-    const userIntegrationIds =
-      await this.userIntegrationService.readIdsByUserIds(memberUserIds);
-    return { memberUserIds, userIntegrationIds };
+    return { userIntegrationIds };
   }
 
   /**
@@ -1063,9 +1060,12 @@ export class SearchService {
       // content record - hydrate whatever wasn't already fetched by a
       // text engine in one batch query.
       if (missingIds.size > 0) {
-        const { memberUserIds } = await this.readOrganizationScope(access);
+        const { userIntegrationIds } = await this.readOrganizationScope(access);
         const missingEntities = await this.contentRepository.find({
-          where: { id: In(Array.from(missingIds)), userId: In(memberUserIds) },
+          where: {
+            id: In(Array.from(missingIds)),
+            userIntegrationId: In(userIntegrationIds),
+          },
         });
         for (const entity of missingEntities) {
           contentById.set(entity.id, this.toContent(entity));
@@ -1725,7 +1725,7 @@ export class SearchService {
           ? await this.contentRepository.find({
               where: {
                 id: In(contentIds),
-                userId: In(scope.memberUserIds),
+                userIntegrationId: In(scope.userIntegrationIds),
               },
             })
           : [];

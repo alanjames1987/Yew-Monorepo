@@ -34,6 +34,8 @@ import { OrganizationUserEntity } from './entities/organization-user.entity';
 import { OrganizationEntity } from '../organization/entities/organization.entity';
 
 import { organizationUserLogs } from './organization-user.log';
+import { assertOrganizationHasAdmin } from '../../common/permission/admins';
+import { TeamUserIntegrationService } from '../team-user-integration/team-user-integration.service';
 import { Caller, systemCaller } from '../../common/permission/caller';
 import { secure, assertWrite } from '../../common/permission/secure';
 import { organizationUserRecipe } from './organization-user.permission';
@@ -73,6 +75,7 @@ export class OrganizationUserService {
     private readonly organizationUserRepository: Repository<OrganizationUserEntity>,
     private readonly teamService: TeamService,
     private readonly teamUserService: TeamUserService,
+    private readonly teamUserIntegrationService: TeamUserIntegrationService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -227,7 +230,19 @@ export class OrganizationUserService {
     }
 
     try {
-      await this.organizationUserRepository.delete({ id });
+      // Refused if they were the last person who can do everything
+      await this.organizationUserRepository.manager.transaction(
+        async (manager) => {
+          // Their integrations stop being shared with its teams
+          await this.teamUserIntegrationService.deleteManyForUserInOrganization(
+            entity.userId,
+            entity.organizationId,
+            manager,
+          );
+          await manager.getRepository(OrganizationUserEntity).delete({ id });
+          await assertOrganizationHasAdmin(manager, entity.organizationId);
+        },
+      );
     } catch (error) {
       if (isForeignKeyViolation(error)) {
         this.logOwnerError(id);

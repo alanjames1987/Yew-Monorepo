@@ -97,9 +97,10 @@ describe('Organizations and teams (e2e)', () => {
       );
 
       expect(await list('organization')).toHaveLength(1);
-      // the four new accounts and the signed-in one
+      // the four new accounts and the signed-in one, all on Main, and the
+      // signed-in one on Admins too
       expect(await list('organization-user')).toHaveLength(5);
-      expect(await list('team-user')).toHaveLength(5);
+      expect(await list('team-user')).toHaveLength(6);
     });
 
     it('the bootstrap account joins the first organization', async () => {
@@ -117,8 +118,9 @@ describe('Organizations and teams (e2e)', () => {
         .send({ name: 'Acme' })
         .expect(201);
 
+      // on Admins and Main
       expect(await list('organization')).toHaveLength(1);
-      expect(await list('team-user')).toHaveLength(1);
+      expect(await list('team-user')).toHaveLength(2);
     });
   });
 
@@ -135,8 +137,9 @@ describe('Organizations and teams (e2e)', () => {
         organizationId: a.id,
         userId: other.user.id,
       });
-      // the default organization's Main team and A's
-      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(2);
+      // the default organization's Main and Admins teams (test accounts are
+      // admins), and A's Main
+      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(3);
 
       await request(options.app.getHttpServer())
         .delete(`/v1/user/${other.user.id}`)
@@ -187,20 +190,19 @@ describe('Organizations and teams (e2e)', () => {
       expect(teamMembers.map((m: any) => m.userId)).toEqual([user.id]);
     });
 
-    it('gives the creator * in it', async () => {
+    it('puts the creator on its Admins team, which holds *', async () => {
       const organization = await create('organization', { name: 'Acme' });
 
-      const grants = await http(
-        'get',
-        `grant/me?inOrganizationIds=${organization.id}`,
-      ).expect(200);
-      expect(grants.body.results).toEqual([
-        expect.objectContaining({
-          organizationId: organization.id,
-          teamId: null,
-          permission: '*',
-        }),
-      ]);
+      const teams = await list(`team?organizationId=${organization.id}`);
+      const admins = teams.find((team: any) => team.name === 'Admins');
+      expect(admins).toBeDefined();
+      const adminMembers = await list(`team-user?teamId=${admins.id}`);
+      expect(adminMembers.map((m: any) => m.userId)).toEqual([user.id]);
+
+      const grants = await http('get', `team-grant?teamId=${admins.id}`).expect(
+        200,
+      );
+      expect(grants.body.results).toEqual(['*']);
     });
 
     it('reads and renames one', async () => {

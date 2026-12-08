@@ -1,6 +1,6 @@
 import { App } from '../util/app.module';
 import { assertWrite } from '../../src/common/permission/secure';
-import { grantRecipe } from '../../src/v1/grant/grant.permission';
+import { teamGrantRecipe } from '../../src/v1/team-grant/team-grant.permission';
 import { RecipeMethod, World, allMethods } from './world';
 
 // What a create or update may write (Trello RF4uCiqn): owner fields,
@@ -169,10 +169,9 @@ describe('Permission writes', () => {
   // more than they hold. These describe how creating a grant should behave
   // once people (not only OrganizationService) can do it.
   //
-  // Skipped: there is no way for a person to give a grant yet. The only
-  // writer is OrganizationService giving a new organization's creator `*`,
-  // so grant.createOne is `internal` and has no rule to test. Unskip these
-  // with the grant endpoint and its rule.
+  // Skipped: permissions now belong to teams (Trello 8rgMr2wW), and for now
+  // anyone holding teamGrant.updateMany (admins) can give a team anything.
+  // Rewrite these for teams when that rule is built.
   describe.skip('granting', () => {
     const giveGrant = (
       from: 'alice',
@@ -183,7 +182,11 @@ describe('Permission writes', () => {
         teamId?: string;
       },
     ) =>
-      write({ recipe: grantRecipe, method: 'createOne' } as any, from, values);
+      write(
+        { recipe: teamGrantRecipe, method: 'updateMany' } as any,
+        from,
+        values,
+      );
 
     it("you can't give a permission you don't hold", async () => {
       await world.setGrants({ alice: ['team.readMany @ Default'] });

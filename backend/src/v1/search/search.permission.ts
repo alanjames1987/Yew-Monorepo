@@ -14,24 +14,31 @@ export const searchRecipe = defineRecipe<
   entity: UserIntegrationContentEntity,
   methods: {
     // Includes rows whose userId is you, if you hold search.results in any
-    // organization or team. With search.results.others on an organization, also
-    // rows whose userId is any member of it; on a team, only that team's
-    // members. Every other row is left out, and without the grant no rows
-    // match.
+    // organization or team. With search.results.others on a team, also rows of
+    // integrations their owners shared with that team. Every other row is left
+    // out, and without the grant no rows match.
     search: {
       permission: 'results',
-      rows: { field: 'userId', is: 'self', withOthers: 'members' },
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'userIntegrationId',
+      },
     },
     // Includes rows whose userId is you, if you hold search.rag in any
-    // organization or team. With search.rag.others on an organization, also
-    // rows whose userId is any member of it; on a team, only that team's
-    // members. Every other row is left out, and without the grant no rows
-    // match.
-    // Question: agents call this too, so it should probably take the permission
-    // (rag or agent) from its caller
+    // organization or team. With search.rag.others on a team, also rows of
+    // integrations their owners shared with that team. Every other row is left
+    // out, and without the grant no rows match. Question: agents call this too,
+    // so it should probably take the permission (rag or agent) from its caller
     searchForRag: {
       permission: 'rag',
-      rows: { field: 'userId', is: 'self', withOthers: 'members' },
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'userIntegrationId',
+      },
     },
   },
 });

@@ -44,26 +44,44 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
     },
     // Includes rows whose userId is you, if you hold
     // userIntegrationEmbeddingConfig.readMany in any organization or team. With
-    // userIntegrationEmbeddingConfig.readMany.others on an organization, also
-    // rows whose userId is any member of it; on a team, only that team's
-    // members. Every other row is left out, and without the grant no rows
-    // match.
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // userIntegrationEmbeddingConfig.readMany.others on a team, also rows of
+    // integrations their owners shared with that team. Every other row is left
+    // out, and without the grant no rows match.
+    readMany: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'userIntegrationId',
+      },
+    },
     // Includes rows whose userId is you, if you hold
     // userIntegrationEmbeddingConfig.readOne in any organization or team. With
-    // userIntegrationEmbeddingConfig.readOne.others on an organization, also
-    // rows whose userId is any member of it; on a team, only that team's
-    // members. Every other row is left out, and without the grant no rows
-    // match.
-    readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // userIntegrationEmbeddingConfig.readOne.others on a team, also rows of
+    // integrations their owners shared with that team. Every other row is left
+    // out, and without the grant no rows match.
+    readOne: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'userIntegrationId',
+      },
+    },
     // Includes rows whose userId is you, if you hold
     // userIntegrationEmbeddingConfig.deleteOne in any organization or team.
-    // With userIntegrationEmbeddingConfig.deleteOne.others on an organization,
-    // also rows whose userId is any member of it; on a team, only that team's
-    // members. Every other row is left out, and without the grant no rows
-    // match. The row to change is looked up through this filter, so a row
-    // outside it is "not found".
-    deleteOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // With userIntegrationEmbeddingConfig.deleteOne.others on a team, also rows
+    // of integrations their owners shared with that team. Every other row is
+    // left out, and without the grant no rows match. The row to change is
+    // looked up through this filter, so a row outside it is "not found".
+    deleteOne: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'userIntegrationId',
+      },
+    },
     // No restriction for workers, which see every row. A user calling this is
     // refused before any query runs.
     readManyAttached: { system: 'the embedding indexer' },

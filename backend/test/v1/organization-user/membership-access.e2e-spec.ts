@@ -1,5 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { default as request } from 'supertest';
+import { shareWithAdmins } from '../../util/as-member';
+import { OrganizationUserService } from '../../../src/v1/organization-user/organization-user.service';
+import { systemCaller } from '../../../src/common/permission/caller';
 
 import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
@@ -71,17 +74,26 @@ describe('Organization membership access (e2e)', () => {
       .send({ integrationDomain: 'hello-world', credentials: {} })
       .expect(201);
     theirIntegrationId = integration.body.result.id;
+    // Shared with a team I'm on (Trello 8rgMr2wW)
+    await shareWithAdmins(options.dataSource, theirIntegrationId);
   });
 
   afterEach(async () => {
     await App.clearDatabase();
   });
 
+  // Through the service, which also stops sharing their integrations with
+  // the organization's teams
   async function leaveOrganization(userId: string) {
-    await options.dataSource.query(
-      'DELETE FROM organization_user WHERE user_id = $1',
+    const memberships = await options.dataSource.query(
+      'SELECT id FROM organization_user WHERE user_id = $1',
       [userId],
     );
+    for (const membership of memberships) {
+      await options.app
+        .get(OrganizationUserService)
+        .deleteOne(systemCaller('test: someone leaves'), membership.id);
+    }
   }
 
   function get(path: string) {

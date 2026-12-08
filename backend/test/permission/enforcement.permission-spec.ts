@@ -118,11 +118,11 @@ describe('Permission enforcement', () => {
   it.each(table(narrowing))('%s calls secure()', (_label, m) => {
     const source = fs.readFileSync(serviceFile(m), 'utf8');
     expect(methodBody(source, m.method)).not.toBeNull();
-    // reachableUserIds() is secure() for OpenSearch, which has no SQL. A
+    // reachableUserIds() and reachableUserIntegrationIds() are secure() for OpenSearch, which has no SQL. A
     // create under an `own` rule has no row to find: assertWrite() checks it.
     const pattern = m.rule.own
       ? /\b(secure|assertWrite)\(/
-      : /\b(secure|reachableUserIds)\(/;
+      : /\b(secure|reachableUser(?:Integration)?Ids)\(/;
     expect(reachableBody(source, m.method)).toMatch(pattern);
   });
 

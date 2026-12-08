@@ -22,8 +22,16 @@ export interface RowsRule<Entity> {
   field: keyof Entity & string;
   // Who the field must point at
   is: 'self' | 'organizations';
-  // Also allowed when the caller's grant ends in `.others`
-  withOthers?: 'members';
+  // Also allowed when the caller's team holds the grant ending in `.others`:
+  // - members: rows owned by anyone on that team (API keys, sessions)
+  // - shared: rows of integrations shared with that team (Trello 8rgMr2wW),
+  //   so nothing of an integration shows until its owner shares it
+  // - organization: rows owned by anyone in that team's organization, for
+  //   the people directory, so admins can find who to add to a team
+  withOthers?: 'members' | 'shared' | 'organization';
+  // With `shared`: the field holding the integration's id ('id' on the
+  // integration itself)
+  integration?: keyof Entity & string;
 }
 
 // A reference to another recipe's method: a foreign key in a create or

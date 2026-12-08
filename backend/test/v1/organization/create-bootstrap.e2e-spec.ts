@@ -94,21 +94,32 @@ describe('First run (e2e)', () => {
     expect(organization).toMatchObject({ name: 'Acme', isDefault: true });
     expect(
       await query(
-        'SELECT name, is_default FROM team WHERE organization_id = $1',
+        'SELECT name, is_default FROM team WHERE organization_id = $1 ORDER BY name',
         [organization.id],
       ),
-    ).toEqual([{ name: 'Main', is_default: true }]);
+    ).toEqual([
+      { name: 'Admins', is_default: false },
+      { name: 'Main', is_default: true },
+    ]);
     expect(
       await query('SELECT organization_id, user_id FROM organization_user'),
     ).toEqual([{ organization_id: organization.id, user_id: id }]);
-    expect(await query('SELECT user_id FROM team_user')).toEqual([
-      { user_id: id },
+    // On both teams, so they can do everything (`*`) from Admins
+    expect(
+      await query(
+        `SELECT team.name, team_user.user_id FROM team_user
+         JOIN team ON team.id = team_user.team_id ORDER BY team.name`,
+      ),
+    ).toEqual([
+      { name: 'Admins', user_id: id },
+      { name: 'Main', user_id: id },
     ]);
     expect(
-      await query('SELECT user_id, organization_id, permission FROM "grant"'),
-    ).toEqual([
-      { user_id: id, organization_id: organization.id, permission: '*' },
-    ]);
+      await query(
+        `SELECT team_grant.permission FROM team_grant
+         JOIN team ON team.id = team_grant.team_id WHERE team.name = 'Admins'`,
+      ),
+    ).toEqual([{ permission: '*' }]);
   });
 
   it('refuses once any organization exists', async () => {

@@ -19,6 +19,7 @@
   } from 'lucide-svelte';
 
   import { Card } from '$lib/components/ui/card';
+  import IntegrationTeams from '$lib/components/IntegrationTeams.svelte';
   import { Button } from '$lib/components/ui/button';
   import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
@@ -1314,6 +1315,10 @@
                 </div>
               </div>
             </Card>
+            <IntegrationTeams
+              userIntegrationId={userIntegration.id}
+              {isOwner}
+            />
           </TabsContent>
 
           <TabsContent value="sync">

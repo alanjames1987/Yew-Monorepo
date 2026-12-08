@@ -8,8 +8,9 @@
 // - `.others` widens a user-owned resource from your own records to those of
 //   the other members of the grant's organization or team
 //
-// Which organization or team a permission applies to is never part of the
-// string; it comes from the grant row. `*` is every permission.
+// Permissions belong to teams, never to people: everyone on a team holds
+// the team's permissions, and `.others` reaches only the people on that same
+// team. `*` is every permission.
 //
 // This list and the `permission` table must match: a permission is added or
 // removed here and in a migration together, and permission.list.spec.ts
@@ -37,11 +38,17 @@ export const PERMISSIONS = [
   'teamUser.readOne',
   'teamUser.deleteOne',
 
-  // Seeing and changing other people's grants. Only `*` holders have these
-  // for now, and nothing stops them giving more than they hold (Trello
-  // 8rgMr2wW): it's for trying the system out.
-  'grant.readMany',
-  'grant.updateMany',
+  // Seeing and changing a team's permissions. Nothing stops someone giving
+  // a team more than they hold (Trello 8rgMr2wW): it's for trying the
+  // system out.
+  'teamGrant.readMany',
+  'teamGrant.updateMany',
+
+  // Sharing an integration with a team (Trello 8rgMr2wW). Only its owner can
+  // share or unshare it; everyone has these so they can share their own.
+  'teamUserIntegration.createOne',
+  'teamUserIntegration.readMany',
+  'teamUserIntegration.deleteOne',
 
   'embeddingConfig.createOne',
   'embeddingConfig.readMany',
@@ -187,3 +194,45 @@ export const PERMISSIONS = [
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
+
+// Permissions only an organization's admins should have by default: running
+// the organization, and changing its configs
+export const ADMIN_ONLY_PERMISSIONS: readonly Permission[] = [
+  'organization.updateOne',
+  'organizationUser.createOne',
+  'organizationUser.deleteOne',
+  'team.createOne',
+  'team.updateOne',
+  'team.deleteOne',
+  'teamUser.createOne',
+  'teamUser.deleteOne',
+  'teamGrant.readMany',
+  'teamGrant.updateMany',
+  'user.createOne',
+  'oauthClient.deleteOne',
+  'embeddingConfig.createOne',
+  'embeddingConfig.updateOne',
+  'embeddingConfig.deleteOne',
+  'rerankConfig.createOne',
+  'rerankConfig.updateOne',
+  'rerankConfig.deleteOne',
+  'ragConfig.createOne',
+  'ragConfig.updateOne',
+  'ragConfig.deleteOne',
+  'agentConfig.createOne',
+  'agentConfig.updateOne',
+  'agentConfig.deleteOne',
+  'citationConfig.createOne',
+  'citationConfig.updateOne',
+  'citationConfig.deleteOne',
+];
+
+// What every organization's Main team starts with: use Yew Search for
+// yourself (your own integrations, searches, keys and sessions, and the
+// organization's configs) and nothing of anyone else's
+export const MEMBER_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter(
+  (permission) =>
+    permission !== '*' &&
+    !permission.endsWith('.others') &&
+    !ADMIN_ONLY_PERMISSIONS.includes(permission),
+);

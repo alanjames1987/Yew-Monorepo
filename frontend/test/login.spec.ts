@@ -119,15 +119,21 @@ test('the bootstrap page creates the organization, then the first user', async (
   );
   expect(result.rows[0].count).toBe(1);
 
-  // In the new organization, with every permission
+  // In the new organization, on its Admins team, which holds every
+  // permission
   const grants = await db.query(
-    `SELECT o.name, g.permission FROM "grant" g
-     JOIN "organization" o ON o.id = g.organization_id
-     JOIN "user" u ON u.id = g.user_id
-     WHERE u.email = $1`,
+    `SELECT o.name AS organization, t.name AS team, g.permission
+     FROM team_grant g
+     JOIN team t ON t.id = g.team_id
+     JOIN team_user tu ON tu.team_id = t.id
+     JOIN "organization" o ON o.id = t.organization_id
+     JOIN "user" u ON u.id = tu.user_id
+     WHERE u.email = $1 AND g.permission = '*'`,
     [BOOTSTRAP_EMAIL],
   );
-  expect(grants.rows).toEqual([{ name: 'Playwright Org', permission: '*' }]);
+  expect(grants.rows).toEqual([
+    { organization: 'Playwright Org', team: 'Admins', permission: '*' },
+  ]);
 });
 
 test('the bootstrap page skips to the user when the organization exists', async ({

@@ -25,6 +25,18 @@ export const teamRecipe = defineRecipe<TeamEntity, TeamService>({
       internal:
         'OrganizationUserService, putting a new member on the Main team',
     },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
+    createAdminsOne: {
+      internal:
+        'OrganizationService, creating the Admins team with a new organization',
+    },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
+    readAdminsOne: {
+      internal:
+        'OrganizationService, putting the creator or a recovered owner on the Admins team',
+    },
     // Includes rows whose organizationId is an organization where you hold
     // team.readMany. A grant on a team counts for that team's organization.
     // Every other row is left out, and without the grant no rows match.

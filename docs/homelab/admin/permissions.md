@@ -5,12 +5,11 @@ sidebar_label: Permissions
 
 # Permissions
 
-Permissions decide what each person can do in Yew Search, and whose things they can do it to. There are only four ideas to learn:
+Permissions decide what people can do in Yew Search and whose things they can see. They work like teams and repositories on GitHub. There are only three ideas to learn:
 
-1. People belong to **organizations** and **teams**.
-2. A **permission** is one action on one kind of thing, like "read integrations".
-3. A permission is given **in an organization or on a team**, and only works there.
-4. A permission covers **your own things**. Its **`.others`** version also covers other people's.
+1. People belong to **organizations**, and to **teams** inside them.
+2. **Teams have permissions.** Everyone on a team can do what the team can do.
+3. **Integrations are private until their owner shares them with a team.**
 
 The examples below use one household throughout.
 
@@ -20,114 +19,73 @@ Alex installed Yew Search and signed up first. Sam is Alex's partner, and Jo and
 
 | Organization | Teams |
 | --- | --- |
-| Home (Alex is the owner) | Parents: Alex, Sam |
+| Home | Admins: Alex |
+| | Main: Alex, Sam, Jo, Max |
+| | Parents: Alex, Sam |
 | | Kids: Jo, Max |
 
 ## Organizations and Teams
 
-An **organization** is the top-level group, like a household or a company. Configs (embedding, summary, agent, rerank and citation) belong to an organization and are shared by everyone in it who is allowed to see them.
+An **organization** is the top-level group, like a household or a company. Configs (embedding, summary, agent, rerank and citation) belong to an organization and are shared by everyone in it.
 
-A **team** is a smaller group of people inside an organization. Teams don't own anything. They are a way to give permissions to a few people instead of the whole organization.
+A **team** is a group of people inside an organization. A person can be on many teams and in many organizations.
 
-## The Owner Has Everything
+Every organization starts with two teams:
 
-The first person to sign up for an organization becomes its **owner** and gets the `*` permission there. `*` means every permission, including every `.others` permission, so the owner can see and change everything in the organization.
+| Team | Who's on it | What it can do |
+| --- | --- | --- |
+| **Admins** | The person who created the organization | Everything (`*`) |
+| **Main** | Everyone who joins | Use Yew Search for themselves |
 
-Alex holds `*` in Home. Nobody can take it away or hide anything from Alex in Home.
+There must always be someone on a team that can do everything. Yew Search refuses any change that would leave nobody.
 
-Everyone else starts with **no permissions**. A new member can log in, see their own profile and sessions, and log out, and nothing more until someone gives them permissions.
+## Team Permissions
 
-## Permissions
+Open a team and choose **Permissions**. The switches are in plain words:
 
-A permission's name is the kind of thing, then the action:
-
-| Permission | Lets you |
+| Switch | Lets everyone on the team |
 | --- | --- |
-| `userIntegration.readMany` | List your integrations |
-| `userIntegration.readOne` | Open one of your integrations |
-| `userIntegrationContent.readOne` | Open a synced email, file or page from your integrations |
-| `search.results` | Search your content |
-| `search.rag` | Get a summary of your search results |
-| `embeddingConfig.readMany` | List the organization's embedding configs |
-| `apiKey.createOne` | Make an API key for yourself |
+| **Admin** | Do everything in the organization |
+| **Use Yew Search for themselves** | Connect their own integrations, search them, use summaries and agents, and make API keys |
+| **See integrations shared with this team** | Read and search integrations that teammates share with the team |
+| **Manage integrations shared with this team** | Change, sync and delete integrations shared with the team |
+| **See teammates' search history** | See the searches of people on the team |
+| **Manage teammates' accounts** | Edit teammates' accounts, API keys and sessions |
+| **Manage configs** | Create, change and delete the organization's configs |
+| **Manage members and teams** | Add and remove people, and create, rename and delete teams |
+| **Change team permissions** | Change what any team can do, including its own |
 
-Most things have `createOne`, `readMany`, `readOne`, `updateOne` and `deleteOne` permissions. You need `readMany` to see something in a list and `readOne` to open it, so you usually give both.
+**Advanced** lists every single permission, if you need something finer. Someone on several teams can do what any of their teams can do.
 
-## Your Things and Other People's
+## Sharing Integrations
 
-On its own, a permission only covers **your own** things. `userIntegration.readMany` lists the integrations you connected and nobody else's.
+A new integration is **private**: only the person who connected it can see it. Not even admins see it.
 
-Adding `.others` to the name covers **other people's** things too. How far it reaches depends on where it was given:
+To share one, open the integration and click **Share With a Team** in **Shared With Teams**, or open a team, choose **Integrations**, and click **Share an Integration**. Only the integration's owner can share it or stop sharing it.
 
-| Where `.others` is given | Whose things it covers |
-| --- | --- |
-| On the organization | Everyone in the organization |
-| On a team | Only the people on that team |
-
-Things that belong to the organization, like configs, have no `.others` version. If you can read configs in an organization, you can read all of them.
+What the team can do with a shared integration is set by the team's permissions. For example, a team with **See integrations shared with this team** can search it, and one without that switch can't.
 
 ## Examples
 
-### Sam Can Do Everything With Their Own Things
+### The Kids' School Accounts Are Shared With the Parents
 
-Alex gives Sam these permissions in **Home**:
+Jo and Max each connect their school email and share it with **Parents**. Alex turns on **See integrations shared with this team** for **Parents**.
 
-- `userIntegration.createOne`, `readMany`, `readOne`, `updateOne`, `deleteOne`
-- `userIntegrationContent.readMany`, `readOne`
-- `search.results`, `search.rag`
-- `embeddingConfig.readMany`, `readOne`
+Alex and Sam can now search the kids' school email. They can't see the kids' personal accounts, because those weren't shared. Jo and Max can't see anything of each other's, because nothing was shared with **Kids**.
 
-Sam can connect a Gmail account, search it, get summaries, and pick an embedding config. Sam sees none of Alex's, Jo's or Max's integrations, and their emails never show up in Sam's searches.
+### Sam Manages the Configs
 
-### Sam Can Also Search the Kids' Content
+Alex turns on **Manage configs** for **Parents**. Sam can now create and change the organization's configs. That gives Sam no access to anyone's integrations.
 
-Alex adds these on the **Kids** team:
+### Helping Another Family Without Seeing Their Data
 
-- `userIntegration.readMany.others`, `userIntegration.readOne.others`
-- `userIntegrationContent.readOne.others`
-- `search.results.others`
+Alex sets up Yew Search for a friend's family, in their own organization. Alex is on its **Admins** team, so Alex can manage its configs, people and teams.
 
-Now Sam's searches include Jo's and Max's content, and Sam can open their integrations. Sam still can't see Alex's, because Alex isn't on the Kids team. Sam can't change or delete the kids' integrations either, since Sam wasn't given `updateOne.others` or `deleteOne.others`.
-
-### Jo Can Search but Can't See the Configs
-
-Alex gives Jo the same permissions Sam has for their own things, but leaves out `embeddingConfig.readMany` and `embeddingConfig.readOne`.
-
-Jo's integrations and searches work as before, but the configs pages are empty. Be careful with this: search needs `embeddingConfig.readOne` to use an embedding config. Without it, searches can't use one.
-
-### Max Has Nothing Yet
-
-Max joined Home, and nobody has given Max any permissions. Max can log in and see their own profile and sessions, and that's all. The Integrations and Search pages are empty, and anything else Max tries is refused.
-
-## Giving Permissions
-
-You can give someone a permission only if **you hold it yourself, in the same place or a wider one**:
-
-- **You must hold the exact permission.** Holding `userIntegration.readMany` doesn't let you give `userIntegration.readMany.others`, because that would let them see more than you can.
-- **You can give it where you hold it, or more narrowly.** If you hold it in the organization, you can give it in the organization or on any of its teams. If you only hold it on a team, you can only give it on that team.
-- **`*` holders can give anything**, because `*` includes every permission. That includes `*` itself, which makes someone an equal of the owner.
-
-Following the example:
-
-| Who | Tries to give | Allowed? | Why |
-| --- | --- | --- | --- |
-| Alex | Anything, anywhere in Home | Yes | Alex holds `*` in Home |
-| Sam | `search.results` to Jo, in Home | Yes | Sam holds it in Home |
-| Sam | `search.results.others` to Jo, on Kids | Yes | Sam holds it on Kids |
-| Sam | `search.results.others` to Jo, in Home | No | Sam only holds it on Kids, which is narrower than Home |
-| Sam | `userIntegration.deleteOne.others` to Jo, on Kids | No | Sam doesn't hold it |
-| Jo | `search.results` to Max, in Home | No | Jo doesn't hold it |
-
-Nobody can end up with more than the person who gave it to them. Everything traces back to the owner's `*`.
+Alex isn't on any team that the family shares integrations with, so none of their email or files ever show up for Alex.
 
 ## What Permissions Can't Do
 
-- **Hide one person's things from the owner.** The owner always has `*`.
-- **Share a single integration.** `.others` covers all of a person's integrations, not one of them.
-- **Take something away with a "deny".** A permission only ever adds access. To remove access, remove the permission.
+- **Show an integration nobody shared.** Not even to admins.
+- **Take something away with a "deny".** A permission only ever adds access. To remove access, turn off the switch, take the person off the team, or stop sharing the integration.
 
-:::note
-For now, only people who hold `*` can give permissions, and nothing stops them giving more than they hold. The rules above are where this is heading.
-
-To give someone permissions, open **Organizations** (or **Teams**), pick one, open **Members**, and click the shield next to the person. Click a cell to cycle it through nothing, their own, and their own plus others'. The panel on the right shows whose things they would reach before you save.
-:::
+Owning an organization gives no permissions of its own. Only teams do.

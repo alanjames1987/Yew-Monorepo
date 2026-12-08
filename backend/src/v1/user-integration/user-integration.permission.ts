@@ -17,31 +17,57 @@ export const userIntegrationRecipe = defineRecipe<
     // userId must be you.
     createOne: { values: { userId: 'self' } },
     // Includes rows whose userId is you, if you hold userIntegration.readMany
-    // in any organization or team. With userIntegration.readMany.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match.
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // in any organization or team. With userIntegration.readMany.others on a
+    // team, also rows of integrations their owners shared with that team. Every
+    // other row is left out, and without the grant no rows match.
+    readMany: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'id',
+      },
+    },
     // Includes rows whose userId is you, if you hold userIntegration.readOne in
-    // any organization or team. With userIntegration.readOne.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match.
-    readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // any organization or team. With userIntegration.readOne.others on a team,
+    // also rows of integrations their owners shared with that team. Every other
+    // row is left out, and without the grant no rows match.
+    readOne: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'id',
+      },
+    },
     // Includes rows whose userId is you, if you hold userIntegration.updateOne
-    // in any organization or team. With userIntegration.updateOne.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match. The row to change is looked up through this filter, so a
-    // row outside it is "not found".
-    updateOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // in any organization or team. With userIntegration.updateOne.others on a
+    // team, also rows of integrations their owners shared with that team. Every
+    // other row is left out, and without the grant no rows match. The row to
+    // change is looked up through this filter, so a row outside it is "not
+    // found".
+    updateOne: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'id',
+      },
+    },
     // Includes rows whose userId is you, if you hold userIntegration.deleteOne
-    // in any organization or team. With userIntegration.deleteOne.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match. The row to change is looked up through this filter, so a
-    // row outside it is "not found".
-    deleteOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // in any organization or team. With userIntegration.deleteOne.others on a
+    // team, also rows of integrations their owners shared with that team. Every
+    // other row is left out, and without the grant no rows match. The row to
+    // change is looked up through this filter, so a row outside it is "not
+    // found".
+    deleteOne: {
+      rows: {
+        field: 'userId',
+        is: 'self',
+        withOthers: 'shared',
+        integration: 'id',
+      },
+    },
     // No restriction for workers, which see every row. A user calling this is
     // refused before any query runs.
     readOnePolling: { system: 'the poller and credential refresh' },

@@ -13,8 +13,7 @@ export interface CallerGrant {
 export interface UserCaller {
   kind: 'user';
   userId: string;
-  // Every grant the user holds, plus `*` in each organization they own
-  // (the owner always has it)
+  // Every permission the user's teams hold
   grants: CallerGrant[];
 }
 
@@ -40,30 +39,25 @@ export function grantCovers(granted: string, required: string): boolean {
   );
 }
 
-// A user's caller: their grant rows, plus `*` in every organization they
-// own (the owner always has it, whatever their grant rows say)
+// A user's caller: every permission their teams hold, each tied to its team.
+// People hold no permissions of their own (Trello 8rgMr2wW).
 export async function loadCaller(
   manager: { query: (sql: string, parameters?: unknown[]) => Promise<any[]> },
   userId: string,
 ): Promise<UserCaller> {
   const grants: CallerGrant[] = (
     await manager.query(
-      `SELECT permission, organization_id, team_id FROM "grant" WHERE user_id = $1`,
+      `SELECT team_grant.permission, team_grant.team_id
+       FROM team_grant
+       JOIN team_user ON team_user.team_id = team_grant.team_id
+       WHERE team_user.user_id = $1`,
       [userId],
     )
   ).map((row) => ({
     permission: row.permission,
-    organizationId: row.organization_id,
+    organizationId: null,
     teamId: row.team_id,
   }));
-
-  const owned: { id: string }[] = await manager.query(
-    'SELECT id FROM organization WHERE owner_user_id = $1',
-    [userId],
-  );
-  for (const { id } of owned) {
-    grants.push({ permission: '*', organizationId: id, teamId: null });
-  }
 
   return { kind: 'user', userId, grants };
 }

@@ -33,6 +33,7 @@ import { teamUserLogs } from './team-user.log';
 import { Caller } from '../../common/permission/caller';
 import { secure, assertWrite } from '../../common/permission/secure';
 import { teamUserRecipe } from './team-user.permission';
+import { assertOrganizationHasAdmin } from '../../common/permission/admins';
 
 // Domain types
 
@@ -184,9 +185,13 @@ export class TeamUserService {
   }
 
   async deleteOne(caller: Caller, id: string): Promise<void> {
-    await this.findOne(caller, id, 'deleteOne');
+    const entity = await this.findOne(caller, id, 'deleteOne');
 
-    await this.teamUserRepository.delete({ id });
+    // Refused if it was the last person on a team holding `*`
+    await this.teamUserRepository.manager.transaction(async (manager) => {
+      await manager.getRepository(TeamUserEntity).delete({ id });
+      await assertOrganizationHasAdmin(manager, entity.organizationId);
+    });
 
     this.logger.logWithContext(
       teamUserLogs.deleteOneComplete.replace({ id }),
