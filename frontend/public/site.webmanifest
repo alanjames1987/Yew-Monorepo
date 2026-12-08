@@ -1,6 +1,11 @@
 {
+  "id": "/",
   "name": "Yew Search",
   "short_name": "Yew",
+  "description": "Search everything you've connected to Yew Search.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
@@ -14,6 +19,5 @@
     }
   ],
   "theme_color": "#ffffff",
-  "background_color": "#ffffff",
-  "display": "standalone"
+  "background_color": "#ffffff"
 }
