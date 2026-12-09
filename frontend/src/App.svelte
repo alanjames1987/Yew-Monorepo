@@ -38,6 +38,7 @@
   import Task from './routes/task.svelte';
   import SearchQueryHistory from './routes/search-query.svelte';
   import Bootstrap from './routes/bootstrap.svelte';
+  import Invite from './routes/invite.svelte';
 
   // Auth guard function that checks authentication before allowing route access
   async function authGuard(): Promise<boolean> {
@@ -59,6 +60,8 @@
     }),
     '/login': Login as any,
     '/bootstrap': Bootstrap as any,
+    // Unguarded: signing up from an invitation link, before any account
+    '/invite/:id': Invite as any,
     '/user': wrap({ component: User as any, conditions: [authGuard] }),
     '/users': wrap({ component: Users as any, conditions: [authGuard] }),
     '/organization': wrap({
@@ -131,7 +134,10 @@
   };
 
   // Check if current route should show sidebar
-  $: isAuthFreePage = $location === '/login' || $location === '/bootstrap';
+  $: isAuthFreePage =
+    $location === '/login' ||
+    $location === '/bootstrap' ||
+    $location.startsWith('/invite/');
 
   const tutorialAdapter = createTutorialAdapter(tutorialRegistry);
 

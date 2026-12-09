@@ -14,6 +14,11 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
     // Anyone holding user.createOne can add an account; it joins the default
     // organization
     createOne: { values: {} },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
+    createOneForInvitation: {
+      internal: 'InvitationService.acceptOne, once it has found the invitation',
+    },
     // No restriction: this runs without a caller (see the reason).
     createBootstrap: { open: 'first run only; refused once any user exists' },
     // No restriction: this runs without a caller (see the reason).

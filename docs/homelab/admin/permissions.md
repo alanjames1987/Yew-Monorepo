@@ -55,6 +55,7 @@ Open a team and choose **Permissions**. The switches are in plain words:
 | **See and choose configs** | See the organization's configs and pick which ones a search uses |
 | **Manage configs** | Create, change and delete the organization's configs, and choose the configs each person searches with |
 | **Manage members and teams** | Add and remove people, and create, rename and delete teams |
+| **Invite people** | Make sign-up links that put someone on a team, and see or revoke anyone's |
 | **Change team permissions** | Change what any team can do, including its own |
 
 The app only shows what someone can use. Without **Manage configs**, the configs pages are hidden. Without **API keys and app connections**, so are API keys and OAuth tokens. Without the admin switches, so are Users, Organizations and Teams.
@@ -68,6 +69,16 @@ Each person's **Settings** page sets the configs they search with: vector search
 People without **See and choose configs** never see a config. Their searches, summaries and agents simply use the ones in their settings, and their Settings page shows those as chosen by an admin. People with it pick their own on the search page, and their choice stands, including choosing none.
 
 Everyone has exactly one set of settings, so someone on several teams, or in several organizations, always gets the same configs. An admin can only choose configs from an organization the person is in.
+
+## Inviting People
+
+Nobody can sign up on their own: after the first account, people join by invitation. On **Users**, click **New User** and choose **Create Invitation**. Enter their email, pick the organization and team, and copy the link. Yew Search doesn't send an email, so send the link yourself.
+
+Opening the link shows their email and where they're joining. They choose a name and password and are signed in, in the organization, on its default team and on the team you picked. Each link works once.
+
+**Pending Invitations** on **Users** lists the links nobody has used yet, so you can copy one again or revoke it. Revoking stops the link working.
+
+Inviting needs **Invite people** and **Manage members and teams**, since an invitation can only put someone where you could add them yourself. Turning **Invite people** off stops a team inviting but still lets it create accounts directly. To let a team invite without creating accounts, open **Advanced** and turn off `user.createOne`. You can't invite an email that already has an account: add that person to the team instead.
 
 ## Sharing Integrations
 

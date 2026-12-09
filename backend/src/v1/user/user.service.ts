@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
@@ -212,6 +212,45 @@ export class UserService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The account for someone accepting an invitation, in the invitation's
+   * transaction. InvitationService puts them in the organization and team.
+   * @throws {UserAlreadyExistsError} When a user with the email already exists
+   */
+  async createOneForInvitation(
+    values: Omit<UserCreateOneInput, 'caller'>,
+    manager: EntityManager,
+  ): Promise<User> {
+    const repository = manager.getRepository(UserEntity);
+
+    if (await repository.exists({ where: { email: values.email } })) {
+      throw new UserAlreadyExistsError(values.email);
+    }
+
+    const saved = await repository.save(
+      repository.create({
+        name: values.name || '',
+        email: values.email,
+        password: values.password,
+      }),
+    );
+
+    this.logger.logWithContext(
+      userLogs.createOneComplete.replace({
+        id: saved.id,
+        email: saved.email,
+      }),
+      {
+        module: 'UserService',
+        method: 'createOneForInvitation',
+        ...this.contextService.getLoggingContext(),
+        id: saved.id,
+      },
+    );
+
+    return this.toUser(saved);
   }
 
   /**

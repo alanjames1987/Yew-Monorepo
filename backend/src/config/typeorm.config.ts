@@ -40,6 +40,7 @@ import { TeamUserEntity } from '../v1/team-user/entities/team-user.entity';
 import { PermissionEntity } from '../v1/permission/entities/permission.entity';
 import { TeamGrantEntity } from '../v1/team-grant/entities/team-grant.entity';
 import { TeamUserIntegrationEntity } from '../v1/team-user-integration/entities/team-user-integration.entity';
+import { InvitationEntity } from '../v1/invitation/entities/invitation.entity';
 
 // Import centralized secrets configuration
 // This import happens AFTER dotenv.config() has loaded the .env file
@@ -108,6 +109,7 @@ export default new DataSource({
     PermissionEntity,
     TeamGrantEntity,
     TeamUserIntegrationEntity,
+    InvitationEntity,
   ],
 
   // Migration files location

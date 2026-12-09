@@ -76,6 +76,13 @@ export const BUNDLES: Bundle[] = [
     matches: (p) => isOthers(p) && HISTORY_RESOURCES.includes(resourceOf(p)),
   },
   {
+    key: 'invitations',
+    label: 'Invite people',
+    description:
+      "Make sign-up links that put someone on a team, and see or revoke anyone's. Inviting also needs Manage members and teams.",
+    matches: (p) => resourceOf(p) === 'invitation',
+  },
+  {
     key: 'accounts',
     label: "Manage teammates' accounts",
     description:
@@ -144,5 +151,6 @@ export const DISPLAY_ORDER = [
   'accounts',
   'configs',
   'people',
+  'invitations',
   'permissions',
 ];

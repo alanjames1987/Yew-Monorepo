@@ -1,0 +1,64 @@
+import { defineRecipe } from '../../common/permission/recipe';
+
+import { InvitationEntity } from './entities/invitation.entity';
+import type { InvitationService } from './invitation.service';
+
+// Invitations to sign up. A permission of their own, apart
+// from user.createOne: inviting someone is less than making their account,
+// since they choose their own password.
+export const invitationRecipe = defineRecipe<
+  InvitationEntity,
+  InvitationService
+>({
+  resource: 'invitation',
+  entity: InvitationEntity,
+  methods: {
+    // A write, so nothing is filtered: it is refused unless you hold
+    // invitation.createOne in the organization the invitation is for. The
+    // service also requires organizationUser.createOne and teamUser.createOne
+    // there, so an invitation can't put someone where you couldn't put them
+    // yourself.
+    createOne: {
+      values: { organizationId: 'organizations', createdByUserId: 'self' },
+    },
+    // Includes invitations you created, if you hold invitation.readMany on any
+    // team. With invitation.readMany.others on a team, also those created by
+    // anyone in that team's organization. Every other row is left out.
+    readMany: {
+      rows: {
+        field: 'createdByUserId',
+        is: 'self',
+        withOthers: 'organization',
+      },
+    },
+    // Includes invitations you created, if you hold invitation.readOne on any
+    // team. With invitation.readOne.others on a team, also those created by
+    // anyone in that team's organization. Every other row is left out.
+    readOne: {
+      rows: {
+        field: 'createdByUserId',
+        is: 'self',
+        withOthers: 'organization',
+      },
+    },
+    // Revoking. Includes invitations you created, if you hold
+    // invitation.deleteOne on any team. With invitation.deleteOne.others on a
+    // team, also those created by anyone in that team's organization. The row
+    // is looked up through this filter, so a row outside it is "not found".
+    deleteOne: {
+      rows: {
+        field: 'createdByUserId',
+        is: 'self',
+        withOthers: 'organization',
+      },
+    },
+    // No restriction: this runs without a caller (see the reason).
+    readOneForSignUp: {
+      open: 'the invite page, before the invitee has an account; the unguessable id is the credential',
+    },
+    // No restriction: this runs without a caller (see the reason).
+    acceptOne: {
+      open: 'signing up from an invite link; the unguessable id is the credential',
+    },
+  },
+});

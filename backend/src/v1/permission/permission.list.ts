@@ -50,6 +50,20 @@ export const PERMISSIONS = [
   'teamUserIntegration.readMany',
   'teamUserIntegration.deleteOne',
 
+  // Invitations to sign up, apart from user.createOne
+  // since the invitee chooses their own password. Creating one also needs
+  // organizationUser.createOne and teamUser.createOne where it's for. You
+  // can revoke your own; `.others` reaches those made by anyone in the
+  // organizations where you hold it.
+  'invitation.createOne',
+  'invitation.createOne.others',
+  'invitation.readMany',
+  'invitation.readMany.others',
+  'invitation.readOne',
+  'invitation.readOne.others',
+  'invitation.deleteOne',
+  'invitation.deleteOne.others',
+
   // Someone's search settings (Trello 8rgMr2wW). Your own need no
   // permission; `.others` lets an admin choose the configs someone searches
   // with, for everyone in the organizations where they hold it.
@@ -217,6 +231,10 @@ export const ADMIN_ONLY_PERMISSIONS: readonly Permission[] = [
   'teamGrant.readMany',
   'teamGrant.updateMany',
   'user.createOne',
+  'invitation.createOne',
+  'invitation.readMany',
+  'invitation.readOne',
+  'invitation.deleteOne',
   'oauthClient.deleteOne',
   'embeddingConfig.createOne',
   'embeddingConfig.updateOne',

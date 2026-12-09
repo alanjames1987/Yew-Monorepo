@@ -13,8 +13,12 @@
   import { Toaster } from '$lib/components/ui/sonner';
   import * as Dialog from '$lib/components/ui/dialog';
   import * as Pagination from '$lib/components/ui/pagination';
+  import { Tabs, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
+  import InviteForm from '$lib/components/InviteForm.svelte';
+  import PendingInvitations from '$lib/components/PendingInvitations.svelte';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import { canAny, loadPermissions } from '$lib/stores/permissions';
 
   // Types
 
@@ -38,8 +42,37 @@
   let totalItems = $state(0);
   const itemsPerPage = 10;
 
+  // What the signed-in person may do here: create accounts directly, invite
+  // people with a link, or both
+  let permissions = $state<string[] | null>(null);
+  const canCreateUser = $derived(canAny(permissions, ['user.createOne']));
+  const canInvite = $derived(canAny(permissions, ['invitation.createOne']));
+  const canSeeInvitations = $derived(
+    canAny(permissions, ['invitation.readMany']),
+  );
+
+  // Users or Pending Invitations, kept in the URL (?tab=invitations)
+  let tab = $state('users');
+  // Bumped to reload the pending list after an invitation is made
+  let invitationsVersion = $state(0);
+
+  function handleTabChange(value: string) {
+    tab = value;
+    updateRouteQuery({
+      tab: value === 'users' ? null : value,
+      page: null,
+    });
+  }
+
   // Create dialog state
   let isCreateOpen = $state(false);
+  // Which tab of the New User dialog: make the account, or invite them
+  let createMode = $state<'user' | 'invitation'>('user');
+
+  function openCreate() {
+    createMode = canCreateUser ? 'user' : 'invitation';
+    isCreateOpen = true;
+  }
   let isCreating = $state(false);
   let createName = $state('');
   let createEmail = $state('');
@@ -214,6 +247,10 @@
   // lifecycle
 
   onMount(() => {
+    loadPermissions().then((loaded) => (permissions = loaded));
+    if (getRouteParam('tab') === 'invitations') {
+      tab = 'invitations';
+    }
     const page = getRouteParam('page');
     if (page) {
       const pageNum = parseInt(page, 10);
@@ -234,21 +271,33 @@
       <div>
         <h1 class="text-3xl font-bold tracking-tight md:text-4xl">Users</h1>
         <p class="text-muted-foreground mt-2">
-          Every account on this instance. No roles yet - any signed-in user can
-          add accounts, and you can only edit or delete your own.
+          Everyone in your organizations. Create an account directly, or invite
+          someone with a link they use to sign up.
         </p>
       </div>
-      <IconButton
-        label="New User"
-        class="shrink-0"
-        onclick={() => (isCreateOpen = true)}
-      >
-        <Plus class="h-4 w-4" />
-      </IconButton>
+      {#if canCreateUser || canInvite}
+        <IconButton label="New User" class="shrink-0" onclick={openCreate}>
+          <Plus class="h-4 w-4" />
+        </IconButton>
+      {/if}
     </header>
 
-    <!-- Loading -->
-    {#if isLoading}
+    {#if canSeeInvitations}
+      <Tabs value={tab} onValueChange={handleTabChange} class="mb-6">
+        <TabsList>
+          <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="invitations">Pending Invitations</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    {/if}
+
+    {#if tab === 'invitations' && canSeeInvitations}
+      {#key invitationsVersion}
+        <PendingInvitations />
+      {/key}
+
+      <!-- Loading -->
+    {:else if isLoading}
       <div class="space-y-4">
         {#each Array(3) as _}
           <div
@@ -345,60 +394,86 @@
     <Dialog.Header>
       <Dialog.Title>New User</Dialog.Title>
       <Dialog.Description>
-        Creates a new account. No invite email is sent - share the password with
-        them directly.
+        {createMode === 'user'
+          ? 'Creates the account now. No email is sent: share the password with them yourself.'
+          : 'Makes a link they open to choose a password and sign up. No email is sent: share the link yourself.'}
       </Dialog.Description>
     </Dialog.Header>
 
-    <div class="space-y-4">
-      <div class="space-y-1.5">
-        <Label for="user-name">Name (optional)</Label>
-        <Input id="user-name" bind:value={createName} placeholder="Jane Doe" />
-      </div>
-
-      <div class="space-y-1.5">
-        <Label for="user-email">Email</Label>
-        <Input
-          id="user-email"
-          type="email"
-          bind:value={createEmail}
-          placeholder="jane@example.com"
-        />
-      </div>
-
-      <div class="space-y-1.5">
-        <Label for="user-password">Password</Label>
-        <PasswordInput
-          id="user-password"
-          bind:value={createPassword}
-          placeholder="At least 8 characters"
-        />
-      </div>
-
-      <div class="space-y-1.5">
-        <Label for="user-confirm-password">Confirm Password</Label>
-        <PasswordInput
-          id="user-confirm-password"
-          bind:value={createConfirmPassword}
-          placeholder="Re-enter password"
-        />
-      </div>
-    </div>
-
-    <Dialog.Footer>
-      <Button
-        variant="outline"
-        onclick={() => {
-          isCreateOpen = false;
-          resetCreateForm();
-        }}
+    {#if canCreateUser && canInvite}
+      <Tabs
+        value={createMode}
+        onValueChange={(value) => (createMode = value as 'user' | 'invitation')}
       >
-        Cancel
-      </Button>
-      <Button onclick={handleCreateSubmit} disabled={isCreating}>
-        {isCreating ? 'Creating...' : 'Create'}
-      </Button>
-    </Dialog.Footer>
+        <TabsList class="w-full">
+          <TabsTrigger value="user" class="flex-1">Create User</TabsTrigger>
+          <TabsTrigger value="invitation" class="flex-1">
+            Create Invitation
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    {/if}
+
+    {#if createMode === 'invitation'}
+      <InviteForm
+        onCancel={() => (isCreateOpen = false)}
+        onCreated={() => (invitationsVersion += 1)}
+      />
+    {:else}
+      <div class="space-y-4">
+        <div class="space-y-1.5">
+          <Label for="user-name">Name (optional)</Label>
+          <Input
+            id="user-name"
+            bind:value={createName}
+            placeholder="Jane Doe"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <Label for="user-email">Email</Label>
+          <Input
+            id="user-email"
+            type="email"
+            bind:value={createEmail}
+            placeholder="jane@example.com"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <Label for="user-password">Password</Label>
+          <PasswordInput
+            id="user-password"
+            bind:value={createPassword}
+            placeholder="At least 8 characters"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <Label for="user-confirm-password">Confirm Password</Label>
+          <PasswordInput
+            id="user-confirm-password"
+            bind:value={createConfirmPassword}
+            placeholder="Re-enter password"
+          />
+        </div>
+      </div>
+
+      <Dialog.Footer>
+        <Button
+          variant="outline"
+          onclick={() => {
+            isCreateOpen = false;
+            resetCreateForm();
+          }}
+        >
+          Cancel
+        </Button>
+        <Button onclick={handleCreateSubmit} disabled={isCreating}>
+          {isCreating ? 'Creating...' : 'Create'}
+        </Button>
+      </Dialog.Footer>
+    {/if}
   </Dialog.Content>
 </Dialog.Root>
 

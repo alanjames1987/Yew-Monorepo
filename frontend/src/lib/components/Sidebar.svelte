@@ -170,7 +170,11 @@
     {
       href: '/#/users',
       label: 'Users',
-      needs: ['user.createOne', 'user.updateOne.others'],
+      needs: [
+        'user.createOne',
+        'user.updateOne.others',
+        'invitation.createOne',
+      ],
       icon: Users,
     },
     {

@@ -48,7 +48,7 @@ test('creates a user through the UI', async ({ page }) => {
   await page.locator('#user-email').fill('created-via-ui@example.com');
   await page.locator('#user-password').fill('Passw0rd!23');
   await page.locator('#user-confirm-password').fill('Passw0rd!23');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
 
   // On success the dialog closes and the list refetches with the new user.
   await expect(page.getByText('created-via-ui@example.com')).toBeVisible();
@@ -79,4 +79,64 @@ test('updates your own user through the UI', async ({ page }) => {
   // The dialog closes and the row reflects the new name.
   await expect(page.getByRole('button', { name: 'Save' })).toBeHidden();
   await expect(page.getByText('Edited Name')).toBeVisible();
+});
+
+// Invitations: an admin makes a link, the invitee opens it
+// signed out, chooses a password and lands signed in. The link then stops
+// working.
+test('invites someone who signs up from the link', async ({
+  page,
+  browser,
+}) => {
+  await seedAndLogin(db, page);
+  await page.goto('/#/users');
+
+  await page.getByRole('button', { name: 'New User' }).click();
+  await page.getByRole('tab', { name: 'Create Invitation' }).click();
+  await page.locator('#invite-email').fill('invited@example.com');
+  await page.getByRole('button', { name: 'Create Invitation' }).click();
+
+  const link = await page.getByTestId('invitation-link').inputValue();
+  expect(link).toMatch(/\/#\/invite\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // Waiting on the Pending Invitations tab
+  await page.getByRole('tab', { name: 'Pending Invitations' }).click();
+  await expect(page.getByText('invited@example.com')).toBeVisible();
+
+  // The invitee, in a browser with nobody signed in
+  const context = await browser.newContext();
+  const invitee = await context.newPage();
+  await invitee.goto(link);
+  await expect(
+    invitee.getByRole('heading', { name: 'Join Yew Search' }),
+  ).toBeVisible();
+  await expect(invitee.locator('#invite-email')).toHaveValue(
+    'invited@example.com',
+  );
+  await invitee.locator('#invite-name').fill('Invited Person');
+  await invitee.locator('#invite-password').fill('Passw0rd!23');
+  await invitee.locator('#invite-confirm-password').fill('Passw0rd!23');
+  await invitee.getByRole('button', { name: 'Sign Up' }).click();
+  await expect(invitee).toHaveURL(/#\/search/);
+
+  // Used up
+  await invitee.goto(link);
+  await expect(
+    invitee.getByRole('heading', { name: 'Invitation Not Found' }),
+  ).toBeVisible();
+  await context.close();
+
+  // No longer pending, and now a user
+  await page.reload();
+  await expect(page.getByText('No pending invitations')).toBeVisible();
+  await page.getByRole('tab', { name: 'Users' }).click();
+  await expect(page.getByText('invited@example.com')).toBeVisible();
+});
+
+test('an unknown invitation link says so', async ({ page }) => {
+  await page.goto('/#/invite/7f3c9a52-4b1e-4d2a-9c8e-1a2b3c4d5e6f');
+  await expect(
+    page.getByRole('heading', { name: 'Invitation Not Found' }),
+  ).toBeVisible();
 });
