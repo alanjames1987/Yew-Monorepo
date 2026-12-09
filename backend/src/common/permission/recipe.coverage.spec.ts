@@ -3,7 +3,8 @@ import * as path from 'path';
 
 import { MethodRule, Recipe } from './recipe';
 
-// Every service has a permission recipe next to it (Trello RF4uCiqn). The
+// Every service that acts for a caller has a permission recipe next to it
+// (Trello RF4uCiqn). The
 // recipe's type already requires an entry for every public method; this
 // makes sure no service is missing its recipe file altogether, and that
 // references point at real methods of real recipes.
@@ -29,7 +30,11 @@ function recipesIn(file: string): Recipe<any, any>[] {
 }
 
 describe('Permission recipes', () => {
-  const services = files(V1, '.service.ts');
+  // A service that acts for a caller has a recipe. One that never takes a
+  // caller (login, the integration catalog, workers) has nothing to say.
+  const services = files(V1, '.service.ts').filter((file) =>
+    /\bCaller\b/.test(fs.readFileSync(file, 'utf8')),
+  );
 
   it.each(services.map((file) => [path.relative(V1, file)]))(
     '%s has a recipe',

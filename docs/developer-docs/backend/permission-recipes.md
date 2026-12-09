@@ -6,7 +6,7 @@
 > "Using It in a Service" for the shape, and "Testing" for how that's
 > checked.
 
-Every service has a permission file next to it, for example
+Every service that acts for a caller has a permission file next to it, for example
 `user-integration.permission.ts` beside `user-integration.service.ts`. The
 file is a **recipe**: data that says, for each service method, which rows
 that method may touch. Services don't write permission checks themselves.
@@ -420,7 +420,7 @@ npm run test:permission
 
 `recipe.coverage.spec.ts` checks what the compiler can't:
 
-- every service has a recipe file
+- every service that takes a caller has a recipe file (one that never does, like login or the integration catalog, has none)
 - every method has exactly one kind of rule
 - every reference points at a real method
 
