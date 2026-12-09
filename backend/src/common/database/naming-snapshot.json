@@ -232,97 +232,6 @@
     ],
     "uniques": []
   },
-  "grant": {
-    "columns": {
-      "createdAt": "created_at",
-      "id": "id",
-      "organizationId": "organization_id",
-      "permission": "permission",
-      "teamId": "team_id",
-      "updatedAt": "updated_at",
-      "userId": "user_id"
-    },
-    "primaryKey": [
-      "id"
-    ],
-    "foreignKeys": [
-      {
-        "name": "FK_072d7699e3e4f4563fa990a10cb",
-        "columns": [
-          "organization_id",
-          "user_id"
-        ],
-        "references": "organization_user(organization_id,user_id)"
-      },
-      {
-        "name": "FK_112a5ba4a39ab13610e3b6793a9",
-        "columns": [
-          "user_id"
-        ],
-        "references": "user(id)"
-      },
-      {
-        "name": "FK_1aeb2dac590f1bcb326d5e351bf",
-        "columns": [
-          "permission"
-        ],
-        "references": "permission(name)"
-      },
-      {
-        "name": "FK_2d0607a2f88e9df242cd06271a6",
-        "columns": [
-          "organization_id"
-        ],
-        "references": "organization(id)"
-      },
-      {
-        "name": "FK_433ff66f75af8d43db0a460bca9",
-        "columns": [
-          "team_id"
-        ],
-        "references": "team(id)"
-      },
-      {
-        "name": "FK_895de344697bd2d68b646ad18c1",
-        "columns": [
-          "team_id",
-          "user_id"
-        ],
-        "references": "team_user(team_id,user_id)"
-      }
-    ],
-    "indices": [
-      {
-        "name": "IDX_2d0607a2f88e9df242cd06271a",
-        "columns": [
-          "organization_id"
-        ]
-      },
-      {
-        "name": "IDX_3da35c7606c8b4d22b8cd3cdea",
-        "columns": [
-          "user_id",
-          "organization_id",
-          "permission"
-        ]
-      },
-      {
-        "name": "IDX_433ff66f75af8d43db0a460bca",
-        "columns": [
-          "team_id"
-        ]
-      },
-      {
-        "name": "IDX_ab67bcad8b271a505b8a3610e4",
-        "columns": [
-          "user_id",
-          "team_id",
-          "permission"
-        ]
-      }
-    ],
-    "uniques": []
-  },
   "integration_config": {
     "columns": {
       "createdAt": "created_at",
@@ -348,6 +257,59 @@
         "name": "IDX_573a1584ea58ea25dd2407cb9b",
         "columns": [
           "user_id"
+        ]
+      }
+    ],
+    "uniques": []
+  },
+  "invitation": {
+    "columns": {
+      "createdAt": "created_at",
+      "createdByUserId": "created_by_user_id",
+      "email": "email",
+      "id": "id",
+      "organizationId": "organization_id",
+      "teamId": "team_id",
+      "updatedAt": "updated_at"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_2bfb86d32f9b9fb6913a4ab7f88",
+        "columns": [
+          "created_by_user_id"
+        ],
+        "references": "user(id)"
+      },
+      {
+        "name": "FK_de7c148c7834d738ac7113f3dd8",
+        "columns": [
+          "organization_id"
+        ],
+        "references": "organization(id)"
+      },
+      {
+        "name": "FK_fa58b71737294277c1ddbeb6506",
+        "columns": [
+          "team_id",
+          "organization_id"
+        ],
+        "references": "team(id,organization_id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_2bfb86d32f9b9fb6913a4ab7f8",
+        "columns": [
+          "created_by_user_id"
+        ]
+      },
+      {
+        "name": "IDX_de7c148c7834d738ac7113f3dd",
+        "columns": [
+          "organization_id"
         ]
       }
     ],
@@ -883,6 +845,44 @@
       }
     ]
   },
+  "team_grant": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "permission": "permission",
+      "teamId": "team_id",
+      "updatedAt": "updated_at"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_19dc30781495a0e226a8bbc0b09",
+        "columns": [
+          "permission"
+        ],
+        "references": "permission(name)"
+      },
+      {
+        "name": "FK_4ec018c1c6a3af9730e22afa120",
+        "columns": [
+          "team_id"
+        ],
+        "references": "team(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_bf95eb716c645df9d318c059d0",
+        "columns": [
+          "team_id",
+          "permission"
+        ]
+      }
+    ],
+    "uniques": []
+  },
   "team_user": {
     "columns": {
       "createdAt": "created_at",
@@ -931,6 +931,50 @@
         ]
       }
     ]
+  },
+  "team_user_integration": {
+    "columns": {
+      "createdAt": "created_at",
+      "id": "id",
+      "teamId": "team_id",
+      "updatedAt": "updated_at",
+      "userIntegrationId": "user_integration_id"
+    },
+    "primaryKey": [
+      "id"
+    ],
+    "foreignKeys": [
+      {
+        "name": "FK_6d98e7820857f89bed60afa0143",
+        "columns": [
+          "team_id"
+        ],
+        "references": "team(id)"
+      },
+      {
+        "name": "FK_ddb7fccc821fdc53e80083ac424",
+        "columns": [
+          "user_integration_id"
+        ],
+        "references": "user_integration(id)"
+      }
+    ],
+    "indices": [
+      {
+        "name": "IDX_d8cc1217fbc519b2622de8e1dd",
+        "columns": [
+          "team_id",
+          "user_integration_id"
+        ]
+      },
+      {
+        "name": "IDX_ddb7fccc821fdc53e80083ac42",
+        "columns": [
+          "user_integration_id"
+        ]
+      }
+    ],
+    "uniques": []
   },
   "tutorial_status": {
     "columns": {
