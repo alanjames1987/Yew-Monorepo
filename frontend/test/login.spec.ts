@@ -87,7 +87,9 @@ test('a seeded user can log in', async ({ page }) => {
   // Logged in: routed off the login page and the authenticated sidebar
   // (its Search link) renders.
   await expect(page).not.toHaveURL(/#\/login/);
-  await expect(page.locator('a[href="/#/search"]')).toBeVisible();
+  await expect(
+    page.locator('a[data-sidebar="menu-button"][href="/#/search"]'),
+  ).toBeVisible();
 });
 
 test('the bootstrap page creates the organization, then the first user', async ({

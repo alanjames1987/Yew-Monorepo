@@ -12,6 +12,8 @@ export async function expectGuardedRouteRendered(
   await page.goto(`/#/${hashRoute}`);
   await expect(page).toHaveURL(new RegExp(`#/${hashRoute}(\\?|$)`));
   // Sidebar's Search link only renders inside the authenticated app shell.
-  await expect(page.locator('a[href="/#/search"]')).toBeVisible();
+  await expect(
+    page.locator('a[data-sidebar="menu-button"][href="/#/search"]'),
+  ).toBeVisible();
   expect(pageErrors, `page errors on /#/${hashRoute}`).toEqual([]);
 }
