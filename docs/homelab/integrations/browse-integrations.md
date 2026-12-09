@@ -135,6 +135,26 @@ What it indexes:
 
 Text subtitles are cheap to index. Image subtitles (DVD and Blu-ray formats) have to be read with OCR on your server, which uses a lot of CPU. OCR reads each track in its own language and falls back to English, and each job stops after 15 minutes. Each job uses about twice its **OCR Threads** setting in CPU cores, so keep it low on a machine that runs other services, or turn **Index Image Subtitles** off.
 
+### Trello
+
+Indexes the cards on your Trello boards. Yew Search only reads from Trello.
+
+| Field | Default | What it does |
+|---|---|---|
+| API Key | (required) | Your Trello API key. Create a Power-Up at [trello.com/power-ups/admin](https://trello.com/power-ups/admin), then generate a key on its **API Key** tab. |
+| Token | (required) | On the same page, follow the **Token** link next to your API key and allow access. |
+| Boards | (empty) | Comma-separated board names or links, such as `Projects, https://trello.com/b/eeXNaXff`. Leave it empty to index every open board you can see. |
+
+A Trello token covers every board on your account, so use **Boards** to choose which ones Yew Search indexes.
+
+What it indexes:
+
+- One result for each card. The title is the card's name. The text is its board and list, labels, due date, description, checklists, comments and the names of its attachments. Attachment files themselves aren't read.
+- Card members and comment authors are searchable by name.
+- Clicking a result opens the card in Trello.
+- A board is read again only when Trello reports activity on it, and at least once a day.
+- Archived and deleted cards are removed from search. So are the cards of boards that are closed, that you leave, or that you take out of **Boards**.
+
 ### Hello World
 
 A test integration for developers. Don't add it. It doesn't read any real data, and every sync adds new placeholder results, such as "Hello World greeting", to your search.

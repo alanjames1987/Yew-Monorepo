@@ -1,0 +1,52 @@
+{
+  "manifest": "1.0.0",
+  "domain": "trello",
+  "name": "Trello",
+  "version": "1.0.0",
+  "description": "Index the cards on your Trello boards: titles, descriptions, checklists, comments and attachment names.",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "apiKey",
+      "label": "API Key",
+      "type": "text",
+      "required": true,
+      "helpText": "Create a Power-Up at trello.com/power-ups/admin, then generate an API key on its API Key tab."
+    },
+    {
+      "name": "token",
+      "label": "Token",
+      "type": "password",
+      "required": true,
+      "helpText": "On the same page, follow the Token link next to your API key and allow access. Yew Search only reads."
+    },
+    {
+      "name": "boards",
+      "label": "Boards",
+      "type": "text",
+      "required": false,
+      "placeholder": "Yew Search, https://trello.com/b/eeXNaXff",
+      "helpText": "Optional. Comma-separated board names or links. Leave empty to index every open board you can see."
+    }
+  ],
+  "credentials": {
+    "apiKey": {
+      "type": "string",
+      "required": true,
+      "description": "Trello API key"
+    },
+    "token": {
+      "type": "string",
+      "required": true,
+      "description": "Trello user token authorized for the API key"
+    },
+    "boards": {
+      "type": "string",
+      "required": false,
+      "default": "",
+      "description": "Comma-separated board names, links, short links or ids; empty means every open board"
+    }
+  }
+}
