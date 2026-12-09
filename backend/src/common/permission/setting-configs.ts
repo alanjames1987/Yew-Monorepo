@@ -67,12 +67,16 @@ export async function isSettingConfig(
   return !!row;
 }
 
-// Whether the caller can list a kind of config anywhere, which is what
-// lets them pick one themselves
-export function canListConfigs(caller: Caller, kind: ConfigKind): boolean {
+// Whether the caller can pick a kind of config themselves: list them and
+// read the one picked. Someone who can only list them (QapeQbl2) can't use
+// what they'd pick, so they search with their settings too.
+export function canPickConfigs(caller: Caller, kind: ConfigKind): boolean {
   if (caller.kind !== 'user') {
     return true;
   }
-  const required = `${kind}Config.readMany`;
-  return caller.grants.some((grant) => grantCovers(grant.permission, required));
+  return ['readMany', 'readOne'].every((action) =>
+    caller.grants.some((grant) =>
+      grantCovers(grant.permission, `${kind}Config.${action}`),
+    ),
+  );
 }

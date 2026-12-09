@@ -9,20 +9,33 @@ import { authStore } from '$lib/stores/auth';
 export const permissionsStore = writable<string[] | null>(null);
 
 let loadedFor: string | null = null;
+let loading: Promise<string[]> | null = null;
 
-async function load(): Promise<void> {
+async function fetchPermissions(): Promise<string[]> {
   try {
     const response = await fetch(`${config.BACKEND_URL}/v1/user/me`, {
       credentials: 'include',
     });
     if (!response.ok) {
-      return;
+      return [];
     }
-    const data = await response.json();
-    permissionsStore.set(data.permissions ?? []);
+    const permissions: string[] = (await response.json()).permissions ?? [];
+    permissionsStore.set(permissions);
+    return permissions;
   } catch (error) {
     console.error('Failed to load permissions:', error);
+    return [];
   }
+}
+
+function load(): Promise<string[]> {
+  loading = fetchPermissions();
+  return loading;
+}
+
+/** The signed-in user's permissions, waiting for them if need be. */
+export function loadPermissions(): Promise<string[]> {
+  return loading ?? load();
 }
 
 // Reload whenever someone different signs in, and forget on sign-out
@@ -32,6 +45,7 @@ authStore.subscribe((state) => {
     return;
   }
   loadedFor = userId;
+  loading = null;
   permissionsStore.set(null);
   if (userId) {
     void load();

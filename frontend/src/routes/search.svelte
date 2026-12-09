@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { canAny, loadPermissions } from '$lib/stores/permissions';
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search, ChevronDown } from 'lucide-svelte';
   import { onMount } from 'svelte';
@@ -475,12 +476,19 @@
         userSetting = (await userSettingRes.json()).result;
       }
 
+      // Picking a config takes listing them and reading the one picked
+      // (QapeQbl2): someone who can only list them searches with the
+      // configs in their settings, like someone who can't list them
+      const permissions = await loadPermissions();
+      const pickable = (response: Response, kind: string) =>
+        response.status !== 403 &&
+        canAny(permissions, [`${kind}Config.readOne`]);
       canPick = {
-        embedding: embeddingConfigsRes.status !== 403,
-        rag: ragConfigsRes.status !== 403,
-        agent: agentConfigsRes.status !== 403,
-        rerank: rerankConfigsRes.status !== 403,
-        citation: citationConfigsRes.status !== 403,
+        embedding: pickable(embeddingConfigsRes, 'embedding'),
+        rag: pickable(ragConfigsRes, 'rag'),
+        agent: pickable(agentConfigsRes, 'agent'),
+        rerank: pickable(rerankConfigsRes, 'rerank'),
+        citation: pickable(citationConfigsRes, 'citation'),
       };
 
       if (embeddingConfigsRes.ok) {

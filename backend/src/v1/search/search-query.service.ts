@@ -10,7 +10,7 @@ import { Caller, actingUserId } from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
 import {
   CONFIG_KINDS,
-  canListConfigs,
+  canPickConfigs,
   settingConfigIds,
 } from '../../common/permission/setting-configs';
 import { searchQueryRecipe } from './search-query.permission';
@@ -90,7 +90,7 @@ export class SearchQueryService {
     query: Record<string, any>,
   ): Promise<Record<string, any>> {
     const missing = CONFIG_KINDS.filter(
-      (kind) => !query[`${kind}ConfigId`] && !canListConfigs(caller, kind),
+      (kind) => !query[`${kind}ConfigId`] && !canPickConfigs(caller, kind),
     );
     if (missing.length === 0 || caller.kind !== 'user') {
       return query;

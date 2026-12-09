@@ -33,6 +33,7 @@
   import { getRouteParam } from '$lib/url';
   import { apiRequest, readAll } from '$lib/resource';
   import { currentUserId } from '$lib/current-user';
+  import { canAny, loadPermissions } from '$lib/stores/permissions';
   import IconButton from '$lib/components/IconButton.svelte';
 
   // Types
@@ -159,7 +160,12 @@
       `${config.BACKEND_URL}/v1/${endpoint}?limit=100`,
       { method: 'GET', headers: { 'Content-Type': 'application/json' } },
     );
-    if (response.status === 403) {
+    // Picking one takes reading it too (QapeQbl2)
+    const kind = endpoint.replace('-config', '');
+    if (
+      response.status === 403 ||
+      !canAny(await loadPermissions(), [`${kind}Config.readOne`])
+    ) {
       return null;
     }
     if (!response.ok) {
