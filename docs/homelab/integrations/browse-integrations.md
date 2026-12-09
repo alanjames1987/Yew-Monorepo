@@ -135,6 +135,27 @@ What it indexes:
 
 Text subtitles are cheap to index. Image subtitles (DVD and Blu-ray formats) have to be read with OCR on your server, which uses a lot of CPU. OCR reads each track in its own language and falls back to English, and each job stops after 15 minutes. Each job uses about twice its **OCR Threads** setting in CPU cores, so keep it low on a machine that runs other services, or turn **Index Image Subtitles** off.
 
+### Nextcloud Talk - Password
+
+Indexes the chat messages in your Nextcloud Talk conversations. You sign in with a Nextcloud app password. Yew Search only reads, and syncing never marks messages as read.
+
+| Field | Default | What it does |
+|---|---|---|
+| Nextcloud Server URL | (required) | The address you open Nextcloud at, such as `https://nextcloud.example.com` |
+| Username | (required) | Your Nextcloud login name |
+| App Password | (required) | Create one in Nextcloud under **Settings > Security > Devices & sessions**. Your normal password won't work if you use two-factor sign-in. |
+| Conversations | (empty) | Comma-separated conversation names or links, such as `Homelab, https://nextcloud.example.com/call/abcd1234`. Leave it empty to index every conversation you're in. |
+
+An app password can do anything your account can, so you can revoke it at any time from the same **Devices & sessions** list.
+
+What it indexes:
+
+- One result for each message, starting from the beginning of each conversation's history. The title says who wrote it and where, such as "Alan in Homelab". The text is the message, with mentions and shared file names filled in. A reply also shows the message it answers.
+- The author and anyone mentioned are searchable by name.
+- Clicking a result opens the message in Talk.
+- Calls, joins, reactions, voice messages and recordings aren't indexed. Neither are messages set to expire.
+- Edited messages are updated and deleted messages are removed. So are the messages of conversations you leave, that are deleted, or that you take out of **Conversations**, and everything before a cleared history.
+
 ### Trello
 
 Indexes the cards on your Trello boards. Yew Search only reads from Trello.

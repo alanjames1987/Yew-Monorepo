@@ -544,6 +544,7 @@ See `crawler/src/availability.ts` for a full example.
 | `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
+| `nextcloud-talk-password` | `start`, `syncRoom` | `nextcloud-talk:<token>:<messageId>` | `message_deleted` and `history_cleared` system messages, and every message of a conversation that's no longer indexed |
 | `trello` | `start`, `syncBoard` | `trello:<boardId>:<cardId>` | Known cards missing from a board's open cards, and every card of a board that's no longer indexed |
 
 Integration-specific notes:
@@ -552,6 +553,7 @@ Integration-specific notes:
 - **FTP** has manifest-only credentials not shown in the form: `maxDepth` (8), `maxFileBytes` (5 MB) and `secure` (FTPS, off). Files are filtered by extension: the user's `fileTypes` list, or a built-in list of text extensions when it's empty. `display` is `internal`.
 - **Google Calendar** reads the primary calendar, expands recurring events into single occurrences (`singleEvents: true`), includes every past event, and indexes up to `maxFutureDays` ahead (default 180, from `user_integration.config`). Sync tokens can't carry `timeMax`, so `extendWindow` picks up events as the window moves forward.
 - **Jellyfin** OCRs image subtitles (DVDSUB, PGS) with `ffmpeg`, `mkvextract` and `subtile-ocr`, which must be in the worker's container image. `ocrThreads` caps the CPU per job.
+- **Nextcloud Talk - Password** reads each conversation forward from the last message id saved in `sync_state` key `room:<token>` (`lookIntoFuture=1`, `timeout=0`), so the first sync from id 0 is the backfill and later ones read only what's new. It stops after 10 pages of 200 and queues a follow-up `syncRoom`. Edits and deletes arrive as new system messages pointing at the original. Every request passes `setReadMarker=0`, `markNotificationsAsRead=0` and `noStatusUpdate=1`, so syncing never changes read state or the user's online status.
 - **Trello** reads a whole board per `syncBoard` (lists, cards with checklists, members and attachments, then comments, which Trello won't return inline for a whole board). `start` compares each board's `dateLastActivity` with `sync_state` key `board:<boardId>` and skips quiet boards, but reads every board at least once a day. The key and token go in an `Authorization: OAuth ...` header, never the URL.
 
 ### Checklist
