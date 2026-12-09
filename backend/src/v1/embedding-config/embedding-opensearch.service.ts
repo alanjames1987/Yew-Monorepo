@@ -379,6 +379,15 @@ export class EmbeddingOpenSearchService {
       index,
       body: {
         size: k,
+        // Never ask for the vector back. Matching uses the vector index
+        // either way; the hit only needs its label (contentId, chunkIndex,
+        // chunkText), and the document itself comes from Postgres. Asking
+        // for it also makes OpenSearch 3.x's k-NN "derived source" rebuild
+        // it from the .vec files, which after a segment merge can read a
+        // closed file and fail every search with a causeless "all shards
+        // failed" (AlreadyClosedException, k-NN #3138; hit on prod
+        // 2026-12-09). 4096 floats per hit were also thrown away unread.
+        _source: { excludes: ['vector'] },
         query: {
           knn: {
             vector: {
