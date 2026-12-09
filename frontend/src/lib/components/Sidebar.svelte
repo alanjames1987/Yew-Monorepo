@@ -44,6 +44,7 @@
 
   import { themeStore, type Theme } from '$lib/stores/theme';
   import { authStore } from '$lib/stores/auth';
+  import { permissionsStore, canAny } from '$lib/stores/permissions';
 
   import { config } from '$lib/config';
   import { onMount } from 'svelte';
@@ -54,58 +55,159 @@
   // Navigation links grouped by category
   const searchLinks = [
     { href: '/#/search', label: 'Search', icon: Search },
-    { href: '/#/search-query', label: 'Search History', icon: History },
+    {
+      href: '/#/search-query',
+      label: 'Search History',
+      needs: ['searchQuery.readMany'],
+      icon: History,
+    },
   ];
 
   const configLinks = [
     {
       href: '/#/embedding-config',
+      // only for people who can change them
+      needs: [
+        'embeddingConfig.createOne',
+        'embeddingConfig.updateOne',
+        'embeddingConfig.deleteOne',
+      ],
       label: 'Embedding Configs',
       icon: Cpu,
     },
     {
       href: '/#/rag-config',
+      // only for people who can change them
+      needs: [
+        'ragConfig.createOne',
+        'ragConfig.updateOne',
+        'ragConfig.deleteOne',
+      ],
       label: 'Summary Configs',
       icon: MessageSquareText,
     },
     {
       href: '/#/agent-config',
+      // only for people who can change them
+      needs: [
+        'agentConfig.createOne',
+        'agentConfig.updateOne',
+        'agentConfig.deleteOne',
+      ],
       label: 'Agent Configs',
       icon: Bot,
     },
     {
       href: '/#/rerank-config',
+      // only for people who can change them
+      needs: [
+        'rerankConfig.createOne',
+        'rerankConfig.updateOne',
+        'rerankConfig.deleteOne',
+      ],
       label: 'Rerank Configs',
       icon: ListOrdered,
     },
     {
       href: '/#/citation-config',
+      // only for people who can change them
+      needs: [
+        'citationConfig.createOne',
+        'citationConfig.updateOne',
+        'citationConfig.deleteOne',
+      ],
       label: 'Citation Configs',
       icon: Quote,
     },
   ];
 
   const integrationLinks = [
-    { href: '/#/integration', label: 'Browse Integrations', icon: Puzzle },
-    { href: '/#/user-integration', label: 'My Integrations', icon: Settings },
-    { href: '/#/task', label: 'Tasks', icon: ListChecks },
+    {
+      href: '/#/integration',
+      label: 'Browse Integrations',
+      needs: ['userIntegration.createOne'],
+      icon: Puzzle,
+    },
+    {
+      href: '/#/user-integration',
+      label: 'My Integrations',
+      needs: ['userIntegration.readMany'],
+      icon: Settings,
+    },
+    {
+      href: '/#/task',
+      label: 'Tasks',
+      needs: ['userIntegrationContentTask.readMany'],
+      icon: ListChecks,
+    },
   ];
 
   const accountLinks = [
     { href: '/#/user-setting', label: 'Settings', icon: SlidersHorizontal },
     { href: '/#/user', label: 'Profile', icon: User },
-    { href: '/#/user-session', label: 'Sessions', icon: KeyRound },
-    { href: '/#/api-key', label: 'API Keys', icon: KeySquare },
-    { href: '/#/oauth-consent', label: 'OAuth Tokens', icon: ShieldCheck },
+    {
+      href: '/#/user-session',
+      label: 'Sessions',
+      needs: ['userSession.readMany'],
+      icon: KeyRound,
+    },
+    {
+      href: '/#/api-key',
+      label: 'API Keys',
+      needs: ['apiKey.readMany'],
+      icon: KeySquare,
+    },
+    {
+      href: '/#/oauth-consent',
+      label: 'OAuth Tokens',
+      needs: ['oauthConsent.readMany'],
+      icon: ShieldCheck,
+    },
   ];
 
-  // No roles/admin concept yet (see docs/docs/backend/permissions.md) -
-  // this is just a plain nav section, not gated behind anything.
+  // For admins: managing people, organizations and teams
   const adminLinks = [
-    { href: '/#/users', label: 'Users', icon: Users },
-    { href: '/#/organization', label: 'Organizations', icon: Building2 },
-    { href: '/#/team', label: 'Teams', icon: UsersRound },
+    {
+      href: '/#/users',
+      label: 'Users',
+      needs: ['user.createOne', 'user.updateOne.others'],
+      icon: Users,
+    },
+    {
+      href: '/#/organization',
+      label: 'Organizations',
+      needs: [
+        'organization.updateOne',
+        'organizationUser.createOne',
+        'teamGrant.readMany',
+      ],
+      icon: Building2,
+    },
+    {
+      href: '/#/team',
+      label: 'Teams',
+      needs: ['team.createOne', 'teamUser.createOne', 'teamGrant.readMany'],
+      icon: UsersRound,
+    },
   ];
+
+  // A link without `needs` is for everyone; otherwise the user's teams must
+  // allow one of them (Trello 8rgMr2wW). Nothing gated shows until loaded.
+  type NavLink = { href: string; needs?: readonly string[] };
+  function allowed<T extends NavLink>(
+    links: T[],
+    permissions: string[] | null,
+  ): T[] {
+    return links.filter(
+      (link) => !link.needs || canAny(permissions, link.needs),
+    );
+  }
+
+  $: visibleSearchLinks = allowed(searchLinks, $permissionsStore);
+  $: visibleConfigLinks = allowed(configLinks, $permissionsStore);
+  $: visibleIntegrationLinks = allowed(integrationLinks, $permissionsStore);
+  $: visibleAdminLinks = allowed(adminLinks, $permissionsStore);
+  $: visibleAccountLinks = allowed(accountLinks, $permissionsStore);
 
   // Theme icons
   const themeIcons = {
@@ -183,7 +285,7 @@
     <SidebarGroup>
       <SidebarGroupLabel>Search</SidebarGroupLabel>
       <SidebarMenu>
-        {#each searchLinks as link}
+        {#each visibleSearchLinks as link}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={isActive(link.href)}
@@ -202,76 +304,82 @@
     </SidebarGroup>
 
     <!-- Configs Section -->
-    <SidebarGroup>
-      <SidebarGroupLabel>Configs</SidebarGroupLabel>
-      <SidebarMenu>
-        {#each configLinks as link}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              isActive={isActive(link.href)}
-              tooltipContent={link.label}
-            >
-              {#snippet child({ props })}
-                <a href={link.href} on:click={handleNavClick} {...props}>
-                  <link.icon class="h-5 w-5" />
-                  <span>{link.label}</span>
-                </a>
-              {/snippet}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        {/each}
-      </SidebarMenu>
-    </SidebarGroup>
+    {#if visibleConfigLinks.length}
+      <SidebarGroup>
+        <SidebarGroupLabel>Configs</SidebarGroupLabel>
+        <SidebarMenu>
+          {#each visibleConfigLinks as link}
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={isActive(link.href)}
+                tooltipContent={link.label}
+              >
+                {#snippet child({ props })}
+                  <a href={link.href} on:click={handleNavClick} {...props}>
+                    <link.icon class="h-5 w-5" />
+                    <span>{link.label}</span>
+                  </a>
+                {/snippet}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          {/each}
+        </SidebarMenu>
+      </SidebarGroup>
+    {/if}
 
     <!-- Integrations Section -->
-    <SidebarGroup>
-      <SidebarGroupLabel>Integrations</SidebarGroupLabel>
-      <SidebarMenu>
-        {#each integrationLinks as link}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              isActive={isActive(link.href)}
-              tooltipContent={link.label}
-            >
-              {#snippet child({ props })}
-                <a href={link.href} on:click={handleNavClick} {...props}>
-                  <link.icon class="h-5 w-5" />
-                  <span>{link.label}</span>
-                </a>
-              {/snippet}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        {/each}
-      </SidebarMenu>
-    </SidebarGroup>
+    {#if visibleIntegrationLinks.length}
+      <SidebarGroup>
+        <SidebarGroupLabel>Integrations</SidebarGroupLabel>
+        <SidebarMenu>
+          {#each visibleIntegrationLinks as link}
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={isActive(link.href)}
+                tooltipContent={link.label}
+              >
+                {#snippet child({ props })}
+                  <a href={link.href} on:click={handleNavClick} {...props}>
+                    <link.icon class="h-5 w-5" />
+                    <span>{link.label}</span>
+                  </a>
+                {/snippet}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          {/each}
+        </SidebarMenu>
+      </SidebarGroup>
+    {/if}
 
     <!-- Admin Section -->
-    <SidebarGroup>
-      <SidebarGroupLabel>Admin</SidebarGroupLabel>
-      <SidebarMenu>
-        {#each adminLinks as link}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              isActive={isActive(link.href)}
-              tooltipContent={link.label}
-            >
-              {#snippet child({ props })}
-                <a href={link.href} on:click={handleNavClick} {...props}>
-                  <link.icon class="h-5 w-5" />
-                  <span>{link.label}</span>
-                </a>
-              {/snippet}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        {/each}
-      </SidebarMenu>
-    </SidebarGroup>
+    {#if visibleAdminLinks.length}
+      <SidebarGroup>
+        <SidebarGroupLabel>Admin</SidebarGroupLabel>
+        <SidebarMenu>
+          {#each visibleAdminLinks as link}
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={isActive(link.href)}
+                tooltipContent={link.label}
+              >
+                {#snippet child({ props })}
+                  <a href={link.href} on:click={handleNavClick} {...props}>
+                    <link.icon class="h-5 w-5" />
+                    <span>{link.label}</span>
+                  </a>
+                {/snippet}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          {/each}
+        </SidebarMenu>
+      </SidebarGroup>
+    {/if}
 
     <!-- Account Section -->
     <SidebarGroup>
       <SidebarGroupLabel>Account</SidebarGroupLabel>
       <SidebarMenu>
-        {#each accountLinks as link}
+        {#each visibleAccountLinks as link}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={isActive(link.href)}

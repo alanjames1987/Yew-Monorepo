@@ -1,0 +1,60 @@
+import { writable } from 'svelte/store';
+
+import { config } from '$lib/config';
+import { authStore } from '$lib/stores/auth';
+
+// What the signed-in user's teams let them do (Trello 8rgMr2wW), so the app
+// can hide what they can't use. Only a convenience: the backend checks
+// every request. null until loaded.
+export const permissionsStore = writable<string[] | null>(null);
+
+let loadedFor: string | null = null;
+
+async function load(): Promise<void> {
+  try {
+    const response = await fetch(`${config.BACKEND_URL}/v1/user/me`, {
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      return;
+    }
+    const data = await response.json();
+    permissionsStore.set(data.permissions ?? []);
+  } catch (error) {
+    console.error('Failed to load permissions:', error);
+  }
+}
+
+// Reload whenever someone different signs in, and forget on sign-out
+authStore.subscribe((state) => {
+  const userId = state.isAuthenticated ? (state.user?.id ?? 'unknown') : null;
+  if (userId === loadedFor) {
+    return;
+  }
+  loadedFor = userId;
+  permissionsStore.set(null);
+  if (userId) {
+    void load();
+  }
+});
+
+// Same rule as the backend's grantCovers: `*` covers everything, and a
+// `.others` grant covers the plain one
+function covers(granted: string, required: string): boolean {
+  return (
+    granted === '*' ||
+    granted === required ||
+    (!required.endsWith('.others') && granted === `${required}.others`)
+  );
+}
+
+/** Whether the permissions include any of the required ones. */
+export function canAny(
+  permissions: string[] | null,
+  required: readonly string[],
+): boolean {
+  if (!permissions) {
+    return false;
+  }
+  return required.some((r) => permissions.some((p) => covers(p, r)));
+}

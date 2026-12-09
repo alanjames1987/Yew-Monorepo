@@ -46,7 +46,8 @@ Open a team and choose **Permissions**. The switches are in plain words:
 | Switch | Lets everyone on the team |
 | --- | --- |
 | **Admin** | Do everything in the organization |
-| **Use Yew Search for themselves** | Connect their own integrations, search them, use summaries and agents, and make API keys |
+| **Use Yew Search for themselves** | Connect their own integrations, search them, use summaries and agents and share them with teams |
+| **API keys and app connections** | Make API keys and connect apps like Claude with OAuth |
 | **See integrations shared with this team** | Read and search integrations that teammates share with the team |
 | **Manage integrations shared with this team** | Change, sync and delete integrations shared with the team |
 | **See teammates' search history** | See the searches of people on the team |
@@ -55,6 +56,8 @@ Open a team and choose **Permissions**. The switches are in plain words:
 | **Manage configs** | Create, change and delete the organization's configs, and choose the configs each person searches with |
 | **Manage members and teams** | Add and remove people, and create, rename and delete teams |
 | **Change team permissions** | Change what any team can do, including its own |
+
+The app only shows what someone can use. Without **Manage configs**, the configs pages are hidden. Without **API keys and app connections**, so are API keys and OAuth tokens. Without the admin switches, so are Users, Organizations and Teams.
 
 **Advanced** lists every single permission, if you need something finer. Someone on several teams can do what any of their teams can do.
 

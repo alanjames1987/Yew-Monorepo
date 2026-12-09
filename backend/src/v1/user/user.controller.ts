@@ -190,8 +190,18 @@ export class UserController {
         caller: callerOf(req),
       });
 
+      // What the caller's teams let them do, so the app can hide what they
+      // can't use (Trello 8rgMr2wW). Only a convenience: every request is
+      // still checked.
+      const caller = callerOf(req);
+      const permissions =
+        caller.kind === 'user'
+          ? [...new Set(caller.grants.map((grant) => grant.permission))].sort()
+          : [];
+
       return new UserReadOneMeResponseDTO({
         result,
+        permissions,
       });
     } catch (error) {
       if (error instanceof UserNotFoundError) {

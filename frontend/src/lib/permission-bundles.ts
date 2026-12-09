@@ -24,6 +24,12 @@ const INTEGRATION_RESOURCES = [
   'userIntegrationEmbeddingConfig',
   'search',
 ];
+const DEVELOPER_RESOURCES = [
+  'apiKey',
+  'oauthConsent',
+  'oauthAccessToken',
+  'oauthRefreshToken',
+];
 const HISTORY_RESOURCES = ['searchQuery', 'ragOutput', 'agentOutput'];
 
 const resourceOf = (permission: string) => permission.split('.')[0];
@@ -94,6 +100,13 @@ export const BUNDLES: Bundle[] = [
     matches: (p) => CONFIGS.includes(resourceOf(p)) && isRead(p),
   },
   {
+    key: 'developer',
+    label: 'API keys and app connections',
+    description:
+      'Make API keys and connect apps like Claude to their account with OAuth. Most people only need search, so leave this off to keep their app simple.',
+    matches: (p) => DEVELOPER_RESOURCES.includes(resourceOf(p)),
+  },
+  {
     key: 'people',
     label: 'Manage members and teams',
     description:
@@ -111,7 +124,7 @@ export const BUNDLES: Bundle[] = [
     key: 'use',
     label: 'Use Yew Search for themselves',
     description:
-      'Connect their own integrations, search them, use answers and agents, make API keys and share their integrations with teams.',
+      'Connect their own integrations, search them, use answers and agents, and share their integrations with teams.',
     matches: () => true,
   },
 ];
@@ -123,6 +136,7 @@ export function bundleOf(permission: string): Bundle {
 // "use" first: it's what most teams want
 export const DISPLAY_ORDER = [
   'use',
+  'developer',
   'pick-configs',
   'shared-read',
   'shared-manage',

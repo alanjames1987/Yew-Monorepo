@@ -90,6 +90,13 @@ export class UserReadOneMeResponseDTO extends BaseReadOneResponseDTO {
     description: 'Current user details',
   })
   public result: UserResult;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      "Every permission the caller's teams hold, so the app can hide what they can't use",
+  })
+  public permissions: string[];
 }
 
 export class UserCreateOneResponseDTO extends BaseReadOneResponseDTO {
