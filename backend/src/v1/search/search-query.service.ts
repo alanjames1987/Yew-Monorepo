@@ -32,6 +32,8 @@ export interface CreateSearchQueryInput {
 }
 
 export interface ReadManySearchQueryInput {
+  // Only this person's
+  userId?: string;
   caller: Caller;
   skip?: number;
   limit?: number;
@@ -168,6 +170,12 @@ export class SearchQueryService {
       this.searchQueryRepository.createQueryBuilder('searchQuery');
     // Only searches this caller's grants reach
     secure(queryBuilder, searchQueryRecipe, 'readMany', values.caller);
+    // Only this person's, when asked
+    if (values.userId) {
+      queryBuilder.andWhere('searchQuery.userId = :onlyUserId', {
+        onlyUserId: values.userId,
+      });
+    }
 
     if (values.inSources && values.inSources.length > 0) {
       queryBuilder.andWhere('searchQuery.source IN (:...inSources)', {

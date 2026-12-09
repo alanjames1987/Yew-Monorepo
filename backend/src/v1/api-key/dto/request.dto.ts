@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
@@ -43,4 +43,11 @@ export class ApiKeyReadManyQueryDTO extends BaseReadManyQueryDTO {
     super(value);
     Object.assign(this, value);
   }
+
+  // Only this person's: the account pages pass the signed-in user, since an
+  // admin's grants also reach other people's
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsUUID()
+  public userId?: string;
 }

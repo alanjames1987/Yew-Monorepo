@@ -48,6 +48,8 @@ export interface UserSessionCreateInput {
 }
 
 export interface UserSessionReadManyInput extends BaseReadManyInput {
+  // Only this person's
+  userId?: string;
   caller: Caller;
 }
 
@@ -333,6 +335,12 @@ export class UserSessionService {
 
       // Only sessions this caller's grants reach
       secure(queryBuilder, userSessionRecipe, 'readMany', values.caller);
+      // Only this person's, when asked
+      if (values.userId) {
+        queryBuilder.andWhere('session.userId = :onlyUserId', {
+          onlyUserId: values.userId,
+        });
+      }
 
       // Only show non-expired sessions
       queryBuilder.andWhere('session.expiresAt > :now', { now: new Date() });

@@ -134,6 +134,30 @@ describe('UserSessionController (e2e)', () => {
       expect(response.body.results[0].userId).toBe(user.id.toString());
     });
 
+    it("(success) an admin's userId filter leaves only their own", async () => {
+      // Both on Admins, so each one's grants reach the other's sessions
+      const other = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+
+      const everyone = await request(app.getHttpServer())
+        .get('/v1/user-session')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(everyone.body.results.map((r) => r.userId).sort()).toEqual(
+        [user.id, other.user.id].sort(),
+      );
+
+      const mine = await request(app.getHttpServer())
+        .get('/v1/user-session')
+        .query({ userId: user.id })
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(mine.body.pagination.total).toBe(1);
+      expect(mine.body.results[0].userId).toBe(user.id);
+    });
+
     it('(error) throws 403 when not authenticated', async () => {
       await request(app.getHttpServer()).get('/v1/user-session').expect(403);
     });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currentUserId } from '$lib/current-user';
   // Read-only history of the user's past searches, mirroring the Tasks page
   // (shadcn table + filter buttons + items-per-page + pagination + detail
   // sheet). Backend: GET /v1/search-query, filtered by source via
@@ -89,6 +90,11 @@
       const params = new URLSearchParams();
       params.set('skip', String(skip));
       params.set('limit', String(itemsPerPage));
+      // Only your own: an admin's grants also reach other people's
+      const me = await currentUserId();
+      if (me) {
+        params.set('userId', me);
+      }
       if (filter !== 'all') {
         params.append('inSources', filter);
       }

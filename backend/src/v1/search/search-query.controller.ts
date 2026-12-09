@@ -99,6 +99,7 @@ export class SearchQueryController {
       limit: query.limit,
       inSources: query.inSources,
       ninSources: query.ninSources,
+      userId: query.userId,
     });
 
     return new SearchQueryReadManyResponseDTO({

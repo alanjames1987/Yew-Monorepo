@@ -41,6 +41,8 @@ export interface OauthConsentCreateOneInput {
 }
 
 export interface OauthConsentReadManyInput extends BaseReadManyInput {
+  // Only this person's
+  userId?: string;
   caller: Caller;
 }
 
@@ -129,6 +131,12 @@ export class OauthConsentService {
     const qb = this.oauthConsentRepository.createQueryBuilder('oauth_consent');
     // Only rows this caller's grants reach
     secure(qb, oauthConsentRecipe, 'readMany', values.caller);
+    // Only this person's, when asked
+    if (values.userId) {
+      qb.andWhere('oauth_consent.userId = :onlyUserId', {
+        onlyUserId: values.userId,
+      });
+    }
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('oauth_consent.created_at', 'DESC');
     qb.skip(values.skip ?? 0);

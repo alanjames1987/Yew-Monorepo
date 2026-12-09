@@ -1,4 +1,11 @@
 <script lang="ts">
+  import { currentUserId } from '$lib/current-user';
+
+  // Only your own: an admin's grants also reach other people's
+  async function onlyMine(): Promise<string> {
+    const me = await currentUserId();
+    return me ? `&userId=${encodeURIComponent(me)}` : '';
+  }
   import { onMount } from 'svelte';
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
@@ -161,7 +168,7 @@
     try {
       const skip = (currentPage - 1) * itemsPerPage;
       const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/user-session?skip=${skip}&limit=${itemsPerPage}`,
+        `${config.BACKEND_URL}/v1/user-session?skip=${skip}&limit=${itemsPerPage}${await onlyMine()}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },

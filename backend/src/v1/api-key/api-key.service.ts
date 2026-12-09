@@ -56,6 +56,8 @@ export interface ApiKeyUpdateOneInput {
 }
 
 export interface ApiKeyReadManyInput extends BaseReadManyInput {
+  // Only this person's
+  userId?: string;
   caller: Caller;
 }
 
@@ -159,6 +161,12 @@ export class ApiKeyService {
     const qb = this.apiKeyRepository.createQueryBuilder('api_key');
     // Only rows this caller's grants reach
     secure(qb, apiKeyRecipe, 'readMany', values.caller);
+    // Only this person's, when asked
+    if (values.userId) {
+      qb.andWhere('api_key.userId = :onlyUserId', {
+        onlyUserId: values.userId,
+      });
+    }
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('api_key.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
