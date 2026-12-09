@@ -81,7 +81,16 @@ jobs:
         working-directory: ./backend
         run: pnpm run lint
 
-      # run unit tests
+      # The Jest configs compile with ts-jest's isolatedModules (one file at
+      # a time, no type-checking), which keeps the test runs' memory down, so
+      # type errors are caught here instead, once for the whole project.
+      - name: Type check
+        working-directory: ./backend
+        run: pnpm exec tsc --noEmit -p tsconfig.json
+
+      # run unit tests - two Jest workers, each with its own empty database
+      # (yew_test_w1, yew_test_w2) for the entity specs; see
+      # test/worker-databases.ts
       - name: Run unit tests
         working-directory: ./backend
         run: pnpm test
@@ -140,7 +149,9 @@ jobs:
           OPENSEARCH_HOST: localhost
           OPENSEARCH_PORT: 9200
 
-      # run e2e tests
+      # run e2e tests - two Jest workers, each with its own copy of the
+      # migrated yew_test database and its own OpenSearch indexes; see
+      # test/worker-databases.ts
       - name: Run e2e tests
         working-directory: ./backend
         run: pnpm run test:e2e

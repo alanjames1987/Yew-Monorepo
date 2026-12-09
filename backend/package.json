@@ -14,11 +14,11 @@
     "generate:openapi": "ts-node -r tsconfig-paths/register src/generate-openapi.ts",
     "generate:openapi:prod": "node dist/generate-openapi.js",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --maxWorkers=2 --workerIdleMemoryLimit=500M",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "test:cov": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --experimental-vm-modules --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/jest/bin/jest.js --runInBand",
-    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --maxWorkers=1 --workerIdleMemoryLimit=1G",
+    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --maxWorkers=2 --workerIdleMemoryLimit=1G",
     "test:permission": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/permission/jest-permission.json --maxWorkers=1",
     "typeorm": "typeorm-ts-node-commonjs",
     "typeorm:prod": "node ./node_modules/typeorm/cli.js",
@@ -129,7 +129,12 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      ".+\\.(t|j)s$": "ts-jest"
+      ".+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "isolatedModules": true
+        }
+      ]
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s"
@@ -137,8 +142,10 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "setupFilesAfterEnv": [
-      "<rootDir>/../test/setup.ts"
-    ]
+      "<rootDir>/../test/setup.ts",
+      "<rootDir>/../test/setup-worker-database.ts"
+    ],
+    "globalSetup": "<rootDir>/../test/global-setup-unit.ts"
   },
   "pnpm": {
     "overrides": {

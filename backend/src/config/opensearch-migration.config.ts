@@ -53,4 +53,7 @@ export const OPENSEARCH_MIGRATIONS_DIR = join(
 // The ledger index - OpenSearch's counterpart to TypeORM's
 // `migrationsTableName` ('migrations'). Applied-migration state lives
 // inside the system being migrated, same principle as the Postgres side.
-export const OPENSEARCH_MIGRATIONS_INDEX = 'opensearch_migrations';
+// Configurable so parallel e2e workers each keep their own ledger next to
+// their own index prefix (test/worker-databases.ts).
+export const OPENSEARCH_MIGRATIONS_INDEX =
+  process.env.OPENSEARCH_MIGRATIONS_INDEX || 'opensearch_migrations';
