@@ -54,7 +54,7 @@ The organization's **owner** can always do everything, and their switches can't 
 
 The app only shows what someone can use. Without **Manage configs**, the configs pages are hidden. Without **API keys and app connections**, so are API keys and OAuth tokens. Without the admin switches, so are Users, Organizations and Teams.
 
-**Advanced** lists every single permission, if you need something finer.
+**Advanced** lists every single permission, if you need something finer. The [Permission Reference](./permission-reference.md) says what each one does.
 
 Turning a switch off keeps a record of who had it, when, and who changed it.
 

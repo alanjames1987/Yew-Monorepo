@@ -53,7 +53,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Admin',
-      items: ['admin/users', 'admin/permissions'],
+      items: ['admin/users', 'admin/permissions', 'admin/permission-reference'],
     },
 
     {
