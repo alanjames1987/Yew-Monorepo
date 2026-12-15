@@ -12,7 +12,7 @@ For the reasoning behind the permission model and the MCP design, see the [Detai
 |---|---|---|
 | V1 | Self-hosted homelab MVP | Done |
 | V2 | Knowledge engine: summaries, agent, MCP | Core shipped |
-| V3 | Teams, permissions and the hosted business tier | Next |
+| V3 | Teams, permissions and the hosted business tier | In progress |
 | V4 | Enterprise tier | Planned |
 | V5 | Turnkey enterprise identity and infrastructure-as-code | Planned |
 
@@ -51,16 +51,21 @@ Still to do in V2:
 
 ## V3: Teams, Permissions and the Business Tier
 
-**Status:** next.
+**Status:** in progress. Organizations, teams and permissions have shipped and are running in production on the homelab.
 
 **For:** teams and small companies, self-hosted or hosted.
 
-Today every credential (a session, an API key or an OAuth token) acts as its owning user, with that user's full access. V3 adds the organizational model that sharing and hosting both need:
+Shipped:
 
-- Organizations and teams, with membership and invitations
-- A real permission system with sharing of integrations and collections (see [Permissions](/dev/backend/permissions))
-- API keys as first-class principals with their own permissions, authorized the same way a user is
-- One normalized auth principal, so sessions, API keys and OAuth tokens all go through the same checks
+- Organizations and teams, with membership, an owner, and invitations
+- Permissions per person in each organization: a baseline every member has, more turned on by an admin, and everything for the owner (see [Permissions](/homelab/admin/permissions) and [Permission Recipes](/dev/backend/permission-recipes))
+- Sharing integrations with teams: everyone on a team can read and search what's shared with it
+- One normalized auth principal: sessions, API keys and OAuth tokens all load the same caller and go through the same checks
+
+Still to do:
+
+- API keys and OAuth tokens with their own, narrower permissions. Today each acts as its owning user, with exactly that user's permissions
+- Sharing collections with teams, once collections exist
 - The hosted business tier: multi-tenant hosting on Kubernetes with a Helm chart, billing and plans, onboarding, and an admin dashboard
 
 ## V4: Enterprise Tier

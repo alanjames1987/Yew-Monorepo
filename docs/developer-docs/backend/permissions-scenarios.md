@@ -1,7 +1,9 @@
 # Permissions Scenarios
 
-> **Status: validation exercise for `permissions.md`, not itself a design
-> doc.** This is a matrix of concrete scenarios - "give Alice permission
+> **Status: superseded with `permissions.md`, whose design was not built.
+> The shipped model is in [Permission Recipes](./permission-recipes.md).**
+> This was a validation exercise for `permissions.md`, not itself a design
+> doc. This is a matrix of concrete scenarios - "give Alice permission
 > to X" - used to stress-test the design in `permissions.md` against real
 > cases rather than abstract rules. Every scenario should eventually get
 > a concrete answer: the `GrantService` call(s) that implement it, and the

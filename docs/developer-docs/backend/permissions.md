@@ -1,14 +1,16 @@
 # Permissions
 
-> **Status: proposed design, not yet implemented.** This describes the
-> planned V3 permission system (see `docs/developer-docs/roadmap/detailed-roadmap.md`).
-> Nothing in this document is live in the
-> codebase today. It's written here rather than in `plans/` because it's
-> intended to become the reference doc once built, not just a reasoning
-> trail - but until it's implemented, treat every code sample as a
-> proposal, not current behavior.
+> **Status: superseded. This is an earlier design that was not built.**
+> What shipped is simpler: permissions are a flat list held per person in
+> each organization (a baseline from code, more given by an admin, `*` for
+> the owner), teams only decide which shared integrations someone sees, and
+> there are no companies, folders, collections or generalized grant table.
+> See [Permission Recipes](./permission-recipes.md) for how it works and
+> [Permissions](/homelab/admin/permissions) for how admins use it. This page
+> is kept as the reasoning trail; treat every code sample here as a
+> proposal that wasn't taken.
 >
-> API keys and the MCP server were built before this permission system. Today an API key or MCP OAuth token acts as its owning user, with that user's full access and no scopes. Services scope data with their permission recipes; see [Permission Recipes](./permission-recipes.md).
+> An API key or MCP OAuth token acts as its owning user, with exactly that user's permissions and no scopes of its own.
 >
 > **This document reflects three deliberate architecture pivots.** (1)
 > Earlier drafts proposed one dedicated, foreign-key-constrained join

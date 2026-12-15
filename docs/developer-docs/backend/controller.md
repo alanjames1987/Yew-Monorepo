@@ -14,7 +14,7 @@ Validate input → call service → handle errors → return DTO. No business lo
 Return instantiated DTO classes, not plain objects. TypeScript validation and Swagger docs depend on this.
 
 **Scope every call to the caller**
-Guarded controllers pass `req.user.id` to every service call. This is the only access check that exists today (see [Permissions](./permissions.md) for the planned system).
+Guarded controllers check the grant with `@HasGrantResource` on the class and `@HasGrantAction` on each method, and pass `callerOf(req)` to every service call. The grant check decides whether the caller may call the method at all; the service's recipe decides which rows they reach (see [Permission Recipes](./permission-recipes.md)). `grant.coverage.spec.ts` fails for a controller with neither a grant nor `@GrantPublic('why')`.
 
 **Transform service errors to HTTP exceptions**
 Catch custom service errors and convert to appropriate HTTP exceptions (NotFoundException, BadRequestException, etc).
@@ -37,6 +37,7 @@ This is an excerpt of `backend/src/v1/api-key/api-key.controller.ts`:
 ```typescript
 @ApiTags('API Key')
 @UseGuards(AuthorizationGuard)
+@HasGrantResource('apiKey')
 @Controller({
   version: '1',
   path: 'api-key',
@@ -47,12 +48,13 @@ export class ApiKeyController {
   @Post()
   @ApiBody({ type: ApiKeyCreateOneBodyDTO })
   @ApiCreatedResponse({ type: ApiKeyCreateOneResponseDTO })
+  @HasGrantAction('createOne')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: ApiKeyCreateOneBodyDTO,
   ): Promise<ApiKeyCreateOneResponseDTO> {
     const result = await this.apiKeyService.createOne({
-      userId: req.user.id,
+      caller: callerOf(req),
       name: body.name,
     });
 
@@ -61,12 +63,13 @@ export class ApiKeyController {
 
   @Get()
   @ApiOkResponse({ type: ApiKeyReadManyResponseDTO })
+  @HasGrantAction('readMany')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: ApiKeyReadManyQueryDTO,
   ): Promise<ApiKeyReadManyResponseDTO> {
     const { total, results } = await this.apiKeyService.readMany({
-      userId: req.user.id,
+      caller: callerOf(req),
       ...query,
     });
 
@@ -79,12 +82,13 @@ export class ApiKeyController {
 
   @Get(':id')
   @ApiOkResponse({ type: ApiKeyReadOneResponseDTO })
+  @HasGrantAction('readOne')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
   ): Promise<ApiKeyReadOneResponseDTO> {
     try {
-      const result = await this.apiKeyService.readOne(req.user.id, id);
+      const result = await this.apiKeyService.readOne(callerOf(req), id);
       return new ApiKeyReadOneResponseDTO({ result });
     } catch (error) {
       if (error instanceof ApiKeyNotFoundError) {
@@ -97,12 +101,13 @@ export class ApiKeyController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
+  @HasGrantAction('deleteOne')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
   ): Promise<void> {
     try {
-      await this.apiKeyService.deleteOne(req.user.id, id);
+      await this.apiKeyService.deleteOne(callerOf(req), id);
     } catch (error) {
       if (error instanceof ApiKeyNotFoundError) {
         throw new NotFoundException(error.message);
@@ -123,7 +128,7 @@ Conventions this shows:
 
 ## Authentication
 
-Put `@UseGuards(AuthorizationGuard)` (from `backend/src/common/auth/authorization.guard.ts`) on the class, or on each method when some routes are public (for example `UserSessionController`, where `POST /v1/user-session` is the login route). The guard accepts a session cookie or an API key and sets `req.user`. Type the request as `BaseRequest` (`backend/src/common/dto/requests.ts`) and pass `req.user.id` to the service, so the service can scope its queries to the caller. See [Authorization Standards](./authorization.md) for how the guard works.
+Put `@UseGuards(AuthorizationGuard)` (from `backend/src/common/auth/authorization.guard.ts`) on the class, or on each method when some routes are public (for example `UserSessionController`, where `POST /v1/user-session` is the login route). The guard accepts a session cookie or an API key, sets `req.user`, and loads the caller's grants once for the request. Type the request as `BaseRequest` (`backend/src/common/dto/requests.ts`) and pass `callerOf(req)` to the service, so the service can scope its queries to the caller. See [Authorization Standards](./authorization.md) for how the guard works.
 
 ## Error Handling
 
@@ -131,7 +136,7 @@ Wrap service calls in try-catch and convert custom errors to HTTP exceptions.
 
 ```typescript
 try {
-  const result = await this.apiKeyService.readOne(req.user.id, id);
+  const result = await this.apiKeyService.readOne(callerOf(req), id);
   return new ApiKeyReadOneResponseDTO({ result });
 } catch (error) {
   // Convert known service errors to HTTP exceptions
@@ -230,7 +235,7 @@ async createOne(@Req() req: BaseRequest, @Body() body: ApiKeyCreateOneBodyDTO) {
   // All of this belongs in a service!
   const rawKey = randomUUID();
   const entity = await this.apiKeyRepository.save({
-    userId: req.user.id,
+    caller: callerOf(req),
     keyHash: hashApiKey(rawKey),
   });
   return entity;
@@ -240,7 +245,7 @@ async createOne(@Req() req: BaseRequest, @Body() body: ApiKeyCreateOneBodyDTO) {
 @Post()
 async createOne(@Req() req: BaseRequest, @Body() body: ApiKeyCreateOneBodyDTO) {
   const result = await this.apiKeyService.createOne({
-    userId: req.user.id,
+    caller: callerOf(req),
     name: body.name,
   });
   return new ApiKeyCreateOneResponseDTO({ result });
@@ -253,14 +258,14 @@ Always return instantiated DTO classes.
 // Bad - plain object
 @Get(':id')
 async readOne(@Req() req: BaseRequest, @Param('id') id: string) {
-  const apiKey = await this.apiKeyService.readOne(req.user.id, id);
+  const apiKey = await this.apiKeyService.readOne(callerOf(req), id);
   return { apiKey };  // Plain object - breaks Swagger
 }
 
 // Good - instantiated DTO
 @Get(':id')
 async readOne(@Req() req: BaseRequest, @Param('id') id: string) {
-  const result = await this.apiKeyService.readOne(req.user.id, id);
+  const result = await this.apiKeyService.readOne(callerOf(req), id);
   return new ApiKeyReadOneResponseDTO({ result });
 }
 ```
@@ -271,7 +276,7 @@ Catch custom service errors and convert to HTTP exceptions.
 // Bad - no error handling
 @Get(':id')
 async readOne(@Req() req: BaseRequest, @Param('id') id: string) {
-  const result = await this.apiKeyService.readOne(req.user.id, id);
+  const result = await this.apiKeyService.readOne(callerOf(req), id);
   return new ApiKeyReadOneResponseDTO({ result });
   // ApiKeyNotFoundError becomes 500 instead of 404!
 }
@@ -283,13 +288,13 @@ Use it only for binary data and SSE streams. JSON responses should return DTOs.
 // Bad - manual response
 @Get(':id')
 async readOne(@Req() req: BaseRequest, @Param('id') id: string, @Res() res: Response) {
-  const apiKey = await this.apiKeyService.readOne(req.user.id, id);
+  const apiKey = await this.apiKeyService.readOne(callerOf(req), id);
   res.json(apiKey);  // Bypasses response interceptor!
 }
 ```
 
 **Don't ignore the caller**
-A guarded route that doesn't pass `req.user.id` to the service lets any logged-in user read or change other users' data.
+A guarded route that calls a service without `callerOf(req)`, or passes a `systemCaller` instead, skips the recipe and can let any logged-in user read or change other users' data. The permission suite's enforcement spec refuses a controller calling a `system` or `internal` method without a listed reason.
 
 **Other common mistakes:**
 - Forgetting Swagger decorators (`@ApiOkResponse`, `@ApiCreatedResponse`, etc.)

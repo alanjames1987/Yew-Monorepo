@@ -80,7 +80,7 @@ Inviting needs **Invite people** and **Manage members and teams**, since an invi
 
 A new integration is **private**: only the person who connected it can see it. Not even admins see it.
 
-To share one, open the integration and click **Share With a Team** in **Shared With Teams**, or open a team, choose **Integrations**, and click **Share an Integration**. Only the integration's owner can share it or stop sharing it.
+To share one, open the integration and click **Share With a Team** in **Shared With Teams**. Admins can also open a team, choose **Integrations**, and click **Share an Integration**. Only the integration's owner can share it or stop sharing it.
 
 Everyone on the team can then read and search it, and pick it in the search page's integration list. Only its owner can change, sync or delete it.
 

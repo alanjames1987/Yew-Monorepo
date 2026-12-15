@@ -14,7 +14,7 @@ Convert database entities to plain objects before returning. Services should not
 Don't throw HTTP exceptions. Throw custom domain errors that controllers convert to HTTP responses.
 
 **Scope every query to the caller**
-Services that serve user data take a `userId` (or `user`) from the controller and filter on it. There is no separate permission layer yet.
+Every method that acts for someone takes a required `caller: Caller` (from the controller's `callerOf(req)`, or `systemCaller('why')` in workers and the CLI). Reads, and the lookup before an update or delete, go through `secure()` with the module's recipe; creates check their values with `assertWrite()`. Never filter on a `userId` from the request to decide access. See [Permission Recipes](./permission-recipes.md).
 
 **Use query builders for filtering**
 Extend `BaseReadManyInput` for list queries and use `applyBaseReadManyFilters()` plus custom `andWhere()` calls for filters.
@@ -45,20 +45,36 @@ import { ApiKeyNotFoundError } from './api-key.error';
 
 import { apiKeyLogs } from './api-key.log';
 
+import {
+  Caller,
+  callerLabel,
+  actingUserId,
+} from '../../common/permission/caller';
+import { secure, assertWrite } from '../../common/permission/secure';
+import { apiKeyRecipe } from './api-key.permission';
+
+
 // Domain types
 
 export interface ApiKey {
   id: string;
   userId: string;
   name: string | null;
+  // Masked form, safe to return on every read - e.g.
+  // `########-####-####-####-fa68b1952fbe`.
   maskedKey: string;
   createdAt: Date;
   updatedAt: Date;
+  // The full raw key. Present ONLY on the object returned by createOne, never
+  // on a read - it is impossible to recover after creation (only its hash is
+  // stored).
   key?: string;
 }
 
 export interface ApiKeyReadManyInput extends BaseReadManyInput {
-  userId: string;
+  // Only this person's
+  userId?: string;
+  caller: Caller;
 }
 
 @Injectable()
@@ -97,16 +113,25 @@ export class ApiKeyService {
       module: 'ApiKeyService',
       method: 'readMany',
       ...this.contextService.getLoggingContext(),
-      userId: values.userId,
+      userId: callerLabel(values.caller),
     };
 
     this.logger.logWithContext(
-      apiKeyLogs.readManyStarting.replace({ userId: values.userId }),
+      apiKeyLogs.readManyStarting.replace({
+        userId: callerLabel(values.caller),
+      }),
       context,
     );
 
     const qb = this.apiKeyRepository.createQueryBuilder('api_key');
-    qb.where('api_key.user_id = :userId', { userId: values.userId });
+    // Only rows this caller's grants reach
+    secure(qb, apiKeyRecipe, 'readMany', values.caller);
+    // Only this person's, when asked
+    if (values.userId) {
+      qb.andWhere('api_key.userId = :onlyUserId', {
+        onlyUserId: values.userId,
+      });
+    }
     applyBaseReadManyFilters(qb, values);
     qb.orderBy('api_key.created_at', 'DESC');
     qb.skip(values.skip ?? 0);
@@ -125,15 +150,26 @@ export class ApiKeyService {
     };
   }
 
-  async readOne(userId: string, id: string): Promise<ApiKey> {
-    const entity = await this.findOwned(userId, id);
+  async readOne(caller: Caller, id: string): Promise<ApiKey> {
+    const entity = await this.findOwned(caller, id, 'readOne');
     return this.toApiKey(entity);
   }
 
-  private async findOwned(userId: string, id: string): Promise<ApiKeyEntity> {
-    const entity = await this.apiKeyRepository.findOne({
-      where: { id, userId },
-    });
+  // Finds a row only if this caller's grants reach it with this method, so
+  // anyone else's is "not found"
+  private async findOwned(
+    caller: Caller,
+    id: string,
+    method: 'readOne' | 'updateOne' | 'deleteOne',
+  ): Promise<ApiKeyEntity> {
+    const entity = await secure(
+      this.apiKeyRepository
+        .createQueryBuilder('api_key')
+        .where('api_key.id = :id', { id }),
+      apiKeyRecipe,
+      method,
+      caller,
+    ).getOne();
 
     if (!entity) {
       this.logger.errorWithContext(
@@ -153,7 +189,7 @@ export class ApiKeyService {
 }
 ```
 
-Input shapes vary between modules. Some methods take one input object (`createOne(values)`, `updateOne(values)`), and some take positional arguments (`readOne(userId, id)`, `deleteOne(userId, id)`). Follow the pattern already used in the module you're changing.
+Input shapes vary between modules. Some methods take one input object (`createOne(values)`, `updateOne(values)`), and some take positional arguments (`readOne(caller, id)`, `deleteOne(caller, id)`). Follow the pattern already used in the module you're changing.
 
 ### Sorting
 
@@ -201,7 +237,7 @@ The controller catches it:
 
 ```typescript
 try {
-  const result = await this.apiKeyService.readOne(req.user.id, id);
+  const result = await this.apiKeyService.readOne(callerOf(req), id);
   return new ApiKeyReadOneResponseDTO({ result });
 } catch (error) {
   if (error instanceof ApiKeyNotFoundError) {
@@ -231,19 +267,19 @@ if (!entity) {
 Convert to domain objects to hide ORM details.
 ```typescript
 // Bad - returns entity, including keyHash
-async readOne(userId: string, id: string): Promise<ApiKeyEntity> {
-  return await this.findOwned(userId, id);
+async readOne(caller: Caller, id: string): Promise<ApiKeyEntity> {
+  return await this.findOwned(caller, id, 'readOne');
 }
 
 // Good - returns domain object
-async readOne(userId: string, id: string): Promise<ApiKey> {
-  const entity = await this.findOwned(userId, id);
+async readOne(caller: Caller, id: string): Promise<ApiKey> {
+  const entity = await this.findOwned(caller, id, 'readOne');
   return this.toApiKey(entity);
 }
 ```
 
 **Don't skip the caller check**
-Look rows up by both `id` and `userId` (as `findOwned` does), so one user can't read another user's row by guessing its id.
+Find rows through `secure()` (as `findOwned` does), so a row the caller's grants don't reach is "not found", even if they guess its id.
 
 **Don't put business logic in controllers**
 Services own business logic. Controllers orchestrate. See [Controller Standards](./controller.md).

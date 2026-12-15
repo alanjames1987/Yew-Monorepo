@@ -1,6 +1,6 @@
 # Detailed Roadmap
 
-This page expands on the [simplified Roadmap](./README.md) with the reasoning, specifics, and open questions behind each item - grouped by version the same way. Nothing here is a separate plan; it's the "why" and "how" behind the simplified roadmap. Current status in short: V1 is done, V2's knowledge engine core has shipped on the homelab, and V3's permission system is next.
+This page expands on the [simplified Roadmap](./README.md) with the reasoning, specifics, and open questions behind each item - grouped by version the same way. Nothing here is a separate plan; it's the "why" and "how" behind the simplified roadmap. Current status in short: V1 is done, V2's knowledge engine core has shipped on the homelab, and V3's organizations, teams and permissions have shipped, with per-key permissions and the hosted tier still to do.
 
 ---
 
@@ -67,11 +67,11 @@ Search result summarization reuses the provider-routing pattern already built fo
 
 ### What Shipped Before Permissions, and What Still Waits for Them
 
-The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Yew Search's own agent connecting on behalf of one user. What still needs V2 is anything where a credential should have less than its owner's access, or access shared across people: per-key permissions, team-scoped search, and multi-tenant hosting.
+The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Yew Search's own agent connecting on behalf of one user. Access shared across people has since shipped: organizations, per-person permissions, and integrations shared with teams, which search follows. What still waits is a credential with less than its owner's access (per-key permissions) and multi-tenant hosting.
 
 ### API Keys Are First-Class Principals, Not Scoped Delegations
 
-The API keys that ship today are user-scoped: a key authenticates as the user who created it, with the same access a session would grant, and has no permissions of its own. The initial framing considered here was an API key as a *narrower* delegation of whatever user created it (the GitHub personal-access-token pattern - a key can do less than its owner, never more). What's planned for V2 is different and simpler: an API key is assigned groups and permissions directly, the same mechanism used for a user, independent of who created it. There's no "is this narrower than its creator" relationship to validate, because there's no inheritance relationship at all - closer to how AWS IAM treats users and service principals as peers under the same policy-attachment mechanism, rather than one being a constrained view of the other.
+The API keys that ship today are user-scoped: a key authenticates as the user who created it, with the same access a session would grant, and has no permissions of its own. The initial framing considered here was an API key as a *narrower* delegation of whatever user created it (the GitHub personal-access-token pattern - a key can do less than its owner, never more). What's planned is different and simpler: an API key is assigned groups and permissions directly, the same mechanism used for a user, independent of who created it. There's no "is this narrower than its creator" relationship to validate, because there's no inheritance relationship at all - closer to how AWS IAM treats users and service principals as peers under the same policy-attachment mechanism, rather than one being a constrained view of the other.
 
 ### The Unified Auth-Principal Shape
 
@@ -80,9 +80,9 @@ Two authentication paths, one authorization shape:
 1. **Cookie present** → look up the `User` → resolve their permission object.
 2. **API key present** → look up the `ApiKey` → resolve its permission object (same shape as a user's).
 
-Part of this exists today: `AuthorizationGuard` accepts either a session cookie or `Authorization: Bearer <api key>` and resolves both to the same user before the controller runs. There is no permission object yet, only the user. In V2, auth middleware normalizes both into one standard permission object before any downstream code runs. Every authorization check in the codebase gets written once, against that normalized shape, with no branching on whether the caller authenticated via session or key. This is what makes "the MCP server's auth is just another consumer of the permission system" true in practice, not just true in theory with `if (isApiKey)` checks scattered through every service.
+This has shipped. `AuthorizationGuard` (and `McpAuthorizationGuard` for OAuth tokens) resolves a session cookie, an API key or an OAuth token to its user, then loads one `Caller`: the permissions that user holds in each organization. Every authorization check is written once, against that shape, with no branching on how the caller authenticated (see [Permission Recipes](/dev/backend/permission-recipes)). Because an API key resolves to its user today, it carries exactly that user's permissions. Giving a key its own narrower set is a change to how the `Caller` is loaded, not to any check.
 
-The exact shape of the permission object itself is not yet designed - role-based access control (owner/admin/member/viewer, as originally planned for V3) is the starting assumption, but the concrete shape is deliberately left open until V2 work actually begins.
+The permission object turned out to be a flat list of permissions (`resource.action`, with `.others` for reaching other people's rows and `*` for everything) per person per organization, not role-based access control. Every member holds a baseline set from code; an admin turns on more; the owner holds `*`. Teams hold no permissions: they only decide whose integrations someone sees. Named roles (bundles of permissions) may come later, as a layer over the same list.
 
 ---
 
@@ -90,7 +90,7 @@ The exact shape of the permission object itself is not yet designed - role-based
 
 ### Why This Is V5, Not Folded Into V4
 
-V4's SSO/SAML and SCIM items were originally scoped as V4 Enterprise features, but they're identity/provisioning concerns, not infrastructure/compliance ones - V4 is genuinely about dedicated infrastructure and compliance certification. Moved here because V5 has an actual dependency reasoning V4 didn't: a Terraform provider needs the V2 permission API to be stable through real usage first (V2 through V4), not still actively changing shape - building a provider on a churning API means constant breakage. SSO and SCIM don't strictly share that dependency, but they're the same customer profile and usually adopted together, so grouping them here tells a coherent "turnkey" story instead of three disconnected bullet points.
+V4's SSO/SAML and SCIM items were originally scoped as V4 Enterprise features, but they're identity/provisioning concerns, not infrastructure/compliance ones - V4 is genuinely about dedicated infrastructure and compliance certification. Moved here because V5 has an actual dependency reasoning V4 didn't: a Terraform provider needs the V3 permission API to be stable through real usage first, not still actively changing shape - building a provider on a churning API means constant breakage. SSO and SCIM don't strictly share that dependency, but they're the same customer profile and usually adopted together, so grouping them here tells a coherent "turnkey" story instead of three disconnected bullet points.
 
 ### SSO and SCIM Are Two Different Things, Usually Bought Together
 
@@ -100,11 +100,11 @@ SSO doesn't conflict with the existing "cookie sessions only, never JWT" decisio
 
 ### Terraform Provider
 
-A thin plugin over Yew Search's own REST API (companies, teams, folders, integration assignments, permission grants), the same pattern already proven by products like Grafana - not a novel piece of infrastructure to invent. The one design implication worth carrying into V2 API work now, even though the provider itself is a V5 deliverable: resources need a stable, human-meaningful identifier (a `slug`, not just a UUID) for `terraform import` and idempotent re-apply to work the way Terraform users expect.
+A thin plugin over Yew Search's own REST API (organizations, teams, members, integration sharing, permission grants), the same pattern already proven by products like Grafana - not a novel piece of infrastructure to invent. The one design implication worth carrying into API work now, even though the provider itself is a V5 deliverable: resources need a stable, human-meaningful identifier (a `slug`, not just a UUID) for `terraform import` and idempotent re-apply to work the way Terraform users expect.
 
 ### ACL Sync - A Real Fork, Not a Default
 
-Whether Yew Search should mirror a connected source's own ACLs (the way Glean does - inherit, don't own) rather than only using Yew Search's own permission model, for integrations where the underlying source genuinely has its own access control (e.g. a domain-wide Google Workspace connection). This is explicitly *not* a committed V5 feature - it's the point at which it becomes worth reconsidering, because the customer sophisticated enough to want Terraform-managed provisioning and SCIM sync is the same customer who'd actually have a source-system ACL worth syncing from. See [Permissions](/dev/backend/permissions) for the full tradeoff.
+Whether Yew Search should mirror a connected source's own ACLs (the way Glean does - inherit, don't own) rather than only using Yew Search's own permission model, for integrations where the underlying source genuinely has its own access control (e.g. a domain-wide Google Workspace connection). This is explicitly *not* a committed V5 feature - it's the point at which it becomes worth reconsidering, because the customer sophisticated enough to want Terraform-managed provisioning and SCIM sync is the same customer who'd actually have a source-system ACL worth syncing from. See [Permissions](/dev/backend/permissions) for the full tradeoff (written for an earlier design, but the tradeoff still holds).
 
 ---
 
@@ -114,7 +114,7 @@ These are named explicitly so they don't get silently assumed one way or the oth
 
 - Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today; the simplified roadmap lists them under the Business tier with an explicit "TBD". MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Yew Search's SaaS infrastructure at all.
 - Which tools get added to the MCP surface beyond the shipped read-only set.
-- The concrete shape of the permission object referenced in V3, drafted in [Permissions](/dev/backend/permissions) and still marked proposed.
+- Whether permissions get named roles (bundles an admin assigns) on top of the flat list, and when.
 - Whether ACL sync (V5) gets built at all, versus staying a permanently
   rejected idea in favor of Yew Search always owning its own permission model.
 - The exact scope of the V5 Terraform provider - which resources it

@@ -154,7 +154,7 @@ export class AuthorizationGuard implements CanActivate {
 }
 ```
 
-If a bearer token is present, it must be a valid API key. A missing or unknown key is rejected outright, with no fallback to the session, so a bad key never turns into an anonymous or cookie-authenticated request. Without a bearer token, the guard checks the `request.session.userId` set at login. Either way it loads the user and attaches it to `request.user`, which controllers pass to services as `req.user.id`.
+If a bearer token is present, it must be a valid API key. A missing or unknown key is rejected outright, with no fallback to the session, so a bad key never turns into an anonymous or cookie-authenticated request. Without a bearer token, the guard checks the `request.session.userId` set at login. Either way it loads the user and attaches it to `request.user`. It then loads the user's grants once, as a `Caller`, onto `request.caller`: their active organization grants, the baseline every member holds, and `*` where they own the organization. The grant guard checks `@HasGrantAction` against it, and controllers pass it to services with `callerOf(req)` (see [Permission Recipes](./permission-recipes.md)).
 
 `AuthorizationModule` (`src/common/auth/authorization.module.ts`) provides the guard and re-exports `UserModule`. `ApiKeyAuthService` comes from the `@Global` `ApiKeyAuthModule` (`src/v1/api-key/api-key-auth.module.ts`), not from `AuthorizationModule`. The guard is instantiated separately in each module that uses it, so any new dependency of the guard must come from a `@Global` module. Re-exporting a `TypeOrmModule.forFeature` from `AuthorizationModule` does not make the repository available in those modules.
 
@@ -162,11 +162,11 @@ If a bearer token is present, it must be a valid API key. A missing or unknown k
 
 API keys (`src/v1/api-key/`) let scripts and the agent call the API without a session.
 
-- **Create and manage**: `POST /v1/api-key` creates a key, and `GET`, `PATCH` (name only), and `DELETE /v1/api-key/:id` manage the caller's own keys. All routes use `AuthorizationGuard` and are scoped to `req.user.id`.
+- **Create and manage**: `POST /v1/api-key` creates a key, and `GET`, `PATCH` (name only), and `DELETE /v1/api-key/:id` manage the caller's own keys. All routes use `AuthorizationGuard` and the `apiKey` recipe, so they reach the caller's own keys, plus everyone's in an organization where they hold `apiKey.<action>.others`. Making and seeing keys needs the `apiKey` permissions, which are opt-in: not every member has them.
 - **The key**: the raw key is a random UUID (`randomUUID()`). It is returned once, in the `key` field of the create response, and can't be read again. Every other response shows only `maskedKey` (`########-####-####-####-<last segment>`).
 - **Storage**: only the SHA-256 hex digest is stored, in `api_key.key_hash` (unique, indexed), plus the last segment for display. `hashApiKey()` in `api-key.hash.ts` is shared by creation and authentication so both hash the same way. SHA-256 is used instead of Argon2 because the key is high-entropy and machine-generated, and authentication needs a single indexed lookup, which a salted hash can't support.
 - **Authentication**: send `Authorization: Bearer <key>`. `ApiKeyAuthService.resolveUserId()` hashes the presented key and looks up the row by `keyHash`.
-- **No scopes**: a key acts as its owning user, with that user's full access. There is no per-key permission or scope.
+- **No scopes**: a key acts as its owning user, with exactly that user's permissions. There is no per-key permission or scope.
 - **Revocation**: `DELETE /v1/api-key/:id` soft-deletes the row (`deletedAt`). Soft-deleted rows are excluded from the lookup, so a revoked key stops working on the next request.
 
 ## MCP Authentication: `McpAuthorizationGuard`

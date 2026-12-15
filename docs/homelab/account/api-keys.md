@@ -11,7 +11,9 @@ sidebar_label: API Keys
 
 ## What an API Key Does
 
-An API key lets a program act as you without logging in. It works on Yew Search's API and on its MCP server, which is how AI tools such as Claude connect to your data. A key has full access to your account. There are no per-key permissions yet, so only give a key to tools you trust.
+An API key lets a program act as you without logging in. It works on Yew Search's API and on its MCP server, which is how AI tools such as Claude connect to your data. A key can do everything you can. There are no per-key permissions yet, so only give a key to tools you trust.
+
+**API Keys** only shows in the sidebar if you can make keys. If it's missing, ask an admin to turn on **API keys and app connections** for you (see [Permissions](../admin/permissions.md)).
 
 ## Creating a Key
 
