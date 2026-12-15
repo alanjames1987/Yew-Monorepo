@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { shareWithAdmins } from '../../util/as-member';
+import { shareWithMain } from '../../util/as-member';
 
 import { default as request } from 'supertest';
 
@@ -144,7 +144,7 @@ describe('SearchController results (e2e)', () => {
     });
     // They share it with a team the searcher is on (Trello 8rgMr2wW)
     const theirs = await seedIntegration(other.user.id, 'Theirs');
-    await shareWithAdmins(options.dataSource, theirs.id);
+    await shareWithMain(options.dataSource, theirs.id);
     const shared = await seedContent(
       other.user.id,
       theirs.id,

@@ -13,28 +13,29 @@ export const integrationConfigRecipe = defineRecipe<
   entity: IntegrationConfigEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // integrationConfig.createOne in some organization or team. The new row's
-    // userId must be you.
-    // Question: integration configs are still per user; should they move to the
-    // organization like the other configs?
+    // integrationConfig.createOne in some organization. The new row's userId
+    // must be you. Question: integration configs are still per user; should
+    // they move to the organization like the other configs?
     createOne: { values: { userId: 'self' } },
     // Includes rows whose userId is you, if you hold integrationConfig.readMany
-    // in any organization or team. Nobody else's are included: these hold
-    // credentials, so there is no .others.
+    // in any organization. Nobody else's are included: these hold credentials,
+    // so there is no .others.
     readMany: { rows: { field: 'userId', is: 'self' } },
     // Includes rows whose userId is you, if you hold integrationConfig.readOne
-    // in any organization or team. Nobody else's are included: these hold
-    // credentials, so there is no .others.
+    // in any organization. Nobody else's are included: these hold credentials,
+    // so there is no .others.
     readOne: { rows: { field: 'userId', is: 'self' } },
-    // Includes rows whose userId is you, if you hold integrationConfig.updateOne
-    // in any organization or team. Nobody else's are included: these hold
-    // credentials, so there is no .others. The row to change is looked up
-    // through this filter, so a row outside it is "not found".
+    // Includes rows whose userId is you, if you hold
+    // integrationConfig.updateOne in any organization. Nobody else's are
+    // included: these hold credentials, so there is no .others. The row to
+    // change is looked up through this filter, so a row outside it is "not
+    // found".
     updateOne: { rows: { field: 'userId', is: 'self' } },
-    // Includes rows whose userId is you, if you hold integrationConfig.deleteOne
-    // in any organization or team. Nobody else's are included: these hold
-    // credentials, so there is no .others. The row to change is looked up
-    // through this filter, so a row outside it is "not found".
+    // Includes rows whose userId is you, if you hold
+    // integrationConfig.deleteOne in any organization. Nobody else's are
+    // included: these hold credentials, so there is no .others. The row to
+    // change is looked up through this filter, so a row outside it is "not
+    // found".
     deleteOne: { rows: { field: 'userId', is: 'self' } },
     // No restriction for workers, which see every row. A user calling this is
     // refused before any query runs.

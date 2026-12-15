@@ -7,7 +7,7 @@ import {
   clearDatabase,
   getUserId,
 } from './util/database';
-import { seedAndLogin, userMock } from './util/user.mock';
+import { seedAndLogin, seedUser, userMock } from './util/user.mock';
 import {
   createConfigViaApi,
   seedUserIntegration,
@@ -185,18 +185,23 @@ test('unknown ids show a not found message', async ({ page }) => {
   await expect(page.getByText('Team Not Found')).toBeVisible();
 });
 
-test("a team's permissions are switched on in plain words", async ({
+test("a member's permissions are switched on in plain words", async ({
   page,
 }) => {
-  const [{ id: teamId }] = (
-    await db.query(
-      `SELECT t.id FROM team t JOIN organization o ON o.id = t.organization_id
-       WHERE o.is_default AND t.is_default`,
-    )
+  // Someone who isn't the owner, so their permissions can change
+  await seedUser(db, 'member@example.com');
+  const memberId = await getUserId(db, 'member@example.com');
+  await db.query('DELETE FROM organization_grant WHERE user_id = $1', [
+    memberId,
+  ]);
+  const [{ id: organizationId }] = (
+    await db.query('SELECT id FROM organization WHERE is_default')
   ).rows;
 
-  await page.goto(`/#/team/${teamId}`);
-  await page.getByRole('tab', { name: 'Permissions' }).click();
+  await page.goto(`/#/organization/${organizationId}?tab=members`);
+  await page
+    .getByRole('button', { name: 'Permissions for member@example.com' })
+    .click();
   const configs = page.getByRole('switch', { name: /Manage configs/ });
   await expect(configs).not.toBeChecked();
 
@@ -205,9 +210,9 @@ test("a team's permissions are switched on in plain words", async ({
   await expect(page.getByText('Permissions saved.')).toBeVisible();
 
   const { rows } = await db.query(
-    `SELECT permission FROM team_grant WHERE team_id = $1
-     AND permission = 'embeddingConfig.createOne'`,
-    [teamId],
+    `SELECT permission FROM organization_grant WHERE user_id = $1
+     AND permission = 'embeddingConfig.createOne' AND deleted_at IS NULL`,
+    [memberId],
   );
   expect(rows).toHaveLength(1);
 

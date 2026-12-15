@@ -51,28 +51,13 @@ test('an admin sees every link', async ({ page }) => {
 });
 
 test('someone who only searches sees a simple sidebar', async ({ page }) => {
+  // Someone else owns the organization, so they're a plain member
+  await seedUser(db, 'owner@example.com');
   await seedUser(db);
   const userId = await getUserId(db, userMock.email);
   await skipFirstRunTutorial(db, userId);
-  // Only on a team that searches their own integrations
-  await db.query('DELETE FROM team_user WHERE user_id = $1', [userId]);
-  const [team] = (
-    await db.query(
-      `INSERT INTO team (organization_id, name, is_default)
-       SELECT id, 'Searchers', false FROM organization WHERE is_default
-       RETURNING id, organization_id`,
-    )
-  ).rows;
-  await db.query(
-    `INSERT INTO team_grant (team_id, permission) VALUES
-     ($1, 'search.results'), ($1, 'searchQuery.readMany'),
-     ($1, 'userIntegration.readMany'), ($1, 'userIntegration.createOne')`,
-    [team.id],
-  );
-  await db.query(
-    'INSERT INTO team_user (organization_id, team_id, user_id) VALUES ($1, $2, $3)',
-    [team.organization_id, team.id, userId],
-  );
+  // No grants: only the baseline every member holds (Trello pdbQfza6)
+  await db.query('DELETE FROM organization_grant WHERE user_id = $1', [userId]);
   await login(page);
   await page.goto('/#/search');
 

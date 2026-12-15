@@ -9,9 +9,7 @@ const access = {
   caller: {
     kind: 'user',
     userId: 'user-1',
-    grants: [
-      { permission: 'search.results', organizationId: 'org-1', teamId: null },
-    ],
+    grants: [{ permission: 'search.results', organizationId: 'org-1' }],
   },
   method: 'search',
 };

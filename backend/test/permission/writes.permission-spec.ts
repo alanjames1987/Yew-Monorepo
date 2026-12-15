@@ -1,6 +1,6 @@
 import { App } from '../util/app.module';
 import { assertWrite } from '../../src/common/permission/secure';
-import { teamGrantRecipe } from '../../src/v1/team-grant/team-grant.permission';
+import { organizationGrantRecipe } from '../../src/v1/organization-grant/organization-grant.permission';
 import { RecipeMethod, World, allMethods } from './world';
 
 // What a create or update may write (Trello RF4uCiqn): owner fields,
@@ -79,7 +79,7 @@ describe('Permission writes', () => {
     it("can't write someone else as the owner, even with .others", async () => {
       // .others only exists where the recipe reaches other people's rows
       const ownsUsers = Object.values(m.recipe.methods).some(
-        (rule: any) => rule?.rows?.withOthers,
+        (rule: any) => rule?.rows?.withOthers === 'organization',
       );
       await world.setGrants({
         alice: [`${m.permission}${ownsUsers ? '.others' : ''} @ Default`],
@@ -93,15 +93,14 @@ describe('Permission writes', () => {
       }
     });
 
-    it('a grant on a team allows writing into its organization only', async () => {
-      await world.setGrants({ alice: [`${m.permission} @ Finance`] });
-      await expect(write(m, 'alice', ownValues(m))).resolves.toBeUndefined();
+    it('a grant in Acme allows writing into Acme only', async () => {
+      await world.setGrants({ alice: [`${m.permission} @ Acme`] });
       const organizationKeys = Object.entries(m.rule.values!)
         .filter(([, subject]) => subject === 'organizations')
         .map(([key]) => key);
       for (const key of organizationKeys) {
         await expect(
-          write(m, 'alice', { ...ownValues(m), [key]: world.id('Acme') }),
+          write(m, 'alice', { ...ownValues(m), [key]: world.id('Default') }),
         ).rejects.toThrow();
       }
     });
@@ -169,9 +168,9 @@ describe('Permission writes', () => {
   // more than they hold. These describe how creating a grant should behave
   // once people (not only OrganizationService) can do it.
   //
-  // Skipped: permissions now belong to teams (Trello 8rgMr2wW), and for now
-  // anyone holding teamGrant.updateMany (admins) can give a team anything.
-  // Rewrite these for teams when that rule is built.
+  // Skipped: for now anyone holding organizationGrant.updateMany (admins)
+  // can give anyone anything, themselves included. Trello FE0TfPQU builds
+  // this rule.
   describe.skip('granting', () => {
     const giveGrant = (
       from: 'alice',
@@ -179,11 +178,10 @@ describe('Permission writes', () => {
         userId: string;
         permission: string;
         organizationId?: string;
-        teamId?: string;
       },
     ) =>
       write(
-        { recipe: teamGrantRecipe, method: 'updateMany' } as any,
+        { recipe: organizationGrantRecipe, method: 'updateMany' } as any,
         from,
         values,
       );
@@ -201,7 +199,7 @@ describe('Permission writes', () => {
 
     it("you can't give * unless you hold *", async () => {
       await world.setGrants({
-        alice: ['userIntegration.readMany.others @ Default'],
+        alice: ['user.readMany.others @ Default'],
       });
       await expect(
         giveGrant('alice', {
@@ -213,25 +211,12 @@ describe('Permission writes', () => {
     });
 
     it("you can't give yourself more than you hold", async () => {
-      await world.setGrants({ alice: ['userIntegration.readMany @ Default'] });
+      await world.setGrants({ alice: ['user.readMany @ Default'] });
       await expect(
         giveGrant('alice', {
           userId: world.id('alice'),
           organizationId: world.id('Default'),
-          permission: 'userIntegration.readMany.others',
-        }),
-      ).rejects.toThrow();
-    });
-
-    it("a grant on a team can't be given on the whole organization", async () => {
-      await world.setGrants({
-        alice: ['userIntegration.readMany.others @ Finance'],
-      });
-      await expect(
-        giveGrant('alice', {
-          userId: world.id('bob'),
-          organizationId: world.id('Default'),
-          permission: 'userIntegration.readMany.others',
+          permission: 'user.readMany.others',
         }),
       ).rejects.toThrow();
     });

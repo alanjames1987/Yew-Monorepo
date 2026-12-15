@@ -240,35 +240,18 @@ test('paging reuses the search and a hard refresh restores it', async ({
 test("someone who can't see configs gets summaries from the configs an admin chose", async ({
   page,
 }) => {
-  // The admin makes a summary config; Family can't see configs
+  // The admin makes a summary config; Megan can't see configs
   await seedAndLogin(db, page);
   const ragConfig = await createConfigViaApi(page, 'rag-config', {
     name: 'Family summary',
   });
-  const [{ id: teamId, organization_id: organizationId }] = (
-    await db.query(
-      `INSERT INTO team (organization_id, name)
-       SELECT id, 'Family' FROM organization WHERE is_default
-       RETURNING id, organization_id`,
-    )
-  ).rows;
-  // Everything for themselves, except seeing configs
-  await db.query(
-    `INSERT INTO team_grant (team_id, permission)
-     SELECT $1, name FROM permission
-     WHERE name <> '*' AND name NOT LIKE '%.others'
-       AND name !~ '^(embedding|rag|agent|rerank|citation)Config\.'`,
-    [teamId],
-  );
-
-  // Megan is only on Family
+  // Megan is a plain member: no grants, so only the baseline, which
+  // doesn't include seeing configs (Trello pdbQfza6)
   await seedUser(db, 'megan@example.com');
   const meganId = await getUserId(db, 'megan@example.com');
-  await db.query('DELETE FROM team_user WHERE user_id = $1', [meganId]);
-  await db.query(
-    'INSERT INTO team_user (organization_id, team_id, user_id) VALUES ($1, $2, $3)',
-    [organizationId, teamId, meganId],
-  );
+  await db.query('DELETE FROM organization_grant WHERE user_id = $1', [
+    meganId,
+  ]);
   await skipFirstRunTutorial(db, meganId);
   // The admin puts it in her settings
   const setConfig = await page.request.patch(`${BACKEND_URL}/v1/user-setting`, {

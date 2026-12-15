@@ -1,5 +1,6 @@
 <script lang="ts">
-  // What a team can do (Trello 8rgMr2wW). Everyone on the team gets it.
+  // What one person can do in an organization (Trello pdbQfza6). Everyone
+  // holds the baseline; the owner holds everything.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { ChevronDown, ChevronRight } from 'lucide-svelte';
@@ -12,38 +13,51 @@
   import { Switch } from '$lib/components/ui/switch';
   import ListSkeleton from '$lib/components/ListSkeleton.svelte';
 
-  let { teamId }: { teamId: string } = $props();
+  let {
+    organizationId,
+    userId,
+    onSaved,
+  }: { organizationId: string; userId: string; onSaved?: () => void } =
+    $props();
 
   let available = $state<string[]>([]);
+  let baseline = $state<Set<string>>(new Set());
   let saved = $state<string[]>([]);
   let held = $state<Set<string>>(new Set());
+  let isOwner = $state(false);
   let isLoading = $state(true);
   let canManage = $state(true);
   let isSaving = $state(false);
   let showAdvanced = $state(false);
 
-  const isAdmin = $derived(held.has('*'));
+  const isAdmin = $derived(isOwner || held.has('*'));
   const isDirty = $derived(
     held.size !== saved.length || saved.some((p) => !held.has(p)),
   );
+  // Baseline permissions count as held, and can't be switched off
+  const has = (p: string) => baseline.has(p) || held.has(p);
   const bundles = $derived(
     DISPLAY_ORDER.map((key) => {
       const bundle = BUNDLES.find((b) => b.key === key)!;
       const permissions = available.filter(
         (p) => p !== '*' && bundleOf(p).key === key,
       );
-      const count = permissions.filter((p) => held.has(p)).length;
-      return { ...bundle, permissions, count };
+      const count = permissions.filter((p) => has(p)).length;
+      const isBaseline = permissions.every((p) => baseline.has(p));
+      return { ...bundle, permissions, count, isBaseline };
     }).filter((bundle) => bundle.permissions.length > 0),
   );
 
   async function load() {
     isLoading = true;
     try {
-      const data = await apiRequest(`team-grant?teamId=${teamId}`);
+      const query = new URLSearchParams({ organizationId, userId });
+      const data = await apiRequest(`organization-grant?${query}`);
       available = data.available;
+      baseline = new Set(data.baseline);
       saved = data.results;
       held = new Set(data.results);
+      isOwner = data.isOwner;
       canManage = true;
     } catch {
       canManage = false;
@@ -55,6 +69,7 @@
   function setAll(permissions: string[], on: boolean) {
     const next = new Set(held);
     for (const p of permissions) {
+      if (baseline.has(p)) continue;
       if (on) next.add(p);
       else next.delete(p);
     }
@@ -64,13 +79,15 @@
   async function save() {
     isSaving = true;
     try {
-      const data = await apiRequest('team-grant', 'PUT', {
-        teamId,
+      const data = await apiRequest('organization-grant', 'PUT', {
+        organizationId,
+        userId,
         permissions: [...held],
       });
       saved = data.results;
       held = new Set(data.results);
       toast.success('Success', { description: 'Permissions saved.' });
+      onSaved?.();
     } catch (error) {
       console.error(error);
       toast.error('Error', {
@@ -84,19 +101,16 @@
   onMount(load);
 </script>
 
-<header class="mb-6">
-  <h2 class="text-xl font-semibold">Permissions</h2>
-  <p class="text-muted-foreground mt-2">
-    What everyone on this team can do. Someone on several teams can do what any
-    of them can.
-  </p>
-</header>
-
 {#if isLoading}
   <ListSkeleton />
 {:else if !canManage}
   <p class="text-muted-foreground py-12 text-center">
-    You can't see or change this team's permissions.
+    You can't see or change this person's permissions.
+  </p>
+{:else if isOwner}
+  <p class="text-muted-foreground py-6">
+    They own this organization, so they can do everything in it. Transfer
+    ownership to change what they can do.
   </p>
 {:else}
   <div class="space-y-3">
@@ -110,8 +124,8 @@
         <span>Admin</span>
         <span class="text-muted-foreground text-xs font-normal">
           Everything in this organization: configs, people, teams and
-          permissions. Admins still only see integrations shared with a team
-          they're on.
+          permissions. Admins still only see integrations that are theirs or
+          shared with a team they're on.
         </span>
       </Label>
     </div>
@@ -122,6 +136,7 @@
           <Switch
             id={`bundle-${bundle.key}`}
             checked={bundle.count === bundle.permissions.length}
+            disabled={bundle.isBaseline}
             onCheckedChange={(on) => setAll(bundle.permissions, on)}
           />
           <Label
@@ -130,7 +145,11 @@
           >
             <span>
               {bundle.label}
-              {#if bundle.count > 0 && bundle.count < bundle.permissions.length}
+              {#if bundle.isBaseline}
+                <span class="text-muted-foreground text-xs font-normal">
+                  (everyone has this)
+                </span>
+              {:else if bundle.count > 0 && bundle.count < bundle.permissions.length}
                 <span class="text-muted-foreground text-xs font-normal">
                   (some: {bundle.count} of {bundle.permissions.length})
                 </span>
@@ -164,7 +183,8 @@
               {#each bundle.permissions as permission (permission)}
                 <label class="flex items-center gap-2 text-sm">
                   <Checkbox
-                    checked={held.has(permission)}
+                    checked={has(permission)}
+                    disabled={baseline.has(permission)}
                     onCheckedChange={(on) => setAll([permission], on === true)}
                   />
                   <code class="text-xs">{permission}</code>

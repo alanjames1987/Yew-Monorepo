@@ -84,7 +84,7 @@ describe('First run (e2e)', () => {
     expect(await query('SELECT id FROM organization')).toHaveLength(0);
   });
 
-  it('creates the default organization, with the account on it with *', async () => {
+  it('creates the default organization, owned by the account, so it holds *', async () => {
     const { id, cookie } = await createFirstUser();
 
     const res = await createOrganization(cookie, ' Acme ').expect(201);
@@ -97,29 +97,26 @@ describe('First run (e2e)', () => {
         'SELECT name, is_default FROM team WHERE organization_id = $1 ORDER BY name',
         [organization.id],
       ),
-    ).toEqual([
-      { name: 'Admins', is_default: false },
-      { name: 'Main', is_default: true },
-    ]);
+    ).toEqual([{ name: 'Main', is_default: true }]);
     expect(
       await query('SELECT organization_id, user_id FROM organization_user'),
     ).toEqual([{ organization_id: organization.id, user_id: id }]);
-    // On both teams, so they can do everything (`*`) from Admins
     expect(
       await query(
         `SELECT team.name, team_user.user_id FROM team_user
          JOIN team ON team.id = team_user.team_id ORDER BY team.name`,
       ),
-    ).toEqual([
-      { name: 'Admins', user_id: id },
-      { name: 'Main', user_id: id },
-    ]);
-    expect(
-      await query(
-        `SELECT team_grant.permission FROM team_grant
-         JOIN team ON team.id = team_grant.team_id WHERE team.name = 'Admins'`,
-      ),
-    ).toEqual([{ permission: '*' }]);
+    ).toEqual([{ name: 'Main', user_id: id }]);
+    // It owns it, which is what lets it do everything (`*`), with no grant
+    expect(organization.ownerUserId).toBe(id);
+    expect(await query('SELECT permission FROM organization_grant')).toEqual(
+      [],
+    );
+    const me = await request(app.getHttpServer())
+      .get('/v1/user/me')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(me.body.permissions).toContain('*');
   });
 
   it('refuses once any organization exists', async () => {

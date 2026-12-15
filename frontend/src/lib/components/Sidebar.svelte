@@ -183,20 +183,20 @@
       needs: [
         'organization.updateOne',
         'organizationUser.createOne',
-        'teamGrant.readMany',
+        'organizationGrant.readMany',
       ],
       icon: Building2,
     },
     {
       href: '/#/team',
       label: 'Teams',
-      needs: ['team.createOne', 'teamUser.createOne', 'teamGrant.readMany'],
+      needs: ['team.createOne', 'teamUser.createOne'],
       icon: UsersRound,
     },
   ];
 
-  // A link without `needs` is for everyone; otherwise the user's teams must
-  // allow one of them (Trello 8rgMr2wW). Nothing gated shows until loaded.
+  // A link without `needs` is for everyone; otherwise the user must hold one
+  // of them (Trello pdbQfza6). Nothing gated shows until loaded.
   type NavLink = { href: string; needs?: readonly string[] };
   function allowed<T extends NavLink>(
     links: T[],

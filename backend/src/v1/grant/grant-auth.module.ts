@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { TeamGrantEntity } from '../team-grant/entities/team-grant.entity';
+import { OrganizationGrantEntity } from '../organization-grant/entities/organization-grant.entity';
 import { PermissionEntity } from '../permission/entities/permission.entity';
 
 import { GrantAuthService } from './grant-auth.service';
@@ -10,7 +10,9 @@ import { GrantAuthService } from './grant-auth.service';
 // in whichever module uses it, so the grant lookup must resolve everywhere.
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([TeamGrantEntity, PermissionEntity])],
+  imports: [
+    TypeOrmModule.forFeature([OrganizationGrantEntity, PermissionEntity]),
+  ],
   providers: [GrantAuthService],
   exports: [GrantAuthService],
 })

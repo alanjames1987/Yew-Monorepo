@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { shareWithAdmins } from '../../util/as-member';
+import { shareWithMain } from '../../util/as-member';
 
 import { default as request } from 'supertest';
 
@@ -141,7 +141,7 @@ describe('UserIntegrationController updateOne (e2e)', () => {
         .expect(403);
     });
 
-    it("(success) updates another organization member's integration", async () => {
+    it('(error) updates no integration but your own, even one shared with you', async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -154,20 +154,19 @@ describe('UserIntegrationController updateOne (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
-      await shareWithAdmins(options.dataSource, otherIntegration.id);
+      // Sharing gives the team read access only (Trello pdbQfza6)
+      await shareWithMain(options.dataSource, otherIntegration.id);
 
       await request(app.getHttpServer())
         .patch(`/v1/user-integration/${otherIntegration.id}`)
         .set('Cookie', cookie)
         .send({ pollIntervalMinutes: 30 })
-        .expect(200);
+        .expect(404);
 
       const record = await options.REPOSITORIES.userIntegration.findOne({
         where: { id: otherIntegration.id },
       });
-      expect(record.pollIntervalMinutes).toBe(30);
-      // Ownership doesn't change
-      expect(record.userId).toBe(user2.id);
+      expect(record.pollIntervalMinutes).toBe(15);
     });
 
     it('(error) 403 for someone outside the organization', async () => {
@@ -183,7 +182,7 @@ describe('UserIntegrationController updateOne (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
-      await shareWithAdmins(options.dataSource, otherIntegration.id);
+      await shareWithMain(options.dataSource, otherIntegration.id);
 
       await request(app.getHttpServer())
         .patch(`/v1/user-integration/${otherIntegration.id}`)

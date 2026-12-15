@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { default as request } from 'supertest';
-import { shareWithAdmins } from '../../util/as-member';
+import { shareWithMain } from '../../util/as-member';
 import { OrganizationUserService } from '../../../src/v1/organization-user/organization-user.service';
 import { systemCaller } from '../../../src/common/permission/caller';
 
@@ -75,7 +75,7 @@ describe('Organization membership access (e2e)', () => {
       .expect(201);
     theirIntegrationId = integration.body.result.id;
     // Shared with a team I'm on (Trello 8rgMr2wW)
-    await shareWithAdmins(options.dataSource, theirIntegrationId);
+    await shareWithMain(options.dataSource, theirIntegrationId);
   });
 
   afterEach(async () => {
@@ -140,7 +140,7 @@ describe('Organization membership access (e2e)', () => {
     expect(hidden.body.results).toHaveLength(0);
   });
 
-  it("lists, reads and detaches embedding configs on another member's integration", async () => {
+  it('sees embedding configs on a shared integration, but only its owner changes them', async () => {
     const config = await request(app.getHttpServer())
       .post('/v1/embedding-config')
       .set('Cookie', myCookie)
@@ -153,16 +153,25 @@ describe('Organization membership access (e2e)', () => {
       })
       .expect(201);
 
-    const attached = await request(app.getHttpServer())
+    // Sharing gives me read access only (Trello pdbQfza6)
+    await request(app.getHttpServer())
       .post('/v1/user-integration-embedding-config')
       .set('Cookie', myCookie)
       .send({
         userIntegrationId: theirIntegrationId,
         embeddingConfigId: config.body.result.id,
       })
+      .expect(403);
+
+    const attached = await request(app.getHttpServer())
+      .post('/v1/user-integration-embedding-config')
+      .set('Cookie', theirCookie)
+      .send({
+        userIntegrationId: theirIntegrationId,
+        embeddingConfigId: config.body.result.id,
+      })
       .expect(201);
     const attachmentId = attached.body.result.id;
-    // Still recorded against the integration's owner
     expect(attached.body.result.userId).toBe(theirUserId);
 
     const listed = await get(
@@ -177,6 +186,10 @@ describe('Organization membership access (e2e)', () => {
     await request(app.getHttpServer())
       .delete(`/v1/user-integration-embedding-config/${attachmentId}`)
       .set('Cookie', myCookie)
+      .expect(404);
+    await request(app.getHttpServer())
+      .delete(`/v1/user-integration-embedding-config/${attachmentId}`)
+      .set('Cookie', theirCookie)
       .expect(204);
   });
 

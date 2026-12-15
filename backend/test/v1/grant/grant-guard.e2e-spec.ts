@@ -6,8 +6,10 @@ import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 import { onlyPermissions } from '../../util/as-member';
 
 // HasGrantResource / HasGrantAction on the real controllers (Trello
-// jvDLQgTu). Test users are on the Admins team (`*`); these move them to a
-// team holding just what a case needs.
+// jvDLQgTu). Test users hold `*`; these leave them holding the baseline
+// every member has (MEMBER_PERMISSIONS) plus just what a case needs
+// (Trello pdbQfza6). So the cases use permissions outside the baseline:
+// admin-only ones, and opt-in ones like configs and API keys.
 describe('Grant guard on endpoints (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
@@ -56,7 +58,7 @@ describe('Grant guard on endpoints (e2e)', () => {
     await App.clearDatabase();
   });
 
-  // Leave the user on one team holding exactly these
+  // Leave the user holding the baseline plus exactly these
   async function grantOnly(...permissions: string[]) {
     await onlyPermissions(options.dataSource, userId, permissions);
   }
@@ -105,17 +107,30 @@ describe('Grant guard on endpoints (e2e)', () => {
   });
 
   describe('organizations and teams', () => {
-    it('refuses team endpoints without a team grant', async () => {
-      await grantOnly('organization.readOne');
-      await get('/v1/team').expect(403);
-      await get('/v1/team-user').expect(403);
-      await get(`/v1/organization/${organizationId}`).expect(200);
+    it('refuses changing teams without a grant for it', async () => {
+      await grantOnly('organization.updateOne');
+      // Seeing teams is in the baseline; changing them isn't
+      await get('/v1/team').expect(200);
+      await request(app.getHttpServer())
+        .post('/v1/team')
+        .set('Cookie', cookie)
+        .send({ organizationId, name: 'Nope' })
+        .expect(403);
+      await request(app.getHttpServer())
+        .post('/v1/team-user')
+        .set('Cookie', cookie)
+        .send({})
+        .expect(403);
     });
 
     it('lets anyone logged in create and list organizations', async () => {
       await grantOnly();
       await get('/v1/organization').expect(200);
-      await get(`/v1/organization/${organizationId}`).expect(403);
+      await request(app.getHttpServer())
+        .patch(`/v1/organization/${organizationId}`)
+        .set('Cookie', cookie)
+        .send({ name: 'Renamed' })
+        .expect(403);
 
       const acme = await request(app.getHttpServer())
         .post('/v1/organization')
@@ -123,8 +138,12 @@ describe('Grant guard on endpoints (e2e)', () => {
         .send({ name: 'Acme' })
         .expect(201);
 
-      // The creator gets `*` in Acme, which opens the endpoint
-      await get(`/v1/organization/${acme.body.result.id}`).expect(200);
+      // The creator owns Acme, so holds `*` there, which opens the endpoint
+      await request(app.getHttpServer())
+        .patch(`/v1/organization/${acme.body.result.id}`)
+        .set('Cookie', cookie)
+        .send({ name: 'Acme Two' })
+        .expect(200);
     });
 
     it('needs no grant for the first-run routes', async () => {
@@ -142,37 +161,22 @@ describe('Grant guard on endpoints (e2e)', () => {
   });
 
   describe('integrations and their content', () => {
-    it('refuses each resource without its own grant', async () => {
-      await grantOnly('userIntegration.readMany');
-
+    // Your own integrations are the baseline: no grant needed
+    it('every member reaches their own, with no grant', async () => {
+      await grantOnly();
       await get('/v1/user-integration').expect(200);
-      await get('/v1/user-integration-content').expect(403);
-      await get('/v1/user-integration-content-task').expect(403);
-      await get('/v1/user-integration-embedding-config').expect(403);
-    });
-
-    it('needs userIntegration.sync to sync', async () => {
-      await grantOnly('userIntegration.readMany', 'userIntegration.readOne');
-
-      await request(app.getHttpServer())
-        .post(`/v1/user-integration/sync/${organizationId}`)
-        .set('Cookie', cookie)
-        .expect(403);
-    });
-
-    it('allows the .others form of an action', async () => {
-      await grantOnly('userIntegrationContent.readMany.others');
       await get('/v1/user-integration-content').expect(200);
+      await get('/v1/user-integration-content-task').expect(200);
+      await get('/v1/user-integration-embedding-config').expect(200);
     });
   });
 
   describe('search', () => {
-    it('refuses searching without search.results', async () => {
-      await grantOnly('searchQuery.readMany');
-      await get('/v1/search/results?query=hello').expect(403);
+    it('every member searches, with no grant', async () => {
+      await grantOnly();
+      const search = await get('/v1/search/results?query=hello');
+      expect(search.status).not.toBe(403);
       await get('/v1/search-query').expect(200);
-      await get('/v1/rag-output').expect(403);
-      await get('/v1/agent-output').expect(403);
     });
 
     it('lets anyone logged in save a search to their history', async () => {
@@ -198,11 +202,14 @@ describe('Grant guard on endpoints (e2e)', () => {
         .expect(201);
     });
 
-    it('refuses other users and sessions without a grant', async () => {
+    it('reaches only your own user and sessions without .others', async () => {
       await grantOnly();
-      await get('/v1/user').expect(403);
-      await get(`/v1/user/${userId}`).expect(403);
-      await get('/v1/user-session').expect(403);
+      const users = await get('/v1/user').expect(200);
+      expect(users.body.results.map((u: { id: string }) => u.id)).toEqual([
+        userId,
+      ]);
+      await get(`/v1/user/${ownerId}`).expect(404);
+      await get('/v1/user-session').expect(200);
     });
 
     it('logs out without a grant', async () => {
@@ -221,28 +228,34 @@ describe('Grant guard on endpoints (e2e)', () => {
       await get('/v1/oauth-access-token').expect(403);
       await get('/v1/oauth-refresh-token').expect(403);
       await get('/v1/oauth-consent').expect(403);
-      await get('/v1/oauth-client').expect(403);
+      // Seeing which apps are registered is in the baseline
+      await get('/v1/oauth-client').expect(200);
     });
   });
 
   describe('the organization owner', () => {
-    // Owning gives no permissions (Trello 8rgMr2wW): only teams do
-    it('has nothing beyond their teams', async () => {
+    // Owning it means holding `*` there, with no grant (Trello pdbQfza6)
+    it('can do everything, with no grant at all', async () => {
       const [organization] = await options.dataSource.query(
         'SELECT owner_user_id FROM organization WHERE id = $1',
         [organizationId],
       );
       expect(organization.owner_user_id).toBe(ownerId);
+      await options.dataSource.query(
+        'DELETE FROM organization_grant WHERE user_id = $1',
+        [ownerId],
+      );
 
-      await onlyPermissions(options.dataSource, ownerId, ['user.readMany']);
-      await request(app.getHttpServer())
-        .get('/v1/user')
-        .set('Cookie', ownerCookie)
-        .expect(200);
       await request(app.getHttpServer())
         .get('/v1/embedding-config')
         .set('Cookie', ownerCookie)
-        .expect(403);
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(
+          `/v1/organization-grant?organizationId=${organizationId}&userId=${userId}`,
+        )
+        .set('Cookie', ownerCookie)
+        .expect(200);
     });
   });
 });

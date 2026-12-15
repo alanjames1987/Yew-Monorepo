@@ -1,10 +1,10 @@
 # Permission Recipes: From a Query to a Permission-Safe Query
 
-> **Status: wired in on the `experimental/permission-recipes` branch
-> (Trello RF4uCiqn).** Every service method that reads or writes rows for a
-> person goes through `secure()` or `assertWrite()` with its recipe. See
-> "Using It in a Service" for the shape, and "Testing" for how that's
-> checked.
+> **Status: on `main` (Trello RF4uCiqn).** Every service method that reads
+> or writes rows for a person goes through `secure()` or `assertWrite()` with
+> its recipe. Grants belong to a person in an organization since Trello
+> pdbQfza6. See "Using It in a Service" for the shape, and "Testing" for how
+> that's checked.
 
 Every service that acts for a caller has a permission file next to it, for example
 `user-integration.permission.ts` beside `user-integration.service.ts`. The
@@ -36,9 +36,19 @@ type Caller =
   | { kind: 'system'; reason: string };
 ```
 
-`loadCaller(manager, userId)` builds a user caller from the `grant` table,
-then adds `*` in every organization the user owns. Each grant sits on either
-an organization or a team.
+`loadCaller(manager, userId)` builds a user caller, and it is the only code
+that reads grants. In each organization the user is a member of, they hold:
+
+- their active rows in `organization_grant` (a soft-deleted row is history,
+  never a permission)
+- the baseline every member holds, `MEMBER_PERMISSIONS` in
+  `permission.list.ts`, checked on every request rather than copied into rows
+- `*`, if they own the organization
+
+Each grant is tied to its organization. Teams hold no permissions: they only
+decide which shared integrations someone reads (see `withOthers: 'shared'`).
+When grants move somewhere else (SpiceDB, say), `loadCaller` is what
+changes.
 
 A grant covers a required permission if it is `*`, the same permission, or
 that permission's `.others` form. `userIntegration.readMany.others` therefore
@@ -55,10 +65,14 @@ export const userIntegrationRecipe = defineRecipe<
   entity: UserIntegrationEntity,
   methods: {
     createOne: { values: { userId: 'self' } },
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
-    readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
-    updateOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
-    deleteOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    readMany: {
+      rows: { field: 'userId', is: 'self', withOthers: 'shared', integration: 'id' },
+    },
+    readOne: {
+      rows: { field: 'userId', is: 'self', withOthers: 'shared', integration: 'id' },
+    },
+    updateOne: { rows: { field: 'userId', is: 'self' } },
+    deleteOne: { rows: { field: 'userId', is: 'self' } },
     readManyPolling: { system: 'the polling scheduler' },
     readIdsByUserIds: {
       internal: 'SearchService, after narrowing to the people the caller can search',
@@ -84,7 +98,7 @@ Each method gets exactly one kind of rule:
 | `rows` | The method acts on rows whose `field` points at the caller, or at an organization where they hold the grant | A `WHERE` on that field (see the examples) |
 | `values` / `references` | Creates: owner fields and foreign keys must be ones the caller may use | Nothing; `assertWrite()` checks these |
 | `own` | Only the caller's own rows, no grant needed (settings, your grants) | `field = <caller>` |
-| `all` | Any row, as long as the caller holds the grant somewhere | Nothing, or `1 = 0` without the grant |
+| `all` | Any row, as long as the caller holds the grant in some organization | Nothing, or `1 = 0` without the grant |
 | `internal` | Only called by a service that has already been secured | Nothing |
 | `system` | Only workers call it | Nothing for a system caller; a user is refused |
 | `open` | Needs no caller (login, first run, the OAuth flow) | Nothing |
@@ -102,11 +116,15 @@ with `AND`:
 1. **`is: 'self'`**: if the caller holds the grant anywhere, add
    `field = <caller's id>`.
 2. **`is: 'organizations'`**: add `field IN (<organizations where they hold
-   the grant>)`. A grant on a team counts for that team's organization, so
-   this becomes a subquery on `team`.
-3. **`withOthers: 'members'`**: if the caller holds the `.others` grant, add
-   `field IN (<members of that organization or team>)`, as a subquery on
-   `organization_user` or `team_user`.
+   the grant>)`.
+3. **`withOthers: 'organization'`**: if the caller holds the `.others` grant,
+   add `field IN (<members of the organizations where they hold it>)`, as a
+   subquery on `organization_user`.
+4. **`withOthers: 'shared'`**: if the caller holds the grant anywhere, add
+   `<integration field> IN (<integrations shared with a team they're on>)`,
+   as a subquery on `team_user_integration` and `team_user`. No `.others` is
+   needed: being on the team is enough. Teams only give read access, so
+   `secure()` refuses `shared` on anything but a read or a search.
 
 If no condition applies, it adds `1 = 0`, so the query matches **no rows
 rather than every row**. Membership is always a subquery, never a list
@@ -115,10 +133,11 @@ does the work in the same query.
 
 ## Examples
 
-The examples use the setup from `backend/test/v1/permission/secure.e2e-spec.ts`:
+The examples use this setup:
 
 - The **Default** organization: `owner` (who owns it), `alice`, `bob`, `carol`.
-- A **Finance** team in Default: `alice` and `bob`.
+- A **Finance** team in Default: `alice` and `bob`. bob shared his
+  integration with Finance.
 - An **Acme** organization: only `owner`.
 - Everyone has one integration.
 
@@ -126,7 +145,7 @@ The SQL is shown with readable parameter names. The real ones are generated
 (`:secure_self_1` and so on) so that several `secure()` calls can share one
 query.
 
-### 1. Your Own Rows
+### 1. Your Own Rows, and What's Shared With Your Teams
 
 The service builds a plain query:
 
@@ -136,25 +155,33 @@ secure(qb, userIntegrationRecipe, 'readMany', caller);
 const rows = await qb.getMany();
 ```
 
-alice holds `userIntegration.readMany` on Default:
-
-```sql
-SELECT ... FROM user_integration
-WHERE (user_integration.user_id = :alice)
-```
-
-Result: `alice`.
-
-### 2. Everyone in the Organization, With `.others`
-
-alice holds `userIntegration.readMany.others` on Default. The `.others`
-grant also covers the plain grant, so both conditions apply:
+alice holds `userIntegration.readMany` (everyone does: it's in the baseline):
 
 ```sql
 SELECT ... FROM user_integration
 WHERE (
   user_integration.user_id = :alice
-  OR user_integration.user_id IN (
+  OR user_integration.id IN (
+    SELECT user_integration_id FROM team_user_integration
+    JOIN team_user ON team_user.team_id = team_user_integration.team_id
+    WHERE team_user.user_id = :alice
+  )
+)
+```
+
+Result: `alice`, `bob`. carol's isn't shared with Finance, so it stays out.
+
+### 2. Everyone in the Organization, With `.others`
+
+API keys use `withOthers: 'organization'`. alice holds
+`apiKey.readMany.others` in Default. The `.others` grant also covers the
+plain grant, so both conditions apply:
+
+```sql
+SELECT ... FROM api_key
+WHERE (
+  api_key.user_id = :alice
+  OR api_key.user_id IN (
     SELECT user_id FROM organization_user
     WHERE organization_id IN (:defaultOrganization)
   )
@@ -163,22 +190,15 @@ WHERE (
 
 Result: `alice`, `bob`, `carol`, `owner`.
 
-### 3. Only a Team's Members
+### 3. Changing an Integration Is the Owner's Alone
 
-The same grant, but on the Finance team instead of the organization:
+`updateOne` and `deleteOne` have no `withOthers`, so bob's integration being
+shared with Finance doesn't let alice change it:
 
 ```sql
 SELECT ... FROM user_integration
-WHERE (
-  user_integration.user_id = :alice
-  OR user_integration.user_id IN (
-    SELECT user_id FROM team_user
-    WHERE team_id IN (:financeTeam)
-  )
-)
+WHERE (user_integration.user_id = :alice)
 ```
-
-Result: `alice`, `bob`.
 
 ### 4. No Grant
 
@@ -190,7 +210,8 @@ WHERE 1 = 0
 ```
 
 Result: nothing. The owner, by contrast, gets `*` in Default from
-`loadCaller` and sees all four.
+`loadCaller`, but sees only their own integration: `*` doesn't put them on
+Finance.
 
 ### 5. Rows Owned by an Organization
 
@@ -200,26 +221,14 @@ Teams belong to an organization, not a user:
 readMany: { rows: { field: 'organizationId', is: 'organizations' } },
 ```
 
-With `team.readMany` on Default:
+With `team.readMany` in Default:
 
 ```sql
 SELECT ... FROM team
 WHERE (team.organization_id IN (:defaultOrganization))
 ```
 
-With the grant on the Finance team instead, it reaches the team's
-organization through a subquery:
-
-```sql
-SELECT ... FROM team
-WHERE (
-  team.organization_id IN (
-    SELECT organization_id FROM team WHERE id IN (:financeTeam)
-  )
-)
-```
-
-Both return Default's teams. Neither reaches Acme.
+It returns Default's teams, never Acme's.
 
 ### 6. Updates and Deletes Find Through `secure()`
 
@@ -231,19 +240,19 @@ const qb = repository
   .createQueryBuilder('user_integration')
   .where('user_integration.id = :id', { id });
 secure(qb, userIntegrationRecipe, 'deleteOne', caller);
-const row = await qb.getOne(); // null for bob's integration, if alice lacks .others
+const row = await qb.getOne(); // null for bob's integration, even shared with alice
 ```
 
 ### 7. Own Rows, No Grant Needed
 
 ```ts
-// grant.permission.ts
-readMe: { own: 'userId' },
+// user-setting.permission.ts
+read: { own: 'userId' },
 ```
 
 ```sql
-SELECT ... FROM "grant"
-WHERE "grant".user_id = :alice
+SELECT ... FROM user_setting
+WHERE user_setting.user_id = :alice
 ```
 
 ### 8. System Callers and System-Only Methods
@@ -276,8 +285,8 @@ await assertWrite(manager, userIntegrationRecipe, 'createOne', caller, {
 - **`values: { userId: 'self' }`**: `userId` must be the caller. alice
   creating an integration for bob is refused with `userId has to be you`.
 - **`values: { organizationId: 'organizations' }`**: it must be an
-  organization where the caller holds the grant, directly or through a team.
-  alice creating a team in Acme is refused.
+  organization where the caller holds the grant. alice creating a team in
+  Acme is refused.
 
 ### References Reuse Other Recipes
 
@@ -390,9 +399,12 @@ against a person, such as `createdByUserId`. It throws for a system caller.
 ### Search
 
 OpenSearch has no SQL, so search can't take a query builder.
-`reachableUserIds(manager, caller, searchRecipe, method)` runs the same
-`rows` rule as a list would and returns the user ids it reaches. Search turns
-those into a `terms` filter on integration ids.
+`reachableUserIntegrationIds(manager, caller, searchRecipe, method)` runs the
+same `rows` rule as a list would and returns the integrations it reaches:
+the caller's own, plus those shared with a team they're on. Search filters on
+those integration ids. Every document is stamped with its integration, never
+a team, so adding someone to a team or sharing an integration rewrites no
+documents.
 
 ## Testing
 
@@ -405,8 +417,9 @@ npm run test:permission
 ```
 
 - **invariants** run every recipe method as each person with no grants, a
-  grant on an organization, a grant on a team, and `.others`. They check who
-  sees what.
+  grant in each organization, `.others`, a grant that was taken away, and a
+  grant left in an organization they've left. They check who sees what.
+  Callers there get no baseline, so a test sees exactly the grants it gives.
 - **writes** check owner fields, references, and that an update can't move a
   row to another owner.
 - **scenarios** are named stories, such as "a Finance lead sees Finance's
@@ -426,10 +439,10 @@ npm run test:permission
 
 ## Not Built Yet
 
-- **Giving grants.** Only `OrganizationService` writes grants, giving an
-  organization's creator `*`. There's no endpoint for a person to give one,
-  so there's no rule for it yet. The tests for "nobody can give more than
-  they hold" are written and skipped in `writes.permission-spec.ts`.
+- **Giving only what you hold.** `PUT /v1/organization-grant` lets anyone
+  holding `organizationGrant.updateMany` give anyone anything, themselves
+  included (Trello FE0TfPQU). The tests for "nobody can give more than they
+  hold" are written and skipped in `writes.permission-spec.ts`.
 - Narrowing MCP and API key callers by their consent or key scopes. The plan
   is for `loadCaller` to keep only the grants the scope also covers, so
   `secure()` itself doesn't change.

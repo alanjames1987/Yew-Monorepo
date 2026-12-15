@@ -5,7 +5,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
-import { asMember } from '../../util/as-member';
+import { onlyPermissions } from '../../util/as-member';
 
 // API keys (Trello TcetCGoM): the raw key is a UUID returned exactly once at
 // creation, stored only as a SHA-256 digest, and accepted as
@@ -146,8 +146,11 @@ describe('ApiKeyController (e2e)', () => {
         options,
         user: userMock.user2,
       });
-      // a plain member, not an admin with `*`
-      await asMember(options.dataSource, other.user.id);
+      // Can use API keys, but not other people's (no `.others`)
+      await onlyPermissions(options.dataSource, other.user.id, [
+        'apiKey.readOne',
+        'apiKey.deleteOne',
+      ]);
 
       await request(app.getHttpServer())
         .get(`/v1/api-key/${id}`)

@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { shareWithAdmins } from '../../util/as-member';
+import { shareWithMain } from '../../util/as-member';
 
 import { default as request } from 'supertest';
 
@@ -187,7 +187,7 @@ describe('UserIntegrationController (e2e)', () => {
         .expect(403);
     });
 
-    it("(success) deletes another organization member's integration", async () => {
+    it('(error) deletes no integration but your own, even one shared with you', async () => {
       const user2 = await options.REPOSITORIES.user.save(
         options.REPOSITORIES.user.create(userMock.user2),
       );
@@ -200,17 +200,18 @@ describe('UserIntegrationController (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
-      await shareWithAdmins(options.dataSource, otherIntegration.id);
+      // Sharing gives the team read access only (Trello pdbQfza6)
+      await shareWithMain(options.dataSource, otherIntegration.id);
 
       await request(app.getHttpServer())
         .delete(`/v1/user-integration/${otherIntegration.id}`)
         .set('Cookie', cookie)
-        .expect(204);
+        .expect(404);
 
       const record = await options.REPOSITORIES.userIntegration.findOne({
         where: { id: otherIntegration.id },
       });
-      expect(record).toBeNull();
+      expect(record).not.toBeNull();
     });
 
     it('(error) 403 for someone outside the organization', async () => {
@@ -226,7 +227,7 @@ describe('UserIntegrationController (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
-      await shareWithAdmins(options.dataSource, otherIntegration.id);
+      await shareWithMain(options.dataSource, otherIntegration.id);
 
       await request(app.getHttpServer())
         .delete(`/v1/user-integration/${otherIntegration.id}`)

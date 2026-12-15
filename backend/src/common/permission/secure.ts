@@ -47,20 +47,36 @@ function permissionFor(
   return `${recipe.resource}.${rule.permission ?? method}`;
 }
 
-// Where the caller holds a permission: organizations directly, and teams
-function scopesHolding(caller: UserCaller, permission: string) {
-  const covering = caller.grants.filter((grant) =>
-    grantCovers(grant.permission, permission),
-  );
-  return {
-    organizationIds: covering
-      .map((grant) => grant.organizationId)
-      .filter((id): id is string => id !== null),
-    teamIds: covering
-      .map((grant) => grant.teamId)
-      .filter((id): id is string => id !== null),
-  };
+// The organizations where the caller holds a permission (Trello pdbQfza6)
+function organizationsHolding(
+  caller: UserCaller,
+  permission: string,
+): string[] {
+  return [
+    ...new Set(
+      caller.grants
+        .filter((grant) => grantCovers(grant.permission, permission))
+        .map((grant) => grant.organizationId),
+    ),
+  ];
 }
+
+// Team access is read-only (Trello pdbQfza6): `shared` may only widen
+// reads, and searches, which read
+function assertSharedIsRead(permission: string, method: string) {
+  const [resource, action] = permission.split('.');
+  if (resource !== 'search' && !action.startsWith('read')) {
+    throw new Error(
+      `${method} uses withOthers: 'shared', but teams only give read access`,
+    );
+  }
+}
+
+// The integrations shared with a team the user is on
+const SHARED_WITH_CALLER = `SELECT secure_shared.user_integration_id
+  FROM team_user_integration secure_shared
+  JOIN team_user secure_shared_member ON secure_shared_member.team_id = secure_shared.team_id
+  WHERE secure_shared_member.user_id = `;
 
 // Returns true when nothing more needs checking: open methods, internal
 // ones and system callers. Throws when a user calls a system-only method.
@@ -104,8 +120,7 @@ export function secure<Entity>(
   const permission = permissionFor(recipe, method, rule);
 
   if (rule.all) {
-    const held = scopesHolding(user, permission);
-    return held.organizationIds.length || held.teamIds.length
+    return organizationsHolding(user, permission).length
       ? qb
       : qb.andWhere('1 = 0');
   }
@@ -116,74 +131,42 @@ export function secure<Entity>(
 
   const field = `${qb.alias}.${rule.rows.field}`;
   const conditions: [string, Record<string, unknown>][] = [];
+  const held = organizationsHolding(user, permission);
 
-  if (rule.rows.is === 'self') {
-    const held = scopesHolding(user, permission);
-    if (held.organizationIds.length || held.teamIds.length) {
-      const self = parameterName('self');
-      conditions.push([`${field} = :${self}`, { [self]: user.userId }]);
-    }
+  if (rule.rows.is === 'self' && held.length) {
+    const self = parameterName('self');
+    conditions.push([`${field} = :${self}`, { [self]: user.userId }]);
   }
 
-  if (rule.rows.is === 'organizations') {
-    const held = scopesHolding(user, permission);
-    if (held.organizationIds.length) {
-      const organizations = parameterName('organizations');
-      conditions.push([
-        `${field} IN (:...${organizations})`,
-        { [organizations]: held.organizationIds },
-      ]);
-    }
-    if (held.teamIds.length) {
-      const teams = parameterName('teams');
-      conditions.push([
-        `${field} IN (SELECT secure_team.organization_id FROM team secure_team WHERE secure_team.id IN (:...${teams}))`,
-        { [teams]: held.teamIds },
-      ]);
-    }
-  }
-
-  if (rule.rows.withOthers === 'members') {
-    const held = scopesHolding(user, `${permission}.others`);
-    if (held.organizationIds.length) {
-      const organizations = parameterName('member_organizations');
-      conditions.push([
-        `${field} IN (SELECT secure_member.user_id FROM organization_user secure_member WHERE secure_member.organization_id IN (:...${organizations}))`,
-        { [organizations]: held.organizationIds },
-      ]);
-    }
-    if (held.teamIds.length) {
-      const teams = parameterName('member_teams');
-      conditions.push([
-        `${field} IN (SELECT secure_team_member.user_id FROM team_user secure_team_member WHERE secure_team_member.team_id IN (:...${teams}))`,
-        { [teams]: held.teamIds },
-      ]);
-    }
+  if (rule.rows.is === 'organizations' && held.length) {
+    const organizations = parameterName('organizations');
+    conditions.push([
+      `${field} IN (:...${organizations})`,
+      { [organizations]: held },
+    ]);
   }
 
   if (rule.rows.withOthers === 'organization') {
-    const held = scopesHolding(user, `${permission}.others`);
-    if (held.teamIds.length) {
-      const teams = parameterName('organization_teams');
+    const others = organizationsHolding(user, `${permission}.others`);
+    if (others.length) {
+      const organizations = parameterName('member_organizations');
       conditions.push([
-        `${field} IN (SELECT secure_in.user_id FROM organization_user secure_in JOIN team secure_in_team ON secure_in_team.organization_id = secure_in.organization_id WHERE secure_in_team.id IN (:...${teams}))`,
-        { [teams]: held.teamIds },
+        `${field} IN (SELECT secure_member.user_id FROM organization_user secure_member WHERE secure_member.organization_id IN (:...${organizations}))`,
+        { [organizations]: others },
       ]);
     }
   }
 
-  if (rule.rows.withOthers === 'shared') {
-    const held = scopesHolding(user, `${permission}.others`);
-    if (held.teamIds.length) {
-      if (!rule.rows.integration) {
-        throw new Error(`${method} shares by integration but names no field`);
-      }
-      const teams = parameterName('shared_teams');
-      conditions.push([
-        `${qb.alias}.${rule.rows.integration} IN (SELECT secure_shared.user_integration_id FROM team_user_integration secure_shared WHERE secure_shared.team_id IN (:...${teams}))`,
-        { [teams]: held.teamIds },
-      ]);
+  if (rule.rows.withOthers === 'shared' && held.length) {
+    assertSharedIsRead(permission, method);
+    if (!rule.rows.integration) {
+      throw new Error(`${method} shares by integration but names no field`);
     }
+    const self = parameterName('shared_user');
+    conditions.push([
+      `${qb.alias}.${rule.rows.integration} IN (${SHARED_WITH_CALLER}:${self})`,
+      { [self]: user.userId },
+    ]);
   }
 
   // Nothing allowed: match no rows rather than every row
@@ -226,8 +209,8 @@ export async function assertWrite(
   }
 
   const permission = permissionFor(recipe, method, rule);
-  const held = scopesHolding(user, permission);
-  if (!held.organizationIds.length && !held.teamIds.length) {
+  const held = organizationsHolding(user, permission);
+  if (!held.length) {
     throw new SecureRefusedError(`Missing the grant ${permission}`);
   }
 
@@ -239,7 +222,7 @@ export async function assertWrite(
     const reachable =
       rule.rows.is === 'self'
         ? await reachableUserIds(manager, user, recipe, method)
-        : await reachableOrganizationIds(manager, user, permission);
+        : reachableOrganizationIds(user, permission);
     if (!reachable.includes(value as string)) {
       throw new SecureRefusedError(
         `${rule.rows.field} has to be someone or somewhere you can reach with ${permission}`,
@@ -253,18 +236,7 @@ export async function assertWrite(
       throw new SecureRefusedError(`${key} has to be you`);
     }
     if (subject === 'organizations') {
-      const teamOrganizations: { organization_id: string }[] = held.teamIds
-        .length
-        ? await manager.query(
-            'SELECT organization_id FROM team WHERE id = ANY($1)',
-            [held.teamIds],
-          )
-        : [];
-      const allowed = [
-        ...held.organizationIds,
-        ...teamOrganizations.map((row) => row.organization_id),
-      ];
-      if (!allowed.includes(value as string)) {
+      if (!held.includes(value as string)) {
         throw new SecureRefusedError(
           `${key} has to be an organization where you hold ${permission}`,
         );
@@ -295,26 +267,12 @@ export async function assertWrite(
   }
 }
 
-// The organizations where the caller holds a permission, directly or
-// through a grant on one of the organization's teams
-export async function reachableOrganizationIds(
-  manager: EntityManager,
+// The organizations where the caller holds a permission
+export function reachableOrganizationIds(
   caller: UserCaller,
   permission: string,
-): Promise<string[]> {
-  const held = scopesHolding(caller, permission);
-  const teamOrganizations: { organization_id: string }[] = held.teamIds.length
-    ? await manager.query(
-        'SELECT organization_id FROM team WHERE id = ANY($1)',
-        [held.teamIds],
-      )
-    : [];
-  return [
-    ...new Set([
-      ...held.organizationIds,
-      ...teamOrganizations.map((row) => row.organization_id),
-    ]),
-  ];
+): string[] {
+  return organizationsHolding(caller, permission);
 }
 
 /**
@@ -342,37 +300,16 @@ export async function reachableUserIds(
   const permission = permissionFor(recipe, method, rule);
   const ids = new Set<string>();
 
-  const held = scopesHolding(caller, permission);
-  if (held.organizationIds.length || held.teamIds.length) {
+  if (organizationsHolding(caller, permission).length) {
     ids.add(caller.userId);
   }
 
   if (rule.rows.withOthers === 'organization') {
-    const others = scopesHolding(caller, `${permission}.others`);
-    if (others.teamIds.length) {
-      const rows: { user_id: string }[] = await manager.query(
-        `SELECT organization_user.user_id FROM organization_user
-         JOIN team ON team.organization_id = organization_user.organization_id
-         WHERE team.id = ANY($1)`,
-        [others.teamIds],
-      );
-      rows.forEach((row) => ids.add(row.user_id));
-    }
-  }
-
-  if (rule.rows.withOthers === 'members') {
-    const others = scopesHolding(caller, `${permission}.others`);
-    if (others.organizationIds.length) {
+    const others = organizationsHolding(caller, `${permission}.others`);
+    if (others.length) {
       const rows: { user_id: string }[] = await manager.query(
         'SELECT user_id FROM organization_user WHERE organization_id = ANY($1)',
-        [others.organizationIds],
-      );
-      rows.forEach((row) => ids.add(row.user_id));
-    }
-    if (others.teamIds.length) {
-      const rows: { user_id: string }[] = await manager.query(
-        'SELECT user_id FROM team_user WHERE team_id = ANY($1)',
-        [others.teamIds],
+        [others],
       );
       rows.forEach((row) => ids.add(row.user_id));
     }
@@ -382,10 +319,10 @@ export async function reachableUserIds(
 }
 
 /**
- * The integration ids whose rows a caller reaches with a method whose rule is
- * `rows: { is: 'self', withOthers: 'shared' }`: their own integrations if
- * they hold the grant, plus every integration shared with a team holding
- * its `.others` form. For OpenSearch, which filters on these ids.
+ * The integration ids a caller reaches with a method whose rule is
+ * `rows: { is: 'self', withOthers: 'shared' }` (Trello pdbQfza6): their own
+ * integrations, plus every integration shared with a team they're on, as
+ * long as they hold the grant. The one lookup search filters OpenSearch on.
  */
 export async function reachableUserIntegrationIds(
   manager: EntityManager,
@@ -403,26 +340,24 @@ export async function reachableUserIntegrationIds(
     throw new Error(`${method} doesn't own rows by user`);
   }
   const permission = permissionFor(recipe, method, rule);
-  const ids = new Set<string>();
-
-  const held = scopesHolding(caller, permission);
-  if (held.organizationIds.length || held.teamIds.length) {
-    const rows: { id: string }[] = await manager.query(
-      'SELECT id FROM user_integration WHERE user_id = $1 AND deleted_at IS NULL',
-      [caller.userId],
-    );
-    rows.forEach((row) => ids.add(row.id));
+  if (!organizationsHolding(caller, permission).length) {
+    return [];
   }
 
+  const ids = new Set<string>();
+  const own: { id: string }[] = await manager.query(
+    'SELECT id FROM user_integration WHERE user_id = $1 AND deleted_at IS NULL',
+    [caller.userId],
+  );
+  own.forEach((row) => ids.add(row.id));
+
   if (rule.rows.withOthers === 'shared') {
-    const others = scopesHolding(caller, `${permission}.others`);
-    if (others.teamIds.length) {
-      const rows: { user_integration_id: string }[] = await manager.query(
-        'SELECT user_integration_id FROM team_user_integration WHERE team_id = ANY($1)',
-        [others.teamIds],
-      );
-      rows.forEach((row) => ids.add(row.user_integration_id));
-    }
+    assertSharedIsRead(permission, method);
+    const shared: { user_integration_id: string }[] = await manager.query(
+      `${SHARED_WITH_CALLER}$1`,
+      [caller.userId],
+    );
+    shared.forEach((row) => ids.add(row.user_integration_id));
   }
 
   return [...ids];

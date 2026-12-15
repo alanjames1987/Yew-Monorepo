@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { shareWithAdmins } from '../../util/as-member';
+import { shareWithMain } from '../../util/as-member';
 
 import { default as request } from 'supertest';
 
@@ -96,7 +96,7 @@ describe('UserIntegrationContentController (e2e)', () => {
           nextSyncAt: new Date(),
         }),
       );
-      await shareWithAdmins(options.dataSource, otherIntegration.id);
+      await shareWithMain(options.dataSource, otherIntegration.id);
 
       await options.REPOSITORIES.userIntegrationContent.save(
         options.REPOSITORIES.userIntegrationContent.create({

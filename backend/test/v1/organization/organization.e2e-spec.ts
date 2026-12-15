@@ -97,10 +97,9 @@ describe('Organizations and teams (e2e)', () => {
       );
 
       expect(await list('organization')).toHaveLength(1);
-      // the four new accounts and the signed-in one, all on Main, and the
-      // signed-in one on Admins too
+      // the four new accounts and the signed-in one, all on Main
       expect(await list('organization-user')).toHaveLength(5);
-      expect(await list('team-user')).toHaveLength(6);
+      expect(await list('team-user')).toHaveLength(5);
     });
 
     it('the bootstrap account joins the first organization', async () => {
@@ -118,9 +117,9 @@ describe('Organizations and teams (e2e)', () => {
         .send({ name: 'Acme' })
         .expect(201);
 
-      // on Admins and Main
+      // on Main; owning it is what makes them an admin
       expect(await list('organization')).toHaveLength(1);
-      expect(await list('team-user')).toHaveLength(2);
+      expect(await list('team-user')).toHaveLength(1);
     });
   });
 
@@ -137,9 +136,8 @@ describe('Organizations and teams (e2e)', () => {
         organizationId: a.id,
         userId: other.user.id,
       });
-      // the default organization's Main and Admins teams (test accounts are
-      // admins), and A's Main
-      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(3);
+      // the default organization's Main, and A's Main
+      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(2);
 
       await request(options.app.getHttpServer())
         .delete(`/v1/user/${other.user.id}`)
@@ -190,19 +188,18 @@ describe('Organizations and teams (e2e)', () => {
       expect(teamMembers.map((m: any) => m.userId)).toEqual([user.id]);
     });
 
-    it('puts the creator on its Admins team, which holds *', async () => {
+    it('makes the creator its owner, which holds *, and no Admins team', async () => {
       const organization = await create('organization', { name: 'Acme' });
+      expect(organization.ownerUserId).toBe(user.id);
 
       const teams = await list(`team?organizationId=${organization.id}`);
-      const admins = teams.find((team: any) => team.name === 'Admins');
-      expect(admins).toBeDefined();
-      const adminMembers = await list(`team-user?teamId=${admins.id}`);
-      expect(adminMembers.map((m: any) => m.userId)).toEqual([user.id]);
+      expect(teams.map((team: any) => team.name)).toEqual(['Main']);
 
-      const grants = await http('get', `team-grant?teamId=${admins.id}`).expect(
-        200,
-      );
-      expect(grants.body.results).toEqual(['*']);
+      const grants = await http(
+        'get',
+        `organization-grant?organizationId=${organization.id}&userId=${user.id}`,
+      ).expect(200);
+      expect(grants.body.isOwner).toBe(true);
     });
 
     it('reads and renames one', async () => {
@@ -261,14 +258,22 @@ describe('Organizations and teams (e2e)', () => {
       expect(res.body.operation).toBe('organization.transferOne');
       expect(res.body.result.ownerUserId).toBe(other.user.id);
 
-      // The old owner can leave now, and the new one can't
+      // `*` moved with it: the old owner can't remove anyone any more, the
+      // new owner can't be removed, and the new owner can remove the old one
       const memberships = await list(
         `organization-user?organizationId=${a.id}`,
       );
       const mine = memberships.find((m: any) => m.userId === user.id);
       const theirs = memberships.find((m: any) => m.userId === other.user.id);
-      await http('delete', `organization-user/${theirs.id}`).expect(409);
-      await http('delete', `organization-user/${mine.id}`).expect(204);
+      await http('delete', `organization-user/${theirs.id}`).expect(404);
+      await request(options.app.getHttpServer())
+        .delete(`/v1/organization-user/${theirs.id}`)
+        .set('Cookie', other.cookie)
+        .expect(409);
+      await request(options.app.getHttpServer())
+        .delete(`/v1/organization-user/${mine.id}`)
+        .set('Cookie', other.cookie)
+        .expect(204);
     });
 
     it('only the owner can transfer', async () => {

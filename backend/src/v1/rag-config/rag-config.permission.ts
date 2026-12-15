@@ -9,37 +9,31 @@ export const ragConfigRecipe = defineRecipe<RagConfigEntity, RagConfigService>({
   entity: RagConfigEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // ragConfig.createOne in some organization or team. The new row's
-    // organizationId must be an organization where you hold the grant (directly
-    // or through a team).
-    // The service puts it in the caller's organization; the check makes sure
-    // they hold the grant there
+    // ragConfig.createOne in some organization. The new row's organizationId
+    // must be an organization where you hold the grant. The service puts it in
+    // the caller's organization; the check makes sure they hold the grant there
     createOne: { values: { organizationId: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // ragConfig.readMany. A grant on a team counts for that team's
-    // organization. Every other row is left out, and without the grant no rows
-    // match.
+    // ragConfig.readMany. Every other row is left out, and without the grant no
+    // rows match.
     readMany: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // ragConfig.readOne. A grant on a team counts for that team's organization.
-    // Every other row is left out, and without the grant no rows match.
+    // ragConfig.readOne. Every other row is left out, and without the grant no
+    // rows match.
     readOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // ragConfig.updateOne. A grant on a team counts for that team's
-    // organization. Every other row is left out, and without the grant no rows
-    // match. The row to change is looked up through this filter, so a row
-    // outside it is "not found".
+    // ragConfig.updateOne. Every other row is left out, and without the grant
+    // no rows match. The row to change is looked up through this filter, so a
+    // row outside it is "not found".
     updateOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // ragConfig.deleteOne. A grant on a team counts for that team's
-    // organization. Every other row is left out, and without the grant no rows
-    // match. The row to change is looked up through this filter, so a row
-    // outside it is "not found".
+    // ragConfig.deleteOne. Every other row is left out, and without the grant
+    // no rows match. The row to change is looked up through this filter, so a
+    // row outside it is "not found".
     deleteOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // ragConfig.readOne. A grant on a team counts for that team's organization.
-    // Every other row is left out, and without the grant no rows match.
-    // Search, RAG and agents load it with its API key to use it
+    // ragConfig.readOne. Every other row is left out, and without the grant no
+    // rows match. Search, RAG and agents load it with its API key to use it
     readOneWithCredentialsForUser: {
       permission: 'readOne',
       rows: { field: 'organizationId', is: 'organizations' },

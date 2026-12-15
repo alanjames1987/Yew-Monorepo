@@ -130,7 +130,14 @@ describe('GrantGuard', () => {
 
   function setup(grants: string[], request: Record<string, any> = {}) {
     const userService = { readOne: jest.fn().mockResolvedValue(user) };
-    const caller = { kind: 'user', userId: user.id, grants: [] };
+    const caller = {
+      kind: 'user',
+      userId: user.id,
+      grants: grants.map((permission) => ({
+        permission,
+        organizationId: 'org-1',
+      })),
+    };
     const grantAuthService = {
       readPermissionsForUser: jest.fn().mockResolvedValue(grants),
       readCaller: jest.fn().mockResolvedValue(caller),
@@ -170,7 +177,11 @@ describe('GrantGuard', () => {
     expect(req.user).toBe(user);
     expect(req.grants).toEqual(['userSession.readMany']);
     // and who services act for
-    expect(req.caller).toEqual({ kind: 'user', userId: user.id, grants: [] });
+    expect(req.caller).toEqual({
+      kind: 'user',
+      userId: user.id,
+      grants: [{ permission: 'userSession.readMany', organizationId: 'org-1' }],
+    });
   });
 
   it('allows everything with *', async () => {
@@ -192,10 +203,11 @@ describe('GrantGuard', () => {
     );
   });
 
-  it('reads grants once per request', async () => {
-    const { guard, context, grantAuthService } = setup(['*']);
+  it('takes the grants from the caller signing in loaded', async () => {
+    const { guard, context, req, grantAuthService } = setup(['*']);
     await guard.canActivate(context('readMany'));
     await guard.canActivate(context('readMany'));
-    expect(grantAuthService.readPermissionsForUser).toHaveBeenCalledTimes(1);
+    expect(req.grants).toEqual(['*']);
+    expect(grantAuthService.readPermissionsForUser).not.toHaveBeenCalled();
   });
 });

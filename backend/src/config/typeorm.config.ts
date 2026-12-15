@@ -38,7 +38,7 @@ import { OrganizationUserEntity } from '../v1/organization-user/entities/organiz
 import { TeamEntity } from '../v1/team/entities/team.entity';
 import { TeamUserEntity } from '../v1/team-user/entities/team-user.entity';
 import { PermissionEntity } from '../v1/permission/entities/permission.entity';
-import { TeamGrantEntity } from '../v1/team-grant/entities/team-grant.entity';
+import { OrganizationGrantEntity } from '../v1/organization-grant/entities/organization-grant.entity';
 import { TeamUserIntegrationEntity } from '../v1/team-user-integration/entities/team-user-integration.entity';
 import { InvitationEntity } from '../v1/invitation/entities/invitation.entity';
 
@@ -107,7 +107,7 @@ export default new DataSource({
     TeamEntity,
     TeamUserEntity,
     PermissionEntity,
-    TeamGrantEntity,
+    OrganizationGrantEntity,
     TeamUserIntegrationEntity,
     InvitationEntity,
   ],

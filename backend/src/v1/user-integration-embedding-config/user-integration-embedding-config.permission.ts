@@ -15,14 +15,13 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
   entity: UserIntegrationEmbeddingConfigEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // userIntegrationEmbeddingConfig.createOne in some organization or team.
+    // userIntegrationEmbeddingConfig.createOne in some organization.
     // userIntegrationId must point at a userIntegration you could updateOne
     // (checked with that recipe), or it is "not found". embeddingConfigId must
     // point at a embeddingConfig you could readOne (checked with that recipe),
-    // or it is "not found".
-    // The owner is copied from the integration, so there's no owner value to
-    // check: you attach to an integration you could update, with a config you
-    // could read
+    // or it is "not found". The owner is copied from the integration, so
+    // there's no owner value to check: you attach to an integration you could
+    // update, with a config you could read
     createOne: {
       values: {},
       references: {
@@ -43,10 +42,9 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
         'UserIntegrationService.createOne, attaching the always-apply configs',
     },
     // Includes rows whose userId is you, if you hold
-    // userIntegrationEmbeddingConfig.readMany in any organization or team. With
-    // userIntegrationEmbeddingConfig.readMany.others on a team, also rows of
-    // integrations their owners shared with that team. Every other row is left
-    // out, and without the grant no rows match.
+    // userIntegrationEmbeddingConfig.readMany in any organization. Also rows of
+    // integrations shared with a team you're on. Every other row is left out,
+    // and without the grant no rows match.
     readMany: {
       rows: {
         field: 'userId',
@@ -56,10 +54,9 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
       },
     },
     // Includes rows whose userId is you, if you hold
-    // userIntegrationEmbeddingConfig.readOne in any organization or team. With
-    // userIntegrationEmbeddingConfig.readOne.others on a team, also rows of
-    // integrations their owners shared with that team. Every other row is left
-    // out, and without the grant no rows match.
+    // userIntegrationEmbeddingConfig.readOne in any organization. Also rows of
+    // integrations shared with a team you're on. Every other row is left out,
+    // and without the grant no rows match.
     readOne: {
       rows: {
         field: 'userId',
@@ -68,20 +65,11 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
         integration: 'userIntegrationId',
       },
     },
-    // Includes rows whose userId is you, if you hold
-    // userIntegrationEmbeddingConfig.deleteOne in any organization or team.
-    // With userIntegrationEmbeddingConfig.deleteOne.others on a team, also rows
-    // of integrations their owners shared with that team. Every other row is
-    // left out, and without the grant no rows match. The row to change is
-    // looked up through this filter, so a row outside it is "not found".
-    deleteOne: {
-      rows: {
-        field: 'userId',
-        is: 'self',
-        withOthers: 'shared',
-        integration: 'userIntegrationId',
-      },
-    },
+    // Includes rows whose userId is you, if you hold userIntegrationEmbeddingConfig.deleteOne in any
+    // organization. Only the owner: being on a team an integration is shared
+    // with gives read access, never this (Trello pdbQfza6). The row to change
+    // is looked up through this filter, so a row outside it is "not found".
+    deleteOne: { rows: { field: 'userId', is: 'self' } },
     // No restriction for workers, which see every row. A user calling this is
     // refused before any query runs.
     readManyAttached: { system: 'the embedding indexer' },

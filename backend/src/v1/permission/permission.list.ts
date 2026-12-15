@@ -6,11 +6,12 @@
 // - action is the service method (readMany, updateOne, ...)
 // - the first two segments decide whether an endpoint can be called at all
 // - `.others` widens a user-owned resource from your own records to those of
-//   the other members of the grant's organization or team
+//   the other members of the organization the grant is in
 //
-// Permissions belong to teams, never to people: everyone on a team holds
-// the team's permissions, and `.others` reaches only the people on that same
-// team. `*` is every permission.
+// Permissions belong to a person in an organization (Trello pdbQfza6):
+// organization_grant rows, plus MEMBER_PERMISSIONS for every member, plus
+// `*` for the organization's owner. `*` is every permission. Teams hold no
+// permissions; they only decide which integrations' content you see.
 //
 // This list and the `permission` table must match: a permission is added or
 // removed here and in a migration together, and permission.list.spec.ts
@@ -38,11 +39,10 @@ export const PERMISSIONS = [
   'teamUser.readOne',
   'teamUser.deleteOne',
 
-  // Seeing and changing a team's permissions. Nothing stops someone giving
-  // a team more than they hold (Trello 8rgMr2wW): it's for trying the
-  // system out.
-  'teamGrant.readMany',
-  'teamGrant.updateMany',
+  // Seeing and changing what people in the organization can do. Nothing
+  // stops someone giving more than they hold yet (Trello FE0TfPQU).
+  'organizationGrant.readMany',
+  'organizationGrant.updateMany',
 
   // Sharing an integration with a team (Trello 8rgMr2wW). Only its owner can
   // share or unshare it; everyone has these so they can share their own.
@@ -123,46 +123,31 @@ export const PERMISSIONS = [
   'user.deleteOne',
   'user.deleteOne.others',
 
+  // Integrations and their content: your own, plus those shared with a team
+  // you're on (read-only). There's no `.others`: teams are the only way to
+  // someone else's content.
   'userIntegration.createOne',
-  'userIntegration.createOne.others',
   'userIntegration.readMany',
-  'userIntegration.readMany.others',
   'userIntegration.readOne',
-  'userIntegration.readOne.others',
   'userIntegration.updateOne',
-  'userIntegration.updateOne.others',
   'userIntegration.deleteOne',
-  'userIntegration.deleteOne.others',
   'userIntegration.sync',
-  'userIntegration.sync.others',
 
   'userIntegrationContent.readMany',
-  'userIntegrationContent.readMany.others',
   'userIntegrationContent.readOne',
-  'userIntegrationContent.readOne.others',
 
   'userIntegrationContentTask.readMany',
-  'userIntegrationContentTask.readMany.others',
   'userIntegrationContentTask.readOne',
-  'userIntegrationContentTask.readOne.others',
 
   'userIntegrationEmbeddingConfig.createOne',
-  'userIntegrationEmbeddingConfig.createOne.others',
   'userIntegrationEmbeddingConfig.readMany',
-  'userIntegrationEmbeddingConfig.readMany.others',
   'userIntegrationEmbeddingConfig.readOne',
-  'userIntegrationEmbeddingConfig.readOne.others',
   'userIntegrationEmbeddingConfig.deleteOne',
-  'userIntegrationEmbeddingConfig.deleteOne.others',
   'userIntegrationEmbeddingConfig.reindex',
-  'userIntegrationEmbeddingConfig.reindex.others',
 
   'search.results',
-  'search.results.others',
   'search.rag',
-  'search.rag.others',
   'search.agent',
-  'search.agent.others',
 
   'searchQuery.readMany',
   'searchQuery.readMany.others',
@@ -228,8 +213,8 @@ export const ADMIN_ONLY_PERMISSIONS: readonly Permission[] = [
   'team.deleteOne',
   'teamUser.createOne',
   'teamUser.deleteOne',
-  'teamGrant.readMany',
-  'teamGrant.updateMany',
+  'organizationGrant.readMany',
+  'organizationGrant.updateMany',
   'user.createOne',
   'invitation.createOne',
   'invitation.readMany',
@@ -253,12 +238,27 @@ export const ADMIN_ONLY_PERMISSIONS: readonly Permission[] = [
   'citationConfig.deleteOne',
 ];
 
-// What every organization's Main team starts with: use Yew Search for
-// yourself (your own integrations, searches, keys and sessions, and the
-// organization's configs) and nothing of anyone else's
+// About your own things, but only held when granted: seeing the
+// organization's configs (without it, searches use the configs an admin
+// chose in your settings), and API keys and app connections. Off by default
+// to keep the app simple for people who only search.
+export const OPT_IN_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter(
+  (permission) =>
+    /^(embedding|rerank|rag|agent|citation)Config\.read/.test(permission) ||
+    /^(apiKey|oauthConsent|oauthAccessToken|oauthRefreshToken)\./.test(
+      permission,
+    ),
+);
+
+// What every member of an organization holds without a grant (Trello
+// pdbQfza6): use Yew Search for yourself (your own integrations, searches,
+// sessions and settings, and what's shared with your teams) and nothing of
+// anyone else's. Checked on every request, so changing this list changes it
+// for everyone at once.
 export const MEMBER_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter(
   (permission) =>
     permission !== '*' &&
     !permission.endsWith('.others') &&
-    !ADMIN_ONLY_PERMISSIONS.includes(permission),
+    !ADMIN_ONLY_PERMISSIONS.includes(permission) &&
+    !OPT_IN_PERMISSIONS.includes(permission),
 );

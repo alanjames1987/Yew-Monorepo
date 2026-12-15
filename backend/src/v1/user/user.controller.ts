@@ -57,7 +57,7 @@ import {
   UserReadBootstrapStatusResponseDTO,
   UserUpdateOneResponseDTO,
 } from './dto/response.dto';
-import { callerOf } from '../../common/permission/caller';
+import { callerOf, permissionsOf } from '../../common/permission/caller';
 
 @ApiTags('User')
 // First run and your own account (me) need no grant
@@ -190,14 +190,11 @@ export class UserController {
         caller: callerOf(req),
       });
 
-      // What the caller's teams let them do, so the app can hide what they
-      // can't use (Trello 8rgMr2wW). Only a convenience: every request is
-      // still checked.
+      // What the caller can do, in any organization, so the app can hide
+      // what they can't use (Trello pdbQfza6). Only a convenience: every
+      // request is still checked.
       const caller = callerOf(req);
-      const permissions =
-        caller.kind === 'user'
-          ? [...new Set(caller.grants.map((grant) => grant.permission))].sort()
-          : [];
+      const permissions = caller.kind === 'user' ? permissionsOf(caller) : [];
 
       return new UserReadOneMeResponseDTO({
         result,

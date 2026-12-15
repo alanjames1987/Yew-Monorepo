@@ -19,8 +19,8 @@ export const ragConfigHistoryRecipe = defineRecipe<
         'RagConfigService.createOne and updateOne, after their own check',
     },
     // Includes rows whose organizationId is an organization where you hold
-    // ragConfig.readOne. A grant on a team counts for that team's organization.
-    // Every other row is left out, and without the grant no rows match.
+    // ragConfig.readOne. Every other row is left out, and without the grant no
+    // rows match.
     readMany: {
       permission: 'readOne',
       rows: { field: 'organizationId', is: 'organizations' },

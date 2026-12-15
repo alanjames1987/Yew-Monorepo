@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { default as request } from 'supertest';
-import { shareWithAdmins } from '../../util/as-member';
+import { shareWithMain } from '../../util/as-member';
 
 import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
@@ -152,7 +152,7 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
           syncState: {},
         }),
       );
-      await shareWithAdmins(options.dataSource, integration2.id);
+      await shareWithMain(options.dataSource, integration2.id);
 
       // Anyone in the organization can act on its integrations for now
       const response = await request(app.getHttpServer())

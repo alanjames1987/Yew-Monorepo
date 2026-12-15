@@ -11,7 +11,7 @@ import {
 const caller = {
   kind: 'user' as const,
   userId: 'user-1',
-  grants: [{ permission: '*', organizationId: 'org-1', teamId: null }],
+  grants: [{ permission: '*', organizationId: 'org-1' }],
 };
 
 jest.mock('../../common/llm/build-chat-model', () => ({

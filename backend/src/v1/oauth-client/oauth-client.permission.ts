@@ -17,19 +17,19 @@ export const oauthClientRecipe = defineRecipe<
       open: 'dynamic client registration (RFC 7591) by an MCP app',
     },
     // Not narrowed: every row is included, as long as you hold
-    // oauthClient.readMany in any organization or team. Without it, no rows.
-    // Question: clients belong to nobody, so anyone with the grant sees all of
-    // them. Should a client belong to the organization it was first used in?
+    // oauthClient.readMany in any organization. Without it, no rows. Question:
+    // clients belong to nobody, so anyone with the grant sees all of them.
+    // Should a client belong to the organization it was first used in?
     readMany: { all: true },
     // Not narrowed: every row is included, as long as you hold
-    // oauthClient.readOne in any organization or team. Without it, no rows.
+    // oauthClient.readOne in any organization. Without it, no rows.
     readOne: { all: true },
     // No restriction: this runs without a caller (see the reason).
     readOneByClientId: {
       open: 'the OAuth flow looks the app up before anyone logs in',
     },
     // Not narrowed: every row is included, as long as you hold
-    // oauthClient.deleteOne in any organization or team. Without it, no rows.
+    // oauthClient.deleteOne in any organization. Without it, no rows.
     deleteOne: { all: true },
   },
 });

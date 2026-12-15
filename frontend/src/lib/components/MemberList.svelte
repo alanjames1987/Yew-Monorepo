@@ -3,7 +3,7 @@
   // page and any open modal live in the URL.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { Plus, SlidersHorizontal, UserMinus } from 'lucide-svelte';
+  import { KeyRound, Plus, SlidersHorizontal, UserMinus } from 'lucide-svelte';
   import { push } from 'svelte-spa-router';
 
   import { getRouteParam, updateRouteQuery } from '$lib/url';
@@ -21,6 +21,8 @@
   import ListPagination from '$lib/components/ListPagination.svelte';
   import IconButton from '$lib/components/IconButton.svelte';
   import ListSkeleton from '$lib/components/ListSkeleton.svelte';
+  import MemberPermissions from '$lib/components/MemberPermissions.svelte';
+  import { canAny, permissionsStore } from '$lib/stores/permissions';
 
   interface Membership {
     id: string;
@@ -51,7 +53,7 @@
   let page = $state(1);
   let isLoading = $state(true);
 
-  let modal = $state<'add' | 'remove' | null>(null);
+  let modal = $state<'add' | 'remove' | 'permissions' | null>(null);
   let target = $state<Membership | null>(null);
   let candidates = $state<UserResult[]>([]);
   let isLoadingCandidates = $state(false);
@@ -144,6 +146,18 @@
     fetchCandidates();
   }
 
+  // What someone can do is set per organization (Trello pdbQfza6), so
+  // only the organization's list offers it
+  const canSeePermissions = $derived(
+    !teamId && canAny($permissionsStore, ['organizationGrant.readMany']),
+  );
+
+  function openPermissions(member: Membership) {
+    modal = 'permissions';
+    target = member;
+    updateRouteQuery({ modal: 'permissions', modalId: member.id });
+  }
+
   function openRemove(member: Membership) {
     modal = 'remove';
     target = member;
@@ -193,11 +207,11 @@
     if (modalParam === 'add') openAdd();
     await fetchMembers();
 
-    if (modalParam === 'remove') {
+    if (modalParam === 'remove' || modalParam === 'permissions') {
       const member = members.find((m) => m.id === modalId);
       if (member) {
         target = member;
-        modal = 'remove';
+        modal = modalParam;
       } else {
         closeModal();
       }
@@ -248,6 +262,14 @@
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
+            {#if canSeePermissions}
+              <IconButton
+                label={`Permissions for ${nameOf(user)}`}
+                onclick={() => openPermissions(member)}
+              >
+                <KeyRound class="h-4 w-4" />
+              </IconButton>
+            {/if}
             <!-- Choose the configs they search with (Trello 8rgMr2wW) -->
             <IconButton
               label={`Settings for ${nameOf(user)}`}
@@ -334,6 +356,31 @@
         {isSaving ? 'Adding...' : 'Add'}
       </Button>
     </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<!-- What they can do in this organization -->
+<Dialog.Root
+  open={modal === 'permissions'}
+  onOpenChange={(open) => {
+    if (!open) closeModal();
+  }}
+>
+  <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+    <Dialog.Header>
+      <Dialog.Title>
+        Permissions for {target ? nameOf(users[target.userId]) : ''}
+      </Dialog.Title>
+      <Dialog.Description>
+        What they can do in this organization. Which integrations they see comes
+        from the teams they're on.
+      </Dialog.Description>
+    </Dialog.Header>
+    {#if target}
+      {#key target.id}
+        <MemberPermissions {organizationId} userId={target.userId} />
+      {/key}
+    {/if}
   </Dialog.Content>
 </Dialog.Root>
 

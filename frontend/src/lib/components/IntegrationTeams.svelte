@@ -1,7 +1,7 @@
 <script lang="ts">
   // Which teams an integration is shared with (Trello 8rgMr2wW). Its owner
-  // shares it with a team, like a GitHub repo; the team's permissions then
-  // decide what its members can do with it.
+  // shares it with a team, like a GitHub repo; everyone on the team can then
+  // read and search it, and only the owner changes it (Trello pdbQfza6).
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { Plus, X } from 'lucide-svelte';
@@ -131,7 +131,7 @@
       <h3 class="text-lg font-semibold">Shared With Teams</h3>
       <p class="text-muted-foreground mt-1 text-sm">
         {isOwner
-          ? "Only you see this integration until you share it with a team. The team's permissions decide what its members can do with it."
+          ? 'Only you see this integration until you share it with a team. Everyone on the team can then read and search it; only you can change it.'
           : 'The teams its owner shared it with.'}
       </p>
     </div>

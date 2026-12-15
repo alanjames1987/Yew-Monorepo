@@ -21,9 +21,10 @@ export const invitationRecipe = defineRecipe<
     createOne: {
       values: { organizationId: 'organizations', createdByUserId: 'self' },
     },
-    // Includes invitations you created, if you hold invitation.readMany on any
-    // team. With invitation.readMany.others on a team, also those created by
-    // anyone in that team's organization. Every other row is left out.
+    // Includes invitations you created, if you hold invitation.readMany in any
+    // organization. With invitation.readMany.others, also those created by
+    // anyone in the organizations where you hold it. Every other row is left
+    // out.
     readMany: {
       rows: {
         field: 'createdByUserId',
@@ -31,9 +32,10 @@ export const invitationRecipe = defineRecipe<
         withOthers: 'organization',
       },
     },
-    // Includes invitations you created, if you hold invitation.readOne on any
-    // team. With invitation.readOne.others on a team, also those created by
-    // anyone in that team's organization. Every other row is left out.
+    // Includes invitations you created, if you hold invitation.readOne in any
+    // organization. With invitation.readOne.others, also those created by
+    // anyone in the organizations where you hold it. Every other row is left
+    // out.
     readOne: {
       rows: {
         field: 'createdByUserId',
@@ -42,9 +44,10 @@ export const invitationRecipe = defineRecipe<
       },
     },
     // Revoking. Includes invitations you created, if you hold
-    // invitation.deleteOne on any team. With invitation.deleteOne.others on a
-    // team, also those created by anyone in that team's organization. The row
-    // is looked up through this filter, so a row outside it is "not found".
+    // invitation.deleteOne in any organization. With
+    // invitation.deleteOne.others, also those created by anyone in the
+    // organizations where you hold it. The row is looked up through this
+    // filter, so a row outside it is "not found".
     deleteOne: {
       rows: {
         field: 'createdByUserId',

@@ -13,25 +13,21 @@ export const organizationUserRecipe = defineRecipe<
   entity: OrganizationUserEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // organizationUser.createOne in some organization or team. The new row's
-    // organizationId must be an organization where you hold the grant (directly
-    // or through a team).
+    // organizationUser.createOne in some organization. The new row's
+    // organizationId must be an organization where you hold the grant.
     createOne: { values: { organizationId: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // organizationUser.readMany. A grant on a team counts for that team's
-    // organization. Every other row is left out, and without the grant no rows
-    // match.
+    // organizationUser.readMany. Every other row is left out, and without the
+    // grant no rows match.
     readMany: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // organizationUser.readOne. A grant on a team counts for that team's
-    // organization. Every other row is left out, and without the grant no rows
-    // match.
+    // organizationUser.readOne. Every other row is left out, and without the
+    // grant no rows match.
     readOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // organizationUser.deleteOne. A grant on a team counts for that team's
-    // organization. Every other row is left out, and without the grant no rows
-    // match. The row to change is looked up through this filter, so a row
-    // outside it is "not found".
+    // organizationUser.deleteOne. Every other row is left out, and without the
+    // grant no rows match. The row to change is looked up through this filter,
+    // so a row outside it is "not found".
     deleteOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).

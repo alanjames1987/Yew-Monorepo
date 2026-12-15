@@ -157,8 +157,8 @@
   <div>
     <h2 class="text-xl font-semibold">Integrations</h2>
     <p class="text-muted-foreground mt-2">
-      Integrations their owners shared with this team. What the team can do with
-      them is set on Permissions. Nothing else of anyone's shows.
+      Integrations their owners shared with this team. Everyone on the team can
+      read and search them; only their owners can change them.
     </p>
   </div>
   <IconButton label="Share an Integration" class="shrink-0" onclick={openShare}>

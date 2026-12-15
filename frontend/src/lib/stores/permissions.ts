@@ -3,7 +3,7 @@ import { writable } from 'svelte/store';
 import { config } from '$lib/config';
 import { authStore } from '$lib/stores/auth';
 
-// What the signed-in user's teams let them do (Trello 8rgMr2wW), so the app
+// What the signed-in user can do (Trello pdbQfza6), so the app
 // can hide what they can't use. Only a convenience: the backend checks
 // every request. null until loaded.
 export const permissionsStore = writable<string[] | null>(null);

@@ -19,18 +19,25 @@ import { secure } from '../../src/common/permission/secure';
 //     Ops team:     gina, erin
 //   in no organization: zoe
 //
-// Permissions belong to teams (Trello 8rgMr2wW). Behind the scenes each
-// organization also has:
-//   - an Admins team: olivia, holding `*`
-//   - an Everyone team: all its members, which holds what a test gives
-//     "@ Default" or "@ Acme"
-// and every person's integrations are shared with each named team they're
-// on (Finance, Sales, Ops), never with Admins or Everyone.
+// Permissions belong to a person in an organization (Trello pdbQfza6):
+// "permission @ Default" is that person's grant in Default. olivia owns both
+// organizations, so she holds `*` in each. Callers get no baseline here, so
+// a test sees exactly the grants it gives.
+//
+// Every person's integrations are shared with each team they're on, so
+// being on Finance shows alice's, bob's and erin's.
 //
 // Results are compared by name ("alice", "Default"), never by id, so a
 // failure reads as "alice saw carol's integration".
 
 type EntityClass = NonNullable<Recipe<any, any>['entity']>;
+
+// How a protected table's rows are owned, read from the recipes
+interface Owners {
+  userFields: Set<string>;
+  organizationFields: Set<string>;
+  integrationFields: Set<string>;
+}
 
 export const USERS = [
   'olivia',
@@ -72,7 +79,7 @@ const STRUCTURE = new Set([
   'organization_user',
   'team',
   'team_user',
-  'team_grant',
+  'organization_grant',
   'team_user_integration',
   'permission',
 ]);
@@ -200,32 +207,10 @@ export class World {
       }
     }
 
-    // Admins (olivia, `*`) and Everyone in each organization
-    for (const organization of ORGANIZATIONS) {
-      const organizationId = this.id(organization);
-      for (const [suffix, members] of [
-        ['admins', ['olivia']],
-        ['everyone', MEMBERS[organization]],
-      ] as const) {
-        const [{ id }] = await query(
-          'INSERT INTO team (organization_id, name) VALUES ($1, $2) RETURNING id',
-          [organizationId, `${organization} ${suffix}`],
-        );
-        this.remember(`${organization} ${suffix}`, id);
-        for (const member of members) {
-          await query(
-            'INSERT INTO team_user (organization_id, team_id, user_id) VALUES ($1, $2, $3)',
-            [organizationId, id, this.id(member)],
-          );
-        }
-      }
-    }
-
     await this.seedProtectedTables();
 
-    // Every named team's members share their integrations with it, so
-    // `.others` on Finance reaches alice's, bob's and erin's integrations.
-    // Nothing is shared with the Admins or Everyone teams.
+    // Every team's members share their integrations with it, so being on
+    // Finance reaches alice's, bob's and erin's integrations
     for (const team of TEAMS) {
       await query(
         `INSERT INTO team_user_integration (team_id, user_integration_id)
@@ -239,14 +224,8 @@ export class World {
   }
 
   // How each protected table is owned, read from the recipes' rules
-  private ownership(): Map<
-    EntityClass,
-    { userFields: Set<string>; organizationFields: Set<string> }
-  > {
-    const owners = new Map<
-      EntityClass,
-      { userFields: Set<string>; organizationFields: Set<string> }
-    >();
+  private ownership(): Map<EntityClass, Owners> {
+    const owners = new Map<EntityClass, Owners>();
     for (const { recipe, rule } of allMethods()) {
       if (!recipe.entity) {
         continue;
@@ -254,6 +233,7 @@ export class World {
       const entry = owners.get(recipe.entity) ?? {
         userFields: new Set<string>(),
         organizationFields: new Set<string>(),
+        integrationFields: new Set<string>(),
       };
       owners.set(recipe.entity, entry);
       if (rule.rows?.is === 'self') {
@@ -264,6 +244,11 @@ export class World {
       }
       if (rule.own) {
         entry.userFields.add(rule.own as string);
+      }
+      // Rows found through the integration they belong to point at their
+      // owner's integration, even where the column may be empty
+      if (rule.rows?.integration && rule.rows.integration !== 'id') {
+        entry.integrationFields.add(rule.rows.integration);
       }
     }
     return owners;
@@ -301,16 +286,23 @@ export class World {
     }
   }
 
-  private async seedTable(
-    metadata: EntityMetadata,
-    owners: { userFields: Set<string>; organizationFields: Set<string> },
-  ) {
+  private async seedTable(metadata: EntityMetadata, owners: Owners) {
     const rows: { owner: string; fields: Record<string, string> }[] = [];
     if (owners.userFields.size) {
       for (const user of USERS) {
         const fields: Record<string, string> = {};
         for (const field of owners.userFields) {
           fields[field] = this.id(user);
+        }
+        for (const field of owners.integrationFields) {
+          const [integration] = await this.dataSource.query(
+            'SELECT id FROM user_integration WHERE user_id = $1 LIMIT 1',
+            [this.id(user)],
+          );
+          if (!integration) {
+            throw new Error('needs a row in user_integration first');
+          }
+          fields[field] = integration.id;
         }
         rows.push({ owner: user, fields });
       }
@@ -490,26 +482,23 @@ export class World {
     return column.length ? text.slice(-Number(column.length)) : text;
   }
 
-  // Replace every team's permissions with these. Keys are user names, for
-  // reading, but a permission belongs to a team, so everyone on it gets it:
-  // "permission @ Finance" goes to the Finance team, and "permission @
-  // Default" to Default's Everyone team. olivia keeps `*` from Admins.
+  // Replace everyone's grants with these: "permission @ Default" is the
+  // person's grant in Default. "... ended" adds it already taken away
+  // (soft-deleted), which must count for nothing.
   async setGrants(grants: Partial<Record<UserName, string[]>>) {
-    await this.dataSource.query(
-      'DELETE FROM team_grant WHERE team_id <> ALL($1)',
-      [ORGANIZATIONS.map((name) => this.id(`${name} admins`))],
-    );
-    for (const organization of ORGANIZATIONS) {
-      await this.dataSource.query(
-        `INSERT INTO team_grant (team_id, permission) VALUES ($1, '*')
-         ON CONFLICT DO NOTHING`,
-        [this.id(`${organization} admins`)],
-      );
-    }
-    for (const list of Object.values(grants)) {
+    await this.dataSource.query('DELETE FROM organization_grant');
+    for (const [user, list] of Object.entries(grants)) {
       for (const entry of list ?? []) {
-        const [permission, scope] = entry.split(' @ ').map((s) => s.trim());
-        const isTeam = (TEAMS as readonly string[]).includes(scope);
+        const ended = entry.endsWith(' ended');
+        const [permission, scope] = entry
+          .replace(/ ended$/, '')
+          .split(' @ ')
+          .map((s) => s.trim());
+        if (!(ORGANIZATIONS as readonly string[]).includes(scope)) {
+          throw new Error(
+            `"${entry}": grants are held in an organization (${ORGANIZATIONS.join(', ')}), never a team`,
+          );
+        }
         const [exists] = await this.dataSource.query(
           'SELECT 1 FROM permission WHERE name = $1',
           [permission],
@@ -520,16 +509,25 @@ export class World {
           );
         }
         await this.dataSource.query(
-          `INSERT INTO team_grant (team_id, permission) VALUES ($1, $2)
-           ON CONFLICT DO NOTHING`,
-          [this.id(isTeam ? scope : `${scope} everyone`), permission],
+          `INSERT INTO organization_grant (organization_id, user_id, permission, deleted_at)
+           VALUES ($1, $2, $3, $4)`,
+          [
+            this.id(scope),
+            this.id(user),
+            permission,
+            ended ? new Date() : null,
+          ],
         );
       }
     }
   }
 
-  caller(user: UserName): Promise<UserCaller> {
-    return loadCaller(this.dataSource, this.id(user));
+  // Without the baseline unless a test asks for it, so grants are explicit
+  caller(
+    user: UserName,
+    baseline: readonly string[] = [],
+  ): Promise<UserCaller> {
+    return loadCaller(this.dataSource, this.id(user), baseline);
   }
 
   // Who owns the rows a caller gets from a method, by name, sorted and

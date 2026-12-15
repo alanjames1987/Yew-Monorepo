@@ -44,7 +44,7 @@ import { IntegrationConfigModule } from './v1/integration-config/integration-con
 import { ApiKeyModule } from './v1/api-key/api-key.module';
 import { ApiKeyAuthModule } from './v1/api-key/api-key-auth.module';
 import { GrantAuthModule } from './v1/grant/grant-auth.module';
-import { TeamGrantModule } from './v1/team-grant/team-grant.module';
+import { OrganizationGrantModule } from './v1/organization-grant/organization-grant.module';
 import { TeamUserIntegrationModule } from './v1/team-user-integration/team-user-integration.module';
 import { InvitationModule } from './v1/invitation/invitation.module';
 import { UserIntegrationContentTaskModule } from './v1/user-integration-content-task/user-integration-content-task.module';
@@ -144,7 +144,7 @@ import { RootController } from './app.controller';
     OrganizationUserModule,
     TeamModule,
     TeamUserModule,
-    TeamGrantModule,
+    OrganizationGrantModule,
     TeamUserIntegrationModule,
     InvitationModule,
     UserSessionModule,

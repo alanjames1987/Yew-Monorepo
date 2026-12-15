@@ -16,9 +16,9 @@ import { TeamEntity } from '../v1/team/entities/team.entity';
 import { TeamService } from '../v1/team/team.service';
 import { TeamUserEntity } from '../v1/team-user/entities/team-user.entity';
 import { TeamUserService } from '../v1/team-user/team-user.service';
-import { TeamGrantEntity } from '../v1/team-grant/entities/team-grant.entity';
+import { OrganizationGrantEntity } from '../v1/organization-grant/entities/organization-grant.entity';
 import { PermissionEntity } from '../v1/permission/entities/permission.entity';
-import { TeamGrantService } from '../v1/team-grant/team-grant.service';
+import { OrganizationGrantService } from '../v1/organization-grant/organization-grant.service';
 import { TeamUserIntegrationEntity } from '../v1/team-user-integration/entities/team-user-integration.entity';
 import { TeamUserIntegrationService } from '../v1/team-user-integration/team-user-integration.service';
 
@@ -71,7 +71,7 @@ import {
       OrganizationUserEntity,
       TeamEntity,
       TeamUserEntity,
-      TeamGrantEntity,
+      OrganizationGrantEntity,
       TeamUserIntegrationEntity,
       PermissionEntity,
       UserIntegrationEntity,
@@ -97,7 +97,7 @@ import {
     OrganizationUserService,
     TeamService,
     TeamUserService,
-    TeamGrantService,
+    OrganizationGrantService,
     TeamUserIntegrationService,
     UserIntegrationService,
     UserIntegrationContentService,

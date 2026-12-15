@@ -34,7 +34,7 @@ import { OrganizationUserEntity } from './entities/organization-user.entity';
 import { OrganizationEntity } from '../organization/entities/organization.entity';
 
 import { organizationUserLogs } from './organization-user.log';
-import { assertOrganizationHasAdmin } from '../../common/permission/admins';
+import { OrganizationGrantService } from '../organization-grant/organization-grant.service';
 import { TeamUserIntegrationService } from '../team-user-integration/team-user-integration.service';
 import { Caller, systemCaller } from '../../common/permission/caller';
 import { secure, assertWrite } from '../../common/permission/secure';
@@ -76,6 +76,7 @@ export class OrganizationUserService {
     private readonly teamService: TeamService,
     private readonly teamUserService: TeamUserService,
     private readonly teamUserIntegrationService: TeamUserIntegrationService,
+    private readonly organizationGrantService: OrganizationGrantService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -230,7 +231,6 @@ export class OrganizationUserService {
     }
 
     try {
-      // Refused if they were the last person who can do everything
       await this.organizationUserRepository.manager.transaction(
         async (manager) => {
           // Their integrations stop being shared with its teams
@@ -239,8 +239,14 @@ export class OrganizationUserService {
             entity.organizationId,
             manager,
           );
+          // Their grants end, kept as history (Trello pdbQfza6)
+          await this.organizationGrantService.deleteManyForUserInOrganization(
+            entity.userId,
+            entity.organizationId,
+            caller.kind === 'user' ? caller.userId : null,
+            manager,
+          );
           await manager.getRepository(OrganizationUserEntity).delete({ id });
-          await assertOrganizationHasAdmin(manager, entity.organizationId);
         },
       );
     } catch (error) {

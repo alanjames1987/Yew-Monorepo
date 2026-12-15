@@ -10,10 +10,9 @@ import type { GrantAction, GrantResource } from '../auth/grant.decorator';
 // design decision, everything else is plumbing.
 //
 // - self: the caller
-// - members: the people the caller's `.others` grants reach (everyone in
-//   an organization the grant is on, or everyone on a team it is on)
-// - organizations: the organizations the caller holds the grant in (a
-//   grant on a team counts for that team's organization)
+// - members: the other members of the organizations where the caller holds
+//   the grant's `.others` form
+// - organizations: the organizations the caller holds the grant in
 export type Subject = 'self' | 'members' | 'organizations';
 
 // Narrows reads, updates and deletes: only rows whose `field` matches.
@@ -22,13 +21,14 @@ export interface RowsRule<Entity> {
   field: keyof Entity & string;
   // Who the field must point at
   is: 'self' | 'organizations';
-  // Also allowed when the caller's team holds the grant ending in `.others`:
-  // - members: rows owned by anyone on that team (API keys, sessions)
-  // - shared: rows of integrations shared with that team (Trello 8rgMr2wW),
-  //   so nothing of an integration shows until its owner shares it
-  // - organization: rows owned by anyone in that team's organization, for
-  //   the people directory, so admins can find who to add to a team
-  withOthers?: 'members' | 'shared' | 'organization';
+  // Also allowed:
+  // - organization: with the grant's `.others` form, rows owned by anyone in
+  //   an organization where the caller holds it (API keys, sessions, the
+  //   people directory)
+  // - shared: rows of integrations shared with a team the caller is on
+  //   (Trello pdbQfza6). Being on the team is enough, no `.others` needed,
+  //   and it's only for reads: changing an integration is for its owner.
+  withOthers?: 'organization' | 'shared';
   // With `shared`: the field holding the integration's id ('id' on the
   // integration itself)
   integration?: keyof Entity & string;
@@ -46,8 +46,8 @@ export interface ReferenceRule {
 //
 // - rows / values / references: the method acts for a caller, under the
 //   grant `resource.permission` (permission defaults to the method name)
-// - all: any row, as long as the caller holds the grant somewhere (for
-//   tables that belong to nobody yet)
+// - all: any row, as long as the caller holds the grant in some
+//   organization (for tables that belong to nobody yet)
 // - own: only the caller's own records, with no grant needed (your
 //   settings, your tutorial progress). Narrows reads by that field, and
 //   checks a create writes the caller into it.

@@ -3,8 +3,9 @@ import { defineRecipe } from '../../common/permission/recipe';
 import { UserIntegrationEntity } from './entities/user-integration.entity';
 import type { UserIntegrationService } from './user-integration.service';
 
-// Integrations belong to the user who connected them. With .others grants,
-// people see each other's. (Trello RF4uCiqn)
+// Integrations belong to the user who connected them (Trello RF4uCiqn).
+// Others can read one once its owner shares it with a team they're on
+// (Trello pdbQfza6); only the owner changes it.
 export const userIntegrationRecipe = defineRecipe<
   UserIntegrationEntity,
   UserIntegrationService
@@ -13,13 +14,12 @@ export const userIntegrationRecipe = defineRecipe<
   entity: UserIntegrationEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // userIntegration.createOne in some organization or team. The new row's
-    // userId must be you.
+    // userIntegration.createOne in some organization. The new row's userId must
+    // be you.
     createOne: { values: { userId: 'self' } },
     // Includes rows whose userId is you, if you hold userIntegration.readMany
-    // in any organization or team. With userIntegration.readMany.others on a
-    // team, also rows of integrations their owners shared with that team. Every
-    // other row is left out, and without the grant no rows match.
+    // in any organization. Also rows of integrations shared with a team you're
+    // on. Every other row is left out, and without the grant no rows match.
     readMany: {
       rows: {
         field: 'userId',
@@ -29,9 +29,8 @@ export const userIntegrationRecipe = defineRecipe<
       },
     },
     // Includes rows whose userId is you, if you hold userIntegration.readOne in
-    // any organization or team. With userIntegration.readOne.others on a team,
-    // also rows of integrations their owners shared with that team. Every other
-    // row is left out, and without the grant no rows match.
+    // any organization. Also rows of integrations shared with a team you're on.
+    // Every other row is left out, and without the grant no rows match.
     readOne: {
       rows: {
         field: 'userId',
@@ -40,34 +39,16 @@ export const userIntegrationRecipe = defineRecipe<
         integration: 'id',
       },
     },
-    // Includes rows whose userId is you, if you hold userIntegration.updateOne
-    // in any organization or team. With userIntegration.updateOne.others on a
-    // team, also rows of integrations their owners shared with that team. Every
-    // other row is left out, and without the grant no rows match. The row to
-    // change is looked up through this filter, so a row outside it is "not
-    // found".
-    updateOne: {
-      rows: {
-        field: 'userId',
-        is: 'self',
-        withOthers: 'shared',
-        integration: 'id',
-      },
-    },
-    // Includes rows whose userId is you, if you hold userIntegration.deleteOne
-    // in any organization or team. With userIntegration.deleteOne.others on a
-    // team, also rows of integrations their owners shared with that team. Every
-    // other row is left out, and without the grant no rows match. The row to
-    // change is looked up through this filter, so a row outside it is "not
-    // found".
-    deleteOne: {
-      rows: {
-        field: 'userId',
-        is: 'self',
-        withOthers: 'shared',
-        integration: 'id',
-      },
-    },
+    // Includes rows whose userId is you, if you hold userIntegration.updateOne in any
+    // organization. Only the owner: being on a team an integration is shared
+    // with gives read access, never this (Trello pdbQfza6). The row to change
+    // is looked up through this filter, so a row outside it is "not found".
+    updateOne: { rows: { field: 'userId', is: 'self' } },
+    // Includes rows whose userId is you, if you hold userIntegration.deleteOne in any
+    // organization. Only the owner: being on a team an integration is shared
+    // with gives read access, never this (Trello pdbQfza6). The row to change
+    // is looked up through this filter, so a row outside it is "not found".
+    deleteOne: { rows: { field: 'userId', is: 'self' } },
     // No restriction for workers, which see every row. A user calling this is
     // refused before any query runs.
     readOnePolling: { system: 'the poller and credential refresh' },
@@ -81,9 +62,8 @@ export const userIntegrationRecipe = defineRecipe<
         'SearchService, after narrowing to the people the caller can search',
     },
     // A write, so nothing is filtered: it is refused unless you hold
-    // userIntegration.createOne in some organization or team. The new row's
-    // userId must be you.
-    // Starting OAuth connects your own account
+    // userIntegration.createOne in some organization. The new row's userId must
+    // be you. Starting OAuth connects your own account
     authorize: { permission: 'createOne', values: { userId: 'self' } },
     // No restriction: this runs without a caller (see the reason).
     callback: {

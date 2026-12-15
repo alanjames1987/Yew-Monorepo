@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { AddressInfo } from 'net';
-import { shareWithAdmins } from '../util/as-member';
+import { shareWithMain } from '../util/as-member';
 
 // See test/mcp/mcp-sdk-client.d.ts for why these are imported by exact
 // dist path rather than the package's ./client subpath export.
@@ -163,7 +163,7 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
         nextSyncAt: new Date(),
       }),
     );
-    await shareWithAdmins(options.dataSource, theirs.id);
+    await shareWithMain(options.dataSource, theirs.id);
 
     const { client, transport } = await connectClient({ Cookie: cookie });
 

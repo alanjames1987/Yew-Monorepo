@@ -135,7 +135,7 @@ describe('UserSessionController (e2e)', () => {
     });
 
     it("(success) an admin's userId filter leaves only their own", async () => {
-      // Both on Admins, so each one's grants reach the other's sessions
+      // user owns the organization, so holds `*`, which reaches everyone's
       const other = await createUserAndSessionCookie({
         options,
         user: userMock.user2,

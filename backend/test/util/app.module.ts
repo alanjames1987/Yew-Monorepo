@@ -61,7 +61,7 @@ const REPOSITORIES: any = {};
 // Tests insert accounts straight through these repositories, skipping
 // UserService.createOne, which puts a new account in the default
 // organization (Trello yZHpHevi). Do the same here so test data looks like
-// real data, and put them on its Admins team. Only these test-facing wrappers
+// real data, and give them `*` there. Only these test-facing wrappers
 // change; the app's repositories don't.
 function fillOrganizationOnSave(app: NestExpressApplication) {
   const organizationService = app.get(OrganizationService);
@@ -100,18 +100,16 @@ function fillOrganizationOnSave(app: NestExpressApplication) {
     (user) =>
       dataSource.transaction(async (manager) => {
         await organizationService.addUserToDefault(user.id, manager);
-        // Every test user may do everything, like the existing accounts the
-        // team permissions migration put on Admins: they join the default
-        // organization's Admins team. Tests about missing permissions use
+        // Every test user may do everything, like the accounts the
+        // organization grants migration gave `*`: they hold `*` in the
+        // default organization. Tests about missing permissions use
         // asMember or onlyPermissions.
         await manager.query(
-          `INSERT INTO team_user (organization_id, team_id, user_id)
-           SELECT team.organization_id, team.id, $1
-           FROM team
-           JOIN organization ON organization.id = team.organization_id
-           JOIN team_grant ON team_grant.team_id = team.id
-           WHERE organization.is_default AND team_grant.permission = '*'
-           ON CONFLICT DO NOTHING`,
+          `INSERT INTO organization_grant (organization_id, user_id, permission)
+           SELECT organization.id, $1, '*'
+           FROM organization
+           WHERE organization.is_default
+             AND organization.owner_user_id <> $1`,
           [user.id],
         );
       }),

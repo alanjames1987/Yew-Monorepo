@@ -8,8 +8,9 @@ import { OrganizationService } from '../../../src/v1/organization/organization.s
 import { OrganizationUserService } from '../../../src/v1/organization-user/organization-user.service';
 import { systemCaller } from '../../../src/common/permission/caller';
 
-// Sharing integrations with teams (Trello 8rgMr2wW), like GitHub repos: a
-// team's `.others` permissions reach only the integrations shared with it.
+// Sharing integrations with teams (Trello 8rgMr2wW), like GitHub repos:
+// everyone on a team reads what's shared with it, and nothing else of
+// anyone's (Trello pdbQfza6).
 describe('Sharing integrations with teams (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
@@ -62,6 +63,11 @@ describe('Sharing integrations with teams (e2e)', () => {
   }
 
   beforeEach(async () => {
+    // Someone else owns the organization (and so holds `*`)
+    await createUserAndSessionCookie({
+      options,
+      user: { ...userMock.user, email: 'organization-owner@test.com' },
+    });
     const owner = await createUserAndSessionCookie({
       options,
       user: userMock.user,
@@ -83,7 +89,7 @@ describe('Sharing integrations with teams (e2e)', () => {
     );
     organizationId = organization.id;
 
-    // Sales: both of them, and seeing each other's shared integrations
+    // Sales: both of them, so they see what each other shares with it
     const [sales] = await query(
       `INSERT INTO team (organization_id, name) VALUES ($1, 'Sales') RETURNING id`,
       [organizationId],
@@ -95,11 +101,6 @@ describe('Sharing integrations with teams (e2e)', () => {
         [organizationId, salesId, userId],
       );
     }
-    await query(
-      `INSERT INTO team_grant (team_id, permission)
-       VALUES ($1, 'userIntegration.readMany.others')`,
-      [salesId],
-    );
 
     sharedId = await integration(ownerId, 'Work Gmail');
     privateId = await integration(ownerId, 'Personal Gmail');
@@ -190,14 +191,6 @@ describe('Sharing integrations with teams (e2e)', () => {
     const theirs = await integration(teammateId, 'Teammate Gmail');
     await share(teammateCookie, theirs).expect(201);
 
-    // Someone must still be able to do everything once they've gone
-    const [admins] = await query(
-      `SELECT team_id AS id FROM team_grant WHERE permission = '*'`,
-    );
-    await query(
-      'INSERT INTO team_user (organization_id, team_id, user_id) VALUES ($1, $2, $3)',
-      [organizationId, admins.id, ownerId],
-    );
     const [membership] = await query(
       'SELECT id FROM organization_user WHERE user_id = $1',
       [teammateId],

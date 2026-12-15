@@ -25,12 +25,8 @@ import { teamLogs } from './team.log';
 import { Caller } from '../../common/permission/caller';
 import { secure, assertWrite } from '../../common/permission/secure';
 import { teamRecipe } from './team.permission';
-import { TeamGrantService } from '../team-grant/team-grant.service';
-import { MEMBER_PERMISSIONS } from '../permission/permission.list';
-import { assertOrganizationHasAdmin } from '../../common/permission/admins';
 
 const DEFAULT_TEAM_NAME = 'Main';
-const ADMINS_TEAM_NAME = 'Admins';
 
 // Domain types
 
@@ -67,7 +63,6 @@ export class TeamService {
   constructor(
     @InjectRepository(TeamEntity)
     private readonly teamRepository: Repository<TeamEntity>,
-    private readonly teamGrantService: TeamGrantService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
   ) {}
@@ -125,8 +120,8 @@ export class TeamService {
 
   /**
    * Create a new organization's "Main" team. Everyone who joins the
-   * organization is put on it, and it starts with MEMBER_PERMISSIONS: use
-   * Yew Search for yourself, and nothing of anyone else's.
+   * organization is put on it. Like every team it holds no permissions
+   * (Trello pdbQfza6): it's for sharing integrations with everyone.
    */
   async createDefaultOne(
     organizationId: string,
@@ -141,54 +136,7 @@ export class TeamService {
         isDefault: true,
       }),
     );
-    await this.teamGrantService.createMany(
-      saved.id,
-      MEMBER_PERMISSIONS,
-      manager,
-    );
-
     return this.toTeam(saved);
-  }
-
-  /** Create an "Admins" team holding `*`: whoever is on it runs the organization. */
-  async createAdminsOne(
-    organizationId: string,
-    manager: EntityManager,
-  ): Promise<Team> {
-    const repository = manager.getRepository(TeamEntity);
-
-    const saved = await repository.save(
-      repository.create({
-        organizationId,
-        name: ADMINS_TEAM_NAME,
-        isDefault: false,
-      }),
-    );
-    await this.teamGrantService.createMany(saved.id, ['*'], manager);
-
-    return this.toTeam(saved);
-  }
-
-  /** A team in the organization holding `*`, or null if there's none. */
-  async readAdminsOne(
-    organizationId: string,
-    manager: EntityManager,
-  ): Promise<Team | null> {
-    const [row]: { id: string }[] = await manager.query(
-      `SELECT team.id FROM team
-       JOIN team_grant ON team_grant.team_id = team.id
-       WHERE team.organization_id = $1 AND team_grant.permission = '*'
-       ORDER BY (team.name = $2) DESC, team.created_at
-       LIMIT 1`,
-      [organizationId, ADMINS_TEAM_NAME],
-    );
-    if (!row) {
-      return null;
-    }
-    const entity = await manager
-      .getRepository(TeamEntity)
-      .findOne({ where: { id: row.id } });
-    return entity ? this.toTeam(entity) : null;
   }
 
   /** The organization's "Main" team, or null if there's no such organization. */
@@ -207,7 +155,7 @@ export class TeamService {
     values: TeamReadManyInput,
   ): Promise<{ total: number; results: Team[] }> {
     const qb = this.teamRepository.createQueryBuilder('team');
-    // Only rows in organizations (or teams) where this caller holds the grant
+    // Only rows in organizations where this caller holds the grant
     secure(qb, teamRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 
@@ -262,11 +210,7 @@ export class TeamService {
       throw new TeamDefaultDeleteError(id);
     }
 
-    // Refused if it was the last team holding `*` with anyone on it
-    await this.teamRepository.manager.transaction(async (manager) => {
-      await manager.getRepository(TeamEntity).delete({ id });
-      await assertOrganizationHasAdmin(manager, entity.organizationId);
-    });
+    await this.teamRepository.delete({ id });
 
     this.logger.logWithContext(
       teamLogs.deleteOneComplete.replace({ id }),

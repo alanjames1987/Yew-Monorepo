@@ -19,18 +19,18 @@ export const userSettingRecipe = defineRecipe<
     // you and nothing else. The row to change is looked up through this filter,
     // so a row outside it is "not found".
     updateOne: { own: 'userId' },
-    // Includes rows whose userId is you, if you hold userSetting.readOne on
-    // any team. With userSetting.readOne.others on a team, also everyone in
-    // that team's organization. Every other row is left out, and without
+    // Includes rows whose userId is you, if you hold userSetting.readOne in any
+    // organization. With userSetting.readOne.others, also everyone in the
+    // organizations where you hold it. Every other row is left out, and without
     // the grant no rows match.
     readForUser: {
       permission: 'readOne',
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose userId is you, if you hold userSetting.updateOne
-    // on any team. With userSetting.updateOne.others on a team, also
-    // everyone in that team's organization. Every other row is left out,
-    // and without the grant no rows match.
+    // Includes rows whose userId is you, if you hold userSetting.updateOne in
+    // any organization. With userSetting.updateOne.others, also everyone in the
+    // organizations where you hold it. Every other row is left out, and without
+    // the grant no rows match.
     updateOneForUser: {
       permission: 'updateOne',
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },

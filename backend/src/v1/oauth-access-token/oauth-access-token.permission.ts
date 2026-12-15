@@ -20,26 +20,27 @@ export const oauthAccessTokenRecipe = defineRecipe<
       open: 'the MCP guard resolves a bearer token before there is a caller',
     },
     // Includes rows whose userId is you, if you hold oauthAccessToken.readMany
-    // in any organization or team. With oauthAccessToken.readMany.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match.
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // in any organization. With oauthAccessToken.readMany.others in an
+    // organization, also rows whose userId is any member of it. Every other row
+    // is left out, and without the grant no rows match.
+    readMany: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
     // Includes rows whose userId is you, if you hold oauthAccessToken.readOne
-    // in any organization or team. With oauthAccessToken.readOne.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match.
-    readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // in any organization. With oauthAccessToken.readOne.others in an
+    // organization, also rows whose userId is any member of it. Every other row
+    // is left out, and without the grant no rows match.
+    readOne: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
     // Includes rows whose userId is you, if you hold oauthAccessToken.deleteOne
-    // in any organization or team. With oauthAccessToken.deleteOne.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match. The row to change is looked up through this filter, so a
-    // row outside it is "not found".
+    // in any organization. With oauthAccessToken.deleteOne.others in an
+    // organization, also rows whose userId is any member of it. Every other row
+    // is left out, and without the grant no rows match. The row to change is
+    // looked up through this filter, so a row outside it is "not found".
     revokeOne: {
       permission: 'deleteOne',
-      rows: { field: 'userId', is: 'self', withOthers: 'members' },
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).

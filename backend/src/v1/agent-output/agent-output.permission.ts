@@ -20,18 +20,18 @@ export const agentOutputRecipe = defineRecipe<
     // filter, so a row outside it is "not found".
     complete: { own: 'userId' },
     // Includes rows whose userId is you, if you hold agentOutput.readMany in
-    // any organization or team. Every other row is left out, and without the
-    // grant no rows match.
-    // Reopening your own search shows your own saved answer
+    // any organization. Every other row is left out, and without the grant no
+    // rows match. Reopening your own search shows your own saved answer
     readOneForSearch: {
       permission: 'readMany',
       rows: { field: 'userId', is: 'self' },
     },
     // Includes rows whose userId is you, if you hold agentOutput.readMany in
-    // any organization or team. With agentOutput.readMany.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match.
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // any organization. With agentOutput.readMany.others in an organization,
+    // also rows whose userId is any member of it. Every other row is left out,
+    // and without the grant no rows match.
+    readMany: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
   },
 });

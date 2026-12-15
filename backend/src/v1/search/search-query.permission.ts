@@ -21,16 +21,18 @@ export const searchQueryRecipe = defineRecipe<
     // Only ever your own search, right after it runs
     setTopResultsIfEmpty: { own: 'userId' },
     // Includes rows whose userId is you, if you hold searchQuery.readOne in any
-    // organization or team. With searchQuery.readOne.others on an organization,
-    // also rows whose userId is any member of it; on a team, only that team's
-    // members. Every other row is left out, and without the grant no rows
-    // match.
-    readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // organization. With searchQuery.readOne.others in an organization, also
+    // rows whose userId is any member of it. Every other row is left out, and
+    // without the grant no rows match.
+    readOne: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
     // Includes rows whose userId is you, if you hold searchQuery.readMany in
-    // any organization or team. With searchQuery.readMany.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match.
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // any organization. With searchQuery.readMany.others in an organization,
+    // also rows whose userId is any member of it. Every other row is left out,
+    // and without the grant no rows match.
+    readMany: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
   },
 });

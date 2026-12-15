@@ -1,7 +1,7 @@
-// Team permissions in plain words (Trello 8rgMr2wW). Every permission string
+// Permissions in plain words (Trello pdbQfza6). Every permission string
 // belongs to exactly one bundle; `*` is the Admin switch, outside them all.
-// The team page turns a bundle on or off as a whole; Advanced shows the raw
-// strings.
+// These are only how the page groups them, not roles: the member page turns
+// a bundle on or off as a whole, and Advanced shows the raw strings.
 
 export interface Bundle {
   key: string;
@@ -16,13 +16,6 @@ const CONFIGS = [
   'ragConfig',
   'agentConfig',
   'citationConfig',
-];
-const INTEGRATION_RESOURCES = [
-  'userIntegration',
-  'userIntegrationContent',
-  'userIntegrationContentTask',
-  'userIntegrationEmbeddingConfig',
-  'search',
 ];
 const DEVELOPER_RESOURCES = [
   'apiKey',
@@ -54,39 +47,24 @@ const MANAGE_PEOPLE = new Set([
 // Order matters: the first match wins, and "use" catches the rest
 export const BUNDLES: Bundle[] = [
   {
-    key: 'shared-read',
-    label: 'See integrations shared with this team',
-    description:
-      'Read and search the integrations and content teammates share with this team. Nothing shows until its owner shares it.',
-    matches: (p) =>
-      isOthers(p) && INTEGRATION_RESOURCES.includes(resourceOf(p)) && isRead(p),
-  },
-  {
-    key: 'shared-manage',
-    label: 'Manage integrations shared with this team',
-    description:
-      'Change, sync, re-index and delete the integrations shared with this team.',
-    matches: (p) =>
-      isOthers(p) && INTEGRATION_RESOURCES.includes(resourceOf(p)),
-  },
-  {
     key: 'history',
-    label: "See teammates' search history",
-    description: 'The searches, answers and agent runs of people on this team.',
+    label: "See other people's search history",
+    description:
+      'The searches, answers and agent runs of everyone in the organization.',
     matches: (p) => isOthers(p) && HISTORY_RESOURCES.includes(resourceOf(p)),
   },
   {
     key: 'invitations',
     label: 'Invite people',
     description:
-      "Make sign-up links that put someone on a team, and see or revoke anyone's. Inviting also needs Manage members and teams.",
+      "Make sign-up links that put someone in the organization and on a team, and see or revoke anyone's. Inviting also needs Manage members and teams.",
     matches: (p) => resourceOf(p) === 'invitation',
   },
   {
     key: 'accounts',
-    label: "Manage teammates' accounts",
+    label: "Manage other people's accounts",
     description:
-      'Edit and delete the accounts, API keys, sessions and app connections of people on this team.',
+      'Edit and delete the accounts, API keys, sessions and app connections of everyone in the organization.',
     matches: (p) => isOthers(p) && resourceOf(p) !== 'userSetting',
   },
   {
@@ -117,21 +95,21 @@ export const BUNDLES: Bundle[] = [
     key: 'people',
     label: 'Manage members and teams',
     description:
-      'Add and remove people, create accounts, and create, rename and delete teams.',
+      'Add and remove people, create accounts, and create, rename and delete teams. Someone who can put people on teams can put themselves on any team, and so see everything shared with it.',
     matches: (p) => MANAGE_PEOPLE.has(p),
   },
   {
     key: 'permissions',
-    label: 'Change team permissions',
+    label: 'Change permissions',
     description:
-      'Change what any team can do, including this one. Only give this to people you trust like an admin.',
-    matches: (p) => resourceOf(p) === 'teamGrant',
+      'Change what anyone in the organization can do, including themselves. Only give this to people you trust like an admin.',
+    matches: (p) => resourceOf(p) === 'organizationGrant',
   },
   {
     key: 'use',
     label: 'Use Yew Search for themselves',
     description:
-      'Connect their own integrations, search them, use answers and agents, and share their integrations with teams.',
+      "Connect their own integrations, search them and what's shared with their teams, use answers and agents, and share their integrations with teams.",
     matches: () => true,
   },
 ];
@@ -145,8 +123,6 @@ export const DISPLAY_ORDER = [
   'use',
   'developer',
   'pick-configs',
-  'shared-read',
-  'shared-manage',
   'history',
   'accounts',
   'configs',

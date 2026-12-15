@@ -14,23 +14,26 @@ export const userSessionRecipe = defineRecipe<
     // No restriction: this runs without a caller (see the reason).
     createOne: { open: 'logging in' },
     // Includes rows whose userId is you, if you hold userSession.readOne in any
-    // organization or team. With userSession.readOne.others on an organization,
-    // also rows whose userId is any member of it; on a team, only that team's
-    // members. Every other row is left out, and without the grant no rows
-    // match.
-    readOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // organization. With userSession.readOne.others in an organization, also
+    // rows whose userId is any member of it. Every other row is left out, and
+    // without the grant no rows match.
+    readOne: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
     // Includes rows whose userId is you, if you hold userSession.readMany in
-    // any organization or team. With userSession.readMany.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match.
-    readMany: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // any organization. With userSession.readMany.others in an organization,
+    // also rows whose userId is any member of it. Every other row is left out,
+    // and without the grant no rows match.
+    readMany: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
     // Includes rows whose userId is you, if you hold userSession.deleteOne in
-    // any organization or team. With userSession.deleteOne.others on an
-    // organization, also rows whose userId is any member of it; on a team, only
-    // that team's members. Every other row is left out, and without the grant
-    // no rows match. The row to change is looked up through this filter, so a
-    // row outside it is "not found".
-    deleteOne: { rows: { field: 'userId', is: 'self', withOthers: 'members' } },
+    // any organization. With userSession.deleteOne.others in an organization,
+    // also rows whose userId is any member of it. Every other row is left out,
+    // and without the grant no rows match. The row to change is looked up
+    // through this filter, so a row outside it is "not found".
+    deleteOne: {
+      rows: { field: 'userId', is: 'self', withOthers: 'organization' },
+    },
   },
 });

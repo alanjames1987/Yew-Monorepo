@@ -3,7 +3,7 @@ import { SecureRefusedError, secure } from '../../src/common/permission/secure';
 import {
   MEMBERS,
   RecipeMethod,
-  TEAM_ORGANIZATION,
+  TEAMS,
   USERS,
   UserName,
   World,
@@ -52,7 +52,7 @@ describe('Permission invariants', () => {
     '%s checks a permission that exists',
     async (_label, m) => {
       const names = [m.permission!];
-      if (m.rule.rows?.withOthers === 'members') {
+      if (m.rule.rows?.withOthers === 'organization') {
         names.push(`${m.permission}.others`);
       }
       const rows: { name: string }[] = await world.dataSource.query(
@@ -80,13 +80,34 @@ describe('Permission invariants', () => {
 
   // The widest grant a rule takes: .others where it reaches members
   const others = (m: RecipeMethod) =>
-    m.rule.rows?.withOthers === 'members'
+    m.rule.rows?.withOthers === 'organization'
       ? `${m.permission}.others`
       : m.permission!;
 
-  // What a plain grant reaches: your own rows, or the organization's rows
-  const plain = (m: RecipeMethod, user: UserName, organization: string) =>
-    m.rule.rows!.is === 'self' ? [user] : [organization];
+  // The teams each person is on
+  const teamsOf = (user: UserName) =>
+    TEAMS.filter((team) => MEMBERS[team].includes(user));
+
+  // What a plain grant reaches: your own rows, or the organization's rows.
+  // Where integrations are shared, also those of everyone on your teams,
+  // since sharing an integration with a team shares it with all of them.
+  const plain = (m: RecipeMethod, user: UserName, organization: string) => {
+    if (m.rule.rows!.is !== 'self') {
+      return [organization];
+    }
+    if (m.rule.rows!.withOthers === 'shared') {
+      return sorted([user, ...teamsOf(user).flatMap((team) => MEMBERS[team])]);
+    }
+    return [user];
+  };
+
+  // Teams only give read access (Trello pdbQfza6)
+  it.each(
+    table(rowsMethods.filter((m) => m.rule.rows!.withOthers === 'shared')),
+  )('%s widens by teams only for a read', (_label, m) => {
+    const [resource, action] = m.permission!.split('.');
+    expect(resource === 'search' || action.startsWith('read')).toBe(true);
+  });
 
   describe.each(table(rowsMethods))('%s', (_label, m) => {
     it('without any grant, nobody but the owner sees a row', async () => {
@@ -115,7 +136,7 @@ describe('Permission invariants', () => {
       requireSeeded(m);
       await world.setGrants({ alice: [`${others(m)} @ Default`] });
       const expected =
-        m.rule.rows!.withOthers === 'members'
+        m.rule.rows!.withOthers === 'organization'
           ? sorted(MEMBERS.Default)
           : plain(m, 'alice', 'Default');
       expect(
@@ -123,40 +144,44 @@ describe('Permission invariants', () => {
       ).toEqual(expected);
     });
 
-    it('.others on a team reaches only that team', async () => {
+    it('a grant in Acme reaches Acme, never Default', async () => {
       requireSeeded(m);
-      await world.setGrants({ alice: [`${others(m)} @ Finance`] });
+      await world.setGrants({ gina: [`${others(m)} @ Acme`] });
       const expected =
-        m.rule.rows!.withOthers === 'members'
-          ? sorted(MEMBERS.Finance)
-          : plain(m, 'alice', TEAM_ORGANIZATION.Finance);
+        m.rule.rows!.withOthers === 'organization'
+          ? sorted(MEMBERS.Acme)
+          : plain(m, 'gina', 'Acme');
       expect(
-        await world.visible(m.recipe, m.method, await world.caller('alice')),
+        await world.visible(m.recipe, m.method, await world.caller('gina')),
       ).toEqual(expected);
     });
 
-    it('a grant on a team never reaches more than the same grant on its organization', async () => {
+    it('a grant that was taken away counts for nothing', async () => {
       requireSeeded(m);
-      await world.setGrants({ alice: [`${others(m)} @ Finance`] });
-      const onTeam = await world.visible(
-        m.recipe,
-        m.method,
-        await world.caller('alice'),
-      );
-      await world.setGrants({ alice: [`${others(m)} @ Default`] });
-      const onOrganization = await world.visible(
-        m.recipe,
-        m.method,
-        await world.caller('alice'),
-      );
-      expect(onOrganization).toEqual(expect.arrayContaining(onTeam));
+      await world.setGrants({ alice: [`${others(m)} @ Default ended`] });
+      expect(
+        await world.visible(m.recipe, m.method, await world.caller('alice')),
+      ).toEqual([]);
     });
 
-    // olivia is on both organizations' Admins teams (`*`), alone. Owning
-    // gives nothing (Trello 8rgMr2wW): `*` reaches the organizations'
-    // things, but other people's only through teammates, and she has none.
-    it("an admin reaches their organizations' things, but only their teammates' own things", async () => {
+    it('a grant in an organization you are not in counts for nothing', async () => {
       requireSeeded(m);
+      await world.setGrants({ zoe: [`${others(m)} @ Default`] });
+      expect(
+        await world.visible(m.recipe, m.method, await world.caller('zoe')),
+      ).toEqual([]);
+    });
+
+    // olivia owns both organizations, so she holds `*` in each (Trello
+    // pdbQfza6): the organizations' things, but other people's integrations
+    // only through her teams, and she's on none.
+    it("an owner reaches their organizations' things, but integrations only through teams", async () => {
+      requireSeeded(m);
+      // Someone else holds something in each, so grant tables have rows
+      await world.setGrants({
+        frank: ['team.readMany @ Default'],
+        gina: ['team.readMany @ Acme'],
+      });
       // The people directory reaches everyone in her organizations
       const expected =
         m.rule.rows!.is !== 'self'
@@ -182,9 +207,9 @@ describe('Permission invariants', () => {
       expect(seen).not.toContain('Acme');
     });
 
-    it("a team you're not on gives you nothing", async () => {
+    it("someone else's grant gives you nothing", async () => {
       requireSeeded(m);
-      await world.setGrants({ carol: [`${others(m)} @ Sales`] });
+      await world.setGrants({ carol: [`${others(m)} @ Default`] });
       expect(
         await world.visible(m.recipe, m.method, await world.caller('alice')),
       ).toEqual([]);
