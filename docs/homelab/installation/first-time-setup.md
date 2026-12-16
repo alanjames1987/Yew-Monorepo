@@ -45,7 +45,7 @@ Click **Let's Go** to follow it, or **Skip for Now** to close it. Either way, th
 
 ## 4. Connect Your Data
 
-Search has nothing to find until you connect at least one integration. Go to [Browse Integrations](/homelab/integrations/browse-integrations) and add one. A website (with the [web crawler](/homelab/add-ons/web-crawler)) or an FTP server needs the least setup. Gmail and Google Calendar need a Google Cloud project first, see [Gmail and Google Calendar](/homelab/integrations/google).
+Search has nothing to find until you connect at least one integration. Go to [Browse Integrations](/homelab/integrations/browse-integrations) and add one. A website (with the [web crawler](/homelab/add-ons/web-crawler)) or an FTP server needs the least setup. Gmail and Google Calendar need a Google Cloud project first, see [Gmail](/homelab/integrations/gmail) or [Google Calendar](/homelab/integrations/google-calendar).
 
 Once the first sync runs, try a search. Results come from keyword matching until you add an [embedding config](/homelab/configs/embedding-configs), attach it to the integration, and select it on the search page (or set it as your search default in [Settings](/homelab/account/settings)).
 

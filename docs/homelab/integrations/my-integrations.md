@@ -60,4 +60,4 @@ There's no button to detach a config from one integration. Deleting the config o
 
 ## Updates and Deletes
 
-When an item changes at the source, the next sync that fetches it again replaces Yew Search's copy, including its embeddings. When an item is removed at the source, Yew Search removes it from search once the integration notices. What each integration notices, and when, is listed per integration in [Browse Integrations](/homelab/integrations/browse-integrations#available-integrations).
+When an item changes at the source, the next sync that fetches it again replaces Yew Search's copy, including its embeddings. When an item is removed at the source, Yew Search removes it from search once the integration notices. What each integration notices, and when, is listed on each integration's page, linked from [Browse Integrations](/homelab/integrations/browse-integrations#available-integrations).

@@ -11,7 +11,7 @@ sidebar_label: Web Crawler Add-On
 
 ## What It Is
 
-The [Crawler integration](/homelab/integrations/browse-integrations#crawler) starts at a page you give it, follows that site's links to the depth you choose, and indexes each page. The add-on is two containers:
+The [Crawler integration](/homelab/integrations/crawler) starts at a page you give it, follows that site's links to the depth you choose, and indexes each page. The add-on is two containers:
 
 - **A headless browser** (browserless Chromium) that loads each page the way your browser does, JavaScript included. Many sites build their content with JavaScript, and a plain download would find an empty page. The Crawler integration always renders through this browser, which is why it can't run without the add-on.
 - **A Tor proxy** that the browser fetches pages through, so the sites you crawl never see your home IP address. Tor is built for exactly this kind of privacy. When a site answers "too many requests" (429) or "busy" (503), the crawler switches to a new Tor route and tries the page again later.
@@ -135,7 +135,7 @@ Both should be `Up`, and the proxy `healthy`.
 2. Optionally, enter a **Name** for it.
 3. Enter the **Seed URL**: the page to start from, such as a site's home page. The crawler only follows links on the same host name as this page.
 4. Choose a **Max Crawl Depth**: how many links away from the seed page to go. Leave it blank for `2`. Start small (2 or 3), because the number of pages grows quickly with depth. A value of `0` is treated as `2`.
-5. Set **Refresh Mode**. For a site that changes, use `stale_only` and set **Refresh Interval (Minutes)** (default `1440`, one day). The default, `new_only`, never fetches a known page again, so it doesn't find pages added to the site after the first crawl. See [Refresh Mode](/homelab/integrations/browse-integrations#refresh-mode).
+5. Set **Refresh Mode**. For a site that changes, use `stale_only` and set **Refresh Interval (Minutes)** (default `1440`, one day). The default, `new_only`, never fetches a known page again, so it doesn't find pages added to the site after the first crawl. See [Refresh Mode](/homelab/integrations/crawler#refresh-mode).
 6. Click **Add Integration**.
 
 The first pages show up in search within a few minutes. The integration's page in [My Integrations](/homelab/integrations/my-integrations) shows how many it has indexed so far.

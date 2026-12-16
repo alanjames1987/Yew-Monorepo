@@ -284,7 +284,7 @@ To use Yew Search from other devices, change the `8443` addresses to the backend
 For HTTPS or a domain name, put a reverse proxy (Traefik, Caddy, nginx) in front of the two ports and use the addresses the proxy serves. The Compose file doesn't include a proxy, because it depends on how you expose your network.
 
 :::note Gmail and Google Calendar need HTTPS or localhost
-Google only sends you back to an `https` address or to `localhost`, never to a plain LAN IP. If you plan to connect Gmail or Google Calendar from another device, give the backend an HTTPS address first. See [Gmail and Google Calendar](/homelab/integrations/google).
+Google only sends you back to an `https` address or to `localhost`, never to a plain LAN IP. If you plan to connect Gmail or Google Calendar from another device, give the backend an HTTPS address first. See [Gmail](/homelab/integrations/gmail) or [Google Calendar](/homelab/integrations/google-calendar).
 :::
 
 To publish on different host ports, change the left side of the `ports` entries (for example `'9000:3000'`), and update the addresses to match.

@@ -24,8 +24,20 @@ const sidebars: SidebarsConfig = {
       label: 'Integrations',
       items: [
         'integrations/browse-integrations',
+        {
+          type: 'category',
+          label: 'Available Integrations',
+          items: [
+            'integrations/crawler',
+            'integrations/ftp',
+            'integrations/gmail',
+            'integrations/google-calendar',
+            'integrations/jellyfin',
+            'integrations/nextcloud-talk',
+            'integrations/trello',
+          ],
+        },
         'add-ons/web-crawler',
-        'integrations/google',
         'integrations/my-integrations',
         'integrations/tasks',
       ],
