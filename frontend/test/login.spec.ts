@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { Client } from 'pg';
-import * as argon2 from 'argon2';
+import { seedUser as seedInstalledUser } from './util/user.mock';
 
 // Trello ioOIGM1v - full-stack frontend tests. These run against the real
 // backend (see the frontend-tests workflow) and manage data directly in
@@ -35,15 +35,11 @@ function createDbClient(): Client {
 
 let db: Client;
 
-// Insert a user exactly like the backend's UserEntity hashPassword hook
-// (argon2.hash of the plaintext). id / name / timestamps take column
-// defaults.
+// A user the way a finished install has one: in the default organization,
+// which they own. A user with no organization means first-run setup
+// stopped halfway, and logging in sends them back to finish it.
 async function seedUser(email: string, plainPassword: string): Promise<void> {
-  const hashedPassword = await argon2.hash(plainPassword);
-  await db.query('INSERT INTO "user" (email, password) VALUES ($1, $2)', [
-    email,
-    hashedPassword,
-  ]);
+  await seedInstalledUser(db, email, plainPassword);
 }
 
 test.beforeAll(async () => {
@@ -69,10 +65,11 @@ test('login page redirects to bootstrap when no users exist', async ({
   await page.goto('/#/login');
 
   // No users -> canCreateFirstUser, so login.svelte sends us to bootstrap,
-  // which starts with the organization since there is none yet.
+  // which starts with the first account
   await expect(page).toHaveURL(/#\/bootstrap/);
+  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 1 of 2');
   await expect(
-    page.getByRole('button', { name: 'Create Organization' }),
+    page.getByRole('button', { name: 'Create First User' }),
   ).toBeVisible();
 });
 
@@ -87,20 +84,12 @@ test('a seeded user can log in', async ({ page }) => {
   // Logged in: routed off the login page and the authenticated sidebar
   // (its Search link) renders.
   await expect(page).not.toHaveURL(/#\/login/);
-  await expect(page.locator('a[href="/#/search"]')).toBeVisible();
+  await expect(
+    page.locator('a[data-sidebar="menu-button"][href="/#/search"]'),
+  ).toBeVisible();
 });
 
-test('the bootstrap page creates the organization, then the first user', async ({
-  page,
-}) => {
-  await page.goto('/#/bootstrap');
-
-  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 1 of 2');
-  await page.getByPlaceholder('Organization name').fill('Playwright Org');
-  await page.getByRole('button', { name: 'Create Organization' }).click();
-
-  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
-
+async function fillFirstUser(page: Page) {
   await page.getByPlaceholder('Name (optional)').fill('Playwright Bootstrap');
   await page.getByPlaceholder('Email').fill(BOOTSTRAP_EMAIL);
   await page
@@ -108,43 +97,64 @@ test('the bootstrap page creates the organization, then the first user', async (
     .fill(BOOTSTRAP_PASSWORD);
   await page.getByPlaceholder('Confirm Password').fill(BOOTSTRAP_PASSWORD);
   await page.getByRole('button', { name: 'Create First User' }).click();
+}
 
-  // On success the bootstrap page routes to login (it does not auto-log-in).
-  await expect(page).toHaveURL(/#\/login/);
-
-  // And the user actually exists in Postgres now.
-  const result = await db.query(
-    'SELECT COUNT(*)::int AS count FROM "user" WHERE email = $1',
-    [BOOTSTRAP_EMAIL],
-  );
-  expect(result.rows[0].count).toBe(1);
-
-  // It owns the new organization, which is what lets it do everything
-  // (Trello pdbQfza6)
+async function expectOwns(organization: string) {
+  // The first account owns the organization it named, which is what lets
+  // it do everything (Trello pdbQfza6)
   const owned = await db.query(
     `SELECT o.name AS organization FROM "organization" o
      JOIN "user" u ON u.id = o.owner_user_id
      WHERE u.email = $1`,
     [BOOTSTRAP_EMAIL],
   );
-  expect(owned.rows).toEqual([{ organization: 'Playwright Org' }]);
-});
+  expect(owned.rows).toEqual([{ organization }]);
+}
 
-test('the bootstrap page skips to the user when the organization exists', async ({
+test('the bootstrap page creates the first user, then their organization', async ({
   page,
 }) => {
-  await db.query(
-    `INSERT INTO "organization" (name, is_default) VALUES ('Existing', true)`,
-  );
-  await db.query(
-    `INSERT INTO "team" (organization_id, name, is_default)
-     SELECT id, 'Main', true FROM "organization"`,
-  );
-
   await page.goto('/#/bootstrap');
 
+  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 1 of 2');
+  await fillFirstUser(page);
+
+  // Creating the account logs it in, so naming the organization comes next
   await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
+  await page.getByPlaceholder('Organization name').fill('Playwright Org');
+  await page.getByRole('button', { name: 'Create Organization' }).click();
+
+  // Done: straight into the app, logged in
+  await expect(page).toHaveURL(/#\/search/);
   await expect(
-    page.getByRole('button', { name: 'Create First User' }),
+    page.locator('a[data-sidebar="menu-button"][href="/#/search"]'),
   ).toBeVisible();
+  await expectOwns('Playwright Org');
+});
+
+test('a first user who stopped before naming the organization finishes after logging in', async ({
+  page,
+}) => {
+  await page.goto('/#/bootstrap');
+  await fillFirstUser(page);
+  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
+
+  // They leave before naming it, and come back later, logged out: a fresh
+  // page load, not a hash change in the same page
+  await page.context().clearCookies();
+  await page.goto('about:blank');
+  await page.goto('/#/bootstrap');
+  await expect(page).toHaveURL(/#\/login/);
+
+  await page.getByPlaceholder('Email').fill(BOOTSTRAP_EMAIL);
+  await page.getByPlaceholder('Password').fill(BOOTSTRAP_PASSWORD);
+  await page.getByRole('button', { name: 'Log In' }).click();
+
+  await expect(page).toHaveURL(/#\/bootstrap/);
+  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
+  await page.getByPlaceholder('Organization name').fill('Later Org');
+  await page.getByRole('button', { name: 'Create Organization' }).click();
+
+  await expect(page).toHaveURL(/#\/search/);
+  await expectOwns('Later Org');
 });

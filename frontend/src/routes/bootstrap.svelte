@@ -10,6 +10,7 @@
   import { Toaster } from '$lib/components/ui/sonner';
 
   import { config } from '$lib/config';
+  import { authStore } from '$lib/stores/auth';
 
   interface BootstrapStatus {
     deploymentMode: string;
@@ -32,7 +33,9 @@
     return null;
   }
 
-  // First run is two steps: the organization, then the first account in it
+  // First run is two steps: the first account, then the organization it
+  // owns. Creating the account logs it in, which naming the organization
+  // needs (POST /v1/organization/bootstrap is guarded).
   async function getCanCreateFirstOrganization(): Promise<boolean | null> {
     try {
       const response = await fetch(
@@ -103,16 +106,44 @@
       return;
     }
 
-    if (status.deploymentMode !== 'homelab' || !status.canCreateFirstUser) {
-      toast('Initial setup is already complete. Please log in.');
+    if (status.deploymentMode !== 'homelab') {
       push('/login');
       return;
     }
 
-    if (await getCanCreateFirstOrganization()) {
-      step = 'organization';
+    if (status.canCreateFirstUser) {
+      step = 'user';
+      return;
     }
+
+    // The account exists. If the organization doesn't, setup stopped
+    // between the two steps: finish it, logged in as that account.
+    if (await getCanCreateFirstOrganization()) {
+      if (await authStore.checkAuth()) {
+        step = 'organization';
+      } else {
+        toast('Log in to finish setting up.');
+        push('/login');
+      }
+      return;
+    }
+
+    toast('Initial setup is already complete. Please log in.');
+    push('/login');
   });
+
+  // Setup is done: the account is logged in and owns the organization
+  async function finishSetup() {
+    const response = await fetch(config.BACKEND_URL + '/v1/user/me', {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (response.ok) {
+      authStore.setAuthenticated((await response.json()).result);
+    }
+    toast('Setup complete.');
+    push('/search');
+  }
 
   async function handleSubmitOrganization(event: Event) {
     event.preventDefault();
@@ -143,14 +174,24 @@
         ? {}
         : await response.json().catch(() => ({}));
 
-      // Created now, or by someone else a moment ago: either way the
-      // account comes next
+      if (response.ok) {
+        await finishSetup();
+        return;
+      }
+
       if (
-        response.ok ||
-        (response.status === 409 &&
-          errorData?.code === 'FIRST_ORGANIZATION_ALREADY_CREATED')
+        response.status === 409 &&
+        errorData?.code === 'FIRST_ORGANIZATION_ALREADY_CREATED'
       ) {
-        step = 'user';
+        toast('Initial setup is already complete. Please log in.');
+        push('/login');
+        return;
+      }
+
+      // The login from step 1 has gone (expired, or another browser)
+      if (response.status === 401 || response.status === 403) {
+        toast('Log in to finish setting up.');
+        push('/login');
         return;
       }
 
@@ -252,9 +293,10 @@
         }),
       });
 
+      // The backend logs the new account in, so it can name the
+      // organization next
       if (response.ok) {
-        toast('User created. Please log in.');
-        push('/login');
+        step = 'organization';
         return;
       }
 
@@ -267,15 +309,6 @@
       ) {
         toast('Initial setup is already complete. Please log in.');
         push('/login');
-        return;
-      }
-
-      if (
-        response.status === 409 &&
-        errorData?.code === 'FIRST_ORGANIZATION_MISSING'
-      ) {
-        step = 'organization';
-        formError = 'Create the organization first.';
         return;
       }
 
@@ -305,21 +338,21 @@
         class="text-muted-foreground text-center text-sm"
         data-testid="bootstrap-step"
       >
-        Step {step === 'organization' ? 1 : 2} of 2
+        Step {step === 'user' ? 1 : 2} of 2
       </p>
 
       <h1
         class="text-foreground text-center text-3xl font-bold tracking-tight md:text-4xl"
       >
         {step === 'organization'
-          ? 'Create Your Organization'
+          ? 'Name Your Organization'
           : 'Create Your First User'}
       </h1>
 
       <p class="text-muted-foreground text-center text-sm">
         {step === 'organization'
-          ? 'Everyone you add later joins it. This is only available during initial setup.'
-          : 'You get every permission in the organization. This is only available during initial setup.'}
+          ? 'You own it, so you can do everything in it. Everyone you add later joins it.'
+          : 'This is only available during initial setup. Next, you name your organization.'}
       </p>
 
       {#if step === 'organization'}

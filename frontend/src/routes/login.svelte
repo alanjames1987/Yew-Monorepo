@@ -135,6 +135,19 @@
           authStore.setAuthenticated(userData.result);
         }
 
+        // The first account goes back to naming the organization if setup
+        // stopped before that step
+        const organizationStatus = await fetch(
+          config.BACKEND_URL + '/v1/organization/bootstrap-status',
+          { method: 'GET', credentials: 'include' },
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+        if (organizationStatus?.result?.canCreateFirstOrganization === true) {
+          push('/bootstrap');
+          return;
+        }
+
         // Redirect to search page
         toast('Login successful. Redirecting.');
         push('/search');

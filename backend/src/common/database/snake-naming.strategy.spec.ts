@@ -80,7 +80,7 @@ describe('SnakeNamingStrategy', () => {
 
   it('produces exactly the names the schema was built with', async () => {
     const metadatas = await buildMetadatas();
-    expect(metadatas.length).toBe(33);
+    expect(metadatas.length).toBe(35);
 
     const actual = describeNames(metadatas);
     const expected = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, 'utf-8'));

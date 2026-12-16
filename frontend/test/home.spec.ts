@@ -28,6 +28,8 @@ test('home redirects to search', async ({ page }) => {
   await page.goto('/#/');
 
   await expect(page).toHaveURL(/#\/search/);
-  await expect(page.locator('a[href="/#/search"]')).toBeVisible();
+  await expect(
+    page.locator('a[data-sidebar="menu-button"][href="/#/search"]'),
+  ).toBeVisible();
   expect(pageErrors, 'page errors on /#/').toEqual([]);
 });
