@@ -1,5 +1,5 @@
 import manifest from '../manifest.json';
-import { Client } from 'basic-ftp';
+import { Client, FileInfo } from 'basic-ftp';
 import { createHash } from 'crypto';
 import { Writable } from 'stream';
 
@@ -11,7 +11,20 @@ import {
   BaseTaskResult,
   BaseContent,
   ContentExistenceChecker,
+  ContentState,
+  contentStateMetadata,
+  reservedCredential,
+  stringValue,
+  CredentialRefresher,
+  IntegrationLogger,
+  ContentStateReader,
+  KnownExternalIdsReader,
+  IntegrationCredentials,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
 import { ftpLogs } from './ftp.log';
 
 // =============================================================================
@@ -147,7 +160,7 @@ export class FtpAuthCredentials extends BaseAuthCredentials {
   refreshMode: string; // new_only | stale_only | always
   refreshIntervalMinutes: number; // TTL for stale checks
 
-  constructor(credentials: any) {
+  constructor(credentials: Partial<FtpAuthCredentials>) {
     super();
     this.host = credentials.host || '';
     this.port = credentials.port || 21;
@@ -193,14 +206,14 @@ export class FtpIntegration extends BaseIntegration {
   private refreshIntervalMinutes: number;
 
   constructor(
-    credentials: FtpAuthCredentials,
+    credentials: IntegrationCredentials,
     contentExists?: ContentExistenceChecker,
-    credentialService?: any,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
-    contentStateReader?: any,
-    manifest?: any,
-    knownExternalIdsReader?: any,
+    logger?: IntegrationLogger,
+    contentStateReader?: ContentStateReader,
+    manifest?: Partial<IntegrationManifest>,
+    knownExternalIdsReader?: KnownExternalIdsReader,
   ) {
     super(
       credentials,
@@ -214,7 +227,8 @@ export class FtpIntegration extends BaseIntegration {
     );
 
     this.ftpClient = new Client();
-    this.baseLocation = credentials.baseLocation;
+    // basic-ftp lists the login directory for ''
+    this.baseLocation = stringValue(credentials.baseLocation) ?? '';
     // Convert string back to boolean (credentials store as strings due to BaseAuthCredentials constraint).
     // Saved integrations from before this field existed have no `recursive` key at all - manifest
     // default is true, so undefined must mean true here, not false.
@@ -224,11 +238,18 @@ export class FtpIntegration extends BaseIntegration {
         : String(credentials.recursive) === 'true';
     this.secure = String(credentials.secure) === 'true';
     this.allowedExtensions = this.parseFileTypes(
-      credentials.fileTypes || undefined,
+      stringValue(credentials.fileTypes) || undefined,
     );
-    this.maxDepth = credentials.maxDepth;
-    this.maxFileBytes = credentials.maxFileBytes;
-    const config = (credentials as any).__config || {};
+    // Not set means no limit (Infinity: nothing is ever over it)
+    this.maxDepth =
+      credentials.maxDepth === undefined
+        ? Infinity
+        : Number(credentials.maxDepth);
+    this.maxFileBytes =
+      credentials.maxFileBytes === undefined
+        ? Infinity
+        : Number(credentials.maxFileBytes);
+    const config = reservedCredential(credentials, '__config');
     this.refreshMode = this.parseRefreshMode(
       String(credentials.refreshMode || config.refreshMode || 'new_only'),
     );
@@ -969,7 +990,7 @@ export class FtpIntegration extends BaseIntegration {
     return 'new_only';
   }
 
-  private parsePositiveInt(value: any, fallback: number): number {
+  private parsePositiveInt(value: unknown, fallback: number): number {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
       return fallback;
@@ -977,7 +998,10 @@ export class FtpIntegration extends BaseIntegration {
     return Math.max(1, Math.floor(parsed));
   }
 
-  private shouldDownloadFile(existingState: any, remoteFile: any): boolean {
+  private shouldDownloadFile(
+    existingState: ContentState | undefined,
+    remoteFile: FileInfo,
+  ): boolean {
     if (!existingState) {
       return true;
     }
@@ -1003,7 +1027,7 @@ export class FtpIntegration extends BaseIntegration {
     return this.isStateStale(existingState);
   }
 
-  private isStateStale(existingState: any): boolean {
+  private isStateStale(existingState: ContentState): boolean {
     const sourceTimestamp =
       existingState.externalTimestamp || existingState.createdAt;
     if (!sourceTimestamp) {
@@ -1013,10 +1037,13 @@ export class FtpIntegration extends BaseIntegration {
     return ageMs >= this.refreshIntervalMinutes * 60 * 1000;
   }
 
-  private hasRemoteChanged(existingState: any, remoteFile: any): boolean {
+  private hasRemoteChanged(
+    existingState: ContentState,
+    remoteFile: FileInfo,
+  ): boolean {
     // Previously-stored content's FTP-specific fields now live under `metadata`
     // (see BaseContent) instead of directly on `content`.
-    const previousMetadata = existingState?.content?.metadata || {};
+    const previousMetadata = contentStateMetadata(existingState);
     const previousSize = Number(previousMetadata.size || 0);
     const remoteSize = Number(remoteFile?.size || 0);
 
@@ -1025,7 +1052,7 @@ export class FtpIntegration extends BaseIntegration {
     }
 
     const previousModified = previousMetadata.modifiedDate
-      ? new Date(previousMetadata.modifiedDate).getTime()
+      ? new Date(String(previousMetadata.modifiedDate)).getTime()
       : null;
     const remoteModified = remoteFile?.modifiedAt
       ? new Date(remoteFile.modifiedAt).getTime()
@@ -1042,7 +1069,7 @@ export class FtpIntegration extends BaseIntegration {
   }
 
   private computeDiffSummary(
-    previousContent: any,
+    previousContent: Record<string, unknown> | undefined,
     currentText: string,
   ): FtpRawFile['diff'] {
     // Previously-stored file text now lives at `content.body` instead of the
@@ -1419,9 +1446,10 @@ export class FtpIntegration extends BaseIntegration {
 // Registration
 // =============================================================================
 
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: FtpIntegration,
   };
 };

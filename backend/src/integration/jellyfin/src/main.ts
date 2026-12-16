@@ -11,7 +11,15 @@ import {
   ContentState,
   ContentStateReader,
   KnownExternalIdsReader,
+  stringValue,
+  CredentialRefresher,
+  IntegrationLogger,
+  IntegrationCredentials,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
 import { jellyfinLogs } from './jellyfin.log';
 import { imageSubtitleToSrt } from './image-subtitle-ocr';
 
@@ -184,6 +192,37 @@ export class JellyfinTaskResult extends BaseTaskResult {
   }
 }
 
+// Jellyfin's /Items API: only the fields this integration reads
+
+/** A page of /Items. */
+interface JellyfinItemsPage {
+  Items?: JellyfinItem[];
+  TotalRecordCount?: number;
+}
+
+/** A movie or episode. */
+interface JellyfinItem {
+  Id?: string;
+  Name?: string;
+  Type?: string;
+  SeriesName?: string | null;
+  ParentIndexNumber?: number | null;
+  IndexNumber?: number | null;
+  Etag?: string | null;
+  MediaSources?: { Id?: string; MediaStreams?: JellyfinMediaStream[] }[];
+}
+
+/** An audio, video or subtitle track. */
+interface JellyfinMediaStream {
+  Index?: number;
+  Type?: string;
+  Codec?: string | null;
+  Language?: string | null;
+  IsForced?: boolean;
+  IsHearingImpaired?: boolean;
+  IsTextSubtitleStream?: boolean;
+}
+
 /**
  * Credentials - connection details for the Jellyfin server.
  */
@@ -198,7 +237,7 @@ export class JellyfinAuthCredentials extends BaseAuthCredentials {
   // BaseAuthCredentials' string index signature only permits string|number, so
   // the boolean is read straight off the raw credentials in the integration.
 
-  constructor(credentials: any) {
+  constructor(credentials: Partial<JellyfinAuthCredentials>) {
     super();
     this.serverUrl = credentials.serverUrl || '';
     this.apiKey = credentials.apiKey || '';
@@ -215,7 +254,7 @@ export class JellyfinAuthCredentials extends BaseAuthCredentials {
 // and pegs every core if left uncapped, so this is kept low by default to leave
 // CPU for co-located services (e.g. Jellyfin transcoding) and the live API. A
 // non-finite/<1 value falls back to the default of 2; see image-subtitle-ocr.ts.
-function normalizeOcrThreads(value: any): number {
+function normalizeOcrThreads(value: unknown): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 2;
 }
@@ -224,7 +263,7 @@ function normalizeOcrThreads(value: any): number {
 // (preserving existing behavior); only an explicit false disables it. When off,
 // image tracks are left un-indexed but NOT deleted (see handleListItems) -
 // text subtitles are unaffected. Config value: manifest `indexImageSubtitles`.
-function normalizeIndexImageSubtitles(value: any): boolean {
+function normalizeIndexImageSubtitles(value: unknown): boolean {
   if (value === false || value === 'false' || value === 0 || value === '0') {
     return false;
   }
@@ -245,13 +284,13 @@ export class JellyfinIntegration extends BaseIntegration {
   private indexImageSubtitles: boolean;
 
   constructor(
-    credentials: JellyfinAuthCredentials,
+    credentials: IntegrationCredentials,
     contentExists?: ContentExistenceChecker,
-    credentialService?: any,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
+    logger?: IntegrationLogger,
     contentStateReader?: ContentStateReader,
-    manifest?: any,
+    manifest?: Partial<IntegrationManifest>,
     knownExternalIdsReader?: KnownExternalIdsReader,
   ) {
     super(
@@ -265,20 +304,21 @@ export class JellyfinIntegration extends BaseIntegration {
       knownExternalIdsReader,
     );
 
-    this.baseUrl = this.normalizeServerUrl(credentials.serverUrl);
-    this.apiKey = credentials.apiKey;
-    this.userId = credentials.userId || '';
-    this.itemTypes = credentials.itemTypes || 'Movie,Episode';
+    this.baseUrl = this.normalizeServerUrl(
+      stringValue(credentials.serverUrl) ?? '',
+    );
+    this.apiKey = stringValue(credentials.apiKey) ?? '';
+    this.userId = stringValue(credentials.userId) || '';
+    this.itemTypes = stringValue(credentials.itemTypes) || 'Movie,Episode';
     const parsedPageSize = Number(credentials.pageSize);
     this.pageSize =
       Number.isFinite(parsedPageSize) && parsedPageSize > 0
         ? Math.floor(parsedPageSize)
         : 200;
     this.ocrThreads = normalizeOcrThreads(credentials.ocrThreads);
-    // Read the boolean straight off the raw credentials (it isn't on the
-    // string|number-typed JellyfinAuthCredentials - see the note there).
+    // A boolean, so not on the string|number-typed JellyfinAuthCredentials
     this.indexImageSubtitles = normalizeIndexImageSubtitles(
-      (credentials as any).indexImageSubtitles,
+      credentials.indexImageSubtitles,
     );
   }
 
@@ -462,8 +502,10 @@ export class JellyfinIntegration extends BaseIntegration {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const data: any = await response.json();
-      const items: any[] = Array.isArray(data?.Items) ? data.Items : [];
+      const data = (await response.json()) as JellyfinItemsPage;
+      const items: JellyfinItem[] = Array.isArray(data?.Items)
+        ? data.Items
+        : [];
       const total = Number(data?.TotalRecordCount ?? 0);
 
       // Collect every candidate track id across the page so change-detection
@@ -732,8 +774,10 @@ export class JellyfinIntegration extends BaseIntegration {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const data: any = await response.json();
-      const items: any[] = Array.isArray(data?.Items) ? data.Items : [];
+      const data = (await response.json()) as JellyfinItemsPage;
+      const items: JellyfinItem[] = Array.isArray(data?.Items)
+        ? data.Items
+        : [];
       for (const item of items) {
         if (item?.Id) ids.add(String(item.Id));
       }
@@ -971,7 +1015,7 @@ export class JellyfinIntegration extends BaseIntegration {
    * image-subtitle-ocr.ts). Tracks in formats we can read neither way are
    * skipped.
    */
-  private collectSubtitleCandidates(items: any[]): Array<{
+  private collectSubtitleCandidates(items: JellyfinItem[]): Array<{
     id: string;
     itemId: string;
     payload: JellyfinTaskPayload;
@@ -987,13 +1031,13 @@ export class JellyfinIntegration extends BaseIntegration {
       if (!itemId) {
         continue;
       }
-      const mediaSources: any[] = Array.isArray(item?.MediaSources)
+      const mediaSources = Array.isArray(item?.MediaSources)
         ? item.MediaSources
         : [];
 
       for (const source of mediaSources) {
         const mediaSourceId = source?.Id || itemId;
-        const streams: any[] = Array.isArray(source?.MediaStreams)
+        const streams = Array.isArray(source?.MediaStreams)
           ? source.MediaStreams
           : [];
 
@@ -1036,7 +1080,9 @@ export class JellyfinIntegration extends BaseIntegration {
    * IsTextSubtitleStream is the authoritative flag; fall back to a codec
    * allow-list if the server omits it on an older version.
    */
-  private isTextSubtitleStream(stream: any): boolean {
+  private isTextSubtitleStream(
+    stream: JellyfinMediaStream | undefined,
+  ): boolean {
     if (!stream || stream.Type !== 'Subtitle') {
       return false;
     }
@@ -1065,7 +1111,9 @@ export class JellyfinIntegration extends BaseIntegration {
    * fetched as a bitmap stream and run through OCR (see handleDownloadSubtitle
    * + image-subtitle-ocr.ts). Any other non-text subtitle codec is left out.
    */
-  private isImageSubtitleStream(stream: any): boolean {
+  private isImageSubtitleStream(
+    stream: JellyfinMediaStream | undefined,
+  ): boolean {
     if (!stream || stream.Type !== 'Subtitle') {
       return false;
     }
@@ -1305,9 +1353,10 @@ export class JellyfinIntegration extends BaseIntegration {
 // Registration
 // =============================================================================
 
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: JellyfinIntegration,
   };
 };

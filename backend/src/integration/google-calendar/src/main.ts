@@ -9,7 +9,19 @@ import {
   BaseTaskResult,
   BaseContent,
   Identity,
+  asTaskError,
+  ContentExistenceChecker,
+  ContentStateReader,
+  CredentialRefresher,
+  IntegrationCredentials,
+  IntegrationLogger,
+  reservedCredential,
+  stringValue,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
 import { googleCalendarLogs } from './google-calendar.log';
 
 // Only the user's primary calendar is synced for now. Event ids are only
@@ -149,7 +161,7 @@ interface GoogleCalendarPerson {
 }
 
 export class GoogleCalendarIntegration extends BaseIntegration {
-  private oAuth2Client: any;
+  private oAuth2Client: InstanceType<typeof google.auth.OAuth2>;
   private calendarClient: calendar_v3.Calendar;
   // Read once at construction - refreshCredentials() replaces
   // this.credentials, which would drop __config/__syncState
@@ -158,7 +170,7 @@ export class GoogleCalendarIntegration extends BaseIntegration {
   // Read once at construction (same reason) - the per-user, per-domain
   // integration config injected as __integrationConfig (Trello X3rgINAD),
   // holding the Google OAuth clientId/clientSecret.
-  private integrationConfig: Record<string, any>;
+  private integrationConfig: Record<string, unknown>;
 
   // ==========================================================================
   // OAuth Static Methods (for unified OAuth flow)
@@ -170,13 +182,13 @@ export class GoogleCalendarIntegration extends BaseIntegration {
   static generateAuthorizationUrl(
     redirectUri: string,
     state: string,
-    integrationConfig?: Record<string, any>,
+    integrationConfig?: Record<string, unknown>,
   ): string {
     // App-level Google OAuth credentials come from the user's integration_config
     // (Trello X3rgINAD) - no environment fallback by design, so the user/company
     // owns their own Google OAuth app and its TOS.
-    const clientId = integrationConfig?.clientId;
-    const clientSecret = integrationConfig?.clientSecret;
+    const clientId = stringValue(integrationConfig?.clientId);
+    const clientSecret = stringValue(integrationConfig?.clientSecret);
 
     if (!clientId || !clientSecret) {
       throw new Error(
@@ -208,10 +220,10 @@ export class GoogleCalendarIntegration extends BaseIntegration {
   static async exchangeCodeForTokens(
     code: string,
     redirectUri: string,
-    integrationConfig?: Record<string, any>,
-  ): Promise<Record<string, any>> {
-    const clientId = integrationConfig?.clientId;
-    const clientSecret = integrationConfig?.clientSecret;
+    integrationConfig?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const clientId = stringValue(integrationConfig?.clientId);
+    const clientSecret = stringValue(integrationConfig?.clientSecret);
 
     if (!clientId || !clientSecret) {
       throw new Error(
@@ -228,14 +240,14 @@ export class GoogleCalendarIntegration extends BaseIntegration {
     // Exchange code for tokens
     const { tokens } = await oAuth2Client.getToken(code);
 
-    return tokens;
+    return { ...tokens };
   }
 
   /**
    * Validate and structure tokens into GoogleCalendarAuthCredentials
    */
   static validateTokens(
-    tokens: Record<string, any>,
+    tokens: Record<string, unknown>,
   ): GoogleCalendarAuthCredentials {
     // Validate required fields
     if (!tokens.access_token) {
@@ -251,8 +263,8 @@ export class GoogleCalendarIntegration extends BaseIntegration {
     // Store ONLY the per-user tokens. The app-level clientId/clientSecret live
     // in integration_config now (Trello X3rgINAD), not in user_integration.
     return new GoogleCalendarAuthCredentials({
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token,
+      accessToken: stringValue(tokens.access_token),
+      refreshToken: stringValue(tokens.refresh_token),
     });
   }
 
@@ -261,13 +273,13 @@ export class GoogleCalendarIntegration extends BaseIntegration {
   // ==========================================================================
 
   constructor(
-    credentials: GoogleCalendarAuthCredentials,
-    contentExists?: any,
-    credentialService?: any,
+    credentials: IntegrationCredentials,
+    contentExists?: ContentExistenceChecker,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
-    contentStateReader?: any,
-    manifest?: any,
+    logger?: IntegrationLogger,
+    contentStateReader?: ContentStateReader,
+    manifest?: Partial<IntegrationManifest>,
   ) {
     super(
       credentials,
@@ -287,14 +299,17 @@ export class GoogleCalendarIntegration extends BaseIntegration {
         hasCredentialService: !!credentialService,
         hasLogger: !!logger,
         hasClientId: !!credentials.clientId,
-        clientIdLength: credentials.clientId?.length,
+        clientIdLength: stringValue(credentials.clientId)?.length,
         hasClientSecret: !!credentials.clientSecret,
         hasAccessToken: !!credentials.accessToken,
         hasRefreshToken: !!credentials.refreshToken,
       });
     }
 
-    this.integrationConfig = (credentials as any).__integrationConfig || {};
+    this.integrationConfig = reservedCredential(
+      credentials,
+      '__integrationConfig',
+    );
 
     this.oAuth2Client = new google.auth.OAuth2(
       (this.integrationConfig.clientId ||
@@ -308,9 +323,13 @@ export class GoogleCalendarIntegration extends BaseIntegration {
       auth: this.oAuth2Client,
     });
 
-    const config = (credentials as any).__config || {};
+    const config = reservedCredential(credentials, '__config');
     this.maxFutureDays = this.parseMaxFutureDays(config.maxFutureDays);
-    this.syncState = (credentials as any).__syncState || {};
+    // This integration's own sync state, as it saved it
+    this.syncState = reservedCredential(
+      credentials,
+      '__syncState',
+    ) as GoogleCalendarSyncState;
   }
 
   public async initialize(): Promise<void> {
@@ -416,7 +435,13 @@ export class GoogleCalendarIntegration extends BaseIntegration {
 
     const newCredentials = await this.credentialService.getOAuthCredentials(
       this.userIntegrationId,
-      async (currentCreds: any) => {
+      async (currentCredentials) => {
+        const currentCreds = {
+          clientId: stringValue(currentCredentials.clientId),
+          clientSecret: stringValue(currentCredentials.clientSecret),
+          accessToken: stringValue(currentCredentials.accessToken),
+          refreshToken: stringValue(currentCredentials.refreshToken),
+        };
         // This callback only executes if we acquired the lock
         // Log credential structure (presence only - never token values)
         if (this.logger) {
@@ -439,9 +464,10 @@ export class GoogleCalendarIntegration extends BaseIntegration {
         // construction; fall back to any still embedded in the row for
         // pre-existing connections.
         const clientId =
-          this.integrationConfig.clientId || currentCreds.clientId;
+          stringValue(this.integrationConfig.clientId) || currentCreds.clientId;
         const clientSecret =
-          this.integrationConfig.clientSecret || currentCreds.clientSecret;
+          stringValue(this.integrationConfig.clientSecret) ||
+          currentCreds.clientSecret;
         const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
 
         if (this.logger) {
@@ -494,22 +520,23 @@ export class GoogleCalendarIntegration extends BaseIntegration {
             refreshToken:
               credentials.refresh_token || currentCreds.refreshToken,
           };
-        } catch (error: any) {
+        } catch (error) {
+          const err = asTaskError(error);
           if (this.logger) {
             this.logger.errorWithContext(
               googleCalendarLogs.errorDuringOAuthTokenRefresh.replace({
-                error: error.message,
+                error: err.message,
               }),
-              error.stack || '',
+              err.stack || '',
               {
                 module: 'GoogleCalendarIntegration',
                 method: 'refreshCredentials',
                 userIntegrationId: this.userIntegrationId,
-                errorMessage: error.message,
-                errorCode: error.code,
-                errorResponse: error.response?.data,
-                errorStatus: error.response?.status,
-                errorStatusText: error.response?.statusText,
+                errorMessage: err.message,
+                errorCode: err.code,
+                errorResponse: err.response?.data,
+                errorStatus: err.response?.status,
+                errorStatusText: err.response?.statusText,
               },
             );
           }
@@ -534,8 +561,8 @@ export class GoogleCalendarIntegration extends BaseIntegration {
 
     this.credentials = newCredentials;
     this.oAuth2Client.setCredentials({
-      access_token: newCredentials.accessToken,
-      refresh_token: newCredentials.refreshToken,
+      access_token: stringValue(newCredentials.accessToken),
+      refresh_token: stringValue(newCredentials.refreshToken),
     });
 
     if (this.logger) {
@@ -550,12 +577,13 @@ export class GoogleCalendarIntegration extends BaseIntegration {
   /**
    * Check if error is a 401 authentication error
    */
-  private isAuthError(error: any): boolean {
-    return (
+  private isAuthError(thrown: unknown): boolean {
+    const error = asTaskError(thrown);
+    return Boolean(
       error.code === 401 ||
       error.response?.status === 401 ||
       error.message?.includes('invalid_grant') ||
-      error.message?.includes('Invalid Credentials')
+      error.message?.includes('Invalid Credentials'),
     );
   }
 
@@ -563,7 +591,8 @@ export class GoogleCalendarIntegration extends BaseIntegration {
    * Check if error is Google's 410 Gone - the stored sync token expired or
    * was invalidated, so the only way forward is a fresh full sync
    */
-  private isSyncTokenExpiredError(error: any): boolean {
+  private isSyncTokenExpiredError(thrown: unknown): boolean {
+    const error = asTaskError(thrown);
     return error.code === 410 || error.response?.status === 410;
   }
 
@@ -770,7 +799,7 @@ export class GoogleCalendarIntegration extends BaseIntegration {
     let page: calendar_v3.Schema$Events | null;
     try {
       page = await this.listEventsPage(query, 'handleListChanges', true);
-    } catch (error: any) {
+    } catch (error) {
       if (!this.isSyncTokenExpiredError(error)) {
         throw error;
       }
@@ -938,7 +967,8 @@ export class GoogleCalendarIntegration extends BaseIntegration {
       }
 
       return response.data;
-    } catch (error: any) {
+    } catch (error) {
+      const err = asTaskError(error);
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
         if (this.logger) {
@@ -948,10 +978,10 @@ export class GoogleCalendarIntegration extends BaseIntegration {
               module: 'GoogleCalendarIntegration',
               method,
               userIntegrationId: this.userIntegrationId,
-              errorMessage: error.message,
-              errorCode: error.code,
-              errorStatus: error.response?.status,
-              errorStatusText: error.response?.statusText,
+              errorMessage: err.message,
+              errorCode: err.code,
+              errorStatus: err.response?.status,
+              errorStatusText: err.response?.statusText,
               retryCount,
             },
           );
@@ -972,15 +1002,15 @@ export class GoogleCalendarIntegration extends BaseIntegration {
       if (this.logger) {
         this.logger.errorWithContext(
           googleCalendarLogs.errorFetchingEventList.replace({
-            error: error.message,
+            error: err.message,
           }),
-          error.stack || '',
+          err.stack || '',
           {
             module: 'GoogleCalendarIntegration',
             method,
             userIntegrationId: this.userIntegrationId,
-            errorMessage: error.message,
-            errorCode: error.code,
+            errorMessage: err.message,
+            errorCode: err.code,
             retryCount,
           },
         );
@@ -1087,7 +1117,7 @@ export class GoogleCalendarIntegration extends BaseIntegration {
 
   // Positive whole number of days from config, else the manifest default,
   // else DEFAULT_MAX_FUTURE_DAYS
-  private parseMaxFutureDays(value: any): number {
+  private parseMaxFutureDays(value: unknown): number {
     for (const candidate of [
       value,
       this.manifest?.config?.maxFutureDays?.default,
@@ -1371,9 +1401,10 @@ export class GoogleCalendarIntegration extends BaseIntegration {
 }
 
 // register
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: GoogleCalendarIntegration,
   };
 };

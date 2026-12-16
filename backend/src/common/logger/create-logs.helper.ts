@@ -13,7 +13,7 @@ export interface LogBase {
  * Includes a .replace() method for template variable substitution.
  */
 export interface LogMessage extends LogBase {
-  replace(vars: Record<string, any>): LogBase;
+  replace(vars: Record<string, unknown>): LogBase;
 }
 
 /**
@@ -64,7 +64,10 @@ export function createLogs<T extends Record<string, string>>(
       acc[key as keyof T] = {
         code,
         message,
-        replace(vars: Record<string, any>): { code: string; message: string } {
+        replace(vars: Record<string, unknown>): {
+          code: string;
+          message: string;
+        } {
           let replacedMessage = message;
 
           for (const [varKey, varValue] of Object.entries(vars)) {

@@ -89,6 +89,15 @@ export interface Integration {
   icon: Buffer | null; // Icon image buffer, null if not found
 }
 
+/**
+ * What an integration's main.ts exports as `integration`: its manifest and
+ * class. The loader adds the icon.
+ */
+export type IntegrationExport = () => Pick<
+  Integration,
+  'manifest' | 'Integration'
+>;
+
 export type IntegrationLoaderMap = Record<string, Integration>;
 
 /**

@@ -12,7 +12,19 @@ import {
   BaseContent,
   Identity,
   IdentityRole,
+  asTaskError,
+  ContentExistenceChecker,
+  ContentStateReader,
+  CredentialRefresher,
+  IntegrationCredentials,
+  IntegrationLogger,
+  reservedCredential,
+  stringValue,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
 import { gmailLogs } from './gmail.log';
 
 export type GmailTaskType =
@@ -134,8 +146,16 @@ export class GmailAuthCredentials extends BaseAuthCredentials {
   }
 }
 
+/** An attachment found in a message's MIME parts. */
+interface GmailAttachment {
+  filename: string;
+  mimeType: string | null | undefined;
+  attachmentId: string;
+  size: number;
+}
+
 export class GmailIntegration extends BaseIntegration {
-  private oAuth2Client: any;
+  private oAuth2Client: InstanceType<typeof google.auth.OAuth2>;
   private gmailClient: gmail_v1.Gmail;
   // Read once at construction - refreshCredentials() replaces
   // this.credentials, which would drop __syncState
@@ -143,7 +163,7 @@ export class GmailIntegration extends BaseIntegration {
   // Read once at construction (same reason as syncState) - the per-user,
   // per-domain integration config injected as __integrationConfig (Trello
   // X3rgINAD), holding the Google OAuth clientId/clientSecret.
-  private integrationConfig: Record<string, any>;
+  private integrationConfig: Record<string, unknown>;
 
   // ==========================================================================
   // OAuth Static Methods (for unified OAuth flow)
@@ -155,13 +175,13 @@ export class GmailIntegration extends BaseIntegration {
   static generateAuthorizationUrl(
     redirectUri: string,
     state: string,
-    integrationConfig?: Record<string, any>,
+    integrationConfig?: Record<string, unknown>,
   ): string {
     // App-level Google OAuth credentials come from the user's integration_config
     // (Trello X3rgINAD) - no environment fallback by design, so the user/company
     // owns their own Google OAuth app and its TOS.
-    const clientId = integrationConfig?.clientId;
-    const clientSecret = integrationConfig?.clientSecret;
+    const clientId = stringValue(integrationConfig?.clientId);
+    const clientSecret = stringValue(integrationConfig?.clientSecret);
 
     if (!clientId || !clientSecret) {
       throw new Error(
@@ -195,10 +215,10 @@ export class GmailIntegration extends BaseIntegration {
   static async exchangeCodeForTokens(
     code: string,
     redirectUri: string,
-    integrationConfig?: Record<string, any>,
-  ): Promise<Record<string, any>> {
-    const clientId = integrationConfig?.clientId;
-    const clientSecret = integrationConfig?.clientSecret;
+    integrationConfig?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const clientId = stringValue(integrationConfig?.clientId);
+    const clientSecret = stringValue(integrationConfig?.clientSecret);
 
     if (!clientId || !clientSecret) {
       throw new Error(
@@ -215,13 +235,13 @@ export class GmailIntegration extends BaseIntegration {
     // Exchange code for tokens
     const { tokens } = await oAuth2Client.getToken(code);
 
-    return tokens;
+    return { ...tokens };
   }
 
   /**
    * Validate and structure tokens into GmailAuthCredentials
    */
-  static validateTokens(tokens: Record<string, any>): GmailAuthCredentials {
+  static validateTokens(tokens: Record<string, unknown>): GmailAuthCredentials {
     // Validate required fields
     if (!tokens.access_token) {
       throw new Error('Missing access_token in OAuth response');
@@ -236,8 +256,8 @@ export class GmailIntegration extends BaseIntegration {
     // Store ONLY the per-user tokens. The app-level clientId/clientSecret live
     // in integration_config now (Trello X3rgINAD), not in user_integration.
     return new GmailAuthCredentials({
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token,
+      accessToken: stringValue(tokens.access_token),
+      refreshToken: stringValue(tokens.refresh_token),
     });
   }
 
@@ -246,13 +266,13 @@ export class GmailIntegration extends BaseIntegration {
   // ==========================================================================
 
   constructor(
-    credentials: GmailAuthCredentials,
-    contentExists?: any,
-    credentialService?: any,
+    credentials: IntegrationCredentials,
+    contentExists?: ContentExistenceChecker,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
-    contentStateReader?: any,
-    manifest?: any,
+    logger?: IntegrationLogger,
+    contentStateReader?: ContentStateReader,
+    manifest?: Partial<IntegrationManifest>,
   ) {
     super(
       credentials,
@@ -272,18 +292,21 @@ export class GmailIntegration extends BaseIntegration {
         hasCredentialService: !!credentialService,
         hasLogger: !!logger,
         hasClientId: !!credentials.clientId,
-        clientIdLength: credentials.clientId?.length,
-        clientIdPrefix: credentials.clientId?.substring(0, 10),
+        clientIdLength: stringValue(credentials.clientId)?.length,
+        clientIdPrefix: stringValue(credentials.clientId)?.substring(0, 10),
         hasClientSecret: !!credentials.clientSecret,
-        clientSecretLength: credentials.clientSecret?.length,
+        clientSecretLength: stringValue(credentials.clientSecret)?.length,
         hasAccessToken: !!credentials.accessToken,
-        accessTokenLength: credentials.accessToken?.length,
+        accessTokenLength: stringValue(credentials.accessToken)?.length,
         hasRefreshToken: !!credentials.refreshToken,
-        refreshTokenLength: credentials.refreshToken?.length,
+        refreshTokenLength: stringValue(credentials.refreshToken)?.length,
       });
     }
 
-    this.integrationConfig = (credentials as any).__integrationConfig || {};
+    this.integrationConfig = reservedCredential(
+      credentials,
+      '__integrationConfig',
+    );
 
     this.oAuth2Client = new google.auth.OAuth2(
       (this.integrationConfig.clientId ||
@@ -297,7 +320,11 @@ export class GmailIntegration extends BaseIntegration {
       auth: this.oAuth2Client,
     });
 
-    this.syncState = (credentials as any).__syncState || {};
+    // This integration's own sync state, as it saved it
+    this.syncState = reservedCredential(
+      credentials,
+      '__syncState',
+    ) as GmailSyncState;
   }
 
   public async initialize(): Promise<void> {
@@ -341,7 +368,7 @@ export class GmailIntegration extends BaseIntegration {
       return;
     }
 
-    const credentials: any = {
+    const credentials = {
       access_token: accessToken,
       refresh_token: refreshToken,
     };
@@ -414,7 +441,13 @@ export class GmailIntegration extends BaseIntegration {
 
     const newCredentials = await this.credentialService.getOAuthCredentials(
       this.userIntegrationId,
-      async (currentCreds: any) => {
+      async (currentCredentials) => {
+        const currentCreds = {
+          clientId: stringValue(currentCredentials.clientId),
+          clientSecret: stringValue(currentCredentials.clientSecret),
+          accessToken: stringValue(currentCredentials.accessToken),
+          refreshToken: stringValue(currentCredentials.refreshToken),
+        };
         // This callback only executes if we acquired the lock
         // Log credential structure (redact sensitive values)
         if (this.logger) {
@@ -440,9 +473,10 @@ export class GmailIntegration extends BaseIntegration {
         // construction; fall back to any still embedded in the row for
         // pre-existing connections.
         const clientId =
-          this.integrationConfig.clientId || currentCreds.clientId;
+          stringValue(this.integrationConfig.clientId) || currentCreds.clientId;
         const clientSecret =
-          this.integrationConfig.clientSecret || currentCreds.clientSecret;
+          stringValue(this.integrationConfig.clientSecret) ||
+          currentCreds.clientSecret;
         const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
 
         if (this.logger) {
@@ -498,26 +532,27 @@ export class GmailIntegration extends BaseIntegration {
             refreshToken:
               credentials.refresh_token || currentCreds.refreshToken,
           };
-        } catch (error: any) {
+        } catch (error) {
+          const err = asTaskError(error);
           if (this.logger) {
             this.logger.errorWithContext(
               gmailLogs.errorDuringOAuthTokenRefresh.replace({
-                error: error.message,
+                error: err.message,
               }),
-              error.stack || '',
+              err.stack || '',
               {
                 module: 'GmailIntegration',
                 method: 'refreshCredentials',
                 userIntegrationId: this.userIntegrationId,
-                errorMessage: error.message,
-                errorCode: error.code,
-                errorResponse: error.response?.data,
-                errorStatus: error.response?.status,
-                errorStatusText: error.response?.statusText,
+                errorMessage: err.message,
+                errorCode: err.code,
+                errorResponse: err.response?.data,
+                errorStatus: err.response?.status,
+                errorStatusText: err.response?.statusText,
                 errorConfig: {
-                  url: error.config?.url,
-                  method: error.config?.method,
-                  hasData: !!error.config?.data,
+                  url: err.config?.url,
+                  method: err.config?.method,
+                  hasData: !!err.config?.data,
                 },
               },
             );
@@ -545,8 +580,8 @@ export class GmailIntegration extends BaseIntegration {
 
     this.credentials = newCredentials;
     this.oAuth2Client.setCredentials({
-      access_token: newCredentials.accessToken,
-      refresh_token: newCredentials.refreshToken,
+      access_token: stringValue(newCredentials.accessToken),
+      refresh_token: stringValue(newCredentials.refreshToken),
     });
 
     if (this.logger) {
@@ -561,12 +596,13 @@ export class GmailIntegration extends BaseIntegration {
   /**
    * Check if error is a 401 authentication error
    */
-  private isAuthError(error: any): boolean {
-    return (
+  private isAuthError(thrown: unknown): boolean {
+    const error = asTaskError(thrown);
+    return Boolean(
       error.code === 401 ||
       error.response?.status === 401 ||
       error.message?.includes('invalid_grant') ||
-      error.message?.includes('Invalid Credentials')
+      error.message?.includes('Invalid Credentials'),
     );
   }
 
@@ -719,7 +755,7 @@ export class GmailIntegration extends BaseIntegration {
       });
     }
 
-    const query: any = {
+    const query: gmail_v1.Params$Resource$Users$Messages$List = {
       userId: 'me',
       maxResults: 50,
     };
@@ -827,7 +863,8 @@ export class GmailIntegration extends BaseIntegration {
       }
 
       succeeded = true;
-    } catch (error: any) {
+    } catch (error) {
+      const err = asTaskError(error);
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
         if (this.logger) {
@@ -837,10 +874,10 @@ export class GmailIntegration extends BaseIntegration {
               module: 'GmailIntegration',
               method: 'handleGetEmailList',
               userIntegrationId: this.userIntegrationId,
-              errorMessage: error.message,
-              errorCode: error.code,
-              errorStatus: error.response?.status,
-              errorStatusText: error.response?.statusText,
+              errorMessage: err.message,
+              errorCode: err.code,
+              errorStatus: err.response?.status,
+              errorStatusText: err.response?.statusText,
               retryCount,
             },
           );
@@ -852,15 +889,15 @@ export class GmailIntegration extends BaseIntegration {
       if (this.logger) {
         this.logger.errorWithContext(
           gmailLogs.errorFetchingEmailList.replace({
-            error: error.message,
+            error: err.message,
           }),
-          error.stack || '',
+          err.stack || '',
           {
             module: 'GmailIntegration',
             method: 'handleGetEmailList',
             userIntegrationId: this.userIntegrationId,
-            errorMessage: error.message,
-            errorCode: error.code,
+            errorMessage: err.message,
+            errorCode: err.code,
             retryCount,
           },
         );
@@ -933,17 +970,18 @@ export class GmailIntegration extends BaseIntegration {
       }
 
       return { historyId };
-    } catch (error: any) {
+    } catch (error) {
+      const err = asTaskError(error);
       if (this.logger) {
         this.logger.warnWithContext(
           gmailLogs.errorCapturingHistoryId.replace({
-            error: error.message,
+            error: err.message,
           }),
           {
             module: 'GmailIntegration',
             method: 'captureHistoryId',
             userIntegrationId: this.userIntegrationId,
-            errorMessage: error.message,
+            errorMessage: err.message,
           },
         );
       }
@@ -957,7 +995,8 @@ export class GmailIntegration extends BaseIntegration {
    * Calendar's sync-token-expired 410. Comes back as a 404 ("Requested
    * entity was not found").
    */
-  private isHistoryExpiredError(error: any): boolean {
+  private isHistoryExpiredError(thrown: unknown): boolean {
+    const error = asTaskError(thrown);
     return error.code === 404 || error.response?.status === 404;
   }
 
@@ -992,7 +1031,7 @@ export class GmailIntegration extends BaseIntegration {
       });
     }
 
-    const query: any = {
+    const query: gmail_v1.Params$Resource$Users$History$List = {
       userId: 'me',
       startHistoryId: historyId!,
       historyTypes: [
@@ -1117,7 +1156,8 @@ export class GmailIntegration extends BaseIntegration {
         // Keep the old historyId if Google somehow omits a new one
         syncState: { historyId: response.data.historyId || historyId },
       });
-    } catch (error: any) {
+    } catch (error) {
+      const err = asTaskError(error);
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
         if (this.logger) {
@@ -1127,8 +1167,8 @@ export class GmailIntegration extends BaseIntegration {
               module: 'GmailIntegration',
               method: 'handleCheckChanges',
               userIntegrationId: this.userIntegrationId,
-              errorMessage: error.message,
-              errorCode: error.code,
+              errorMessage: err.message,
+              errorCode: err.code,
               retryCount,
             },
           );
@@ -1164,15 +1204,15 @@ export class GmailIntegration extends BaseIntegration {
       if (this.logger) {
         this.logger.errorWithContext(
           gmailLogs.errorFetchingHistory.replace({
-            error: error.message,
+            error: err.message,
           }),
-          error.stack || '',
+          err.stack || '',
           {
             module: 'GmailIntegration',
             method: 'handleCheckChanges',
             userIntegrationId: this.userIntegrationId,
-            errorMessage: error.message,
-            errorCode: error.code,
+            errorMessage: err.message,
+            errorCode: err.code,
             retryCount,
           },
         );
@@ -1255,7 +1295,8 @@ export class GmailIntegration extends BaseIntegration {
           emailId,
         });
       }
-    } catch (error: any) {
+    } catch (error) {
+      const err = asTaskError(error);
       // If it's a 401 error and we haven't retried yet, refresh credentials and retry
       if (this.isAuthError(error) && retryCount === 0) {
         if (this.logger) {
@@ -1266,8 +1307,8 @@ export class GmailIntegration extends BaseIntegration {
               method: 'handleDownloadEmail',
               userIntegrationId: this.userIntegrationId,
               emailId,
-              errorMessage: error.message,
-              errorCode: error.code,
+              errorMessage: err.message,
+              errorCode: err.code,
               retryCount,
             },
           );
@@ -1279,15 +1320,15 @@ export class GmailIntegration extends BaseIntegration {
       if (this.logger) {
         this.logger.errorWithContext(
           gmailLogs.errorDownloadingEmail.replace({
-            error: error.message,
+            error: err.message,
           }),
-          error.stack || '',
+          err.stack || '',
           {
             module: 'GmailIntegration',
             method: 'handleDownloadEmail',
             userIntegrationId: this.userIntegrationId,
             emailId,
-            errorMessage: error.message,
+            errorMessage: err.message,
             retryCount,
           },
         );
@@ -1340,31 +1381,29 @@ export class GmailIntegration extends BaseIntegration {
     return new GmailTaskResult({ output, tasks });
   }
 
-  private extractSubject(messageData: any): string {
+  private extractSubject(messageData: gmail_v1.Schema$Message): string {
     const headers = messageData.payload?.headers || [];
     const subjectHeader = headers.find(
-      (h: any) => h.name.toLowerCase() === 'subject',
+      (h) => h.name?.toLowerCase() === 'subject',
     );
     return subjectHeader?.value || '';
   }
 
-  private extractFrom(messageData: any): string {
+  private extractFrom(messageData: gmail_v1.Schema$Message): string {
     const headers = messageData.payload?.headers || [];
-    const fromHeader = headers.find(
-      (h: any) => h.name.toLowerCase() === 'from',
-    );
+    const fromHeader = headers.find((h) => h.name?.toLowerCase() === 'from');
     return fromHeader?.value || '';
   }
 
-  private extractTo(messageData: any): string {
+  private extractTo(messageData: gmail_v1.Schema$Message): string {
     const headers = messageData.payload?.headers || [];
-    const toHeader = headers.find((h: any) => h.name.toLowerCase() === 'to');
+    const toHeader = headers.find((h) => h.name?.toLowerCase() === 'to');
     return toHeader?.value || '';
   }
 
-  private extractCc(messageData: any): string {
+  private extractCc(messageData: gmail_v1.Schema$Message): string {
     const headers = messageData.payload?.headers || [];
-    const ccHeader = headers.find((h: any) => h.name.toLowerCase() === 'cc');
+    const ccHeader = headers.find((h) => h.name?.toLowerCase() === 'cc');
     return ccHeader?.value || '';
   }
 
@@ -1373,7 +1412,7 @@ export class GmailIntegration extends BaseIntegration {
    * Handles both simple messages and complex multipart MIME structures
    * Prefers HTML content over plain text when available
    */
-  private extractBody(messageData: any): string {
+  private extractBody(messageData: gmail_v1.Schema$Message): string {
     if (!messageData.payload) {
       return '';
     }
@@ -1391,18 +1430,19 @@ export class GmailIntegration extends BaseIntegration {
         // Gmail uses base64url encoding (- and _ instead of + and /)
         const base64 = data.replace(/-/g, '+').replace(/_/g, '/');
         return Buffer.from(base64, 'base64').toString('utf-8');
-      } catch (error: any) {
+      } catch (error) {
+        const err = asTaskError(error);
         if (this.logger) {
           this.logger.errorWithContext(
             gmailLogs.errorDecodingBase64Body.replace({
-              error: error.message,
+              error: err.message,
             }),
-            error.stack || '',
+            err.stack || '',
             {
               module: 'GmailIntegration',
               method: 'extractBody',
               userIntegrationId: this.userIntegrationId,
-              errorMessage: error.message,
+              errorMessage: err.message,
             },
           );
         }
@@ -1411,7 +1451,7 @@ export class GmailIntegration extends BaseIntegration {
     };
 
     // Recursively search for body content in MIME parts
-    const findBodyParts = (part: any) => {
+    const findBodyParts = (part: gmail_v1.Schema$MessagePart) => {
       const mimeType = part.mimeType?.toLowerCase() || '';
 
       // Check if this part has body data
@@ -1425,7 +1465,7 @@ export class GmailIntegration extends BaseIntegration {
 
       // Recursively search nested parts
       if (part.parts) {
-        part.parts.forEach((subPart: any) => {
+        part.parts.forEach((subPart) => {
           return findBodyParts(subPart);
         });
       }
@@ -1443,7 +1483,7 @@ export class GmailIntegration extends BaseIntegration {
 
     // Handle multipart message (body in parts array)
     if (payload.parts) {
-      payload.parts.forEach((part: any) => {
+      payload.parts.forEach((part) => {
         return findBodyParts(part);
       });
     }
@@ -1460,10 +1500,12 @@ export class GmailIntegration extends BaseIntegration {
     return plainTextBody || htmlBody || '';
   }
 
-  private extractAttachments(messageData: any): any[] {
-    const attachments: any[] = [];
+  private extractAttachments(
+    messageData: gmail_v1.Schema$Message,
+  ): GmailAttachment[] {
+    const attachments: GmailAttachment[] = [];
 
-    const findAttachments = (part: any) => {
+    const findAttachments = (part: gmail_v1.Schema$MessagePart) => {
       if (part.filename && part.body?.attachmentId) {
         attachments.push({
           filename: part.filename,
@@ -1474,7 +1516,7 @@ export class GmailIntegration extends BaseIntegration {
       }
 
       if (part.parts) {
-        part.parts.forEach((subPart: any) => findAttachments(subPart));
+        part.parts.forEach((subPart) => findAttachments(subPart));
       }
     };
 
@@ -1635,9 +1677,10 @@ export class GmailIntegration extends BaseIntegration {
 }
 
 // register
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: GmailIntegration,
   };
 };

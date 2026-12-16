@@ -7,7 +7,20 @@ import {
   BaseTaskResult,
   BaseContent,
   IntegrationAvailability,
+  asTaskError,
+  ContentState,
+  reservedCredential,
+  TaskError,
+  ContentExistenceChecker,
+  CredentialRefresher,
+  IntegrationLogger,
+  ContentStateReader,
+  IntegrationCredentials,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
 import { crawlerLogs } from './crawler.log';
 import { checkCrawlerAvailability } from './availability';
 import {
@@ -104,7 +117,7 @@ export class CrawlerAuthCredentials extends BaseAuthCredentials {
   refreshMode: string;
   refreshIntervalMinutes: number;
 
-  constructor(credentials: any) {
+  constructor(credentials: Partial<CrawlerAuthCredentials>) {
     super();
     this.seedUrl = credentials.seedUrl;
     this.maxDepth = Number.isFinite(Number(credentials.maxDepth))
@@ -197,13 +210,13 @@ export class CrawlerIntegration extends BaseIntegration {
   private refreshIntervalMinutes: number;
 
   constructor(
-    credentials: CrawlerAuthCredentials,
-    contentExists?: any,
-    credentialService?: any,
+    credentials: IntegrationCredentials,
+    contentExists?: ContentExistenceChecker,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
-    contentStateReader?: any,
-    manifest?: any,
+    logger?: IntegrationLogger,
+    contentStateReader?: ContentStateReader,
+    manifest?: Partial<IntegrationManifest>,
   ) {
     super(
       credentials,
@@ -225,7 +238,7 @@ export class CrawlerIntegration extends BaseIntegration {
       });
     }
 
-    const config = (credentials as any).__config || {};
+    const config = reservedCredential(credentials, '__config');
     this.refreshMode = this.parseRefreshMode(
       String(credentials.refreshMode || config.refreshMode || 'new_only'),
     );
@@ -456,8 +469,9 @@ export class CrawlerIntegration extends BaseIntegration {
         crawlerLogs.proxyIdentityRotated.replace({ statusCode }),
         context,
       );
-    } catch (error: any) {
-      const message = error?.message || String(error);
+    } catch (error) {
+      const err = asTaskError(error);
+      const message = err?.message || String(error);
       this.logger?.warnWithContext(
         crawlerLogs.proxyIdentityRotateFailed.replace({ error: message }),
         { ...context, errorMessage: message },
@@ -571,7 +585,7 @@ export class CrawlerIntegration extends BaseIntegration {
       // 2026-11-17 backfill lost ~50k pages to that), which is worth a
       // retry, not a straight failure. No proxy rotation here: the target
       // site never saw the request.
-      const error: any = new Error(
+      const error: Error & TaskError = new Error(
         `headless-crawler request failed (${upstream.status}): ${errorMessage}`,
       );
       error.status = upstream.status;
@@ -721,15 +735,16 @@ export class CrawlerIntegration extends BaseIntegration {
       return new CrawlerTaskResult({ output, tasks });
     }
 
-    let response: any;
+    let response: Response;
     try {
       response = await this.request(currentUrl);
-    } catch (error: any) {
-      const wrapped: any = new Error(
-        `Crawler request failed for ${currentUrl}: ${error?.message || 'unknown error'}`,
+    } catch (error) {
+      const err = asTaskError(error);
+      const wrapped: Error & TaskError & { cause?: unknown } = new Error(
+        `Crawler request failed for ${currentUrl}: ${err?.message || 'unknown error'}`,
       );
-      wrapped.code = error?.code;
-      wrapped.status = error?.status;
+      wrapped.code = err?.code;
+      wrapped.status = err?.status;
       wrapped.cause = error;
       throw wrapped;
     }
@@ -757,7 +772,7 @@ export class CrawlerIntegration extends BaseIntegration {
         );
       }
       await this.rotateProxyIdentity(statusCode);
-      const error: any = new Error(
+      const error: Error & TaskError = new Error(
         `Crawler got status ${statusCode} for ${currentUrl}; retrying through a new proxy identity`,
       );
       error.status = statusCode;
@@ -1077,7 +1092,7 @@ export class CrawlerIntegration extends BaseIntegration {
     return 'new_only';
   }
 
-  private parsePositiveInt(value: any, fallback: number): number {
+  private parsePositiveInt(value: unknown, fallback: number): number {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
       return fallback;
@@ -1085,7 +1100,7 @@ export class CrawlerIntegration extends BaseIntegration {
     return Math.max(1, Math.floor(parsed));
   }
 
-  private shouldFetch(state: any): boolean {
+  private shouldFetch(state: ContentState | undefined): boolean {
     if (!state) {
       return true;
     }
@@ -1114,9 +1129,10 @@ export class CrawlerIntegration extends BaseIntegration {
   }
 }
 
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: CrawlerIntegration,
   };
 };

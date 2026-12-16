@@ -10,7 +10,17 @@ import {
   ContentStateReader,
   Identity,
   KnownExternalIdsReader,
+  CredentialRefresher,
+  IntegrationCredentials,
+  IntegrationLogger,
+  reservedCredential,
+  TaskError,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
+import type { LogMessage } from '../../../common/logger/create-logs.helper';
 import { trelloLogs } from './trello.log';
 
 // =============================================================================
@@ -67,6 +77,48 @@ export class TrelloTask extends BaseTask {
   }
 }
 
+// Trello's REST API as this integration requests it: only the fields asked
+// for (see the `fields` query on each call) and read.
+
+export interface TrelloBoard {
+  id: string;
+  name?: string;
+  url?: string;
+  shortLink?: string;
+  dateLastActivity?: string | null;
+}
+
+interface TrelloList {
+  id: string;
+  name: string;
+}
+
+export interface TrelloCard {
+  id: string;
+  name?: string;
+  desc?: string;
+  idList?: string;
+  labels?: { name?: string }[];
+  due?: string | null;
+  dueComplete?: boolean;
+  url?: string;
+  shortLink?: string;
+  checklists?: {
+    name?: string;
+    checkItems?: { name?: string; state?: string; pos?: number }[];
+  }[];
+  members?: { fullName?: string; username?: string }[];
+  attachments?: { name?: string }[];
+}
+
+// A comment, as a commentCard action
+interface TrelloCommentAction {
+  id: string;
+  date?: string;
+  data?: { card?: { id?: string }; text?: string };
+  memberCreator?: { fullName?: string; username?: string };
+}
+
 export interface TrelloRawComment {
   author: string;
   date: string;
@@ -78,7 +130,7 @@ export interface TrelloRawComment {
  * from /boards/{id}/cards, plus its board, list and comments.
  */
 export interface TrelloRawCard {
-  card: any;
+  card: TrelloCard;
   boardId: string;
   boardName: string;
   listName: string;
@@ -134,7 +186,7 @@ export class TrelloAuthCredentials extends BaseAuthCredentials {
   token: string;
   boards: string;
 
-  constructor(credentials: any) {
+  constructor(credentials: Partial<TrelloAuthCredentials>) {
     super();
     this.apiKey = credentials?.apiKey || '';
     this.token = credentials?.token || '';
@@ -181,7 +233,7 @@ export function parseBoardFilter(value: string): string[] {
 }
 
 /** Whether a board is one the user listed: by id, short link or name. */
-export function boardMatches(board: any, filter: string[]): boolean {
+export function boardMatches(board: TrelloBoard, filter: string[]): boolean {
   if (filter.length === 0) {
     return true;
   }
@@ -207,16 +259,16 @@ export class TrelloIntegration extends BaseIntegration {
   private apiKey: string;
   private token: string;
   private boardFilter: string[];
-  private syncState: Record<string, any>;
+  private syncState: Record<string, BoardSyncState | undefined>;
 
   constructor(
-    credentials: TrelloAuthCredentials,
+    credentials: IntegrationCredentials,
     contentExists?: ContentExistenceChecker,
-    credentialService?: any,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
+    logger?: IntegrationLogger,
     contentStateReader?: ContentStateReader,
-    manifestOverride?: any,
+    manifestOverride?: Partial<IntegrationManifest>,
     knownExternalIdsReader?: KnownExternalIdsReader,
   ) {
     super(
@@ -226,19 +278,26 @@ export class TrelloIntegration extends BaseIntegration {
       userIntegrationId,
       logger,
       contentStateReader,
-      manifestOverride || manifest,
+      manifestOverride || (manifest as IntegrationManifest),
       knownExternalIdsReader,
     );
 
     this.apiKey = String(credentials?.apiKey || '').trim();
     this.token = String(credentials?.token || '').trim();
     this.boardFilter = parseBoardFilter(String(credentials?.boards || ''));
-    this.syncState = (credentials as any)?.__syncState || {};
+    // This integration's own sync state, as it saved it
+    this.syncState = reservedCredential(credentials, '__syncState') as Record<
+      string,
+      BoardSyncState | undefined
+    >;
   }
 
   public async validateAuthentication(): Promise<boolean> {
     try {
-      const me = await this.get('/members/me', { fields: 'id,username' });
+      const me = await this.get<{ id?: string; username?: string }>(
+        '/members/me',
+        { fields: 'id,username' },
+      );
       this.log('validateAuthentication', trelloLogs.authenticationValidated, {
         username: me?.username || me?.id || '',
       });
@@ -288,7 +347,7 @@ export class TrelloIntegration extends BaseIntegration {
    * taken out of the Boards field) are removed here.
    */
   private async handleStart(): Promise<TrelloTaskResult> {
-    const boards: any[] = await this.get('/members/me/boards', {
+    const boards = await this.get<TrelloBoard[]>('/members/me/boards', {
       filter: 'open',
       fields: 'id,name,url,shortLink,dateLastActivity',
     });
@@ -317,7 +376,7 @@ export class TrelloIntegration extends BaseIntegration {
 
     // Every card Yew has, grouped by board, to find boards that went away
     const output: TrelloTaskOutput[] = [];
-    const syncState: Record<string, any> = {};
+    const syncState: Record<string, BoardSyncState | null> = {};
     const known = await this.getKnownExternalIds(EXTERNAL_ID_PREFIX);
     for (const externalId of known) {
       const boardId = externalId.slice(EXTERNAL_ID_PREFIX.length).split(':')[0];
@@ -342,7 +401,7 @@ export class TrelloIntegration extends BaseIntegration {
     });
   }
 
-  private boardNeedsSync(board: any): boolean {
+  private boardNeedsSync(board: TrelloBoard): boolean {
     if (this.forceRefetch) {
       return true;
     }
@@ -373,7 +432,7 @@ export class TrelloIntegration extends BaseIntegration {
       return new TrelloTaskResult();
     }
 
-    const lists: any[] = await this.get(`/boards/${boardId}/lists`, {
+    const lists = await this.get<TrelloList[]>(`/boards/${boardId}/lists`, {
       fields: 'id,name',
     });
     const listNames = new Map<string, string>(
@@ -382,7 +441,7 @@ export class TrelloIntegration extends BaseIntegration {
 
     // Open cards on open lists: archived cards and lists drop out, and their
     // cards are removed below like deleted ones
-    const cards: any[] = await this.get(`/boards/${boardId}/cards`, {
+    const cards = await this.get<TrelloCard[]>(`/boards/${boardId}/cards`, {
       fields: 'id,name,desc,idList,labels,due,dueComplete,url,shortLink',
       checklists: 'all',
       checklist_fields: 'name',
@@ -395,7 +454,10 @@ export class TrelloIntegration extends BaseIntegration {
     const comments = await this.getBoardComments(boardId);
 
     const output: TrelloTaskOutput[] = [];
-    const contents = new Map<string, { content: BaseContent; card: any }>();
+    const contents = new Map<
+      string,
+      { content: BaseContent; card: TrelloCard }
+    >();
     for (const card of cards || []) {
       const content = this.toContent({
         card,
@@ -471,13 +533,16 @@ export class TrelloIntegration extends BaseIntegration {
     let before: string | undefined;
 
     for (let page = 0; page < MAX_COMMENT_PAGES; page += 1) {
-      const actions: any[] = await this.get(`/boards/${boardId}/actions`, {
-        filter: 'commentCard',
-        limit: String(COMMENT_PAGE_SIZE),
-        fields: 'data,date',
-        memberCreator_fields: 'fullName,username',
-        ...(before ? { before } : {}),
-      });
+      const actions = await this.get<TrelloCommentAction[]>(
+        `/boards/${boardId}/actions`,
+        {
+          filter: 'commentCard',
+          limit: String(COMMENT_PAGE_SIZE),
+          fields: 'data,date',
+          memberCreator_fields: 'fullName,username',
+          ...(before ? { before } : {}),
+        },
+      );
       for (const action of actions || []) {
         const cardId = action?.data?.card?.id;
         const text = action?.data?.text;
@@ -525,7 +590,7 @@ export class TrelloIntegration extends BaseIntegration {
     }
 
     const labels = (card.labels || [])
-      .map((label: any) => label?.name)
+      .map((label) => label?.name)
       .filter(Boolean);
     if (labels.length > 0) {
       sections.push(`Labels: ${labels.join(', ')}`);
@@ -545,10 +610,9 @@ export class TrelloIntegration extends BaseIntegration {
     for (const checklist of card.checklists || []) {
       const items = (checklist.checkItems || [])
         .slice()
-        .sort((a: any, b: any) => (a.pos ?? 0) - (b.pos ?? 0))
+        .sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0))
         .map(
-          (item: any) =>
-            `- [${item.state === 'complete' ? 'x' : ' '}] ${item.name}`,
+          (item) => `- [${item.state === 'complete' ? 'x' : ' '}] ${item.name}`,
         );
       sections.push(
         [`Checklist: ${checklist.name || ''}`.trim(), ...items].join('\n'),
@@ -570,7 +634,7 @@ export class TrelloIntegration extends BaseIntegration {
     }
 
     const attachments = (card.attachments || [])
-      .map((attachment: any) => attachment?.name)
+      .map((attachment) => attachment?.name)
       .filter(Boolean);
     if (attachments.length > 0) {
       sections.push(`Attachments: ${attachments.join(', ')}`);
@@ -596,7 +660,10 @@ export class TrelloIntegration extends BaseIntegration {
   }
 
   // Card members and comment authors, by full name and username
-  private toIdentities(card: any, comments: TrelloRawComment[]): Identity[] {
+  private toIdentities(
+    card: TrelloCard,
+    comments: TrelloRawComment[],
+  ): Identity[] {
     const values = new Set<string>();
     for (const member of card.members || []) {
       for (const value of [member?.fullName, member?.username]) {
@@ -623,7 +690,10 @@ export class TrelloIntegration extends BaseIntegration {
    * processor reads: 401 marks the integration for reauth, 429 retries
    * after Retry-After.
    */
-  private async get(path: string, query: Record<string, string>): Promise<any> {
+  private async get<T>(
+    path: string,
+    query: Record<string, string>,
+  ): Promise<T> {
     const url = `${API_BASE}${path}?${new URLSearchParams(query).toString()}`;
     const response = await fetch(url, {
       headers: {
@@ -634,7 +704,7 @@ export class TrelloIntegration extends BaseIntegration {
 
     if (!response.ok) {
       const text = await response.text().catch(() => '');
-      const error: any = new Error(
+      const error: Error & TaskError = new Error(
         `Trello returned HTTP ${response.status} for ${path}${text ? `: ${text.slice(0, 200)}` : ''}`,
       );
       error.response = {
@@ -646,13 +716,13 @@ export class TrelloIntegration extends BaseIntegration {
       throw error;
     }
 
-    return await response.json();
+    return (await response.json()) as T;
   }
 
   private log(
     method: string,
-    template: { replace: (values: Record<string, any>) => any },
-    values: Record<string, any>,
+    template: LogMessage,
+    values: Record<string, unknown>,
   ): void {
     if (!this.logger) {
       return;
@@ -665,9 +735,10 @@ export class TrelloIntegration extends BaseIntegration {
   }
 }
 
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: TrelloIntegration,
   };
 };

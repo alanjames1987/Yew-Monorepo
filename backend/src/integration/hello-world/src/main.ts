@@ -8,7 +8,16 @@ import {
   BaseTaskOutput,
   BaseTaskResult,
   BaseContent,
+  ContentExistenceChecker,
+  CredentialRefresher,
+  IntegrationLogger,
+  ContentStateReader,
+  IntegrationCredentials,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
 import { helloWorldLogs } from './hello-world.log';
 
 export type HelloWorldTaskType = 'start' | 'helloworld' | 'goodbye';
@@ -84,13 +93,13 @@ export class HelloWorldAuthCredentials extends BaseAuthCredentials {
 
 export class HelloWorldIntegration extends BaseIntegration {
   constructor(
-    credentials: HelloWorldAuthCredentials,
-    contentExists?: any,
-    credentialService?: any,
+    credentials: IntegrationCredentials,
+    contentExists?: ContentExistenceChecker,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
-    contentStateReader?: any,
-    manifest?: any,
+    logger?: IntegrationLogger,
+    contentStateReader?: ContentStateReader,
+    manifest?: Partial<IntegrationManifest>,
   ) {
     super(
       credentials,
@@ -314,9 +323,10 @@ export class HelloWorldIntegration extends BaseIntegration {
 }
 
 // register
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: HelloWorldIntegration,
   };
 };

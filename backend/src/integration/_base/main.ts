@@ -213,6 +213,53 @@ export interface CredentialRefresher {
   ): Promise<IntegrationCredentials>;
 }
 
+/**
+ * One of the reserved `__` keys the poller adds to credentials, as an
+ * object: {} when it's missing or not an object.
+ */
+export function reservedCredential(
+  credentials: IntegrationCredentials | undefined,
+  key: '__config' | '__syncState' | '__integrationConfig',
+): Record<string, unknown> {
+  const value = credentials?.[key];
+  return value && typeof value === 'object'
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** A value from an untyped bag (credentials, config) if it's a string. */
+export function stringValue(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * The parts of a thrown error that integrations and the poller read.
+ * Integrations throw plain Errors and HTTP-client errors (axios,
+ * googleapis), which carry `code`, `status`, `response` and `config`; an
+ * integration can also set `retryable`.
+ */
+export interface TaskError {
+  message?: string;
+  stack?: string;
+  code?: string | number;
+  status?: number;
+  retryable?: boolean;
+  response?: {
+    status?: number;
+    statusText?: string;
+    data?: { error?: unknown; [key: string]: unknown };
+    headers?: Record<string, unknown>;
+  };
+  config?: { url?: string; method?: string; data?: unknown };
+}
+
+export function asTaskError(error: unknown): TaskError {
+  if (error && typeof error === 'object') {
+    return error as TaskError;
+  }
+  return { message: String(error) };
+}
+
 export type IntegrationLogger = Pick<
   CustomLoggerService,
   'logWithContext' | 'warnWithContext' | 'errorWithContext' | 'debugWithContext'

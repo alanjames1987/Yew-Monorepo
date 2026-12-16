@@ -146,7 +146,7 @@ import {
   WORKER_LABEL_VALUE,
   workerLabelFor,
 } from './task-runner.service';
-import type { BaseIntegration } from '../_base/main';
+import { asTaskError, type BaseIntegration } from '../_base/main';
 import type { PollingJobData } from './polling-job';
 import { BackendClient } from './backend-client';
 import { ResultSubmitter } from './result-submitter';
@@ -606,28 +606,4 @@ export class PollingProcessor implements OnModuleInit {
       message.includes('temporary failure')
     );
   }
-}
-
-/**
- * The parts of a thrown error the retry and re-auth checks read. Integrations
- * throw plain Errors and HTTP-client errors (axios, googleapis), which carry
- * `code`, `status` or `response`; an integration can also set `retryable`.
- */
-interface TaskError {
-  message?: string;
-  code?: string | number;
-  status?: number;
-  retryable?: boolean;
-  response?: {
-    status?: number;
-    data?: { error?: unknown };
-    headers?: Record<string, unknown>;
-  };
-}
-
-function asTaskError(error: unknown): TaskError {
-  if (error && typeof error === 'object') {
-    return error as TaskError;
-  }
-  return { message: String(error) };
 }

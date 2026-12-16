@@ -11,7 +11,18 @@ import {
   ContentStateReader,
   Identity,
   KnownExternalIdsReader,
+  asTaskError,
+  TaskError,
+  CredentialRefresher,
+  IntegrationCredentials,
+  IntegrationLogger,
+  reservedCredential,
 } from '../../_base/main';
+import type {
+  IntegrationExport,
+  IntegrationManifest,
+} from '../../../common/integration-loader/integration-loader.service';
+import type { LogMessage } from '../../../common/logger/create-logs.helper';
 import { nextcloudTalkLogs } from './nextcloud-talk.log';
 
 // =============================================================================
@@ -89,6 +100,48 @@ export class NextcloudTalkTask extends BaseTask {
   }
 }
 
+/**
+ * A conversation as Talk's room API returns it: only the fields this
+ * integration reads.
+ */
+export interface TalkRoom {
+  token: string;
+  name?: string;
+  displayName?: string;
+  type: number;
+  lastActivity?: number | null;
+  // Talk sends [] when the conversation has no messages; only id is read
+  lastMessage?: Partial<TalkMessage> | [];
+}
+
+/** A chat message as Talk returns it: only the fields this reads. */
+export interface TalkMessage {
+  id: number | string;
+  token: string;
+  message?: string;
+  messageType?: string;
+  // Talk sends [] when there are none
+  messageParameters?: Record<string, TalkMessageParameter> | [];
+  actorType?: string;
+  actorId?: string;
+  actorDisplayName?: string;
+  deleted?: boolean;
+  expirationTimestamp?: number;
+  timestamp?: number;
+  parent?: TalkMessage;
+  threadId?: number | null;
+  lastEditTimestamp?: number | null;
+  // Set on system messages, e.g. "message_edited", "history_cleared"
+  systemMessage?: string;
+}
+
+/** A {placeholder} in a message: a mention, file or shared object. */
+export interface TalkMessageParameter {
+  type?: string;
+  id?: string;
+  name?: string;
+}
+
 export interface NextcloudTalkReplyTo {
   id: number;
   author: string;
@@ -97,7 +150,7 @@ export interface NextcloudTalkReplyTo {
 
 /** One chat message with what toContent needs to place it. */
 export interface NextcloudTalkRawMessage {
-  message: any;
+  message: TalkMessage;
   serverUrl: string;
   roomName: string;
   roomType: number;
@@ -156,7 +209,7 @@ export class NextcloudTalkAuthCredentials extends BaseAuthCredentials {
   appPassword: string;
   conversations: string;
 
-  constructor(credentials: any) {
+  constructor(credentials: Partial<NextcloudTalkAuthCredentials>) {
     super();
     this.serverUrl = credentials?.serverUrl || '';
     this.username = credentials?.username || '';
@@ -209,7 +262,7 @@ export function parseConversationFilter(value: string): string[] {
 }
 
 /** Whether a conversation is one the user listed: by token or name. */
-export function roomMatches(room: any, filter: string[]): boolean {
+export function roomMatches(room: TalkRoom, filter: string[]): boolean {
   if (filter.length === 0) {
     return true;
   }
@@ -223,7 +276,9 @@ export function roomMatches(room: any, filter: string[]): boolean {
  * A message's text with its {placeholders} filled in from messageParameters:
  * mentions become "@Name", files and shared objects their name.
  */
-export function renderMessage(message: any): string {
+export function renderMessage(
+  message: Pick<TalkMessage, 'message' | 'messageParameters'> | undefined,
+): string {
   const text = String(message?.message || '');
   const parameters = message?.messageParameters || {};
   return text
@@ -241,7 +296,7 @@ export function renderMessage(message: any): string {
     .trim();
 }
 
-function isIndexable(message: any): boolean {
+function isIndexable(message: TalkMessage | undefined): boolean {
   return (
     Boolean(message) &&
     !message.deleted &&
@@ -252,7 +307,9 @@ function isIndexable(message: any): boolean {
   );
 }
 
-function toReplyTo(parent: any): NextcloudTalkReplyTo | null {
+function toReplyTo(
+  parent: TalkMessage | undefined,
+): NextcloudTalkReplyTo | null {
   if (!parent || parent.deleted || !parent.id) {
     return null;
   }
@@ -267,7 +324,7 @@ function toReplyTo(parent: any): NextcloudTalkReplyTo | null {
   };
 }
 
-function lastMessageId(room: any): number {
+function lastMessageId(room: TalkRoom | undefined): number {
   const last = room?.lastMessage;
   return last && !Array.isArray(last) ? Number(last.id) || 0 : 0;
 }
@@ -281,16 +338,16 @@ export class NextcloudTalkIntegration extends BaseIntegration {
   private username: string;
   private appPassword: string;
   private conversationFilter: string[];
-  private syncState: Record<string, any>;
+  private syncState: Record<string, RoomSyncState | undefined>;
 
   constructor(
-    credentials: NextcloudTalkAuthCredentials,
+    credentials: IntegrationCredentials,
     contentExists?: ContentExistenceChecker,
-    credentialService?: any,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
+    logger?: IntegrationLogger,
     contentStateReader?: ContentStateReader,
-    manifestOverride?: any,
+    manifestOverride?: Partial<IntegrationManifest>,
     knownExternalIdsReader?: KnownExternalIdsReader,
   ) {
     super(
@@ -300,7 +357,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       userIntegrationId,
       logger,
       contentStateReader,
-      manifestOverride || manifest,
+      manifestOverride || (manifest as IntegrationManifest),
       knownExternalIdsReader,
     );
 
@@ -310,7 +367,11 @@ export class NextcloudTalkIntegration extends BaseIntegration {
     this.conversationFilter = parseConversationFilter(
       String(credentials?.conversations || ''),
     );
-    this.syncState = (credentials as any)?.__syncState || {};
+    // This integration's own sync state, as it saved it
+    this.syncState = reservedCredential(credentials, '__syncState') as Record<
+      string,
+      RoomSyncState | undefined
+    >;
   }
 
   /**
@@ -327,7 +388,10 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       this.log(
         'validateAuthentication',
         nextcloudTalkLogs.authenticationValidated,
-        { username: user?.data?.id || this.username },
+        {
+          username:
+            (user?.data as { id?: string } | undefined)?.id || this.username,
+        },
       );
       return true;
     } catch (error) {
@@ -385,7 +449,9 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       noStatusUpdate: '1',
       includeLastMessage: '1',
     });
-    const rooms: any[] = Array.isArray(response?.data) ? response.data : [];
+    const rooms: TalkRoom[] = Array.isArray(response?.data)
+      ? response.data
+      : [];
     const indexed = rooms.filter(
       (room) =>
         room?.token &&
@@ -415,7 +481,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
 
     // Every message Yew has, grouped by conversation, to find ones that went away
     const output: NextcloudTalkTaskOutput[] = [];
-    const syncState: Record<string, any> = {};
+    const syncState: Record<string, RoomSyncState | null> = {};
     const known = await this.getKnownExternalIds(EXTERNAL_ID_PREFIX);
     for (const externalId of known) {
       const token = externalId.slice(EXTERNAL_ID_PREFIX.length).split(':')[0];
@@ -444,7 +510,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
     });
   }
 
-  private roomNeedsSync(room: any): boolean {
+  private roomNeedsSync(room: TalkRoom): boolean {
     if (this.forceRefetch) {
       return true;
     }
@@ -494,17 +560,18 @@ export class NextcloudTalkIntegration extends BaseIntegration {
     // Outputs by external id, so a later edit or delete in the same read
     // replaces what an earlier message produced
     const outputs = new Map<string, NextcloudTalkTaskOutput>();
-    const edits: any[] = [];
+    const edits: TalkMessage[] = [];
     let afterId = startId;
     let readCount = 0;
     let hasMore = true;
 
     for (let page = 0; page < MAX_PAGES_PER_TASK && hasMore; page += 1) {
-      let result: { messages: any[]; lastGiven: number | null };
+      let result: { messages: TalkMessage[]; lastGiven: number | null };
       try {
         result = await this.getMessagesAfter(token, afterId);
-      } catch (error: any) {
-        const status = error?.response?.status;
+      } catch (error) {
+        const err = asTaskError(error);
+        const status = err?.response?.status;
         // 404: left or deleted; 403/412: not allowed or behind a lobby. The
         // next start removes it if it's gone; otherwise try again later.
         if (status === 404 || status === 403 || status === 412) {
@@ -578,13 +645,13 @@ export class NextcloudTalkIntegration extends BaseIntegration {
 
   /** One message read from the chat, applied to the pending outputs. */
   private async applyMessage(
-    message: any,
+    message: TalkMessage,
     context: {
       token: string;
       roomName: string;
       roomType: number;
       outputs: Map<string, NextcloudTalkTaskOutput>;
-      edits: any[];
+      edits: TalkMessage[];
     },
   ): Promise<void> {
     const { token, outputs } = context;
@@ -652,7 +719,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
    * was saved before.
    */
   private async applyEdits(
-    edits: any[],
+    edits: TalkMessage[],
     context: {
       token: string;
       roomName: string;
@@ -765,9 +832,9 @@ export class NextcloudTalkIntegration extends BaseIntegration {
   }
 
   // The author as sender, people mentioned as participants
-  private toIdentities(message: any, author: string): Identity[] {
+  private toIdentities(message: TalkMessage, author: string): Identity[] {
     const identities = new Map<string, Identity>();
-    const add = (value: any, role: Identity['role']) => {
+    const add = (value: unknown, role: Identity['role']) => {
       const normalized = String(value || '')
         .trim()
         .toLowerCase();
@@ -782,7 +849,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
     }
     const parameters = message.messageParameters;
     if (parameters && !Array.isArray(parameters)) {
-      for (const [key, parameter] of Object.entries<any>(parameters)) {
+      for (const [key, parameter] of Object.entries(parameters)) {
         if (key.startsWith('mention-') && parameter?.type === 'user') {
           add(parameter.name, 'participant');
           add(parameter.id, 'participant');
@@ -801,7 +868,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
   private async getMessagesAfter(
     token: string,
     afterId: number,
-  ): Promise<{ messages: any[]; lastGiven: number | null }> {
+  ): Promise<{ messages: TalkMessage[]; lastGiven: number | null }> {
     const response = await this.request(
       `/ocs/v2.php/apps/spreed/api/v1/chat/${encodeURIComponent(token)}`,
       {
@@ -820,7 +887,9 @@ export class NextcloudTalkIntegration extends BaseIntegration {
     }
 
     const json = await response.json();
-    const messages: any[] = Array.isArray(json?.ocs?.data) ? json.ocs.data : [];
+    const messages: TalkMessage[] = Array.isArray(json?.ocs?.data)
+      ? json.ocs.data
+      : [];
     const header = Number(response.headers?.get?.('x-chat-last-given'));
     const highest = messages.reduce(
       (max, message) => Math.max(max, Number(message?.id) || 0),
@@ -834,7 +903,10 @@ export class NextcloudTalkIntegration extends BaseIntegration {
   }
 
   /** GET an OCS path and return its `ocs` envelope. */
-  private async ocs(path: string, query: Record<string, string>): Promise<any> {
+  private async ocs(
+    path: string,
+    query: Record<string, string>,
+  ): Promise<{ data?: unknown } | undefined> {
     const response = await this.request(path, query);
     const json = await response.json();
     return json?.ocs;
@@ -864,7 +936,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
 
     if (!response.ok && response.status !== 304) {
       const text = await response.text().catch(() => '');
-      const error: any = new Error(
+      const error: Error & TaskError = new Error(
         `Nextcloud returned HTTP ${response.status} for ${path}${text ? `: ${text.slice(0, 200)}` : ''}`,
       );
       error.response = {
@@ -881,8 +953,8 @@ export class NextcloudTalkIntegration extends BaseIntegration {
 
   private log(
     method: string,
-    template: { replace: (values: Record<string, any>) => any },
-    values: Record<string, any>,
+    template: LogMessage,
+    values: Record<string, unknown>,
   ): void {
     if (!this.logger) {
       return;
@@ -895,9 +967,10 @@ export class NextcloudTalkIntegration extends BaseIntegration {
   }
 }
 
-export const integration = () => {
+export const integration: IntegrationExport = () => {
   return {
-    manifest,
+    // JSON imports widen string literals (authType, display)
+    manifest: manifest as IntegrationManifest,
     Integration: NextcloudTalkIntegration,
   };
 };
