@@ -6,7 +6,7 @@
   import { toast } from 'svelte-sonner';
   import { Plus, X } from 'lucide-svelte';
 
-  import { apiRequest, readAll } from '$lib/resource';
+  import { apiRequest, readAll, type ApiMany } from '$lib/resource';
   import { Button } from '$lib/components/ui/button';
   import { Card } from '$lib/components/ui/card';
   import { Label } from '$lib/components/ui/label';
@@ -63,7 +63,7 @@
   async function load() {
     try {
       shares = (
-        await apiRequest(
+        await apiRequest<ApiMany<Share>>(
           `team-user-integration?userIntegrationId=${userIntegrationId}`,
         )
       ).results;

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import type {
+    IntegrationFormData,
+    IntegrationFormField,
+  } from '$lib/integration-form';
   import { onMount } from 'svelte';
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
@@ -38,11 +42,11 @@
     icon: string;
     description: string;
     version: string;
-    controlFlow: any[];
+    controlFlow: IntegrationFormField[];
     // Field schema for the per-user integration-type config modal (e.g. Gmail's
     // Google OAuth clientId/clientSecret). Undefined for integrations with no
     // type-level config.
-    configFlow?: any[];
+    configFlow?: IntegrationFormField[];
     // Whether it can run on this install (the backend's checkAvailability()).
     availability?: IntegrationAvailability;
     // Optional note from the manifest, e.g. "For testing only".
@@ -135,7 +139,7 @@
   /**
    * handleConfigSubmit - Creates or updates the per-user integration-type config
    */
-  async function handleConfigSubmit(formData: Record<string, any>) {
+  async function handleConfigSubmit(formData: IntegrationFormData) {
     if (!configIntegration) return;
 
     try {
@@ -206,7 +210,7 @@
   /**
    * handleDynamicFormSubmit - Submits integration configuration
    */
-  async function handleDynamicFormSubmit(formData: Record<string, any>) {
+  async function handleDynamicFormSubmit(formData: IntegrationFormData) {
     if (!selectedIntegration) return;
 
     try {

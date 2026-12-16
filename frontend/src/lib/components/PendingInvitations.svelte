@@ -10,7 +10,7 @@
   import ListPagination from '$lib/components/ListPagination.svelte';
   import ListSkeleton from '$lib/components/ListSkeleton.svelte';
   import * as AlertDialog from '$lib/components/ui/alert-dialog';
-  import { apiRequest } from '$lib/resource';
+  import { apiRequest, type ApiMany } from '$lib/resource';
   import { inviteUrl } from '$lib/invitation';
 
   interface Invitation {
@@ -38,7 +38,7 @@
         skip: String((page - 1) * perPage),
         limit: String(perPage),
       });
-      const data = await apiRequest(`invitation?${query}`);
+      const data = await apiRequest<ApiMany<Invitation>>(`invitation?${query}`);
       invitations = data.results;
       total = data.pagination.total;
     } catch (error) {

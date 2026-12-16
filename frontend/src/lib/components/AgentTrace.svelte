@@ -36,7 +36,7 @@
   interface AgentQueryEvent {
     type: 'query';
     step: number;
-    query: Record<string, any>;
+    query: Record<string, unknown>;
   }
   interface AgentCompletionEvent {
     type: 'completion';

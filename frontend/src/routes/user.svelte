@@ -16,7 +16,7 @@
   let nameError = $state('');
   let isSubmitting = $state(false);
 
-  let user: any;
+  let user: { id: string; name: string } | undefined;
 
   function handleValidateName(): boolean {
     const trimmedName = name.trim();
@@ -47,7 +47,7 @@
     try {
       // Replace with real API when ready
       const response = await authenticatedFetch(
-        config.BACKEND_URL + '/v1/user/' + user.id,
+        config.BACKEND_URL + '/v1/user/' + user?.id,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },

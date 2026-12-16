@@ -41,7 +41,7 @@
     integrationDomain: string;
     taskType: string;
     status: string;
-    payload: Record<string, any>;
+    payload: Record<string, unknown>;
     outputCount: number | null;
     followUpTaskCount: number | null;
     attemptsMade: number | null;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { IntegrationFormField } from '$lib/integration-form';
   import { onMount } from 'svelte';
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
@@ -27,7 +28,7 @@
     SelectTrigger,
   } from '$lib/components/ui/select';
   import { config } from '$lib/config';
-  import { apiRequest, readAll } from '$lib/resource';
+  import { apiRequest, readAll, type ApiOne } from '$lib/resource';
   import { authenticatedFetch } from '$lib/api';
   import { getIntegrationStatusBadge } from '$lib/integration-status';
 
@@ -39,11 +40,11 @@
     userId: string;
     integrationDomain: string;
     name: string | null;
-    config: Record<string, any>;
+    config: Record<string, unknown>;
     status: 'active' | 'inactive' | 'error';
     lastSyncAt: string | null;
     nextSyncAt: string | null;
-    syncState: Record<string, any>;
+    syncState: Record<string, unknown>;
     syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
     pollIntervalMinutes: number;
     createdAt: string;
@@ -58,7 +59,7 @@
     version: string;
     author: string;
     manifest: string;
-    controlFlow: any;
+    controlFlow: IntegrationFormField[];
   }
 
   interface Person {
@@ -73,7 +74,7 @@
     id: string;
     userId: string;
     integrationDomain: string;
-    config: Record<string, any>;
+    config: Record<string, unknown>;
     syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
     createdAt: string;
     updatedAt: string;
@@ -514,7 +515,7 @@
     }
 
     try {
-      const meData = await apiRequest('user/me');
+      const meData = await apiRequest<ApiOne<{ id: string }>>('user/me');
       me = meData.result.id;
       await fetchPeople();
     } catch (error) {

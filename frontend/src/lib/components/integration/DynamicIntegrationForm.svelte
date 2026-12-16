@@ -7,10 +7,14 @@
   import NumberField from './NumberField.svelte';
   import LinkField from './LinkField.svelte';
   import BooleanField from './BooleanField.svelte';
+  import type {
+    IntegrationFormData,
+    IntegrationFormField,
+  } from '$lib/integration-form';
 
   interface Props {
-    controlFlow: any[];
-    onSubmit: (formData: Record<string, any>) => void;
+    controlFlow: IntegrationFormField[];
+    onSubmit: (formData: IntegrationFormData) => void;
     onCancel: () => void;
     submitLabel?: string;
     submittingLabel?: string;
@@ -23,7 +27,7 @@
     requireFields?: boolean;
     // Saved values to prefill (reconfigure flow, kK9f4XWp) - the API's
     // `credentials` minus its redacted keys.
-    initialValues?: Record<string, any>;
+    initialValues?: Record<string, unknown>;
     // Redacted fields (password / "redacted": true) that hold a saved value.
     // Never prefilled; shown as "saved - leave blank to keep".
     redactedFields?: string[];
@@ -41,22 +45,22 @@
     redactedFields = [],
   }: Props = $props();
 
-  function initialBoolean(field: any): boolean {
+  function initialBoolean(field: IntegrationFormField): boolean {
     const saved = initialValues[field.name];
     if (typeof saved === 'boolean') return saved;
     if (saved === 'true') return true;
     if (saved === 'false') return false;
-    return field.default ?? false;
+    return field.default === true || field.default === 'true';
   }
 
-  function initialText(field: any): string {
+  function initialText(field: IntegrationFormField): string {
     const saved = initialValues[field.name];
     return saved === undefined || saved === null ? '' : String(saved);
   }
 
   // Redacted fields with a saved value get a placeholder saying so, since
   // the value itself is never sent to the browser.
-  function displayField(field: any): any {
+  function displayField(field: IntegrationFormField): IntegrationFormField {
     if (!redactedFields.includes(field.name)) return field;
     return {
       ...field,
@@ -64,34 +68,45 @@
     };
   }
 
-  // Initialize formData with default values for all fields
-  function initializeFormData(): Record<string, any> {
-    const data: Record<string, any> = {};
+  // Checkboxes and text inputs bind to different types, so their values are
+  // kept apart and merged on submit. Display-only fields like 'link' have none.
+  function initialTextValues(): Record<string, string> {
+    const data: Record<string, string> = {};
     for (const field of controlFlow) {
-      // Skip display-only fields like 'link'
-      if (field.type === 'link') continue;
+      if (field.type !== 'link' && field.type !== 'boolean') {
+        data[field.name] = initialText(field);
+      }
+    }
+    return data;
+  }
+
+  function initialBooleanValues(): Record<string, boolean> {
+    const data: Record<string, boolean> = {};
+    for (const field of controlFlow) {
       if (field.type === 'boolean') {
         data[field.name] = initialBoolean(field);
-        continue;
       }
-      data[field.name] = initialText(field);
     }
     return data;
   }
 
   // State
-  let formData = $state<Record<string, any>>(initializeFormData());
+  let textValues = $state<Record<string, string>>(initialTextValues());
+  let booleanValues = $state<Record<string, boolean>>(initialBooleanValues());
   let errors = $state<Record<string, string>>({});
   let isSubmitting = $state(false);
 
   // Helper functions
-  function shouldShowField(field: any, formData: Record<string, any>): boolean {
+  function shouldShowField(field: IntegrationFormField): boolean {
     // For Phase 1, always show all fields
     // Phase 2 will implement conditional logic
     return true;
   }
 
-  function validateField(field: any, value: any): string | null {
+  function validateField(
+    field: IntegrationFormField,
+    value: string | undefined,
+  ): string | null {
     // Boolean fields are never "missing" - false is a valid, deliberate value.
     if (field.type === 'boolean') return null;
 
@@ -127,9 +142,9 @@
     const newErrors: Record<string, string> = {};
 
     for (const field of controlFlow) {
-      if (!shouldShowField(field, formData)) continue;
+      if (!shouldShowField(field)) continue;
 
-      const error = validateField(field, formData[field.name]);
+      const error = validateField(field, textValues[field.name]);
       if (error) {
         newErrors[field.name] = error;
       }
@@ -147,49 +162,53 @@
     }
 
     isSubmitting = true;
+    const formData: IntegrationFormData = { ...textValues, ...booleanValues };
     onSubmit(formData);
   }
 </script>
 
 <form onsubmit={handleSubmit} class="space-y-4">
   {#each controlFlow as field}
-    {#if shouldShowField(field, formData)}
+    {#if shouldShowField(field)}
       {#if field.type === 'text'}
         <TextField
           field={displayField(field)}
-          bind:value={formData[field.name]}
+          bind:value={textValues[field.name]}
           error={errors[field.name]}
         />
       {:else if field.type === 'email'}
         <EmailField
           {field}
-          bind:value={formData[field.name]}
+          bind:value={textValues[field.name]}
           error={errors[field.name]}
         />
       {:else if field.type === 'url'}
         <UrlField
           {field}
-          bind:value={formData[field.name]}
+          bind:value={textValues[field.name]}
           error={errors[field.name]}
         />
       {:else if field.type === 'number'}
         <NumberField
           field={displayField(field)}
-          bind:value={formData[field.name]}
+          bind:value={textValues[field.name]}
           error={errors[field.name]}
         />
       {:else if field.type === 'password'}
         <PasswordField
           field={displayField(field)}
-          bind:value={formData[field.name]}
+          bind:value={textValues[field.name]}
           error={errors[field.name]}
         />
       {:else if field.type === 'link'}
-        <LinkField {field} queryParams={linkQueryParams} />
+        <LinkField
+          field={{ ...field, url: field.url ?? '' }}
+          queryParams={linkQueryParams}
+        />
       {:else if field.type === 'boolean'}
         <BooleanField
           {field}
-          bind:value={formData[field.name]}
+          bind:value={booleanValues[field.name]}
           error={errors[field.name]}
         />
       {:else}

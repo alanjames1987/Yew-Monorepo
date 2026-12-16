@@ -13,7 +13,7 @@ interface AppConfig {
 }
 
 // Load from window (injected by config.js)
-const loadedConfig = (window as any).APP_CONFIG as AppConfig | undefined;
+const loadedConfig = (window as Window & { APP_CONFIG?: AppConfig }).APP_CONFIG;
 
 // Export config with fallback for local dev
 export const config: AppConfig = {

@@ -8,7 +8,7 @@
   import { toast } from 'svelte-sonner';
   import { ChevronDown, ChevronRight } from 'lucide-svelte';
 
-  import { apiRequest } from '$lib/resource';
+  import { apiRequest, type ApiOne } from '$lib/resource';
   import { BUNDLES, DISPLAY_ORDER, bundleOf } from '$lib/permission-bundles';
   import { Button } from '$lib/components/ui/button';
   import { Checkbox } from '$lib/components/ui/checkbox';
@@ -68,24 +68,32 @@
     }).filter((bundle) => bundle.permissions.length > 0),
   );
 
-  const heldFrom = (data: {
+  // What organization-grant returns for one person
+  interface GrantList {
     isOwner: boolean;
     baseline: string[];
+    available: string[];
     results: string[];
-  }) => new Set(data.isOwner ? ['*'] : [...data.baseline, ...data.results]);
+  }
+
+  const heldFrom = (data: GrantList) =>
+    new Set(data.isOwner ? ['*'] : [...data.baseline, ...data.results]);
 
   async function load() {
     isLoading = true;
     try {
       const query = new URLSearchParams({ organizationId, userId });
-      const data = await apiRequest(`organization-grant?${query}`);
-      const viewerId: string = (await apiRequest('user/me')).result.id;
+      const data = await apiRequest<GrantList>(`organization-grant?${query}`);
+      const viewerId = (await apiRequest<ApiOne<{ id: string }>>('user/me'))
+        .result.id;
       isSelf = viewerId === userId;
       if (isSelf) {
         viewerHeld = heldFrom(data);
       } else {
         const own = new URLSearchParams({ organizationId, userId: viewerId });
-        viewerHeld = heldFrom(await apiRequest(`organization-grant?${own}`));
+        viewerHeld = heldFrom(
+          await apiRequest<GrantList>(`organization-grant?${own}`),
+        );
       }
       available = data.available;
       baseline = new Set(data.baseline);
@@ -113,7 +121,7 @@
   async function save() {
     isSaving = true;
     try {
-      const data = await apiRequest('organization-grant', 'PUT', {
+      const data = await apiRequest<GrantList>('organization-grant', 'PUT', {
         organizationId,
         userId,
         permissions: [...held],

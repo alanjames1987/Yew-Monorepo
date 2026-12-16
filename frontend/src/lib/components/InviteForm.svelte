@@ -14,7 +14,7 @@
     SelectItem,
     SelectTrigger,
   } from '$lib/components/ui/select';
-  import { apiRequest, readAll } from '$lib/resource';
+  import { apiRequest, readAll, type ApiOne } from '$lib/resource';
   import { inviteUrl } from '$lib/invitation';
 
   interface Props {
@@ -107,11 +107,15 @@
 
     isCreating = true;
     try {
-      const data = await apiRequest('invitation', 'POST', {
-        email: email.trim(),
-        organizationId,
-        teamId,
-      });
+      const data = await apiRequest<ApiOne<{ id: string }>>(
+        'invitation',
+        'POST',
+        {
+          email: email.trim(),
+          organizationId,
+          teamId,
+        },
+      );
       link = inviteUrl(data.result.id);
       onCreated?.();
     } catch (error) {

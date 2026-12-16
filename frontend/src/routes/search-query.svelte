@@ -44,7 +44,7 @@
   interface SearchQueryItem {
     id: string;
     // The recorded query params as submitted (q plus any filters).
-    query: Record<string, any>;
+    query: Record<string, unknown>;
     source: string;
     // Where the search came from - for searches made through
     // answers.yewsearch.com, the visitor. Null for older searches.

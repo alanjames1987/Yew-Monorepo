@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ContentFields } from '$lib/content';
   import { canAny, loadPermissions } from '$lib/stores/permissions';
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search, ChevronDown } from 'lucide-svelte';
@@ -64,7 +65,7 @@
     userId: string;
     userIntegrationId: string;
     integrationDomain: string;
-    content: Record<string, any>;
+    content: ContentFields;
     contentSize: number | null;
     externalId: string | null;
     externalTimestamp: string | null;
@@ -157,7 +158,7 @@
     requestId: string;
     timestamp: string;
     step: number;
-    query: Record<string, any>;
+    query: Record<string, unknown>;
   }
 
   interface AgentCompletionEvent {

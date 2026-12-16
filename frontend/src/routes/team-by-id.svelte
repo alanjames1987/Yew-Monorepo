@@ -3,7 +3,7 @@
   import { push } from 'svelte-spa-router';
   import { ArrowLeft } from 'lucide-svelte';
 
-  import { apiRequest } from '$lib/resource';
+  import { apiRequest, type ApiOne } from '$lib/resource';
   import IconButton from '$lib/components/IconButton.svelte';
   import { Card } from '$lib/components/ui/card';
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -41,9 +41,15 @@
       tab = tabParam;
     }
     try {
-      const result = (await apiRequest(`team/${params.id}`)).result;
+      const result = (
+        await apiRequest<
+          ApiOne<{ id: string; organizationId: string; name: string }>
+        >(`team/${params.id}`)
+      ).result;
       organizationName = (
-        await apiRequest(`organization/${result.organizationId}`)
+        await apiRequest<ApiOne<{ name: string }>>(
+          `organization/${result.organizationId}`,
+        )
       ).result.name;
       team = result;
     } catch (error) {

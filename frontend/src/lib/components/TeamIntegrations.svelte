@@ -6,7 +6,7 @@
   import { toast } from 'svelte-sonner';
   import { Plus, X } from 'lucide-svelte';
 
-  import { apiRequest, readAll } from '$lib/resource';
+  import { apiRequest, readAll, type ApiMany } from '$lib/resource';
   import { config } from '$lib/config';
   import { currentUserId } from '$lib/current-user';
   import { Button } from '$lib/components/ui/button';
@@ -88,18 +88,22 @@
   async function load() {
     isLoading = true;
     try {
-      shares = (await apiRequest(`team-user-integration?teamId=${teamId}`))
-        .results;
+      shares = (
+        await apiRequest<ApiMany<Share>>(
+          `team-user-integration?teamId=${teamId}`,
+        )
+      ).results;
       const ownerIds = [...new Set(shares.map((s) => s.ownerUserId))];
       if (ownerIds.length > 0) {
         const query = new URLSearchParams({ limit: '100' });
         ownerIds.forEach((id) => query.append('inIds[]', id));
-        const users = (await apiRequest(`user?${query}`)).results;
+        const users = (
+          await apiRequest<
+            ApiMany<{ id: string; name: string; email: string }>
+          >(`user?${query}`)
+        ).results;
         owners = Object.fromEntries(
-          users.map((u: { id: string; name: string; email: string }) => [
-            u.id,
-            u.name || u.email,
-          ]),
+          users.map((u) => [u.id, u.name || u.email]),
         );
       }
     } catch (error) {

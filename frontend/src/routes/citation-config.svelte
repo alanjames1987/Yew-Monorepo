@@ -196,7 +196,15 @@
       minConfidence = minConfidenceParsed;
     }
 
-    const body: Record<string, any> = {
+    const body: {
+      provider: string;
+      model: string;
+      baseUrl?: string;
+      apiKey?: string;
+      // null clears it on update
+      name?: string | null;
+      minConfidence?: number | null;
+    } = {
       provider: formProvider,
       model: formModel.trim(),
     };

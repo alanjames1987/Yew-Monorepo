@@ -1,4 +1,9 @@
 <script lang="ts">
+  import type { ContentFields } from '$lib/content';
+  import type {
+    IntegrationFormData,
+    IntegrationFormField,
+  } from '$lib/integration-form';
   import { onMount } from 'svelte';
   import { getRouteParam, updateRouteQuery } from '$lib/url';
   import { toast } from 'svelte-sonner';
@@ -81,14 +86,14 @@
     userId: string;
     integrationDomain: string;
     name: string | null;
-    config: Record<string, any> | null;
+    config: Record<string, unknown> | null;
     syncStatus: 'active' | 'paused' | 'error' | 'reauth_required';
     lastSyncAt: string | null;
     nextSyncAt: string | null;
     pollIntervalMinutes: number;
     // Manifest-declared, non-redacted credential values (m63qIzLZ) - prefill
     // source for Edit Settings. Redacted fields are never included.
-    credentials?: Record<string, any>;
+    credentials?: Record<string, unknown>;
     // Redacted fields (password / "redacted": true) that hold a saved value.
     redacted?: string[];
     createdAt: string;
@@ -106,7 +111,7 @@
     display?: 'external' | 'internal';
     // The manifest's setup field definitions, reused to render the reconfigure
     // form (5ts2akbI). Same shape the create flow consumes.
-    controlFlow?: any[];
+    controlFlow?: IntegrationFormField[];
     // Whether it can run on this install (the backend's checkAvailability()).
     availability?: IntegrationAvailability;
     // Optional note from the manifest, e.g. "For testing only".
@@ -118,7 +123,7 @@
     userId: string;
     userIntegrationId: string;
     integrationDomain: string;
-    content: Record<string, any>;
+    content: ContentFields;
     contentSize: number | null;
     externalId: string | null;
     externalTimestamp: string | null;
@@ -293,7 +298,7 @@
   // Saved values the form starts from (kK9f4XWp). pollIntervalMinutes is a
   // first-class column, not a credential, so it's merged in for manifests
   // that expose it as a field.
-  const editInitialValues = $derived<Record<string, any>>({
+  const editInitialValues = $derived<Record<string, unknown>>({
     ...(userIntegration?.credentials ?? {}),
     ...(userIntegration
       ? { pollIntervalMinutes: userIntegration.pollIntervalMinutes }
@@ -312,22 +317,22 @@
   // is never rewritten. A blank field is never sent: for a redacted field it
   // means "keep the current secret" (the backend merges and ignores empties),
   // so secrets never need to round-trip to the browser.
-  async function handleEditSettingsSubmit(formData: Record<string, any>) {
+  async function handleEditSettingsSubmit(formData: IntegrationFormData) {
     if (!userIntegration) return;
-    const credentials: Record<string, any> = {};
+    const credentials: IntegrationFormData = {};
     let pollIntervalMinutes: number | undefined;
     const booleanFields = new Set(
       (manifest?.controlFlow ?? [])
-        .filter((field: any) => field?.type === 'boolean')
-        .map((field: any) => field.name),
+        .filter((field) => field?.type === 'boolean')
+        .map((field) => field.name),
     );
     for (const [key, value] of Object.entries(formData)) {
-      if (value === '' || value === null || value === undefined) continue;
+      if (value === '') continue;
       const saved = editInitialValues[key];
       if (saved === undefined && booleanFields.has(key)) {
         // Never saved: the form showed the manifest default, so only send
         // it if the user moved it off that default.
-        const field = manifest?.controlFlow?.find((f: any) => f.name === key);
+        const field = manifest?.controlFlow?.find((f) => f.name === key);
         if (sameValue(value, field?.default ?? false)) continue;
       } else if (sameValue(value, saved)) {
         continue;
@@ -342,7 +347,10 @@
       credentials[key] = value;
     }
 
-    const body: Record<string, any> = {};
+    const body: {
+      credentials?: IntegrationFormData;
+      pollIntervalMinutes?: number;
+    } = {};
     if (Object.keys(credentials).length > 0) body.credentials = credentials;
     if (pollIntervalMinutes !== undefined)
       body.pollIntervalMinutes = pollIntervalMinutes;

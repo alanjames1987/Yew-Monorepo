@@ -5,11 +5,26 @@ import { authenticatedFetch } from '$lib/api';
 
 const MAX_PAGE_SIZE = 100;
 
-export async function apiRequest(
+/** A single-row response: `{ result }`. */
+export interface ApiOne<T> {
+  result: T;
+}
+
+/** A list response: one page of `results` and the full count. */
+export interface ApiMany<T> {
+  results: T[];
+  pagination: { total: number; skip?: number; limit?: number };
+}
+
+/**
+ * Call the API and return the parsed body, typed as the caller says it is.
+ * Nothing checks the shape at runtime. A 204 returns null.
+ */
+export async function apiRequest<T = unknown>(
   path: string,
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET',
   body?: object,
-): Promise<any> {
+): Promise<T> {
   const response = await authenticatedFetch(
     `${config.BACKEND_URL}/v1/${path}`,
     {
@@ -28,7 +43,7 @@ export async function apiRequest(
     throw new Error(message || 'The request failed. Please try again.');
   }
 
-  return response.status === 204 ? null : response.json();
+  return (response.status === 204 ? null : response.json()) as T;
 }
 
 // Every row of a list endpoint, however many pages that takes.
@@ -43,7 +58,7 @@ export async function readAll<T>(
       skip: String(results.length),
       limit: String(MAX_PAGE_SIZE),
     });
-    const data = await apiRequest(`${resource}?${query}`);
+    const data = await apiRequest<ApiMany<T>>(`${resource}?${query}`);
     results.push(...data.results);
     if (data.results.length === 0 || results.length >= data.pagination.total) {
       return results;

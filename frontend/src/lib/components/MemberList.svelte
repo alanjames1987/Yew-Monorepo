@@ -7,7 +7,7 @@
   import { push } from 'svelte-spa-router';
 
   import { getRouteParam, updateRouteQuery } from '$lib/url';
-  import { apiRequest, readAll } from '$lib/resource';
+  import { apiRequest, readAll, type ApiMany } from '$lib/resource';
   import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
   import {
@@ -79,7 +79,9 @@
         skip: String((page - 1) * itemsPerPage),
         limit: String(itemsPerPage),
       });
-      const data = await apiRequest(`${resource}?${query}`);
+      const data = await apiRequest<ApiMany<Membership>>(
+        `${resource}?${query}`,
+      );
 
       // the last person on the last page was just removed
       if (data.results.length === 0 && page > 1) {
@@ -92,9 +94,11 @@
         for (const member of data.results) {
           userQuery.append('inIds[]', member.userId);
         }
-        const userData = await apiRequest(`user?${userQuery}`);
+        const userData = await apiRequest<ApiMany<UserResult>>(
+          `user?${userQuery}`,
+        );
         users = Object.fromEntries(
-          userData.results.map((user: UserResult) => [user.id, user]),
+          userData.results.map((user) => [user.id, user]),
         );
       }
 

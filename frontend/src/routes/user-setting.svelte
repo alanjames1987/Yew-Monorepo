@@ -31,7 +31,7 @@
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
   import { getRouteParam } from '$lib/url';
-  import { apiRequest, readAll } from '$lib/resource';
+  import { apiRequest, readAll, type ApiOne } from '$lib/resource';
   import { currentUserId } from '$lib/current-user';
   import { canAny, loadPermissions } from '$lib/stores/permissions';
   import IconButton from '$lib/components/IconButton.svelte';
@@ -211,7 +211,9 @@
       let organizationIds: Set<string> | null = null;
       if (forUserId) {
         const [person, memberships] = await Promise.all([
-          apiRequest(`user/${forUserId}`).catch(() => null),
+          apiRequest<ApiOne<{ name: string; email: string }>>(
+            `user/${forUserId}`,
+          ).catch(() => null),
           readAll<{ organizationId: string }>('organization-user', {
             userId: forUserId,
           }).catch(() => []),

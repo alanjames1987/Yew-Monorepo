@@ -4,7 +4,7 @@
   import { ArrowLeft } from 'lucide-svelte';
 
   import { getRouteParam, updateRouteQuery } from '$lib/url';
-  import { apiRequest } from '$lib/resource';
+  import { apiRequest, type ApiOne } from '$lib/resource';
   import IconButton from '$lib/components/IconButton.svelte';
   import { Card } from '$lib/components/ui/card';
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -33,7 +33,11 @@
   onMount(async () => {
     if (getRouteParam('tab') === 'members') tab = 'members';
     try {
-      organization = (await apiRequest(`organization/${params.id}`)).result;
+      organization = (
+        await apiRequest<ApiOne<{ id: string; name: string }>>(
+          `organization/${params.id}`,
+        )
+      ).result;
     } catch (error) {
       console.error(error);
       hasError = true;

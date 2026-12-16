@@ -2,7 +2,7 @@
   import Router, { location } from 'svelte-spa-router';
   import { wrap } from 'svelte-spa-router/wrap';
   import { push } from 'svelte-spa-router';
-  import { onMount } from 'svelte';
+  import { onMount, type Component, type ComponentType } from 'svelte';
   import { themeStore } from '$lib/stores/theme';
   import { authStore } from '$lib/stores/auth';
   import { sidebarOpenStore } from '$lib/stores/sidebar';
@@ -52,83 +52,89 @@
     return true;
   }
 
+  // svelte-spa-router 4 is typed for Svelte 4 class components. Svelte 5
+  // components work with it at runtime, so the type is converted once here.
+  function page(component: Component<never>): ComponentType {
+    return component as unknown as ComponentType;
+  }
+
   const routes = {
-    '/': wrap({ component: Home as any, conditions: [authGuard] }),
+    '/': wrap({ component: page(Home), conditions: [authGuard] }),
     '/integration': wrap({
-      component: Integration as any,
+      component: page(Integration),
       conditions: [authGuard],
     }),
-    '/login': Login as any,
-    '/bootstrap': Bootstrap as any,
+    '/login': page(Login),
+    '/bootstrap': page(Bootstrap),
     // Unguarded: signing up from an invitation link, before any account
-    '/invite/:id': Invite as any,
-    '/user': wrap({ component: User as any, conditions: [authGuard] }),
-    '/users': wrap({ component: Users as any, conditions: [authGuard] }),
+    '/invite/:id': page(Invite),
+    '/user': wrap({ component: page(User), conditions: [authGuard] }),
+    '/users': wrap({ component: page(Users), conditions: [authGuard] }),
     '/organization': wrap({
-      component: Organization as any,
+      component: page(Organization),
       conditions: [authGuard],
     }),
     '/organization/:id': wrap({
-      component: OrganizationById as any,
+      component: page(OrganizationById),
       conditions: [authGuard],
     }),
     '/team': wrap({
-      component: Team as any,
+      component: page(Team),
       conditions: [authGuard],
     }),
     '/team/:id': wrap({
-      component: TeamById as any,
+      component: page(TeamById),
       conditions: [authGuard],
     }),
-    '/api-key': wrap({ component: ApiKey as any, conditions: [authGuard] }),
-    '/task': wrap({ component: Task as any, conditions: [authGuard] }),
+    '/api-key': wrap({ component: page(ApiKey), conditions: [authGuard] }),
+    '/task': wrap({ component: page(Task), conditions: [authGuard] }),
     '/user-integration': wrap({
-      component: UserIntegration as any,
+      component: page(UserIntegration),
       conditions: [authGuard],
     }),
     '/user-integration/:id': wrap({
-      component: UserIntegrationById as any,
+      component: page(UserIntegrationById),
       conditions: [authGuard],
     }),
     '/user-session': wrap({
-      component: UserSession as any,
+      component: page(UserSession),
       conditions: [authGuard],
     }),
     '/oauth-consent': wrap({
-      component: OauthConsent as any,
+      component: page(OauthConsent),
       conditions: [authGuard],
     }),
     // Unguarded - see oauth-register.svelte's own comment for why.
-    '/oauth-register': OauthRegister as any,
+    '/oauth-register': page(OauthRegister),
     // Unguarded - see oauth-approve.svelte's own comment for why.
-    '/oauth-approve': OauthApprove as any,
-    '/search': wrap({ component: Search as any, conditions: [authGuard] }),
+    '/oauth-approve': page(OauthApprove),
+    '/search': wrap({ component: page(Search), conditions: [authGuard] }),
     '/embedding-config': wrap({
-      component: EmbeddingConfig as any,
+      component: page(EmbeddingConfig),
       conditions: [authGuard],
     }),
     '/rag-config': wrap({
-      component: RagConfig as any,
+      component: page(RagConfig),
       conditions: [authGuard],
     }),
     '/agent-config': wrap({
-      component: AgentConfig as any,
+      component: page(AgentConfig),
       conditions: [authGuard],
     }),
     '/rerank-config': wrap({
-      component: RerankConfig as any,
+      component: page(RerankConfig),
       conditions: [authGuard],
     }),
     '/citation-config': wrap({
-      component: CitationConfig as any,
+      component: page(CitationConfig),
       conditions: [authGuard],
     }),
     '/user-setting': wrap({
-      component: UserSetting as any,
+      component: page(UserSetting),
       conditions: [authGuard],
     }),
     '/search-query': wrap({
-      component: SearchQueryHistory as any,
+      component: page(SearchQueryHistory),
       conditions: [authGuard],
     }),
   };

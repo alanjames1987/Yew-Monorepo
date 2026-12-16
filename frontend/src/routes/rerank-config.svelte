@@ -224,7 +224,16 @@
       return;
     }
 
-    const body: Record<string, any> = {
+    const body: {
+      provider: string;
+      model: string;
+      baseUrl?: string;
+      apiKey?: string;
+      // null clears it on update
+      name?: string | null;
+      topN?: number | null;
+      candidateLimit?: number;
+    } = {
       provider: formProvider,
       model: formModel.trim(),
     };

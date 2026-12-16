@@ -6,7 +6,7 @@
   import { Plus, Pencil, Trash2 } from 'lucide-svelte';
 
   import { getRouteParam, updateRouteQuery } from '$lib/url';
-  import { apiRequest } from '$lib/resource';
+  import { apiRequest, type ApiMany } from '$lib/resource';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
   import { Label } from '$lib/components/ui/label';
@@ -70,7 +70,9 @@
         limit: String(itemsPerPage),
         ...(organizationId ? { organizationId } : {}),
       });
-      const data = await apiRequest(`${resource}?${query}`);
+      const data = await apiRequest<ApiMany<NamedResult>>(
+        `${resource}?${query}`,
+      );
 
       // the last row on the last page was just deleted
       if (data.results.length === 0 && page > 1) {

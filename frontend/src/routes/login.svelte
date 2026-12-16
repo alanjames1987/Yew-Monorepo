@@ -17,8 +17,10 @@
     canCreateFirstUser: boolean;
   }
 
-  function parseBootstrapStatus(data: any): BootstrapStatus | null {
-    const payload = data?.result ?? data;
+  // Accepts the endpoint's body with or without the { result } wrapper
+  function parseBootstrapStatus(data: unknown): BootstrapStatus | null {
+    const body = data as { result?: unknown } | null;
+    const payload = (body?.result ?? body) as Partial<BootstrapStatus> | null;
 
     if (
       typeof payload?.deploymentMode === 'string' &&

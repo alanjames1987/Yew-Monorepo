@@ -320,7 +320,16 @@
 
     isCreating = true;
     try {
-      const body: Record<string, any> = {
+      const body: {
+        provider: string;
+        model: string;
+        name?: string;
+        alwaysApply: boolean;
+        baseUrl?: string;
+        apiKey?: string;
+        chunkSize?: number;
+        chunkOverlap?: number;
+      } = {
         provider: createProvider,
         model: createModel.trim(),
         name: createName.trim() || undefined,
