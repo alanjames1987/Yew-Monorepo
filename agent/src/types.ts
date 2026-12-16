@@ -3,11 +3,24 @@
 // imports" rule for this codebase. See the architecture comments on
 // Trello card uiO3yWuw for the full design history.
 
+// A model provider's secrets. Only apiKey is read today.
+export interface ProviderCredentials {
+  apiKey?: string | null;
+  [key: string]: unknown;
+}
+
+// A model provider's settings. Only model and baseUrl are read today.
+export interface ProviderConfig {
+  model?: string;
+  baseUrl?: string | null;
+  [key: string]: unknown;
+}
+
 export interface AgentConfigPayload {
   id: string;
   provider: string;
-  credentials: Record<string, any>;
-  config: Record<string, any>;
+  credentials: ProviderCredentials;
+  config: ProviderConfig;
   prompt: string | null;
   maxSteps: number;
 }
@@ -88,7 +101,7 @@ export interface AgentQueryEvent extends AgentStreamEventBase {
   type: "query";
   step: number;
   // { [mcpToolName]: argsPassedToIt } - exactly one key.
-  query: Record<string, any>;
+  query: Record<string, unknown>;
 }
 
 export type AgentCompletionOutcome =

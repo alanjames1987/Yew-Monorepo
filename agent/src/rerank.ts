@@ -6,6 +6,8 @@
 // via MCP, but a direct HTTP rerank to a user-configured endpoint is fine).
 // Keep in sync by hand with build-reranker.ts if the wire shape changes.
 
+import type { ProviderConfig, ProviderCredentials } from "./types";
+
 export class UnsupportedRerankProviderError extends Error {
   constructor(public provider: string) {
     super(`Unsupported rerank provider '${provider}'`);
@@ -81,8 +83,8 @@ function isRerankProvider(provider: string): provider is RerankProvider {
 
 export async function rerank(
   provider: string,
-  credentials: Record<string, any>,
-  config: Record<string, any>,
+  credentials: ProviderCredentials,
+  config: ProviderConfig,
   query: string,
   documents: string[],
   options: RerankOptions = {},
@@ -114,7 +116,11 @@ export async function rerank(
     );
   }
 
-  const body: Record<string, any> = { model: config.model, query, documents };
+  const body: Record<string, string | string[] | number | undefined> = {
+    model: config.model,
+    query,
+    documents,
+  };
   if (options.topN !== undefined) {
     body[spec.topKey] = options.topN;
   }
@@ -150,7 +156,13 @@ export async function rerank(
     );
   }
 
-  return rawResults.map((result: any) => ({
+  // Providers name the score relevance_score or relevanceScore
+  type RawResult = {
+    index: number;
+    relevance_score?: number;
+    relevanceScore?: number;
+  };
+  return (rawResults as RawResult[]).map((result) => ({
     index: result.index,
     relevanceScore: result.relevance_score ?? result.relevanceScore,
   }));

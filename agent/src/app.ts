@@ -76,19 +76,27 @@ function pushVersionToLoki(): void {
   }
 }
 
-function isValidBootstrapRequest(body: any): body is AgentBootstrapRequest {
+// express.json()'s parsed body is whatever the caller sent; each field is
+// checked before it's trusted
+function isValidBootstrapRequest(
+  input: unknown,
+): input is AgentBootstrapRequest {
+  const body = input as {
+    [field: string]: unknown;
+    agentConfig?: { provider?: unknown; maxSteps?: unknown };
+  } | null;
   // The run needs at least one credential to replay back into MCP: a session
   // cookie OR an Authorization header (API key). Either alone is sufficient.
   const hasCredential =
     (typeof body?.cookie === "string" && body.cookie.length > 0) ||
     (typeof body?.authorization === "string" && body.authorization.length > 0);
   return (
-    body &&
+    !!body &&
     body.version === 1 &&
     typeof body.requestId === "string" &&
     hasCredential &&
     typeof body.query === "string" &&
-    body.agentConfig &&
+    !!body.agentConfig &&
     typeof body.agentConfig.provider === "string" &&
     typeof body.agentConfig.maxSteps === "number" &&
     (body.source === "api" || body.source === "cli")

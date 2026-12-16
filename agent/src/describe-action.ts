@@ -5,7 +5,7 @@
 // renders). See Trello card for the full design history.
 export function describeAction(
   toolName: string,
-  args: Record<string, any>,
+  args: Record<string, unknown>,
 ): string {
   switch (toolName) {
     case "search":

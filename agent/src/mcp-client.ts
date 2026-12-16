@@ -1,3 +1,17 @@
+// Types only (erased at compile time): the SDK's typesVersions maps these
+// paths to its type files. The classes themselves are require()d in
+// connect().
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+// One tool as MCP's tools/list describes it
+export interface McpTool {
+  name: string;
+  description?: string;
+  // JSON Schema for the tool's arguments
+  inputSchema: Record<string, unknown>;
+}
+
 // Header naming the user search an agent run answers (qpjOXRxe). Must match
 // PARENT_SEARCH_QUERY_ID_HEADER in backend/src/mcp/tools/search.tool.ts.
 export const PARENT_SEARCH_QUERY_ID_HEADER = "x-yew-parent-search-query-id";
@@ -24,8 +38,8 @@ export function buildMcpHeaders(
 // requests. This is the ONLY way the agent is allowed to reach Yew's
 // data - no direct Postgres/OpenSearch access anywhere in this project.
 export class McpClient {
-  private client: any;
-  private transport: any;
+  private client!: Client;
+  private transport!: StreamableHTTPClientTransport;
   private connected = false;
 
   constructor(
@@ -72,9 +86,7 @@ export class McpClient {
     this.connected = true;
   }
 
-  async listTools(): Promise<
-    Array<{ name: string; description?: string; inputSchema: any }>
-  > {
+  async listTools(): Promise<McpTool[]> {
     const { tools } = await this.client.listTools();
     return tools;
   }
@@ -84,12 +96,16 @@ export class McpClient {
   // this project's MCP server itself was fixed to support, since
   // structuredContent isn't guaranteed to survive every transport/client
   // combination.
-  async callTool(name: string, args: Record<string, unknown>): Promise<any> {
+  // The tool's result: parsed JSON when it has some, else its text
+  async callTool(
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<unknown> {
     const result = await this.client.callTool({ name, arguments: args });
 
     if (result.isError) {
       const text = Array.isArray(result.content)
-        ? (result.content as any[])
+        ? (result.content as Array<{ text?: string }>)
             .map((c) => c?.text)
             .filter(Boolean)
             .join(" ")
@@ -101,8 +117,10 @@ export class McpClient {
       return result.structuredContent;
     }
 
-    const content = result.content as any;
-    const text = Array.isArray(content) ? content[0]?.text : undefined;
+    const content = result.content as unknown;
+    const text = Array.isArray(content)
+      ? (content[0] as { text?: unknown } | undefined)?.text
+      : undefined;
     if (typeof text === "string") {
       const jsonPart = text.split("\n\n").slice(1).join("\n\n");
       try {
@@ -124,7 +142,11 @@ export class McpClient {
     name: string;
     email: string;
   }> {
-    return this.callTool("user.me", {});
+    return (await this.callTool("user.me", {})) as {
+      userId: string;
+      name: string;
+      email: string;
+    };
   }
 
   async close(): Promise<void> {

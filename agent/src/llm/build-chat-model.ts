@@ -6,6 +6,36 @@
 // sync with the backend's copy manually if the provider routing ever
 // changes on either side.
 
+import type { AIMessage, BaseMessage } from "@langchain/core/messages";
+import type { ProviderConfig, ProviderCredentials } from "../types";
+
+// A tool in the provider-agnostic function-calling shape bindTools() takes
+export interface FunctionTool {
+  type: "function";
+  function: {
+    name: string;
+    description: string;
+    // The tool's JSON Schema, as MCP lists it
+    parameters: Record<string, unknown>;
+  };
+}
+
+// What the agent loop needs from a chat model: bind tools, then invoke
+export interface ToolCallingModel {
+  bindTools(tools: FunctionTool[]): {
+    invoke(
+      messages: BaseMessage[],
+      options?: { signal?: AbortSignal },
+    ): Promise<AIMessage>;
+  };
+}
+
+// Every provider's chat model has bindTools() and invoke() with these
+// shapes; see above for why TypeScript can't see that for itself.
+function asToolCallingModel(model: object): ToolCallingModel {
+  return model as ToolCallingModel;
+}
+
 export class UnsupportedChatModelProviderError extends Error {
   constructor(public provider: string) {
     super(`Unsupported chat model provider '${provider}'`);
@@ -30,19 +60,19 @@ export interface BuildChatModelOptions {
 // breaks CJS transforms if imported eagerly - same reason as backend's
 // copy. Constructing an adapter makes no network call.
 //
-// Returns `Promise<any>` rather than BaseChatModel - with multiple
+// Returns ToolCallingModel rather than BaseChatModel - with multiple
 // @langchain/* provider packages installed, pnpm can resolve more than
 // one copy of @langchain/core underneath them, which makes TypeScript
 // treat each provider's BaseChatModel as structurally incompatible
-// with this file's own import of the type. The only consumer
-// (agent-loop.ts) already treats the model as loosely-typed via
-// bindTools() anyway.
+// with this file's own import of the type. ToolCallingModel describes
+// only what agent-loop.ts calls, and each provider is converted to it once
+// in asToolCallingModel().
 export async function buildChatModel(
   provider: string,
-  credentials: Record<string, any>,
-  config: Record<string, any>,
+  credentials: ProviderCredentials,
+  config: ProviderConfig,
   options: BuildChatModelOptions = {},
-): Promise<any> {
+): Promise<ToolCallingModel> {
   const { maxTokens, maxRetries } = options;
   const retries = maxRetries !== undefined ? { maxRetries } : {};
 
@@ -53,59 +83,69 @@ export async function buildChatModel(
   switch (provider) {
     case "openai": {
       const { ChatOpenAI } = await import("@langchain/openai");
-      return new ChatOpenAI({
-        apiKey: credentials?.apiKey,
-        model: config.model,
-        ...retries,
-        ...(maxTokens !== undefined ? { maxTokens } : {}),
-        ...(config.baseUrl
-          ? { configuration: { baseURL: config.baseUrl } }
-          : {}),
-      });
+      return asToolCallingModel(
+        new ChatOpenAI({
+          apiKey: credentials?.apiKey,
+          model: config.model,
+          ...retries,
+          ...(maxTokens !== undefined ? { maxTokens } : {}),
+          ...(config.baseUrl
+            ? { configuration: { baseURL: config.baseUrl } }
+            : {}),
+        }),
+      );
     }
 
     case "anthropic": {
       const { ChatAnthropic } = await import("@langchain/anthropic");
-      return new ChatAnthropic({
-        apiKey: credentials?.apiKey,
-        model: config.model,
-        ...retries,
-        ...(maxTokens !== undefined ? { maxTokens } : {}),
-        ...(config.baseUrl ? { anthropicApiUrl: config.baseUrl } : {}),
-      });
+      return asToolCallingModel(
+        new ChatAnthropic({
+          apiKey: credentials?.apiKey,
+          model: config.model,
+          ...retries,
+          ...(maxTokens !== undefined ? { maxTokens } : {}),
+          ...(config.baseUrl ? { anthropicApiUrl: config.baseUrl } : {}),
+        }),
+      );
     }
 
     case "ollama": {
       const { ChatOllama } = await import("@langchain/ollama");
-      return new ChatOllama({
-        model: config.model,
-        ...retries,
-        ...(maxTokens !== undefined ? { numPredict: maxTokens } : {}),
-        ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
-      });
+      return asToolCallingModel(
+        new ChatOllama({
+          model: config.model,
+          ...retries,
+          ...(maxTokens !== undefined ? { numPredict: maxTokens } : {}),
+          ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
+        }),
+      );
     }
 
     case "google-genai": {
       const { ChatGoogleGenerativeAI } =
         await import("@langchain/google-genai");
-      return new ChatGoogleGenerativeAI({
-        apiKey: credentials?.apiKey,
-        model: config.model,
-        ...retries,
-        ...(maxTokens !== undefined ? { maxOutputTokens: maxTokens } : {}),
-        ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
-      });
+      return asToolCallingModel(
+        new ChatGoogleGenerativeAI({
+          apiKey: credentials?.apiKey,
+          model: config.model,
+          ...retries,
+          ...(maxTokens !== undefined ? { maxOutputTokens: maxTokens } : {}),
+          ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
+        }),
+      );
     }
 
     case "mistralai": {
       const { ChatMistralAI } = await import("@langchain/mistralai");
-      return new ChatMistralAI({
-        apiKey: credentials?.apiKey,
-        model: config.model,
-        ...retries,
-        ...(maxTokens !== undefined ? { maxTokens } : {}),
-        ...(config.baseUrl ? { serverURL: config.baseUrl } : {}),
-      });
+      return asToolCallingModel(
+        new ChatMistralAI({
+          apiKey: credentials?.apiKey,
+          model: config.model,
+          ...retries,
+          ...(maxTokens !== undefined ? { maxTokens } : {}),
+          ...(config.baseUrl ? { serverURL: config.baseUrl } : {}),
+        }),
+      );
     }
 
     default:

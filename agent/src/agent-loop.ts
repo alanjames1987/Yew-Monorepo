@@ -5,7 +5,8 @@ import {
 } from "@langchain/core/messages";
 import { BaseMessage } from "@langchain/core/messages";
 
-import { buildChatModel } from "./llm/build-chat-model";
+import { buildChatModel, FunctionTool } from "./llm/build-chat-model";
+import type { McpTool } from "./mcp-client";
 import { describeAction } from "./describe-action";
 import { McpClient } from "./mcp-client";
 import { Watchdog } from "./watchdog";
@@ -107,10 +108,10 @@ function extractAnswerText(content: unknown): string {
   if (Array.isArray(content)) {
     const text = content
       .filter(
-        (block: any) =>
+        (block): block is { type: "text"; text: string } =>
           block?.type === "text" && typeof block.text === "string",
       )
-      .map((block: any) => block.text)
+      .map((block) => block.text)
       .join("");
     if (text) return text;
   }
@@ -130,13 +131,8 @@ function extractAnswerText(content: unknown): string {
 // sanitized to a provider-safe form here and mapped back to the real
 // MCP name before the tool is actually called - the MCP server itself
 // stays spec-conformant and unaware of this. See Trello card JIULhIyj.
-function toLangchainTools(
-  mcpTools: Array<{ name: string; description?: string; inputSchema: any }>,
-): {
-  tools: Array<{
-    type: "function";
-    function: { name: string; description: string; parameters: any };
-  }>;
+function toLangchainTools(mcpTools: McpTool[]): {
+  tools: FunctionTool[];
   nameMap: Map<string, string>;
 } {
   const nameMap = new Map<string, string>();
@@ -193,7 +189,10 @@ export async function runAgent(
 
   // A tool call always emits its action (short human phrase) and query
   // (real tool name + full args) as an immediate pair, in that order.
-  const emitToolCall = (toolName: string, args: Record<string, any>): void => {
+  const emitToolCall = (
+    toolName: string,
+    args: Record<string, unknown>,
+  ): void => {
     watchdog.reset();
     onEvent({
       type: "action",
@@ -256,7 +255,7 @@ export async function runAgent(
       agentConfig.credentials,
       agentConfig.config,
     );
-    const modelWithTools = (model as any).bindTools(langchainTools);
+    const modelWithTools = model.bindTools(langchainTools);
 
     const messages: BaseMessage[] = [
       new SystemMessage(agentConfig.prompt || DEFAULT_SYSTEM_PROMPT),
@@ -266,13 +265,12 @@ export async function runAgent(
     for (step = 1; step <= agentConfig.maxSteps; step++) {
       emitThought(`Thinking (step ${step} of ${agentConfig.maxSteps})...`);
 
-      const response: any = await watchdog.race(
+      const response = await watchdog.race(
         modelWithTools.invoke(messages, { signal: watchdog.signal }),
       );
       messages.push(response);
 
-      const toolCalls: Array<{ name: string; args: any; id?: string }> =
-        response.tool_calls ?? [];
+      const toolCalls = response.tool_calls ?? [];
 
       if (toolCalls.length === 0) {
         const answer = extractAnswerText(response.content);
@@ -335,7 +333,17 @@ export async function runAgent(
           // Collect the sources this search surfaced (deduped by content id)
           // so they can be scored for citation against the final answer.
           if (realName === "search" && result && typeof result === "object") {
-            const items = (result as { items?: any[] }).items;
+            const items = (
+              result as {
+                items?: Array<{
+                  userIntegrationContentId?: unknown;
+                  integrationDomain?: string;
+                  title?: string | null;
+                  source?: string | null;
+                  snippet?: string;
+                }>;
+              }
+            ).items;
             if (Array.isArray(items)) {
               for (const item of items) {
                 const id = item?.userIntegrationContentId;
