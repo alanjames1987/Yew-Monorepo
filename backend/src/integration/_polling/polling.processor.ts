@@ -146,6 +146,8 @@ import {
   WORKER_LABEL_VALUE,
   workerLabelFor,
 } from './task-runner.service';
+import type { BaseIntegration } from '../_base/main';
+import type { PollingJobData } from './polling-job';
 import { BackendClient } from './backend-client';
 import { ResultSubmitter } from './result-submitter';
 import { pollingLogs } from './polling.log';
@@ -266,7 +268,7 @@ export class PollingProcessor implements OnModuleInit {
     // integrations that hold a stateful connection (e.g. FTP) otherwise
     // leak that connection on every single task run, since getInstance()
     // creates a brand-new instance per job.
-    let integration: any;
+    let integration: BaseIntegration | undefined;
 
     try {
       // Load and instantiate the integration plugin
@@ -507,17 +509,21 @@ export class PollingProcessor implements OnModuleInit {
   /**
    * Check if an error indicates that the integration requires re-authentication
    */
-  private isReauthRequiredError(error: any): boolean {
-    return (
+  private isReauthRequiredError(thrown: unknown): boolean {
+    const error = asTaskError(thrown);
+    return Boolean(
       error.message?.includes('invalid_grant') ||
       error.message?.includes('Token has been expired or revoked') ||
       error.response?.data?.error === 'invalid_grant' ||
       error.code === 401 ||
-      error.response?.status === 401
+      error.response?.status === 401,
     );
   }
 
-  private getRetryDelayMs(jobData: any, error: any): number | null {
+  private getRetryDelayMs(
+    jobData: PollingJobData,
+    error: unknown,
+  ): number | null {
     if (!this.isRetryableError(error)) {
       return null;
     }
@@ -540,17 +546,18 @@ export class PollingProcessor implements OnModuleInit {
     return Math.max(computedDelay, retryAfterMs);
   }
 
-  private getRetryReason(error: any): string {
-    return (
+  private getRetryReason(thrown: unknown): string {
+    const error = asTaskError(thrown);
+    return String(
       error?.message ||
-      error?.code ||
-      error?.response?.status?.toString() ||
-      'retryable error'
+        error?.code ||
+        error?.response?.status?.toString() ||
+        'retryable error',
     );
   }
 
-  private getRetryAfterMs(error: any): number | null {
-    const raw = error?.response?.headers?.['retry-after'];
+  private getRetryAfterMs(thrown: unknown): number | null {
+    const raw = asTaskError(thrown).response?.headers?.['retry-after'];
     if (!raw) {
       return null;
     }
@@ -560,7 +567,7 @@ export class PollingProcessor implements OnModuleInit {
       return Math.max(0, asNumber * 1000);
     }
 
-    const asDate = new Date(raw);
+    const asDate = new Date(String(raw));
     if (Number.isNaN(asDate.getTime())) {
       return null;
     }
@@ -568,7 +575,8 @@ export class PollingProcessor implements OnModuleInit {
     return Math.max(0, asDate.getTime() - Date.now());
   }
 
-  private isRetryableError(error: any): boolean {
+  private isRetryableError(thrown: unknown): boolean {
+    const error = asTaskError(thrown);
     const status = Number(error?.response?.status || error?.status || 0);
     const code = String(error?.code || '').toUpperCase();
     const message = String(error?.message || '').toLowerCase();
@@ -598,4 +606,28 @@ export class PollingProcessor implements OnModuleInit {
       message.includes('temporary failure')
     );
   }
+}
+
+/**
+ * The parts of a thrown error the retry and re-auth checks read. Integrations
+ * throw plain Errors and HTTP-client errors (axios, googleapis), which carry
+ * `code`, `status` or `response`; an integration can also set `retryable`.
+ */
+interface TaskError {
+  message?: string;
+  code?: string | number;
+  status?: number;
+  retryable?: boolean;
+  response?: {
+    status?: number;
+    data?: { error?: unknown };
+    headers?: Record<string, unknown>;
+  };
+}
+
+function asTaskError(error: unknown): TaskError {
+  if (error && typeof error === 'object') {
+    return error as TaskError;
+  }
+  return { message: String(error) };
 }

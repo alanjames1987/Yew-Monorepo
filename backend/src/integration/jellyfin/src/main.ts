@@ -6,6 +6,7 @@ import {
   BaseTaskOutput,
   BaseTaskResult,
   BaseContent,
+  contentStateMetadata,
   ContentExistenceChecker,
   ContentState,
   ContentStateReader,
@@ -1102,10 +1103,9 @@ export class JellyfinIntegration extends BaseIntegration {
     if (!existingState) {
       return 'new';
     }
+    const storedItemEtag = contentStateMetadata(existingState).itemEtag;
     const storedEtag =
-      typeof existingState.content?.metadata?.itemEtag === 'string'
-        ? existingState.content.metadata.itemEtag
-        : null;
+      typeof storedItemEtag === 'string' ? storedItemEtag : null;
     const currentEtag = candidate.payload.itemEtag ?? null;
     if (currentEtag && storedEtag && currentEtag !== storedEtag) {
       return 'changed';

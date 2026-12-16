@@ -104,7 +104,7 @@ import { EmbeddingIndexerService } from '../../v1/user-integration-embedding-con
 import { ContentChunkIndexerService } from '../../v1/search/chunking/content-chunk-indexer.service';
 import { UserIntegrationContentDuplicateError } from '../../v1/user-integration-content/user-integration-content.error';
 
-import { BaseTaskOutput } from '../_base/main';
+import { BaseContent, BaseTaskOutput } from '../_base/main';
 import { pollingLogs } from './polling.log';
 
 @Injectable()
@@ -131,7 +131,7 @@ export class ContentReconciliationService {
       integrationVersion,
     };
 
-    const externalIds = outputsWithIds.map((output) => (output as any).id);
+    const externalIds = outputsWithIds.map((output) => output.id);
     const latestByExternalId =
       await this.contentService.readLatestByExternalIds({
         userIntegrationId: userIntegration.id,
@@ -154,10 +154,10 @@ export class ContentReconciliationService {
 
     let savedCount = 0;
     for (const output of outputsWithIds) {
-      const externalId = (output as any).id;
+      const externalId = output.id;
       const latest = latestByExternalId.get(externalId);
 
-      if ((output as any).deleted === true) {
+      if (output.deleted === true) {
         if (!latest) {
           // Already gone, or never existed - not an error either way.
           logOutcome(externalId, 'delete-noop');
@@ -241,15 +241,15 @@ export class ContentReconciliationService {
     latest: UserIntegrationContent | undefined,
     context: LogContext,
   ): Promise<UserIntegrationContent | null> {
-    const externalId = (output as any).id;
-    const hasChanged = this.hasContentChanged(latest, output as any);
+    const externalId = output.id;
+    const hasChanged = this.hasContentChanged(latest, output);
 
     if (latest && !hasChanged) {
       return null;
     }
 
     const { content, issues } = this.ensureValidContent(
-      (output as any).content,
+      output.content,
       externalId,
     );
 
@@ -269,8 +269,8 @@ export class ContentReconciliationService {
       saved = await this.contentService.updateOne({
         id: latest.id,
         content,
-        externalTimestamp: (output as any).timestamp || null,
-        searchableText: (output as any).searchableText || '',
+        externalTimestamp: output.timestamp || null,
+        searchableText: output.searchableText || '',
       });
     } else {
       try {
@@ -281,8 +281,8 @@ export class ContentReconciliationService {
           integrationVersion,
           content,
           externalId: externalId || null,
-          externalTimestamp: (output as any).timestamp || null,
-          searchableText: (output as any).searchableText || '',
+          externalTimestamp: output.timestamp || null,
+          searchableText: output.searchableText || '',
         });
       } catch (createError) {
         // Lost a concurrent insert race to another task - the DB-level
@@ -364,14 +364,16 @@ export class ContentReconciliationService {
    * validate.
    */
   private ensureValidContent(
-    content: any,
+    content: unknown,
     externalId: string,
-  ): { content: Record<string, any>; issues: string[] } {
+  ): { content: BaseContent; issues: string[] } {
     const issues: string[] = [];
-    const isNonEmptyString = (value: any): value is string =>
+    const isNonEmptyString = (value: unknown): value is string =>
       typeof value === 'string' && value.trim() !== '';
 
-    const safe: Record<string, any> =
+    // An integration's output isn't trusted to match BaseContent: check
+    // each field and fill in what's missing or the wrong type
+    const safe: Partial<Record<keyof BaseContent, unknown>> =
       content && typeof content === 'object' ? { ...content } : {};
 
     if (!isNonEmptyString(safe.title)) {
@@ -396,7 +398,7 @@ export class ContentReconciliationService {
       issues.push('metadata');
     }
 
-    return { content: safe, issues };
+    return { content: safe as BaseContent, issues };
   }
 
   /**
@@ -405,7 +407,10 @@ export class ContentReconciliationService {
    * identical). Not run for a delete output - a delete signal is
    * unconditional, never diffed against previous content.
    */
-  private hasContentChanged(previous: any, next: any): boolean {
+  private hasContentChanged(
+    previous: UserIntegrationContent | undefined,
+    next: BaseTaskOutput,
+  ): boolean {
     if (!previous) {
       return true;
     }

@@ -129,7 +129,7 @@ export class PollingService {
       // outputs, and including delete outputs - id is the only thing a
       // delete needs to find the row to remove).
       const outputsWithIds = outputs.filter((output) => {
-        return Boolean((output as any).id);
+        return Boolean(output.id);
       });
 
       if (outputsWithIds.length === 0) {
@@ -203,7 +203,7 @@ export class PollingService {
    */
   async updateSyncState(
     userIntegrationId: string,
-    syncState: Record<string, any>,
+    syncState: object,
   ): Promise<void> {
     const context = {
       module: 'PollingService',

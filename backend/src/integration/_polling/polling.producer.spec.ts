@@ -1,4 +1,5 @@
 import { PollingProducer } from './polling.producer';
+import { pollingJobData } from './polling-job.fixture';
 
 // Characterization tests for PollingProducer (Epic Ur41rC5J). Written in
 // Phase 0 against Bull to pin the queue contract - job data, ids, priority,
@@ -201,15 +202,10 @@ describe('PollingProducer', () => {
   });
 
   describe('enqueueFollowUpTasks', () => {
-    const parent = {
-      userIntegrationId: 'ui-1',
-      userId: 'user-1',
-      integrationDomain: 'crawler',
+    const parent = pollingJobData({
       credentials: { seedUrl: 'https://a.test' },
-      task: { type: 'start', payload: {} },
-      currentPriority: 1,
       retryCount: 3,
-    };
+    });
     const crawlTask = {
       type: 'crawlPage',
       payload: { url: 'https://a.test/x', depth: 1 },
@@ -218,7 +214,7 @@ describe('PollingProducer', () => {
     it('enqueues each task one priority step lower, inheriting the parent job data', async () => {
       const { producer, queue, taskService } = buildProducer();
 
-      await producer.enqueueFollowUpTasks(parent, [crawlTask as any]);
+      await producer.enqueueFollowUpTasks(parent, [crawlTask]);
 
       const jobId = 'crawler-ui-1-crawlPage-m2zlaw';
       expect(taskService.createQueued).toHaveBeenCalledWith(
@@ -239,11 +235,11 @@ describe('PollingProducer', () => {
       const { producer, queue } = buildProducer();
 
       await producer.enqueueFollowUpTasks({ ...parent, currentPriority: 10 }, [
-        crawlTask as any,
+        crawlTask,
       ]);
       await producer.enqueueFollowUpTasks(
         { ...parent, currentPriority: undefined },
-        [crawlTask as any],
+        [crawlTask],
       );
 
       expect(queue.add.mock.calls[0][1].priority).toBe(10);
@@ -254,7 +250,7 @@ describe('PollingProducer', () => {
       const { producer, queue } = buildProducer();
 
       await producer.enqueueFollowUpTasks({ ...parent, forceRefetch: true }, [
-        crawlTask as any,
+        crawlTask,
       ]);
 
       expect(queue.add.mock.calls[0][1].jobId).toBe(
@@ -270,10 +266,7 @@ describe('PollingProducer', () => {
         .mockResolvedValueOnce(true);
       const other = { type: 'crawlPage', payload: { url: 'https://a.test/y' } };
 
-      await producer.enqueueFollowUpTasks(parent, [
-        crawlTask as any,
-        other as any,
-      ]);
+      await producer.enqueueFollowUpTasks(parent, [crawlTask, other]);
 
       expect(queue.add).toHaveBeenCalledTimes(1);
       expect(queue.add.mock.calls[0][0].task).toEqual(other);
@@ -283,9 +276,9 @@ describe('PollingProducer', () => {
       const { producer, queue } = buildProducer();
       const other = { type: 'crawlPage', payload: { url: 'https://a.test/y' } };
 
-      await producer.enqueueFollowUpTasks(parent, [crawlTask as any]);
-      await producer.enqueueFollowUpTasks(parent, [crawlTask as any]);
-      await producer.enqueueFollowUpTasks(parent, [other as any]);
+      await producer.enqueueFollowUpTasks(parent, [crawlTask]);
+      await producer.enqueueFollowUpTasks(parent, [crawlTask]);
+      await producer.enqueueFollowUpTasks(parent, [other]);
 
       const ids = queue.add.mock.calls.map((call) => call[1].jobId);
       expect(ids[0]).toBe(ids[1]);
@@ -296,12 +289,11 @@ describe('PollingProducer', () => {
   describe('enqueueRetryTask', () => {
     it('re-enqueues the same job data delayed, with retryCount+1 and no job id or ledger row', async () => {
       const { producer, queue, taskService } = buildProducer();
-      const jobData = {
-        userIntegrationId: 'ui-1',
+      const jobData = pollingJobData({
         task: { type: 'crawlPage', payload: {} },
         currentPriority: 4,
         retryCount: 1,
-      };
+      });
 
       await producer.enqueueRetryTask(jobData, 4000, 'HTTP 429');
 
@@ -317,7 +309,10 @@ describe('PollingProducer', () => {
     it('clamps a negative delay to 0 and defaults priority to 5', async () => {
       const { producer, queue } = buildProducer();
 
-      await producer.enqueueRetryTask({ userIntegrationId: 'ui-1' }, -50);
+      await producer.enqueueRetryTask(
+        pollingJobData({ currentPriority: undefined, retryCount: undefined }),
+        -50,
+      );
 
       expect(queue.add.mock.calls[0][0].retryCount).toBe(1);
       expect(queue.add.mock.calls[0][1]).toEqual({

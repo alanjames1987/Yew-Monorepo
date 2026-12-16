@@ -1,4 +1,5 @@
-import { TaskRunnerJob } from './task-runner.service';
+import type { TaskRunSummary } from './task-runner.service';
+import type { PollingJobData, RedactedPollingJobData } from './polling-job';
 
 /**
  * Task lifecycle events, as TaskRunnerService emits them and TaskMirrorService
@@ -18,10 +19,16 @@ export type TaskEvent = (typeof TASK_EVENTS)[number];
 
 // Keys in a task-runner job's data that hold secrets or runtime-injected
 // blobs - never persisted to the ledger, and never sent with an event.
-export const REDACTED_JOB_KEYS = ['credentials', 'config', 'syncState'];
+export const REDACTED_JOB_KEYS = [
+  'credentials',
+  'config',
+  'syncState',
+] as const;
 
-export function redactJobData(data: any): Record<string, any> {
-  const payload: Record<string, any> = { ...(data || {}) };
+export function redactJobData(
+  data: Partial<PollingJobData> | undefined,
+): RedactedPollingJobData {
+  const payload: Partial<PollingJobData> = { ...(data || {}) };
   for (const key of REDACTED_JOB_KEYS) {
     delete payload[key];
   }
@@ -30,9 +37,9 @@ export function redactJobData(data: any): Record<string, any> {
 
 export interface TaskEventMessage {
   event: TaskEvent;
-  job: TaskRunnerJob;
+  job: { id: string; data: RedactedPollingJobData; attemptsMade: number };
   // 'completed' only: the handler's small summary ({ outputCount, ... }).
-  result?: Record<string, any>;
+  result?: TaskRunSummary;
   // 'failed' only.
   error?: string;
 }

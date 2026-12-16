@@ -536,9 +536,9 @@ export class GmailIntegration extends BaseIntegration {
           method: 'refreshCredentials',
           userIntegrationId: this.userIntegrationId,
           hasAccessToken: !!newCredentials.accessToken,
-          accessTokenLength: newCredentials.accessToken?.length,
+          accessTokenLength: String(newCredentials.accessToken ?? '').length,
           hasRefreshToken: !!newCredentials.refreshToken,
-          refreshTokenLength: newCredentials.refreshToken?.length,
+          refreshTokenLength: String(newCredentials.refreshToken ?? '').length,
         },
       );
     }

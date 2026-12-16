@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 import { PollingService } from './polling.service';
 import { PollingProducer } from './polling.producer';
+import { BaseTaskOutput } from '../_base/main';
+import type { PollingJobData, PollingJobTask } from './polling-job';
 
 /**
  * Everything a finished integration task causes in the backend, in one
@@ -30,14 +32,21 @@ export interface TaskResultMessage {
   jobId: string;
   taskType: string;
   // The finished task's job data - follow-up tasks inherit it.
-  jobData: Record<string, any>;
+  jobData: PollingJobData;
   userIntegrationId: string;
   integrationVersion: string;
   pollIntervalMinutes: number;
-  output: any[];
-  syncState?: Record<string, any> | null;
-  tasks: { type: string; payload: any }[];
+  // Sent as JSON when it crosses the queue, so timestamps may be strings
+  // (see reviveOutput)
+  output: TaskOutputJson[];
+  syncState?: object | null;
+  tasks: PollingJobTask[];
 }
+
+// A BaseTaskOutput, possibly after a round trip through JSON
+export type TaskOutputJson = Omit<BaseTaskOutput, 'timestamp'> & {
+  timestamp?: Date | string | null;
+};
 
 @Injectable()
 export class TaskResultService {
@@ -74,7 +83,7 @@ export class TaskResultService {
 
     // 3. Enqueue follow-up tasks
     if (tasks.length > 0) {
-      await this.pollingProducer.enqueueFollowUpTasks(jobData, tasks as any);
+      await this.pollingProducer.enqueueFollowUpTasks(jobData, tasks);
     }
 
     // 4. Update lastSyncAt (and nextSyncAt, for display) once this branch of
@@ -95,12 +104,14 @@ export class TaskResultService {
 
 // A result that crossed the queue was JSON - turn the external timestamp
 // back into a Date so saved rows are identical to an in-process save.
-function reviveOutput(output: any): any {
-  if (output && typeof output.timestamp === 'string') {
-    const date = new Date(output.timestamp);
-    if (!Number.isNaN(date.getTime())) {
-      return { ...output, timestamp: date };
-    }
+function reviveOutput(output: TaskOutputJson): BaseTaskOutput {
+  const { timestamp } = output;
+  if (typeof timestamp === 'string') {
+    const date = new Date(timestamp);
+    return {
+      ...output,
+      timestamp: Number.isNaN(date.getTime()) ? null : date,
+    };
   }
-  return output;
+  return { ...output, timestamp };
 }

@@ -78,7 +78,7 @@
  *        delay: 2000 } }. This exact jobData shape is what
  *        PollingProcessor.handleTask destructures out of job.data.
  *
- * 5. enqueueFollowUpTasks(jobData: any, tasks: BaseTask[]): Promise<void>
+ * 5. enqueueFollowUpTasks(jobData: PollingJobData, tasks: PollingJobTask[]): Promise<void>
  *    Called by PollingProcessor when a task's result includes more tasks to
  *    run (e.g. crawler found more links). For each BaseTask in `tasks`:
  *      - nextPriority = min(jobData.currentPriority + 1, 10) - gradual
@@ -97,7 +97,7 @@
  *    target) with { priority: jobData.currentPriority || 5, attempts: 1,
  *    delay: delayMs }.
  *
- * 7. generateJobId(integrationDomain, userIntegrationId, task: BaseTask): string
+ * 7. generateJobId(integrationDomain, userIntegrationId, task: PollingJobTask): string
  *    (private) Format: `${domain}-${userIntegrationId}-${task.type}-${payloadHash}`,
  *    where payloadHash = simpleHash(JSON.stringify(task.payload || {})).
  *    Deterministic and content-derived - the same logical task always
@@ -118,18 +118,16 @@ import {
   UserIntegrationContentTaskService,
   UserIntegrationContentTaskSyncInput,
 } from '../../v1/user-integration-content-task/user-integration-content-task.service';
-import { BaseTask } from '../_base/main';
 import { pollingLogs } from './polling.log';
 import { UnknownIntegrationDomainError } from './polling.error';
-import {
-  retryJob,
-  TaskRunnerJob,
-  TaskRunnerService,
-} from './task-runner.service';
-
-// Job-data keys that hold secrets / runtime-injected blobs - never persist them
-// to the task ledger (mirrors TaskMirrorService's redaction).
-const REDACTED_TASK_PAYLOAD_KEYS = ['credentials', 'config', 'syncState'];
+import { retryJob, TaskRunnerService } from './task-runner.service';
+import type {
+  PollingJobData,
+  PollingJobTask,
+  TaskEventJob,
+} from './polling-job';
+// Secrets and runtime-injected blobs never reach the task ledger
+import { redactJobData } from './task-event';
 
 @Injectable()
 export class PollingProducer implements OnModuleInit {
@@ -149,13 +147,10 @@ export class PollingProducer implements OnModuleInit {
    * backstop under Hatchet, so a fail-open can enqueue a duplicate).
    */
   private async reserveQueuedTask(
-    jobData: any,
+    jobData: PollingJobData,
     jobId: string,
   ): Promise<boolean> {
-    const payload: Record<string, any> = { ...jobData };
-    for (const key of REDACTED_TASK_PAYLOAD_KEYS) {
-      delete payload[key];
-    }
+    const payload = redactJobData(jobData);
     const input: UserIntegrationContentTaskSyncInput = {
       bullJobId: jobId,
       userId: jobData.userId,
@@ -196,7 +191,7 @@ export class PollingProducer implements OnModuleInit {
       ...this.contextService.getLoggingContext(),
     };
 
-    this.taskRunner.on('failed', (job: TaskRunnerJob, error: Error) => {
+    this.taskRunner.on('failed', (job: TaskEventJob, error: Error) => {
       this.logger.errorWithContext(
         pollingLogs.jobFailed.replace({
           jobId: job.id,
@@ -425,7 +420,10 @@ export class PollingProducer implements OnModuleInit {
     return true;
   }
 
-  async enqueueFollowUpTasks(jobData: any, tasks: BaseTask[]): Promise<void> {
+  async enqueueFollowUpTasks(
+    jobData: PollingJobData,
+    tasks: PollingJobTask[],
+  ): Promise<void> {
     const context = {
       module: 'PollingProducer',
       method: 'enqueueFollowUpTasks',
@@ -495,7 +493,7 @@ export class PollingProducer implements OnModuleInit {
   }
 
   async enqueueRetryTask(
-    jobData: any,
+    jobData: PollingJobData,
     delayMs: number,
     reason?: string,
   ): Promise<void> {
@@ -534,7 +532,7 @@ export class PollingProducer implements OnModuleInit {
   private generateJobId(
     integrationDomain: string,
     userIntegrationId: string,
-    task: BaseTask,
+    task: PollingJobTask,
     forceRefetch = false,
   ): string {
     // Create a stable hash of the payload

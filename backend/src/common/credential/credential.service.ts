@@ -6,13 +6,17 @@ import { ContextService } from '../context/context.service';
 import { OauthRefreshLockService } from './oauth-refresh-lock.service';
 import { UserIntegrationService } from '../../v1/user-integration/user-integration.service';
 import { systemCaller } from '../permission/caller';
+import type {
+  CredentialRefresher,
+  IntegrationCredentials,
+} from '../../integration/_base/main';
 
 export type CredentialRefreshCallback = (
-  currentCredentials: any,
-) => Promise<any>;
+  currentCredentials: IntegrationCredentials,
+) => Promise<IntegrationCredentials>;
 
 @Injectable()
-export class CredentialService {
+export class CredentialService implements CredentialRefresher {
   constructor(
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
@@ -33,9 +37,10 @@ export class CredentialService {
    * caller's proof of ownership) and the current credentials to refresh, or
    * null if another task holds the lock.
    */
-  async tryAcquireRefreshLock(
-    userIntegrationId: string,
-  ): Promise<{ lockValue: string; credentials: any } | null> {
+  async tryAcquireRefreshLock(userIntegrationId: string): Promise<{
+    lockValue: string;
+    credentials: IntegrationCredentials;
+  } | null> {
     const lockValue = uuidv7();
     const acquired = await this.oauthRefreshLockService.acquireOne(
       userIntegrationId,
@@ -67,7 +72,7 @@ export class CredentialService {
   async completeRefresh(
     userIntegrationId: string,
     lockValue: string,
-    credentials: any,
+    credentials: IntegrationCredentials,
   ): Promise<boolean> {
     const context = {
       module: 'CredentialService',
@@ -129,7 +134,9 @@ export class CredentialService {
   }
 
   /** The integration's full current credentials (internal use only). */
-  async readCredentials(userIntegrationId: string): Promise<any> {
+  async readCredentials(
+    userIntegrationId: string,
+  ): Promise<IntegrationCredentials> {
     const integration =
       await this.userIntegrationService.readOnePolling(userIntegrationId);
     return integration.credentials;
@@ -146,7 +153,7 @@ export class CredentialService {
   async getOAuthCredentials(
     userIntegrationId: string,
     refreshCallback: CredentialRefreshCallback,
-  ): Promise<any> {
+  ): Promise<IntegrationCredentials> {
     const context = {
       module: 'CredentialService',
       method: 'getOAuthCredentials',

@@ -6,6 +6,7 @@ import {
   BaseTaskOutput,
   BaseTaskResult,
   BaseContent,
+  contentStateMetadata,
   ContentExistenceChecker,
   ContentStateReader,
   Identity,
@@ -678,10 +679,10 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       if (!isIndexable(edited)) {
         continue;
       }
-      const before =
-        pending?.content?.metadata?.replyTo ??
-        states.get(externalId)?.content?.metadata?.replyTo ??
-        null;
+      // This integration's own metadata, as toOutput() stores it
+      const before = (pending?.content?.metadata?.replyTo ??
+        contentStateMetadata(states.get(externalId)).replyTo ??
+        null) as NextcloudTalkReplyTo | null;
       outputs.set(
         externalId,
         this.toOutput({

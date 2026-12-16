@@ -12,6 +12,11 @@ import {
   resourceMaxRunsExpression,
   toHatchetPriority,
 } from './task-runner.service';
+import type { PollingJobData } from './polling-job';
+
+// The runner passes job data through untouched, so these tests use
+// placeholder data rather than a real job
+const job = (fields: object = {}) => fields as PollingJobData;
 
 // Unit tests for the Hatchet-backed task-runner (Epic Ur41rC5J, Phase 1).
 // HatchetClient is mocked; no engine needed.
@@ -74,7 +79,7 @@ beforeEach(() => {
 describe('task-runner concurrency (fairness + shared resources)', () => {
   it('declares a per-integration round-robin key and a shared-resource key', async () => {
     const service = buildService();
-    await service.add({}, { jobId: 'x' });
+    await service.add(job(), { jobId: 'x' });
 
     expect(taskOptions.concurrency).toEqual([
       {
@@ -124,7 +129,7 @@ describe('toHatchetPriority', () => {
 describe('TaskRunnerService', () => {
   it('declares one task with retries and non-default timeouts', async () => {
     const service = buildService();
-    await service.add({ a: 1 }, { jobId: 'j1' });
+    await service.add(job({ a: 1 }), { jobId: 'j1' });
 
     expect(taskOptions).toMatchObject({
       name: TASK_RUNNER_TASK_NAME,
@@ -140,7 +145,10 @@ describe('TaskRunnerService', () => {
     const waiting = jest.fn();
     service.on('waiting', waiting);
 
-    const result = await service.add({ a: 1 }, { jobId: 'j1', priority: 1 });
+    const result = await service.add(job({ a: 1 }), {
+      jobId: 'j1',
+      priority: 1,
+    });
 
     expect(task.runNoWait).toHaveBeenCalledWith(
       { a: 1, limits: { perIntegration: 4, crawlerBrowser: 1, ocr: 2 } },
@@ -164,7 +172,11 @@ describe('TaskRunnerService', () => {
   it('add: a delay schedules the run (rounded up to whole seconds)', async () => {
     const service = buildService();
 
-    await service.add({ a: 1 }, { jobId: 'j1', priority: 5, delayMs: 1500 });
+    await service.add(job({ a: 1 }), {
+      jobId: 'j1',
+      priority: 5,
+      delayMs: 1500,
+    });
 
     expect(task.delay).toHaveBeenCalledWith(
       2,
@@ -177,8 +189,8 @@ describe('TaskRunnerService', () => {
   it('add: without a job id (retries) generates a unique one', async () => {
     const service = buildService();
 
-    const a = await service.add({ a: 1 });
-    const b = await service.add({ a: 1 });
+    const a = await service.add(job({ a: 1 }));
+    const b = await service.add(job({ a: 1 }));
 
     expect(a.id).toMatch(/^retry-/);
     expect(a.id).not.toBe(b.id);
@@ -193,7 +205,7 @@ describe('TaskRunnerService', () => {
     service.on('completed', (_job, result) =>
       events.push(`completed:${result.outputCount}`),
     );
-    await service.add({}, { jobId: 'x' }); // forces task declaration
+    await service.add(job(), { jobId: 'x' }); // forces task declaration
 
     const output = await taskOptions.fn({ a: 1 }, ctx({ yewJobId: 'j1' }, 2));
 
@@ -209,7 +221,7 @@ describe('TaskRunnerService', () => {
   it('run: a null handler result becomes an empty object', async () => {
     const service = buildService();
     service.process(jest.fn().mockResolvedValue(null));
-    await service.add({}, { jobId: 'x' });
+    await service.add(job(), { jobId: 'x' });
 
     await expect(taskOptions.fn({}, ctx({ yewJobId: 'j1' }))).resolves.toEqual(
       {},
@@ -221,7 +233,7 @@ describe('TaskRunnerService', () => {
     service.process(jest.fn().mockRejectedValue(new Error('boom')));
     const failed = jest.fn();
     service.on('failed', failed);
-    await service.add({}, { jobId: 'x' });
+    await service.add(job(), { jobId: 'x' });
 
     await expect(taskOptions.fn({}, ctx({ yewJobId: 'j1' }))).rejects.toThrow(
       'boom',
@@ -239,7 +251,7 @@ describe('TaskRunnerService', () => {
       seen = new ContextService().getLoggingContext();
       return {};
     });
-    await service.add({}, { jobId: 'x' });
+    await service.add(job(), { jobId: 'x' });
 
     await taskOptions.fn({ userId: 'user-1' }, ctx({ yewJobId: 'j1' }));
 
@@ -254,7 +266,7 @@ describe('TaskRunnerService', () => {
     const service = buildService();
     const handler = jest.fn().mockResolvedValue({});
     service.process(handler);
-    await service.add({}, { jobId: 'x' });
+    await service.add(job(), { jobId: 'x' });
 
     await taskOptions.fn({}, ctx({}));
 
@@ -312,10 +324,10 @@ describe('TaskRunnerService', () => {
   it('add: requires a worker labelled for the task integration', async () => {
     const service = buildService();
 
-    await service.add(
-      { integrationDomain: 'jellyfin' },
-      { jobId: 'j1', priority: 5 },
-    );
+    await service.add(job({ integrationDomain: 'jellyfin' }), {
+      jobId: 'j1',
+      priority: 5,
+    });
 
     expect(task.runNoWait).toHaveBeenCalledWith(
       expect.objectContaining({ integrationDomain: 'jellyfin' }),
@@ -333,7 +345,7 @@ describe('TaskRunnerService', () => {
       limits: { perIntegration: 9, crawlerBrowser: 3, ocr: 5 },
     };
 
-    await service.add(original, { jobId: 'j1' });
+    await service.add(job(original), { jobId: 'j1' });
 
     expect(task.runNoWait.mock.calls[0][0]).toEqual(original);
   });

@@ -5,6 +5,8 @@ import {
   RESULT_INGEST_TASK_NAME,
   ResultIngestQueue,
 } from './result-ingest.queue';
+import { pollingJobData } from './polling-job.fixture';
+import type { TaskOutputJson } from './task-result.service';
 
 // ResultIngestQueue - the API side of the result channel (Epic Ur41rC5J,
 // Phases 3-4): runs `ingest-integration-result`. Enqueueing is
@@ -49,11 +51,11 @@ function build() {
 const message = (outputBody = 'hello') => ({
   jobId: 'job-1',
   taskType: 'crawlPage',
-  jobData: { userIntegrationId: 'ui-1', userId: 'user-1' },
+  jobData: pollingJobData(),
   userIntegrationId: 'ui-1',
   integrationVersion: '1.0.0',
   pollIntervalMinutes: 15,
-  output: [{ id: 'a', searchableText: outputBody }],
+  output: [{ id: 'a', searchableText: outputBody }] as TaskOutputJson[],
   syncState: null,
   tasks: [],
 });

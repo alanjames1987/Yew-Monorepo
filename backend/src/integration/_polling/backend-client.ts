@@ -9,6 +9,8 @@ import {
   ContentExistenceChecker,
   ContentState,
   ContentStateReader,
+  CredentialRefresher,
+  IntegrationCredentials,
   KnownExternalIdsReader,
 } from '../_base/main';
 import type { TaskResultMessage } from './task-result.service';
@@ -63,6 +65,15 @@ export type WorkerSyncStatus = 'reauth_required' | 'error';
 
 export class BackendClientError extends Error {}
 
+// A ContentState as the internal worker API sends it: dates as strings
+interface ContentStateJson {
+  externalId: string;
+  externalTimestamp: string | null;
+  createdAt: string | null;
+  content?: Record<string, unknown>;
+  searchableText?: string | null;
+}
+
 @Injectable()
 export class BackendClient {
   private get baseUrl(): string {
@@ -71,7 +82,7 @@ export class BackendClient {
     ).replace(/\/$/, '');
   }
 
-  private async post<T>(path: string, body: Record<string, any>): Promise<T> {
+  private async post<T>(path: string, body: object): Promise<T> {
     const url = `${this.baseUrl}/v1/internal/worker/${path}`;
     const response = await fetch(url, {
       method: 'POST',
@@ -111,7 +122,7 @@ export class BackendClient {
       readStates: async (externalIds) => {
         const states = new Map<string, ContentState>();
         for (const batch of batchIds(externalIds)) {
-          const response = await this.post<{ states: any[] }>(
+          const response = await this.post<{ states: ContentStateJson[] }>(
             'content/states',
             { userIntegrationId, externalIds: batch },
           );
@@ -140,8 +151,8 @@ export class BackendClient {
   async getIntegrationConfig(
     userId: string,
     integrationDomain: string,
-  ): Promise<Record<string, any>> {
-    const { config } = await this.post<{ config: Record<string, any> }>(
+  ): Promise<Record<string, unknown>> {
+    const { config } = await this.post<{ config: Record<string, unknown> }>(
       'integration-config',
       { userId, integrationDomain },
     );
@@ -154,12 +165,12 @@ export class BackendClient {
    * (ResultSubmitter). The route accepts large bodies (see main.ts).
    */
   async applyResult(message: TaskResultMessage): Promise<void> {
-    await this.post('results', message as unknown as Record<string, any>);
+    await this.post('results', message);
   }
 
   /** Forwards a task lifecycle event to the task ledger (TaskEventForwarder). */
   async sendTaskEvent(message: TaskEventMessage): Promise<void> {
-    await this.post('task-event', message as unknown as Record<string, any>);
+    await this.post('task-event', message);
   }
 
   async setSyncStatus(
@@ -175,21 +186,18 @@ export class BackendClient {
    * the same distributed-lock semantics - the lock lives in the backend, the
    * refresh callback (the call to the OAuth provider) runs here.
    */
-  readonly credentialService = {
-    getOAuthCredentials: async (
-      userIntegrationId: string,
-      refreshCallback: (currentCredentials: any) => Promise<any>,
-    ): Promise<any> => {
+  readonly credentialService: CredentialRefresher = {
+    getOAuthCredentials: async (userIntegrationId, refreshCallback) => {
       const lock = await this.post<{
         acquired: boolean;
         lockValue?: string;
-        credentials?: any;
+        credentials?: IntegrationCredentials;
       }>('oauth/acquire', { userIntegrationId });
 
       if (lock.acquired && lock.lockValue) {
-        let refreshed: any;
+        let refreshed: IntegrationCredentials;
         try {
-          refreshed = await refreshCallback(lock.credentials);
+          refreshed = await refreshCallback(lock.credentials ?? {});
         } catch (error) {
           await this.post('oauth/release', {
             userIntegrationId,
@@ -210,12 +218,12 @@ export class BackendClient {
         await new Promise((resolve) =>
           setTimeout(resolve, OAUTH_WAIT_INTERVAL_MS),
         );
-        const status = await this.post<{ locked: boolean; credentials?: any }>(
-          'oauth/status',
-          { userIntegrationId },
-        );
+        const status = await this.post<{
+          locked: boolean;
+          credentials?: IntegrationCredentials;
+        }>('oauth/status', { userIntegrationId });
         if (!status.locked) {
-          return status.credentials;
+          return status.credentials ?? {};
         }
       }
       throw new BackendClientError(

@@ -4,7 +4,8 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { BackendClient } from './backend-client';
-import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
+import { TaskRunnerService, TaskRunSummary } from './task-runner.service';
+import type { TaskEventJob } from './polling-job';
 import { redactJobData, TaskEvent, TaskEventMessage } from './task-event';
 
 /**
@@ -33,18 +34,20 @@ export class TaskEventForwarder implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.taskRunner.on('waiting', (job: TaskRunnerJob) =>
+    this.taskRunner.on('waiting', (job: TaskEventJob) =>
       this.forward('waiting', job),
     );
-    this.taskRunner.on('active', (job: TaskRunnerJob) =>
+    this.taskRunner.on('active', (job: TaskEventJob) =>
       this.forward('active', job),
     );
-    this.taskRunner.on('completed', (job: TaskRunnerJob, result: any) =>
-      this.forward('completed', job, {
-        result: result && typeof result === 'object' ? result : undefined,
-      }),
+    this.taskRunner.on(
+      'completed',
+      (job: TaskEventJob, result: TaskRunSummary | null) =>
+        this.forward('completed', job, {
+          result: result && typeof result === 'object' ? result : undefined,
+        }),
     );
-    this.taskRunner.on('failed', (job: TaskRunnerJob, error: unknown) =>
+    this.taskRunner.on('failed', (job: TaskEventJob, error: unknown) =>
       this.forward('failed', job, {
         error: error instanceof Error ? error.message : String(error),
       }),
@@ -58,7 +61,7 @@ export class TaskEventForwarder implements OnModuleInit {
 
   private forward(
     event: TaskEvent,
-    job: TaskRunnerJob,
+    job: TaskEventJob,
     extra: Pick<TaskEventMessage, 'result' | 'error'> = {},
   ): void {
     const message: TaskEventMessage = {

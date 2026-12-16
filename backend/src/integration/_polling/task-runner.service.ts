@@ -7,12 +7,17 @@ import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import {
   ConcurrencyLimitStrategy,
+  Context,
   HatchetClient,
+  JsonObject,
   Priority,
+  TaskWorkflowDeclaration,
+  Worker,
 } from '@hatchet-dev/typescript-sdk/v1';
 import { V1TaskStatus } from '@hatchet-dev/typescript-sdk/core';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
+import type { PollingJobData } from './polling-job';
 import { ContextService } from '../../common/context/context.service';
 import {
   CRAWLER_BROWSER_SESSIONS,
@@ -139,9 +144,9 @@ export function workerLabelFor(domain: string): string {
 }
 
 export function retryJob(
-  jobData: Record<string, any>,
+  jobData: PollingJobData,
   delayMs: number,
-): [Record<string, any>, TaskRunnerAddOptions] {
+): [PollingJobData, TaskRunnerAddOptions] {
   return [
     { ...jobData, retryCount: Number(jobData.retryCount || 0) + 1 },
     {
@@ -153,11 +158,27 @@ export function retryJob(
 
 export interface TaskRunnerJob {
   id: string;
-  data: any;
+  data: PollingJobData;
   attemptsMade: number;
 }
 
-export type TaskRunnerHandler = (job: TaskRunnerJob) => Promise<any>;
+// What a handled task reports back: Hatchet stores it as the run's output,
+// and the task ledger records the counts. A type, not an interface, so it
+// fits Hatchet's JsonObject.
+export type TaskRunSummary = {
+  outputCount?: number;
+  followUpTaskCount?: number;
+  rerouted?: boolean;
+  retryScheduled?: boolean;
+  retryDelayMs?: number;
+};
+
+export type TaskRunnerHandler = (
+  job: TaskRunnerJob,
+) => Promise<TaskRunSummary | null>;
+
+// Hatchet carries the job data as plain JSON
+type TaskRunnerTask = TaskWorkflowDeclaration<JsonObject, JsonObject>;
 
 export interface TaskRunnerAddOptions {
   // Yew job id; omitted for retries, which get a random one.
@@ -186,9 +207,9 @@ export class TaskRunnerService
   implements OnApplicationBootstrap, OnModuleDestroy
 {
   private client?: HatchetClient;
-  private taskDeclaration?: any;
+  private taskDeclaration?: TaskRunnerTask;
   private handler?: TaskRunnerHandler;
-  private worker?: any;
+  private worker?: Worker;
   private labels?: () => Record<string, string>;
 
   constructor(
@@ -207,7 +228,7 @@ export class TaskRunnerService
     return this.client;
   }
 
-  private get task(): any {
+  private get task(): TaskRunnerTask {
     if (!this.taskDeclaration) {
       this.taskDeclaration = this.hatchet.task({
         name: TASK_RUNNER_TASK_NAME,
@@ -216,27 +237,33 @@ export class TaskRunnerService
         executionTimeout: EXECUTION_TIMEOUT,
         scheduleTimeout: SCHEDULE_TIMEOUT,
         concurrency: taskRunnerConcurrency(),
-        fn: (input: any, ctx: any) => this.run(input, ctx),
+        fn: (input: JsonObject, ctx: Context<JsonObject>) =>
+          this.run(input, ctx),
       });
     }
     return this.taskDeclaration;
   }
 
-  private async run(input: any, ctx: any): Promise<Record<string, any>> {
+  private async run(
+    input: JsonObject,
+    ctx: Context<JsonObject>,
+  ): Promise<JsonObject> {
     if (!this.handler) {
       throw new Error('TaskRunnerService: no handler registered');
     }
     const metadata = ctx.additionalMetadata?.() ?? {};
+    // Everything on this queue was put there by add(), as PollingJobData
+    const data = input as unknown as PollingJobData;
     const job: TaskRunnerJob = {
       id: metadata[YEW_JOB_ID_KEY] ?? ctx.workflowRunId(),
-      data: input,
+      data,
       attemptsMade: ctx.retryCount(),
     };
 
     const handler = this.handler;
     // Every log line this task causes carries its jobId (see ContextService).
     return ContextService.runBackgroundJob(
-      { jobId: job.id, runId: ctx.workflowRunId?.(), userId: input?.userId },
+      { jobId: job.id, runId: ctx.workflowRunId?.(), userId: data?.userId },
       async () => {
         this.emit('active', job);
         try {
@@ -266,7 +293,7 @@ export class TaskRunnerService
   }
 
   async add(
-    data: any,
+    data: PollingJobData,
     opts: TaskRunnerAddOptions = {},
   ): Promise<{ id: string }> {
     const id = opts.jobId ?? `retry-${randomUUID()}`;
@@ -297,10 +324,12 @@ export class TaskRunnerService
     // would land after 'completed' and reopen the ledger row as queued.
     this.emit('waiting', { id, data, attemptsMade: 0 });
 
+    // Sent as JSON: run() reads it back as PollingJobData
+    const input = data as unknown as JsonObject;
     if (opts.delayMs && opts.delayMs > 0) {
-      await this.task.delay(Math.ceil(opts.delayMs / 1000), data, runOpts);
+      await this.task.delay(Math.ceil(opts.delayMs / 1000), input, runOpts);
     } else {
-      await this.task.runNoWait(data, runOpts);
+      await this.task.runNoWait(input, runOpts);
     }
 
     return { id };

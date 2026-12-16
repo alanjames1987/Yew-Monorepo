@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { HatchetClient } from '@hatchet-dev/typescript-sdk/v1';
+import { HatchetClient, JsonObject } from '@hatchet-dev/typescript-sdk/v1';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -8,6 +8,7 @@ import { BackendClient } from './backend-client';
 import {
   MAX_QUEUED_RESULT_BYTES,
   RESULT_INGEST_TASK_OPTIONS,
+  ResultIngestTask,
 } from './result-ingest.task';
 import type { TaskResultMessage } from './task-result.service';
 
@@ -27,7 +28,7 @@ export type ResultIngestPath =
 @Injectable()
 export class ResultSubmitter {
   private client?: HatchetClient;
-  private taskDeclaration?: any;
+  private taskDeclaration?: ResultIngestTask;
 
   constructor(
     private readonly backendClient: BackendClient,
@@ -44,7 +45,7 @@ export class ResultSubmitter {
 
   // Declared for enqueueing only - this process never runs it (no worker
   // registers it here), so its body is never called.
-  private get task(): any {
+  private get task(): ResultIngestTask {
     if (!this.taskDeclaration) {
       this.taskDeclaration = this.hatchet.task({
         ...RESULT_INGEST_TASK_OPTIONS,
@@ -84,7 +85,8 @@ export class ResultSubmitter {
     }
 
     try {
-      await this.task.runNoWait(message);
+      // Sent as JSON; ResultIngestQueue reads it back as a TaskResultMessage
+      await this.task.runNoWait(message as unknown as JsonObject);
       this.logger.logWithContext(
         `Task result queued for ingest for ${message.taskType} ${message.jobId}: ${message.output?.length ?? 0} outputs, ${message.tasks?.length ?? 0} follow-up tasks, ${bytes} bytes`,
         { ...context, bytes },

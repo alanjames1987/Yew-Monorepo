@@ -18,6 +18,8 @@ import { ResultIngestQueue } from './result-ingest.queue';
 import { TaskEventForwarder } from './task-event-forwarder';
 
 import { BackendClient, BackendClientError } from './backend-client';
+import { pollingJobData } from './polling-job.fixture';
+import type { TaskOutputJson } from './task-result.service';
 
 // Round trip over real HTTP (Epic Ur41rC5J, Phase 3 step 4): the real
 // BackendClient against the real InternalWorkerController, with main.ts's
@@ -241,11 +243,13 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     const message = {
       jobId: 'job-9',
       taskType: 'crawlPage',
-      jobData: { userId: USER_ID },
+      jobData: pollingJobData({ userId: USER_ID, userIntegrationId: UI_ID }),
       userIntegrationId: UI_ID,
       integrationVersion: '1.0.0',
       pollIntervalMinutes: 15,
-      output: [{ id: 'a', searchableText: 'x'.repeat(5 * 1024 * 1024) }],
+      output: [
+        { id: 'a', searchableText: 'x'.repeat(5 * 1024 * 1024) },
+      ] as TaskOutputJson[],
       syncState: null,
       tasks: [],
     };

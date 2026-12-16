@@ -1,4 +1,5 @@
-import { TaskResultService } from './task-result.service';
+import { TaskOutputJson, TaskResultService } from './task-result.service';
+import { pollingJobData } from './polling-job.fixture';
 
 // TaskResultService.applyResult (Epic Ur41rC5J, Phase 3): the ORDER of the
 // writes a finished task causes is the contract - save output, then
@@ -23,7 +24,7 @@ function build() {
 const base = {
   jobId: 'job-1',
   taskType: 'start',
-  jobData: { userIntegrationId: 'ui-1', task: { type: 'start', payload: {} } },
+  jobData: pollingJobData(),
   userIntegrationId: 'ui-1',
   integrationVersion: '1.0.0',
   pollIntervalMinutes: 15,
@@ -36,7 +37,7 @@ describe('TaskResultService.applyResult', () => {
 
     await service.applyResult({
       ...base,
-      output: [{ id: 'a', code: 200 }],
+      output: [{ id: 'a', code: 200 }] as TaskOutputJson[],
       syncState: { cursor: 'c2' },
       tasks,
     });
@@ -111,7 +112,7 @@ describe('TaskResultService.applyResult', () => {
     await expect(
       service.applyResult({
         ...base,
-        output: [{ id: 'a' }],
+        output: [{ id: 'a' }] as TaskOutputJson[],
         syncState: { cursor: 'c2' },
         tasks: [{ type: 'next', payload: {} }],
       }),

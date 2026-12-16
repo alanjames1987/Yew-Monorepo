@@ -203,6 +203,6 @@ export class AppModule {
   constructor(private readonly integrations: IntegrationLoaderService) {}
 
   onApplicationBootstrap() {
-    this.integrations.registerAll(this);
+    this.integrations.registerAll();
   }
 }

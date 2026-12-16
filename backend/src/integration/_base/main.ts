@@ -17,6 +17,9 @@
 // us one (see Gmail's/Google Calendar's toContent()) - rather than adding
 // a separate `name` field, since the search-side `should` clause
 // (search.service.ts) only ever term-matches the single `value` field.
+import type { CustomLoggerService } from '../../common/logger/logger.service';
+import type { IntegrationManifest } from '../../common/integration-loader/integration-loader.service';
+
 export type IdentityRole = 'sender' | 'recipient' | 'organizer' | 'participant';
 
 export interface Identity {
@@ -36,7 +39,7 @@ export interface BaseContent {
   title: string; // the one field every render path can trust
   body: string; // main textual content, plain text where feasible
   source: string; // reference back to where this came from (URL, path, deep link, etc.)
-  metadata: Record<string, any>; // everything integration-specific goes here instead
+  metadata: Record<string, unknown>; // everything integration-specific goes here instead
   identities: Identity[]; // exact-match sender/recipient/organizer/participant emails and display names - empty for integrations with no such concept (crawler, FTP)
 }
 
@@ -52,8 +55,21 @@ export interface ContentState {
   externalId: string;
   externalTimestamp: Date | null;
   createdAt: Date | null;
-  content?: Record<string, any>;
+  content?: Record<string, unknown>;
   searchableText?: string | null;
+}
+
+/**
+ * A saved content's metadata, or {} when it has none. It's whatever this
+ * integration stored earlier, so check each value before trusting it.
+ */
+export function contentStateMetadata(
+  state: ContentState | undefined,
+): Record<string, unknown> {
+  const metadata = state?.content?.metadata;
+  return metadata && typeof metadata === 'object'
+    ? (metadata as Record<string, unknown>)
+    : {};
 }
 
 export type ContentStateReader = (
@@ -70,11 +86,15 @@ export type ContentStateReader = (
  */
 export type KnownExternalIdsReader = (prefix: string) => Promise<Set<string>>;
 
-export abstract class BaseTask {
-  type: string;
-  payload: any;
+// What a task carries depends on the integration and the task type (an
+// FTP directory path, a Gmail page token). Each integration narrows it.
+export type TaskPayload = object;
 
-  constructor(config: { type: string; payload: any }) {
+export abstract class BaseTask<TPayload extends TaskPayload = TaskPayload> {
+  type: string;
+  payload: TPayload;
+
+  constructor(config: { type: string; payload: TPayload }) {
     const { type, payload } = config;
     this.type = type;
     this.payload = payload;
@@ -137,7 +157,7 @@ export abstract class BaseTaskResult {
   // token for incremental sync), saved by PollingProcessor only after this
   // result's output has been saved. Set a key to null to clear it. The
   // current state reaches the integration as `credentials.__syncState`.
-  syncState?: Record<string, any>;
+  syncState?: object;
 
   // TODO: possibly add other fields
   // like metadata, timing, file stats, etc.
@@ -171,15 +191,44 @@ export interface IntegrationAvailability {
   docsUrl?: string;
 }
 
-export abstract class BaseIntegration {
-  protected credentials: any;
-  protected manifest: Record<string, any>;
+/**
+ * What an integration is constructed with: the user-integration's saved
+ * credentials plus the reserved `__`-prefixed keys the poller adds
+ * (`__config`, `__syncState`, `__integrationConfig`, `__forceRefetch`).
+ * Values come from JSON, so each integration checks what it reads.
+ */
+export type IntegrationCredentials = Record<string, unknown>;
+
+/**
+ * Refreshes OAuth credentials under a lock shared by every worker, so two
+ * tasks never refresh the same token at once. The backend's
+ * CredentialService and the worker's BackendClient both provide it.
+ */
+export interface CredentialRefresher {
+  getOAuthCredentials(
+    userIntegrationId: string,
+    refreshCallback: (
+      currentCredentials: IntegrationCredentials,
+    ) => Promise<IntegrationCredentials>,
+  ): Promise<IntegrationCredentials>;
+}
+
+export type IntegrationLogger = Pick<
+  CustomLoggerService,
+  'logWithContext' | 'warnWithContext' | 'errorWithContext' | 'debugWithContext'
+>;
+
+export abstract class BaseIntegration<
+  TCredentials extends IntegrationCredentials = IntegrationCredentials,
+> {
+  protected credentials: TCredentials;
+  protected manifest: Partial<IntegrationManifest>;
   protected contentExists: ContentExistenceChecker;
   protected contentStateReader: ContentStateReader;
   protected knownExternalIdsReader: KnownExternalIdsReader;
-  protected credentialService?: any; // CredentialService from common/credential
+  protected credentialService?: CredentialRefresher;
   protected userIntegrationId?: string;
-  protected logger?: any; // CustomLoggerService from common/logger
+  protected logger?: IntegrationLogger;
   // Run-scoped "re-pull everything, ignore what I already have" flag. Set
   // only for a user-triggered force re-sync (see PollingProducer
   // .createForcedPollTask); reaches every plugin via the reserved
@@ -193,13 +242,13 @@ export abstract class BaseIntegration {
   protected forceRefetch: boolean = false;
 
   constructor(
-    credentials: any,
+    credentials: TCredentials,
     contentExists?: ContentExistenceChecker,
-    credentialService?: any,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
+    logger?: IntegrationLogger,
     contentStateReader?: ContentStateReader,
-    manifest?: Record<string, any>,
+    manifest?: Partial<IntegrationManifest>,
     // Appended after manifest (rather than inserted earlier) so every
     // existing integration's positional super(...) call - which stops at
     // manifest - keeps working unchanged; only integrations that actually
@@ -252,7 +301,7 @@ export abstract class BaseIntegration {
    * into title/body/source, with everything else going into metadata.
    * @param raw - Integration-specific raw input (shape varies per integration)
    */
-  abstract toContent(raw: any): BaseContent;
+  abstract toContent(raw: unknown): BaseContent;
 
   /**
    * Derive searchable text from a BaseContent object for full-text search.
@@ -272,15 +321,15 @@ export abstract class BaseIntegration {
   }
 
   /** Utility to get auth key */
-  getCredential(key: string): string | number | undefined {
+  getCredential(key: string): unknown {
     return this.credentials[key];
   }
 
-  protected getManifestCredentialDefault(key: string): any {
+  protected getManifestCredentialDefault(key: string): unknown {
     return this.manifest?.credentials?.[key]?.default;
   }
 
-  protected getCredentialWithManifestDefault(key: string): any {
+  protected getCredentialWithManifestDefault(key: string): unknown {
     const value = this.getCredential(key);
     const isEmptyString = typeof value === 'string' && value.trim() === '';
     if (value === undefined || value === null || isEmptyString) {

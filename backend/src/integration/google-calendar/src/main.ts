@@ -142,6 +142,12 @@ export class GoogleCalendarAuthCredentials extends BaseAuthCredentials {
   }
 }
 
+/** An organizer or attendee as toContent() stores it in metadata. */
+interface GoogleCalendarPerson {
+  email: string | null;
+  displayName: string | null;
+}
+
 export class GoogleCalendarIntegration extends BaseIntegration {
   private oAuth2Client: any;
   private calendarClient: calendar_v3.Calendar;
@@ -1223,11 +1229,15 @@ export class GoogleCalendarIntegration extends BaseIntegration {
    * metadata, not body.
    */
   public toSearchableText(content: BaseContent): string {
-    const { organizer, attendees } = content.metadata || {};
+    // This integration's own metadata, as toContent() builds it
+    const { organizer, attendees } = (content.metadata || {}) as {
+      organizer?: GoogleCalendarPerson | null;
+      attendees?: GoogleCalendarPerson[];
+    };
     const people = [
       organizer?.displayName,
       organizer?.email,
-      ...(attendees || []).flatMap((attendee: any) => [
+      ...(attendees || []).flatMap((attendee) => [
         attendee.displayName,
         attendee.email,
       ]),

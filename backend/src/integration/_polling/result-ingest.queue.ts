@@ -3,7 +3,12 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { HatchetClient } from '@hatchet-dev/typescript-sdk/v1';
+import {
+  Context,
+  HatchetClient,
+  JsonObject,
+  Worker,
+} from '@hatchet-dev/typescript-sdk/v1';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
@@ -13,6 +18,7 @@ import {
   MAX_QUEUED_RESULT_BYTES,
   RESULT_INGEST_TASK_NAME,
   RESULT_INGEST_TASK_OPTIONS,
+  ResultIngestTask,
 } from './result-ingest.task';
 
 // Re-exported for existing importers.
@@ -44,8 +50,8 @@ export class ResultIngestQueue
   implements OnApplicationBootstrap, OnModuleDestroy
 {
   private client?: HatchetClient;
-  private taskDeclaration?: any;
-  private worker?: any;
+  private taskDeclaration?: ResultIngestTask;
+  private worker?: Worker;
 
   constructor(
     private readonly taskResultService: TaskResultService,
@@ -60,12 +66,13 @@ export class ResultIngestQueue
     return this.client;
   }
 
-  private get task(): any {
+  private get task(): ResultIngestTask {
     if (!this.taskDeclaration) {
       this.taskDeclaration = this.hatchet.task({
         ...RESULT_INGEST_TASK_OPTIONS,
-        fn: async (input: any, ctx: any) => {
-          const message = input as TaskResultMessage;
+        fn: async (input: JsonObject, ctx: Context<JsonObject>) => {
+          // ResultSubmitter queues a TaskResultMessage, sent as JSON
+          const message = input as unknown as TaskResultMessage;
           // Same jobId as the task that produced the result, so the save,
           // OpenSearch, embedding and follow-up log lines tie back to it.
           await ContextService.runBackgroundJob(

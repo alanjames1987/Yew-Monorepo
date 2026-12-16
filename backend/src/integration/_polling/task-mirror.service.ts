@@ -11,10 +11,11 @@ import {
 
 import { userIntegrationContentTaskLogs } from '../../v1/user-integration-content-task/user-integration-content-task.log';
 
-import { TaskRunnerJob, TaskRunnerService } from './task-runner.service';
+import { TaskRunnerService, TaskRunSummary } from './task-runner.service';
+import type { TaskEventJob } from './polling-job';
 import { redactJobData } from './task-event';
 
-type Job = TaskRunnerJob;
+type Job = TaskEventJob;
 
 // The reconcile sweep compares the live ledger rows against the jobs the broker
 // still owns and retires any live row the broker no longer has - the durable fix
@@ -61,7 +62,7 @@ export class TaskMirrorService implements OnModuleInit {
       );
     });
 
-    this.queue.on('completed', async (job: Job, result: any) => {
+    this.queue.on('completed', async (job: Job, result?: TaskRunSummary) => {
       await this.safeWrite(job, () =>
         this.taskService.markCompleted({
           ...this.toInput(job),
@@ -116,7 +117,9 @@ export class TaskMirrorService implements OnModuleInit {
 
     return {
       bullJobId: String(job.id),
-      userId: data.userId,
+      // Every job is created with a userId; an event without one fails the
+      // ledger write, which safeWrite logs
+      userId: data.userId ?? '',
       userIntegrationId: data.userIntegrationId ?? null,
       integrationDomain: data.integrationDomain ?? 'unknown',
       taskType: data.task?.type ?? 'unknown',

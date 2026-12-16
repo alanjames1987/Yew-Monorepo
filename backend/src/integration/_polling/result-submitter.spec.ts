@@ -5,6 +5,8 @@ import {
   MAX_QUEUED_RESULT_BYTES,
   RESULT_INGEST_TASK_NAME,
 } from './result-ingest.task';
+import { pollingJobData } from './polling-job.fixture';
+import type { TaskOutputJson } from './task-result.service';
 
 // ResultSubmitter - the integration worker's side of the result channel
 // (Epic Ur41rC5J, Phase 4). HatchetClient is mocked.
@@ -42,11 +44,11 @@ function build() {
 const message = (outputBody = 'hello') => ({
   jobId: 'job-1',
   taskType: 'crawlPage',
-  jobData: { userIntegrationId: 'ui-1', userId: 'user-1' },
+  jobData: pollingJobData(),
   userIntegrationId: 'ui-1',
   integrationVersion: '1.0.0',
   pollIntervalMinutes: 15,
-  output: [{ id: 'a', searchableText: outputBody }],
+  output: [{ id: 'a', searchableText: outputBody }] as TaskOutputJson[],
   syncState: null,
   tasks: [],
 });

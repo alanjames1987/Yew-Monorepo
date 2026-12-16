@@ -1031,8 +1031,8 @@ export class UserIntegrationService {
 
       // Check if integration supports OAuth
       if (
-        !IntegrationClass.exchangeCodeForTokens ||
-        typeof IntegrationClass.exchangeCodeForTokens !== 'function'
+        typeof IntegrationClass.exchangeCodeForTokens !== 'function' ||
+        typeof IntegrationClass.validateTokens !== 'function'
       ) {
         return {
           success: false,

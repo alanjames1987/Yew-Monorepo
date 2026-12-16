@@ -7,6 +7,25 @@ import { CustomLoggerService } from '../logger/logger.service';
 import { CustomTracingService } from '../tracing/tracing.service';
 import { ContextService } from '../context/context.service';
 import { integrationLoaderLogs } from './integration-loader.log';
+import type {
+  BaseIntegration,
+  ContentExistenceChecker,
+  ContentStateReader,
+  CredentialRefresher,
+  IntegrationAvailability,
+  IntegrationCredentials,
+  IntegrationLogger,
+  KnownExternalIdsReader,
+} from '../../integration/_base/main';
+
+export interface IntegrationManifestField {
+  type?: string;
+  label?: string;
+  required?: boolean;
+  default?: unknown;
+  description?: string;
+  min?: number;
+}
 
 export interface IntegrationManifest {
   domain: string;
@@ -15,25 +34,21 @@ export interface IntegrationManifest {
   description: string;
   author: string;
   manifest: string;
-  controlFlow: any;
+  // The per-user-integration setup form, as the frontend renders it
+  controlFlow: unknown;
   // Field schema for the per-user integration-type config modal (Trello
   // X3rgINAD) - e.g. Gmail's Google OAuth clientId/clientSecret. Separate from
   // controlFlow (per-user-integration setup). Optional; most integrations have
   // no type-level config.
-  configFlow?: any;
+  configFlow?: unknown;
   // Declares how the integration authenticates. OAuth-based integrations
   // need an externally reachable redirect URL. Defaults to "credentials"
   // when omitted.
   authType?: 'oauth' | 'credentials';
-  credentials?: Record<
-    string,
-    {
-      type?: string;
-      required?: boolean;
-      default?: any;
-      description?: string;
-    }
-  >;
+  credentials?: Record<string, IntegrationManifestField>;
+  // Per-user-integration settings with defaults, read by the integration
+  // itself (e.g. Google Calendar's maxFutureDays)
+  config?: Record<string, IntegrationManifestField>;
   // How a search result for this integration's content should be
   // opened. "external" (the default when omitted) links straight to
   // content.source, which is a real browsable URL for this integration
@@ -48,9 +63,29 @@ export interface IntegrationManifest {
   notice?: { title: string; message?: string };
 }
 
+/** An integration's class, as its folder exports it. */
+export type IntegrationClass = (new (
+  ...args: ConstructorParameters<typeof BaseIntegration>
+) => BaseIntegration) & {
+  checkAvailability?: () => Promise<IntegrationAvailability>;
+  // OAuth integrations only (Gmail, Google Calendar). integrationConfig is
+  // the user's config for the integration type, e.g. Google client id.
+  generateAuthorizationUrl?: (
+    redirectUri: string,
+    state: string,
+    integrationConfig?: Record<string, unknown>,
+  ) => string;
+  exchangeCodeForTokens?: (
+    code: string,
+    redirectUri: string,
+    integrationConfig?: Record<string, unknown>,
+  ) => Promise<Record<string, unknown>>;
+  validateTokens?: (tokens: Record<string, unknown>) => IntegrationCredentials;
+};
+
 export interface Integration {
   manifest: IntegrationManifest;
-  Integration: any; // The Integration class
+  Integration: IntegrationClass;
   icon: Buffer | null; // Icon image buffer, null if not found
 }
 
@@ -433,14 +468,14 @@ export class IntegrationLoaderService implements OnModuleInit {
    */
   getInstance(
     name: string,
-    credentials: any,
-    contentExists?: any,
-    credentialService?: any,
+    credentials: IntegrationCredentials,
+    contentExists?: ContentExistenceChecker,
+    credentialService?: CredentialRefresher,
     userIntegrationId?: string,
-    logger?: any,
-    contentStateReader?: any,
-    knownExternalIdsReader?: any,
-  ): any | undefined {
+    logger?: IntegrationLogger,
+    contentStateReader?: ContentStateReader,
+    knownExternalIdsReader?: KnownExternalIdsReader,
+  ): BaseIntegration | undefined {
     const context = {
       module: IntegrationLoaderService.name,
       method: 'getInstance',
@@ -482,9 +517,11 @@ export class IntegrationLoaderService implements OnModuleInit {
   }
 
   /**
-   * Registers all loaded integrations with the given NestJS application.
+   * Constructs each loaded integration once, with empty credentials, so one
+   * that can't even be constructed is logged at boot rather than on its
+   * first task.
    */
-  async registerAll(application: any): Promise<void> {
+  async registerAll(): Promise<void> {
     const context = {
       module: IntegrationLoaderService.name,
       method: 'registerAll',
@@ -505,8 +542,7 @@ export class IntegrationLoaderService implements OnModuleInit {
 
         for (const integration of Object.values(this.integrations)) {
           try {
-            // Instantiate the Integration class with the application
-            new integration.Integration(application);
+            new integration.Integration({});
 
             this.logger.logWithContext(
               {
@@ -556,7 +592,7 @@ export class IntegrationLoaderService implements OnModuleInit {
   /**
    * Registers a single integration by name.
    */
-  async registerOne(name: string, application: any): Promise<void> {
+  async registerOne(name: string): Promise<void> {
     const context = {
       module: IntegrationLoaderService.name,
       method: 'registerOne',
@@ -592,8 +628,7 @@ export class IntegrationLoaderService implements OnModuleInit {
         });
 
         try {
-          // Instantiate the Integration class with the application
-          new integration.Integration(application);
+          new integration.Integration({});
 
           this.logger.logWithContext(
             {
