@@ -327,8 +327,10 @@ function extractContentText(content: unknown): string {
   }
   if (Array.isArray(content)) {
     return content
-      .map((part: any) =>
-        typeof part === 'string' ? part : (part?.text ?? ''),
+      .map((part: unknown) =>
+        typeof part === 'string'
+          ? part
+          : ((part as { text?: string } | null)?.text ?? ''),
       )
       .join('');
   }

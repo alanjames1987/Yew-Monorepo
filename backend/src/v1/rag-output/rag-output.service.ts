@@ -12,6 +12,7 @@ import {
 import { Caller, actingUserId } from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { ragOutputRecipe } from './rag-output.permission';
+import type { CitedSource } from '../search/search-rag.service';
 
 // Inputs
 
@@ -110,7 +111,7 @@ export class RagOutputService {
     caller: Caller,
     id: string,
     output: string,
-    extra: { status?: string; sources?: Record<string, any>[] } = {},
+    extra: { status?: string; sources?: CitedSource[] } = {},
   ): Promise<void> {
     // Only your own claimed row can be completed
     const own = await secure(

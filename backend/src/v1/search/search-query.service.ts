@@ -5,6 +5,8 @@ import { IsNull, Repository } from 'typeorm';
 import {
   SearchQueryEntity,
   SearchQuerySource,
+  SearchQueryTopResult,
+  StoredSearchQuery,
 } from './entities/search-query.entity';
 import { Caller, actingUserId } from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
@@ -19,11 +21,11 @@ import { searchQueryRecipe } from './search-query.permission';
 
 export interface CreateSearchQueryInput {
   caller: Caller;
-  query: Record<string, any>;
+  query: StoredSearchQuery;
   source: SearchQuerySource;
   // The first (up to) 10 results this search returned, in rank order. Optional
   // - callers that record a query without having run a search omit it.
-  topResults?: Record<string, any>[];
+  topResults?: SearchQueryTopResult[];
   // The search that caused this one (qpjOXRxe). Omitted/null for user
   // searches.
   parentSearchQueryId?: string | null;
@@ -89,8 +91,8 @@ export class SearchQueryService {
    */
   private async withSettings(
     caller: Caller,
-    query: Record<string, any>,
-  ): Promise<Record<string, any>> {
+    query: StoredSearchQuery,
+  ): Promise<StoredSearchQuery> {
     const missing = CONFIG_KINDS.filter(
       (kind) => !query[`${kind}ConfigId`] && !canPickConfigs(caller, kind),
     );
@@ -118,7 +120,7 @@ export class SearchQueryService {
   async setTopResultsIfEmpty(
     caller: Caller,
     id: string,
-    topResults: Record<string, any>[],
+    topResults: SearchQueryTopResult[],
   ): Promise<void> {
     // Only your own search can be written to
     const own = await secure(
@@ -205,10 +207,10 @@ export class SearchQueryService {
  * Dates here; everything else is stored already in the pipeline's shape.
  */
 export function searchInputFromQuery(
-  query: Record<string, any>,
+  query: StoredSearchQuery,
 ): SearchQueryStoredInput {
-  const toDate = (value: unknown): Date | undefined =>
-    value === undefined || value === null ? undefined : new Date(value as any);
+  const toDate = (value: Date | string | undefined): Date | undefined =>
+    value === undefined || value === null ? undefined : new Date(value);
   return {
     q: query.q,
     inIds: query.inIds,

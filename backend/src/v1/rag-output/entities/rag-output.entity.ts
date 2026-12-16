@@ -11,6 +11,7 @@ import {
 
 import { SearchQueryEntity } from '../../search/entities/search-query.entity';
 import { RagConfigEntity } from '../../rag-config/entities/rag-config.entity';
+import type { CitedSource } from '../../search/search-rag.service';
 
 // The generated RAG summary for a single search (Trello 5z1xohjf). Follows a
 // create-first / update-last lifecycle: a claim row is inserted up front with
@@ -51,7 +52,7 @@ export class RagOutputEntity {
   public status: string | null;
 
   @Column({ type: 'jsonb', nullable: true })
-  public sources: Record<string, any>[] | null;
+  public sources: CitedSource[] | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;

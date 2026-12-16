@@ -18,6 +18,24 @@ import { opensearchContentLogs } from './opensearch-content.log';
 // the same base value.
 export const USER_INTEGRATION_CONTENT_INDEX = `${OPENSEARCH_INDEX || 'user_integration_content'}_alias`;
 
+/**
+ * A content row's mirror document in OpenSearch, as indexOne() writes it.
+ * Read back, its dates are ISO strings.
+ */
+export interface ContentDocument {
+  userId: string;
+  userIntegrationId: string;
+  integrationDomain: string;
+  integrationVersion: string | null;
+  content: Record<string, unknown>;
+  contentSize: number | null;
+  externalId: string | null;
+  externalTimestamp: string | null;
+  searchableText: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 @Injectable()
 export class OpenSearchContentService {
   constructor(

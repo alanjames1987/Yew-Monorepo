@@ -18,6 +18,38 @@ import { UserEntity } from '../../user/entities/user.entity';
 export const SEARCH_QUERY_SOURCES = ['api', 'mcp'] as const;
 export type SearchQuerySource = (typeof SEARCH_QUERY_SOURCES)[number];
 
+/**
+ * A search's parameters as saved in `query` (jsonb). Dates go in as Dates
+ * and come back as ISO strings (see searchInputFromQuery).
+ */
+export interface StoredSearchQuery {
+  q?: string;
+  skip?: number;
+  limit?: number;
+  inIds?: string[];
+  ninIds?: string[];
+  sortKey?: string;
+  sortValue?: string | number;
+  createdAtFrom?: Date | string;
+  createdAtTo?: Date | string;
+  updatedAtFrom?: Date | string;
+  updatedAtTo?: Date | string;
+  inUserIntegrationIds?: string[];
+  ninUserIntegrationIds?: string[];
+  embeddingConfigId?: string;
+  rerankConfigId?: string;
+  ragConfigId?: string;
+  agentConfigId?: string;
+  citationConfigId?: string;
+}
+
+/** One of the first results a search returned, in rank order. */
+export interface SearchQueryTopResult {
+  contentId: string;
+  integrationDomain: string;
+  rank: number;
+}
+
 @Entity('search_query')
 @Index(['userId'])
 @Index(['createdAt'])
@@ -33,7 +65,7 @@ export class SearchQueryEntity {
   @Column({
     type: 'jsonb',
   })
-  public query: Record<string, any>;
+  public query: StoredSearchQuery;
 
   // First-class, queryable origin marker (vs. burying it in the query jsonb).
   @Column({
@@ -50,7 +82,7 @@ export class SearchQueryEntity {
     type: 'jsonb',
     nullable: true,
   })
-  public topResults: Record<string, any>[] | null;
+  public topResults: SearchQueryTopResult[] | null;
 
   // The search that caused this one, e.g. the user search an agent's MCP
   // searches were made for (qpjOXRxe). Null for user searches and for

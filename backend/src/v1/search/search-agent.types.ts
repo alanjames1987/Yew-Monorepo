@@ -10,8 +10,8 @@
 export interface AgentConfigPayload {
   id: string;
   provider: string;
-  credentials: Record<string, any>;
-  config: Record<string, any>;
+  credentials: Record<string, unknown>;
+  config: Record<string, unknown>;
   prompt: string | null;
   maxSteps: number;
 }

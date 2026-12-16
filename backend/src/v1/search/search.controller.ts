@@ -24,7 +24,8 @@ import {
   SearchQueryService,
   searchInputFromQuery,
 } from './search-query.service';
-import { SearchRagService } from './search-rag.service';
+import { CitedSource, SearchRagService } from './search-rag.service';
+import type { AgentCompletionEvent } from './search-agent.types';
 import { SearchAgentService } from './search-agent.service';
 
 import { RagConfigNotFoundError } from '../rag-config/rag-config.error';
@@ -266,7 +267,7 @@ export class SearchController {
         fullText,
         {
           status: result.status,
-          sources: result.sources as unknown as Record<string, any>[],
+          sources: result.sources,
         },
       );
 
@@ -299,7 +300,7 @@ export class SearchController {
       ragConfigId: string;
       output: string | null;
       status: string | null;
-      sources: Record<string, any>[] | null;
+      sources: CitedSource[] | null;
     },
     res: Response,
   ): Promise<void> {
@@ -487,7 +488,7 @@ export class SearchController {
     // (update-last). Parsing the copy never affects the relayed bytes.
     const decoder = new TextDecoder();
     let sseBuffer = '';
-    let finalCompletion: Record<string, any> | null = null;
+    let finalCompletion: AgentCompletionEvent | null = null;
 
     for (;;) {
       const { done, value } = await reader.read();

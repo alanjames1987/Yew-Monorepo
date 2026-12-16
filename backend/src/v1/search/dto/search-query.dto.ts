@@ -12,6 +12,7 @@ import { SearchRecordedQueryDTO } from './request.dto';
 import {
   SEARCH_QUERY_SOURCES,
   SearchQuerySource,
+  StoredSearchQuery,
 } from '../entities/search-query.entity';
 
 // A querystring with exactly one `inSources=x` parses to a bare string, not a
@@ -71,7 +72,7 @@ export class SearchQueryResult {
     description:
       'The recorded query parameters (q plus any filters) as they were submitted.',
   })
-  public query: Record<string, any>;
+  public query: StoredSearchQuery;
 
   @ApiProperty({
     enum: SEARCH_QUERY_SOURCES,

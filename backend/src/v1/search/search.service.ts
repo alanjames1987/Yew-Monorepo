@@ -1,15 +1,21 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Client, Types } from '@opensearch-project/opensearch';
+import { API, Client, Types } from '@opensearch-project/opensearch';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 
 import { UserIntegrationContentEntity } from '../user-integration-content/entities/user-integration-content.entity';
 import { UserIntegrationContent } from '../user-integration-content/user-integration-content.service';
-import { USER_INTEGRATION_CONTENT_INDEX } from '../user-integration-content/opensearch-content.service';
-import { CONTENT_CHUNKS_INDEX } from './chunking/content-chunk-opensearch.service';
+import {
+  ContentDocument,
+  USER_INTEGRATION_CONTENT_INDEX,
+} from '../user-integration-content/opensearch-content.service';
+import {
+  CONTENT_CHUNKS_INDEX,
+  ContentChunkDocument,
+} from './chunking/content-chunk-opensearch.service';
 
 import { EmbeddingConfigService } from '../embedding-config/embedding-config.service';
 import { EmbeddingOpenSearchService } from '../embedding-config/embedding-opensearch.service';
@@ -338,14 +344,25 @@ export interface SearchReadManyInput {
 
 // Outputs
 
+// One clause of an OpenSearch bool query (must, should, filter, must_not)
+type QueryClause = Types.Common_QueryDsl.QueryContainer;
+
+type DateRange = Types.Common_QueryDsl.DateRangeQuery;
+
+// A range bound as OpenSearch takes it. A Date would be sent as this same
+// ISO string anyway.
+function dateMath(value: string | Date): string {
+  return value instanceof Date ? value.toISOString() : value;
+}
+
 export interface SearchDebugInfo {
   engines: SearchEngine[];
   embeddingConfigId: string | null;
   mergeStrategy: 'normalized-score-fusion';
   rankedListCount: number;
   queries: {
-    opensearch?: Record<string, any>;
-    vector?: Array<{ embeddingConfigId: string; request: Record<string, any> }>;
+    opensearch?: API.Search_Request;
+    vector?: Array<{ embeddingConfigId: string; request: API.Search_Request }>;
   };
 }
 
@@ -362,7 +379,7 @@ interface EngineSearchResult {
   // `_score`) - needed by mergeRankedLists' score-normalized fusion, not
   // just rank position. See mergeRankedLists for why.
   scores: Record<string, number>;
-  debugQuery?: Record<string, any>;
+  debugQuery?: API.Search_Request;
 }
 
 // Service
@@ -574,8 +591,8 @@ export class SearchService {
   private buildChunkPhraseShoulds(
     query: string,
     field = 'chunkText',
-  ): Record<string, any>[] {
-    const shoulds: Record<string, any>[] = [
+  ): QueryClause[] {
+    const shoulds: QueryClause[] = [
       { match_phrase: { [field]: { query, boost: 3 } } },
     ];
 
@@ -848,7 +865,7 @@ export class SearchService {
 
     const scope = await this.readOrganizationScope(access);
 
-    const request = {
+    const request: API.Search_Request = {
       index: CONTENT_CHUNKS_INDEX,
       body: {
         from: 0,
@@ -872,9 +889,7 @@ export class SearchService {
       },
     };
 
-    const { body: response } = await this.openSearchClient.search(
-      request as any,
-    );
+    const { body: response } = await this.openSearchClient.search(request);
 
     for (const hit of response.hits.hits) {
       const source = hit._source as
@@ -1337,28 +1352,28 @@ export class SearchService {
       // filtered via exact term/terms, so no analyzed sibling exists to
       // route around.
       const scope = await this.readOrganizationScope(access);
-      const filter: Record<string, any>[] = [
+      const filter: QueryClause[] = [
         { terms: { userIntegrationId: scope.userIntegrationIds } },
       ];
 
       if (values.createdAtFrom || values.createdAtTo) {
-        const range: Record<string, any> = {};
+        const range: DateRange = {};
         if (values.createdAtFrom) {
-          range.gte = values.createdAtFrom;
+          range.gte = dateMath(values.createdAtFrom);
         }
         if (values.createdAtTo) {
-          range.lte = values.createdAtTo;
+          range.lte = dateMath(values.createdAtTo);
         }
         filter.push({ range: { externalTimestamp: range } });
       }
 
       if (values.updatedAtFrom || values.updatedAtTo) {
-        const range: Record<string, any> = {};
+        const range: DateRange = {};
         if (values.updatedAtFrom) {
-          range.gte = values.updatedAtFrom;
+          range.gte = dateMath(values.updatedAtFrom);
         }
         if (values.updatedAtTo) {
-          range.lte = values.updatedAtTo;
+          range.lte = dateMath(values.updatedAtTo);
         }
         filter.push({ range: { updatedAt: range } });
       }
@@ -1373,7 +1388,7 @@ export class SearchService {
         });
       }
 
-      const mustNot: Record<string, any>[] = [];
+      const mustNot: QueryClause[] = [];
       if (values.ninUserIntegrationIds?.length) {
         mustNot.push({
           terms: { userIntegrationId: values.ninUserIntegrationIds },
@@ -1414,7 +1429,7 @@ export class SearchService {
       // - confirmed in production logs reporting literally "10000
       // total" for an ordinary query. Exact counting is cheap enough at
       // this corpus size to just always ask for it.
-      const request = {
+      const request: API.Search_Request = {
         index: USER_INTEGRATION_CONTENT_INDEX,
         body: {
           from: 0,
@@ -1515,8 +1530,8 @@ export class SearchService {
       const scores: Record<string, number> = {};
 
       const results: UserIntegrationContent[] = response.hits.hits.map(
-        (hit: any) => {
-          const source = hit._source as Record<string, any>;
+        (hit) => {
+          const source = hit._source as ContentDocument;
           const highlight = hit.highlight as
             Record<string, string[]> | undefined;
           const snippet =
@@ -1614,10 +1629,10 @@ export class SearchService {
 
     try {
       const scope = await this.readOrganizationScope(access);
-      const filter: Record<string, any>[] = [
+      const filter: QueryClause[] = [
         { terms: { userIntegrationId: scope.userIntegrationIds } },
       ];
-      const mustNot: Record<string, any>[] = [];
+      const mustNot: QueryClause[] = [];
 
       if (values.inUserIntegrationIds?.length) {
         filter.push({
@@ -1652,7 +1667,7 @@ export class SearchService {
       // distinct parent documents - an overcount, not the undercount
       // this fixes, and a much smaller discrepancy in practice (good
       // enough until this needs a cardinality aggregation instead).
-      const request = {
+      const request: API.Search_Request = {
         index: CONTENT_CHUNKS_INDEX,
         body: {
           from: 0,
@@ -1700,9 +1715,7 @@ export class SearchService {
         },
       };
 
-      const { body: response } = await this.openSearchClient.search(
-        request as any,
-      );
+      const { body: response } = await this.openSearchClient.search(request);
 
       const total =
         typeof response.hits.total === 'number'
@@ -1713,7 +1726,7 @@ export class SearchService {
       const scores: Record<string, number> = {};
       const snippets: Record<string, string> = {};
       for (const hit of response.hits.hits) {
-        const contentId = (hit._source as Record<string, any>).contentId;
+        const contentId = (hit._source as ContentChunkDocument).contentId;
         contentIds.push(contentId);
         scores[contentId] = hit._score ?? 0;
         const highlight = hit.highlight as Record<string, string[]> | undefined;
@@ -1793,7 +1806,7 @@ export class SearchService {
     embeddingConfigId: string;
     contentIds: string[];
     scores: Record<string, number>;
-    debugQuery?: Record<string, any>;
+    debugQuery?: API.Search_Request;
   }> {
     const context = {
       module: 'SearchService',
