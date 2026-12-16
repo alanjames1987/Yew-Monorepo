@@ -46,7 +46,7 @@ Open the organization, choose **Members**, and select the key button next to a p
 | **Manage configs** | Create, change and delete the organization's configs, and choose the configs each person searches with |
 | **Manage members and teams** | Add and remove people, and create, rename and delete teams |
 | **Invite people** | Make sign-up links that put someone in the organization and on a team, and see or revoke anyone's |
-| **Change permissions** | Change what anyone in the organization can do, including themselves |
+| **Change permissions** | Change what other people in the organization can do, within the limits below |
 
 **Use Yew Search for themselves** is on for everyone and can't be turned off. Everything else starts off.
 
@@ -57,6 +57,16 @@ The app only shows what someone can use. Without **Manage configs**, the configs
 **Advanced** lists every single permission, if you need something finer. The [Permission Reference](./permission-reference.md) says what each one does.
 
 Turning a switch off keeps a record of who had it, when, and who changed it.
+
+## Who Can Change Permissions
+
+Anyone with **Change permissions** can change other people's switches, with three limits:
+
+1. **Nobody can change their own permissions,** not even an admin. Ask another admin.
+2. **You can only give what you have yourself.** If you don't have **Manage configs**, you can't turn it on for someone else. Switches you can't turn on are greyed out.
+3. **Only an admin can take admin away.** Without **Admin** yourself, the Admin switch on someone else is locked, on or off.
+
+Turning anything else off is always allowed. If someone already has a switch you don't, saving their other changes leaves it as it is.
 
 ## Choosing Someone's Configs
 

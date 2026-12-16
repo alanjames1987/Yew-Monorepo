@@ -39,8 +39,9 @@ export const PERMISSIONS = [
   'teamUser.readOne',
   'teamUser.deleteOne',
 
-  // Seeing and changing what people in the organization can do. Nothing
-  // stops someone giving more than they hold yet (Trello FE0TfPQU).
+  // Seeing and changing what people in the organization can do. Nobody can
+  // change their own, give what they don't hold, or take `*` away without
+  // holding it (organization-grant.rules.ts, Trello FE0TfPQU).
   'organizationGrant.readMany',
   'organizationGrant.updateMany',
 

@@ -21,6 +21,7 @@ import {
   OrganizationGrantOwnerError,
 } from './organization-grant.error';
 import { organizationGrantLogs } from './organization-grant.log';
+import { assertCanChangeGrants } from './organization-grant.rules';
 
 export interface OrganizationGrants {
   organizationId: string;
@@ -149,6 +150,11 @@ export class OrganizationGrantService {
    * @throws {OrganizationGrantNotFoundError} When the organization is out of
    * reach, or they aren't in it
    * @throws {OrganizationGrantOwnerError} When they own the organization
+   * @throws {OrganizationGrantSelfError} When they are the caller
+   * @throws {OrganizationGrantNotHeldError} When it gives a permission the
+   * caller doesn't hold
+   * @throws {OrganizationGrantAdminError} When it takes `*` away and the
+   * caller doesn't hold `*`
    */
   async updateMany(
     values: OrganizationGrantUpdateManyInput,
@@ -161,6 +167,7 @@ export class OrganizationGrantService {
       values.caller.kind === 'user' ? actingUserId(values.caller) : null;
     let added = 0;
     let removed = 0;
+    let results: string[] = [];
 
     await this.organizationGrantRepository.manager.transaction(
       async (manager) => {
@@ -185,6 +192,20 @@ export class OrganizationGrantService {
         const repository = manager.getRepository(OrganizationGrantEntity);
 
         const stale = current.filter((grant) => !wanted.has(grant.permission));
+        const have = new Set(current.map((grant) => grant.permission));
+        const fresh = [...wanted].filter((permission) => !have.has(permission));
+
+        // The system acts for no one, so only people are limited
+        if (values.caller.kind === 'user') {
+          assertCanChangeGrants(
+            values.caller,
+            values.organizationId,
+            values.userId,
+            fresh,
+            stale.map((grant) => grant.permission),
+          );
+        }
+
         if (stale.length) {
           await repository.update(
             { id: In(stale.map((grant) => grant.id)) },
@@ -193,8 +214,6 @@ export class OrganizationGrantService {
         }
         removed = stale.length;
 
-        const have = new Set(current.map((grant) => grant.permission));
-        const fresh = [...wanted].filter((permission) => !have.has(permission));
         if (fresh.length) {
           await repository.insert(
             fresh.map((permission) => ({
@@ -206,6 +225,18 @@ export class OrganizationGrantService {
           );
         }
         added = fresh.length;
+
+        // Read back through updateMany, which the caller was just checked
+        // for: they may not hold readMany as well
+        results = (
+          await this.current(
+            values.caller,
+            'updateMany',
+            values.organizationId,
+            values.userId,
+            manager,
+          )
+        ).map((grant) => grant.permission);
       },
     );
 
@@ -219,7 +250,12 @@ export class OrganizationGrantService {
       this.logContext('updateMany'),
     );
 
-    return this.readMany(values.caller, values.organizationId, values.userId);
+    return {
+      organizationId: values.organizationId,
+      userId: values.userId,
+      results,
+      isOwner: false,
+    };
   }
 
   /**

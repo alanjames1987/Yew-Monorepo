@@ -4,8 +4,8 @@ import { OrganizationGrantEntity } from './entities/organization-grant.entity';
 import type { OrganizationGrantService } from './organization-grant.service';
 
 // What people can do in an organization (Trello pdbQfza6). Only admins have
-// organizationGrant.* by default, and nothing checks yet that you hold what
-// you give (Trello FE0TfPQU).
+// organizationGrant.* by default. Who may change whose permissions is
+// checked by the service, in organization-grant.rules.ts (Trello FE0TfPQU).
 export const organizationGrantRecipe = defineRecipe<
   OrganizationGrantEntity,
   OrganizationGrantService

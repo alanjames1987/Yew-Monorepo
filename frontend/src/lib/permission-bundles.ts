@@ -102,7 +102,7 @@ export const BUNDLES: Bundle[] = [
     key: 'permissions',
     label: 'Change permissions',
     description:
-      'Change what anyone in the organization can do, including themselves. Only give this to people you trust like an admin.',
+      'Change what other people in the organization can do, giving only what they have themselves. Nobody can change their own.',
     matches: (p) => resourceOf(p) === 'organizationGrant',
   },
   {

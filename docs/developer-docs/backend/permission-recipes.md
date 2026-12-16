@@ -437,12 +437,28 @@ npm run test:permission
 - every method has exactly one kind of rule
 - every reference points at a real method
 
+## Changing Grants
+
+`PUT /v1/organization-grant` replaces someone's grants in one organization.
+Holding `organizationGrant.updateMany` there gets you in; three rules in
+`organization-grant.rules.ts` then decide what you may change (Trello
+FE0TfPQU):
+
+1. Nobody changes their own grants, `*` holders included (`GRANT_SELF`).
+2. Every permission added must be one you hold in that organization: the
+   same one, its `.others` form, or `*` (`GRANT_NOT_HELD`, which lists
+   them).
+3. Taking `*` away needs `*` (`GRANT_ADMIN`).
+
+Only the difference between the current grants and the request is checked,
+so removing anything other than `*` is open, and a grant the caller doesn't
+hold can stay in place. Any refusal is a 403 and nothing is saved. An API key
+carries its owner's grants, so it follows the same rules. The member
+permissions panel locks the switches these rules would refuse; the backend is
+what enforces them.
+
 ## Not Built Yet
 
-- **Giving only what you hold.** `PUT /v1/organization-grant` lets anyone
-  holding `organizationGrant.updateMany` give anyone anything, themselves
-  included (Trello FE0TfPQU). The tests for "nobody can give more than they
-  hold" are written and skipped in `writes.permission-spec.ts`.
 - Narrowing MCP and API key callers by their consent or key scopes. The plan
   is for `loadCaller` to keep only the grants the scope also covers, so
   `secure()` itself doesn't change.

@@ -2,6 +2,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   NotFoundException,
   Put,
@@ -24,8 +25,11 @@ import {
   OrganizationGrantService,
 } from './organization-grant.service';
 import {
+  OrganizationGrantAdminError,
   OrganizationGrantNotFoundError,
+  OrganizationGrantNotHeldError,
   OrganizationGrantOwnerError,
+  OrganizationGrantSelfError,
 } from './organization-grant.error';
 
 import {
@@ -65,6 +69,25 @@ export class OrganizationGrantController {
       throw new ConflictException({
         message: error.message,
         code: 'ORGANIZATION_OWNER',
+      });
+    }
+    if (error instanceof OrganizationGrantSelfError) {
+      throw new ForbiddenException({
+        message: error.message,
+        code: 'GRANT_SELF',
+      });
+    }
+    if (error instanceof OrganizationGrantNotHeldError) {
+      throw new ForbiddenException({
+        message: error.message,
+        code: 'GRANT_NOT_HELD',
+        permissions: error.permissions,
+      });
+    }
+    if (error instanceof OrganizationGrantAdminError) {
+      throw new ForbiddenException({
+        message: error.message,
+        code: 'GRANT_ADMIN',
       });
     }
     throw error;

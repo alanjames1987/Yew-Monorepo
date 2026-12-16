@@ -16,3 +16,29 @@ export class OrganizationGrantOwnerError extends Error {
     this.name = 'organizationGrant.owner';
   }
 }
+
+// Nobody changes their own permissions, admins included (Trello FE0TfPQU)
+export class OrganizationGrantSelfError extends Error {
+  constructor() {
+    super("You can't change your own permissions. Ask another admin.");
+    this.name = 'organizationGrant.self';
+  }
+}
+
+// You can only give permissions you hold yourself (Trello FE0TfPQU)
+export class OrganizationGrantNotHeldError extends Error {
+  constructor(public readonly permissions: string[]) {
+    super(
+      `You can only give permissions you have yourself. You don't have: ${permissions.join(', ')}`,
+    );
+    this.name = 'organizationGrant.notHeld';
+  }
+}
+
+// Only someone with `*` can take `*` away (Trello FE0TfPQU)
+export class OrganizationGrantAdminError extends Error {
+  constructor() {
+    super('Only an admin can take admin away from someone.');
+    this.name = 'organizationGrant.admin';
+  }
+}

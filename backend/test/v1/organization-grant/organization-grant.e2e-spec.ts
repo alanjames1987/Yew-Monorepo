@@ -3,7 +3,7 @@ import { default as request } from 'supertest';
 
 import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
-import { asMember } from '../../util/as-member';
+import { asMember, onlyPermissions } from '../../util/as-member';
 import { MEMBER_PERMISSIONS } from '../../../src/v1/permission/permission.list';
 
 // Permissions belong to a person in an organization (Trello pdbQfza6): GET
@@ -189,6 +189,154 @@ describe('Organization permissions (e2e)', () => {
     expect(grant).toEqual({
       deleted_at: expect.any(Date),
       deleted_by_user_id: ownerId,
+    });
+  });
+
+  // Who may change whose permissions (Trello FE0TfPQU)
+  describe('limits on changing permissions', () => {
+    // A third person, so an admin who isn't the owner has someone to edit
+    let adminCookie: string;
+    let adminId: string;
+
+    beforeEach(async () => {
+      const admin = await createUserAndSessionCookie({
+        options,
+        user: { name: 'admin', email: 'admin@test.com', password: 'password' },
+      });
+      adminCookie = admin.cookie;
+      adminId = admin.user.id;
+    });
+
+    const grantsOf = async (userId: string) =>
+      (
+        await options.dataSource.query(
+          `SELECT permission FROM organization_grant
+           WHERE user_id = $1 AND deleted_at IS NULL ORDER BY permission`,
+          [userId],
+        )
+      ).map((row: { permission: string }) => row.permission);
+
+    it('nobody can change their own permissions, not even with *', async () => {
+      await onlyPermissions(options.dataSource, adminId, ['*']);
+      const response = await setPermissions(adminCookie, adminId, []).expect(
+        403,
+      );
+      expect(response.body.code).toBe('GRANT_SELF');
+      expect(await grantsOf(adminId)).toEqual(['*']);
+    });
+
+    it("someone who can change permissions can't make themselves an admin", async () => {
+      await onlyPermissions(options.dataSource, adminId, [
+        'organizationGrant.readMany',
+        'organizationGrant.updateMany',
+      ]);
+      const response = await setPermissions(adminCookie, adminId, [
+        '*',
+        'organizationGrant.readMany',
+        'organizationGrant.updateMany',
+      ]).expect(403);
+      expect(response.body.code).toBe('GRANT_SELF');
+    });
+
+    it("can't give someone a permission they don't hold, and nothing is saved", async () => {
+      await onlyPermissions(options.dataSource, adminId, [
+        'organizationGrant.updateMany',
+        'team.createOne',
+      ]);
+      const response = await setPermissions(adminCookie, memberId, [
+        'team.createOne',
+        'user.readMany.others',
+        '*',
+      ]).expect(403);
+      expect(response.body.code).toBe('GRANT_NOT_HELD');
+      expect(response.body.permissions).toEqual(['*', 'user.readMany.others']);
+      expect(await grantsOf(memberId)).toEqual([]);
+    });
+
+    it('can give someone a permission they hold', async () => {
+      await onlyPermissions(options.dataSource, adminId, [
+        'organizationGrant.updateMany',
+        'team.createOne',
+      ]);
+      await setPermissions(adminCookie, memberId, ['team.createOne']).expect(
+        200,
+      );
+      expect(await grantsOf(memberId)).toEqual(['team.createOne']);
+    });
+
+    it("can take away what they don't hold, and leave it in place", async () => {
+      await onlyPermissions(options.dataSource, adminId, [
+        'organizationGrant.updateMany',
+        'team.createOne',
+      ]);
+      await onlyPermissions(options.dataSource, memberId, [
+        'apiKey.readMany',
+        'user.readMany.others',
+      ]);
+
+      // Kept as they are while giving something else
+      await setPermissions(adminCookie, memberId, [
+        'apiKey.readMany',
+        'team.createOne',
+        'user.readMany.others',
+      ]).expect(200);
+      expect(await grantsOf(memberId)).toEqual([
+        'apiKey.readMany',
+        'team.createOne',
+        'user.readMany.others',
+      ]);
+
+      // Taken away
+      await setPermissions(adminCookie, memberId, ['team.createOne']).expect(
+        200,
+      );
+      expect(await grantsOf(memberId)).toEqual(['team.createOne']);
+    });
+
+    it('only someone with * can take * away', async () => {
+      await onlyPermissions(options.dataSource, adminId, [
+        'organizationGrant.updateMany',
+      ]);
+      await onlyPermissions(options.dataSource, memberId, ['*']);
+      const response = await setPermissions(adminCookie, memberId, []).expect(
+        403,
+      );
+      expect(response.body.code).toBe('GRANT_ADMIN');
+      expect(await grantsOf(memberId)).toEqual(['*']);
+
+      await onlyPermissions(options.dataSource, adminId, ['*']);
+      await onlyPermissions(options.dataSource, memberId, ['*']);
+      await setPermissions(adminCookie, memberId, []).expect(200);
+      expect(await grantsOf(memberId)).toEqual([]);
+    });
+
+    it('someone with * can give anything, * included', async () => {
+      await onlyPermissions(options.dataSource, adminId, ['*']);
+      await setPermissions(adminCookie, memberId, [
+        '*',
+        'user.deleteOne.others',
+      ]).expect(200);
+      expect(await grantsOf(memberId)).toEqual(['*', 'user.deleteOne.others']);
+    });
+
+    it('an API key follows the same limits as its owner', async () => {
+      await onlyPermissions(options.dataSource, adminId, [
+        'organizationGrant.updateMany',
+        'apiKey.createOne',
+      ]);
+      const key = await request(server())
+        .post('/v1/api-key')
+        .set('Cookie', adminCookie)
+        .send({ name: 'grants' })
+        .expect(201);
+      const token = key.body.result.key;
+
+      const response = await request(server())
+        .put('/v1/organization-grant')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ organizationId, userId: memberId, permissions: ['*'] })
+        .expect(403);
+      expect(response.body.code).toBe('GRANT_NOT_HELD');
     });
   });
 });

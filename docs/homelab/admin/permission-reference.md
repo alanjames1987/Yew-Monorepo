@@ -32,7 +32,7 @@ A few things apply to all of them:
 | `teamUser.readOne`                         | See one person's place on a team.                                                                                                                               |
 | `teamUser.deleteOne`                       | Take a person off a team.                                                                                                                                       |
 | `organizationGrant.readMany`               | See what everyone in the organization can do.                                                                                                                   |
-| `organizationGrant.updateMany`             | Change what anyone in the organization can do, including themselves.                                                                                            |
+| `organizationGrant.updateMany`             | Change what other people in the organization can do. Never your own, only giving what you hold, and only `*` can take `*` away.                                  |
 | `teamUserIntegration.createOne`            | Share an integration with a team. Only the integration's owner can share it.                                                                                    |
 | `teamUserIntegration.readMany`             | See which teams an integration is shared with.                                                                                                                  |
 | `teamUserIntegration.deleteOne`            | Stop sharing an integration with a team. Only the integration's owner can.                                                                                      |

@@ -1,10 +1,11 @@
 import { App } from '../util/app.module';
 import { assertWrite } from '../../src/common/permission/secure';
-import { organizationGrantRecipe } from '../../src/v1/organization-grant/organization-grant.permission';
 import { RecipeMethod, World, allMethods } from './world';
 
-// What a create or update may write (Trello RF4uCiqn): owner fields,
-// foreign keys, and grants themselves.
+// What a create or update may write (Trello RF4uCiqn): owner fields and
+// foreign keys. Who may change grants is in organization-grant.rules.ts
+// (Trello FE0TfPQU), tested by organization-grant.rules.spec.ts and
+// organization-grant.e2e-spec.ts.
 
 const methods = allMethods();
 const valueMethods = methods.filter(
@@ -161,75 +162,6 @@ describe('Permission writes', () => {
         );
       }
       await expect(write(m, 'alice', values)).resolves.toBeUndefined();
-    });
-  });
-
-  // Granting is the most important rule in the system: nobody can hand out
-  // more than they hold. These describe how creating a grant should behave
-  // once people (not only OrganizationService) can do it.
-  //
-  // Skipped: for now anyone holding organizationGrant.updateMany (admins)
-  // can give anyone anything, themselves included. Trello FE0TfPQU builds
-  // this rule.
-  describe.skip('granting', () => {
-    const giveGrant = (
-      from: 'alice',
-      values: {
-        userId: string;
-        permission: string;
-        organizationId?: string;
-      },
-    ) =>
-      write(
-        { recipe: organizationGrantRecipe, method: 'updateMany' } as any,
-        from,
-        values,
-      );
-
-    it("you can't give a permission you don't hold", async () => {
-      await world.setGrants({ alice: ['team.readMany @ Default'] });
-      await expect(
-        giveGrant('alice', {
-          userId: world.id('bob'),
-          organizationId: world.id('Default'),
-          permission: 'userIntegration.readMany',
-        }),
-      ).rejects.toThrow();
-    });
-
-    it("you can't give * unless you hold *", async () => {
-      await world.setGrants({
-        alice: ['user.readMany.others @ Default'],
-      });
-      await expect(
-        giveGrant('alice', {
-          userId: world.id('bob'),
-          organizationId: world.id('Default'),
-          permission: '*',
-        }),
-      ).rejects.toThrow();
-    });
-
-    it("you can't give yourself more than you hold", async () => {
-      await world.setGrants({ alice: ['user.readMany @ Default'] });
-      await expect(
-        giveGrant('alice', {
-          userId: world.id('alice'),
-          organizationId: world.id('Default'),
-          permission: 'user.readMany.others',
-        }),
-      ).rejects.toThrow();
-    });
-
-    it("you can't give a grant in another organization", async () => {
-      await world.setGrants({ alice: ['* @ Default'] });
-      await expect(
-        giveGrant('alice', {
-          userId: world.id('gina'),
-          organizationId: world.id('Acme'),
-          permission: 'userIntegration.readMany',
-        }),
-      ).rejects.toThrow();
     });
   });
 });

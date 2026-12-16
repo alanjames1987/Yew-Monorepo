@@ -7,7 +7,7 @@ import {
   clearDatabase,
   getUserId,
 } from './util/database';
-import { seedAndLogin, seedUser, userMock } from './util/user.mock';
+import { login, seedAndLogin, seedUser, userMock } from './util/user.mock';
 import {
   createConfigViaApi,
   seedUserIntegration,
@@ -283,4 +283,83 @@ test('an admin chooses the configs someone searches with', async ({ page }) => {
   expect(rows).toEqual([
     { user_id: jane.id, default_rag_config_id: ragConfig.id },
   ]);
+});
+
+// Who may change whose permissions (Trello FE0TfPQU)
+async function signInAs(
+  page: Page,
+  email: string,
+  permissions: string[],
+): Promise<string> {
+  await seedUser(db, email);
+  const userId = await getUserId(db, email);
+  await db.query('DELETE FROM organization_grant WHERE user_id = $1', [userId]);
+  for (const permission of permissions) {
+    await db.query(
+      `INSERT INTO organization_grant (organization_id, user_id, permission)
+       SELECT id, $1, $2 FROM organization WHERE is_default`,
+      [userId, permission],
+    );
+  }
+  await skipFirstRunTutorial(db, userId);
+  await page.context().clearCookies();
+  await login(page, email);
+  const [{ id }] = (
+    await db.query('SELECT id FROM organization WHERE is_default')
+  ).rows;
+  return id;
+}
+
+test('nobody can change their own permissions, even an admin', async ({
+  page,
+}) => {
+  const organizationId = await signInAs(page, 'admin@example.com', ['*']);
+
+  await page.goto(`/#/organization/${organizationId}?tab=members`);
+  await page
+    .getByRole('button', { name: 'Permissions for admin@example.com' })
+    .click();
+  await expect(
+    page.getByText("You can't change your own permissions."),
+  ).toBeVisible();
+  await expect(page.getByRole('switch', { name: /^Admin/ })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Save', exact: true }),
+  ).toHaveCount(0);
+});
+
+test("someone who isn't an admin can only give what they have", async ({
+  page,
+}) => {
+  await seedUser(db, 'member@example.com');
+  const memberId = await getUserId(db, 'member@example.com');
+  await db.query('DELETE FROM organization_grant WHERE user_id = $1', [
+    memberId,
+  ]);
+  // user.readMany.others, so the member list can show who's who
+  const organizationId = await signInAs(page, 'manager@example.com', [
+    'organizationGrant.readMany',
+    'organizationGrant.updateMany',
+    'user.readMany.others',
+  ]);
+
+  await page.goto(`/#/organization/${organizationId}?tab=members`);
+  await page
+    .getByRole('button', { name: 'Permissions for member@example.com' })
+    .click();
+
+  // Admin can't be given, and a switch they don't hold is locked off
+  await expect(page.getByRole('switch', { name: /^Admin/ })).toBeDisabled();
+  await expect(
+    page.getByRole('switch', { name: /Manage configs/ }),
+  ).toBeDisabled();
+
+  // What they hold themselves can still be given
+  const permissions = page.getByRole('switch', {
+    name: /Change permissions/,
+  });
+  await expect(permissions).toBeEnabled();
+  await permissions.click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Permissions saved.')).toBeVisible();
 });

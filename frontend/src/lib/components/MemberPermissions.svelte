@@ -1,6 +1,9 @@
 <script lang="ts">
   // What one person can do in an organization (Trello pdbQfza6). Everyone
-  // holds the baseline; the owner holds everything.
+  // holds the baseline; the owner holds everything. Nobody changes their
+  // own, you can only give what you hold, and only admins take admin away
+  // (Trello FE0TfPQU): the backend enforces it, this only locks the
+  // switches that would be refused.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { ChevronDown, ChevronRight } from 'lucide-svelte';
@@ -29,6 +32,19 @@
   let canManage = $state(true);
   let isSaving = $state(false);
   let showAdvanced = $state(false);
+  // What the person looking holds in this organization
+  let viewerHeld = $state<Set<string>>(new Set());
+
+  let isSelf = $state(false);
+  const viewerIsAdmin = $derived(viewerHeld.has('*'));
+  // Whether the person looking could give this permission: holding it, its
+  // `.others` form, or `*`. Turning back on something they already had is
+  // no change, so it's allowed too.
+  const canTurnOn = (p: string) =>
+    viewerIsAdmin ||
+    viewerHeld.has(p) ||
+    (!p.endsWith('.others') && viewerHeld.has(`${p}.others`)) ||
+    saved.includes(p);
 
   const isAdmin = $derived(isOwner || held.has('*'));
   const isDirty = $derived(
@@ -44,15 +60,33 @@
       );
       const count = permissions.filter((p) => has(p)).length;
       const isBaseline = permissions.every((p) => baseline.has(p));
-      return { ...bundle, permissions, count, isBaseline };
+      const isOn = count === permissions.length;
+      // Can't be turned on when part of it is something you can't give
+      const isLocked =
+        !isOn && permissions.some((p) => !has(p) && !canTurnOn(p));
+      return { ...bundle, permissions, count, isBaseline, isOn, isLocked };
     }).filter((bundle) => bundle.permissions.length > 0),
   );
+
+  const heldFrom = (data: {
+    isOwner: boolean;
+    baseline: string[];
+    results: string[];
+  }) => new Set(data.isOwner ? ['*'] : [...data.baseline, ...data.results]);
 
   async function load() {
     isLoading = true;
     try {
       const query = new URLSearchParams({ organizationId, userId });
       const data = await apiRequest(`organization-grant?${query}`);
+      const viewerId: string = (await apiRequest('user/me')).result.id;
+      isSelf = viewerId === userId;
+      if (isSelf) {
+        viewerHeld = heldFrom(data);
+      } else {
+        const own = new URLSearchParams({ organizationId, userId: viewerId });
+        viewerHeld = heldFrom(await apiRequest(`organization-grant?${own}`));
+      }
       available = data.available;
       baseline = new Set(data.baseline);
       saved = data.results;
@@ -113,11 +147,17 @@
     ownership to change what they can do.
   </p>
 {:else}
+  {#if isSelf}
+    <p class="text-muted-foreground mb-4 rounded-md border p-4 text-sm">
+      You can't change your own permissions. Ask another admin.
+    </p>
+  {/if}
   <div class="space-y-3">
     <div class="flex items-center gap-3 rounded-md border p-4">
       <Switch
         id="permission-admin"
         checked={isAdmin}
+        disabled={isSelf || !viewerIsAdmin}
         onCheckedChange={(on) => setAll(['*'], on)}
       />
       <Label for="permission-admin" class="flex flex-col items-start gap-1">
@@ -126,6 +166,9 @@
           Everything in this organization: configs, people, teams and
           permissions. Admins still only see integrations that are theirs or
           shared with a team they're on.
+          {#if !isSelf && !viewerIsAdmin}
+            Only an admin can change this.
+          {/if}
         </span>
       </Label>
     </div>
@@ -135,8 +178,8 @@
         <div class="flex items-center gap-3 rounded-md border p-4">
           <Switch
             id={`bundle-${bundle.key}`}
-            checked={bundle.count === bundle.permissions.length}
-            disabled={bundle.isBaseline}
+            checked={bundle.isOn}
+            disabled={isSelf || bundle.isBaseline || bundle.isLocked}
             onCheckedChange={(on) => setAll(bundle.permissions, on)}
           />
           <Label
@@ -152,6 +195,11 @@
               {:else if bundle.count > 0 && bundle.count < bundle.permissions.length}
                 <span class="text-muted-foreground text-xs font-normal">
                   (some: {bundle.count} of {bundle.permissions.length})
+                </span>
+              {/if}
+              {#if !isSelf && !bundle.isBaseline && bundle.isLocked}
+                <span class="text-muted-foreground text-xs font-normal">
+                  (you don't have all of this yourself)
                 </span>
               {/if}
             </span>
@@ -184,7 +232,9 @@
                 <label class="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={has(permission)}
-                    disabled={baseline.has(permission)}
+                    disabled={isSelf ||
+                      baseline.has(permission) ||
+                      (!has(permission) && !canTurnOn(permission))}
                     onCheckedChange={(on) => setAll([permission], on === true)}
                   />
                   <code class="text-xs">{permission}</code>
@@ -197,14 +247,16 @@
     {/if}
   </div>
 
-  <div class="mt-6 flex justify-end gap-2">
-    <Button
-      variant="outline"
-      disabled={!isDirty || isSaving}
-      onclick={() => (held = new Set(saved))}>Undo</Button
-    >
-    <Button disabled={!isDirty || isSaving} onclick={save}>
-      {isSaving ? 'Saving...' : 'Save'}
-    </Button>
-  </div>
+  {#if !isSelf}
+    <div class="mt-6 flex justify-end gap-2">
+      <Button
+        variant="outline"
+        disabled={!isDirty || isSaving}
+        onclick={() => (held = new Set(saved))}>Undo</Button
+      >
+      <Button disabled={!isDirty || isSaving} onclick={save}>
+        {isSaving ? 'Saving...' : 'Save'}
+      </Button>
+    </div>
+  {/if}
 {/if}
