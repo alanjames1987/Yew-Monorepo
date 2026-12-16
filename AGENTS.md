@@ -36,6 +36,6 @@ wrappers. Shared behavior belongs here and in `ai/`.
 - Do not add speculative infrastructure
 - Document any new workflow in `ai/workflows/`
 - When adding a new integration, use `ai/skills/integrations/SKILL.md` and the
-  integration docs in `docs/docs/integration/`
+  integration docs in `docs/developer-docs/integration/`
 - Keep provider-specific skill locations as wrappers to `ai/skills/`, not as a
   second source of truth

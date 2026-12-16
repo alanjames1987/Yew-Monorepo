@@ -43,7 +43,7 @@ export interface ComponentHealth {
 
 /**
  * Health check service that monitors various application components
- * and exports health metrics to Prometheus/Datadog
+ * and exports health metrics to Prometheus
  */
 @Injectable()
 export class HealthService implements OnModuleInit, OnModuleDestroy {

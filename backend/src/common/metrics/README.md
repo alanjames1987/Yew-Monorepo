@@ -1,6 +1,6 @@
 # CustomMetricsService
 
-Prometheus and Datadog metrics service supporting counters, gauges, and histograms.
+Prometheus metrics service built on `prom-client`, supporting counters, gauges, histograms and summaries.
 
 ## Usage
 
@@ -28,4 +28,4 @@ export class ExampleService {
 }
 ```
 
-Metrics are automatically exposed at `/metrics` for Prometheus and sent to Datadog via DogStatsD.
+Metrics, plus default Node process metrics prefixed `yew_backend_`, are exposed at `GET /metrics` for Prometheus to scrape. Per-request HTTP metrics are recorded only when `METRICS_ENABLED=true`.

@@ -1,6 +1,6 @@
 # HealthService
 
-Component health monitoring service that checks database and filesystem health.
+Component health monitoring service that checks database and filesystem health and records the results as Prometheus metrics.
 
 ## Usage
 
@@ -34,4 +34,4 @@ export class DatabaseService {
 }
 ```
 
-Health metrics are automatically exported to Prometheus and Datadog.
+Health metrics are exported to Prometheus through `CustomMetricsService`, at `GET /metrics`.

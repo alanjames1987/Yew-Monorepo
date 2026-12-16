@@ -6,7 +6,7 @@ When OAuth access tokens expire, integrations need to use the refresh token to g
 
 This creates several critical problems:
 
-1. **Race Condition**: 100 concurrent tasks = 100 refresh requests to Google/Slack/etc.
+1. **Race Condition**: 100 concurrent tasks = 100 refresh requests to Google
 2. **Database Thrashing**: Each task writes its refreshed credentials to the database, overwriting each other
 3. **Token Invalidation**: Some OAuth providers (like Google) rotate the refresh token during refresh. If Task 1 gets refresh_token_A and Task 2 gets refresh_token_B, when Task 2 overwrites the database with refresh_token_B, Task 1's refresh_token_A becomes invalid
 4. **Cascading Failures**: Tasks using the old/invalid tokens fail with 401 errors, triggering MORE refresh attempts
@@ -88,6 +88,19 @@ export class GmailIntegration extends BaseIntegration {
 }
 ```
 
+## Integration Workers in Another Process
+
+When the integration task worker runs in its own process (`PURPOSE=integration`), it has no database connection, so it can't call `getOAuthCredentials` directly. Instead, `src/integration/_polling/backend-client.ts` gives integrations a drop-in `credentialService` with the same `getOAuthCredentials(userIntegrationId, refreshCallback)` contract. It drives the same lock over the internal worker API (`src/v1/internal-worker/internal-worker.controller.ts`), with the refresh callback running in the worker:
+
+| Worker call | `CredentialService` method | What it does |
+|---|---|---|
+| `POST oauth/acquire` | `tryAcquireRefreshLock` | Takes the lock; returns the lock value and current credentials, or nothing if another task holds it |
+| `POST oauth/complete` | `completeRefresh` | Saves the refreshed credentials and releases the lock, only if the caller still owns it |
+| `POST oauth/release` | `releaseRefreshLock` | Releases the lock without saving, when the refresh failed |
+| `POST oauth/status` | `isRefreshLocked`, `readCredentials` | Lets a waiting worker poll until the lock is free, then read the fresh credentials |
+
+It's the same lock, the same 30-second expiry and the same owner-checked release as `getOAuthCredentials`.
+
 ## Benefits
 
 - **Prevents race conditions**: Only one refresh happens at a time per user-integration
@@ -104,7 +117,7 @@ Multiple Tasks (100+ concurrent)
     ↓
 CredentialService (distributed lock coordination)
     ↓
-OAuth Provider (Google, Slack, etc.) - ONE refresh request
+OAuth Provider (Google) - ONE refresh request
     ↓
 Database - ONE update
     ↓

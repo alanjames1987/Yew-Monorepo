@@ -1,6 +1,6 @@
 # CustomTracingService
 
-OpenTelemetry distributed tracing service that sends traces to both Tempo and Datadog APM.
+OpenTelemetry distributed tracing service. When `TRACING_ENABLED=true`, `src/main.ts` starts the OpenTelemetry SDK with an OTLP exporter that sends traces to `${TEMPO_URL}/v1/traces` (Tempo). When tracing is off, the service's methods do nothing.
 
 ## Usage
 

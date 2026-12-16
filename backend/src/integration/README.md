@@ -1,69 +1,99 @@
-<h1 align="center">
+# Integrations
 
-Yew Search Integrations
+Each directory here is one integration: a plugin that pulls content from an
+outside system (a mailbox, a website, an FTP server) and returns it in Yew's
+common content shape. The guide to writing one is
+[docs/developer-docs/integration/writing-integrations.md](../../../docs/developer-docs/integration/writing-integrations.md);
+this file covers how the directory is laid out and loaded.
 
-</h1>
+## Layout
+
+```
+integration/
+  _base/        BaseIntegration and the shared types every integration uses
+  _polling/     scheduling, the task queue, the task worker and result ingest
+  <domain>/
+    manifest.json   what the integration is and what the add form asks for
+    icon.png        shown in the UI
+    package.json    tracks the integration's dependencies (installed from backend/package.json)
+    src/main.ts     the integration class and its `integration` export
+    test/           unit tests; the backend's Jest only runs `*.spec.ts`
+```
+
+Integrations live in the backend's source tree and share its
+`node_modules`. Each `package.json` lists what the integration uses, but
+anything it imports must also be in `backend/package.json`.
+
+## Loading
+
+`IntegrationLoaderService`
+(`backend/src/common/integration-loader/integration-loader.service.ts`) loads
+every integration on boot:
+
+1. It reads each directory under `integration/`, skipping `_base`. A
+   directory with no `src/main.ts` (or compiled `src/main.js`) is logged and
+   skipped, which is how `_polling` is passed over.
+2. It imports the entry and calls its exported `integration()` function, which
+   must return `{ manifest, Integration }`. A missing export, manifest or class
+   is logged and the integration is skipped.
+3. It reads `icon.png` into memory, if present.
+4. It registers the result under `manifest.domain` (the directory name when
+   `domain` is missing).
+
+Every `main.ts` ends the same way:
+
+```ts
+export const integration = () => {
+  return {
+    manifest,
+    Integration: TrelloIntegration,
+  };
+};
+```
+
+The task worker builds a fresh instance per task with
+`IntegrationLoaderService.getInstance()`, passing the stored credentials
+plus the reserved `__config`, `__syncState`, `__integrationConfig` and
+`__forceRefetch` keys (see `_polling/README.md`).
+
+## Manifest
+
+The loader types the manifest as `IntegrationManifest`:
+
+| Field | Required | What it is |
+|---|---|---|
+| `manifest` | yes | Manifest format version, `"1.0.0"` |
+| `domain` | yes | Unique id, used in URLs, task ids and `user_integration.integrationDomain` |
+| `name` | yes | Display name |
+| `version` | yes | Integration version, stamped on every content row it writes |
+| `description` | yes | Shown in Browse Integrations |
+| `author` | yes | |
+| `controlFlow` | yes | Array of field objects for the add/edit form; values are saved in `user_integration.credentials`. Field types and the `redacted` rule are in `_base/LANGUAGE.md` |
+| `configFlow` | no | Array of field objects for the per-user, per-integration config modal (Gmail and Google Calendar use it for the Google OAuth client) |
+| `authType` | no | `"oauth"` or `"credentials"` (default) |
+| `credentials` | no | Map of credential keys to `{ type, required, default, description }`. `getCredentialWithManifestDefault()` reads `default` from here |
+| `display` | no | `"external"` (default) opens `content.source` as a link; `"internal"` opens the content in Yew's own panel (FTP, Hello World) |
+| `notice` | no | `{ title, message }` shown when adding or viewing the integration (Hello World) |
+
+Google Calendar's manifest also carries a `config` block with the default
+for `maxFutureDays`, read by that integration itself.
+
+An integration that needs something outside Yew to run (the crawler's
+headless browser) adds a static `checkAvailability()` to its class; see
+`IntegrationAvailability` in `_base/main.ts`.
 
 ## Integrations
 
-Integrations are modular components that live inside src/integration/*.
+| Directory | Domain | Auth |
+|---|---|---|
+| `crawler/` | `crawler` | form fields |
+| `ftp/` | `ftp` | form fields |
+| `gmail/` | `gmail` | OAuth, client in `configFlow` |
+| `google-calendar/` | `google-calendar` | OAuth, client in `configFlow` |
+| `hello-world/` | `hello-world` | form fields (testing only) |
+| `jellyfin/` | `jellyfin` | API key |
+| `nextcloud-talk-password/` | `nextcloud-talk-password` | app password |
+| `trello/` | `trello` | API key and token |
 
-The system is designed so that integrations can later be made fully modular and maintain their own `package.json`. For now the `package.json` is to keep track of the integrations dependencies, even if those dependencies ultimately come from the main `package.json`
-
-### Registering
-
-Integrations will register themselves with the system by exporting a `integration` function. This function returns an object containing the following.
-
-```js
-{
-    manifest: {
-        domain: String,
-        name: String,
-        version: String,
-        description: String,
-        author: String,
-        controlFlow: Object,
-    },
-    Integration: Class,
-}
-```
-
-The system will then use the `manifest` and the `Integration` class to register the plugin with the system.
-
-## Future Plans
-
-### Phase 1 - Development Mode (Monorepo)
-
-**Goal**: We (the platform devs) write integrations in-repo, build/test them locally.
-
-- Keep /src/integration/* as separate as possible but have the package management still be managed by the main `package.json`.
-- Each integration exports an `integration` function that allows the integration to be registered with the system.
-- The backend's IntegrationLoader is used to load in all integrations, allowing new integrations to be easily added without code system changes.
-
-### Phase 2 - Integrations are Fully Modular
-
-**Goal**: Each integration becomes a standalone npm package with its own dependencies, while still being developed in the monorepo.
-
-- Each integration in `/src/integration/*` gets its own real `package.json` that declares its own dependencies.
-- Use pnpm workspaces to manage the monorepo packages.
-- Each integration can be built independently with its own build config and `dist/` output.
-
-### Phase 3 - Integration Discovery by Convention
-
-**Goal**: Introduce external plugin discovery sources:
-
-- Internal registry (monorepo) → /src/integration/*
-- External plugin directory → ~/.yew/plugins or /var/lib/yew/plugins
-- The integration loader loader scans both locations
-
-### Phase 4 - Uploaded Integrations (Runtime Installation)
-
-**Goal**: Allow users to upload integrations
-
-- Accept a .tgz or .zip containing a valid package.json and compiled dist/main.js.
-- Extract it into a dedicated plugin directory, e.g. /var/lib/yew/plugins/my-awesome-integration.
-- Run `pnpm install --prod --ignore-workspace` inside that directory to install its own dependencies.
-
-> Note: We can do this with a Node child process (execa('pnpm', ['install', '--prod', '--ignore-workspace'], { cwd: pluginPath })).
-
-The next time the app loads (or immediately via reload) the loader detects the uploaded integration and requires it.
+Each has its own README describing its task flow, external ids, sync state,
+and how it handles updates and deletes.

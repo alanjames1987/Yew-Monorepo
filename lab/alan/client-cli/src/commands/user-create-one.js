@@ -1,12 +1,12 @@
 const { parseArgs } = require("../args");
 const { promptPassword } = require("../prompt");
 const { request } = require("../http-client");
-const { resolveUrl } = require("../target");
+const { resolveTarget } = require("../target");
 const { CliError } = require("../errors");
 
-// POST /v1/user has no AuthorizationGuard on the backend today, so this
-// command intentionally does not require or send a saved session - it just
-// needs to know which remote instance to hit.
+// POST /v1/user is guarded: the saved session's user needs the
+// user.createOne grant. The very first user on an empty server goes through
+// user-bootstrap-create-one instead.
 async function run(argv) {
   const args = parseArgs(argv);
 
@@ -16,13 +16,14 @@ async function run(argv) {
     );
   }
 
-  const url = resolveUrl(args);
+  const { url, cookie } = resolveTarget(args, { requireAuth: true });
   const password = await promptPassword("Password: ");
 
   const { data } = await request({
     url,
     method: "POST",
     path: "/v1/user",
+    cookie,
     body: { email: args.email, password, name: args.name },
   });
 

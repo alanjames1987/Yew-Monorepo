@@ -80,7 +80,7 @@ async function request({ url, method = "GET", path, body, cookie, query }) {
   return { data, cookie: extractCookie(res), status: res.status };
 }
 
-// Plain-text bodies (healthcheck's "OK", /metrics' Prometheus text format) -
+// Plain-text bodies (/metrics' Prometheus text format) -
 // skips the JSON parse attempt entirely.
 async function requestText({ url, method = "GET", path, cookie, query }) {
   const res = await sendRaw({ url, method, path, cookie, query });

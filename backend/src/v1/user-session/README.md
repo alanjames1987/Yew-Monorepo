@@ -1,235 +1,67 @@
 # User Session
 
-The user-session service manages authentication sessions for logged-in users. Everything is in PostgreSQL, in two tables with different jobs:
+Login, logout, and the list of where someone is logged in.
 
-- **`session`** is express-session's store (`src/common/session/`). Every request's cookie is checked against it.
-- **`user_session`** is for looking up a user's sessions, so they can be listed and revoked. It is not a session store.
+There are two session tables, and it's worth keeping them apart:
 
-## Design Philosophy
+- `session` (`backend/src/common/session/`) is express-session's store. It holds the session contents (`userId`, OAuth state and so on) and is what a request's cookie is actually checked against.
+- `user_session` (this module) is a lookup record per login: which user, from which IP and browser, until when. It's what the API lists and what you delete to log a browser out.
 
-Following patterns from **Home Assistant** and **N8N**, we use:
-- **Session-based auth** - Traditional cookie sessions rather than JWT
-- **Express-session integration** - Compatible with standard Node.js session middleware
-- **Session management UI** - Users can view and revoke their active sessions
+Both are keyed by the express-session id (`req.session.id`), stored here as `session_id`.
 
-## How It Works
+## Data Model
 
-1. **Login (createOne):**
-   - Validates email/password
-   - Creates the `user_session` row
-   - Express-session saves the `session` row
+### `user_session`
 
-2. **Request Authentication:**
-   - Express-session looks up the session ID from the cookie in `session`
-   - If it's there and not expired, the request proceeds with user context
+Defined in `entities/user-session.entity.ts`. Rows are hard-deleted.
 
-3. **Logout (deleteOne):**
-   - Deletes the `session` row, then the `user_session` row
-   - Clears session cookie
+| Column       | Type              | Notes                                            |
+| ------------ | ----------------- | ------------------------------------------------ |
+| `id`         | uuid              | Primary key                                      |
+| `session_id` | varchar(255)      | The express-session id. Unique                   |
+| `user_id`    | uuid              | Who logged in                                    |
+| `ip_address` | varchar(255), null | `req.ip` at login                               |
+| `user_agent` | text, null        | `User-Agent` at login                            |
+| `expires_at` | timestamptz       | Login time plus 7 days                           |
+| `created_at`, `updated_at` | timestamptz |                                         |
 
-4. **Session Expiration:**
-   - An expired `session` row is treated as missing, and a cleanup job deletes it
-   - `user_session` rows remain for audit trail
-   - `readMany` only returns non-expired sessions
+## Endpoints
 
-## Schema
+Under `/v1/user-session`. Grants are on resource `userSession`. Note that `:id` here is the `session_id`, not the row's `id`.
 
-| Field          | Type      | Indexed | Description                                                   |
-| -------------- | --------- | ------- | ------------------------------------------------------------- |
-| **id**         | UUID      | ✅ PK   | Unique database record identifier                             |
-| **session_id** | varchar   | ✅ UQ   | Session ID from express-session (also the `session` row's key)|
-| **user_id**    | UUID      | ✅ FK   | References the user who owns this session                     |
-| **ip_address** | varchar   | ❌      | IP address of the client (for security tracking)              |
-| **user_agent** | text      | ❌      | User agent string of the client (for device identification)   |
-| **expires_at** | timestamp | ❌      | When the session expires (after this, session is invalid)     |
-| **created_at** | timestamp | ❌      | When the session was created (login time)                     |
-| **updated_at** | timestamp | ❌      | When the session was last updated                             |
+| Method | Path   | Guard / grant              | What it does                                                                                   |
+| ------ | ------ | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| POST   | `/`    | none, no login             | Logs in with `{ email, password }`. Sets `req.session.userId` and returns the session. 401 on bad credentials |
+| GET    | `/`    | login, `userSession.readMany` | Lists unexpired sessions the caller can see. Optional `userId` filter, plus paging and sort |
+| GET    | `/me`  | login, no grant            | The session this request's cookie belongs to                                                   |
+| GET    | `/:id` | login, `userSession.readOne` | One session by `session_id`                                                                  |
+| DELETE | `/me`  | login, no grant            | Logs out: deletes this session and destroys the express session. Returns `{ success: true }`   |
+| DELETE | `/:id` | login, `userSession.deleteOne` | Ends another session by `session_id` (e.g. logging out a different browser). 204           |
 
-## Example Record
-
-```json
-{
-  "id": "session_db_123",
-  "sessionId": "abc123xyz789",
-  "userId": "user_123",
-  "ipAddress": "192.168.1.1",
-  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ...",
-  "expiresAt": "2025-10-17T10:00:00Z",
-  "createdAt": "2025-10-10T10:00:00Z",
-  "updatedAt": "2025-10-10T10:00:00Z"
-}
-```
+`POST /v1/user/bootstrap` also calls `createOne` so the first user is logged in straight away.
 
 ## Service Methods
 
-### createOne (Login)
+Rules are in `user-session.permission.ts`.
 
-Authenticates user and creates a new session.
+| Method                                  | Caller model                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `createOne({ email, password, sessionId, ipAddress?, userAgent?, expiresAt })` | Open (it's the login). Verifies the argon2 hash and throws `InvalidCredentialsError` for a wrong email or password alike. If a row with that `sessionId` already exists (logging in again in the same browser), it's updated rather than duplicated |
+| `readOne({ caller, sessionId })`        | `userSession.readOne`: your own sessions, or any org member's with `.others`. Throws `SessionNotFoundError` |
+| `readMany({ caller, userId?, … })`      | `userSession.readMany`, same scope. Only returns sessions whose `expires_at` is in the future             |
+| `deleteOne({ caller, sessionId })`      | `userSession.deleteOne`, same scope. Deletes the `session` store row first (which logs that cookie out), then the `user_session` row |
 
-**Input:**
-```typescript
-{
-  email: string;
-  password: string;
-  sessionId: string;      // From express-session
-  ipAddress?: string;     // From request
-  userAgent?: string;     // From request headers
-  expiresAt: Date;        // Session expiration
-}
-```
+The `/me` routes don't need a grant because the cookie itself proves the session is yours. The controller calls the service with a system caller (`CURRENT_SESSION`) and the request's own `req.session.id`.
 
-**Returns:** UserSession object
+## Expiry and Cleanup
 
-**Throws:**
-- `InvalidCredentialsError` - Email or password incorrect
+`ExpiredRowCleanupService` (`backend/src/common/expired-row-cleanup/`) runs every 10 minutes and deletes expired rows from the `session` store (plus expired OAuth refresh locks and authorization codes). Reads of the store already ignore expired rows, so the job is only housekeeping.
 
-**Flow:**
-1. Looks up user by email
-2. Verifies password with Argon2
-3. Creates the `user_session` row
-4. Express-session saves the `session` row
+It doesn't touch `user_session`. Expired `user_session` rows stay until they're deleted through this module; `readMany` just filters them out.
 
-### readOne
+## Related Files
 
-Retrieve a specific session for a user.
-
-**Input:**
-```typescript
-{
-  userId: string;
-  sessionId: string;
-}
-```
-
-**Returns:** UserSession object
-
-**Throws:**
-- `SessionNotFoundError` - Session doesn't exist or doesn't belong to user
-
-### readMany
-
-List all active sessions for a user with pagination.
-
-**Input:**
-```typescript
-{
-  userId: string;
-  skip?: number;
-  limit?: number;
-  sortKey?: string;
-  sortValue?: 'asc' | 'desc';
-}
-```
-
-**Returns:**
-```typescript
-{
-  total: number;
-  results: UserSession[];
-}
-```
-
-**Note:** Only returns non-expired sessions (`expiresAt > now`)
-
-### deleteOne (Logout)
-
-Delete a session's `session` and `user_session` rows.
-
-**Input:**
-```typescript
-{
-  sessionId: string;
-}
-```
-
-**Returns:** void
-
-**Flow:**
-1. Deletes the `session` row
-2. Deletes the `user_session` row
-3. Clears session cookie (handled by controller)
-
-## Query Patterns
-
-```sql
--- Get all active sessions for a user
-SELECT * FROM user_session
-WHERE user_id = 'user_123'
-AND expires_at > NOW()
-ORDER BY created_at DESC;
-
--- Find session by session ID
-SELECT * FROM user_session
-WHERE session_id = 'abc123xyz789';
-
--- Count active sessions for a user
-SELECT COUNT(*) FROM user_session
-WHERE user_id = 'user_123'
-AND expires_at > NOW();
-
--- Find sessions from specific IP
-SELECT * FROM user_session
-WHERE user_id = 'user_123'
-AND ip_address = '192.168.1.1'
-AND expires_at > NOW();
-```
-
-## Session Management UI
-
-Users can view and manage their active sessions:
-
-**List Sessions:**
-- Shows device (parsed from user agent)
-- Shows location (from IP address)
-- Shows last active time
-- Shows current session (highlighted)
-
-**Revoke Session:**
-- User clicks "Revoke" on any session
-- Calls `DELETE /v1/user-session/:id`
-- The `session` and `user_session` rows are deleted
-- If revoking current session, user is logged out
-
-## Security Features
-
-### IP Address Tracking
-
-Sessions record the IP address of the client:
-- Helps detect suspicious login locations
-- Can be used for geo-based alerts
-- Displayed in session management UI
-
-### User Agent Tracking
-
-Sessions record the user agent string:
-- Helps identify device type (mobile, desktop, browser)
-- Can be used to detect suspicious devices
-- Displayed in session management UI as "Chrome on Mac", etc.
-
-### Expiration
-
-Sessions have hard expiration time:
-- Set at login time (typically 7 days)
-- Checked on every request by express-session
-- A cleanup job removes expired `session` rows
-- `user_session` queries filter expired sessions
-
-## Relations
-
-**Many-to-One:**
-- UserSession → User (many sessions belong to one user)
-
-## API Endpoints
-
-- `POST /v1/user-session` - Create session (login)
-- `GET /v1/user-session` - List user's active sessions
-- `GET /v1/user-session/:id` - Get specific session details
-- `DELETE /v1/user-session/:id` - Delete session (logout/revoke)
-
-## Notes
-
-- Sessions are NOT soft-deleted (hard delete only)
-- Express-session manages the `session` table automatically
-- Session ID is unique across all users
-- Users can have multiple concurrent sessions
-- Deleting a session also deletes its `session` row, which logs it out
+- `backend/src/common/session/` for the express-session store (`session.store.ts`, `session.service.ts`)
+- `backend/src/common/expired-row-cleanup/expired-row-cleanup.service.ts`
+- `../user/` for accounts
+- `docs/developer-docs/backend/permission-recipes.md`

@@ -14,7 +14,7 @@ Two ways to run the stack locally. Pick based on what you're doing.
 | Reload on code change | Instant (watch mode) | Requires rebuild - slow |
 | Use for | Active iteration on a task | Verifying the whole app runs as it would be deployed, fully offline |
 
-Full walkthrough for both: `docs/docs/getting-started/local-deployment.md`
+Full walkthrough for both: `docs/developer-docs/getting-started/local-deployment.md`
 (native flow is the main body of that guide; the containerized flow is its
 "Fully Offline: One-Command Docker Compose" section at the bottom).
 
@@ -59,8 +59,8 @@ Don't just trust that the processes started - verify, using
 `ai/skills/client-cli/SKILL.md`'s `yew` tool:
 
 ```bash
-yew healthcheck --url=http://localhost:8443     # expect plain "OK"
-yew databasecheck --url=http://localhost:8443   # expect postgresIsInitialized: true
+yew health --url=http://localhost:8443          # expect "status": "healthy"
+yew health-status --url=http://localhost:8443   # needs a session; Postgres and OpenSearch healthy
 ```
 
 If either fails, check the backend's own stdout/logs first (see

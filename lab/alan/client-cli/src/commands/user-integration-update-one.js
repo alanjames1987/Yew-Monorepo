@@ -15,7 +15,7 @@ function parseJsonFlag(name, value) {
 // PATCH /v1/user-integration/:id. Unlike user-integration-create-one's
 // manifest-driven interactive prompts, this is a partial update - you're
 // usually only changing one field (a refreshed token, a poll interval), so
-// credentials/config/meta are taken as raw JSON blobs instead of re-walking
+// credentials/config are taken as raw JSON blobs instead of re-walking
 // every manifest field.
 async function run(argv) {
   const args = parseArgs(argv);
@@ -23,8 +23,8 @@ async function run(argv) {
   if (!args.id) {
     throw new CliError(
       "Usage: yew user-integration-update-one --id=<id> " +
-        "[--credentials=<json>] [--config=<json>] [--meta=<json>] " +
-        "[--poll-interval-minutes=<n>] [--url=<baseUrl>]",
+        "[--name=<name>] [--credentials=<json>] [--config=<json>] " +
+        "[--poll-interval-minutes=<n>] [--sync-status=active|paused] [--url=<baseUrl>]",
     );
   }
 
@@ -36,12 +36,13 @@ async function run(argv) {
     path: `/v1/user-integration/${encodeURIComponent(args.id)}`,
     cookie,
     body: {
+      name: args.name,
       credentials: parseJsonFlag("credentials", args.credentials),
       config: parseJsonFlag("config", args.config),
-      meta: parseJsonFlag("meta", args.meta),
       pollIntervalMinutes: args.pollIntervalMinutes
         ? Number(args.pollIntervalMinutes)
         : undefined,
+      syncStatus: args.syncStatus,
     },
   });
 

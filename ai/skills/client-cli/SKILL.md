@@ -51,12 +51,14 @@ npm link   # puts `yew` on PATH; without it, use `node bin/yew.js <command>`
    yew search --q="<term>"
    ```
 
-4. **Debug the task queue** if content isn't appearing (dev-only routes,
-   only work when the target backend runs with `NODE_ENV=development`):
+4. **If content isn't appearing**, check the backend's health and its sync
+   tasks. Tasks run on Hatchet and this CLI can't list them: use the
+   **Tasks** page in the web app (`GET /v1/user-integration-content-task`)
+   and the backend's logs.
 
    ```bash
-   yew user-integration-debug-tasks-queued-read-many
-   yew user-integration-debug-polling-due-read-many
+   yew health          # GET /health: status, plus Postgres and OpenSearch checks
+   yew health-status   # GET /health/status (needs a session): databases, integrations, hashed secrets
    ```
 
 ## Notes

@@ -1,41 +1,40 @@
-# Website
+# Docs
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
+The Yew Search documentation site at https://docs.yewsearch.com, built with
+[Docusaurus](https://docusaurus.io/).
 
-## Installation
+## What's in It
 
-```bash
-yarn
-```
+| Path                      | Route      | Sidebar                  | What it is                                          |
+| ------------------------- | ---------- | ------------------------ | --------------------------------------------------- |
+| `homelab/`                | `/homelab` | `sidebars.ts`            | For people running Yew: install, configure, use     |
+| `developer-docs/`         | `/dev`     | `sidebars-developers.ts` | For contributors: backend, frontend, integrations   |
+| `blog/`                   | `/blog`    | none                     | The blog (still Docusaurus's sample posts)          |
+| `src/pages/index.tsx`     | `/`        | none                     | The landing page                                    |
 
-## Local Development
+Both doc sets are configured in `docusaurus.config.ts`: the homelab docs
+through the classic preset, the developer docs as a second
+`@docusaurus/plugin-content-docs` instance with the id `developers`. A new
+page only shows in the navigation once it's added to its sidebar file.
 
-```bash
-yarn start
-```
-
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-## Build
-
-```bash
-yarn build
-```
-
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-## Deployment
-
-Using SSH:
+## Run It
 
 ```bash
-USE_SSH=true yarn deploy
+npm install
+npm run start
 ```
 
-Not using SSH:
+The dev server runs on http://localhost:3000 and reloads as you edit.
 
-```bash
-GIT_USER=<Your GitHub username> yarn deploy
-```
+`npm run build` writes the static site to `build/`, and `npm run serve`
+serves that build. `npm run typecheck` type checks the config and pages.
 
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+## Docker
+
+The site ships as a Docker image built from `Dockerfile` in this directory.
+The image builds the site and serves it with `docusaurus serve` on port
+3000.
+
+The `VERSION_TAG` build argument is written to `/version.json` and set as
+`VERSION` in the container. On startup `push-version.js` logs that version
+to Loki if `LOKI_URL` is set, and does nothing otherwise.

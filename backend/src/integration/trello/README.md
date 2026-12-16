@@ -19,7 +19,9 @@ start -> syncBoard (one per board that changed)
 - **syncBoard** reads the board in three calls: its lists, its open cards
   (with checklists, members and attachments), and its comments
   (`/boards/{id}/actions?filter=commentCard`, paged at 1000). Trello refuses
-  comments inline for a whole board. Only cards whose text changed are
+  comments inline for a whole board. Paging stops after `MAX_COMMENT_PAGES`
+  (20) pages, newest first, so on a board with more than 20,000 comments the
+  oldest ones aren't indexed. Only cards whose text changed are
   emitted; known cards Trello no longer shows (archived or deleted) are
   emitted as deletes.
 

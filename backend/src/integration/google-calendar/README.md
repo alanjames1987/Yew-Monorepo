@@ -1,90 +1,120 @@
 # Google Calendar Integration
 
-Integration for the Google Calendar API to index events from the user's
-primary calendar so they're searchable.
+Indexes the events on the account's primary calendar through the Google
+Calendar API (`googleapis`). Every occurrence of a recurring event is its own
+result (`singleEvents: true`), and clicking one opens the event in Google
+Calendar.
 
-## Installation
+## Task Flow
 
-Use Node 22
-
-```bash
-nvm install 22 --lts
+```
+start -> listEvents (full sync)          -> listEvents (next page)
+      -> listChanges (incremental sync)  -> listChanges (next page)
+                                         -> extendWindow -> extendWindow (next page)
 ```
 
-## Features
+- **start** fixes this sync's cutoff, `timeMax` = now + `maxFutureDays`,
+  and runs one of these inline:
+  - **listEvents** when there's no stored `syncToken` and `windowEnd`, or on
+    a force re-sync: every event up to the cutoff, every event type, no
+    `timeMin`.
+  - **listChanges** otherwise: only events created, changed or deleted
+    since the stored `syncToken`.
+- **listEvents** pages through `events.list` (2,500 per page). The last page
+  saves `{ syncToken: nextSyncToken, windowEnd: timeMax }`.
+- **listChanges** pages through `events.list` with the sync token. Google
+  doesn't accept `timeMax` with a sync token, so events starting at or after
+  the cutoff are dropped by the integration. The last page saves the new
+  `syncToken` (keeping the old one if Google omits it) and queues
+  `extendWindow` when the stored `windowEnd` is before the new cutoff.
+- **extendWindow** lists events between the stored `windowEnd` and the new
+  cutoff, which picks up occurrences that moved into range without changing
+  (a sync token never reports those). The last page saves `windowEnd`.
 
-- Indexes every past event on the primary calendar, and future events up to `maxFutureDays` ahead (default 180), of every event type
-- Every occurrence of a recurring event is its own searchable item (`singleEvents=true`)
-- After the first sync, only fetches what changed (Google sync tokens)
-- A human-readable date line at the top of each event's body, so searches like "dentist March" match
-- Searchable by organizer and attendee names/emails
-- Private and confidential events are indexed, with `visibility` kept in metadata
+`events.list` returns whole events, so there's no per-event download task.
+On a quiet calendar a normal poll costs two API calls.
 
-## Configuration
+## Sync State
 
-OAuth, using the backend's shared `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
-(same as Gmail). In the Google Cloud project that owns that client:
+`sync_state` holds `{ syncToken, windowEnd }`. A `410 Gone` from
+`listChanges` (expired token) saves `{ syncToken: null, windowEnd: null }`
+and queues a full `listEvents`. If a full sync gets no `nextSyncToken`, it
+logs `noSyncTokenReturned` and the next sync is another full sync.
 
-1. Enable the **Google Calendar API**
-2. Add the `https://www.googleapis.com/auth/calendar.events.readonly` scope to the OAuth consent screen
-3. Register `${OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/google-calendar/callback` as a redirect URI
+State is applied only after the page's output is saved, so a crash
+re-fetches rather than skips.
 
-### Settings
+## Identity
 
-Stored in `user_integration.config` (not `credentials` - the OAuth callback
-replaces credentials on every reconnect). Declared with defaults in the
-manifest's `config` block. There's no UI for it yet; set it with
-`PATCH /v1/user-integration/:id` (`config` is replaced as a whole object).
+The external id is `primary:<eventId>`; event ids are only unique per
+calendar, and each occurrence of a recurring event has its own id. The
+timestamp is the event's `updated` time.
 
-- `maxFutureDays` - how many days ahead events are indexed (default 180)
+## Content
 
-## How syncing works
+- `title`: `summary`, or `(No title)`.
+- `body`: a human-readable date line (`formatDateLine`, for example
+  `Tuesday, March 3, 2026, 2:00 PM to 3:00 PM (America/Los_Angeles)`), a
+  `Location:` line, then the description with HTML stripped, capped at
+  50,000 characters.
+- `source`: `htmlLink`.
+- `identities`: the organizer as `organizer` and other attendees as
+  `participant`, each email lowercased plus a second entry for the display
+  name.
+- `metadata`: ids, status, `visibility`, start and end, `allDay`, organizer,
+  creator, attendees with response status, `recurringEventId`,
+  `conferenceUri`, `eventType` and more.
 
-`events.list` can't sort by creation date or newest-first, so this uses
-Google's sync tokens instead. State lives in `user_integration.sync_state`:
-`{ syncToken, windowEnd }`.
+`toSearchableText` adds organizer and attendee names and emails. Private and
+confidential events are indexed like any other.
 
-- `start` fixes this sync's cutoff (`timeMax` = now + `maxFutureDays`) and
-  picks a path:
-  - **No stored token -> full sync** (`listEvents`): every page of the
-    calendar up to the cutoff. The last page saves
-    `{ syncToken: nextSyncToken, windowEnd: timeMax }`.
-  - **Stored token -> incremental sync** (`listChanges`): only events
-    created, changed or deleted since the token. Google doesn't allow
-    `timeMax` with a sync token, so events starting after the cutoff are
-    dropped by the integration. The last page saves the new token and
-    queues `extendWindow`.
-- `extendWindow` lists events between the stored `windowEnd` and the new
-  cutoff - occurrences that moved into range without changing, which a sync
-  token never reports - then moves `windowEnd` forward.
-- A `410 Gone` (expired token) clears the state and starts a full sync.
+## Updates and Deletes
 
-State is only saved after the page's events are saved, so a failure
-re-fetches rather than skipping anything. `events.list` returns full
-events, so there is no per-event download task. On a quiet calendar a
-normal poll is two API calls.
+A cancelled event (`status: 'cancelled'`, which a sync token reports for
+deleted events) emits `deleted: true` and the saved row is removed. A
+changed event comes back from `listChanges` and is reconciled, so its row is
+updated in place. A force re-sync re-walks the whole window, and every
+event is reconciled again.
 
-## Output
+## Settings
 
-- `id`: `primary:<eventId>` (event ids are only unique per calendar; each occurrence of a recurring event has its own id)
-- `timestamp`: the event's `updated` time
-- `content.title`: `summary`, or `(No title)`
-- `content.body`: date line, `Location:` line, then the description with HTML stripped
-- `content.source`: `htmlLink`
+`maxFutureDays` (default 180, a positive whole number) is read from
+`user_integration.config`, falling back to the manifest's `config` block.
+The add form doesn't show it; set it through the API
+(`PATCH /v1/user-integration/:id` with `config`).
 
-## Known limitations
+## Authentication
 
-- Primary calendar only
-- Cancelled events are skipped, and events edited or deleted after their first sync keep their original version in search - a limitation of the indexer for all integrations, not just this one (incremental sync already receives these changes; the indexer can't apply them yet)
-- Not yet verified against the live API: that a full sync sent with `timeMax` still returns a `nextSyncToken`. If it doesn't, every sync falls back to a full sync (logged as `noSyncTokenReturned`)
+OAuth 2.0 (`authType: "oauth"`). Each user brings their own Google OAuth
+client: `configFlow` asks for `clientId` and `clientSecret`, which are saved
+in that user's `integration_config` and reach the integration as
+`__integrationConfig`. Without them, `generateAuthorizationUrl()` and
+`exchangeCodeForTokens()` throw. The backend's `GOOGLE_CLIENT_ID` isn't used
+by this integration.
 
-## Testing
+The OAuth flow (`/v1/user-integration/oauth/google-calendar/authorize` and
+`/callback`) asks for `https://www.googleapis.com/auth/calendar.events.readonly`.
+`validateAuthentication()` lists one event from the primary calendar.
+
+On a 401 or `invalid_grant`, `listEventsPage` refreshes once through
+`credentialService.getOAuthCredentials()` and retries; if that fails, the
+poller marks the integration for reauth. Any other API error (except the 410
+above) is logged and the task ends with no output; the next poll tries
+again.
+
+## Limits
+
+Primary calendar only. Other calendars on the account aren't read.
+
+## Tests
 
 ```bash
 cd backend
 npx jest src/integration/google-calendar
 ```
 
-`test/test.ts` mocks `googleapis` with `jest.mock`, so no Google account or
-credentials are needed. `test/test.spec.ts` imports it so the backend's
-`pnpm run test` (which only runs `*.spec.ts`) picks it up.
+`test/test.ts` (run by `test.spec.ts`) mocks `googleapis`, so no Google
+account is needed. `test/to-content.spec.ts` covers content mapping.
+`backend/test/v1/user-integration-content/google-calendar-reconciliation.e2e-spec.ts`
+checks that cancelled events are deleted and changed events update in place,
+against a real database.

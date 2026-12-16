@@ -1,4 +1,4 @@
-# answers
+# Answers
 
 The public page at answers.yewsearch.com: ask anything about Yew Search,
 answered from Yew Search's own docs.
@@ -32,7 +32,7 @@ The backend only sees this server, so per-visitor rate limits live here
 agent answers call a model, so they're limited tighter, and the agent has a
 daily cap across all visitors. See `.env.example` for the settings.
 
-## Run it
+## Run It
 
 ```bash
 cp .env.example .env   # fill in the key and ids
@@ -40,7 +40,8 @@ npm install
 npm run dev
 ```
 
-Build the image with `infra/homelab/build-and-push.sh answers <version>`.
+For production, build the image from `Dockerfile` in this directory. It runs
+the SvelteKit Node server (`node build`) on port 3000.
 
 The UI components (`src/lib/components`) are copied from `frontend/`, not
 shared, to keep the two builds independent.

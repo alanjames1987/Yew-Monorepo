@@ -3,8 +3,7 @@ const { request } = require("../http-client");
 const { resolveTarget } = require("../target");
 const { CliError } = require("../errors");
 
-// GET /v1/user-integration-content/:id - unlike its own readMany route,
-// this one does have an AuthorizationGuard on the backend.
+// GET /v1/user-integration-content/:id - guarded, like readMany.
 async function run(argv) {
   const args = parseArgs(argv);
 

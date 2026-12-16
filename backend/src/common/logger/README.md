@@ -1,6 +1,6 @@
 # CustomLoggerService
 
-Structured logging service that sends logs to both Loki and Datadog with consistent formatting.
+Structured logging service. Each log is written to the console and, when `LOKI_URL` is set, pushed to Loki. Logging is off unless `LOGGING_ENABLED=true`.
 
 ## Usage
 
@@ -27,6 +27,9 @@ export class ExampleService {
 
     // Warning logging
     this.logger.warnWithContext('Something unusual happened', context);
+
+    // Debug logging
+    this.logger.debugWithContext('Extra detail', context);
   }
 }
 ```

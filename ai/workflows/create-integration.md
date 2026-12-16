@@ -7,9 +7,9 @@ Use this workflow when a user asks to add a new integration under
 
 ## Required context
 
-- `docs/docs/integration/writing-integrations.md`
-- `docs/docs/integration/oauth.md` (if OAuth is needed)
-- `docs/docs/integration/idempotency.md`
+- `docs/developer-docs/integration/writing-integrations.md`
+- `docs/developer-docs/integration/oauth.md` (if OAuth is needed)
+- `docs/developer-docs/integration/idempotency.md`
 - `backend/src/integration/_base/main.ts`
 - Existing examples:
   - `backend/src/integration/hello-world/`

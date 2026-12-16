@@ -15,9 +15,9 @@ are easy to extend.
 ## Read first
 
 1. `ai/workflows/create-integration.md`
-2. `docs/docs/integration/writing-integrations.md`
-3. `docs/docs/integration/idempotency.md`
-4. `docs/docs/integration/oauth.md` (only if OAuth is required)
+2. `docs/developer-docs/integration/writing-integrations.md`
+3. `docs/developer-docs/integration/idempotency.md`
+4. `docs/developer-docs/integration/oauth.md` (only if OAuth is required)
 5. `backend/src/integration/_base/main.ts`
 6. `backend/src/integration/_base/LANGUAGE.md` (manifest UI DSL; supported `controlFlow` field types and structure)
 7. Example integrations:
@@ -71,7 +71,7 @@ Important mapping used by polling:
 - Polling maps `output.content` -> `content`.
 - Polling maps `output.timestamp` -> `externalTimestamp`.
 - Polling maps `output.searchableText` -> `searchableText`.
-- Polling passes stored `sync_state` in as `credentials.__syncState` (and `config` as `credentials.__config`); a result's `syncState` is shallow-merged back only after its output is saved. See `docs/docs/integration/writing-integrations.md` "Handling Deletions and Updates" and `google-calendar/` for sync-token incremental sync.
+- Polling passes stored `sync_state` in as `credentials.__syncState` (and `config` as `credentials.__config`); a result's `syncState` is shallow-merged back only after its output is saved. See `docs/developer-docs/integration/writing-integrations.md` "Handling Deletions and Updates" and `google-calendar/` for sync-token incremental sync.
 
 Polling precondition - non-obvious, confirmed by hitting it directly on
 2026-07-08: `PollingScheduler` unconditionally skips any user-integration

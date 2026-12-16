@@ -14,7 +14,7 @@ Define shared behavior for AI agents working in this repository.
 ## Execution rules
 
 - Use local repo context first
-- Align with existing docs under `docs/docs/`
+- Align with existing docs under `docs/developer-docs/`
 - Preserve compatibility with current integration loader and polling model
 - Do not create parallel patterns when a project standard exists
 

@@ -32,8 +32,6 @@ const commands = {
   "user-integration-delete-one": require("./commands/user-integration-delete-one"),
   "user-integration-reauth-url-read-one": require("./commands/user-integration-reauth-url-read-one"),
   "user-integration-authorize": require("./commands/user-integration-authorize"),
-  "user-integration-debug-polling-due-read-many": require("./commands/user-integration-debug-polling-due-read-many"),
-  "user-integration-debug-tasks-queued-read-many": require("./commands/user-integration-debug-tasks-queued-read-many"),
 
   // user-integration-content
   "user-integration-content-read-many": require("./commands/user-integration-content-read-many"),
@@ -43,15 +41,9 @@ const commands = {
   search: require("./commands/search"),
 
   // ops / health
-  healthcheck: require("./commands/healthcheck"),
-  secretcheck: require("./commands/secretcheck"),
-  databasecheck: require("./commands/databasecheck"),
+  health: require("./commands/health"),
+  "health-status": require("./commands/health-status"),
   metrics: require("./commands/metrics"),
-
-  // testing (dev/test fixture scaffolding)
-  "testing-read-many": require("./commands/testing-read-many"),
-  "testing-session-set": require("./commands/testing-session-set"),
-  "testing-session-get": require("./commands/testing-session-get"),
 };
 
 function printHelp() {
@@ -62,8 +54,8 @@ Auth:
 
 User:
   user-bootstrap-status-read-one                  Check if a first user can be bootstrapped
-  user-bootstrap-create-one                       Create the first user (only works once)
-  user-create-one                                 Create a user account
+  user-bootstrap-create-one                       Create the first user and save its session (only works once)
+  user-create-one                                 Create a user account (needs user.createOne)
   user-read-many                                  List user accounts
   user-read-current                               Read the logged-in user
   user-read-one                                   Read a user by id
@@ -90,27 +82,18 @@ User integration:
   user-integration-delete-one                     Delete a user integration
   user-integration-reauth-url-read-one            Get a re-auth OAuth URL for an existing integration
   user-integration-authorize                      Get an OAuth URL to connect a new integration
-  user-integration-debug-polling-due-read-many    (dev servers only) list integrations due for polling
-  user-integration-debug-tasks-queued-read-many   (dev servers only) list tasks sitting in the Bull queue
 
 User integration content:
   user-integration-content-read-many              List synced content
   user-integration-content-read-one               Read one synced content record
 
 Search:
-  search                                           Full-text search across synced content
+  search                                          Search across synced content
 
-
-Ops / health (no auth, not versioned under /v1):
-  healthcheck                                     Plain-text liveness check
-  secretcheck                                     Confirm secrets are configured (hashed, not shown)
-  databasecheck                                   Postgres connectivity info
-  metrics                                         Prometheus metrics (plain text)
-
-Testing (dev/test fixture scaffolding, no auth):
-  testing-read-many
-  testing-session-set
-  testing-session-get
+Ops / health (not versioned under /v1):
+  health                                          Health and per-component checks (no auth)
+  health-status                                   Full status: databases, integrations, hashed secrets (session)
+  metrics                                         Prometheus metrics, plain text (no auth)
 
 See README.md for flags and examples.`);
 }

@@ -6,7 +6,7 @@ description: Use when you need to watch the Yew Search backend's console output 
 # Skill: Tail Logs
 
 The backend logs structured messages to the console by default locally
-(Loki is optional - see `docs/docs/observability/log.md`). Each line looks
+(Loki is optional - see `docs/developer-docs/observability/log.md`). Each line looks
 like `moduleLogs.someCode: Human readable message`, plus context fields
 (`requestId`, `traceId`, `userId`, etc.) when relevant.
 
@@ -56,7 +56,7 @@ docker compose logs yew-backend | grep 'req_abc123'
   `integrationLoaderLogs.integrationLoadedSuccessfully` at startup.
 - **Correlating a full request**: grab the `requestId` from any one line in
   the flow, then grep the whole log file for it - every log in that
-  request's path shares it (see `docs/docs/observability/log.md`).
+  request's path shares it (see `docs/developer-docs/observability/log.md`).
 
 ## Notes
 

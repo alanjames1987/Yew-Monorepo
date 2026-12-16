@@ -1,594 +1,101 @@
 # Integration
 
-The integration service provides a read-only catalog of available integrations that users can connect to. It loads integration manifests from the file system at startup and serves them via API. This is the "app store" - showing which integrations are available (Gmail, Slack, FTP, etc.) before users configure them.
+This module is the read-only catalog of integration types: what Yew can connect to, what each one asks for, and whether it can run on this install. It has no database table. Everything comes from the integration plugins in `backend/src/integration/`, loaded at boot by `IntegrationLoaderService` (`backend/src/common/integration-loader/`).
 
-## Design Philosophy
+A user's actual connection to one of these (their Gmail account, a crawler pointed at a site) is a user integration; see `../user-integration/`.
 
-Following patterns from **Home Assistant** and **N8N**, we use:
-- **In-memory catalog** - Integration manifests loaded at startup, no database storage
-- **File-based integrations** - Each integration is a directory with manifest.json and icon.png
-- **Dynamic control flow** - UI forms generated from manifest controlFlow definitions
-- **Variable interpolation** - Runtime variables like {{BACKEND_URL}} replaced in manifests
-- **Extensible** - New integrations added by creating new directories
+## Where Integrations Come From
 
-## Architecture
+Each folder in `backend/src/integration/` is a plugin with a `manifest.json`, an entry point (`src/main.ts`) and optionally an `icon.png`. Current ones: `crawler`, `ftp`, `gmail`, `google-calendar`, `hello-world`, `jellyfin`, `nextcloud-talk-password`, `trello`.
 
-### No Database Storage
+On boot the loader walks those folders (skipping `_base`), imports each plugin, reads its icon into memory, and stores everything in a plain object keyed by `manifest.domain` (`IntegrationLoaderMap = Record<string, Integration>`). Each entry is `{ manifest, Integration, icon }`, where `Integration` is the plugin class. The class extends `BaseIntegration` in `backend/src/integration/_base/main.ts` and does its work in `runTask()`.
 
-Unlike other modules, the integration service does **not** store data in the database:
-- Integration manifests are loaded from file system at startup
-- Stored in-memory by IntegrationLoaderService
-- Served via read-only API endpoints
-- No CREATE, UPDATE, or DELETE operations
+Domains are kebab-case: `google-calendar`, `nextcloud-talk-password`. That's the value stored in `user_integration.integration_domain`.
 
-### Integration Structure
+## The Manifest
 
-Each integration is a directory in `backend/src/integration/`:
+The fields the loader knows about (`IntegrationManifest` in `integration-loader.service.ts`):
 
-```
-backend/src/integration/
-├── gmail/
-│   ├── manifest.json      # Integration metadata and control flow
-│   ├── icon.png           # 512x512 PNG icon
-│   └── src/
-│       └── main.ts        # Integration implementation
-├── slack/
-│   ├── manifest.json
-│   ├── icon.png
-│   └── src/
-│       └── main.ts
-└── ftp/
-    ├── manifest.json
-    ├── icon.png
-    └── src/
-        └── main.ts
-```
+| Field         | Required | What it's for                                                                                              |
+| ------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `manifest`    | yes      | Manifest format version, e.g. `1.0.0`                                                                      |
+| `domain`      | yes      | Unique id, e.g. `gmail`                                                                                    |
+| `name`        | yes      | Display name, e.g. `Gmail`, `FTP Server`                                                                   |
+| `version`     | yes      | Plugin version. Stamped on every content row as `integration_version`                                      |
+| `description` | yes      |                                                                                                            |
+| `author`      | yes      |                                                                                                            |
+| `controlFlow` | yes      | Fields the user fills in when connecting. Saved into `user_integration.credentials`                        |
+| `configFlow`  | no       | Fields for the per-integration-type config, shared by all of a user's connections of that type (Gmail and Google Calendar use it for the Google OAuth client id and secret) |
+| `authType`    | no       | `oauth` or `credentials` (default)                                                                         |
+| `display`     | no       | `external` (default): results link to `content.source`. `internal`: open in Yew's own view (FTP, Hello World) |
+| `notice`      | no       | `{ title, message? }` shown when someone adds or views it. Hello World uses it to say it's for testing     |
+| `credentials` | no       | Describes the stored credential keys (`type`, `required`, `default`, `description`)                        |
 
-### Manifest Structure
+### Control Flow Fields
 
-Each integration's `manifest.json` defines its metadata and configuration UI:
+`controlFlow` and `configFlow` are arrays of fields. The field types are `text`, `password`, `number`, `boolean`, `email`, `url` and `link`, rendered by `frontend/src/lib/components/integration/DynamicIntegrationForm.svelte`. Fields can also carry `label`, `required`, `placeholder`, `helpText` and `default`.
+
+`link` is display-only: a button that sends the user somewhere, which is how OAuth integrations start. Gmail's whole control flow is one link:
 
 ```json
 {
-  "domain": "gmail",
-  "name": "Gmail",
-  "description": "Search your Gmail emails",
-  "version": "1.0.0",
-  "author": "Yew Search",
-  "manifest": "1.0.0",
-  "controlFlow": [
-    {
-      "type": "oauth",
-      "name": "authentication",
-      "label": "Gmail Authentication",
-      "description": "Connect your Gmail account",
-      "config": {
-        "authUrl": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize",
-        "scopes": ["https://www.googleapis.com/auth/gmail.readonly"]
-      }
-    }
-  ]
+  "type": "link",
+  "name": "oauth_link",
+  "label": "Authorize Gmail Access",
+  "url": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize",
+  "buttonText": "Connect to Gmail",
+  "openInNewTab": true
 }
 ```
 
-### Control Flow
+A credentials integration like FTP lists ordinary fields instead (`host`, `port`, `username`, a `password` field, `baseLocation`, a `recursive` boolean, and so on).
 
-The `controlFlow` array defines the UI and configuration steps:
+`password` fields, and any field with `"redacted": true`, are never returned by the user-integration API once saved; see `../user-integration/credential-visibility.ts`. The full field language is in `backend/src/integration/_base/LANGUAGE.md`.
 
-**OAuth Example:**
-```json
-{
-  "type": "oauth",
-  "name": "authentication",
-  "label": "Gmail Authentication",
-  "config": {
-    "authUrl": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize"
-  }
-}
-```
+`{{BACKEND_URL}}` placeholders anywhere in the manifest are replaced with the `BACKEND_URL` config value before it's returned.
 
-**Form Input Example:**
-```json
-{
-  "type": "input",
-  "name": "host",
-  "label": "FTP Server",
-  "description": "Enter the FTP server hostname or IP address",
-  "config": {
-    "inputType": "text",
-    "placeholder": "ftp.example.com",
-    "required": true
-  }
-}
-```
+### Availability
 
-**Password Input Example:**
-```json
-{
-  "type": "input",
-  "name": "password",
-  "label": "Password",
-  "config": {
-    "inputType": "password",
-    "required": true
-  }
-}
-```
+A plugin class can add a static `checkAvailability()` returning `IntegrationAvailability` (`{ available, title?, message?, docsUrl? }`), for example when the crawler's headless browser isn't reachable. The service calls it for each integration on the page it returns. A plugin without the method, or a check that throws or returns something malformed, counts as available.
 
-## Integration Manifest
+## Endpoints
 
-| Field          | Type   | Description                                                  |
-| -------------- | ------ | ------------------------------------------------------------ |
-| **domain**     | string | Unique identifier (snake_case, e.g., `"gmail"`, `"ftp"`)    |
-| **name**       | string | Display name (e.g., `"Gmail"`, `"FTP Server"`)               |
-| **description**| string | Short description of what the integration does               |
-| **version**    | string | Integration version (semver, e.g., `"1.0.0"`)                |
-| **author**     | string | Integration author (e.g., `"Yew Search"`, `"Community"`)            |
-| **manifest**   | string | Manifest schema version (currently `"1.0.0"`)                |
-| **controlFlow**| array  | UI configuration steps (OAuth, forms, etc.)                  |
+Under `/v1/integration`. They need a login but no grant (`@GrantPublic`): the catalog is the same for everyone.
 
-## Example Integrations
+| Method | Path                        | What it does                                                                     |
+| ------ | --------------------------- | -------------------------------------------------------------------------------- |
+| GET    | `/`                         | Lists integrations. Query: `q` (matches name, description or domain), `inDomains`, `ninDomains`, `skip`, `limit`, `sortKey`, `sortValue` |
+| GET    | `/:domain`                  | One integration. 404 if no plugin has that domain                                |
+| GET    | `/:domain/icon.png`         | The plugin's icon, cached for a day. 404 if it has none                          |
 
-### Gmail (OAuth)
-
-```json
-{
-  "domain": "gmail",
-  "name": "Gmail",
-  "description": "Search your Gmail emails",
-  "version": "1.0.0",
-  "author": "Yew Search",
-  "manifest": "1.0.0",
-  "controlFlow": [
-    {
-      "type": "oauth",
-      "name": "authentication",
-      "label": "Gmail Authentication",
-      "description": "Connect your Gmail account",
-      "config": {
-        "authUrl": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize",
-        "scopes": ["https://www.googleapis.com/auth/gmail.readonly"]
-      }
-    }
-  ]
-}
-```
-
-### FTP (Form-based)
+Each result has `domain`, `name`, `description`, `version`, `author`, `manifest`, `controlFlow`, `configFlow`, `display` (defaulted to `external`), `notice` and `availability`:
 
 ```json
 {
   "domain": "ftp",
   "name": "FTP Server",
-  "description": "Connect to an FTP server",
+  "description": "Integration for FTP servers to discover and download text files",
   "version": "1.0.0",
   "author": "Yew Search",
   "manifest": "1.0.0",
-  "controlFlow": [
-    {
-      "type": "input",
-      "name": "host",
-      "label": "FTP Server",
-      "config": {
-        "inputType": "text",
-        "placeholder": "ftp.example.com",
-        "required": true
-      }
-    },
-    {
-      "type": "input",
-      "name": "username",
-      "label": "Username",
-      "config": {
-        "inputType": "text",
-        "required": true
-      }
-    },
-    {
-      "type": "input",
-      "name": "password",
-      "label": "Password",
-      "config": {
-        "inputType": "password",
-        "required": true
-      }
-    }
-  ]
+  "controlFlow": [ { "name": "host", "label": "FTP Host", "type": "text", "required": true } ],
+  "display": "internal",
+  "availability": { "available": true }
 }
-```
-
-### Slack (OAuth)
-
-```json
-{
-  "domain": "slack",
-  "name": "Slack",
-  "description": "Search your Slack messages",
-  "version": "1.0.0",
-  "author": "Yew Search",
-  "manifest": "1.0.0",
-  "controlFlow": [
-    {
-      "type": "oauth",
-      "name": "authentication",
-      "label": "Slack Authentication",
-      "config": {
-        "authUrl": "{{BACKEND_URL}}/v1/user-integration/oauth/slack/authorize",
-        "scopes": ["channels:read", "channels:history"]
-      }
-    }
-  ]
-}
-```
-
-## Variable Interpolation
-
-Manifests support runtime variable replacement:
-
-**Available Variables:**
-- `{{BACKEND_URL}}` - Backend API URL (e.g., `https://api.example.com`)
-
-**Example:**
-```json
-"authUrl": "{{BACKEND_URL}}/v1/user-integration/oauth/gmail/authorize"
-```
-
-**After interpolation:**
-```json
-"authUrl": "https://api.example.com/v1/user-integration/oauth/gmail/authorize"
 ```
 
 ## Service Methods
 
-### readMany
-
-List all available integrations with optional filtering.
-
-**Input:**
-```typescript
-{
-  q?: string;              // Search query (name, description, domain)
-  inDomains?: string[];    // Only include these domains
-  ninDomains?: string[];   // Exclude these domains
-  skip?: number;           // Pagination offset
-  limit?: number;          // Max results
-  sortKey?: string;        // Sort by field
-  sortValue?: string;      // 'asc' or 'desc'
-}
-```
-
-**Returns:**
-```typescript
-{
-  total: number;
-  results: Integration[];
-}
-```
-
-**Example:**
-```typescript
-// Get all integrations
-const { total, results } = await integrationService.readMany({});
-
-// Search for "mail" integrations
-const { results } = await integrationService.readMany({
-  q: 'mail'
-});
-
-// Get only Gmail and Slack
-const { results } = await integrationService.readMany({
-  inDomains: ['gmail', 'slack']
-});
-```
-
-### readOne
-
-Get a specific integration by domain.
-
-**Input:**
-```typescript
-{
-  domain: string;  // e.g., 'gmail', 'slack', 'ftp'
-}
-```
-
-**Returns:** Integration manifest object
-
-**Throws:**
-- `IntegrationNotFoundError` - Integration not loaded or doesn't exist
-
-### readOneIcon
-
-Get the icon image for an integration.
-
-**Input:**
-```typescript
-{
-  domain: string;
-}
-```
-
-**Returns:** Buffer containing PNG image data
-
-**Throws:**
-- `IntegrationIconNotFoundError` - Icon not found or integration doesn't exist
-
-## API Endpoints
-
-### List Integrations
-
-```
-GET /v1/integration?q=mail&skip=0&limit=10
-```
-
-**Query Parameters:**
-- `q` - Search query (optional)
-- `inDomains[]` - Include only these domains (optional, repeatable)
-- `ninDomains[]` - Exclude these domains (optional, repeatable)
-- `skip` - Pagination offset (default: 0)
-- `limit` - Max results (default: 10)
-- `sortKey` - Field to sort by (optional)
-- `sortValue` - Sort direction: 'asc' or 'desc' (optional)
-
-**Response:**
-```json
-{
-  "query": {
-    "q": "mail",
-    "skip": 0,
-    "limit": 10
-  },
-  "pagination": {
-    "total": 2
-  },
-  "results": [
-    {
-      "domain": "gmail",
-      "name": "Gmail",
-      "description": "Search your Gmail emails",
-      "version": "1.0.0",
-      "author": "Yew Search",
-      "manifest": "1.0.0",
-      "controlFlow": [...]
-    }
-  ]
-}
-```
-
-### Get Single Integration
-
-```
-GET /v1/integration/gmail
-```
-
-**Response:**
-```json
-{
-  "result": {
-    "domain": "gmail",
-    "name": "Gmail",
-    "description": "Search your Gmail emails",
-    "version": "1.0.0",
-    "author": "Yew Search",
-    "manifest": "1.0.0",
-    "controlFlow": [...]
-  }
-}
-```
-
-### Get Integration Icon
-
-```
-GET /v1/integration/gmail/icon.png
-```
-
-**Response:**
-- Content-Type: `image/png`
-- Cache-Control: `public, max-age=86400` (24 hours)
-- Body: PNG image data (512x512 recommended)
-
-## Frontend Usage
-
-### Integration List Page
-
-1. Fetch available integrations: `GET /v1/integration`
-2. Display grid of integration cards (name, icon, description)
-3. User clicks "Add Integration" button
-4. Open modal with dynamic form based on `controlFlow`
-
-### Dynamic Form Generation
-
-Frontend reads `controlFlow` array and generates UI:
-
-**OAuth Step:**
-```typescript
-if (step.type === 'oauth') {
-  // Show "Connect" button
-  // On click: redirect to step.config.authUrl
-}
-```
-
-**Input Step:**
-```typescript
-if (step.type === 'input') {
-  // Render input field
-  // Type: step.config.inputType (text, password, email, etc.)
-  // Label: step.label
-  // Placeholder: step.config.placeholder
-  // Required: step.config.required
-}
-```
-
-### Example Frontend Flow
-
-```typescript
-// 1. Fetch integration manifest
-const response = await fetch('/v1/integration/gmail');
-const { result } = await response.json();
-
-// 2. Generate form from controlFlow
-result.controlFlow.forEach(step => {
-  if (step.type === 'oauth') {
-    // Render OAuth button
-    <button onclick={() => window.location.href = step.config.authUrl}>
-      Connect Gmail
-    </button>
-  }
-});
-
-// 3. User clicks button, redirected to OAuth
-// 4. After OAuth: user-integration created automatically
-// 5. Redirect to user-integration detail page
-```
-
-## Loading Process
-
-### Startup
-
-1. **IntegrationLoaderService** scans `backend/src/integration/` directory
-2. For each subdirectory:
-   - Read `manifest.json`
-   - Load `icon.png` into memory
-   - Import `src/main.ts` (integration class)
-3. Store in-memory registry (Map<string, LoadedIntegration>)
-4. Ready to serve via API
-
-### Hot Reload
-
-Currently, integrations are loaded at startup only. Adding new integrations requires server restart.
-
-**Future enhancement:** Watch file system for changes and reload dynamically.
-
-## Integration Development
-
-### Creating a New Integration
-
-1. Create directory: `backend/src/integration/my-integration/`
-2. Create `manifest.json`:
-```json
-{
-  "domain": "my_integration",
-  "name": "My Integration",
-  "description": "Describe what it does",
-  "version": "1.0.0",
-  "author": "Your Name",
-  "manifest": "1.0.0",
-  "controlFlow": [...]
-}
-```
-3. Add `icon.png` (512x512 PNG recommended)
-4. Create `src/main.ts` with integration class
-5. Restart server to load
-
-### Control Flow Types
-
-**OAuth:**
-```json
-{
-  "type": "oauth",
-  "name": "authentication",
-  "label": "Authentication",
-  "config": {
-    "authUrl": "{{BACKEND_URL}}/v1/user-integration/oauth/my-integration/authorize"
-  }
-}
-```
-
-**Text Input:**
-```json
-{
-  "type": "input",
-  "name": "field_name",
-  "label": "Field Label",
-  "config": {
-    "inputType": "text",
-    "placeholder": "Enter value",
-    "required": true
-  }
-}
-```
-
-**Password Input:**
-```json
-{
-  "type": "input",
-  "name": "password",
-  "label": "Password",
-  "config": {
-    "inputType": "password",
-    "required": true
-  }
-}
-```
-
-## Filtering
-
-### Search Query
-
-Search by name, description, or domain:
-
-```
-GET /v1/integration?q=mail
-```
-
-Matches:
-- `"name": "Gmail"` ✓
-- `"description": "Search your Gmail emails"` ✓
-- `"domain": "gmail"` ✓
-
-### Domain Inclusion
-
-Only return specific integrations:
-
-```
-GET /v1/integration?inDomains[]=gmail&inDomains[]=slack
-```
-
-Returns only Gmail and Slack integrations.
-
-### Domain Exclusion
-
-Exclude specific integrations:
-
-```
-GET /v1/integration?ninDomains[]=ftp
-```
-
-Returns all integrations except FTP.
-
-## Caching
-
-### Icons
-
-Icon images are cached in-memory at startup:
-- Loaded once from disk
-- Served from memory on each request
-- HTTP Cache-Control header: 24 hours
-
-### Manifests
-
-Manifests are cached in-memory:
-- Loaded once at startup
-- Variable interpolation happens on each request
-- No HTTP caching (allows dynamic variable updates)
-
-## Relations
-
-**Integration → UserIntegration:**
-- One integration can be connected by many users
-- Integration service is read-only catalog
-- UserIntegration service creates actual connections
-
-**Integration → UserIntegrationContent:**
-- Content is retrieved by user-integrations
-- Integration defines content structure and searchableText generation
-
-## Notes
-
-- Integration service is read-only (no CREATE, UPDATE, DELETE)
-- No database storage (in-memory from file system)
-- Integrations loaded at startup via IntegrationLoaderService
-- Variable interpolation allows runtime configuration ({{BACKEND_URL}})
-- Frontend generates dynamic forms from controlFlow definitions
-- Icons served as PNG images with 24-hour cache
-- New integrations require server restart to load
+`IntegrationService` (`integration.service.ts`) has no caller or permission checks; it only reads the loader.
+
+- `readMany({ q, inDomains, ninDomains, skip, limit, sortKey, sortValue })`: filters, sorts and pages in memory, then adds availability for the returned page only.
+- `readOne({ domain })`: throws `IntegrationNotFoundError`.
+- `readOneIcon({ domain })`: returns the icon `Buffer`, or throws `IntegrationIconNotFoundError`.
+
+## Related Files
+
+- `backend/src/common/integration-loader/integration-loader.service.ts`
+- `backend/src/integration/_base/main.ts`, `LANGUAGE.md` and `README.md`
+- `backend/src/integration/*/manifest.json`
+- `frontend/src/lib/components/integration/DynamicIntegrationForm.svelte`
+- `docs/developer-docs/integration/` and `ai/skills/integrations/SKILL.md` for building a new one

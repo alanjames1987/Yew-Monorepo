@@ -1,9 +1,6 @@
-<h1 align="center">
+# Yew Search Homelab Docs
 
-  [Yew Search Docs](/homelab/getting-started)
+These are the docs for running Yew Search yourself: installing it,
+connecting your sources and searching them.
 
-</h1>
-
-## About
-
-This is the Docs for the Yew Search Monorepo.
+Start with [Getting Started](/homelab/getting-started).

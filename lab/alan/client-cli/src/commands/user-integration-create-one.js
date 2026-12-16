@@ -51,14 +51,23 @@ async function promptCredentials(domain, manifest) {
   return credentials;
 }
 
+function parseJsonFlag(name, value) {
+  if (value === undefined) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch (error) {
+    throw new CliError(`--${name} must be valid JSON: ${error.message}`);
+  }
+}
+
 async function run(argv) {
   const args = parseArgs(argv);
 
   if (!args.domain) {
     throw new CliError(
       "Usage: yew user-integration-create-one --domain=<domain> " +
-        "[--url=<baseUrl>] " +
-        "[--poll-interval-minutes=<n>] [--status=<status>]",
+        "[--name=<name>] [--config=<json>] " +
+        "[--poll-interval-minutes=<n>] [--url=<baseUrl>]",
     );
   }
 
@@ -73,11 +82,12 @@ async function run(argv) {
     cookie,
     body: {
       integrationDomain: args.domain,
+      name: args.name,
       credentials,
+      config: parseJsonFlag("config", args.config),
       pollIntervalMinutes: args.pollIntervalMinutes
         ? Number(args.pollIntervalMinutes)
         : undefined,
-      status: args.status,
     },
   });
 

@@ -1,147 +1,116 @@
 # FTP Integration
 
-Integration for FTP servers to discover and download text files.
+Walks an FTP server from a base directory and indexes its text files. One
+file is one result. FTP paths aren't browsable URLs, so the manifest sets
+`display: "internal"` and results open in Yew's own panel.
 
-## Installation
+Uses `basic-ftp`. The connection is opened in `initialize()` and closed in
+`shutdown()`, so every task opens and closes its own connection.
 
-Use Node 22
+## Task Flow
 
-```bash
-nvm install 22 --lts
+```
+start -> listDirectory (base) -> downloadFile (one per file to fetch)
+                              -> listDirectory (one per subdirectory)
 ```
 
-## Features
+- **start** runs `listDirectory` for `baseLocation` inline, in the same task.
+- **listDirectory** lists the directory and:
+  1. emits `deleted: true` for every saved file directly in this directory
+     that's no longer listed (see [Deletes](#deletes));
+  2. keeps the files whose extension passes the filter, skips any whose
+     listed size is over `maxFileBytes`, and queues a `downloadFile` for each
+     one `shouldDownloadFile` approves (see [Refresh](#refresh));
+  3. when `recursive` is on, queues a `listDirectory` for each subdirectory,
+     skipping `.`, `..`, directories already visited on this path, and any
+     past `maxDepth`.
 
-- Downloads text files from FTP servers
-- Supports user-configurable file type filtering
-- Recursive directory traversal
-- Idempotency support (skips already-downloaded files)
-- Supports both FTP and FTPS (FTP over TLS/SSL)
+  A listing error is logged and the task returns what it has, so one bad
+  directory doesn't fail the sync.
+- **downloadFile** lists the parent directory again for the file's size and
+  modified time, streams the file, and stops if it grows past
+  `maxFileBytes`. Text is decoded as UTF-8. A failed download is logged and
+  emits nothing.
 
-## Configuration
+A new sync starts once `pollIntervalMinutes` have passed since the last one
+finished; the scheduler only checks `lastSyncAt`.
 
-### Required Credentials
+## Identity
 
-- `host` - FTP server hostname or IP address
-- `port` - FTP server port (default: 21)
-- `username` - FTP username
-- `password` - FTP password
+The external id is the normalized full path, such as `/documents/report.txt`
+(leading slash, collapsed slashes, no trailing slash). The timestamp is the
+file's modified time from the listing.
 
-### Optional Credentials
+## Content
 
-- `baseLocation` - Starting directory path (default: `/`)
-- `fileTypes` - Comma-separated file extensions to download (e.g., `.md,.txt,.json`). Leave empty to download all UTF-8 readable files
-- `recursive` - Whether to recursively traverse subdirectories (default: true)
-- `maxDepth` - Maximum recursion depth for directory traversal (default: 8)
-- `maxFileBytes` - Maximum file size in bytes to download (default: 5242880 / 5MB)
-- `secure` - Whether to use FTPS (FTP over TLS/SSL) (default: false)
+- `title`: the file name.
+- `body`: the file text.
+- `source`: the full path. `toSearchableText` adds it to title and body,
+  capped at 50,000 characters.
+- `metadata`: `path`, `size`, `modifiedDate`, `mimeType`, `encoding`, and
+  `diff` (hashes and added/removed line counts against the previous copy,
+  or `null` for a new file).
 
-## File Type Filtering
+## File Types
 
-### User-Specified File Types
+`fileTypes` is a comma-separated list; periods are stripped and extensions
+lowercased, so `.MD, txt` becomes `md` and `txt`. Empty means the built-in
+list of text extensions in `isTextFile()` (documents, subtitles, data,
+config, web, source code, shell, SQL, logs and more). Files with no
+extension never match the built-in list.
 
-Users can specify which file types to download using the `fileTypes` field:
+## Refresh
 
-- **Format**: Comma-separated extensions (e.g., `.md,.txt,.srt`)
-- **Normalization**: Periods are automatically stripped and extensions are lowercased
-- **Examples**:
-  - Input: `.md,.txt` → Filters: `md`, `txt`
-  - Input: `....md,TXT,.JSON` → Filters: `md`, `txt`, `json`
-  - Input: ` .md , .txt ` → Filters: `md`, `txt`
+`refreshMode` and `refreshIntervalMinutes` come from the credentials,
+falling back to `user_integration.config`. For a file already saved:
 
-### Default File Types (When Not Specified)
+- force re-sync (`forceRefetch`) or `always`: download;
+- size or modified time differs from the saved metadata: download;
+- `new_only` (default): otherwise skip;
+- `stale_only`: otherwise download when the saved timestamp is older than
+  `refreshIntervalMinutes` (default 1440, minimum 1).
 
-If `fileTypes` is empty or not specified, the integration downloads all UTF-8 readable text files, including:
+A re-downloaded file goes through reconciliation, so a changed file updates
+its row and an unchanged one is a no-op.
 
-- **Documents**: `.txt`, `.md`, `.markdown`, `.rst`, `.asciidoc`
-- **Subtitles**: `.srt`, `.vtt`, `.sub`, `.ass`, `.ssa`
-- **Data**: `.csv`, `.json`, `.xml`, `.yml`, `.yaml`, `.toml`
-- **Configuration**: `.ini`, `.conf`, `.cfg`, `.properties`, `.env`
-- **Web**: `.html`, `.css`, `.js`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`
-- **Programming**: `.py`, `.java`, `.c`, `.cpp`, `.go`, `.rs`, `.rb`, `.php`, etc.
-- **Shell**: `.sh`, `.bash`, `.bat`, `.ps1`
-- **Database**: `.sql`, `.psql`, `.mysql`
-- **Other**: `.log`, `.diff`, `.patch`, `.svg`, `.graphql`, etc.
+## Deletes
 
-Binary files (e.g., `.jpg`, `.pdf`, `.exe`, `.zip`) are automatically skipped.
+`listDirectory` compares `getKnownExternalIds('<dir>/')` with the files
+listed, considering only ids directly in that directory (subdirectories are
+their own task). Every listed file counts, not just ones that pass the
+extension filter, so changing `fileTypes` doesn't delete anything. Files
+inside a removed subdirectory aren't deleted: the parent no longer queues a
+`listDirectory` for it, and they aren't the parent's direct children.
 
-## Testing
+## Settings Outside the Form
 
-### Real Integration Testing (No Mocks)
+The manifest's `credentials` block declares `secure` (FTPS, default
+`false`), `maxDepth` (default 8) and `maxFileBytes` (default 5242880), but
+`controlFlow` doesn't include them, so the form can't set them. They can only
+be set by sending them in `credentials` through the API
+(`POST /v1/user-integration` or `PATCH /v1/user-integration/:id`).
 
-These tests run against a real FTP server you control.
+The constructor reads `maxDepth` and `maxFileBytes` straight from the
+stored credentials. Only `FtpAuthCredentials` applies the defaults, and the
+task worker passes the raw stored object, so an integration created from the
+form has neither value set and runs with no depth or size limit.
 
-1. Set up FTP server credentials and fixtures in `.env`:
+`port` does use the manifest default (21) through
+`getCredentialWithManifestDefault`. `recursive` defaults to on, including
+for integrations saved before the field existed.
 
-```bash
-cp .env.example .env
-# Edit .env with your FTP credentials
-```
+## Tests
 
-2. Enable live tests and run:
+- `test/delete-detection.ts` (run by `delete-detection.spec.ts`) mocks
+  `basic-ftp` and covers delete detection.
+- `test/test.ts` (run by `test.spec.ts`) runs against a real server and is
+  skipped unless `RUN_FTP_INTEGRATION_TESTS=true`. Copy `.env.example` to
+  `.env` and fill in the server details:
 
-```bash
-RUN_FTP_INTEGRATION_TESTS=true npm test -- integration/ftp/test/test.spec.ts
-```
+  ```bash
+  cd backend
+  RUN_FTP_INTEGRATION_TESTS=true npx jest src/integration/ftp/test/test.spec.ts
+  ```
 
-## How It Works
-
-### Task Flow
-
-1. **Start Task** (Priority 1)
-   - Triggered by polling system every minute
-   - Delegates to `listDirectory` with base location
-
-2. **List Directory Task** (Priority 2+)
-   - Lists all files and subdirectories in the given path
-   - Filters files based on user-specified file types (if configured)
-   - Checks `contentExists` to skip already-downloaded files
-   - Creates `downloadFile` tasks for new text files
-   - Creates `listDirectory` tasks for subdirectories (if recursive mode enabled)
-
-3. **Download File Task** (Priority 2+)
-   - Downloads the file content from FTP server
-   - Detects character encoding (UTF-8, ASCII, etc.)
-   - Creates output with file content and metadata
-   - Output persisted to database for search indexing
-
-### Idempotency
-
-The integration uses the full file path (including extension) as the external ID:
-
-- **Example**: `/documents/report.txt`
-- **Database Field**: `externalId`
-- **Purpose**: Prevents re-downloading the same file on subsequent syncs
-
-### Polling Contract
-
-The integration follows the polling system's output contract:
-
-- `output.code: 200` → File successfully downloaded (persisted to database)
-- Failed FTP downloads/listings emit no persisted output rows from this integration
-- `output.id` → Maps to database `externalId` (used for idempotency)
-- `output.content` → Maps to database `content` (JSON structure)
-- `output.timestamp` → Maps to database `externalTimestamp` (file modification date)
-- `output.searchableText` → Maps to database `searchableText` (indexed for search)
-
-Note: Polling infrastructure can persist non-200 rows when `id` is present, but FTP intentionally emits only successful persisted outputs.
-
-## Development
-
-### Build
-
-```bash
-npm run build
-```
-
-### Watch Mode
-
-```bash
-npm run build:watch
-```
-
-### Format
-
-```bash
-npm run format
-```
+- `backend/test/v1/user-integration-content/ftp-reconciliation.e2e-spec.ts`
+  runs reconciliation against a real database.

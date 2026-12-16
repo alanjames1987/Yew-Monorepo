@@ -1,4 +1,4 @@
-# frontend
+# Frontend
 
 The Yew Search web app: search, summaries, the agent, and the pages for
 connecting sources and managing configs. It's a static single-page app built
@@ -13,7 +13,7 @@ to the backend's HTTP API from the browser and has no server of its own.
 | `src/routes/`                     | One component per page                                                                  |
 | `src/lib/components/ui/`          | shadcn-svelte components                                                                |
 | `src/lib/components/integration/` | The integration setup form, built from each integration's `controlFlow` in its manifest |
-| `src/lib/stores/`                 | Stores for auth, theme and the sidebar                                                  |
+| `src/lib/stores/`                 | Stores for auth, permissions, theme and the sidebar                                     |
 | `src/lib/tutorial/`               | The first-time setup tutorial                                                           |
 | `src/lib/api.ts`                  | `authenticatedFetch`, which pages use to call the backend                               |
 | `test/`                           | Playwright tests                                                                        |

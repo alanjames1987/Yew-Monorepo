@@ -15,10 +15,10 @@ full background and rationale.
 - `ai/skills/client-cli/SKILL.md` - driving the API to create integrations
   and inspect synced content
 - `ai/skills/backend-admin-cli/SKILL.md` - user bootstrapping and db-reset
-- `docs/docs/integration/writing-integrations.md` - `authType` field
+- `docs/developer-docs/integration/writing-integrations.md` - `authType` field
   convention if the task touches an integration
 - Standing precedence for all code changes: `ai/policies/core.md` →
-  `ai/workflows/` → `ai/skills/` → `docs/docs/` → `CLAUDE.md`
+  `ai/workflows/` → `ai/skills/` → `docs/developer-docs/` → `CLAUDE.md`
 
 ## Constraints
 
@@ -31,7 +31,7 @@ full background and rationale.
 - Don't report something as done or working before verifying it (see
   Validation checklist).
 - Follow the docs/docs standards for whatever layer the task touches
-  (`docs/docs/backend/*` for NestJS conventions, `docs/docs/frontend/*` for
+  (`docs/developer-docs/backend/*` for NestJS conventions, `docs/developer-docs/frontend/*` for
   Svelte, etc.) in addition to the `ai/` policy/skill precedence above.
 
 ## Steps

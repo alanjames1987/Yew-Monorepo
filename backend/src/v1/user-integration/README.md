@@ -1,444 +1,110 @@
 # User Integration
 
-The user-integration service acts as the join table between users and integrations, storing authentication credentials, configuration, and polling state. Each user-integration represents a configured connection to an external service (Gmail, FTP, Slack, etc.) with its own credentials and settings.
+A user integration is one connection someone made to an integration: their Gmail account, a crawler pointed at a site, an FTP server, a Jellyfin library. The integration itself (the plugin and its manifest) lives in `backend/src/integration/` and is listed by `../integration/`; this module stores the connection, its credentials and its polling state.
 
-## Design Philosophy
+A user can have as many connections as they like, including several of the same domain (two Gmail accounts, a few crawlers). There's no uniqueness on `(userId, integrationDomain)`; the optional `name` column is how they tell them apart.
 
-Following patterns from **Home Assistant** and **N8N**, we use:
-- **Flexible credentials storage** - JSONB field supports any auth type (OAuth, API keys, passwords)
-- **Separation of concerns** - Credentials (auth), config (user settings), meta (system state)
-- **Polling-based sync** - Background jobs poll integrations at configurable intervals
-- **Integration-defined structure** - Each integration defines its own credential/config schema
-- **Soft deletes** - Preserve data integrity when integrations are removed
+## Data Model
 
-## Schema
+### `user_integration`
 
-| Field                      | Type      | Indexed | Description                                                            |
-| -------------------------- | --------- | ------- | ---------------------------------------------------------------------- |
-| **id**                     | UUID      | ✅ PK   | Unique record identifier                                               |
-| **user_id**                | UUID      | ✅ FK   | References the user who owns this integration                          |
-| **integration_domain**     | varchar   | ❌      | Registry key used to look up the integration (e.g., `"gmail"`, `"ftp"`, `"slack"`) |
-| **credentials**            | JSONB     | ❌      | Auth details - access tokens, refresh tokens, API keys, passwords      |
-| **config**                 | JSONB     | ❌      | User-provided configuration (URLs, channels, intervals, filters)       |
-| **meta**                   | JSONB     | ❌      | Metadata (token expiry, last sync time, system info)                   |
-| **status**                 | enum      | ❌      | Connection state: `active`, `error`, `revoked`, `pending`              |
-| **last_sync_at**           | timestamp | ❌      | When the last sync completed                                           |
-| **next_sync_at**           | timestamp | ✅      | When the next sync should occur (polled by background jobs)            |
-| **sync_state**             | JSONB     | ❌      | Integration-specific sync state (cursors, tokens, last message IDs)    |
-| **sync_status**            | enum      | ❌      | Polling status: `active`, `paused`, `error`                            |
-| **poll_interval_minutes**  | int       | ❌      | How often to poll this integration (default: 15 minutes)               |
-| **created_at**             | timestamp | ❌      | When this integration was created                                      |
-| **updated_at**             | timestamp | ❌      | When this integration was last updated                                 |
-| **deleted_at**             | timestamp | ❌      | Soft delete timestamp (null for active integrations)                   |
+Defined in `entities/user-integration.entity.ts`. Soft-deleted via `deleted_at`.
 
-## Example Records
+| Column                  | Type              | Notes                                                                                     |
+| ----------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
+| `id`                    | uuid              | Primary key                                                                               |
+| `user_id`               | uuid              | Owner                                                                                     |
+| `integration_domain`    | varchar(255)      | The plugin's domain, e.g. `gmail`, `google-calendar`, `crawler`, `ftp`, `jellyfin`        |
+| `name`                  | varchar(255), null | User-supplied label. The UI falls back to the integration's own name when it's null      |
+| `credentials`           | jsonb             | Whatever the integration needs: OAuth tokens for Gmail, username/password for FTP, etc.   |
+| `config`                | jsonb             | Non-secret options                                                                        |
+| `last_sync_at`          | timestamptz, null | When the last sync completed                                                              |
+| `next_sync_at`          | timestamptz, null | Display only ("Next sync" / overdue in the UI); the scheduler doesn't read it             |
+| `sync_state`            | jsonb             | Integration-specific cursors, last-seen ids and so on                                     |
+| `sync_status`           | enum              | `active`, `paused`, `error`, `reauth_required`                                            |
+| `poll_interval_minutes` | int, default 15   |                                                                                           |
+| `created_at`, `updated_at`, `deleted_at` | timestamptz |                                                                              |
 
-### Gmail Integration (OAuth)
+There's a unique index on `(user_id, id)`. It isn't about uniqueness; it backs the composite foreign key from `user_integration_content` that ties content to its owner.
 
-```json
-{
-  "id": "ui_123",
-  "userId": "user_456",
-  "integrationDomain": "gmail",
-  "credentials": {
-    "accessToken": "ya29.a0AfH6SMB...",
-    "refreshToken": "1//0gFZ...",
-    "expiresAt": "2025-10-10T11:00:00Z"
-  },
-  "config": {
-    "labels": ["INBOX", "IMPORTANT"],
-    "excludeSpam": true
-  },
-  "meta": {
-    "email": "user@gmail.com",
-    "lastTokenRefresh": "2025-10-10T10:00:00Z"
-  },
-  "status": "active",
-  "lastSyncAt": "2025-10-10T10:15:00Z",
-  "nextSyncAt": "2025-10-10T10:30:00Z",
-  "syncState": {
-    "historyId": "12345",
-    "lastMessageId": "18a4b5c6d7e8f9"
-  },
-  "syncStatus": "active",
-  "pollIntervalMinutes": 15,
-  "createdAt": "2025-10-10T09:00:00Z",
-  "updatedAt": "2025-10-10T10:15:00Z",
-  "deletedAt": null
-}
-```
+Credentials are stored as plaintext jsonb. There's no encryption at rest in the app; that's left to the database's infrastructure.
 
-### FTP Integration (Password Auth)
+### What Credentials Get Returned
 
-```json
-{
-  "id": "ui_789",
-  "userId": "user_456",
-  "integrationDomain": "ftp",
-  "credentials": {
-    "username": "ftpuser",
-    "password": "encrypted_password_here"
-  },
-  "config": {
-    "host": "ftp.example.com",
-    "port": 21,
-    "path": "/uploads",
-    "filePattern": "*.csv"
-  },
-  "meta": {
-    "lastConnectionTest": "2025-10-10T10:00:00Z"
-  },
-  "status": "active",
-  "lastSyncAt": "2025-10-10T10:00:00Z",
-  "nextSyncAt": "2025-10-10T11:00:00Z",
-  "syncState": {
-    "lastModified": "2025-10-10T09:45:00Z",
-    "processedFiles": ["file1.csv", "file2.csv"]
-  },
-  "syncStatus": "active",
-  "pollIntervalMinutes": 60,
-  "createdAt": "2025-10-09T15:00:00Z",
-  "updatedAt": "2025-10-10T10:00:00Z",
-  "deletedAt": null
-}
-```
+Responses never echo `credentials` wholesale. `credential-visibility.ts` decides, fail-closed, from the integration's manifest `controlFlow`:
 
-### Slack Integration (OAuth)
+- A stored value is returned in `credentials` only if the manifest declares it as a field and the field isn't `type: "password"` or `"redacted": true`.
+- Redacted fields that hold a value are listed by name in `redacted`, so the UI can show "saved, leave blank to keep" without seeing the secret.
+- Anything undeclared (like the OAuth tokens Gmail and Google Calendar write) is never returned.
 
-```json
-{
-  "id": "ui_234",
-  "userId": "user_456",
-  "integrationDomain": "slack",
-  "credentials": {
-    "accessToken": "xoxp-123456789...",
-    "botToken": "xoxb-987654321...",
-    "teamId": "T123456"
-  },
-  "config": {
-    "channels": ["#engineering", "#general"],
-    "includeThreads": true
-  },
-  "meta": {
-    "teamName": "Acme Corp",
-    "installedBy": "user@example.com"
-  },
-  "status": "active",
-  "lastSyncAt": "2025-10-10T10:05:00Z",
-  "nextSyncAt": "2025-10-10T10:20:00Z",
-  "syncState": {
-    "channelCursors": {
-      "C123456": "1696944000.123456",
-      "C789012": "1696944120.789012"
-    }
-  },
-  "syncStatus": "active",
-  "pollIntervalMinutes": 15,
-  "createdAt": "2025-10-09T12:00:00Z",
-  "updatedAt": "2025-10-10T10:05:00Z",
-  "deletedAt": null
-}
-```
+So a Jellyfin connection comes back with its `serverUrl`, while its `apiKey` (a `password` field) only shows up as a name in `redacted`. The entity's `toJSON()` also replaces `credentials` with `***REDACTED***` as a backstop.
 
-## Field Details
+Internal readers that need the real values (the poller, credential refresh) use `readOnePolling` / `readManyPolling`, which return full credentials.
 
-### credentials
+## Endpoints
 
-JSONB field with integration-specific structure. Credentials are **redacted** in JSON responses via `toJSON()` method.
+All routes are under `/v1/user-integration` and need a login. Grants are checked on resource `userIntegration`.
 
-**OAuth integrations:**
-```json
-{
-  "accessToken": "token_here",
-  "refreshToken": "refresh_token_here",
-  "expiresAt": "2025-10-10T11:00:00Z"
-}
-```
+| Method | Path                                 | Grant       | What it does                                                                                     |
+| ------ | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------ |
+| POST   | `/`                                  | `createOne` | Creates a connection for the caller. 400 if `integrationDomain` isn't a registered plugin        |
+| GET    | `/`                                  | `readMany`  | Lists connections. Filters: `inUserIds`, `ninUserIds`, `integrationDomain`, `syncStatus`, plus paging and sort |
+| GET    | `/:id`                               | `readOne`   | One connection                                                                                   |
+| GET    | `/:id/reauth-url`                    | `updateOne` | Returns `{ url }` to restart OAuth for an existing connection (usually one in `reauth_required`) |
+| PATCH  | `/:id`                               | `updateOne` | Updates `name`, `credentials`, `config`, `pollIntervalMinutes`, `syncStatus`                     |
+| DELETE | `/:id`                               | `deleteOne` | Soft-deletes the connection and its content. 204                                                 |
+| GET    | `/oauth/:integration/authorize`      | `createOne` | Starts OAuth and redirects to the provider. Optional `name` query param                          |
+| GET    | `/oauth/:integration/callback`       | none        | Provider redirects here; creates or re-authenticates the connection, then redirects to the frontend |
 
-**Password/API Key integrations:**
-```json
-{
-  "username": "user",
-  "password": "encrypted_password",
-  "apiKey": "key_here"
-}
-```
-
-### config
-
-User-provided configuration specific to each integration type.
-
-**Examples:**
-- Gmail: `{ "labels": ["INBOX"], "excludeSpam": true }`
-- FTP: `{ "host": "ftp.example.com", "path": "/uploads" }`
-- Slack: `{ "channels": ["#engineering"] }`
-
-### meta
-
-System-generated metadata about the integration.
-
-**Examples:**
-- OAuth token expiry times
-- Last connection test results
-- User email for the connected account
-- Integration-specific identifiers
-
-### syncState
-
-Integration-specific state used for incremental syncing.
-
-**Examples:**
-- Gmail: `{ "historyId": "12345", "lastMessageId": "abc" }`
-- Slack: `{ "channelCursors": { "C123": "timestamp" } }`
-- FTP: `{ "lastModified": "2025-10-10T09:00:00Z" }`
-
-## Status Fields
-
-### status (Connection Status)
-
-Indicates the health of the integration connection:
-
-- **`active`** - Integration is connected and working
-- **`error`** - Connection failed or credentials invalid
-- **`revoked`** - User revoked access on external service
-- **`pending`** - OAuth flow in progress, not yet completed
-
-### syncStatus (Polling Status)
-
-Controls background polling behavior:
-
-- **`active`** - Polling is enabled, integration will be synced
-- **`paused`** - User paused polling, no syncs will occur
-- **`error`** - Polling encountered repeated errors
-
-## Polling System
-
-### How Polling Works
-
-1. **Background Job:** Runs every minute, queries for integrations where `next_sync_at <= NOW()`
-2. **Fetch Integration:** Loads integration class and credentials
-3. **Execute Sync:** Calls integration's `poll()` method
-4. **Update State:** Updates `last_sync_at`, `next_sync_at`, `sync_state`
-5. **Store Content:** Saves retrieved content to `user_integration_content` table
-
-### nextSyncAt Calculation
-
-```typescript
-nextSyncAt = lastSyncAt + (pollIntervalMinutes * 60 * 1000)
-```
-
-Example:
-- Last sync: `2025-10-10T10:00:00Z`
-- Interval: `15` minutes
-- Next sync: `2025-10-10T10:15:00Z`
-
-### Poll Interval Guidelines
-
-| Integration Type | Recommended Interval | Reason                              |
-| ---------------- | -------------------- | ----------------------------------- |
-| Gmail            | 15 minutes           | Balance freshness and API quota     |
-| Slack            | 15 minutes           | Real-time not critical for search   |
-| FTP              | 60 minutes           | Files don't change frequently       |
-| API              | 30 minutes           | Depends on data freshness needs     |
-
-## Security Features
-
-### Credential Redaction
-
-Credentials are **never** returned in API responses:
-
-```typescript
-toJSON() {
-  const { credentials, ...result } = this;
-  return {
-    ...result,
-    credentials: credentials ? '***REDACTED***' : undefined,
-  };
-}
-```
-
-### Encryption at Rest
-
-Credentials should be encrypted before storage (future enhancement):
-- Use envelope encryption (AWS KMS, Google Cloud KMS)
-- Store encrypted blob in `credentials` field
-- Decrypt only when needed by polling system
-
-### No Uniqueness Constraint on (userId, integrationDomain)
-
-A user can have multiple integrations of the same domain (e.g. several
-crawlers pointed at different sites, or multiple Gmail connections).
+PATCH merges `credentials` into what's stored instead of replacing them, and ignores empty values, so a secret the user left blank in the settings form keeps its current value. A `pollIntervalMinutes` key inside `credentials` (5 to 1440) is pulled out into the column on both create and update.
 
 ## OAuth Flow
 
-### Authorization
+OAuth integrations (Gmail, Google Calendar) aren't created through POST; they go through the browser.
 
-1. User clicks "Add Integration" for Gmail
-2. Frontend calls `POST /v1/user-integration/oauth/gmail/authorize`
-3. Backend generates OAuth URL and stores session state
-4. User redirected to Google OAuth consent screen
+1. `GET /oauth/gmail/authorize` checks the caller can create, stores `{ state, integration, userId, name, expiresAt }` in `session.oauth` (5 minutes), resolves the user's per-integration config (for Gmail, the Google client id and secret from `integration_config`) and redirects to the URL from the plugin's static `generateAuthorizationUrl()`.
+2. The provider redirects to `GET /oauth/gmail/callback`. The service checks the session, state, expiry and domain, calls the plugin's `exchangeCodeForTokens()` and `validateTokens()`, and then:
+   - if `session.oauth.userIntegrationId` is set (it was started from `/:id/reauth-url`), verifies the same user owns that connection, writes the new credentials and sets `sync_status` back to `active`;
+   - otherwise creates a new connection through `createOne`.
+3. Either way it clears `session.oauth` and redirects to the frontend with a success or error message.
 
-### Callback
-
-1. Google redirects to `GET /v1/user-integration/oauth/gmail/callback?code=...`
-2. Backend exchanges code for tokens
-3. Backend creates user-integration record with tokens
-4. Backend redirects to frontend with success message
+The callback has no request caller of its own; it runs as a system caller (`OAUTH_CALLBACK`) for the user who started `authorize`, tied together by the state token.
 
 ## Service Methods
 
-### createOne
+Every public method takes a `Caller` and goes through the recipe in `user-integration.permission.ts`.
 
-Create a new user-integration.
+| Method                                   | Who can                                                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `createOne({ caller, userId, … })`       | Holders of `userIntegration.createOne`; `userId` must be the caller                                        |
+| `readMany({ caller, … })`                | `readMany`; your own connections plus ones shared with a team you're on                                   |
+| `readOne({ caller, id })`                | `readOne`; same scope                                                                                     |
+| `updateOne({ caller, id, … })`           | `updateOne`; owner only. Sharing gives read access, never write                                           |
+| `deleteOne({ caller, id })`              | `deleteOne`; owner only                                                                                   |
+| `authorize(caller, domain, userId, session, name?)` | Same check as `createOne`                                                                      |
+| `callback(domain, code, state, session)` | Open; see above                                                                                           |
+| `readOnePolling(id)`, `readManyPolling()` | System callers only (poller, credential refresh, scheduler). Return full credentials                     |
+| `readIdsByUserIds(userIds)`              | Internal helper                                                                                           |
 
-**Input:**
-```typescript
-{
-  userId: string;
-  integrationDomain: string;
-  credentials: Record<string, any>;
-  config?: Record<string, any>;
-  meta?: Record<string, any>;
-  status?: UserIntegrationStatus;
-}
-```
+A connection someone can't reach is "not found" (`UserIntegrationNotFoundError`, 404), not forbidden.
 
-**Returns:** UserIntegration object (credentials redacted)
+`createOne` also sets `next_sync_at` to now and attaches every embedding config the user marked Always Apply (best effort; a failure is logged, not thrown). `deleteOne` soft-deletes the row and then calls `UserIntegrationContentService.softDeleteByUserIntegrationId`, so the content stops being readable and searchable.
 
-**Throws:**
-- `UserIntegrationAlreadyExistsError` - User already has this integration
+## Polling
 
-### readOne
+The scheduler (`backend/src/integration/_polling/polling.scheduler.ts`) calls `readManyPolling()`, which returns up to 100 connections that are `active` or `error` and whose `last_sync_at` is null or older than their own `poll_interval_minutes`, never-synced and most overdue first. `error` keeps retrying and clears back to `active` on the next success. `paused` and `reauth_required` are skipped because they need the user.
 
-Retrieve a specific user-integration by ID.
+The poller sets `reauth_required` when a connection's credentials stop working (see `polling.processor.ts`); the user fixes it via `/:id/reauth-url` for OAuth integrations or a PATCH with new credentials for the rest. Tasks run on Hatchet; each plugin's work happens in its `runTask()` (`backend/src/integration/_base/main.ts`).
 
-**Input:**
-```typescript
-{
-  id: string;
-}
-```
+## Errors
 
-**Returns:** UserIntegration object (credentials redacted)
+From `user-integration.error.ts`, the ones the controller maps: `UserIntegrationNotFoundError` (404) and `UserIntegrationDomainNotFoundError` (400). The file also defines `UserIntegrationAlreadyExistsError`, `UserIntegrationInvalidCredentialsError`, `UserIntegrationInvalidConfigError` and `UserIntegrationConnectionFailedError`, but this service doesn't throw them.
 
-**Throws:**
-- `UserIntegrationNotFoundError` - Integration doesn't exist
+## Related Files
 
-### readMany
-
-List user-integrations with optional filtering. With a `user`, it returns
-every integration in that user's organization, not only their own; readOne,
-updateOne and deleteOne are scoped the same way.
-
-**Input:**
-```typescript
-{
-  inUserIds?: string[];   // only these owners
-  ninUserIds?: string[];  // leave out these owners
-  integrationDomain?: string;
-  status?: UserIntegrationStatus;
-  syncStatus?: UserIntegrationSyncStatus;
-  nextSyncAtLte?: Date;  // For polling system
-  includeCredentials?: boolean;  // For polling system
-  skip?: number;
-  limit?: number;
-}
-```
-
-**Returns:**
-```typescript
-{
-  total: number;
-  results: UserIntegration[];
-}
-```
-
-### updateOne
-
-Update integration configuration or state.
-
-**Input:**
-```typescript
-{
-  id: string;
-  credentials?: Record<string, any>;
-  config?: Record<string, any>;
-  meta?: Record<string, any>;
-  status?: UserIntegrationStatus;
-  lastSyncAt?: Date;
-  nextSyncAt?: Date;
-  syncState?: Record<string, any>;
-  syncStatus?: UserIntegrationSyncStatus;
-  pollIntervalMinutes?: number;
-}
-```
-
-**Returns:** Updated UserIntegration object
-
-### deleteOne
-
-Soft delete a user-integration.
-
-**Input:**
-```typescript
-{
-  id: string;
-}
-```
-
-**Returns:** void
-
-## Query Patterns
-
-```sql
--- Get all active integrations for a user
-SELECT * FROM user_integration
-WHERE user_id = 'user_123'
-AND deleted_at IS NULL;
-
--- Find integrations due for sync (polling query)
-SELECT * FROM user_integration
-WHERE next_sync_at <= NOW()
-AND sync_status = 'active'
-AND deleted_at IS NULL
-ORDER BY next_sync_at ASC
-LIMIT 100;
-
--- Get specific integration by ID
-SELECT * FROM user_integration
-WHERE id = 'ui_123'
-AND deleted_at IS NULL;
-
--- Check if user already has Gmail integration
-SELECT * FROM user_integration
-WHERE user_id = 'user_123'
-AND integration_domain = 'gmail'
-AND deleted_at IS NULL;
-```
-
-## Relations
-
-**Many-to-One:**
-- UserIntegration → User (many integrations belong to one user)
-
-**One-to-Many:**
-- UserIntegration → UserIntegrationContent (one integration has many content records)
-
-## API Endpoints
-
-- `POST /v1/user-integration` - Create integration (non-OAuth)
-- `GET /v1/user-integration` - List user's integrations
-- `GET /v1/user-integration/:id` - Get specific integration
-- `PATCH /v1/user-integration/:id` - Update integration config
-- `DELETE /v1/user-integration/:id` - Remove integration
-- `GET /v1/user-integration/oauth/:domain/authorize` - Start OAuth flow
-- `GET /v1/user-integration/oauth/:domain/callback` - OAuth callback
-
-## Notes
-
-- Credentials are redacted in API responses via `toJSON()`
-- One user can only connect each integration once (unique constraint)
-- Soft deletes preserve referential integrity
-- Polling system queries `next_sync_at` index for efficiency
-- Integration classes define credential/config structure
-- OAuth flow stores temporary state in session
+- `credential-visibility.ts` and its spec
+- `commands/user-integration-create.ts`, the `user-integration:create` CLI command
+- `../user-integration-content/` for the synced content
+- `../team-user-integration/` for sharing a connection with a team
+- `backend/src/integration/_base/LANGUAGE.md` for manifest field rules
+- `docs/developer-docs/backend/permission-recipes.md`

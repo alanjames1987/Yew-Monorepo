@@ -5,22 +5,28 @@ An AWS-CLI-style dev tool for authenticating and issuing commands against a
 whole API from a terminal instead of the frontend. It's optimized for
 dev/test speed and automation, not consumer polish.
 
-This is different from the built-in backend CLI
-(`backend/src/v1/*/commands/*.ts`, see `docs/homelab/cli/`):
+This is different from the backend's own CLI, run with `pnpm run cli <command>`
+from `backend/` (the `cli` script in `backend/package.json`; `cli:prod` runs the
+built copy). Its commands live in `backend/src/v1/*/commands/` and
+`backend/src/common/opensearch/commands/`: `user:create`,
+`user:update-password`, `user-integration:create`, `organization:set-owner`
+and `opensearch:ping`.
 
-| | Built-in backend CLI | `client-cli` (this tool) |
+| | Backend CLI | `client-cli` (this tool) |
 |---|---|---|
 | Runs | Inside the backend container/process | On your machine, anywhere |
 | Talks to | Postgres/services directly | HTTP API only |
 | Auth | None (has DB access) | Uses a real session, like a browser would |
 | Purpose | Admin/ops on a live system | Simulating a real API client for dev/testing |
 
-See `plans/cli.md` for the original design writeup and decisions behind the
-first three commands. Every command below is a thin wrapper around one real
-backend endpoint - the contract was pulled from the live Swagger spec
-(`<baseUrl>/docs-json`) and cross-checked against the backend source, since
-the DTOs sometimes accept fields the controller never actually forwards to
-the underlying service (called out below wherever that applies).
+See `plans/cli.md` for the original design. Every command below is a thin
+wrapper around one backend endpoint; the source of truth is the controller
+and DTOs under `backend/src/` (or `<baseUrl>/docs-json`). The backend rejects
+unknown body and query fields, so flags only cover fields the DTOs accept.
+
+Most `/v1` routes sit behind `AuthorizationGuard` and a grant check: a saved
+session gets you in, and the logged-in user also needs the matching grant
+(for example `user.createOne`) or the call fails with a 403.
 
 ## Setup
 
@@ -51,9 +57,12 @@ keyed by `url` so you can hold sessions for multiple remote instances at once:
 }
 ```
 
-Every other command reads this file. If you only have one saved session, you
-can omit `--url` elsewhere and it'll be inferred; with zero or multiple saved
-sessions, `--url` is required to disambiguate.
+Every other command reads this file. There are no named profiles: a "dev"
+and a "prod" session are just two entries keyed by their base URLs. With
+exactly one saved session you can omit `--url` and it's inferred; with zero
+or several (dev and prod both saved), `--url` is required on every call.
+Sessions expire server-side, so if commands start failing with a 401, run
+`yew auth` again.
 
 There's no `yew logout` convenience command - to log out locally, delete that
 URL's entry from `session.json` (or run `yew auth` again to overwrite it).
@@ -72,14 +81,14 @@ still allows creating its first user via bootstrap.
 `POST /v1/user/bootstrap`. No auth. Prompts for a password. Only succeeds
 once, when no users exist yet on the target server at all - fails with a 409
 afterward. Check `user-bootstrap-status-read-one` first if you're unsure.
+The backend logs the new user in on the same request, so the CLI saves the
+returned cookie to `session.json` as `yew auth` would.
 
 ### `yew user-create-one --email=<email> [--name=<name>] [--url=<baseUrl>]`
 
-`POST /v1/user`. Prompts for a password. **Does not use or require a saved
-session** - this endpoint has no `AuthorizationGuard` on the backend today,
-so the call is unauthenticated either way. `--url` still needs to be
-resolvable (explicit flag, or the one saved session) so the CLI knows which
-server to hit.
+`POST /v1/user`. Requires a saved session whose user holds the
+`user.createOne` grant. Prompts for the new user's password. The first user
+on an empty server goes through `user-bootstrap-create-one` instead.
 
 ### `yew user-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
@@ -95,16 +104,16 @@ server to hit.
 
 ### `yew user-update-one --id=<id> --name=<name> [--url=<baseUrl>]`
 
-`PATCH /v1/user/:id`. Requires a saved session. Only `name` is updatable
-through the API today - password updates aren't exposed over HTTP, only via
-the backend's built-in `user:update-password` CLI command.
+`PATCH /v1/user/:id`. Requires a saved session. You can only update your
+own account. Only `name` is updatable through the API - password updates go
+through the backend CLI's `user:update-password` command.
 
 ### `yew user-delete-one --id=<id> [--url=<baseUrl>]`
 
-`DELETE /v1/user/:id`. Requires a saved session. **Destructive and
-irreversible** - deletes a user account.
+`DELETE /v1/user/:id`. Requires a saved session. You can only delete your
+own account. **Destructive and irreversible.**
 
-## User session
+## User Session
 
 ### `yew user-session-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
@@ -133,7 +142,7 @@ belonging to whichever cookie made the call - a real server-side logout.
 session by id (e.g. one you saw in `user-session-read-many` from another
 device) - not necessarily the one this CLI is currently using.
 
-## Integration catalog
+## Integration Catalog
 
 These list the *types* of integrations the server knows about (gmail,
 crawler, ftp, etc.) - not a specific user's connections (that's
@@ -152,11 +161,12 @@ crawler, ftp, etc.) - not a specific user's connections (that's
 `GET /v1/integration/:domain/icon.png`. Requires a saved session. Saves the
 PNG to disk (default `<domain>-icon.png` in the current directory).
 
-## User integration
+## User Integration
 
-### `yew user-integration-create-one --domain=<domain> [--poll-interval-minutes=<n>] [--status=<status>] [--url=<baseUrl>]`
+### `yew user-integration-create-one --domain=<domain> [--name=<name>] [--config=<json>] [--poll-interval-minutes=<n>] [--url=<baseUrl>]`
 
-`POST /v1/user-integration`. Requires a saved session.
+`POST /v1/user-integration`. Requires a saved session. `--config` takes a raw
+JSON string.
 
 - Credentials are gathered interactively: the CLI reads
   `backend/src/integration/<domain>/manifest.json` from this checkout and
@@ -172,19 +182,18 @@ PNG to disk (default `<domain>-icon.png` in the current directory).
 `GET /v1/user-integration`. Requires a saved session. Lists the logged-in
 user's integrations with their sync status.
 
-The backend also supports filtering this list by `userId`, `integrationDomain`,
-and `status` - not wired up as flags here yet, to keep this in line with
-`user-read-many`'s flag set. Say the word if you want those exposed too.
+The backend also supports filtering by `inUserIds`/`ninUserIds`,
+`integrationDomain` and `syncStatus` - not wired up as flags here yet.
 
 ### `yew user-integration-read-one --id=<id> [--url=<baseUrl>]`
 
 `GET /v1/user-integration/:id`. Requires a saved session.
 
-### `yew user-integration-update-one --id=<id> [--credentials=<json>] [--config=<json>] [--meta=<json>] [--poll-interval-minutes=<n>] [--url=<baseUrl>]`
+### `yew user-integration-update-one --id=<id> [--name=<name>] [--credentials=<json>] [--config=<json>] [--poll-interval-minutes=<n>] [--sync-status=active|paused] [--url=<baseUrl>]`
 
 `PATCH /v1/user-integration/:id`. Requires a saved session. Unlike
 `user-integration-create-one`'s manifest-driven interactive prompts, this is
-a partial update - `--credentials`, `--config`, and `--meta` each take a raw
+a partial update - `--credentials` and `--config` each take a raw
 JSON string (e.g. `--credentials='{"refreshToken":"..."}'`) instead of
 re-walking every manifest field, since you're usually only changing one
 thing.
@@ -199,7 +208,7 @@ see `user-integration-content-read-many` to check).
 
 `GET /v1/user-integration/:id/reauth-url`. Requires a saved session. For an
 *existing* user integration that needs re-authentication
-(`syncStatus: REAUTH_REQUIRED`). Prints the OAuth URL - open it in a browser
+(`syncStatus: reauth_required`). Prints the OAuth URL - open it in a browser
 to finish; the CLI can't complete an OAuth consent flow itself.
 
 ### `yew user-integration-authorize --domain=<domain> [--url=<baseUrl>]`
@@ -210,41 +219,15 @@ session. The entry point for connecting a *new* OAuth-based integration
 consent screen, so this command reads the `Location` header instead of
 following it and prints the URL for you to open manually.
 
-### `yew user-integration-debug-polling-due-read-many [--url=<baseUrl>]`
+Polling and task queues now run on Hatchet; there is no HTTP route for them.
+Use the Hatchet dashboard or the backend logs to see what's queued.
 
-`GET /v1/user-integration/debug/polling-due`. No auth required - this route
-has no `AuthorizationGuard`. Dev-only: the backend 404s this unless the
-*target server* has `NODE_ENV=development`, regardless of how this CLI is
-run locally.
-
-### `yew user-integration-debug-tasks-queued-read-many [--skip=<n>] [--limit=<n>] [--url=<baseUrl>]`
-
-`GET /v1/user-integration/debug/tasks-queued`. No auth required - this route
-has no `AuthorizationGuard`. Dev-only: the backend 404s this unless the
-*target server* has `NODE_ENV=development`, regardless of how this CLI is
-run locally.
-
-Lists tasks currently sitting in the backend's `task-runner` Bull queue
-(waiting, active, delayed, paused, completed, failed), across all
-integrations - useful for seeing what's actually backed up when a poller
-looks stuck. `skip`/`limit` paginate a global, newest-first view built by
-merging and re-sorting Bull's per-status job lists, since Bull itself only
-paginates within a single status at a time.
-
-## User integration content
+## User Integration Content
 
 ### `yew user-integration-content-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
-`GET /v1/user-integration-content`. Lists synced content (emails, messages,
-crawled pages, etc.) across integrations.
-
-**Note:** this endpoint currently has **no `AuthorizationGuard`** on the
-backend - unlike `/v1/user-integration` and unlike its own `readOne` route.
-It also doesn't scope results to the calling user by default (no implicit
-`userId` filter), so an unauthenticated caller who knows/guesses IDs could
-list other users' synced content. This command still requires/sends a saved
-session anyway, matching how the endpoint *should* behave, but the gap
-itself lives on the backend and is worth fixing there separately.
+`GET /v1/user-integration-content`. Requires a saved session. Lists synced
+content (emails, messages, crawled pages, etc.) the logged-in user can see.
 
 The backend also supports filtering by `inUserIds`/`ninUserIds`,
 `inUserIntegrationIds`/`ninUserIntegrationIds`,
@@ -253,8 +236,7 @@ The backend also supports filtering by `inUserIds`/`ninUserIds`,
 
 ### `yew user-integration-content-read-one --id=<id> [--url=<baseUrl>]`
 
-`GET /v1/user-integration-content/:id`. Requires a saved session - unlike its
-own `readMany` route, this one does have an `AuthorizationGuard`.
+`GET /v1/user-integration-content/:id`. Requires a saved session.
 
 ## Search
 
@@ -262,8 +244,7 @@ own `readMany` route, this one does have an `AuthorizationGuard`.
 
 ### `yew search --search-query-id=<id> [--limit=<n>] [--skip=<n>] [--url=<baseUrl>]`
 
-Requires a saved session. Full-text search across all of the logged-in
-user's synced content (results are the same `UserIntegrationContent` shape
+Requires a saved session. Searches the logged-in user's synced content (results are the same `UserIntegrationContent` shape
 as `user-integration-content-read-many`).
 
 A search is two calls (Trello qpjOXRxe): `POST /v1/search-query` saves the
@@ -280,57 +261,25 @@ new history entry.
 - `--embedding-config-id` adds a vector search; `--rerank-config-id` reranks.
 - `--skip` / `--limit` pick the page; they aren't part of the saved search.
 
-## Ops / health
+## Ops and Health
 
-Not versioned under `/v1`, no auth on any of these.
+Not versioned under `/v1`.
 
-### `yew healthcheck [--url=<baseUrl>]`
+### `yew health [--url=<baseUrl>]`
 
-`GET /healthcheck`. Plain-text `OK` liveness check.
+`GET /health`. No auth. Overall `healthy`/`unhealthy` status plus a check per
+component (Postgres, OpenSearch, ...), memory, uptime and version.
 
-### `yew secretcheck [--url=<baseUrl>]`
+### `yew health-status [--url=<baseUrl>]`
 
-`GET /secretcheck`. Returns argon2 *hashes* of a few configured secrets
-(Postgres URL, Google OAuth client ID/secret) - never the secrets
-themselves - so you can confirm they're set on the target server. Each call
-produces a different hash (argon2 salts randomly), so this confirms
-presence/non-emptiness, not equality across calls.
-
-### `yew databasecheck [--url=<baseUrl>]`
-
-`GET /databasecheck`. Postgres connectivity info (`postgresIsInitialized`,
-`postgresDatabase`, `postgresType`).
+`GET /health/status`. Requires a saved session (no grant needed). Liveness,
+readiness, live database checks, registered integrations and argon2 *hashes*
+of configured secrets - never the secrets themselves. Hashes are salted, so
+they confirm a secret is set, not that two calls match.
 
 ### `yew metrics [--url=<baseUrl>]`
 
-`GET /metrics`. Prometheus metrics in plain-text exposition format.
-
-Not wrapped: `GET /integrationcheck` (the backend handler is incomplete and
-throws/returns nothing today) and `GET /` (returns an empty string - nothing
-to show).
-
-## Testing (dev/test fixture scaffolding)
-
-These back the backend's own e2e tests (`backend/src/v1/testing`), not real
-product functionality. No auth. Included for completeness since they're real
-endpoints, but there's little reason to reach for them outside backend test
-debugging.
-
-### `yew testing-read-many [--url=<baseUrl>]`
-
-`GET /v1/testing`.
-
-### `yew testing-session-set [--url=<baseUrl>]`
-
-`GET /v1/testing/session/set`. Despite being a `GET`, this writes fixed test
-values into the express-session tied to whatever cookie the request carries
-(or a fresh anonymous session if none) - matches the actual backend route,
-not a CLI design choice.
-
-### `yew testing-session-get [--url=<baseUrl>]`
-
-`GET /v1/testing/session/get`. Reads back whatever is currently in that
-session.
+`GET /metrics`. No auth. Prometheus metrics in plain-text exposition format.
 
 ## Notes
 

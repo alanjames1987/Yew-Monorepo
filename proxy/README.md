@@ -1,4 +1,4 @@
-# yew-proxy
+# Yew Proxy
 
 A Tor proxy for the web crawler add-on: a homelab privacy feature.
 
@@ -8,10 +8,11 @@ address. Running the crawler's traffic through Tor keeps your home address
 private. This is what Tor is built for. It's free and legal, just slow,
 and slow is fine for a crawler that works in the background.
 
-It's part of the optional web crawler add-on. Only the crawler's headless
-browser connects to it; no other container talks to this one.
+It's part of the optional web crawler add-on. Two things talk to it: the
+crawler's headless browser sends its traffic through the SOCKS port, and the
+backend's Crawler integration calls `/rotate-identity` (see below).
 
-## What's inside
+## What's Inside
 
 - `tor`, configured via `torrc` with `ControlPort 127.0.0.1:9051` (cookie
   auth, localhost-only) and `SocksPort 0.0.0.0:9050` (reachable from other
@@ -32,7 +33,7 @@ browser connects to it; no other container talks to this one.
   `Identity rotated (on-demand)`, so `docker logs yew-proxy` shows the timer
   is actually firing.
 
-## Who calls `/rotate-identity`
+## Who Calls `/rotate-identity`
 
 The Crawler integration. When a rendered page comes back with a
 status in the backend's `HEADLESS_CRAWLER_ROTATE_ON_STATUS` (default
@@ -43,16 +44,23 @@ then fails the task as retryable so it re-runs through the new exit.
 `SIGNAL NEWNYM` only changes circuits for new connections; every
 headless-crawler render launches a fresh browser, so the retry gets one.
 
-## Env vars
+## Env Vars
 
 | Var | Default | Purpose |
 | --- | --- | --- |
 | `NEW_IDENTITY_INTERVAL_MINUTES` | `10` | Scheduled rotation interval. `0` disables the timer. |
 | `YEW_PROXY_TOKEN` | (unset) | Bearer token required for `/rotate-identity`. Unset = endpoint disabled. |
 | `YEW_PROXY_HTTP_PORT` | `8080` | Port for the control HTTP server. |
-| `TOR_SOCKS_PORT` / `TOR_CONTROL_PORT` | `9050` / `9051` | Rarely need changing. |
+| `TOR_CONTROL_PORT` | `9051` | Control port the server connects to. Must match `torrc`. |
+| `TOR_COOKIE_PATH` | `/var/lib/tor/control_auth_cookie` | Control-port auth cookie. |
+| `LOKI_URL` | (unset) | If set, logs the running version to Loki on startup. |
+| `VERSION` | `unknown` | The version that log reports. Set from the `VERSION_TAG` build argument. |
 
-## Notes from building this
+The SOCKS port (9050) isn't an env var: it's fixed in `torrc`. The backend
+points the headless browser at it with `HEADLESS_CRAWLER_PROXY_SERVER`
+(e.g. `socks5://yew-proxy:9050`).
+
+## Notes From Building This
 
 - The Debian `tor` package pre-creates `/var/lib/tor` owned by the
   `debian-tor` user at image-build time; since this container runs
