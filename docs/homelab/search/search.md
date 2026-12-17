@@ -3,11 +3,13 @@ title: Search
 sidebar_label: Search
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Search
 
 **Search** is the page Yew Search opens after you log in. Type a query and press Enter, or click the search button.
 
-{/* Screenshot: a search with results and the Summary tab. */}
+<DocVideo src="/video/search.mp4" title="A search limited to one integration, with a streamed summary and its cited source" />
 
 ## Results
 

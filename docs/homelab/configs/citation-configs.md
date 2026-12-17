@@ -3,6 +3,8 @@ title: Citation Configs
 sidebar_label: Citation Configs
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Citation Configs
 
 **Objective:** show which sources actually support a summary or agent answer.
@@ -31,6 +33,8 @@ You need a self-hosted [Infinity](https://github.com/michaelfeil/infinity) serve
 3. Click **Create**.
 
 Yew Search sends the model one test request when you save, so a wrong key, model or address shows an error now.
+
+<DocVideo src="/video/citation-config.mp4" title="Creating a citation config on a self-hosted Infinity server, then making it the search default" />
 
 ## 2. Search With It
 

@@ -3,17 +3,19 @@ title: First-Time Setup
 sidebar_label: First-Time Setup
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # First-Time Setup
 
-**Objective:** create your account and run your first search.
+**Objective:** create your account and organization, and run your first search.
 
 **Done when:** you're logged in and see the Yew Search search page.
 
+<DocVideo src="/video/first-time-setup.mp4" title="Creating the first user, naming the organization and following the welcome tour" />
+
 ## 1. Create Your First User
 
-On a new install, opening `http://localhost:3000` takes you to **Create Your First User**. This page only appears while the install has no users at all.
-
-{/* Screenshot: the "Create Your First User" page. */}
+On a new install, opening `http://localhost:3000` takes you to **Create Your First User** (step 1 of 2). This page only appears while the install has no users at all.
 
 Fill in:
 
@@ -22,24 +24,22 @@ Fill in:
 - **Password**: at least 8 characters.
 - **Confirm Password**
 
-Click **Create First User**. Yew Search shows "User created. Please log in." and takes you to the login page. It doesn't log you in on its own.
+Click **Create First User**. Yew Search creates the account, logs you in, and moves on to step 2.
 
 If you see "Initial setup is already complete. Please log in.", a user already exists. Log in with that account.
 
-## 2. Log In
+## 2. Name Your Organization
 
-Log in with the email and password you chose. Yew Search opens the **Search** page.
+Enter an **Organization name**, such as your household or company, and click **Create Organization**. You own the organization, so you can do everything in it, and everyone you add later joins it. Yew Search shows "Setup complete." and opens the **Search** page.
 
-{/* Screenshot: the empty search page with the sidebar. */}
+If you stopped after step 1, Yew Search asks you to log in, then brings you back to name the organization.
 
 ## 3. Follow the Welcome Tour
 
-The first time you log in, a short tour opens with **Welcome to Yew Search**. It has two steps:
+The first time you open the app, a short tour opens with **Welcome to Yew Search**. It has two steps:
 
 1. **Connect your first source**: opens **Browse Integrations**.
 2. **Enable semantic search**: opens **Embedding Configs**.
-
-{/* Screenshot: the "Welcome to Yew Search" card. */}
 
 Click **Let's Go** to follow it, or **Skip for Now** to close it. Either way, the tour doesn't open again on your next login.
 

@@ -3,6 +3,8 @@ title: FTP Server
 sidebar_label: FTP Server
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # FTP Server
 
 Downloads text files from an FTP server and indexes them.
@@ -41,6 +43,8 @@ The first sync starts in the background.
 | Scan subdirectories | on | Also scan the folders under the base directory |
 | Refresh Mode | `new_only` | Which files to download again on later syncs (see [Refresh Mode](#refresh-mode)) |
 | Refresh Interval (Minutes) | `1440` | With `stale_only`, how old a file must be before it's downloaded again |
+
+<DocVideo src="/video/ftp-integration.mp4" title="Adding an FTP server, starting a sync with Sync now, and the synced files on the integration page" />
 
 ## What It Indexes
 

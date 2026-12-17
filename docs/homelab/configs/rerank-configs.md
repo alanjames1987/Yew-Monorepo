@@ -3,6 +3,8 @@ title: Rerank Configs
 sidebar_label: Rerank Configs
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Rerank Configs
 
 **Objective:** put the most relevant results at the top.
@@ -46,6 +48,8 @@ You need one of these:
 Yew Search sends the reranker one test request when you save, so a wrong key, model or address shows an error now.
 
 The Base URL is reached from the backend container, so use your machine's LAN address, not `localhost`.
+
+<DocVideo src="/video/rerank-config.mp4" title="Creating a rerank config on a self-hosted Infinity server, then making it the search default" />
 
 ## 2. Search With It
 

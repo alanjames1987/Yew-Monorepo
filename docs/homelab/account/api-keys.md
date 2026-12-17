@@ -3,6 +3,8 @@ title: API Keys
 sidebar_label: API Keys
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # API Keys
 
 **Objective:** let a script or an AI tool search your Yew Search data.
@@ -23,7 +25,7 @@ An API key lets a program act as you without logging in. It works on Yew Search'
 
 Yew Search shows the full key once. Copy it and store it somewhere safe. Once you close the dialog it can't be shown again, only revoked.
 
-{/* Screenshot: the "Copy your API key now" dialog. */}
+<DocVideo src="/video/api-key-mcp.mp4" title="Creating an API key, then adding Yew Search to Claude Code over MCP and asking it a question" />
 
 ## Using a Key
 

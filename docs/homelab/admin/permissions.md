@@ -3,6 +3,8 @@ title: Permissions
 sidebar_label: Permissions
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Permissions
 
 Permissions decide what people can do in Yew Search and whose things they can see. There are only three ideas to learn:
@@ -93,6 +95,8 @@ A new integration is **private**: only the person who connected it can see it. N
 To share one, open the integration and click **Share With a Team** in **Shared With Teams**. Admins can also open a team, choose **Integrations**, and click **Share an Integration**. Only the integration's owner can share it or stop sharing it.
 
 Everyone on the team can then read and search it, and pick it in the search page's integration list. Only its owner can change, sync or delete it.
+
+<DocVideo src="/video/invite-and-share.mp4" title="Inviting someone to a team, sharing an integration with that team, and the new member searching it" />
 
 ## Examples
 

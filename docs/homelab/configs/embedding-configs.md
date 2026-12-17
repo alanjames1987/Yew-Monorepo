@@ -3,6 +3,8 @@ title: Embedding Configs
 sidebar_label: Embedding Configs
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Embedding Configs
 
 **Objective:** turn on meaning-based (vector) search.
@@ -44,10 +46,10 @@ You need one of these:
 
 Yew Search sends the model one test request when you save. If the provider, model, address or key is wrong, you see the error then, and nothing is saved. On success, Yew Search records the model's vector size and creates a search index for this config.
 
-{/* Screenshot: the New Embedding Config dialog filled in for Ollama. */}
+<DocVideo src="/video/embedding-config.mp4" title="Creating an Ollama embedding config with Always Apply on, then making it the search default" />
 
 :::warning The Base URL is reached from inside Docker
-The backend container calls the model server, not your browser. `localhost` in the Base URL means the backend container itself, not your machine. Use your machine's LAN address instead, such as `http://192.168.1.50:11434`, and make sure Ollama listens on that address (set `OLLAMA_HOST=0.0.0.0` for Ollama).
+The backend container calls the model server, not your browser. `localhost` in the Base URL means the backend container itself, not your machine. Use your machine's LAN address instead, such as `http://192.168.1.50:11434`, and make sure Ollama listens on that address (set `OLLAMA_HOST=0.0.0.0` for Ollama). If Ollama runs as a service in the same Compose file, its service name works too, such as `http://ollama:11434` in the video above.
 :::
 
 ### Providers

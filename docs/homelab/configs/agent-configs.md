@@ -3,6 +3,8 @@ title: Agent Configs
 sidebar_label: Agent Configs
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Agent Configs
 
 **Objective:** ask the agent a question and get an answer that cites your own data.
@@ -35,7 +37,7 @@ An agent config picks the chat model the agent uses and how many steps it may ta
 
 Yew Search sends the model one short test message when you save, so a wrong key or model name shows an error now.
 
-{/* Screenshot: the Agent Configs page with a config saved. */}
+<DocVideo src="/video/agent-config.mp4" title="Creating an Ollama agent config with a prompt, then making it the search default" />
 
 ## What It Costs
 
@@ -54,6 +56,8 @@ The agent never runs on its own. It only runs when you click **Ask an Agent**. T
 Asking again on the same search with the same config shows the saved answer instead of running the agent again. Picking a different config under **Agent Model** and asking starts a new search.
 
 If something goes wrong, the answer reads "Something went wrong while answering your question." See [Agent add-on troubleshooting](/homelab/add-ons/agent#troubleshooting).
+
+<DocVideo src="/video/ask-an-agent.mp4" title="Asking an agent: it searches, reads two pages and writes an answer" />
 
 ## Editing and Deleting
 

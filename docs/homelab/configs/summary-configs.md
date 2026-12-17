@@ -3,6 +3,8 @@ title: Summary Configs
 sidebar_label: Summary Configs
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Summary Configs
 
 **Objective:** get a written answer above your search results.
@@ -37,7 +39,7 @@ You need an API key for a chat model provider (Anthropic, OpenAI, Google or Mist
 
 Yew Search sends the model one short test message when you save, so a wrong key, model or address shows an error now instead of on your first search. On a hosted provider that costs a few tokens.
 
-{/* Screenshot: the New Summary Config dialog. */}
+<DocVideo src="/video/summary-config.mp4" title="Creating an Ollama summary config with a prompt, then making it the search default" />
 
 For a local model, the Base URL is reached from the backend container, so use your machine's LAN address, not `localhost`. See the note on [Embedding Configs](/homelab/configs/embedding-configs#1-create-the-config).
 

@@ -4,6 +4,10 @@ Yew Search is a self-hosted search engine for your own data. It copies content f
 
 On top of search it can write a summary of your top results with links to its sources, run an agent for questions one search can't answer, and serve an MCP server so other AI tools can search your data with an API key. The AI models can be your own, self-hosted on Ollama or a similar server, or a hosted provider.
 
+![A search in Yew Search: the summary streams in above the results and cites the page it used](docs/static/img/search-demo.gif)
+
+The [docs](https://docs.yewsearch.com/homelab/getting-started/) have a short video for each setup step, from creating the first user to connecting Claude over MCP.
+
 ## Install
 
 Yew Search runs with Docker Compose. Follow [Install With Docker](https://docs.yewsearch.com/homelab/installation/docker), then [First-Time Setup](https://docs.yewsearch.com/homelab/installation/first-time-setup) to create your first user.
