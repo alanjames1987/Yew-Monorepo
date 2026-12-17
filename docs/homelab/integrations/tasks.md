@@ -3,11 +3,13 @@ title: Tasks
 sidebar_label: Tasks
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Tasks
 
 Each sync is made of small tasks: list what's new, download one email, crawl one page, and so on. **Tasks** shows them as they run, so you can see what Yew Search is doing and why something failed.
 
-{/* Screenshot: the Tasks page with the Active filter. */}
+<DocVideo src="/video/tasks.mp4" title="Showing finished tasks and opening one to see its details" />
 
 ## Filters
 

@@ -3,11 +3,13 @@ title: Search History
 sidebar_label: Search History
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # Search History
 
 **Search History** lists every search you've run, newest first. That includes searches from the Search page and searches that AI tools ran through Yew Search's MCP server.
 
-{/* Screenshot: the Search History list. */}
+<DocVideo src="/video/search-history.mp4" title="Filtering to searches from AI tools and opening one" />
 
 ## Filters
 

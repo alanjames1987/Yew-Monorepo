@@ -33,6 +33,8 @@ A **team** is a group of people inside an organization. A person can be on many 
 
 Teams only decide which integrations people see. They don't decide what people can do.
 
+<DocVideo src="/video/teams.mp4" title="Creating a team, adding a member, and sharing an integration with it" />
+
 ## What Someone Can Do
 
 Open the organization, choose **Members**, and select the key button next to a person. The switches are in plain words:

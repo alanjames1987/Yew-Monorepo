@@ -3,6 +3,8 @@ title: My Integrations
 sidebar_label: My Integrations
 ---
 
+import DocVideo from '@site/src/components/DocVideo';
+
 # My Integrations
 
 **My Integrations** (the page is titled **User Integrations**) lists the integrations you've added. Each one shows its status:
@@ -13,8 +15,6 @@ sidebar_label: My Integrations
 | ⏸ Paused | You paused it, so it doesn't sync |
 | ⚠ Needs re-auth | The sign-in expired or was revoked. Click **Re-authenticate** to sign in again. |
 | ✗ Error | A sync task failed and couldn't be retried. Check [Tasks](/homelab/integrations/tasks) for the error. The integration keeps syncing on its schedule, and goes back to ✓ Active after the next successful sync. |
-
-{/* Screenshot: the My Integrations list. */}
 
 From the list you can:
 
@@ -33,7 +33,7 @@ From the list you can:
 
 Below the buttons are three tabs, and a **Recent Content** list of the latest items Yew Search synced.
 
-{/* Screenshot: an integration page with its tabs. */}
+<DocVideo src="/video/my-integrations.mp4" title="Changing how often an integration syncs, then attaching a second embedding config, which starts a reindex" />
 
 ### Details
 

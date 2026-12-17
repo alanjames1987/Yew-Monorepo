@@ -55,6 +55,8 @@ The Base URL is reached from the backend container, so use your machine's LAN ad
 
 On the [Search](/homelab/search) page, open **Show Advanced Options** and pick your config under **Reranker**. Choose **No Rerank** to turn it off. Changing it after a search runs the search again. To use it on every search, click **Set as Search Default** on its card, or pick it in [Settings](/homelab/account/settings).
 
+<DocVideo src="/video/rerank-search.mp4" title="The same search with no reranker, then with one: pages about flexbox move to the top" />
+
 ## Editing and Deleting
 
 Click the edit icon to change a config. Leave **API Key** blank to keep the saved key. Every save sends a new test request, even when you only changed the name. A **Base URL** can't be removed by clearing the field: a blank Base URL keeps the saved one. To stop using a Base URL, create a new config without one and delete the old one.
