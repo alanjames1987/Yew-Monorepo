@@ -7,8 +7,9 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 // authoring, observability, style, testing, ADRs) live in their own
 // instance - see sidebars-developers.ts.
 //
-// The two add-on pages stay under add-ons/ because the app links to
-// /homelab/add-ons/agent and /homelab/add-ons/web-crawler directly.
+// The add-on pages are listed under Installation, since they are about
+// starting containers. Their files stay under add-ons/ because the app
+// links to /homelab/add-ons/agent and /homelab/add-ons/web-crawler directly.
 const sidebars: SidebarsConfig = {
   tutorialSidebar: [
     'getting-started/getting-started',
@@ -16,7 +17,15 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Installation',
-      items: ['installation/docker', 'installation/first-time-setup'],
+      items: [
+        'installation/docker',
+        'installation/first-time-setup',
+        {
+          type: 'category',
+          label: 'Add-Ons',
+          items: ['add-ons/agent', 'add-ons/web-crawler'],
+        },
+      ],
     },
 
     {
@@ -37,7 +46,6 @@ const sidebars: SidebarsConfig = {
             'integrations/trello',
           ],
         },
-        'add-ons/web-crawler',
         'integrations/my-integrations',
         'integrations/tasks',
       ],
@@ -50,7 +58,6 @@ const sidebars: SidebarsConfig = {
         'configs/embedding-configs',
         'configs/summary-configs',
         'configs/agent-configs',
-        'add-ons/agent',
         'configs/rerank-configs',
         'configs/citation-configs',
       ],
