@@ -57,6 +57,15 @@ E2E tests use `backend/test/util/app.module.ts`'s `App` helper, which boots the 
 
 `backend/test/setup.ts` loads `backend/.env.test` if present (falls back to CI-provided environment variables otherwise). **Point it at a dedicated test database, separate from local dev data.** Check `POSTGRES_DB`/`POSTGRES_URL` in `.env.test` before running `test:e2e` if you're unsure which database it targets. Running the e2e suite truncates every table in that database on every run; never point `.env.test` at a database with data you need.
 
+### Parallel Workers
+
+Unit and e2e tests run on two Jest workers, and each worker gets its own database so they can't wipe each other's data. Before the run, `backend/test/worker-databases.ts` creates `<POSTGRES_DB>_w1`, `<POSTGRES_DB>_w2` and so on, dropping any left from the last run:
+
+- **Unit tests:** empty databases, because the entity specs build their own schema.
+- **E2E tests:** copies of the migrated `POSTGRES_DB` (`CREATE DATABASE ... TEMPLATE`). Each worker also gets its own OpenSearch indexes under `<OPENSEARCH_INDEX>_w<n>`, migrated fresh. So `POSTGRES_DB` itself is only the template: migrate it as above, and nothing may be connected to it when the run starts.
+
+As a guard, it refuses to run if `POSTGRES_DB` doesn't contain "test". Tests compile with ts-jest's `isolatedModules`, which keeps memory down but skips type-checking. Run `pnpm exec tsc --noEmit` for that, as CI does.
+
 When you create `.env.test` from `backend/.env.test.example`, check the variable names against `backend/src/common/config/secrets.ts`: the backend reads `OPENSEARCH_HOST` / `OPENSEARCH_PORT`, while the example file uses `OPENSEARCH_CONNECTION_URL`.
 
 ### Frontend Tests
