@@ -49,8 +49,8 @@ const config: Config = {
     // Spelled out instead of `v4: true`: Docusaurus 3.10 added two flags to
     // that shortcut which change how the docs build - Faster (Rspack/SWC,
     // needs the extra @docusaurus/faster package) and turning off MDX 1
-    // compatibility (which rejects the HTML comments some pages use, such
-    // as the blog's truncate marker). These are the v4 flags 3.9 had.
+    // compatibility (which rejects the HTML comments some pages use). These
+    // are the v4 flags 3.9 had.
     v4: {
       removeLegacyPostBuildHeadAttribute: true,
       useCssCascadeLayers: true,
@@ -92,6 +92,9 @@ const config: Config = {
           // page" link would 404 for readers. When it's public, restore:
           //   editUrl: 'https://github.com/alanjames1987/Yew-Monorepo/edit/main/docs/',
         },
+        // No blog for now: the sample posts the template shipped with are
+        // gone. It comes back later as the releases page.
+        blog: false,
         theme: {
           customCss: './src/css/custom.css',
         },
