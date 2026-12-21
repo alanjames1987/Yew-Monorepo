@@ -102,6 +102,15 @@ export class IntegrationResult {
   public notice?: IntegrationNoticeResult;
 
   @ApiProperty({
+    type: String,
+    enum: ['community', 'enterprise'],
+    example: 'community',
+    description:
+      "The edition the integration belongs to. 'enterprise' marks one meant for companies, such as Slack.",
+  })
+  public edition: 'community' | 'enterprise';
+
+  @ApiProperty({
     type: IntegrationAvailabilityResult,
     description:
       'Whether this integration can run on this install. When available is false, title, message and docsUrl say what is missing.',

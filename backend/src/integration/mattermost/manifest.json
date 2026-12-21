@@ -1,0 +1,65 @@
+{
+  "manifest": "1.0.0",
+  "domain": "mattermost",
+  "name": "Mattermost",
+  "version": "1.0.0",
+  "description": "Integration for Mattermost to index the messages in your channels",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "Server URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://mattermost.example.com"
+    },
+    {
+      "name": "apiToken",
+      "label": "Access Token",
+      "type": "password",
+      "required": true,
+      "helpText": "In Mattermost, open Profile, Security, Personal Access Tokens. An admin has to allow them first."
+    },
+    {
+      "name": "channels",
+      "label": "Channels",
+      "type": "text",
+      "required": false,
+      "placeholder": "general, support",
+      "helpText": "Comma-separated channel names. Leave empty for every channel you're in."
+    },
+    {
+      "name": "includeDirectMessages",
+      "label": "Include direct messages",
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "helpText": "Everyone you share this integration with can find them."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Mattermost server address"
+    },
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Mattermost personal access token"
+    },
+    "channels": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated channel names"
+    },
+    "includeDirectMessages": {
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "description": "Whether to index direct messages"
+    }
+  }
+}

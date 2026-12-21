@@ -35,10 +35,12 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Google Calendar](/homelab/integrations/google-calendar) | The events on your primary calendar | A Google Cloud project and OAuth client |
 | [Google Drive](/homelab/integrations/google-drive) | Google Docs, Sheets and Slides, documents and text files | A Google Cloud project and OAuth client |
 | [Jellyfin Subtitles](/homelab/integrations/jellyfin) | The subtitles in your movies and shows | A Jellyfin API key |
+| [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
 | [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Talk](/homelab/integrations/nextcloud-talk) | Your Talk chat messages | A Nextcloud app password |
 | [Paperless-ngx](/homelab/integrations/paperless-ngx) | Your documents, including the text of scans | A Paperless-ngx API token |
 | [RSS](/homelab/integrations/rss) | Articles in RSS, Atom and JSON feeds | The feeds' addresses |
+| [Slack](/homelab/integrations/slack) | Messages in your channels, with their replies | A Slack app you create in your workspace |
 | [Trello](/homelab/integrations/trello) | The cards on your boards | A Trello Power-Up, API key and token |
 
 The list also shows **Hello World**, a test integration for developers. Don't add it. It doesn't read any real data, and every sync adds new placeholder results, such as "Hello World greeting", to your search.

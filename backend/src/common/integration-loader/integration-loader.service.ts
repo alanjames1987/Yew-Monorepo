@@ -61,6 +61,10 @@ export interface IntegrationManifest {
   // integration (e.g. Hello World: "For testing only"). Purely
   // informational - availability is checkAvailability()'s job.
   notice?: { title: string; message?: string };
+  // Which edition it belongs to. "enterprise" for integrations meant for
+  // companies, such as Slack. Only a label for now; it doesn't hide anything.
+  // Defaults to "community" when omitted.
+  edition?: 'community' | 'enterprise';
 }
 
 /** An integration's class, as its folder exports it. */

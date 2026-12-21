@@ -33,6 +33,8 @@ export interface Integration {
   // Unlike availability, it says nothing about whether the integration
   // can run.
   notice?: IntegrationNotice;
+  // From the manifest's "edition", "community" when it has none
+  edition: 'community' | 'enterprise';
   // From the integration's optional static checkAvailability() - whether it
   // can run on this install (see IntegrationAvailability).
   availability: IntegrationAvailability;
@@ -150,6 +152,7 @@ export class IntegrationService {
         configFlow: integration.manifest.configFlow,
         display: integration.manifest.display ?? 'external',
         notice: integration.manifest.notice,
+        edition: integration.manifest.edition ?? 'community',
       }));
 
       // Interpolate variables in manifests
@@ -282,6 +285,7 @@ export class IntegrationService {
         configFlow: loadedIntegration.manifest.configFlow,
         display: loadedIntegration.manifest.display ?? 'external',
         notice: loadedIntegration.manifest.notice,
+        edition: loadedIntegration.manifest.edition ?? 'community',
       };
 
       // Interpolate variables in manifest

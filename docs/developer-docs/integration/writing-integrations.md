@@ -365,6 +365,14 @@ Throw `FileServerUnavailableError` when the server can't be reached or refuses t
 
 A source with issues that belong to projects (GitHub, GitLab, Gitea) extends `IssueTrackerIntegration` from `_base/issue-tracker.ts`. It indexes each issue with its comments as one result, reads only changed issues after the first sync, and lists everything once a week to notice deleted ones. Your class adds `listProjects()`, `listIssues(project, page, since)` and `listComments(project, issue)`. List issues by creation date, so the pages don't shift when one is updated.
 
+### Chat
+
+A chat service with channels and threads extends `ChatIntegration` from `_base/chat.ts`. One thread, meaning a message and its replies, is one result. Your class adds `listChannels()`, `readChannel(channel, cursor, state)` and `readThreads(channel, ids)`; the base reads the `channels` and `includeDirectMessages` settings, queues the tasks and removes channels the user left. `changedThreadIds()` and `savedThreadIds()` help work out what changed.
+
+### Editions
+
+A manifest can say `"edition": "enterprise"` for an integration meant for companies, such as Slack. The API returns it with each integration as `edition`, `community` when the manifest has none. For now it's only a label.
+
 ### Reading Files
 
 An integration that downloads files gets their text from `extractFileText()` in `backend/src/common/file-text/`, whatever the source is. It reads PDF, `.docx`, `.xlsx`, `.pptx` and plain text:
@@ -587,6 +595,7 @@ See `crawler/src/availability.ts` for a full example.
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |
 | `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
 | `nextcloud-talk-password` | `start`, `syncRoom` | `nextcloud-talk:<token>:<messageId>` | `message_deleted` and `history_cleared` system messages, and every message of a conversation that's no longer indexed |
+| `mattermost`, `slack` | `start`, `readChannel`, `readThreads` | `<domain>:<channelId>:<threadId>` | Mattermost lists changes since a time. Slack rereads 30 days, everything weekly, and removes saved threads missing from a page |
 | `paperless-ngx` | `start`, `readDocuments` | `paperless-ngx:<documentId>` | Known ids missing from the full list, each confirmed by id |
 | `rss` | `start`, `readFeed` | `rss:<feedHash>:<articleHash>` | Feeds taken off the list. Articles that leave a feed stay |
 | `smb` | `start`, `listDirectory`, `downloadFile` | Full path inside the share | Same as `ftp` |

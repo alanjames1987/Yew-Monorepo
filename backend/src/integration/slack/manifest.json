@@ -1,0 +1,59 @@
+{
+  "manifest": "1.0.0",
+  "domain": "slack",
+  "name": "Slack",
+  "version": "1.0.0",
+  "description": "Integration for Slack to index the messages in your channels",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "edition": "enterprise",
+  "notice": {
+    "title": "New, and not yet tested with a real workspace",
+    "message": "It was only tested with made-up answers. Yew Search only reads, so it can't change anything in Slack."
+  },
+  "controlFlow": [
+    {
+      "name": "apiToken",
+      "label": "User Token",
+      "type": "password",
+      "required": true,
+      "placeholder": "xoxp-...",
+      "helpText": "The User OAuth Token of a Slack app you create for Yew Search. The docs have a ready-made setup for it."
+    },
+    {
+      "name": "channels",
+      "label": "Channels",
+      "type": "text",
+      "required": false,
+      "placeholder": "general, support",
+      "helpText": "Comma-separated channel names. Leave empty for every channel you're in."
+    },
+    {
+      "name": "includeDirectMessages",
+      "label": "Include direct messages",
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "helpText": "Everyone you share this integration with can find them."
+    }
+  ],
+  "credentials": {
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Slack user token"
+    },
+    "channels": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated channel names"
+    },
+    "includeDirectMessages": {
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "description": "Whether to index direct messages"
+    }
+  }
+}
