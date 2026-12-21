@@ -40,6 +40,7 @@ const sidebars: SidebarsConfig = {
             'integrations/s3',
             'integrations/confluence',
             'integrations/crawler',
+            'integrations/dropbox',
             'integrations/ftp',
             'integrations/gitea-issues',
             'integrations/github-issues',

@@ -1,0 +1,58 @@
+{
+  "manifest": "1.0.0",
+  "domain": "dropbox",
+  "name": "Dropbox",
+  "version": "1.0.0",
+  "description": "Integration for Dropbox to find and index documents and text files",
+  "author": "Yew Search",
+  "authType": "oauth",
+  "display": "external",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "Dropbox has only been tested against made-up answers that follow its API reference. It asks for read-only access, so it can't change your files."
+  },
+  "configFlow": [
+    {
+      "type": "text",
+      "name": "clientId",
+      "label": "Dropbox App Key",
+      "required": true,
+      "helpText": "The Client ID from your own Dropbox app (dropbox.com/developers/apps). You must configure this before connecting Dropbox."
+    },
+    {
+      "type": "password",
+      "name": "clientSecret",
+      "label": "Dropbox App Secret",
+      "required": true,
+      "helpText": "The Client Secret from your own Dropbox app (dropbox.com/developers/apps). Stored securely and never shown again after saving."
+    }
+  ],
+  "controlFlow": [
+    {
+      "type": "link",
+      "name": "oauth_link",
+      "label": "Authorize Dropbox Access",
+      "url": "{{BACKEND_URL}}/v1/user-integration/oauth/dropbox/authorize",
+      "buttonText": "Connect to Dropbox",
+      "helpText": "Click the button above to authorize access to your Dropbox",
+      "openInNewTab": true
+    }
+  ],
+  "credentials": {
+    "clientId": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client ID"
+    },
+    "clientSecret": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client Secret"
+    },
+    "refreshToken": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Refresh Token"
+    }
+  }
+}

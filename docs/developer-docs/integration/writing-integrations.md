@@ -590,6 +590,7 @@ See `crawler/src/availability.ts` for a full example.
 |---|---|---|---|
 | `hello-world` | `start`, `helloworld`, `goodbye` | `hello-<timestamp>`, `goodbye-<timestamp>` | None |
 | `crawler` | `start`, `crawlPage` | Normalized canonical URL (same host as the seed only) | A known page that now returns 404 |
+| `dropbox` | `start`, `listDirectory`, `downloadFile` | Full path in the Dropbox | Same as `ftp` |
 | `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory whose file or subdirectory is no longer in the listing (`getKnownExternalIds`) |
 | `confluence` | `start`, `listPages`, `readPages`, `removeMissingPages` | `confluence:<spaceId>:<pages\|blogposts>:<id>` | Ids listed again after each sync, and spaces no longer listed |
 | `gitea-issues`, `github-issues`, `gitlab-issues`, `jira` | `start`, `listIssues`, `removeMissingIssues` | `<domain>:<project>#<number>` | A full listing once a week, and projects no longer listed |
