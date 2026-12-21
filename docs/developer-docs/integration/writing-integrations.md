@@ -605,6 +605,7 @@ See `crawler/src/availability.ts` for a full example.
 | `nextcloud-talk-password` | `start`, `syncRoom` | `nextcloud-talk:<token>:<messageId>` | `message_deleted` and `history_cleared` system messages, and every message of a conversation that's no longer indexed |
 | `mattermost`, `slack` | `start`, `readChannel`, `readThreads` | `<domain>:<channelId>:<threadId>` | Mattermost lists changes since a time. Slack rereads 30 days, everything weekly, and removes saved threads missing from a page |
 | `notion` | `start`, `readPages` | `notion:<pageId>` | Known pages missing from the search for shared pages, and pages that answer 404 |
+| `outlook` | `start`, `listMessages` | `outlook:<folderId>:<messageId>` | Graph delta queries report deleted messages; every message of a folder no longer listed |
 | `paperless-ngx` | `start`, `readDocuments` | `paperless-ngx:<documentId>` | Known ids missing from the full list, each confirmed by id |
 | `rss` | `start`, `readFeed` | `rss:<feedHash>:<articleHash>` | Feeds taken off the list. Articles that leave a feed stay |
 | `s3` | `start`, `listDirectory`, `downloadFile` | Full key, with a leading slash | Same as `ftp` |

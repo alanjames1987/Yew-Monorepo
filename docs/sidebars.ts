@@ -58,6 +58,7 @@ const sidebars: SidebarsConfig = {
             'integrations/nextcloud-notes',
             'integrations/nextcloud-talk',
             'integrations/notion',
+            'integrations/outlook',
             'integrations/paperless-ngx',
             'integrations/rss',
             'integrations/slack',

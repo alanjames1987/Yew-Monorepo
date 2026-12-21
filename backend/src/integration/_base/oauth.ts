@@ -15,6 +15,8 @@ import {
 /** What differs between services that sign in with OAuth 2.0. */
 export interface OAuthProvider {
   name: string; // Shown in errors, e.g. "Google Drive"
+  // Either may hold {tenant}, for the tenantId in the integration's
+  // configuration, or "common" without one (Microsoft)
   authorizeUrl: string;
   tokenUrl: string;
   scopes: string[];
@@ -31,7 +33,7 @@ export function authorizationUrl(
   integrationConfig?: Record<string, unknown>,
 ): string {
   const { clientId } = clientOf(provider, integrationConfig);
-  const url = new URL(provider.authorizeUrl);
+  const url = new URL(withTenant(provider.authorizeUrl, integrationConfig));
   url.search = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
@@ -143,7 +145,8 @@ async function requestTokens(
   grant: Record<string, string>,
 ): Promise<Record<string, unknown>> {
   const { clientId, clientSecret } = clientOf(provider, integrationConfig);
-  const response = await sendRequest(provider.name, provider.tokenUrl, {
+  const tokenUrl = withTenant(provider.tokenUrl, integrationConfig);
+  const response = await sendRequest(provider.name, tokenUrl, {
     method: 'POST',
     headers: { Accept: 'application/json' },
     body: new URLSearchParams({
@@ -172,4 +175,12 @@ function clientOf(
     );
   }
   return { clientId, clientSecret };
+}
+
+function withTenant(
+  url: string,
+  integrationConfig: Record<string, unknown> | undefined,
+): string {
+  const tenant = stringValue(integrationConfig?.tenantId)?.trim() || 'common';
+  return url.replace('{tenant}', encodeURIComponent(tenant));
 }
