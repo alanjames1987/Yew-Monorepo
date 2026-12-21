@@ -45,6 +45,7 @@ const sidebars: SidebarsConfig = {
             'integrations/jellyfin',
             'integrations/smb',
             'integrations/nextcloud-talk',
+            'integrations/paperless-ngx',
             'integrations/trello',
           ],
         },

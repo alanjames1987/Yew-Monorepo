@@ -1,0 +1,38 @@
+{
+  "manifest": "1.0.0",
+  "domain": "paperless-ngx",
+  "name": "Paperless-ngx",
+  "version": "1.0.0",
+  "description": "Integration for Paperless-ngx to index your documents, including the text it read from scans",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "Server URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://paperless.example.com"
+    },
+    {
+      "name": "apiToken",
+      "label": "API Token",
+      "type": "password",
+      "required": true,
+      "helpText": "In Paperless-ngx, click your username, then My Profile, and copy the API Auth Token."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Address of the Paperless-ngx server"
+    },
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Paperless-ngx API token"
+    }
+  }
+}

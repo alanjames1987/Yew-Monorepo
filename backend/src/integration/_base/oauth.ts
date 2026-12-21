@@ -4,8 +4,13 @@ import {
   reservedCredential,
   stringValue,
 } from './main';
-
-const REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
+import {
+  ApiRequester,
+  getJson,
+  QueryParameters,
+  sendRequest,
+  toApiError,
+} from './http';
 
 /** What differs between services that sign in with OAuth 2.0. */
 export interface OAuthProvider {
@@ -15,37 +20,6 @@ export interface OAuthProvider {
   scopes: string[];
   // Extra query parameters, such as the ones that ask for a refresh token
   authorizeParams?: Record<string, string>;
-}
-
-/**
- * A response that isn't a success. It has the fields the poller reads: it
- * retries 429, 503 and 504 (after `retry-after`) and anything `retryable`,
- * and asks the user to sign in again after a 401 or `invalid_grant`.
- */
-export class ApiError extends Error {
-  readonly status: number;
-  readonly retryable: boolean;
-  readonly response: {
-    status: number;
-    data: { error?: unknown; [key: string]: unknown };
-    headers: Record<string, string>;
-  };
-
-  constructor(
-    service: string,
-    response: Response,
-    body: string,
-    retryable: boolean,
-  ) {
-    super(`${service} answered ${response.status}: ${body.slice(0, 300)}`);
-    this.status = response.status;
-    this.retryable = retryable;
-    this.response = {
-      status: response.status,
-      data: parseObject(body),
-      headers: Object.fromEntries(response.headers),
-    };
-  }
 }
 
 // The three static methods of an OAuth integration's class call these
@@ -94,7 +68,7 @@ export function tokenCredentials(
 }
 
 /** Calls a service's API as the signed-in user, refreshing an old token. */
-export class OAuthClient {
+export class OAuthClient implements ApiRequester {
   private readonly provider: OAuthProvider;
   private readonly integrationConfig: Record<string, unknown>;
   private readonly refresher?: CredentialRefresher;
@@ -130,37 +104,14 @@ export class OAuthClient {
     return response;
   }
 
-  async getJson<T>(
-    url: string,
-    query: Record<string, string | number | undefined> = {},
-  ): Promise<T> {
-    const target = new URL(url);
-    for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined) {
-        target.searchParams.set(key, String(value));
-      }
-    }
-    const response = await this.request(target.toString());
-    return (await response.json()) as T;
+  getJson<T>(url: string, query?: QueryParameters): Promise<T> {
+    return getJson(this, url, query);
   }
 
-  private async send(url: string, init: RequestInit): Promise<Response> {
+  private send(url: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${this.accessToken}`);
-    try {
-      return await fetch(url, {
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        ...init,
-        headers,
-      });
-    } catch (error) {
-      // No answer at all, so it's the network: worth trying again
-      const reason = error instanceof Error ? error.message : String(error);
-      throw Object.assign(
-        new Error(`${this.provider.name} can't be reached: ${reason}`),
-        { retryable: true },
-      );
-    }
+    return sendRequest(this.provider.name, url, { ...init, headers });
   }
 
   private canRefresh(): boolean {
@@ -192,7 +143,7 @@ async function requestTokens(
   grant: Record<string, string>,
 ): Promise<Record<string, unknown>> {
   const { clientId, clientSecret } = clientOf(provider, integrationConfig);
-  const response = await fetch(provider.tokenUrl, {
+  const response = await sendRequest(provider.name, provider.tokenUrl, {
     method: 'POST',
     headers: { Accept: 'application/json' },
     body: new URLSearchParams({
@@ -200,7 +151,6 @@ async function requestTokens(
       client_id: clientId,
       client_secret: clientSecret,
     }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw await toApiError(provider.name, response);
@@ -222,27 +172,4 @@ function clientOf(
     );
   }
   return { clientId, clientSecret };
-}
-
-async function toApiError(
-  service: string,
-  response: Response,
-): Promise<ApiError> {
-  const body = await response.text();
-  // Google reports its rate limits as 403
-  const retryable =
-    response.status >= 500 ||
-    (response.status === 403 && /rateLimitExceeded/i.test(body));
-  return new ApiError(service, response, body, retryable);
-}
-
-function parseObject(body: string): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(body);
-    return value && typeof value === 'object'
-      ? (value as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
 }

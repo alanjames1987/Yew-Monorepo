@@ -17,8 +17,8 @@ import {
   KnownExternalIdsReader,
   reservedCredential,
 } from '../../_base/main';
+import { ApiError } from '../../_base/http';
 import {
-  ApiError,
   authorizationUrl,
   exchangeCode,
   OAuthClient,

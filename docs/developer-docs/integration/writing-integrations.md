@@ -339,6 +339,16 @@ Build it in your `toContent(raw)` method, which is the one place per integration
 
 `toSearchableText(content)` defaults to `title` and `body` joined by a space. Override it when you want extra searchable terms that aren't in `body`. Set `searchableText: this.toSearchableText(content)` on every non-delete output.
 
+### Calling a Web API
+
+`_base/http.ts` has an `ApiClient` for services that take a token or key. Give it a name, the server's address and the headers, and call `getJson(path, query)`:
+
+```typescript
+this.client = new ApiClient('Paperless-ngx', serverUrl, { Authorization: `Token ${token}` });
+```
+
+A failed request throws an `ApiError` with the fields the poller reads, so it retries what's worth retrying and marks a refused login as `reauth_required`. For OAuth, `OAuthClient` does the same and refreshes tokens. See [Integration OAuth Standards](./oauth.md#shared-code).
+
 ### File Servers
 
 A source that holds files in directories (FTP, a network share) extends `FileServerIntegration` from `_base/file-server.ts` instead of `BaseIntegration`. It already has the tasks, delete detection, refresh modes, size and depth limits and text reading. Your class only adds:
@@ -570,6 +580,7 @@ See `crawler/src/availability.ts` for a full example.
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |
 | `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
 | `nextcloud-talk-password` | `start`, `syncRoom` | `nextcloud-talk:<token>:<messageId>` | `message_deleted` and `history_cleared` system messages, and every message of a conversation that's no longer indexed |
+| `paperless-ngx` | `start`, `readDocuments` | `paperless-ngx:<documentId>` | Known ids missing from the full list, each confirmed by id |
 | `smb` | `start`, `listDirectory`, `downloadFile` | Full path inside the share | Same as `ftp` |
 | `trello` | `start`, `syncBoard` | `trello:<boardId>:<cardId>` | Known cards missing from a board's open cards, and every card of a board that's no longer indexed |
 

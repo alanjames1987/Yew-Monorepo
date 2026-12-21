@@ -1,4 +1,5 @@
-import { ApiError, OAuthClient, OAuthProvider } from '../../_base/oauth';
+import { ApiError } from '../../_base/http';
+import { OAuthClient, OAuthProvider } from '../../_base/oauth';
 
 const API_URL = 'https://www.googleapis.com/drive/v3';
 const PAGE_SIZE = 1000; // The most Google allows
