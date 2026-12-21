@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
           type: 'category',
           label: 'Available Integrations',
           items: [
+            'integrations/s3',
             'integrations/confluence',
             'integrations/crawler',
             'integrations/ftp',

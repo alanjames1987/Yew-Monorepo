@@ -107,7 +107,7 @@ export interface FileServerRawFile {
 export class FileServerUnavailableError extends Error {}
 
 /**
- * An integration for a place that holds files in directories (FTP, SMB).
+ * An integration for a place that holds files in directories (FTP, SMB, S3).
  * It walks the directories, downloads new and changed files, reads their
  * text and removes files that are gone. A subclass only says how to list a
  * directory and download a file.

@@ -107,6 +107,9 @@ importers:
       argon2:
         specifier: ^0.40.3
         version: 0.40.3
+      aws4fetch:
+        specifier: ^1.0.20
+        version: 1.0.20
       basic-ftp:
         specifier: ^6.2.6
         version: 6.2.6
@@ -128,6 +131,9 @@ importers:
       express-session:
         specifier: ^1.19.0
         version: 1.19.0
+      fast-xml-parser:
+        specifier: ^5.12.1
+        version: 5.12.1
       feedsmith:
         specifier: ^3.1.0
         version: 3.1.0
@@ -2278,6 +2284,9 @@ packages:
 
   aws4@1.13.2:
     resolution: {integrity: sha512-lHe62zvbTB5eEABUVi/AwVh0ZKY9rMMDhmm+eeyuuUQbQ3+J+fONVQOZyj+DdrvD4BY33uYniyRJ4UJIaSKAfw==}
+
+  aws4fetch@1.0.20:
+    resolution: {integrity: sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g==}
 
   axios@1.21.1:
     resolution: {integrity: sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==}
@@ -7153,6 +7162,8 @@ snapshots:
   asynckit@0.4.0: {}
 
   aws4@1.13.2: {}
+
+  aws4fetch@1.0.20: {}
 
   axios@1.21.1:
     dependencies:

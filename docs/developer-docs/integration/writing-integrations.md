@@ -601,6 +601,7 @@ See `crawler/src/availability.ts` for a full example.
 | `mattermost`, `slack` | `start`, `readChannel`, `readThreads` | `<domain>:<channelId>:<threadId>` | Mattermost lists changes since a time. Slack rereads 30 days, everything weekly, and removes saved threads missing from a page |
 | `paperless-ngx` | `start`, `readDocuments` | `paperless-ngx:<documentId>` | Known ids missing from the full list, each confirmed by id |
 | `rss` | `start`, `readFeed` | `rss:<feedHash>:<articleHash>` | Feeds taken off the list. Articles that leave a feed stay |
+| `s3` | `start`, `listDirectory`, `downloadFile` | Full key, with a leading slash | Same as `ftp` |
 | `smb` | `start`, `listDirectory`, `downloadFile` | Full path inside the share | Same as `ftp` |
 | `trello` | `start`, `syncBoard` | `trello:<boardId>:<cardId>` | Known cards missing from a board's open cards, and every card of a board that's no longer indexed |
 
