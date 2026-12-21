@@ -32,7 +32,9 @@ export interface TrackerPerson {
 }
 
 export interface TrackerIssue {
-  number: number | string; // Unique in its project, and what people call it
+  number: number | string; // Unique in its project
+  // What people call it, such as `APP-12`. `<project>#<number>` when not set.
+  reference?: string;
   title: string;
   body: string;
   url: string;
@@ -53,6 +55,8 @@ export interface TrackerComment {
 export interface IssuePage {
   issues: TrackerIssue[];
   hasMore: boolean;
+  // For a service that pages with a token instead of a number
+  nextPageToken?: string;
 }
 
 export type IssueTrackerTaskType =
@@ -61,6 +65,7 @@ export type IssueTrackerTaskType =
 export interface IssueTrackerTaskPayload {
   project?: string;
   page?: number;
+  pageToken?: string;
   startedAt?: string; // When this sync began
   since?: string; // Only issues updated after this. Not set: every issue.
 }
@@ -153,6 +158,7 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
     project: string,
     page: number,
     since?: string,
+    pageToken?: string,
   ): Promise<IssuePage>;
 
   protected abstract listComments(
@@ -219,6 +225,7 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
       metadata: {
         project,
         number: issue.number,
+        reference: issue.reference ?? `${project}#${issue.number}`,
         state: issue.state,
         labels: issue.labels,
         createdDate: issue.createdAt,
@@ -239,12 +246,12 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
     };
   }
 
-  /** Adds the project, number and labels, so `app#12` can be searched for. */
+  /** Adds the reference and labels, so `app#12` can be searched for. */
   public toSearchableText(content: BaseContent): string {
-    const { project, number, labels } = content.metadata;
+    const { reference, labels } = content.metadata;
     return [
       super.toSearchableText(content),
-      `${String(project)}#${String(number)}`,
+      reference,
       ...(labels as string[]),
     ].join(' ');
   }
@@ -290,8 +297,13 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
   private async handleListIssues(
     payload: IssueTrackerTaskPayload,
   ): Promise<IssueTrackerTaskResult> {
-    const { project, page, startedAt, since } = payload;
-    const { issues, hasMore } = await this.listIssues(project, page, since);
+    const { project, page, startedAt, since, pageToken } = payload;
+    const { issues, hasMore, nextPageToken } = await this.listIssues(
+      project,
+      page,
+      since,
+      pageToken,
+    );
     const savedStates = await this.getContentState(
       issues.map((issue) => {
         return this.externalId(project, issue.number);
@@ -325,7 +337,11 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
       return new IssueTrackerTaskResult({
         output,
         tasks: [
-          new IssueTrackerTask('listIssues', { ...payload, page: page + 1 }),
+          new IssueTrackerTask('listIssues', {
+            ...payload,
+            page: page + 1,
+            pageToken: nextPageToken,
+          }),
         ],
       });
     }
@@ -369,12 +385,13 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
       this.externalId(project, ''),
     );
     let hasMore = true;
+    let pageToken: string | undefined;
     for (let page = 1; hasMore && missingIds.size > 0; page++) {
-      const result = await this.listIssues(project, page);
+      const result = await this.listIssues(project, page, undefined, pageToken);
       result.issues.forEach((issue) => {
         missingIds.delete(this.externalId(project, issue.number));
       });
-      hasMore = result.hasMore;
+      ({ hasMore, nextPageToken: pageToken } = result);
     }
 
     this.logger?.logWithContext(

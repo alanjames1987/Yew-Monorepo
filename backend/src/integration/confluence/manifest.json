@@ -1,0 +1,68 @@
+{
+  "manifest": "1.0.0",
+  "domain": "confluence",
+  "name": "Confluence",
+  "version": "1.0.0",
+  "description": "Integration for Confluence Cloud to index pages and blog posts",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "edition": "enterprise",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "It was only tested with made-up answers that follow Atlassian's API reference. Yew Search only reads, so it can't change anything in Confluence."
+  },
+  "controlFlow": [
+    {
+      "name": "siteUrl",
+      "label": "Site URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://your-company.atlassian.net"
+    },
+    {
+      "name": "email",
+      "label": "Email",
+      "type": "email",
+      "required": true,
+      "helpText": "The email address you sign in to Atlassian with."
+    },
+    {
+      "name": "apiToken",
+      "label": "API Token",
+      "type": "password",
+      "required": true,
+      "helpText": "Create one at id.atlassian.com, under Security, API tokens."
+    },
+    {
+      "name": "spaces",
+      "label": "Spaces",
+      "type": "text",
+      "required": false,
+      "placeholder": "ENG, HR",
+      "helpText": "Comma-separated space keys. Leave empty for every space you can see, except personal ones."
+    }
+  ],
+  "credentials": {
+    "siteUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Atlassian Cloud site address"
+    },
+    "email": {
+      "type": "string",
+      "required": true,
+      "description": "Atlassian account email"
+    },
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Atlassian API token"
+    },
+    "spaces": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated space keys"
+    }
+  }
+}

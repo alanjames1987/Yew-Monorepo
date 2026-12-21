@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
           type: 'category',
           label: 'Available Integrations',
           items: [
+            'integrations/confluence',
             'integrations/crawler',
             'integrations/ftp',
             'integrations/gitea-issues',
@@ -46,6 +47,7 @@ const sidebars: SidebarsConfig = {
             'integrations/google-calendar',
             'integrations/google-drive',
             'integrations/jellyfin',
+            'integrations/jira',
             'integrations/mattermost',
             'integrations/smb',
             'integrations/nextcloud-talk',

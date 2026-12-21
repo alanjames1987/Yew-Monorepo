@@ -1,4 +1,4 @@
-import { htmlToText } from './html-to-text';
+import { confluenceToText, htmlToText } from './html-to-text';
 
 describe('htmlToText', () => {
   it('keeps the words, on separate lines where they were', () => {
@@ -15,5 +15,18 @@ describe('htmlToText', () => {
   it('returns nothing for nothing', () => {
     expect(htmlToText('')).toBe('');
     expect(htmlToText(undefined)).toBe('');
+  });
+});
+
+describe('confluenceToText', () => {
+  it('keeps the text of macros and code blocks, without their settings', () => {
+    const storage =
+      '<p>Run:</p><ac:structured-macro ac:name="code"><ac:parameter ac:name="language">bash</ac:parameter>' +
+      '<ac:plain-text-body><![CDATA[if [ a < b ]; then echo "x & y"; fi]]></ac:plain-text-body></ac:structured-macro>' +
+      '<ac:image><ri:attachment ri:filename="chart.png" /></ac:image>';
+
+    expect(confluenceToText(storage)).toBe(
+      'Run:\n\nif [ a < b ]; then echo "x & y"; fi',
+    );
   });
 });

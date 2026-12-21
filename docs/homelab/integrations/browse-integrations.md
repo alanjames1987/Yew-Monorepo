@@ -26,6 +26,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 
 | Integration | What it indexes | Setup |
 |---|---|---|
+| [Confluence](/homelab/integrations/confluence) | Pages and blog posts in your spaces | An Atlassian API token |
 | [Crawler](/homelab/integrations/crawler) | The pages of a website | Needs the [web crawler add-on](/homelab/add-ons/web-crawler) |
 | [FTP Server](/homelab/integrations/ftp) | Documents and text files on an FTP server | The server's address and a login |
 | [Gitea Issues](/homelab/integrations/gitea-issues) | Issues and comments in your repositories | An access token |
@@ -35,6 +36,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Google Calendar](/homelab/integrations/google-calendar) | The events on your primary calendar | A Google Cloud project and OAuth client |
 | [Google Drive](/homelab/integrations/google-drive) | Google Docs, Sheets and Slides, documents and text files | A Google Cloud project and OAuth client |
 | [Jellyfin Subtitles](/homelab/integrations/jellyfin) | The subtitles in your movies and shows | A Jellyfin API key |
+| [Jira](/homelab/integrations/jira) | Issues and comments in your projects | An Atlassian API token |
 | [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
 | [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Talk](/homelab/integrations/nextcloud-talk) | Your Talk chat messages | A Nextcloud app password |

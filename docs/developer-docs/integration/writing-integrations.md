@@ -363,7 +363,9 @@ Throw `FileServerUnavailableError` when the server can't be reached or refuses t
 
 ### Issue Trackers
 
-A source with issues that belong to projects (GitHub, GitLab, Gitea) extends `IssueTrackerIntegration` from `_base/issue-tracker.ts`. It indexes each issue with its comments as one result, reads only changed issues after the first sync, and lists everything once a week to notice deleted ones. Your class adds `listProjects()`, `listIssues(project, page, since)` and `listComments(project, issue)`. List issues by creation date, so the pages don't shift when one is updated.
+A source with issues that belong to projects (GitHub, GitLab, Gitea, Jira) extends `IssueTrackerIntegration` from `_base/issue-tracker.ts`. It indexes each issue with its comments as one result, reads only changed issues after the first sync, and lists everything once a week to notice deleted ones. Your class adds `listProjects()`, `listIssues(project, page, since)` and `listComments(project, issue)`. List issues by creation date, so the pages don't shift when one is updated. A service that pages with a token returns `nextPageToken`, and gets it back as `pageToken`. Set `reference` when people call an issue something else than `project#number`, such as Jira's `APP-12`.
+
+Jira and Confluence sign in through `atlassianClient()` in `_base/atlassian.ts`.
 
 ### Chat
 
@@ -589,7 +591,8 @@ See `crawler/src/availability.ts` for a full example.
 | `hello-world` | `start`, `helloworld`, `goodbye` | `hello-<timestamp>`, `goodbye-<timestamp>` | None |
 | `crawler` | `start`, `crawlPage` | Normalized canonical URL (same host as the seed only) | A known page that now returns 404 |
 | `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory whose file or subdirectory is no longer in the listing (`getKnownExternalIds`) |
-| `gitea-issues`, `github-issues`, `gitlab-issues` | `start`, `listIssues`, `removeMissingIssues` | `<domain>:<project>#<number>` | A full listing once a week, and projects no longer listed |
+| `confluence` | `start`, `listPages`, `readPages`, `removeMissingPages` | `confluence:<spaceId>:<pages\|blogposts>:<id>` | Ids listed again after each sync, and spaces no longer listed |
+| `gitea-issues`, `github-issues`, `gitlab-issues`, `jira` | `start`, `listIssues`, `removeMissingIssues` | `<domain>:<project>#<number>` | A full listing once a week, and projects no longer listed |
 | `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |

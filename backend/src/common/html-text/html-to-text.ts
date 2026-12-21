@@ -28,3 +28,28 @@ const OPTIONS: HtmlToTextOptions = {
 export function htmlToText(html: string): string {
   return convert(html ?? '', OPTIONS).trim();
 }
+
+/**
+ * The text of a Confluence page, in its storage format. Macros keep their
+ * content, but not their settings, such as a code block's language.
+ */
+export function confluenceToText(storage: string): string {
+  // Code blocks keep their text in CDATA, which HTML has no place for
+  const html = (storage ?? '').replace(
+    /<!\[CDATA\[([\s\S]*?)\]\]>/g,
+    (_whole, text: string) => {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    },
+  );
+  return convert(html, {
+    ...OPTIONS,
+    selectors: [
+      ...OPTIONS.selectors,
+      { selector: 'ac\\:parameter', format: 'skip' },
+      { selector: 'ri\\:attachment', format: 'skip' },
+    ],
+  }).trim();
+}

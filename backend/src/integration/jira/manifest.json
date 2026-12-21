@@ -1,0 +1,68 @@
+{
+  "manifest": "1.0.0",
+  "domain": "jira",
+  "name": "Jira",
+  "version": "1.0.0",
+  "description": "Integration for Jira Cloud to index issues and their comments",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "edition": "enterprise",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "It was only tested with made-up answers that follow Atlassian's API reference. Yew Search only reads, so it can't change anything in Jira."
+  },
+  "controlFlow": [
+    {
+      "name": "siteUrl",
+      "label": "Site URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://your-company.atlassian.net"
+    },
+    {
+      "name": "email",
+      "label": "Email",
+      "type": "email",
+      "required": true,
+      "helpText": "The email address you sign in to Atlassian with."
+    },
+    {
+      "name": "apiToken",
+      "label": "API Token",
+      "type": "password",
+      "required": true,
+      "helpText": "Create one at id.atlassian.com, under Security, API tokens."
+    },
+    {
+      "name": "projects",
+      "label": "Projects",
+      "type": "text",
+      "required": false,
+      "placeholder": "APP, OPS",
+      "helpText": "Comma-separated project keys. Leave empty for every project you can see."
+    }
+  ],
+  "credentials": {
+    "siteUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Atlassian Cloud site address"
+    },
+    "email": {
+      "type": "string",
+      "required": true,
+      "description": "Atlassian account email"
+    },
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Atlassian API token"
+    },
+    "projects": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated project keys"
+    }
+  }
+}
