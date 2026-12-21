@@ -102,8 +102,11 @@ export class NextcloudCalendarIntegration extends BaseIntegration {
     const login = Buffer.from(
       `${username}:${stringValue(credentials.appPassword) ?? ''}`,
     ).toString('base64');
-    // CalDAV answers with absolute paths, so requests start at the origin
-    const url = new URL(this.serverUrl);
+    // CalDAV answers with absolute paths, so requests start at the origin.
+    // Registration builds every integration without credentials.
+    const url = URL.canParse(this.serverUrl)
+      ? new URL(this.serverUrl)
+      : new URL('http://localhost');
     this.homePath = `${url.pathname.replace(/\/$/, '')}/remote.php/dav/calendars/${username}/`;
     this.client = new ApiClient('Nextcloud', url.origin, {
       Authorization: `Basic ${login}`,

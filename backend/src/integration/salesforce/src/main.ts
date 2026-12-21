@@ -108,7 +108,7 @@ interface QueryResult<T> {
  */
 export class SalesforceIntegration extends IssueTrackerIntegration {
   private client: OAuthClient;
-  private site: string;
+  private integrationConfig: Record<string, unknown>;
   // Field labels by name, for each kind of record
   private labels = new Map<string, Map<string, string>>();
   // The fields shown apart from the others, such as the name
@@ -162,7 +162,16 @@ export class SalesforceIntegration extends IssueTrackerIntegration {
       credentialService,
       userIntegrationId,
     );
-    this.site = siteUrl(reservedCredential(credentials, '__integrationConfig'));
+    this.integrationConfig = reservedCredential(
+      credentials,
+      '__integrationConfig',
+    );
+  }
+
+  // Read when needed, since registration builds every integration without
+  // credentials, and a missing site URL throws
+  private get site(): string {
+    return siteUrl(this.integrationConfig);
   }
 
   /** Every kind the user can read. Checks the login too. */
