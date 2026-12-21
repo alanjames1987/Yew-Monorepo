@@ -1,0 +1,44 @@
+{
+  "manifest": "1.0.0",
+  "domain": "asana",
+  "name": "Asana",
+  "version": "1.0.0",
+  "description": "Integration for Asana to index tasks and their comments",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "edition": "enterprise",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "It was only tested with made-up answers that follow Asana's API reference. Yew Search only reads, so it can't change anything in Asana."
+  },
+  "controlFlow": [
+    {
+      "name": "apiToken",
+      "label": "Personal Access Token",
+      "type": "password",
+      "required": true,
+      "helpText": "Create one in Asana's developer console, under My settings, Apps, Manage developer apps."
+    },
+    {
+      "name": "projects",
+      "label": "Projects",
+      "type": "text",
+      "required": false,
+      "placeholder": "Website, Launch plan",
+      "helpText": "Comma-separated project names. Leave empty for every project you can see."
+    }
+  ],
+  "credentials": {
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Asana personal access token"
+    },
+    "projects": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated project names"
+    }
+  }
+}

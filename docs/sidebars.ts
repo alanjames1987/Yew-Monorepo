@@ -38,6 +38,7 @@ const sidebars: SidebarsConfig = {
           label: 'Available Integrations',
           items: [
             'integrations/s3',
+            'integrations/asana',
             'integrations/confluence',
             'integrations/crawler',
             'integrations/dropbox',

@@ -27,6 +27,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | Integration | What it indexes | Setup |
 |---|---|---|
 | [Amazon S3](/homelab/integrations/s3) | Documents and text files in a bucket, on AWS or S3-compatible storage | An access key |
+| [Asana](/homelab/integrations/asana) | Tasks and comments in your projects | An Asana personal access token |
 | [Confluence](/homelab/integrations/confluence) | Pages and blog posts in your spaces | An Atlassian API token |
 | [Crawler](/homelab/integrations/crawler) | The pages of a website | Needs the [web crawler add-on](/homelab/add-ons/web-crawler) |
 | [Dropbox](/homelab/integrations/dropbox) | Documents and text files in your Dropbox | A Dropbox app you create |
