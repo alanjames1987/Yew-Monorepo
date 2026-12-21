@@ -609,6 +609,7 @@ See `crawler/src/availability.ts` for a full example.
 | `rss` | `start`, `readFeed` | `rss:<feedHash>:<articleHash>` | Feeds taken off the list. Articles that leave a feed stay |
 | `s3` | `start`, `listDirectory`, `downloadFile` | Full key, with a leading slash | Same as `ftp` |
 | `smb` | `start`, `listDirectory`, `downloadFile` | Full path inside the share | Same as `ftp` |
+| `zendesk` | `start`, `listIssues`, `removeMissingIssues` | `zendesk:tickets#<id>` | Same as `jira`; tickets the export marks deleted are left out of the listing |
 | `trello` | `start`, `syncBoard` | `trello:<boardId>:<cardId>` | Known cards missing from a board's open cards, and every card of a board that's no longer indexed |
 
 Integration-specific notes:

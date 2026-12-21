@@ -1,0 +1,55 @@
+{
+  "manifest": "1.0.0",
+  "domain": "zendesk",
+  "name": "Zendesk",
+  "version": "1.0.0",
+  "description": "Integration for Zendesk Support to index tickets and their comments",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "edition": "enterprise",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "It was only tested with made-up answers that follow Zendesk's API reference. Yew Search only reads, so it can't change any ticket."
+  },
+  "controlFlow": [
+    {
+      "name": "siteUrl",
+      "label": "Zendesk URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://your-company.zendesk.com"
+    },
+    {
+      "name": "email",
+      "label": "Email",
+      "type": "email",
+      "required": true,
+      "helpText": "The email address of the Zendesk admin the token belongs to."
+    },
+    {
+      "name": "apiToken",
+      "label": "API Token",
+      "type": "password",
+      "required": true,
+      "helpText": "In Admin Center, open Apps and integrations, then Zendesk API, and add an API token. Reading every ticket needs an admin."
+    }
+  ],
+  "credentials": {
+    "siteUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Address of the Zendesk account"
+    },
+    "email": {
+      "type": "string",
+      "required": true,
+      "description": "Email address of a Zendesk admin"
+    },
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Zendesk API token"
+    }
+  }
+}

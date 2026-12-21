@@ -51,5 +51,6 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [RSS](/homelab/integrations/rss) | Articles in RSS, Atom and JSON feeds | The feeds' addresses |
 | [Slack](/homelab/integrations/slack) | Messages in your channels, with their replies | A Slack app you create in your workspace |
 | [Trello](/homelab/integrations/trello) | The cards on your boards | A Trello Power-Up, API key and token |
+| [Zendesk](/homelab/integrations/zendesk) | Tickets and comments | A Zendesk admin's API token |
 
 The list also shows **Hello World**, a test integration for developers. Don't add it. It doesn't read any real data, and every sync adds new placeholder results, such as "Hello World greeting", to your search.

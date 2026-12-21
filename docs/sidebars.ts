@@ -62,6 +62,7 @@ const sidebars: SidebarsConfig = {
             'integrations/rss',
             'integrations/slack',
             'integrations/trello',
+            'integrations/zendesk',
           ],
         },
         'integrations/my-integrations',
