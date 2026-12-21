@@ -41,6 +41,7 @@ const sidebars: SidebarsConfig = {
             'integrations/ftp',
             'integrations/gmail',
             'integrations/google-calendar',
+            'integrations/google-drive',
             'integrations/jellyfin',
             'integrations/smb',
             'integrations/nextcloud-talk',

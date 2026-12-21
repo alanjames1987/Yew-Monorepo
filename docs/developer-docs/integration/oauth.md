@@ -30,7 +30,7 @@ GET /v1/user-integration/oauth/:integration/authorize
 ```
 
 **Parameters:**
-- `:integration` - Integration domain (`gmail`, `google-calendar`)
+- `:integration` - Integration domain (such as `gmail` or `google-drive`)
 
 **Query Parameters:**
 - `name` - (optional) The name the user typed in the Add dialog. It's kept in the OAuth session and applied when the user integration is created.
@@ -97,6 +97,15 @@ Returns `{ url }`, an authorization URL for an existing user integration. It run
 ```
 
 `redirectUri` is always `${OAUTH_REDIRECT_BASE_URL}/v1/user-integration/oauth/${integrationDomain}/callback`.
+
+## Shared Code
+
+New OAuth integrations use `backend/src/integration/_base/oauth.ts` instead of writing this themselves. Describe the service in an `OAuthProvider` (its URLs and scopes) and:
+
+- The three static methods below are one line each: `authorizationUrl()`, `exchangeCode()` and `tokenCredentials()`.
+- `OAuthClient` makes the API calls. It adds the access token, refreshes it after a 401, and throws an `ApiError` the poller knows how to retry or turn into `reauth_required`.
+
+`google-drive/src/main.ts` is the example. Gmail and Google Calendar came first and have their own copies.
 
 ## Integration Requirements
 
@@ -184,6 +193,7 @@ The frontend renders both from the manifest, so an OAuth integration needs no fr
 |---|---|
 | Gmail | `gmail.readonly`, `gmail.labels` |
 | Google Calendar | `calendar.events.readonly` |
+| Google Drive | `drive.readonly` |
 
 ## Environment Configuration
 
@@ -237,6 +247,7 @@ When a Google API call returns 401, Gmail and Google Calendar call `refreshCrede
 **OAuth (`authType: "oauth"`):**
 - Gmail
 - Google Calendar
+- Google Drive
 
 **Credentials (`authType: "credentials"`):**
 - Crawler (seed URL and crawl settings; the proxy is configured for the whole install, not per integration)

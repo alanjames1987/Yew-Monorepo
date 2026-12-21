@@ -20,7 +20,7 @@ The new integration appears in [My Integrations](/homelab/integrations/my-integr
 
 Any [embedding config](/homelab/configs/embedding-configs) with [Always Apply](/homelab/configs/embedding-configs#always-apply) turned on is attached to the new integration automatically, so its content is embedded for meaning-based search as it syncs.
 
-Some integrations need setup before you can add them, such as a Google OAuth client for Gmail and Google Calendar, or an API key for Trello. Each integration's page below walks you through it.
+Some integrations need setup before you can add them, such as a Google OAuth client for Gmail, Google Calendar and Google Drive, or an API key for Trello. Each integration's page below walks you through it.
 
 ## Available Integrations
 
@@ -30,6 +30,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [FTP Server](/homelab/integrations/ftp) | Documents and text files on an FTP server | The server's address and a login |
 | [Gmail](/homelab/integrations/gmail) | Your email | A Google Cloud project and OAuth client |
 | [Google Calendar](/homelab/integrations/google-calendar) | The events on your primary calendar | A Google Cloud project and OAuth client |
+| [Google Drive](/homelab/integrations/google-drive) | Google Docs, Sheets and Slides, documents and text files | A Google Cloud project and OAuth client |
 | [Jellyfin Subtitles](/homelab/integrations/jellyfin) | The subtitles in your movies and shows | A Jellyfin API key |
 | [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Talk](/homelab/integrations/nextcloud-talk) | Your Talk chat messages | A Nextcloud app password |

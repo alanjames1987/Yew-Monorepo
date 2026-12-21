@@ -1,0 +1,59 @@
+{
+  "manifest": "1.0.0",
+  "domain": "google-drive",
+  "name": "Google Drive",
+  "version": "1.0.0",
+  "description": "Integration for Google Drive to find and index Google Docs, Sheets and Slides, documents and text files",
+  "author": "Yew Search",
+  "authType": "oauth",
+  "display": "external",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "Google Drive has only been tested against a simulated Drive so far. It asks for read-only access, so it can't change your files."
+  },
+  "controlFlow": [
+    {
+      "type": "link",
+      "name": "oauth_link",
+      "label": "Authorize Google Drive Access",
+      "url": "{{BACKEND_URL}}/v1/user-integration/oauth/google-drive/authorize",
+      "buttonText": "Connect to Google Drive",
+      "helpText": "Click the button above to authorize access to your Google Drive",
+      "openInNewTab": true
+    }
+  ],
+  "configFlow": [
+    {
+      "type": "text",
+      "name": "clientId",
+      "label": "Google OAuth Client ID",
+      "required": true,
+      "placeholder": "xxxxxxxx.apps.googleusercontent.com",
+      "helpText": "The Client ID from your own Google Cloud OAuth 2.0 credentials. You must configure this before connecting Google Drive."
+    },
+    {
+      "type": "password",
+      "name": "clientSecret",
+      "label": "Google OAuth Client Secret",
+      "required": true,
+      "helpText": "The Client Secret from your own Google Cloud OAuth 2.0 credentials. Stored securely and never shown again after saving."
+    }
+  ],
+  "credentials": {
+    "clientId": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client ID"
+    },
+    "clientSecret": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Client Secret"
+    },
+    "refreshToken": {
+      "type": "string",
+      "required": true,
+      "description": "OAuth2 Refresh Token"
+    }
+  }
+}
