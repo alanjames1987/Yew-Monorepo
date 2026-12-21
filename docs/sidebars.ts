@@ -53,6 +53,7 @@ const sidebars: SidebarsConfig = {
             'integrations/mattermost',
             'integrations/smb',
             'integrations/nextcloud-talk',
+            'integrations/notion',
             'integrations/paperless-ngx',
             'integrations/rss',
             'integrations/slack',

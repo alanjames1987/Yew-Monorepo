@@ -42,6 +42,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
 | [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Talk](/homelab/integrations/nextcloud-talk) | Your Talk chat messages | A Nextcloud app password |
+| [Notion](/homelab/integrations/notion) | Pages and database entries you share with it | A Notion internal integration |
 | [Paperless-ngx](/homelab/integrations/paperless-ngx) | Your documents, including the text of scans | A Paperless-ngx API token |
 | [RSS](/homelab/integrations/rss) | Articles in RSS, Atom and JSON feeds | The feeds' addresses |
 | [Slack](/homelab/integrations/slack) | Messages in your channels, with their replies | A Slack app you create in your workspace |
