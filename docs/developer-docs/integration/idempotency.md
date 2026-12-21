@@ -52,7 +52,7 @@ const newMessages = messages.filter((m) => {
 
 ### Re-Fetch When Your Copy Is Old
 
-Crawler and FTP use `getContentState()` to decide by age, following their `refreshMode` setting:
+Crawler, FTP and SMB use `getContentState()` to decide by age, following their `refreshMode` setting:
 
 | `refreshMode` | Behavior |
 |---|---|
@@ -64,7 +64,7 @@ Jellyfin compares the Etag it stored with each item's current Etag and re-downlo
 
 ### Detect Removed Items
 
-`getKnownExternalIds(prefix)` lets an integration that lists a whole namespace find ids that disappeared. FTP compares a directory listing with the known ids under that directory's path and emits `deleted: true` for the missing ones, including everything under a missing subdirectory. Jellyfin does the same per item with the `jellyfin:<itemId>:` prefix, and refuses to delete anything in a run where more than 10% of known items would go at once.
+`getKnownExternalIds(prefix)` lets an integration that lists a whole namespace find ids that disappeared. FTP and SMB compare a directory listing with the known ids under that directory's path and emit `deleted: true` for the missing ones, including everything under a missing subdirectory. Jellyfin does the same per item with the `jellyfin:<itemId>:` prefix, and refuses to delete anything in a run where more than 10% of known items would go at once.
 
 ## Forcing a Re-Sync
 
@@ -72,7 +72,7 @@ A user can force a full re-pull from the integration's page, which calls `POST /
 
 - Gmail ignores the stored `historyId` and walks the whole mailbox, without the `contentExists` filter.
 - Google Calendar ignores the stored sync token.
-- Crawler and FTP re-fetch everything the run reaches, ignoring `refreshMode`.
+- Crawler, FTP and SMB re-fetch everything the run reaches, ignoring `refreshMode`.
 - Jellyfin ignores stored Etags.
 
 `forceRefetch` is never saved to `sync_state`, so the next normal poll goes back to skipping. There is no per-id force. The storage rules above still apply during a forced re-sync, so unchanged rows are not rewritten.

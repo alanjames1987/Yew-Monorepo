@@ -31,6 +31,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Gmail](/homelab/integrations/gmail) | Your email | A Google Cloud project and OAuth client |
 | [Google Calendar](/homelab/integrations/google-calendar) | The events on your primary calendar | A Google Cloud project and OAuth client |
 | [Jellyfin Subtitles](/homelab/integrations/jellyfin) | The subtitles in your movies and shows | A Jellyfin API key |
+| [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Talk](/homelab/integrations/nextcloud-talk) | Your Talk chat messages | A Nextcloud app password |
 | [Trello](/homelab/integrations/trello) | The cards on your boards | A Trello Power-Up, API key and token |
 

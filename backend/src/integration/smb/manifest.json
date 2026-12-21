@@ -1,0 +1,167 @@
+{
+  "manifest": "1.0.0",
+  "domain": "smb",
+  "name": "Network Share (SMB)",
+  "version": "1.0.0",
+  "description": "Integration for SMB network shares, such as a NAS or a Windows shared folder, to find and index documents and text files",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "internal",
+  "controlFlow": [
+    {
+      "name": "host",
+      "label": "Server",
+      "type": "text",
+      "required": true,
+      "placeholder": "nas.example.com"
+    },
+    {
+      "name": "share",
+      "label": "Share",
+      "type": "text",
+      "required": true,
+      "placeholder": "documents",
+      "helpText": "The name of the shared folder, without the server or any slashes. For \\\\nas\\documents, enter documents."
+    },
+    {
+      "name": "username",
+      "label": "Username",
+      "type": "text",
+      "required": false,
+      "helpText": "Leave empty to connect as a guest, if the share allows it."
+    },
+    {
+      "name": "password",
+      "label": "Password",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "domain",
+      "label": "Domain",
+      "type": "text",
+      "required": false,
+      "placeholder": "EXAMPLE",
+      "helpText": "Only for Windows domain accounts."
+    },
+    {
+      "name": "port",
+      "label": "Port",
+      "type": "text",
+      "required": false,
+      "placeholder": "445",
+      "helpText": "Optional. Defaults to 445 when left empty."
+    },
+    {
+      "name": "baseLocation",
+      "label": "Base Directory",
+      "type": "text",
+      "required": false,
+      "placeholder": "/documents"
+    },
+    {
+      "name": "fileTypes",
+      "label": "File Types",
+      "type": "text",
+      "required": false,
+      "placeholder": ".pdf,.docx,.txt",
+      "helpText": "Comma-separated file extensions to download (e.g., .pdf,.docx,.txt). Leave empty to download every supported file: PDF, Word, Excel, PowerPoint and text files. Periods are optional."
+    },
+    {
+      "name": "recursive",
+      "label": "Scan subdirectories",
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "helpText": "When enabled, scans every subdirectory under the base directory, not just its top level."
+    },
+    {
+      "name": "refreshMode",
+      "label": "Refresh Mode",
+      "type": "text",
+      "required": false,
+      "placeholder": "new_only",
+      "helpText": "Use one of: new_only, stale_only, always."
+    },
+    {
+      "name": "refreshIntervalMinutes",
+      "label": "Refresh Interval (Minutes)",
+      "type": "text",
+      "required": false,
+      "placeholder": "1440",
+      "helpText": "Used when refreshMode=stale_only. Re-download when older than this age."
+    }
+  ],
+  "credentials": {
+    "host": {
+      "type": "string",
+      "required": true,
+      "description": "Server hostname or IP address"
+    },
+    "share": {
+      "type": "string",
+      "required": true,
+      "description": "Name of the shared folder"
+    },
+    "username": {
+      "type": "string",
+      "required": false,
+      "description": "Username. Empty connects as a guest"
+    },
+    "password": {
+      "type": "string",
+      "required": false,
+      "description": "Password"
+    },
+    "domain": {
+      "type": "string",
+      "required": false,
+      "description": "Windows domain or workgroup"
+    },
+    "port": {
+      "type": "number",
+      "required": false,
+      "default": 445,
+      "description": "Server port"
+    },
+    "baseLocation": {
+      "type": "string",
+      "required": false,
+      "default": "/",
+      "description": "Starting directory path inside the share"
+    },
+    "fileTypes": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated file extensions to download (e.g., .md,.txt). Leave empty to download every supported file."
+    },
+    "recursive": {
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "description": "Whether to recursively traverse subdirectories"
+    },
+    "maxDepth": {
+      "type": "number",
+      "required": false,
+      "default": 20,
+      "description": "Maximum directory recursion depth"
+    },
+    "maxFileBytes": {
+      "type": "number",
+      "required": false,
+      "default": 26214400,
+      "description": "Maximum bytes allowed per file download"
+    },
+    "refreshMode": {
+      "type": "string",
+      "required": false,
+      "description": "Download policy: new_only, stale_only, always"
+    },
+    "refreshIntervalMinutes": {
+      "type": "number",
+      "required": false,
+      "description": "Re-download age threshold in minutes for stale_only mode"
+    }
+  }
+}

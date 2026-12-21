@@ -42,6 +42,7 @@ const sidebars: SidebarsConfig = {
             'integrations/gmail',
             'integrations/google-calendar',
             'integrations/jellyfin',
+            'integrations/smb',
             'integrations/nextcloud-talk',
             'integrations/trello',
           ],

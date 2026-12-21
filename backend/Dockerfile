@@ -22,8 +22,11 @@ WORKDIR /app
 # ever invoke these - a text-only deployment never touches them. The
 # tesseract-ocr-all image-size cost is accepted for now; revisit when
 # integrations/their deps load dynamically (Home Assistant style).
+#
+# smbclient reads network shares for the SMB integration.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       mkvtoolnix ffmpeg tesseract-ocr tesseract-ocr-all \
+      smbclient \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=ocr-builder /usr/local/bin/subtile-ocr /usr/local/bin/subtile-ocr
 
