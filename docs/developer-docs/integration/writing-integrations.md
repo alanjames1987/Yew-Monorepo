@@ -598,6 +598,7 @@ See `crawler/src/availability.ts` for a full example.
 | `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |
+| `immich` | `start`, `listAssets` | `immich:<assetId>` | Known ids that weren't listed with a caption on any page, carried in the task payload |
 | `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
 | `nextcloud-talk-password` | `start`, `syncRoom` | `nextcloud-talk:<token>:<messageId>` | `message_deleted` and `history_cleared` system messages, and every message of a conversation that's no longer indexed |
 | `mattermost`, `slack` | `start`, `readChannel`, `readThreads` | `<domain>:<channelId>:<threadId>` | Mattermost lists changes since a time. Slack rereads 30 days, everything weekly, and removes saved threads missing from a page |

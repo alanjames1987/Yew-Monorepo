@@ -1,0 +1,38 @@
+{
+  "manifest": "1.0.0",
+  "domain": "immich",
+  "name": "Immich",
+  "version": "1.0.0",
+  "description": "Integration for Immich to index the captions on your photos and videos",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "Server URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://photos.example.com"
+    },
+    {
+      "name": "apiKey",
+      "label": "API Key",
+      "type": "password",
+      "required": true,
+      "helpText": "In Immich, open Account Settings, then API Keys, and create one with the asset.read and user.read permissions."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Address of the Immich server"
+    },
+    "apiKey": {
+      "type": "string",
+      "required": true,
+      "description": "Immich API key"
+    }
+  }
+}

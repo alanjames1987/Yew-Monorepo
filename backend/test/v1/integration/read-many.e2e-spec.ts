@@ -54,20 +54,9 @@ describe('IntegrationController (e2e)', () => {
         limit: 10,
       });
 
-      expect(response.body.pagination.total).toBeGreaterThan(0);
-
-      // check for the known "hello-world" integration
-      const integration = response.body.results.find((integration: any) => {
-        return integration.domain === 'hello-world';
-      });
-
-      expect(integration).toBeDefined();
-
-      expect(integration.name).toBe('Hello World');
-      expect(integration.description).toBeDefined();
-      expect(integration.version).toBeDefined();
-      expect(integration.availability).toEqual({ available: true });
-      expect(integration.notice.title).toBe('For testing only');
+      // More integrations than fit on a page
+      expect(response.body.pagination.total).toBeGreaterThan(10);
+      expect(response.body.results).toHaveLength(10);
 
       for (const result of response.body.results) {
         expect(typeof result.availability.available).toBe('boolean');
@@ -95,9 +84,13 @@ describe('IntegrationController (e2e)', () => {
 
       expect(response.body.pagination.total).toBe(1);
 
-      expect(response.body.results[0].name).toBe('Hello World');
-      expect(response.body.results[0].description).toBeDefined();
-      expect(response.body.results[0].version).toBeDefined();
+      const integration = response.body.results[0];
+      expect(integration.name).toBe('Hello World');
+      expect(integration.description).toBeDefined();
+      expect(integration.version).toBeDefined();
+      expect(integration.availability).toEqual({ available: true });
+      expect(integration.notice.title).toBe('For testing only');
+      expect(integration.edition).toBe('community');
     });
 
     it('(success) filter by inDomains', async () => {
