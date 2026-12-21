@@ -9,6 +9,7 @@
 const mockList = jest.fn();
 
 jest.mock('basic-ftp', () => ({
+  ...jest.requireActual('basic-ftp'),
   Client: jest.fn().mockImplementation(() => ({
     access: jest.fn(),
     list: mockList,

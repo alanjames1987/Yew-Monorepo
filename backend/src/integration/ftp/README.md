@@ -4,6 +4,10 @@ Walks an FTP server from a base directory and indexes its documents and text fil
 file is one result. FTP paths aren't browsable URLs, so the manifest sets
 `display: "internal"` and results open in Yew's own panel.
 
+The walking, refresh, delete detection and text reading described here live in
+`FileServerIntegration` (`_base/file-server.ts`), shared with SMB. This folder only
+lists directories and downloads files.
+
 Uses `basic-ftp`. The connection is opened in `initialize()` and closed in
 `shutdown()`, so every task opens and closes its own connection.
 
@@ -26,8 +30,8 @@ start -> listDirectory (base) -> downloadFile (one per file to fetch)
      skipping `.`, `..`, directories already visited on this path, and any
      past `maxDepth`.
 
-  A listing error is logged and the task returns what it has, so one bad
-  directory doesn't fail the sync.
+  A listing error in a subdirectory is logged and skipped, so one bad
+  directory doesn't fail the sync. One in the base directory fails the task.
 - **downloadFile** lists the parent directory again for the file's size and
   modified time, streams the file, and stops if it grows past
   `maxFileBytes`. `extractFileText()` (`backend/src/common/file-text/`) turns it
@@ -92,12 +96,7 @@ The manifest's `credentials` block declares `secure` (FTPS, default
 be set by sending them in `credentials` through the API
 (`POST /v1/user-integration` or `PATCH /v1/user-integration/:id`).
 
-The constructor applies the `maxFileBytes` default itself. It reads `maxDepth`
-straight from the stored credentials: only `FtpAuthCredentials` applies that
-default, and the task worker passes the raw stored object, so an integration
-created from the form runs with no depth limit.
-
-`port` does use the manifest default (21) through
+All of them, and `port` (21), fall back to the manifest default through
 `getCredentialWithManifestDefault`. `recursive` defaults to on, including
 for integrations saved before the field existed.
 
