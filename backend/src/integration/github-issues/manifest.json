@@ -1,0 +1,57 @@
+{
+  "manifest": "1.0.0",
+  "domain": "github-issues",
+  "name": "GitHub Issues",
+  "version": "1.0.0",
+  "description": "Integration for GitHub to index the issues and comments in your repositories",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "It has read public repositories from github.com, but signing in with a token and listing your own repositories haven't been tested yet. Yew Search only reads, so it can't change anything."
+  },
+  "controlFlow": [
+    {
+      "name": "apiToken",
+      "label": "Access Token",
+      "type": "password",
+      "required": true,
+      "placeholder": "github_pat_...",
+      "helpText": "A personal access token that can read issues."
+    },
+    {
+      "name": "projects",
+      "label": "Repositories",
+      "type": "text",
+      "required": false,
+      "placeholder": "octocat/hello-world",
+      "helpText": "Comma-separated owner/repository names. Leave empty for every repository the token can see. Public repositories that aren't yours work too."
+    },
+    {
+      "name": "serverUrl",
+      "label": "GitHub Enterprise Server URL",
+      "type": "text",
+      "required": false,
+      "placeholder": "https://github.example.com",
+      "helpText": "Only for your own GitHub Enterprise Server. Leave empty for github.com."
+    }
+  ],
+  "credentials": {
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "GitHub personal access token"
+    },
+    "projects": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated owner/repository names"
+    },
+    "serverUrl": {
+      "type": "string",
+      "required": false,
+      "description": "GitHub Enterprise Server address"
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "manifest": "1.0.0",
+  "domain": "gitlab-issues",
+  "name": "GitLab Issues",
+  "version": "1.0.0",
+  "description": "Integration for GitLab to index the issues and comments in your projects",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "It has read public projects from gitlab.com, but signing in with a token, listing your own projects and reading comments haven't been tested yet. Yew Search only reads, so it can't change anything."
+  },
+  "controlFlow": [
+    {
+      "name": "apiToken",
+      "label": "Access Token",
+      "type": "password",
+      "required": true,
+      "placeholder": "glpat-...",
+      "helpText": "A personal access token with the read_api scope."
+    },
+    {
+      "name": "projects",
+      "label": "Projects",
+      "type": "text",
+      "required": false,
+      "placeholder": "my-group/my-project",
+      "helpText": "Comma-separated project paths. Leave empty for every project you're a member of."
+    },
+    {
+      "name": "serverUrl",
+      "label": "Server URL",
+      "type": "text",
+      "required": false,
+      "placeholder": "https://gitlab.com",
+      "helpText": "Only for your own GitLab server. Leave empty for gitlab.com."
+    }
+  ],
+  "credentials": {
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "GitLab personal access token"
+    },
+    "projects": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated project paths"
+    },
+    "serverUrl": {
+      "type": "string",
+      "required": false,
+      "description": "GitLab server address",
+      "default": "https://gitlab.com"
+    }
+  }
+}

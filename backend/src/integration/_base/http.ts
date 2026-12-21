@@ -18,18 +18,15 @@ export class ApiError extends Error {
 
   constructor(
     service: string,
-    response: Response,
+    status: number,
+    headers: Record<string, string>,
     body: string,
     retryable: boolean,
   ) {
-    super(`${service} answered ${response.status}: ${body.slice(0, 300)}`);
-    this.status = response.status;
+    super(`${service} answered ${status}: ${body.slice(0, 300)}`);
+    this.status = status;
     this.retryable = retryable;
-    this.response = {
-      status: response.status,
-      data: parseObject(body),
-      headers: Object.fromEntries(response.headers),
-    };
+    this.response = { status, data: parseObject(body), headers };
   }
 }
 
@@ -117,11 +114,37 @@ export async function toApiError(
   response: Response,
 ): Promise<ApiError> {
   const body = await response.text();
-  // Google reports its rate limits as 403
-  const retryable =
-    response.status >= 500 ||
-    (response.status === 403 && /rateLimitExceeded/i.test(body));
-  return new ApiError(service, response, body, retryable);
+  const waitSeconds = rateLimitWait(response);
+  const headers = Object.fromEntries(response.headers);
+  if (waitSeconds !== null && !headers['retry-after']) {
+    headers['retry-after'] = String(waitSeconds);
+  }
+  // Google and GitHub report some rate limits as 403
+  const isRateLimited =
+    response.status === 403 &&
+    (waitSeconds !== null || /rate ?limit/i.test(body));
+  return new ApiError(
+    service,
+    response.status,
+    headers,
+    body,
+    response.status >= 500 || isRateLimited,
+  );
+}
+
+/** Seconds until a used-up rate limit resets, or null when it isn't one. */
+function rateLimitWait(response: Response): number | null {
+  const header = (name: string) => {
+    return (
+      response.headers.get(`x-ratelimit-${name}`) ??
+      response.headers.get(`ratelimit-${name}`)
+    );
+  };
+  if (![403, 429].includes(response.status) || header('remaining') !== '0') {
+    return null;
+  }
+  const resetAt = Number(header('reset')) * 1000;
+  return Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
 }
 
 function parseObject(body: string): Record<string, unknown> {

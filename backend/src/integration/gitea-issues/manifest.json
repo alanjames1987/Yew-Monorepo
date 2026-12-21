@@ -1,0 +1,51 @@
+{
+  "manifest": "1.0.0",
+  "domain": "gitea-issues",
+  "name": "Gitea Issues",
+  "version": "1.0.0",
+  "description": "Integration for Gitea and Forgejo to index the issues and comments in your repositories",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "Server URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://gitea.example.com"
+    },
+    {
+      "name": "apiToken",
+      "label": "Access Token",
+      "type": "password",
+      "required": true,
+      "helpText": "Create one under Settings, Applications, with read access to issues, repositories and your user."
+    },
+    {
+      "name": "projects",
+      "label": "Repositories",
+      "type": "text",
+      "required": false,
+      "placeholder": "owner/repository",
+      "helpText": "Comma-separated owner/repository names. Leave empty for every repository you can access."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Gitea or Forgejo server address"
+    },
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Gitea access token"
+    },
+    "projects": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated owner/repository names"
+    }
+  }
+}
