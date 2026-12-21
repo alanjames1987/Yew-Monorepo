@@ -1,0 +1,73 @@
+{
+  "manifest": "1.0.0",
+  "domain": "microsoft-teams",
+  "name": "Microsoft Teams",
+  "version": "1.0.0",
+  "description": "Integration for Microsoft Teams to index channel conversations and chats",
+  "author": "Yew Search",
+  "authType": "oauth",
+  "display": "external",
+  "edition": "enterprise",
+  "notice": {
+    "title": "New, and not yet tested with a real account",
+    "message": "Microsoft Teams has only been tested against made-up answers that follow Microsoft Graph's API reference. It asks for read-only access to your teams and chats, so it can't post, change or delete anything."
+  },
+  "configFlow": [
+    {
+      "type": "text",
+      "name": "clientId",
+      "label": "Application (Client) ID",
+      "required": true,
+      "placeholder": "00000000-0000-0000-0000-000000000000",
+      "helpText": "From the app you register in Microsoft Entra ID. You must configure this before connecting Microsoft Teams."
+    },
+    {
+      "type": "password",
+      "name": "clientSecret",
+      "label": "Client Secret",
+      "required": true,
+      "helpText": "A client secret's value from the same app. Stored securely and never shown again after saving."
+    },
+    {
+      "type": "text",
+      "name": "tenantId",
+      "label": "Directory (Tenant) ID",
+      "required": false,
+      "placeholder": "00000000-0000-0000-0000-000000000000",
+      "helpText": "Needed when the app is registered for your organization only, which is the default. Leave empty for an app open to any account."
+    }
+  ],
+  "controlFlow": [
+    {
+      "type": "link",
+      "name": "oauth_link",
+      "label": "Authorize Microsoft Teams Access",
+      "url": "{{BACKEND_URL}}/v1/user-integration/oauth/microsoft-teams/authorize",
+      "buttonText": "Connect to Microsoft Teams",
+      "helpText": "Click the button above to sign in with Microsoft and allow read-only access to your teams and chats",
+      "openInNewTab": true
+    }
+  ],
+  "credentials": {
+    "clientId": {
+      "type": "string",
+      "required": true,
+      "description": "Microsoft Entra application (client) ID"
+    },
+    "clientSecret": {
+      "type": "string",
+      "required": true,
+      "description": "Microsoft Entra client secret"
+    },
+    "tenantId": {
+      "type": "string",
+      "required": false,
+      "description": "Microsoft Entra directory (tenant) ID"
+    },
+    "refreshToken": {
+      "type": "string",
+      "required": false,
+      "description": "OAuth refresh token"
+    }
+  }
+}
