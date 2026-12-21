@@ -54,6 +54,8 @@ const sidebars: SidebarsConfig = {
             'integrations/jira',
             'integrations/mattermost',
             'integrations/smb',
+            'integrations/nextcloud-calendar',
+            'integrations/nextcloud-notes',
             'integrations/nextcloud-talk',
             'integrations/notion',
             'integrations/paperless-ngx',

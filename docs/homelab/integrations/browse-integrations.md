@@ -43,6 +43,8 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Jira](/homelab/integrations/jira) | Issues and comments in your projects | An Atlassian API token |
 | [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
 | [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
+| [Nextcloud Calendar](/homelab/integrations/nextcloud-calendar) | The events in your calendars | A Nextcloud app password |
+| [Nextcloud Notes](/homelab/integrations/nextcloud-notes) | Your notes | A Nextcloud app password |
 | [Nextcloud Talk](/homelab/integrations/nextcloud-talk) | Your Talk chat messages | A Nextcloud app password |
 | [Notion](/homelab/integrations/notion) | Pages and database entries you share with it | A Notion internal integration |
 | [Paperless-ngx](/homelab/integrations/paperless-ngx) | Your documents, including the text of scans | A Paperless-ngx API token |

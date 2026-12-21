@@ -1,0 +1,64 @@
+{
+  "manifest": "1.0.0",
+  "domain": "nextcloud-calendar",
+  "name": "Nextcloud Calendar",
+  "version": "1.0.0",
+  "description": "Integration for Nextcloud Calendar to index your events",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "Nextcloud Server URL",
+      "type": "url",
+      "required": true,
+      "placeholder": "https://nextcloud.example.com",
+      "helpText": "The address you open Nextcloud at, with no trailing path."
+    },
+    {
+      "name": "username",
+      "label": "Username",
+      "type": "text",
+      "required": true,
+      "helpText": "Your Nextcloud login name."
+    },
+    {
+      "name": "appPassword",
+      "label": "App Password",
+      "type": "password",
+      "required": true,
+      "helpText": "In Nextcloud, open Settings > Security > Devices & sessions, enter a name such as Yew Search and create a new app password. Your normal password won't work if you use two-factor sign-in."
+    },
+    {
+      "name": "calendars",
+      "label": "Calendars",
+      "type": "text",
+      "required": false,
+      "placeholder": "Personal, Work",
+      "helpText": "Optional. Comma-separated calendar names. Leave empty to index every calendar you can see, including ones shared with you."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Base URL of the Nextcloud server"
+    },
+    "username": {
+      "type": "string",
+      "required": true,
+      "description": "Nextcloud login name"
+    },
+    "appPassword": {
+      "type": "string",
+      "required": true,
+      "description": "Nextcloud app password for the user"
+    },
+    "calendars": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated calendar names"
+    }
+  }
+}
