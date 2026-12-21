@@ -349,6 +349,8 @@ this.client = new ApiClient('Paperless-ngx', serverUrl, { Authorization: `Token 
 
 A failed request throws an `ApiError` with the fields the poller reads, so it retries what's worth retrying and marks a refused login as `reauth_required`. For OAuth, `OAuthClient` does the same and refreshes tokens. See [Integration OAuth Standards](./oauth.md#shared-code).
 
+For HTML, such as an article or a wiki page, use `htmlToText(html)` from `src/common/html-text/html-to-text.ts`. It keeps paragraphs, lists and tables readable, and drops the markup.
+
 ### File Servers
 
 A source that holds files in directories (FTP, a network share) extends `FileServerIntegration` from `_base/file-server.ts` instead of `BaseIntegration`. It already has the tasks, delete detection, refresh modes, size and depth limits and text reading. Your class only adds:
@@ -358,6 +360,10 @@ A source that holds files in directories (FTP, a network share) extends `FileSer
 - `sourceOf(path)`: optional, what a result shows as its location.
 
 Throw `FileServerUnavailableError` when the server can't be reached or refuses the login, so the task fails and is retried. Copy the shared fields (`baseLocation`, `fileTypes`, `recursive`, `maxDepth`, `maxFileBytes`, `refreshMode`, `refreshIntervalMinutes`) from an existing manifest. `smb/src/main.ts` is the shortest example.
+
+### Issue Trackers
+
+A source with issues that belong to projects (GitHub, GitLab, Gitea) extends `IssueTrackerIntegration` from `_base/issue-tracker.ts`. It indexes each issue with its comments as one result, reads only changed issues after the first sync, and lists everything once a week to notice deleted ones. Your class adds `listProjects()`, `listIssues(project, page, since)` and `listComments(project, issue)`. List issues by creation date, so the pages don't shift when one is updated.
 
 ### Reading Files
 
@@ -575,12 +581,14 @@ See `crawler/src/availability.ts` for a full example.
 | `hello-world` | `start`, `helloworld`, `goodbye` | `hello-<timestamp>`, `goodbye-<timestamp>` | None |
 | `crawler` | `start`, `crawlPage` | Normalized canonical URL (same host as the seed only) | A known page that now returns 404 |
 | `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory whose file or subdirectory is no longer in the listing (`getKnownExternalIds`) |
+| `gitea-issues`, `github-issues`, `gitlab-issues` | `start`, `listIssues`, `removeMissingIssues` | `<domain>:<project>#<number>` | A full listing once a week, and projects no longer listed |
 | `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |
 | `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
 | `nextcloud-talk-password` | `start`, `syncRoom` | `nextcloud-talk:<token>:<messageId>` | `message_deleted` and `history_cleared` system messages, and every message of a conversation that's no longer indexed |
 | `paperless-ngx` | `start`, `readDocuments` | `paperless-ngx:<documentId>` | Known ids missing from the full list, each confirmed by id |
+| `rss` | `start`, `readFeed` | `rss:<feedHash>:<articleHash>` | Feeds taken off the list. Articles that leave a feed stay |
 | `smb` | `start`, `listDirectory`, `downloadFile` | Full path inside the share | Same as `ftp` |
 | `trello` | `start`, `syncBoard` | `trello:<boardId>:<cardId>` | Known cards missing from a board's open cards, and every card of a board that's no longer indexed |
 

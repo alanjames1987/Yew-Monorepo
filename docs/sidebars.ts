@@ -39,6 +39,9 @@ const sidebars: SidebarsConfig = {
           items: [
             'integrations/crawler',
             'integrations/ftp',
+            'integrations/gitea-issues',
+            'integrations/github-issues',
+            'integrations/gitlab-issues',
             'integrations/gmail',
             'integrations/google-calendar',
             'integrations/google-drive',
@@ -46,6 +49,7 @@ const sidebars: SidebarsConfig = {
             'integrations/smb',
             'integrations/nextcloud-talk',
             'integrations/paperless-ngx',
+            'integrations/rss',
             'integrations/trello',
           ],
         },
