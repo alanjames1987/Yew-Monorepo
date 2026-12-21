@@ -16,7 +16,8 @@ import {
 export interface OAuthProvider {
   name: string; // Shown in errors, e.g. "Google Drive"
   // Either may hold {tenant}, for the tenantId in the integration's
-  // configuration, or "common" without one (Microsoft)
+  // configuration or "common" without one (Microsoft), or {site}, for its
+  // siteUrl (Salesforce's My Domain)
   authorizeUrl: string;
   tokenUrl: string;
   scopes: string[];
@@ -33,7 +34,9 @@ export function authorizationUrl(
   integrationConfig?: Record<string, unknown>,
 ): string {
   const { clientId } = clientOf(provider, integrationConfig);
-  const url = new URL(withTenant(provider.authorizeUrl, integrationConfig));
+  const url = new URL(
+    withPlaceholders(provider.authorizeUrl, integrationConfig),
+  );
   url.search = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
@@ -145,7 +148,7 @@ async function requestTokens(
   grant: Record<string, string>,
 ): Promise<Record<string, unknown>> {
   const { clientId, clientSecret } = clientOf(provider, integrationConfig);
-  const tokenUrl = withTenant(provider.tokenUrl, integrationConfig);
+  const tokenUrl = withPlaceholders(provider.tokenUrl, integrationConfig);
   const response = await sendRequest(provider.name, tokenUrl, {
     method: 'POST',
     headers: { Accept: 'application/json' },
@@ -177,10 +180,29 @@ function clientOf(
   return { clientId, clientSecret };
 }
 
-function withTenant(
+function withPlaceholders(
   url: string,
   integrationConfig: Record<string, unknown> | undefined,
 ): string {
   const tenant = stringValue(integrationConfig?.tenantId)?.trim() || 'common';
-  return url.replace('{tenant}', encodeURIComponent(tenant));
+  return url
+    .replace('{tenant}', encodeURIComponent(tenant))
+    .replace('{site}', () => {
+      return siteUrl(integrationConfig);
+    });
+}
+
+/** The https origin of the siteUrl in the integration's configuration. */
+export function siteUrl(
+  integrationConfig: Record<string, unknown> | undefined,
+): string {
+  const site = stringValue(integrationConfig?.siteUrl)?.trim() ?? '';
+  try {
+    const url = new URL(/^https?:\/\//i.test(site) ? site : `https://${site}`);
+    return `https://${url.host}`;
+  } catch {
+    throw new Error(
+      'The integration is not configured: set its site URL in the integration configuration before connecting.',
+    );
+  }
 }

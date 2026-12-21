@@ -62,6 +62,7 @@ const sidebars: SidebarsConfig = {
             'integrations/outlook',
             'integrations/paperless-ngx',
             'integrations/rss',
+            'integrations/salesforce',
             'integrations/slack',
             'integrations/trello',
             'integrations/zendesk',

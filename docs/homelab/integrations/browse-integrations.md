@@ -51,6 +51,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Outlook](/homelab/integrations/outlook) | Your email in Outlook and Microsoft 365 | An app you register in Microsoft Entra |
 | [Paperless-ngx](/homelab/integrations/paperless-ngx) | Your documents, including the text of scans | A Paperless-ngx API token |
 | [RSS](/homelab/integrations/rss) | Articles in RSS, Atom and JSON feeds | The feeds' addresses |
+| [Salesforce](/homelab/integrations/salesforce) | Accounts, contacts, opportunities, cases and leads | An External Client App you create in Salesforce |
 | [Slack](/homelab/integrations/slack) | Messages in your channels, with their replies | A Slack app you create in your workspace |
 | [Trello](/homelab/integrations/trello) | The cards on your boards | A Trello Power-Up, API key and token |
 | [Zendesk](/homelab/integrations/zendesk) | Tickets and comments | A Zendesk admin's API token |

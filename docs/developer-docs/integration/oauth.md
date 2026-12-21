@@ -196,6 +196,7 @@ The frontend renders both from the manifest, so an OAuth integration needs no fr
 | Google Drive | `drive.readonly` |
 | Dropbox | `account_info.read`, `files.metadata.read`, `files.content.read` |
 | Outlook | `offline_access`, `User.Read`, `Mail.Read` |
+| Salesforce | `api`, `refresh_token` |
 | Microsoft Teams | `offline_access`, `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All`, `Chat.Read` |
 
 ## Environment Configuration
@@ -254,6 +255,7 @@ When a Google API call returns 401, Gmail and Google Calendar call `refreshCrede
 - Dropbox
 - Outlook
 - Microsoft Teams
+- Salesforce
 
 **Credentials (`authType: "credentials"`):**
 - Crawler (seed URL and crawl settings; the proxy is configured for the whole install, not per integration)
