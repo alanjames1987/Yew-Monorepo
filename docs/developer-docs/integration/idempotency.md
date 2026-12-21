@@ -64,7 +64,7 @@ Jellyfin compares the Etag it stored with each item's current Etag and re-downlo
 
 ### Detect Removed Items
 
-`getKnownExternalIds(prefix)` lets an integration that lists a whole namespace find ids that disappeared. FTP compares a directory listing with the known ids under that directory's path and emits `deleted: true` for the missing ones. Jellyfin does the same per item with the `jellyfin:<itemId>:` prefix, and refuses to delete anything in a run where more than 10% of known items would go at once.
+`getKnownExternalIds(prefix)` lets an integration that lists a whole namespace find ids that disappeared. FTP compares a directory listing with the known ids under that directory's path and emits `deleted: true` for the missing ones, including everything under a missing subdirectory. Jellyfin does the same per item with the `jellyfin:<itemId>:` prefix, and refuses to delete anything in a run where more than 10% of known items would go at once.
 
 ## Forcing a Re-Sync
 

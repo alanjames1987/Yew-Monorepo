@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import { INestApplication } from '@nestjs/common';
 
 import { default as request } from 'supertest';
@@ -303,5 +306,66 @@ describe('FTP update/delete reconciliation (e2e)', () => {
     );
     expect(after[0].deleted_at).not.toBeNull();
     expect(deleteOneSpy).toHaveBeenCalled();
+  });
+
+  it('reads documents, and keeps one it cannot read without its text', async () => {
+    for (const filename of ['sample.pdf', 'sample.docx', 'scanned.pdf']) {
+      await ftp.writeFile(
+        filename,
+        readFileSync(join(__dirname, '../../fixtures/file-text', filename)),
+      );
+    }
+    await ftp.writeFile('long.txt', `${'word '.repeat(20000)}lastword`);
+
+    const userIntegrationId = await createFtpIntegration({
+      refreshMode: 'new_only',
+    });
+    await runSyncPass(userIntegrationId);
+
+    const rows = await options.dataSource.query(
+      `SELECT external_id, searchable_text, content->'metadata'->>'textFailure' AS failure
+       FROM user_integration_content WHERE user_integration_id = $1`,
+      [userIntegrationId],
+    );
+    const byPath = new Map<string, any>(
+      rows.map((row: any) => [row.external_id, row]),
+    );
+    expect(byPath.get('/sample.pdf').searchable_text).toContain(
+      'Signed on the second page',
+    );
+    expect(byPath.get('/sample.docx').searchable_text).toContain('Contoso');
+    expect(byPath.get('/long.txt').searchable_text).toContain('lastword');
+    expect(byPath.get('/scanned.pdf')).toMatchObject({
+      searchable_text: 'scanned.pdf /scanned.pdf',
+      failure: 'no-text',
+    });
+
+    // Nothing changed, so nothing is downloaded or saved again - including
+    // the file with no text
+    indexOneSpy.mockClear();
+    const runTaskSpy = jest.spyOn(FtpIntegration.prototype, 'runTask');
+    await runSyncPass(userIntegrationId);
+    const taskTypes = runTaskSpy.mock.calls.map(([task]) => task.type);
+    runTaskSpy.mockRestore();
+    expect(taskTypes).toEqual(['start']);
+    expect(indexOneSpy).not.toHaveBeenCalled();
+  });
+
+  it('soft-deletes the files of a removed folder on the next sync', async () => {
+    await ftp.writeFile('kept.txt', 'stays');
+    await ftp.writeFile('old/deep/report.txt', 'goes away');
+    const userIntegrationId = await createFtpIntegration({
+      recursive: 'true',
+    });
+    await runSyncPass(userIntegrationId);
+
+    await ftp.removeDirectory('old');
+    await runSyncPass(userIntegrationId);
+
+    const rows = await options.dataSource.query(
+      'SELECT external_id FROM user_integration_content WHERE user_integration_id = $1 AND deleted_at IS NOT NULL',
+      [userIntegrationId],
+    );
+    expect(rows).toEqual([{ external_id: '/old/deep/report.txt' }]);
   });
 });

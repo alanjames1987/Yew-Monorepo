@@ -2,8 +2,8 @@
   "manifest": "1.0.0",
   "domain": "ftp",
   "name": "FTP Server",
-  "version": "1.0.0",
-  "description": "Integration for FTP servers to discover and download text files",
+  "version": "1.1.0",
+  "description": "Integration for FTP servers to find and index documents and text files",
   "author": "Yew Search",
   "authType": "credentials",
   "display": "internal",
@@ -47,8 +47,8 @@
       "label": "File Types",
       "type": "text",
       "required": false,
-      "placeholder": ".md,.txt,.json",
-      "helpText": "Comma-separated file extensions to download (e.g., .md,.txt). Leave empty to download all UTF-8 readable files. Periods are optional and will be stripped."
+      "placeholder": ".pdf,.docx,.txt",
+      "helpText": "Comma-separated file extensions to download (e.g., .pdf,.docx,.txt). Leave empty to download every supported file: PDF, Word, Excel, PowerPoint and text files. Periods are optional."
     },
     {
       "name": "recursive",
@@ -106,7 +106,7 @@
     "fileTypes": {
       "type": "string",
       "required": false,
-      "description": "Comma-separated file extensions to download (e.g., .md,.txt). Periods are stripped when saving. Leave empty to download all UTF-8 readable files."
+      "description": "Comma-separated file extensions to download (e.g., .md,.txt). Leave empty to download every supported file."
     },
     "recursive": {
       "type": "boolean",
@@ -123,7 +123,7 @@
     "maxFileBytes": {
       "type": "number",
       "required": false,
-      "default": 5242880,
+      "default": 26214400,
       "description": "Maximum bytes allowed per file download"
     },
     "refreshMode": {

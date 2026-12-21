@@ -21,8 +21,9 @@ export interface FakeFtpServer {
   username: string;
   password: string;
   baseLocation: string;
-  writeFile(relativePath: string, content: string): Promise<void>;
+  writeFile(relativePath: string, content: string | Buffer): Promise<void>;
   removeFile(relativePath: string): Promise<void>;
+  removeDirectory(relativePath: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -60,13 +61,18 @@ export async function startFakeFtpServer(): Promise<FakeFtpServer> {
     username: FAKE_FTP_USERNAME,
     password: FAKE_FTP_PASSWORD,
     baseLocation: '/',
-    writeFile: async (relativePath: string, content: string) => {
+    writeFile: async (relativePath: string, content: string | Buffer) => {
       const fullPath = path.join(rootDir, relativePath);
       await fs.promises.mkdir(path.dirname(fullPath), { recursive: true });
       await fs.promises.writeFile(fullPath, content, 'utf-8');
     },
     removeFile: async (relativePath: string) => {
       await fs.promises.unlink(path.join(rootDir, relativePath));
+    },
+    removeDirectory: async (relativePath: string) => {
+      await fs.promises.rm(path.join(rootDir, relativePath), {
+        recursive: true,
+      });
     },
     close: async () => {
       await server.close();

@@ -7,9 +7,9 @@ import DocVideo from '@site/src/components/DocVideo';
 
 # FTP Server
 
-Downloads text files from an FTP server and indexes them.
+Downloads documents and text files from an FTP server and indexes them.
 
-**Objective:** index the text files on an FTP server in Yew Search.
+**Objective:** index the documents and text files on an FTP server in Yew Search.
 
 **Done when:** your files show up in search results.
 
@@ -39,7 +39,7 @@ The first sync starts in the background.
 | Username | (required) | |
 | Password | (required) | |
 | Base Directory | `/` | The folder to start in |
-| File Types | (all) | Comma-separated extensions to download, such as `.md,.txt,.json`. Leave it empty to download files with common text extensions (such as `.txt`, `.md`, `.csv`, `.json`, source code and subtitle files). Files with no extension, such as `Makefile`, are skipped. |
+| File Types | (all) | Comma-separated extensions to download, such as `.pdf,.docx,.txt`. Leave it empty to download PDF, Word, Excel and PowerPoint files (`.pdf`, `.docx`, `.xlsx`, `.pptx`) and files with common text extensions (such as `.txt`, `.md`, `.csv`, `.json`, source code and subtitle files). The older `.doc`, `.xls` and `.ppt` formats aren't supported. Files with no extension, such as `Makefile`, are skipped. |
 | Scan subdirectories | on | Also scan the folders under the base directory |
 | Refresh Mode | `new_only` | Which files to download again on later syncs (see [Refresh Mode](#refresh-mode)) |
 | Refresh Interval (Minutes) | `1440` | With `stale_only`, how old a file must be before it's downloaded again |
@@ -48,10 +48,11 @@ The first sync starts in the background.
 
 ## What It Indexes
 
-- Files up to 5 MB. Larger files are skipped.
+- Files up to 25 MB. Larger files are skipped.
 - Folders up to 8 levels below the base directory.
-- The title is the file name, and the result shows the file's path. The file's text and its path are searchable, up to 50,000 characters.
-- When a file Yew Search already has is no longer in its folder, Yew Search removes it from search.
+- The title is the file name, and the result shows the file's path. The file's text and its path are searchable, up to 900,000 characters of text (a few hundred pages).
+- A file with no readable text, such as a scanned PDF or one that needs a password, can be found by its name and path only.
+- When a file or folder is removed from the server, Yew Search removes it from search. If the whole base directory is suddenly empty, files in its subfolders are kept, in case a disk just isn't mounted.
 
 FTP results open inside Yew Search, in a side panel on the search page, since there's no web page to link to.
 

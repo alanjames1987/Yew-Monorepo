@@ -339,6 +339,20 @@ Build it in your `toContent(raw)` method, which is the one place per integration
 
 `toSearchableText(content)` defaults to `title` and `body` joined by a space. Override it when you want extra searchable terms that aren't in `body`. Set `searchableText: this.toSearchableText(content)` on every non-delete output.
 
+### Reading Files
+
+An integration that downloads files gets their text from `extractFileText()` in `backend/src/common/file-text/`, whatever the source is. It reads PDF, `.docx`, `.xlsx`, `.pptx` and plain text:
+
+```typescript
+const extracted = await extractFileText({ bytes, filename, mimeType, maxBytes });
+```
+
+A file it can't read is a normal result, `{ ok: false, reason }`, not an exception. The reasons are `encrypted`, `no-text` (usually a scan), `too-large`, `unsupported` and `corrupt`. Save the item anyway with an empty `body` and the reason in `metadata`, as FTP does: it stays findable by name, and isn't downloaded again on every sync.
+
+Text is cut at 900,000 characters, and `truncated` says when that happened. OpenSearch can't highlight a field over 1,000,000 characters, so don't raise it.
+
+Use `isReadableFilename()` to decide what to download. To add a format, write a parser function and add it to `DOCUMENT_PARSERS` and `DOCUMENT_MIME_TYPES`.
+
 ### Database Storage
 
 Saved outputs go to the `user_integration_content` table (`backend/src/v1/user-integration-content/entities/user-integration-content.entity.ts`):
@@ -540,7 +554,7 @@ See `crawler/src/availability.ts` for a full example.
 |---|---|---|---|
 | `hello-world` | `start`, `helloworld`, `goodbye` | `hello-<timestamp>`, `goodbye-<timestamp>` | None |
 | `crawler` | `start`, `crawlPage` | Normalized canonical URL (same host as the seed only) | A known page that now returns 404 |
-| `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory that are no longer in the listing (`getKnownExternalIds`) |
+| `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory whose file or subdirectory is no longer in the listing (`getKnownExternalIds`) |
 | `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
@@ -550,7 +564,7 @@ See `crawler/src/availability.ts` for a full example.
 Integration-specific notes:
 
 - **Crawler** renders every page through the headless browser add-on (`HEADLESS_CRAWLER_URL`). On a status listed in `HEADLESS_CRAWLER_ROTATE_ON_STATUS` it asks the Tor proxy for a new identity and throws a retryable error.
-- **FTP** has manifest-only credentials not shown in the form: `maxDepth` (8), `maxFileBytes` (5 MB) and `secure` (FTPS, off). Files are filtered by extension: the user's `fileTypes` list, or a built-in list of text extensions when it's empty. `display` is `internal`.
+- **FTP** has manifest-only credentials not shown in the form: `maxDepth` (8), `maxFileBytes` (25 MB) and `secure` (FTPS, off). Files are filtered by extension: the user's `fileTypes` list, or every type `extractFileText()` reads when it's empty (see [Reading Files](#reading-files)). `display` is `internal`.
 - **Google Calendar** reads the primary calendar, expands recurring events into single occurrences (`singleEvents: true`), includes every past event, and indexes up to `maxFutureDays` ahead (default 180, from `user_integration.config`). Sync tokens can't carry `timeMax`, so `extendWindow` picks up events as the window moves forward.
 - **Jellyfin** OCRs image subtitles (DVDSUB, PGS) with `ffmpeg`, `mkvextract` and `subtile-ocr`, which must be in the worker's container image. `ocrThreads` caps the CPU per job.
 - **Nextcloud Talk - Password** reads each conversation forward from the last message id saved in `sync_state` key `room:<token>` (`lookIntoFuture=1`, `timeout=0`), so the first sync from id 0 is the backfill and later ones read only what's new. It stops after 10 pages of 200 and queues a follow-up `syncRoom`. Edits and deletes arrive as new system messages pointing at the original. Every request passes `setReadMarker=0`, `markNotificationsAsRead=0` and `noStatusUpdate=1`, so syncing never changes read state or the user's online status.

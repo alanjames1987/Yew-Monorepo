@@ -1,9 +1,9 @@
 {
   "name": "ftp-integration",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "dist/main.js",
   "type": "commonjs",
-  "description": "Integration to fetch and index text files from FTP servers.",
+  "description": "Integration to fetch and index documents and text files from FTP servers.",
   "author": "Yew Search",
   "scripts": {
     "build": "tsc",

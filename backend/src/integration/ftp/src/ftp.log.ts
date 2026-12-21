@@ -17,8 +17,8 @@ export const ftpLogs = createLogs('ftpLogs', {
   handleDownloadFileStarted: 'Download file started for $FULL_PATH',
   errorClosingConnection: 'Error closing connection with error: $ERROR',
   itemsListed: 'Listed $ITEM_COUNT items in $CURRENT_PATH',
-  textFilesFiltered:
-    'Filtered to $TEXT_FILE_COUNT text files from $TOTAL_FILE_COUNT total files',
+  readableFilesFiltered:
+    'Filtered to $READABLE_FILE_COUNT readable files from $TOTAL_FILE_COUNT total files',
   handleListDirectoryDepthExceeded:
     'List directory skipped because depth $DEPTH exceeds max depth $MAX_DEPTH',
   oversizedFilesSkipped:
@@ -39,5 +39,8 @@ export const ftpLogs = createLogs('ftpLogs', {
   listReportedSize:
     'LIST-reported size for $FULL_PATH: $REPORTED_SIZE (rawModifiedAt: $RAW_MODIFIED_AT)',
   downloadedFile: 'Downloaded file $FULL_PATH',
+  fileTextNotRead: 'Saved $FULL_PATH without its text: $REASON',
+  fileTextTruncated:
+    'Saved only the beginning of $FULL_PATH because its text is too long',
   errorDownloadingFile: 'Error downloading file with error: $ERROR',
 });

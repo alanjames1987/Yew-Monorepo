@@ -106,8 +106,59 @@ describe('FtpIntegration delete detection', () => {
     expect(result.output.filter((o) => o.deleted)).toEqual([]);
   });
 
+  it('deletes everything under a subdirectory that is gone', async () => {
+    mockList.mockResolvedValue([fileEntry('kept.txt'), directoryEntry('sub')]);
+
+    const integration = makeFtp(
+      new Set([
+        '/kept.txt',
+        '/sub/nested.txt',
+        '/gone/a.txt',
+        '/gone/deep/b.txt',
+      ]),
+    );
+    const result = await integration.runTask(listTask());
+
+    const deletedIds = result.output.filter((o) => o.deleted).map((o) => o.id);
+    expect(deletedIds).toEqual(['/gone/a.txt', '/gone/deep/b.txt']);
+  });
+
+  it('keeps files under a link, which may point to a directory', async () => {
+    mockList.mockResolvedValue([{ name: 'link', type: 3 }]);
+
+    const integration = makeFtp(new Set(['/link/a.txt']));
+    const result = await integration.runTask(listTask());
+
+    expect(result.output.filter((o) => o.deleted)).toEqual([]);
+  });
+
+  it('does not delete every subdirectory when the base directory is empty', async () => {
+    mockList.mockResolvedValue([]);
+
+    const integration = makeFtp(new Set(['/sub/nested.txt']));
+    const result = await integration.runTask(listTask());
+
+    expect(result.output.filter((o) => o.deleted)).toEqual([]);
+  });
+
+  it('applies the default file size limit when none is set', async () => {
+    mockList.mockResolvedValue([
+      fileEntry('small.pdf'),
+      fileEntry('huge.pdf', { size: 26 * 1024 * 1024 }),
+      fileEntry('photo.jpg'),
+    ]);
+
+    // The worker passes the stored credentials as they are, without defaults
+    const integration = new FtpIntegration({ host: 'ftp.example.com' });
+    const result = await integration.runTask(listTask());
+
+    expect(result.tasks.map((task) => task.payload.filename)).toEqual([
+      'small.pdf',
+    ]);
+  });
+
   it('does not treat a file whose extension changed as deleted', async () => {
-    // isTextFile() filtering only affects whether a file gets downloaded,
+    // shouldReadFile() filtering only affects whether a file gets downloaded,
     // not whether it still exists on the server for delete-detection
     // purposes - a renamed/retyped file is still present in the listing.
     mockList.mockResolvedValue([fileEntry('report.bin')]);

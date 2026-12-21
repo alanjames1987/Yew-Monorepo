@@ -27,7 +27,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | Integration | What it indexes | Setup |
 |---|---|---|
 | [Crawler](/homelab/integrations/crawler) | The pages of a website | Needs the [web crawler add-on](/homelab/add-ons/web-crawler) |
-| [FTP Server](/homelab/integrations/ftp) | Text files on an FTP server | The server's address and a login |
+| [FTP Server](/homelab/integrations/ftp) | Documents and text files on an FTP server | The server's address and a login |
 | [Gmail](/homelab/integrations/gmail) | Your email | A Google Cloud project and OAuth client |
 | [Google Calendar](/homelab/integrations/google-calendar) | The events on your primary calendar | A Google Cloud project and OAuth client |
 | [Jellyfin Subtitles](/homelab/integrations/jellyfin) | The subtitles in your movies and shows | A Jellyfin API key |

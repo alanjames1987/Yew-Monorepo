@@ -25,7 +25,16 @@ import type {
   IntegrationExport,
   IntegrationManifest,
 } from '../../../common/integration-loader/integration-loader.service';
+import { extractFileText } from '../../../common/file-text/extract-file-text';
+import { FileTextFailure } from '../../../common/file-text/file-text.error';
+import {
+  fileExtension,
+  isReadableFilename,
+  mimeTypeForFilename,
+} from '../../../common/file-text/file-types';
 import { ftpLogs } from './ftp.log';
+
+const DEFAULT_MAX_FILE_BYTES = manifest.credentials.maxFileBytes.default;
 
 // =============================================================================
 // Type Definitions
@@ -78,9 +87,10 @@ export interface FtpRawFile {
   path: string; // Full path to the file including extension (e.g., "/documents/report.txt")
   size: number; // File size in bytes
   modifiedDate: Date | null; // Last modification date from FTP server
-  content: string; // Text content of the file
-  mimeType: string; // Detected or inferred MIME type
-  encoding: string; // Character encoding used (utf-8, ascii, etc.)
+  content: string; // Text content of the file, empty when it couldn't be read
+  mimeType: string; // MIME type for the file's extension
+  textFailure: FileTextFailure | null; // Why the text couldn't be read
+  textTruncated: boolean; // Whether the file held more text than we keep
   diff?: {
     changed: boolean;
     previousHash: string;
@@ -180,7 +190,7 @@ export class FtpAuthCredentials extends BaseAuthCredentials {
       : 8;
     this.maxFileBytes = Number.isFinite(Number(credentials.maxFileBytes))
       ? Number(credentials.maxFileBytes)
-      : 5 * 1024 * 1024;
+      : DEFAULT_MAX_FILE_BYTES;
     this.refreshMode = String(credentials.refreshMode || 'new_only');
     this.refreshIntervalMinutes = Number.isFinite(
       Number(credentials.refreshIntervalMinutes),
@@ -247,7 +257,7 @@ export class FtpIntegration extends BaseIntegration {
         : Number(credentials.maxDepth);
     this.maxFileBytes =
       credentials.maxFileBytes === undefined
-        ? Infinity
+        ? DEFAULT_MAX_FILE_BYTES
         : Number(credentials.maxFileBytes);
     const config = reservedCredential(credentials, '__config');
     this.refreshMode = this.parseRefreshMode(
@@ -464,7 +474,8 @@ export class FtpIntegration extends BaseIntegration {
         size: raw.size,
         modifiedDate: raw.modifiedDate,
         mimeType: raw.mimeType,
-        encoding: raw.encoding,
+        textFailure: raw.textFailure,
+        textTruncated: raw.textTruncated,
         diff: raw.diff,
       },
       identities: [], // no sender/recipient/participant concept for a file
@@ -481,8 +492,7 @@ export class FtpIntegration extends BaseIntegration {
     return [super.toSearchableText(content), content.source]
       .filter(Boolean)
       .join(' ')
-      .trim()
-      .substring(0, 50000); // Limit to 50K characters to prevent excessive index size
+      .trim();
   }
 
   // =============================================================================
@@ -574,24 +584,37 @@ export class FtpIntegration extends BaseIntegration {
       // showing up again (see ContentReconciliationService) - it's only
       // ever triggered by an explicit `deleted: true` output, so this is
       // the one place that signal can come from for FTP. Deliberately
-      // checked against ALL current files, not just text files - a file
-      // whose extension changed (and so no longer passes isTextFile) still
+      // checked against ALL current files, not just readable ones - a file
+      // whose extension changed (and so no longer passes shouldReadFile) still
       // exists on the server and must not be treated as deleted.
       const directoryPrefix = currentPath === '/' ? '/' : `${currentPath}/`;
       const knownIds = await this.getKnownExternalIds(directoryPrefix);
       const currentFilePaths = new Set(
         files.map((file) => this.normalizeFilePath(currentPath, file.name)),
       );
+      // Anything that isn't a plain file could be a folder (or a link to
+      // one), so it keeps the files saved under it
+      const currentFolderPaths = new Set(
+        items
+          .filter((item) => item.type !== 1)
+          .map((item) => this.normalizeFilePath(currentPath, item.name)),
+      );
+      // A base directory with nothing in it is more likely a disk that isn't
+      // mounted than every folder being removed at once
+      const canDetectRemovedFolders = depth > 0 || items.length > 0;
       let deletedCount = 0;
       for (const knownId of knownIds) {
         const relative = knownId.slice(directoryPrefix.length);
-        // Only this directory's direct children - a nested path (one more
-        // '/' in what's left after the prefix) belongs to a subdirectory's
-        // own listDirectory task, not this one.
+        // A nested path belongs to its subdirectory's own listDirectory
+        // task - unless that subdirectory is gone, since then no task is
+        // ever queued for it.
+        let isMissing = !currentFilePaths.has(knownId);
         if (relative.includes('/')) {
-          continue;
+          const folderPath = directoryPrefix + relative.split('/')[0];
+          isMissing =
+            canDetectRemovedFolders && !currentFolderPaths.has(folderPath);
         }
-        if (!currentFilePaths.has(knownId)) {
+        if (isMissing) {
           output.push(
             new FtpTaskOutput({ code: 200, id: knownId, deleted: true }),
           );
@@ -615,15 +638,14 @@ export class FtpIntegration extends BaseIntegration {
         );
       }
 
-      // Filter for text files based on user configuration
-      // isTextFile() checks against allowedExtensions (if user specified fileTypes)
-      // or against default UTF-8 readable extensions (if fileTypes not specified)
-      const textFiles = files.filter((file) => this.isTextFile(file.name));
+      const readableFiles = files.filter((file) =>
+        this.shouldReadFile(file.name),
+      );
 
       if (this.logger) {
         this.logger.logWithContext(
-          ftpLogs.textFilesFiltered.replace({
-            textFileCount: textFiles.length,
+          ftpLogs.readableFilesFiltered.replace({
+            readableFileCount: readableFiles.length,
             totalFileCount: files.length,
           }),
           {
@@ -632,7 +654,7 @@ export class FtpIntegration extends BaseIntegration {
             userIntegrationId: this.userIntegrationId,
             path: currentPath,
             totalFiles: files.length,
-            textFiles: textFiles.length,
+            readableFiles: readableFiles.length,
             allowedExtensions: this.allowedExtensions
               ? Array.from(this.allowedExtensions)
               : 'all',
@@ -641,7 +663,7 @@ export class FtpIntegration extends BaseIntegration {
       }
 
       // Build file paths for existence check
-      const filePaths = textFiles.map((file) => {
+      const filePaths = readableFiles.map((file) => {
         return this.normalizeFilePath(currentPath, file.name);
       });
 
@@ -654,7 +676,7 @@ export class FtpIntegration extends BaseIntegration {
         this.logger.logWithContext(
           ftpLogs.existingFilesSummary.replace({
             existingCount,
-            newCount: textFiles.length - existingCount,
+            newCount: readableFiles.length - existingCount,
           }),
           {
             module: 'FtpIntegration',
@@ -662,14 +684,14 @@ export class FtpIntegration extends BaseIntegration {
             userIntegrationId: this.userIntegrationId,
             path: currentPath,
             existingCount,
-            newCount: textFiles.length - existingCount,
+            newCount: readableFiles.length - existingCount,
           },
         );
       }
 
       // Create download tasks based on refresh policy and file metadata changes
       let oversizedFilesSkipped = 0;
-      const filesToDownload = textFiles.filter((file) => {
+      const filesToDownload = readableFiles.filter((file) => {
         const fullPath = this.normalizeFilePath(currentPath, file.name);
         if (typeof file.size === 'number' && file.size > this.maxFileBytes) {
           oversizedFilesSkipped += 1;
@@ -905,9 +927,34 @@ export class FtpIntegration extends BaseIntegration {
         );
       }
 
-      // Detect encoding and convert to text
-      const encoding = this.detectEncoding(buffer);
-      const textContent = this.bufferToText(buffer, encoding);
+      // A file we can't read is still saved, without text: it stays findable
+      // by name, and isn't downloaded again on every sync.
+      const mimeType = mimeTypeForFilename(filename);
+      const extracted = await extractFileText({
+        bytes: buffer,
+        filename,
+        mimeType,
+        maxBytes: this.maxFileBytes,
+      });
+      const textContent = extracted.ok ? extracted.text : '';
+      const textFailure = extracted.ok === false ? extracted.reason : null;
+      const textTruncated = extracted.ok && extracted.truncated;
+
+      if (this.logger && (textFailure || textTruncated)) {
+        this.logger.warnWithContext(
+          textFailure
+            ? ftpLogs.fileTextNotRead.replace({ fullPath, reason: textFailure })
+            : ftpLogs.fileTextTruncated.replace({ fullPath }),
+          {
+            module: 'FtpIntegration',
+            method: 'handleDownloadFile',
+            userIntegrationId: this.userIntegrationId,
+            fullPath,
+            size: buffer.length,
+          },
+        );
+      }
+
       const diff = this.computeDiffSummary(previousState?.content, textContent);
 
       // Build raw file data, then map it into the consistent content shape
@@ -917,8 +964,9 @@ export class FtpIntegration extends BaseIntegration {
         size: fileInfo?.size || buffer.length,
         modifiedDate: fileInfo?.modifiedAt || null,
         content: textContent,
-        mimeType: this.getMimeType(filename),
-        encoding: encoding,
+        mimeType,
+        textFailure,
+        textTruncated,
         diff,
       };
 
@@ -1136,7 +1184,7 @@ export class FtpIntegration extends BaseIntegration {
    * - Input: "" → Output: null (allow all)
    */
   private parseFileTypes(fileTypes?: string): Set<string> | null {
-    // If no file types specified, allow all UTF-8 readable files
+    // If no file types specified, allow every type we can read
     if (!fileTypes || fileTypes.trim() === '') {
       return null;
     }
@@ -1162,283 +1210,12 @@ export class FtpIntegration extends BaseIntegration {
     return new Set(extensions);
   }
 
-  /**
-   * Determine if a file should be downloaded based on its extension
-   */
-  private isTextFile(filename: string): boolean {
-    // Get and normalize extension (without period, lowercase)
-    const ext = this.getFileExtension(filename).toLowerCase().replace('.', '');
-
-    // If user specified file types, check against their list
+  /** The user's own list of file types if they gave one, or every type we read. */
+  private shouldReadFile(filename: string): boolean {
     if (this.allowedExtensions !== null) {
-      return this.allowedExtensions.has(ext);
+      return this.allowedExtensions.has(fileExtension(filename));
     }
-
-    // Otherwise, check against comprehensive list of UTF-8 readable text file extensions
-    const defaultTextExtensions = [
-      // Plain text and documentation
-      'txt',
-      'text',
-      'md',
-      'markdown',
-      'mdx',
-      'rst',
-      'asciidoc',
-      'adoc',
-
-      // Subtitles and captions
-      'srt',
-      'sub',
-      'vtt',
-      'sbv',
-      'ass',
-      'ssa',
-
-      // Data formats
-      'csv',
-      'tsv',
-      'json',
-      'jsonl',
-      'ndjson',
-      'xml',
-      'yaml',
-      'yml',
-      'toml',
-
-      // Configuration files
-      'ini',
-      'conf',
-      'config',
-      'cfg',
-      'properties',
-      'env',
-      'envrc',
-
-      // Web development
-      'html',
-      'htm',
-      'xhtml',
-      'css',
-      'scss',
-      'sass',
-      'less',
-      'js',
-      'jsx',
-      'ts',
-      'tsx',
-      'vue',
-      'svelte',
-
-      // Programming languages
-      'py',
-      'pyw',
-      'pyi',
-      'java',
-      'c',
-      'cpp',
-      'cc',
-      'cxx',
-      'h',
-      'hpp',
-      'cs',
-      'go',
-      'rs',
-      'rb',
-      'php',
-      'pl',
-      'pm',
-      'swift',
-      'kt',
-      'kts',
-      'scala',
-      'groovy',
-      'lua',
-      'r',
-      'm',
-      'mm',
-      'dart',
-      'ex',
-      'exs',
-
-      // Shell scripts
-      'sh',
-      'bash',
-      'zsh',
-      'fish',
-      'csh',
-      'tcsh',
-      'ksh',
-      'bat',
-      'cmd',
-      'ps1',
-
-      // Database and query languages
-      'sql',
-      'psql',
-      'mysql',
-      'sqlite',
-      'cql',
-      'hql',
-
-      // Markup and templates
-      'svg',
-      'mustache',
-      'hbs',
-      'handlebars',
-      'ejs',
-      'pug',
-      'jade',
-      'twig',
-      'jinja',
-      'jinja2',
-      'liquid',
-
-      // Documentation and notes
-      'log',
-      'readme',
-      'changelog',
-      'license',
-      'authors',
-      'contributors',
-
-      // Other common text formats
-      'diff',
-      'patch',
-      'dockerfile',
-      'dockerignore',
-      'gitignore',
-      'editorconfig',
-      'tfvars',
-      'tf',
-      'hcl',
-      'proto',
-      'graphql',
-      'gql',
-      'prisma',
-      'makefile',
-      'cmake',
-      'gradle',
-      'maven',
-      'pom',
-    ];
-
-    return defaultTextExtensions.includes(ext);
-  }
-
-  /**
-   * Get file extension from filename
-   */
-  private getFileExtension(filename: string): string {
-    const lastDot = filename.lastIndexOf('.');
-    return lastDot === -1 ? '' : filename.substring(lastDot);
-  }
-
-  /**
-   * Detect character encoding from buffer
-   */
-  private detectEncoding(buffer: Buffer): string {
-    // Simple heuristic: check for UTF-8 BOM or assume UTF-8
-    if (
-      buffer.length >= 3 &&
-      buffer[0] === 0xef &&
-      buffer[1] === 0xbb &&
-      buffer[2] === 0xbf
-    ) {
-      return 'utf-8';
-    }
-
-    // Default to UTF-8
-    return 'utf-8';
-  }
-
-  /**
-   * Convert buffer to text using detected encoding
-   */
-  private bufferToText(buffer: Buffer, encoding: string): string {
-    try {
-      return buffer.toString(encoding as BufferEncoding);
-    } catch (error) {
-      // Fallback to UTF-8 if encoding fails
-      return buffer.toString('utf-8');
-    }
-  }
-
-  /**
-   * Get MIME type from file extension
-   */
-  private getMimeType(filename: string): string {
-    const ext = this.getFileExtension(filename).toLowerCase();
-    const mimeTypes: Record<string, string> = {
-      // Plain text and documentation
-      '.txt': 'text/plain',
-      '.text': 'text/plain',
-      '.md': 'text/markdown',
-      '.markdown': 'text/markdown',
-      '.rst': 'text/x-rst',
-
-      // Subtitles
-      '.srt': 'text/srt',
-      '.vtt': 'text/vtt',
-      '.sub': 'text/plain',
-
-      // Data formats
-      '.csv': 'text/csv',
-      '.tsv': 'text/tab-separated-values',
-      '.json': 'application/json',
-      '.jsonl': 'application/jsonlines',
-      '.xml': 'application/xml',
-      '.yaml': 'application/yaml',
-      '.yml': 'application/yaml',
-      '.toml': 'application/toml',
-
-      // Configuration
-      '.ini': 'text/plain',
-      '.conf': 'text/plain',
-      '.config': 'text/plain',
-      '.cfg': 'text/plain',
-      '.properties': 'text/plain',
-      '.env': 'text/plain',
-
-      // Web
-      '.html': 'text/html',
-      '.htm': 'text/html',
-      '.css': 'text/css',
-      '.js': 'text/javascript',
-      '.jsx': 'text/javascript',
-      '.ts': 'text/typescript',
-      '.tsx': 'text/typescript',
-
-      // Programming languages
-      '.py': 'text/x-python',
-      '.java': 'text/x-java',
-      '.c': 'text/x-c',
-      '.cpp': 'text/x-c++',
-      '.h': 'text/x-c',
-      '.cs': 'text/x-csharp',
-      '.go': 'text/x-go',
-      '.rs': 'text/x-rust',
-      '.rb': 'text/x-ruby',
-      '.php': 'text/x-php',
-
-      // Shell scripts
-      '.sh': 'text/x-shellscript',
-      '.bash': 'text/x-shellscript',
-      '.bat': 'text/x-batch',
-      '.ps1': 'text/x-powershell',
-
-      // Database
-      '.sql': 'application/sql',
-
-      // Logs
-      '.log': 'text/plain',
-
-      // Other
-      '.svg': 'image/svg+xml',
-      '.diff': 'text/x-diff',
-      '.patch': 'text/x-patch',
-    };
-
-    return mimeTypes[ext] || 'text/plain';
+    return isReadableFilename(filename);
   }
 }
 
