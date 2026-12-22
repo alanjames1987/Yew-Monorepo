@@ -13,6 +13,16 @@ Yew Search images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to t
 | Lint + unit + e2e tests, frontend Playwright tests | GitHub Actions `push->*->*.yaml` | Run automatically on every push |
 | Build images to ghcr.io | GitHub Actions `manual->build-*.yaml` | Exist, manual |
 
+### Registries
+
+| Registry | Images | Used for |
+|---|---|---|
+| GitLab, `registry.gitlab.com/alanjames1987/yew-monorepo/<service>` | Every image | Internal: the homelab server's deploys, experiments, backups |
+| Docker Hub, `alanjames1987/yewsearch-<service>` | backend, frontend, agent, proxy | Public. The homelab install docs pull from here |
+| GitHub, `ghcr.io/alanjames1987/yewsearch-<service>` | backend, frontend, agent, proxy | Public mirror next to the repository |
+
+Releases of the four public images go to all three registries. Docker Hub and GitHub only get `latest` and the version, never experiments. Both show download counts, which GitLab doesn't. The build script reads the logins saved by `docker login` (Docker Hub access token with read & write) and `docker login ghcr.io` (GitHub classic token with `write:packages`). A new GitHub package starts private, so make it public once in its package settings.
+
 Every image build produces three tags:
 1. **Commit SHA** - the full commit SHA of the build
 2. **`:latest`** - applied to every build

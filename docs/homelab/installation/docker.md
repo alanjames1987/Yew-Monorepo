@@ -129,7 +129,7 @@ services:
           - yew-hatchet
 
   backend:
-    image: registry.gitlab.com/alanjames1987/yew-monorepo/backend:latest
+    image: alanjames1987/yewsearch-backend:latest
     restart: unless-stopped
     depends_on:
       postgres:
@@ -178,7 +178,7 @@ services:
           - yew-backend
 
   frontend:
-    image: registry.gitlab.com/alanjames1987/yew-monorepo/frontend:latest
+    image: alanjames1987/yewsearch-frontend:latest
     restart: unless-stopped
     depends_on:
       - backend
@@ -386,7 +386,9 @@ Database migrations run automatically when the backend starts.
 
 The `latest` image tags always get the newest release. To control when you upgrade, replace `latest` on the `backend` and `frontend` images with a release, such as `2026.11.26.0`, and keep both on the same release. Versions are dates: `2026.11.26.0` is the first build on 26 November 2026 and `2026.11.26.1` the second.
 
-If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), replace `latest` with the same release on their Yew Search images too: `agent` in `agent.yaml` and `proxy` in `crawler.yaml`. The crawler's browser image (`browserless/chromium`) isn't part of Yew Search and stays on `latest`.
+If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), replace `latest` with the same release on their Yew Search images too: `yewsearch-agent` in `agent.yaml` and `yewsearch-proxy` in `crawler.yaml`. The crawler's browser image (`browserless/chromium`) isn't part of Yew Search and stays on `latest`.
+
+The images come from Docker Hub. The same images are also on GitHub's registry: use `ghcr.io/alanjames1987/yewsearch-backend` and so on instead, if you prefer it or reach Docker Hub's pull limit.
 
 ## Backing Up
 

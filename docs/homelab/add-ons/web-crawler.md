@@ -56,7 +56,7 @@ services:
           - yew-headless-crawler
 
   crawler-proxy:
-    image: registry.gitlab.com/alanjames1987/yew-monorepo/proxy:latest
+    image: alanjames1987/yewsearch-proxy:latest
     restart: unless-stopped
     environment:
       # Minutes between scheduled Tor address changes. 0 turns the timer
