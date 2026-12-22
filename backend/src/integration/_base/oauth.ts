@@ -16,8 +16,7 @@ import {
 export interface OAuthProvider {
   name: string; // Shown in errors, e.g. "Google Drive"
   // Either may hold {tenant}, for the tenantId in the integration's
-  // configuration or "common" without one (Microsoft), or {site}, for its
-  // siteUrl (Salesforce's My Domain)
+  // configuration or "common" without one (Microsoft)
   authorizeUrl: string;
   tokenUrl: string;
   scopes: string[];
@@ -185,24 +184,5 @@ function withPlaceholders(
   integrationConfig: Record<string, unknown> | undefined,
 ): string {
   const tenant = stringValue(integrationConfig?.tenantId)?.trim() || 'common';
-  return url
-    .replace('{tenant}', encodeURIComponent(tenant))
-    .replace('{site}', () => {
-      return siteUrl(integrationConfig);
-    });
-}
-
-/** The https origin of the siteUrl in the integration's configuration. */
-export function siteUrl(
-  integrationConfig: Record<string, unknown> | undefined,
-): string {
-  const site = stringValue(integrationConfig?.siteUrl)?.trim() ?? '';
-  try {
-    const url = new URL(/^https?:\/\//i.test(site) ? site : `https://${site}`);
-    return `https://${url.host}`;
-  } catch {
-    throw new Error(
-      'The integration is not configured: set its site URL in the integration configuration before connecting.',
-    );
-  }
+  return url.replace('{tenant}', encodeURIComponent(tenant));
 }

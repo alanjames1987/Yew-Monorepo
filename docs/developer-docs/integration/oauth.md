@@ -1,6 +1,6 @@
 # Integration OAuth Standards
 
-Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew Search stores the tokens it gets back. Gmail, Google Calendar, Google Drive, Dropbox, Outlook, Microsoft Teams and Salesforce use it today.
+Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew Search stores the tokens it gets back. Gmail, Google Calendar, Google Drive, Dropbox, Outlook and Microsoft Teams use it today.
 
 ## Overview
 
@@ -13,7 +13,7 @@ The core system owns the endpoints, the session state and the storage. Each inte
 
 ## Who Owns the OAuth Client
 
-Each user supplies their own OAuth client (client id and client secret). There is no environment variable fallback: the user or company owns the OAuth app (Google, Dropbox, Microsoft or Salesforce) and its terms.
+Each user supplies their own OAuth client (client id and client secret). There is no environment variable fallback: the user or company owns the OAuth app (Google, Dropbox or Microsoft) and its terms.
 
 - The integration's `manifest.json` declares the client fields in `configFlow` (Gmail, for example, asks for `clientId` and `clientSecret`).
 - The frontend shows **Configure Integration** for that integration until the user has saved them. The values are stored per user, per integration domain, in the `integration_config` table through `/v1/integration-config` (`POST`, `GET`, `GET /:id`, `PATCH /:id`, `DELETE /:id`).
@@ -196,7 +196,6 @@ The frontend renders both from the manifest, so an OAuth integration needs no fr
 | Google Drive | `drive.readonly` |
 | Dropbox | `account_info.read`, `files.metadata.read`, `files.content.read` |
 | Outlook | `offline_access`, `User.Read`, `Mail.Read` |
-| Salesforce | `api`, `refresh_token` |
 | Microsoft Teams | `offline_access`, `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All`, `Chat.Read` |
 
 ## Environment Configuration
@@ -255,7 +254,6 @@ When a Google API call returns 401, Gmail and Google Calendar call `refreshCrede
 - Dropbox
 - Outlook
 - Microsoft Teams
-- Salesforce
 
 **Credentials (`authType: "credentials"`):** every other integration. The user types a server address, token or password into the form, for example FTP's host, username and password or Jellyfin's server URL and API key.
 
