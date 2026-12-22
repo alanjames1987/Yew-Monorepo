@@ -15,6 +15,7 @@
     Check,
     X,
     Trash2,
+    Settings,
   } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
@@ -64,6 +65,7 @@
     author: string;
     manifest: string;
     controlFlow: IntegrationFormField[];
+    authType?: 'oauth' | 'credentials';
   }
 
   interface Person {
@@ -94,6 +96,9 @@
 
     // Reauth-specific
     reauthUrl: string | null;
+    // OAuth is fixed by re-authenticating; anything else (a token or
+    // password) by updating its credentials on the integration's page
+    signsInWithOAuth: boolean;
   }
 
   // Component state
@@ -552,6 +557,7 @@
 
           // Reauth-specific
           reauthUrl: null,
+          signsInWithOAuth: manifest?.authType === 'oauth',
         };
       });
     } catch (error) {
@@ -724,12 +730,20 @@
                 <AlertTriangle class="mt-0.5 h-5 w-5 flex-shrink-0" />
                 <div class="flex-1">
                   <p class="text-sm font-semibold">
-                    Re-authentication Required
+                    {integration.signsInWithOAuth
+                      ? 'Re-authentication Required'
+                      : 'Credentials Need Updating'}
                   </p>
                   <p class="mt-1 text-xs opacity-90">
-                    This integration requires re-authentication. Your
-                    credentials may have expired or been revoked. Click
-                    "Re-authenticate" to restore access.
+                    {#if integration.signsInWithOAuth}
+                      This integration requires re-authentication. Your
+                      credentials may have expired or been revoked. Click
+                      "Re-authenticate" to restore access.
+                    {:else}
+                      The saved credentials stopped working. They may have
+                      expired, been revoked, or be missing a permission. Click
+                      "Update Credentials" to change them.
+                    {/if}
                   </p>
                 </div>
               </div>
@@ -832,7 +846,15 @@
 
               <!-- Right: Action buttons -->
               <div class="flex flex-wrap gap-2">
-                {#if integration.syncStatus === 'reauth_required' && integration.userId === me}
+                {#if integration.syncStatus === 'reauth_required' && integration.userId === me && !integration.signsInWithOAuth}
+                  <IconButton
+                    label="Update Credentials"
+                    href={`/#/user-integration/${integration.id}`}
+                    class="bg-yellow-600 hover:bg-yellow-700"
+                  >
+                    <Settings class="h-4 w-4" />
+                  </IconButton>
+                {:else if integration.syncStatus === 'reauth_required' && integration.userId === me}
                   <IconButton
                     label="Re-authenticate"
                     onclick={() => handleReauthClick(integration)}
@@ -851,8 +873,12 @@
                        disabled so it still gets hover and focus for the
                        tooltip. -->
                   <IconButton
-                    label="Re-authenticate"
-                    tooltip="Re-authentication can only be done by the user who set up the integration."
+                    label={integration.signsInWithOAuth
+                      ? 'Re-authenticate'
+                      : 'Update Credentials'}
+                    tooltip={integration.signsInWithOAuth
+                      ? 'Re-authentication can only be done by the user who set up the integration.'
+                      : 'Only the user who set up the integration can update its credentials.'}
                     aria-disabled="true"
                     data-testid="reauth-owner-only"
                     class="cursor-not-allowed bg-yellow-600 hover:bg-yellow-600 aria-disabled:pointer-events-auto"

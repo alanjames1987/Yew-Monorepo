@@ -171,6 +171,24 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
         .expect(404);
     });
 
+    it('400, not 500, for an integration that signs in with a token', async () => {
+      const tokenIntegration = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationDomain: 'hello-world',
+          syncStatus: UserIntegrationSyncStatus.REAUTH_REQUIRED,
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .get(`/v1/user-integration/${tokenIntegration.id}/reauth-url`)
+        .set('Cookie', cookie)
+        .expect(400);
+      expect(JSON.stringify(response.body)).toContain(
+        "doesn't sign in with OAuth",
+      );
+    });
+
     it('rejects reauth URL when not authenticated', async () => {
       await request(app.getHttpServer())
         .get(`/v1/user-integration/${userIntegrationId}/reauth-url`)

@@ -53,3 +53,15 @@ export class UserIntegrationConnectionFailedError extends Error {
     this.name = 'userIntegration.connectionFailed';
   }
 }
+
+// Thrown when OAuth (or OAuth re-authentication) is asked of an integration
+// that signs in another way, such as an access token. Its credentials are
+// changed by updating the integration instead.
+export class UserIntegrationOAuthNotSupportedError extends Error {
+  constructor(public integrationDomain: string) {
+    super(
+      `Integration '${integrationDomain}' doesn't sign in with OAuth. Update its credentials instead.`,
+    );
+    this.name = 'userIntegration.oauthNotSupported';
+  }
+}

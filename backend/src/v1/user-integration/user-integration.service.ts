@@ -32,6 +32,7 @@ import {
 
 import {
   UserIntegrationNotFoundError,
+  UserIntegrationOAuthNotSupportedError,
   UserIntegrationDomainNotFoundError,
 } from './user-integration.error';
 
@@ -984,9 +985,7 @@ export class UserIntegrationService {
       !IntegrationClass.generateAuthorizationUrl ||
       typeof IntegrationClass.generateAuthorizationUrl !== 'function'
     ) {
-      throw new Error(
-        `Integration "${integrationDomain}" does not support OAuth`,
-      );
+      throw new UserIntegrationOAuthNotSupportedError(integrationDomain);
     }
 
     // Generate state token for CSRF protection

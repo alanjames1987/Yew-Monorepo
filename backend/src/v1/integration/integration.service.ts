@@ -36,6 +36,9 @@ export interface Integration {
   notice?: IntegrationNotice;
   // From the manifest's "edition", "community" when it has none
   edition: 'community' | 'enterprise';
+  // How it signs in, from the manifest's "authType": "oauth" connects through
+  // the provider, "credentials" takes a token or password in a form
+  authType: 'oauth' | 'credentials';
   // From the integration's optional static checkAvailability() - whether it
   // can run on this install (see IntegrationAvailability).
   availability: IntegrationAvailability;
@@ -162,6 +165,7 @@ export class IntegrationService {
         display: integration.manifest.display ?? 'external',
         notice: integration.manifest.notice,
         edition: integration.manifest.edition ?? 'community',
+        authType: integration.manifest.authType ?? 'credentials',
       }));
 
       // Interpolate variables in manifests
@@ -301,6 +305,7 @@ export class IntegrationService {
         display: loadedIntegration.manifest.display ?? 'external',
         notice: loadedIntegration.manifest.notice,
         edition: loadedIntegration.manifest.edition ?? 'community',
+        authType: loadedIntegration.manifest.authType ?? 'credentials',
       };
 
       // Interpolate variables in manifest

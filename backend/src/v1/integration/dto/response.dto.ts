@@ -111,6 +111,15 @@ export class IntegrationResult {
   public edition: 'community' | 'enterprise';
 
   @ApiProperty({
+    type: String,
+    enum: ['oauth', 'credentials'],
+    example: 'credentials',
+    description:
+      "How it signs in. 'oauth' connects through the provider's sign-in page and is fixed by re-authenticating; 'credentials' takes a token or password, fixed by updating the integration's credentials.",
+  })
+  public authType: 'oauth' | 'credentials';
+
+  @ApiProperty({
     type: IntegrationAvailabilityResult,
     description:
       'Whether this integration can run on this install. When available is false, title, message and docsUrl say what is missing.',

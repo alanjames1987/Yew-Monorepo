@@ -116,6 +116,9 @@
     availability?: IntegrationAvailability;
     // Optional note from the manifest, e.g. "For testing only".
     notice?: IntegrationNotice;
+    // How it signs in: OAuth is fixed by re-authenticating, credentials
+    // (a token or password) by updating them in Edit Settings
+    authType?: 'oauth' | 'credentials';
   }
 
   interface UserIntegrationContent {
@@ -189,6 +192,7 @@
     !!userIntegration && !!me && userIntegration.userId === me,
   );
   let manifest = $state<IntegrationManifest | null>(null);
+  const signsInWithOAuth = $derived(manifest?.authType === 'oauth');
   let contentItems = $state<UserIntegrationContent[]>([]);
 
   // Whether this integration's content has a browsable source. From the
@@ -1245,16 +1249,24 @@
                   <h3
                     class="mb-2 text-lg font-semibold text-yellow-900 dark:text-yellow-100"
                   >
-                    Re-authentication Required
+                    {signsInWithOAuth
+                      ? 'Re-authentication Required'
+                      : 'Credentials Need Updating'}
                   </h3>
                   <p
                     class="mb-4 text-sm text-yellow-800 dark:text-yellow-200/90"
                   >
-                    This integration requires re-authentication. Your
-                    credentials may have expired or been revoked. Click the
-                    button below to restore access and resume syncing.
+                    {#if signsInWithOAuth}
+                      This integration requires re-authentication. Your
+                      credentials may have expired or been revoked. Click the
+                      button below to restore access and resume syncing.
+                    {:else}
+                      The saved credentials stopped working. They may have
+                      expired, been revoked, or be missing a permission. Update
+                      them to resume syncing.
+                    {/if}
                   </p>
-                  {#if isOwner}
+                  {#if isOwner && signsInWithOAuth}
                     <IconButton
                       label="Re-authenticate Integration"
                       onclick={handleReauth}
@@ -1265,12 +1277,24 @@
                         class="h-4 w-4 {isFetchingReauth ? 'animate-spin' : ''}"
                       />
                     </IconButton>
+                  {:else if isOwner}
+                    <IconButton
+                      label="Update Credentials"
+                      onclick={openEditSettings}
+                      class="bg-yellow-600 hover:bg-yellow-700"
+                    >
+                      <Settings class="h-4 w-4" />
+                    </IconButton>
                   {:else}
                     <!-- aria-disabled rather than disabled, so it still
                          gets hover and focus for the tooltip. -->
                     <IconButton
-                      label="Re-authenticate Integration"
-                      tooltip="Re-authentication can only be done by the user who set up the integration."
+                      label={signsInWithOAuth
+                        ? 'Re-authenticate Integration'
+                        : 'Update Credentials'}
+                      tooltip={signsInWithOAuth
+                        ? 'Re-authentication can only be done by the user who set up the integration.'
+                        : 'Only the user who set up the integration can update its credentials.'}
                       aria-disabled="true"
                       data-testid="reauth-owner-only"
                       class="cursor-not-allowed bg-yellow-600 hover:bg-yellow-600 aria-disabled:pointer-events-auto"

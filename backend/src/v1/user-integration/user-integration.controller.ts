@@ -40,6 +40,7 @@ import { UserIntegrationService } from './user-integration.service';
 
 import {
   UserIntegrationNotFoundError,
+  UserIntegrationOAuthNotSupportedError,
   UserIntegrationAlreadyExistsError,
   UserIntegrationDomainNotFoundError,
 } from './user-integration.error';
@@ -176,6 +177,9 @@ export class UserIntegrationController {
     } catch (error) {
       if (error instanceof UserIntegrationNotFoundError) {
         throw new NotFoundException(error.message);
+      }
+      if (error instanceof UserIntegrationOAuthNotSupportedError) {
+        throw new BadRequestException(error.message);
       }
       throw error;
     }

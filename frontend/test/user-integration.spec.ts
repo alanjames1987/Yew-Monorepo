@@ -276,3 +276,39 @@ test('lists by name, follows page= in the address, and searches', async ({
   await page.reload();
   await expect(names).toHaveText(['Integration 07']);
 });
+
+test('a token-based integration asks for new credentials, not OAuth', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  const id = await seedUserIntegration(db, userId, {
+    domain: 'gitea-issues',
+    name: 'Rejected Gitea',
+  });
+  await db.query(
+    `UPDATE "user_integration" SET sync_status = 'reauth_required' WHERE id = $1`,
+    [id],
+  );
+
+  await page.goto('/#/user-integration');
+  await expect(page.getByText('Credentials Need Updating')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Re-authenticate' }),
+  ).toHaveCount(0);
+
+  // Goes to the integration's page, where Edit Settings changes the token
+  const update = page.getByRole('link', { name: 'Update Credentials' });
+  await expect(update).toHaveAttribute('href', `/#/user-integration/${id}`);
+  await update.click();
+
+  await expect(page.getByText('Credentials Need Updating')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Re-authenticate Integration' }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Update Credentials' }).click();
+  await expect(
+    page.getByRole('dialog').getByText('Edit Settings'),
+  ).toBeVisible();
+});

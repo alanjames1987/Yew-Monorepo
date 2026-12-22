@@ -93,6 +93,19 @@ describe('IntegrationController (e2e)', () => {
       }
     });
 
+    it('(success) says how each integration signs in', async () => {
+      const authTypeOf = async (domain: string): Promise<string> => {
+        const response = await request(app.getHttpServer())
+          .get(`/v1/integration/${domain}`)
+          .set('Cookie', cookie)
+          .expect(200);
+        return response.body.result.authType;
+      };
+      expect(await authTypeOf('hello-world')).toBe('credentials');
+      expect(await authTypeOf('gitea-issues')).toBe('credentials');
+      expect(await authTypeOf('dropbox')).toBe('oauth');
+    });
+
     it('(error) throws 404 for a non-existent integration', async () => {
       const response = await request(app.getHttpServer())
         .get('/v1/integration/nonexistent')
