@@ -1,15 +1,13 @@
 # CI/CD Build and Release Process
 
-Yew Search images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry. The current build path is the local script `infra/homelab/build-and-push.sh`. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
+Yew Search images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry, and public releases also go to Docker Hub and GHCR. The current build path is the `build-and-push.sh` script in the separate, private Yew-Infra repo, run on a build machine. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
 
 ## Overview
 
 | What | Where | Status |
 |---|---|---|
-| Build and push images | `infra/homelab/build-and-push.sh` | Current build path |
+| Build and push images | `build-and-push.sh` in the Yew-Infra repo | Current build path |
 | Build and push images | GitLab CI `manual-build-*` jobs (`.gitlab-ci.yml`) | Exist, not the current path (gitlab.com CI minutes are used up) |
-| Deploy website, docs, api-docs to AWS | GitLab CI `manual-deploy-website/docs/api-docs` | Still deploy to AWS |
-| Deploy backend/frontend to AWS, run production migration on ECS | GitLab CI `manual-deploy-backend`, `manual-deploy-frontend`, `manual-run-production-migration` | Obsolete, production runs on a homelab server |
 | Lint + unit + e2e tests, frontend Playwright tests | GitHub Actions `push->*->*.yaml` | Run automatically on every push |
 | Build images to ghcr.io | GitHub Actions `manual->build-*.yaml` | Exist, manual |
 
@@ -30,10 +28,10 @@ Every image build produces three tags:
 
 ## Building Images Locally (Current Path)
 
-`infra/homelab/build-and-push.sh` builds an image on your machine and pushes it to the GitLab registry with the same image names and tags the GitLab CI `manual-build-*` jobs produce. Registry pushes don't use CI minutes.
+`build-and-push.sh` (in the Yew-Infra repo, not this one) builds an image on your machine and pushes it to the GitLab registry with the same image names and tags the GitLab CI `manual-build-*` jobs produce. Registry pushes don't use CI minutes.
 
 ```bash
-infra/homelab/build-and-push.sh <service> <version>
+build-and-push.sh <service> <version>
 ```
 
 - `service`: `backend`, `frontend`, `agent`, `website`, `docs`, `proxy`, or `answers`
@@ -66,7 +64,7 @@ These jobs exist in `.gitlab-ci.yml` but are not the current build path, because
 
 ### Available Jobs
 
-Stages are `Test` (currently has no jobs), `Build` and `Deploy`.
+Stages are `Test` (currently has no jobs) and `Build`. There are no deploy jobs. Deploys happen on the servers themselves, see [Deploying to the Homelab](#deploying-to-the-homelab).
 
 Build stage:
 - `manual-build-backend` - NestJS backend API (x86-64 and Arm64)
@@ -90,14 +88,9 @@ The website, docs and API docs only run on our own servers, so they stay x86-64 
 
 The GitHub workflow `push->*->arm64-images.yaml` builds the same four images on GitHub's Arm runners and smoke-tests them whenever a Dockerfile or lockfile changes. It publishes nothing, but catches an Arm-only break before a release.
 
-Deploy stage:
-- `manual-deploy-website`, `manual-deploy-docs`, `manual-deploy-api-docs` - deploy to AWS ECS through Terraform (`infra/aws/managed`)
-- `manual-deploy-backend`, `manual-deploy-frontend` - **obsolete**. They target the Terraform modules `module.compute_api` and `module.compute_app`, which no longer exist in `infra/aws/managed/main.tf`
-- `manual-run-production-migration` - **obsolete**. It runs a migration as a one-off ECS task against the AWS deployment, which production no longer uses
-
 ### VERSION_TAG Is Required
 
-Every build and deploy job checks `VERSION_TAG` against `^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$` and fails immediately if it is missing, malformed, or left as the default placeholder `yyyy.mm.dd.version`.
+Every build job checks `VERSION_TAG` against `^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$` and fails immediately if it is missing, malformed, or left as the default placeholder `yyyy.mm.dd.version`.
 
 ### How to Trigger a Build
 
@@ -198,7 +191,7 @@ image: registry.gitlab.com/<namespace>/yew-monorepo/backend:<commit-sha>
 
 ### GitLab Container Registry
 
-**Location:** `registry.gitlab.com/<namespace>/yew-monorepo/` (the exact path is `REGISTRY_IMAGE` in `infra/homelab/build-and-push.sh`)
+**Location:** `registry.gitlab.com/<namespace>/yew-monorepo/` (the exact path is `REGISTRY_IMAGE` in Yew-Infra's `build-and-push.sh`)
 
 **Images:** `backend`, `frontend`, `agent`, `website`, `docs`, `api-docs`, `proxy`, `answers`
 

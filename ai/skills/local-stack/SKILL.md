@@ -1,6 +1,6 @@
 ---
 name: local-stack
-description: Use when you need to bring up the Yew Search stack locally to work on a task - start Postgres/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the fully containerized offline flow.
+description: Use when you need to bring up the Yew Search stack locally to work on a task - start Postgres/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the containerized repo-root compose flow.
 ---
 
 # Skill: Local Stack
@@ -9,27 +9,33 @@ Two ways to run the stack locally. Pick based on what you're doing.
 
 | | Native dev flow | Fully containerized flow |
 |---|---|---|
-| Command | `infra/docker` compose + `pnpm run start:dev`/`pnpm run dev` | `docker compose up -d` (repo root) |
+| Command | `docker compose up -d postgres` + `pnpm run start:dev`/`pnpm run dev` | `docker compose up -d` (repo root) |
 | Backend/frontend run | Natively on the host | As Docker containers |
 | Reload on code change | Instant (watch mode) | Requires rebuild - slow |
-| Use for | Active iteration on a task | Verifying the whole app runs as it would be deployed, fully offline |
+| Use for | Active iteration on a task | Running the app as containers (doesn't start a working backend yet, see below) |
 
 Full walkthrough for both: `docs/developer-docs/getting-started/local-deployment.md`
 (native flow is the main body of that guide; the containerized flow is its
-"Fully Offline: One-Command Docker Compose" section at the bottom).
+"Containerized Stack: Repo-Root Docker Compose" section at the bottom).
+
+Neither flow starts OpenSearch or Hatchet. The backend needs both: without
+OpenSearch the OpenSearch migrations fail and search errors, and without
+Hatchet no integration tasks run. Bring your own and point `backend/.env` at
+them (the guide's "Known gap" note covers this).
 
 ## Native dev flow (default for active iteration)
 
 ```bash
-# 1. Infra
-cd infra/docker
-docker compose up -d
-docker compose ps   # expect yew-postgres "running"
+# 1. Postgres (repo root), plus your own OpenSearch and Hatchet
+docker compose up -d postgres
+docker compose ps   # expect postgres "running"
 
 # 2. Backend (separate terminal, stays running - tail its stdout while you work)
 cd backend
 cp .env.example .env   # first time only; then set INTEGRATIONS_ENABLED=true
 pnpm install            # first time only
+pnpm run migration-pg:run          # first time, and after pulling new migrations
+pnpm run migration-opensearch:run
 pnpm run start:dev
 
 # 3. Frontend (separate terminal)
@@ -40,15 +46,20 @@ pnpm run dev
 
 Backend serves on `http://localhost:8443`, frontend on `http://localhost:5173`.
 
-## Fully containerized / offline flow
+## Containerized flow
 
 ```bash
 cp .env.example .env   # repo root, first time only
 docker compose up -d   # repo root
-docker compose ps      # expect yew-postgres, yew-backend, yew-frontend
+docker compose ps      # expect postgres, yew-backend, yew-frontend
 ```
 
 Backend serves on `http://localhost:8443`, frontend on `http://localhost:3000`.
+
+Known issue: this flow doesn't start a working backend yet. The backend
+container runs the OpenSearch migrations before it starts, and there's no
+OpenSearch service in the root compose, so it fails. Use the native flow
+for real work.
 
 To watch logs in this flow: `docker compose logs -f yew-backend` (see
 `ai/skills/tail-logs/SKILL.md` for more on this).
@@ -70,5 +81,5 @@ usually say exactly which host/port failed.
 ## Tearing down / resetting
 
 See `ai/skills/backend-admin-cli/SKILL.md`'s `db-reset` section - same
-`docker compose down -v` recipe applies to both flows, run from whichever
-directory owns the compose file (`infra/docker/` or the repo root).
+`docker compose down -v` recipe applies to both flows, run from the repo
+root.

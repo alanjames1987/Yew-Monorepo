@@ -1,6 +1,6 @@
 ---
 name: backend-admin-cli
-description: Use when you need to administer a local Yew Search backend directly - create/reset a user, create a test integration, or wipe and recreate the local database. Wraps the backend's built-in `pnpm run cli` commands and the infra docker-compose reset recipe.
+description: Use when you need to administer a local Yew Search backend directly - create/reset a user, create a test integration, or wipe and recreate the local database. Wraps the backend's built-in `pnpm run cli` commands and the docker compose reset recipe.
 ---
 
 # Skill: Backend Admin CLI
@@ -14,8 +14,10 @@ Two different CLIs exist in this repo - don't confuse them:
 | Auth | None - has direct DB access | Real session, like a browser |
 | Purpose | Local admin/bootstrapping | Simulating a real API client |
 
-Full reference: `docs/homelab/cli/list-of-commands.md`. This skill
-covers the commands and reset recipe most relevant to the agentic loop.
+Every command lives in a `commands/` folder under `backend/src/` and is
+registered in `backend/src/cli/cli.module.ts`; run `pnpm run cli --help` for
+the live list. `docs/developer-docs/backend/cli/writing-commands.md` explains
+how they're built. This skill covers all of them, plus the reset recipe.
 
 ## Running commands
 
@@ -38,9 +40,7 @@ you're running against the containerized backend. **`pnpm run cli`
 (unqualified) does not work inside the container** - it runs via `ts-node`
 against `src/cli/cli.ts`, and the Dockerfile deletes `src/` after building.
 Confirmed by hitting this directly: it fails completely silently (exit 1,
-zero output) rather than with a clear error - see
-`docs/homelab/cli/list-of-commands.md`'s Troubleshooting section if
-you ever see that again from a *different* cause.
+zero output) rather than with a clear error.
 
 ## Commands
 
@@ -64,46 +64,74 @@ you have the user ID.
 ### `user-integration:create`
 
 ```bash
-pnpm run cli user-integration:create
+pnpm run cli user-integration:create --email="you@example.com" --domain="hello-world"
 ```
 
-Creates a test `hello-world` integration with no options. For linking
+Needs `--email` or `--user-id`, plus `--domain`. It saves empty credentials
+and config, so it only suits integrations that need none, like
+`hello-world`. For linking
 `crawler` or `ftp` with real credentials, prefer
 `ai/skills/client-cli/SKILL.md`'s `user-integration-create-one`, which walks
 the target integration's actual manifest fields interactively.
 
-## db-reset
-
-Wipe the local Postgres volume and start clean. Run from wherever
-the compose file that owns the data lives:
+### `organization:set-owner`
 
 ```bash
-# Native dev flow (infra-only compose)
-cd infra/docker
-docker compose down -v
-docker compose up -d
+pnpm run cli organization:set-owner --organization=<org-id> --email="you@example.com"
+```
 
-# Fully containerized flow (repo-root compose)
-cd /path/to/repo/root
+Recovery for when nobody can reach an organization's owner. Makes the
+account the owner, adding it to the organization first if it isn't a
+member. Use `--id` instead of `--email` if you have the user ID. It skips the
+API's owner-only rule, since running it on the server is the proof of
+authority.
+
+### `opensearch:ping`
+
+```bash
+pnpm run cli opensearch:ping
+```
+
+Checks the backend can reach OpenSearch and prints the cluster name, status
+and node count.
+
+## db-reset
+
+Wipe the local Postgres volume and start clean. Both flows use the
+repo-root compose file, so run this from the repo root:
+
+```bash
+# Native dev flow (Postgres only)
+docker compose down -v
+docker compose up -d postgres
+
+# Containerized flow
 docker compose down -v
 docker compose up -d
 ```
 
-`down -v` removes the named volume (`postgres-data`) -
-**this deletes all synced content and user accounts**. After it comes back
-up, TypeORM's `synchronize: true` (local dev only) recreates all tables
-automatically - no migration commands needed. Recreate a user
-(`user:create`) and re-link integrations afterward.
+`down -v` removes the named volume (`postgres`) -
+**this deletes all synced content and user accounts**. TypeORM
+`synchronize` is off in every environment (`backend/src/app.module.ts`), so
+nothing recreates the tables for you. In the native flow, run the migrations
+again from `backend/`:
 
-### Migrations (prod-like environments only)
+```bash
+pnpm run migration-pg:run
+pnpm run migration-opensearch:run
+```
 
-Local dev relies on TypeORM `synchronize` instead of migrations. These only
-matter if you're working against a non-synchronize (prod-like) database:
+The backend container runs both itself on start (the `CMD` in
+`backend/Dockerfile`, unless `SKIP_MIGRATIONS=true`). Then recreate a user
+(`user:create`) and re-link integrations.
+
+### Other Migration Commands
 
 ```bash
 pnpm run migration-pg:show    # list applied/pending migrations
-pnpm run migration-pg:run     # apply pending migrations
 pnpm run migration-pg:revert  # roll back the last migration
+pnpm run migration-opensearch:show
+pnpm run migration-opensearch:revert
 ```
 
 ## Notes

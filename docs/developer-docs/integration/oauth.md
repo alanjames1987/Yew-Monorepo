@@ -1,6 +1,6 @@
 # Integration OAuth Standards
 
-Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew Search stores the tokens it gets back. Gmail and Google Calendar use this today.
+Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew Search stores the tokens it gets back. Gmail, Google Calendar, Google Drive, Dropbox, Outlook, Microsoft Teams and Salesforce use it today.
 
 ## Overview
 
@@ -13,13 +13,13 @@ The core system owns the endpoints, the session state and the storage. Each inte
 
 ## Who Owns the OAuth Client
 
-Each user supplies their own OAuth client (client id and client secret). There is no environment variable fallback: the user or company owns the Google OAuth app and its terms.
+Each user supplies their own OAuth client (client id and client secret). There is no environment variable fallback: the user or company owns the OAuth app (Google, Dropbox, Microsoft or Salesforce) and its terms.
 
-- The integration's `manifest.json` declares the client fields in `configFlow` (Gmail and Google Calendar both ask for `clientId` and `clientSecret`).
+- The integration's `manifest.json` declares the client fields in `configFlow` (Gmail, for example, asks for `clientId` and `clientSecret`).
 - The frontend shows **Configure Integration** for that integration until the user has saved them. The values are stored per user, per integration domain, in the `integration_config` table through `/v1/integration-config` (`POST`, `GET`, `GET /:id`, `PATCH /:id`, `DELETE /:id`).
 - The backend reads them with `IntegrationConfigService.getCredentialsForInjection(userId, domain)` and passes them to the static OAuth methods as `integrationConfig`, and to the running integration as `credentials.__integrationConfig`.
 
-The user-facing setup steps are in the homelab docs under Integrations, Gmail and Google Calendar.
+The user-facing setup steps are on each integration's page in the homelab docs.
 
 ## Endpoints
 
@@ -257,11 +257,7 @@ When a Google API call returns 401, Gmail and Google Calendar call `refreshCrede
 - Microsoft Teams
 - Salesforce
 
-**Credentials (`authType: "credentials"`):**
-- Crawler (seed URL and crawl settings; the proxy is configured for the whole install, not per integration)
-- FTP (host, username, password)
-- Jellyfin (server URL and API key)
-- Hello World (placeholder fields)
+**Credentials (`authType: "credentials"`):** every other integration. The user types a server address, token or password into the form, for example FTP's host, username and password or Jellyfin's server URL and API key.
 
 A non-OAuth integration leaves out the three static methods. Its `controlFlow` fields are saved as the user integration's credentials when the user submits the Add form.
 

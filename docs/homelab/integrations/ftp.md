@@ -39,7 +39,7 @@ The first sync starts in the background.
 | Username | (required) | |
 | Password | (required) | |
 | Base Directory | `/` | The folder to start in |
-| File Types | (all) | Comma-separated extensions to download, such as `.pdf,.docx,.txt`. Leave it empty to download PDF, Word, Excel and PowerPoint files (`.pdf`, `.docx`, `.xlsx`, `.pptx`) and files with common text extensions (such as `.txt`, `.md`, `.csv`, `.json`, source code and subtitle files). The older `.doc`, `.xls` and `.ppt` formats aren't supported. Files with no extension, such as `Makefile`, are skipped. |
+| File Types | (all) | Comma-separated extensions to download, such as `.pdf,.docx,.txt`. Leave it empty to download PDF, Word, Excel and PowerPoint files (`.pdf`, `.docx`, `.xlsx`, `.pptx`) and files with common text extensions (such as `.txt`, `.md`, `.csv`, `.json`, source code and subtitle files). The older `.doc`, `.xls` and `.ppt` formats can't be read. Don't list them here: a listed type is read as plain text, which for these formats is mostly gibberish. Files with no extension, such as `Makefile`, are skipped. |
 | Scan subdirectories | on | Also scan the folders under the base directory |
 | Refresh Mode | `new_only` | Which files to download again on later syncs (see [Refresh Mode](#refresh-mode)) |
 | Refresh Interval (Minutes) | `1440` | With `stale_only`, how old a file must be before it's downloaded again |

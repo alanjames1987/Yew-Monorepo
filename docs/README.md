@@ -9,7 +9,6 @@ The Yew Search documentation site at https://docs.yewsearch.com, built with
 | ------------------------- | ---------- | ------------------------ | --------------------------------------------------- |
 | `homelab/`                | `/homelab` | `sidebars.ts`            | For people running Yew: install, configure, use     |
 | `developer-docs/`         | `/dev`     | `sidebars-developers.ts` | For contributors: backend, frontend, integrations   |
-| `blog/`                   | `/blog`    | none                     | The blog (still Docusaurus's sample posts)          |
 | `src/pages/index.tsx`     | `/`        | none                     | The landing page                                    |
 
 Both doc sets are configured in `docusaurus.config.ts`: the homelab docs

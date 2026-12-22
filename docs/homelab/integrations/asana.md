@@ -19,7 +19,7 @@ This integration is in early testing and should not be used in a production envi
 
 Create a personal access token. It can see what your account can see.
 
-1. Open the developer console at [app.asana.com/0/my-apps](https://app.asana.com/0/my-apps). You can also get there from your profile photo at the top right: **Settings > Apps > View developer console**.
+1. Open the developer console at [app.asana.com/0/my-apps](https://app.asana.com/0/my-apps). You can also get there from your profile photo at the top right: **My settings > Apps > Manage developer apps**.
 2. Under **Personal access tokens**, click **Create new token**.
 3. Name it, such as "Yew Search", agree to the API terms, and click **Create token**.
 4. Copy the token. Asana only shows it once.
@@ -37,7 +37,8 @@ Asana's free Personal plan is enough. Yew Search only reads tasks, projects and 
 ## What It Indexes
 
 - Every task's name, description and comments, as plain text. Events such as "completed this task" aren't indexed.
-- The creator, the assignee, everyone who commented, whether it's completed, its tags and its project's name.
+- The creator, the assignee, everyone who commented, its tags and its project's name.
+- Whether it's completed is shown with the result, but you can't search for it.
 - Attachments and subtasks aren't read.
 
 Clicking a result opens the task in Asana.

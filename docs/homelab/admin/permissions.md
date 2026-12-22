@@ -46,7 +46,7 @@ Open the organization, choose **Members**, and select the key button next to a p
 | **API keys and app connections** | Make API keys and connect apps like Claude with OAuth |
 | **See and choose configs** | See the organization's configs and pick which ones a search uses |
 | **See other people's search history** | See the searches of everyone in the organization |
-| **Manage other people's accounts** | Edit everyone's accounts, API keys and sessions |
+| **Manage other people's accounts** | Edit and delete everyone's accounts, API keys, sessions and app connections. Only through the API for now: the web app has no screens for it yet. |
 | **Manage configs** | Create, change and delete the organization's configs, and choose the configs each person searches with |
 | **Manage members and teams** | Add and remove people, and create, rename and delete teams |
 | **Invite people** | Make sign-up links that put someone in the organization and on a team, and see or revoke anyone's |
@@ -110,7 +110,7 @@ Alex and Sam can now search the kids' school email. They can't see the kids' per
 
 ### Jo Searches Without Seeing the Configs
 
-Alex sets Jo's summary config from Jo's settings. Jo doesn't have **See and choose configs**, so Jo searches and gets summaries, but the configs pages are empty for Jo and the search page has no config choices.
+Alex sets Jo's summary config from Jo's settings. Jo doesn't have **See and choose configs**, so Jo searches and gets summaries, but the configs pages are hidden for Jo and the search page has no config choices.
 
 ### Sam Manages the Configs
 

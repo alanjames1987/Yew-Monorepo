@@ -5,9 +5,9 @@ Use this to track where you are as you work through [Local Deployment Setup](loc
 ---
 
 ### Infrastructure
-- [ ] PostgreSQL is running on port 5432 (`cd infra/docker && docker compose up -d`)
-- [ ] OpenSearch is reachable on port 9200 (not included in `infra/docker/docker-compose.yaml`)
-- [ ] Hatchet is running and you have a `HATCHET_CLIENT_TOKEN` (not included in `infra/docker/docker-compose.yaml`)
+- [ ] PostgreSQL is running on port 5432 (`docker compose up -d postgres` from the repo root)
+- [ ] OpenSearch is reachable on port 9200 (not included in the repo-root `docker-compose.yaml`)
+- [ ] Hatchet is running and you have a `HATCHET_CLIENT_TOKEN` (not included in the repo-root `docker-compose.yaml`)
 
 ### Backend
 - [ ] `backend/.env` exists, with `INTEGRATIONS_ENABLED=true` and the four `HATCHET_CLIENT_*` settings

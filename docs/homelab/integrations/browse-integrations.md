@@ -14,7 +14,7 @@ An integration connects Yew Search to one place where you keep data. Yew Search 
 1. Open **Browse Integrations** in the sidebar.
 2. Click **Add Integration** next to the one you want.
 3. Optionally, give it a **Name**, such as "Work email" or "Family photos FTP". Leave it blank to use the integration's own name.
-4. Fill in the integration's fields, then click **Add Integration**. For Gmail and Google Calendar, click **Connect to Gmail** or **Connect to Google Calendar** instead. Each integration's page lists its fields.
+4. Fill in the integration's fields, then click **Add Integration**. For integrations that sign in with your account, such as Gmail, Google Calendar, Google Drive, Dropbox, Outlook, Microsoft Teams and Salesforce, click the **Connect** button instead, such as **Connect to Gmail**. Each integration's page lists its fields.
 
 The new integration appears in [My Integrations](/homelab/integrations/my-integrations), and its first sync starts in the background. You can add the same integration more than once, for example two Gmail accounts or several websites.
 

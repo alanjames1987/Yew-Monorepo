@@ -29,10 +29,12 @@ Use this workflow when a user asks to add a new integration under
 2. Define task model (`start` plus integration-specific tasks)
 3. Define credentials class and output schema
 4. Implement integration class lifecycle:
-   - `initialize`
-   - `validateAuthentication`
-   - `runTask`
-   - `shutdown`
+   - `validateAuthentication` (required, abstract)
+   - `runTask` (required, abstract)
+   - `toContent` (required, abstract): maps the raw item you fetched into the
+     `BaseContent` shape (`title`, `body`, `source`, `metadata`, `identities`)
+   - `initialize` and `shutdown` (optional overrides)
+   - `toSearchableText` (optional override, defaults to title plus body)
 5. Implement handler methods per task type
 6. Add manifest and strings metadata
 7. Verify loader compatibility and polling behavior

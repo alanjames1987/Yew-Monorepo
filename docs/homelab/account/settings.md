@@ -9,7 +9,7 @@ import DocVideo from '@site/src/components/DocVideo';
 
 **Settings** holds your **Search Defaults**: the default config for each stage of search. Defaults pre-select the dropdowns on the [Search](/homelab/search) page, and you can still change them on any search.
 
-Search defaults only affect searching. They don't change what gets indexed. To choose which embedding configs index an integration's content, attach them to it, or turn on [Always Apply](/homelab/configs/embedding-configs#always-apply) so new integrations get them automatically.
+Search defaults only affect searching. They don't change what gets indexed. To choose which embedding configs index an integration's content, attach them to it, or turn on [Always Apply](/homelab/configs/embedding-configs#always-apply) so every new integration in your organization gets them automatically.
 
 <DocVideo src="/video/search-defaults.mp4" title="Changing the default embedding config and turning off the citation default" />
 

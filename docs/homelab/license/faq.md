@@ -13,7 +13,7 @@ This document explains the Yew Search Fair-Code License in simple terms. It is m
 
 No. Yew Search is not open source under the OSI definition.
 
-It is **Fair-Code**: the source is public, you can use it, modify it, and run it yourself, but companies cannot take the project and resell it as their own service.
+It is **Fair-Code**: you can use it, modify it, and run it yourself, but companies cannot take the project and resell it as their own service. The source code isn't public yet.
 
 ---
 

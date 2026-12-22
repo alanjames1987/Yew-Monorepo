@@ -39,13 +39,12 @@ as due for a refresh, not as more authoritative than reality.
    agent service), `answers/` (answers.yewsearch.com), `proxy/` (the
    crawler's Tor proxy), `ai/` (this skill tree, plus
    `ai/policies/core.md` and `ai/workflows/`), `lab/alan/` (personal scratch
-   tools, not product code), `plans/` (working design/investigation docs -
-   read `plans/README.md` first; these are reasoning trails, not current
-   ground truth, and several cover things not meant for public visibility).
-   Code comments sometimes cite a specific plan directly (e.g.
-   `search.service.ts` cites `plans/advanced-search-vector-embeddings.md`)
-   - when a comment does that, the plan is worth actually opening, not just
-   noting it exists. Hosting and deployment infrastructure is not in this
+   tools, not product code). Code comments sometimes cite a file under
+   `plans/`. That folder is gitignored and local-only: it holds working
+   design and investigation notes on some machines, and won't exist in a
+   fresh clone. If it's there, start with `plans/README.md` and treat the
+   notes as reasoning trails, not current ground truth. If it isn't, don't
+   go looking for it. Hosting and deployment infrastructure is not in this
    repo - it lives in the separate Yew-Infra repo.
 2. **Documentation.** Recursively read every `*.md` under `docs/developer-docs/`
    (skip `_archive`/`_archived` directories), with particular attention to

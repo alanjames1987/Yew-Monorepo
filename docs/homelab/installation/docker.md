@@ -288,8 +288,8 @@ To use Yew Search from other devices, change the `8443` addresses to the backend
 
 For HTTPS or a domain name, put a reverse proxy (Traefik, Caddy, nginx) in front of the two ports and use the addresses the proxy serves. The Compose file doesn't include a proxy, because it depends on how you expose your network.
 
-:::note Gmail and Google Calendar need HTTPS or localhost
-Google only sends you back to an `https` address or to `localhost`, never to a plain LAN IP. If you plan to connect Gmail or Google Calendar from another device, give the backend an HTTPS address first. See [Gmail](/homelab/integrations/gmail) or [Google Calendar](/homelab/integrations/google-calendar).
+:::note Google integrations need HTTPS or localhost
+Google only sends you back to an `https` address or to `localhost`, never to a plain LAN IP. If you plan to connect Gmail, Google Calendar or Google Drive from another device, give the backend an HTTPS address first. See [Gmail](/homelab/integrations/gmail), [Google Calendar](/homelab/integrations/google-calendar) or [Google Drive](/homelab/integrations/google-drive).
 :::
 
 To publish on different host ports, change the left side of the `ports` entries (for example `'9000:3000'`), and update the addresses to match.
@@ -392,12 +392,11 @@ The images come from Docker Hub. The same images are also on GitHub's registry: 
 
 ## Backing Up
 
-Everything lives in three named volumes. Back up these two:
+Everything lives in three named volumes. Back up all three:
 
 - **`postgres`**: all of Yew Search's data, plus Hatchet's database.
-- **`hatchet-config`**: Hatchet's signing keys. Without them, the Hatchet token in your Compose file stops working.
-
-The `opensearch` volume holds the search index, which Yew Search rebuilds from Postgres.
+- **`hatchet-config`**: Hatchet's signing keys. Without them, the Hatchet token in your `.env` file stops working.
+- **`opensearch`**: the search index, including your embeddings. Yew Search doesn't rebuild it from Postgres on its own. Without a backup, you'd have to create your embedding configs again, then delete and re-add each integration so its first sync indexes everything again.
 
 Keep a copy of your `.env` file as well, since it holds your secrets. Without its Postgres password, a restored `postgres` volume can't be opened.
 

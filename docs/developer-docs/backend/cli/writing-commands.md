@@ -256,7 +256,7 @@ import {
 export class CliModule {}
 ```
 
-This is trimmed and doesn't boot as shown, because `UserService` also injects `UserIntegrationService`. The real `backend/src/cli/cli.module.ts` also imports `OpenSearchModule` and `IntegrationLoaderModule`, registers the `UserIntegration` and `UserIntegrationContent` entities and services, and provides all four commands (`user:create`, `user:update-password`, `user-integration:create`, `opensearch:ping`).
+This is trimmed and doesn't boot as shown, because `UserService` also injects `UserIntegrationService`. The real `backend/src/cli/cli.module.ts` also imports `OpenSearchModule` and `IntegrationLoaderModule`, registers the `UserIntegration` and `UserIntegrationContent` entities and services, and provides all five commands (`user:create`, `user:update-password`, `organization:set-owner`, `user-integration:create`, `opensearch:ping`).
 
 **CLI Entry Point** - `src/cli/cli.ts`:
 

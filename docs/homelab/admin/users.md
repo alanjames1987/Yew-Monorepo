@@ -5,20 +5,35 @@ sidebar_label: Users
 
 # Users
 
-**Users** lists the accounts you're allowed to see: your own, plus the people your [permissions](./permissions.md) cover.
+**Users** lists everyone in your organizations. You can create an account directly, or invite someone with a link they use to sign up.
 
 {/* Screenshot: the Users page. */}
 
 ## Adding a User
 
 1. Click **New User**.
-2. Enter a **Name (optional)**, an **Email**, and a **Password** of at least 8 characters, twice.
-3. Click **Create**.
+2. Leave **Create User** selected.
+3. Enter a **Name (optional)**, an **Email**, and a **Password** of at least 8 characters, twice.
+4. Click **Create**.
 
-Yew Search doesn't send an invite email. Give the new user their email and password yourself.
+The new account joins the default organization and its Main team. Yew Search doesn't send an email, so give the new user their email and password yourself.
+
+## Inviting Someone
+
+An invitation lets someone choose their own password, and puts them in the organization and team you pick.
+
+1. Click **New User** and choose **Create Invitation**.
+2. Enter their **Email**, and pick the **Organization** and **Team**.
+3. Click **Create Invitation** and copy the link.
+
+Yew Search doesn't send an email, so send the link yourself. Opening it shows their email and where they're joining. They choose a name and password and are signed in. They're also put on the organization's Main team. Each link works once.
+
+**Pending Invitations** lists the links nobody has used yet. You can copy a link again, or revoke it so it stops working.
+
+See [Inviting People](./permissions.md#inviting-people) for the permissions inviting needs.
 
 ## Editing a User
 
-The **Edit** button only appears on your own row, and changes your name. The name can't be empty. You can't edit other users' accounts.
+The **Edit** button only appears on your own row, and changes your name. The name can't be empty.
 
-The page's description says you can delete your own account, but there's no delete button. Users can't be deleted from the web app.
+There's no way to edit or delete other people's accounts in the web app yet. The **Manage other people's accounts** [permission](./permissions.md) only works through the API for now.

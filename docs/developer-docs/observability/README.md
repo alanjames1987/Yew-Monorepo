@@ -72,7 +72,7 @@ What each flag actually controls:
 - `TRACING_ENABLED` starts the OpenTelemetry SDK in `main.ts` and adds the `TracingInterceptor`. With it off, `CustomTracingService` methods return no-op spans.
 - `METRICS_ENABLED` only controls the HTTP `MetricsInterceptor`. The `/metrics` endpoint is always mounted, and the default Node.js process metrics (prefixed `yew_backend_`) are always collected, whatever this flag says.
 
-The shipped homelab compose file (`infra/homelab/docker-compose.yaml`) sets `LOGGING_ENABLED` to `true` and both `TRACING_ENABLED` and `METRICS_ENABLED` to `false`.
+The homelab compose file in [Install With Docker](/homelab/installation/docker) sets `LOGGING_ENABLED` to `true` and both `TRACING_ENABLED` and `METRICS_ENABLED` to `false`.
 
 ### Service Configuration
 

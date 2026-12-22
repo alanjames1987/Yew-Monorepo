@@ -4,7 +4,7 @@ This guide walks you through running Yew Search on your local machine for develo
 
 For a printable progress checklist see [Local Deployment Checklist](local-deployment-checklist).
 
-> **Want to self-host Yew Search on your own hardware**, not run it locally for development? See [Install With Docker](/homelab/installation/docker) instead. It uses a different compose file (`infra/homelab/docker-compose.yaml`) that includes all five containers the app needs: postgres, opensearch, hatchet, backend and frontend.
+> **Want to self-host Yew Search on your own hardware**, not run it locally for development? See [Install With Docker](/homelab/installation/docker) instead. Its compose file includes all five containers the app needs: postgres, opensearch, hatchet, backend and frontend.
 
 ---
 
@@ -17,7 +17,7 @@ By the end of this guide you will have:
 - A user account you can log in with
 - The `hello-world` integration running so you can see the full polling and search pipeline working
 
-You will **not** have Gmail or any real OAuth integration working. That requires a publicly-accessible callback URL and is covered at the bottom of this guide.
+You will **not** have Gmail or any other OAuth integration working. Those need the provider's OAuth app credentials, and are covered at the bottom of this guide.
 
 ---
 
@@ -27,15 +27,15 @@ Five things run locally. Three are backing services, two run natively via Node.
 
 | Component | How it runs | Port | What it does |
 |---|---|---|---|
-| PostgreSQL | Docker Compose (`infra/docker/`) | 5432 | Primary database, stores users, integrations, and all synced content |
+| PostgreSQL | Docker Compose (repo-root `docker-compose.yaml`) | 5432 | Primary database, stores users, integrations, and all synced content |
 | OpenSearch | You provide it, see the note below | 9200 | Search indexes; every search queries OpenSearch |
 | Hatchet | You provide it, see the note below | set by `HATCHET_CLIENT_HOST_PORT` | Task queue that runs integration syncs |
 | NestJS backend | `pnpm run start:dev` | 8443 | REST API, polling scheduler, OAuth handling, search |
 | Svelte frontend | `pnpm run dev` | 5173 | Browser UI: login, search, integration management |
 
-**Docker Compose** (`infra/docker/docker-compose.yaml`) starts and manages PostgreSQL. Data is persisted in a named Docker volume so it survives container restarts.
+**Docker Compose** (the `postgres` service in the repo-root `docker-compose.yaml`) starts and manages PostgreSQL. Data is persisted in a named Docker volume so it survives container restarts.
 
-> **Known gap:** `infra/docker/docker-compose.yaml` does not include OpenSearch or Hatchet, and there is no documented local recipe for them yet. Without OpenSearch the OpenSearch migrations in Step 4 fail and search returns errors. Without Hatchet the backend starts but logs `Task runner worker failed to start`, and no integration tasks run, so Step 10 produces no content. The homelab compose file (`infra/homelab/docker-compose.yaml`) shows how both services are configured, including the one-time `HATCHET_CLIENT_TOKEN` step in its header comment.
+> **Known gap:** the repo-root `docker-compose.yaml` does not include OpenSearch or Hatchet, and there is no documented local recipe for them yet. Without OpenSearch the OpenSearch migrations in Step 4 fail and search returns errors. Without Hatchet the backend starts but logs `Task runner worker failed to start`, and no integration tasks run, so Step 10 produces no content. The compose file in [Install With Docker](/homelab/installation/docker) shows how both services are configured, and that page walks through the one-time `HATCHET_CLIENT_TOKEN` step.
 
 **The backend** runs natively (not in Docker) so you get fast TypeScript watch-mode reloading. It connects to PostgreSQL, OpenSearch and Hatchet using the settings in `backend/.env`. The schema is created by migrations, see Step 4.
 
@@ -49,7 +49,7 @@ Five things run locally. Three are backing services, two run natively via Node.
 
 Install these before you start. If you already have them, skip ahead.
 
-- **Node.js 20** - check with `node --version`
+- **Node.js 24** - check with `node --version`
 - **pnpm** - install with `npm install -g pnpm`, then check with `pnpm --version`
 - **Docker** - used to run Postgres via Docker Compose. Check with `docker --version`
 - **OpenSearch and Hatchet** - see the known gap note above
@@ -58,12 +58,12 @@ Install these before you start. If you already have them, skip ahead.
 
 ## Step 1 - Start PostgreSQL
 
-`infra/docker/docker-compose.yaml` defines it with credentials that match the default `.env.example` values.
+The repo-root `docker-compose.yaml` has a `postgres` service with credentials that match the default `.env.example` values.
 
-From the `infra/docker/` directory, run:
+From the repo root, start just that service:
 
 ```bash
-docker compose up -d
+docker compose up -d postgres
 ```
 
 Verify the container is running:
@@ -72,7 +72,7 @@ Verify the container is running:
 docker compose ps
 ```
 
-You should see `yew-postgres` listed with status `running`.
+You should see `postgres` listed with status `running`.
 
 Also make sure OpenSearch is reachable on `localhost:9200` and Hatchet is running before you continue.
 
@@ -110,7 +110,7 @@ HATCHET_CLIENT_API_URL=<Hatchet's HTTP API URL>
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-Everything else in `.env` can stay as-is for local development. You do not need to fill in `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` for this guide.
+Everything else in `.env` can stay as-is for local development.
 
 ---
 
@@ -264,7 +264,7 @@ After about a minute, go to the search page and search for `hello`. You should s
 
 ### Backend Will Not Start
 
-- Is Postgres running? `cd infra/docker && docker compose ps`
+- Is Postgres running? `docker compose ps` from the repo root
 - Did you copy `.env.example` to `.env`? Check with `ls -la backend/.env`
 - Look at the error in the terminal. TypeORM connection errors usually say "Connection refused" and tell you exactly which host/port it tried
 
@@ -293,26 +293,23 @@ After about a minute, go to the search page and search for `hello`. You should s
 
 If you stop the backend and start it again later, the database tables will still be there. Migrations only run once (tracked in their own migrations table) and don't wipe existing data. Your user account and any synced content will persist across container restarts because data is stored in named Docker volumes.
 
-To stop the containers:
+To stop Postgres, from the repo root:
 
 ```bash
-cd infra/docker
-docker compose stop
+docker compose stop postgres
 ```
 
-To start them again:
+To start it again:
 
 ```bash
-cd infra/docker
-docker compose start
+docker compose start postgres
 ```
 
-To wipe everything and start completely fresh (this deletes all database data):
+To wipe everything and start completely fresh (this deletes all database data, then you need to run the migrations from Step 4 again):
 
 ```bash
-cd infra/docker
 docker compose down -v
-docker compose up -d
+docker compose up -d postgres
 ```
 
 See also the `db-reset` recipe in `ai/skills/backend-admin-cli/SKILL.md`.
@@ -321,13 +318,13 @@ See also the `db-reset` recipe in `ai/skills/backend-admin-cli/SKILL.md`.
 
 ## What Does Not Work Locally
 
-### OAuth Integrations (Gmail, Google Calendar)
+### OAuth Integrations
 
-OAuth integrations (manifest `authType: "oauth"`) always load, but may not complete the flow locally, for the reason below.
+The OAuth integrations (manifest `authType: "oauth"`) are Gmail, Google Calendar, Google Drive, Dropbox, Outlook, Microsoft Teams and Salesforce. They always load, but each one needs its provider's OAuth client ID and secret, which you paste in the app (**Integrations**, then **Configure Integration** next to the integration), and a redirect URI the provider accepts. See each integration's page under [Integrations](/homelab/integrations/browse-integrations) for the provider setup.
 
-OAuth requires a publicly-accessible callback URL. When you click "Connect Gmail", Google sends the user back to a URL like `http://localhost:8443/v1/user-integration/oauth/gmail/callback`. Google will refuse to redirect to a localhost address for security reasons.
+When you click "Connect Gmail", Google sends you back to a URL like `http://localhost:8443/v1/user-integration/oauth/gmail/callback`. Google accepts `http://localhost` redirect URIs for web OAuth clients, so for Google you can add that URI to your OAuth client and test on localhost. Other providers may insist on HTTPS, and you need a public URL anyway if you test from another device.
 
-**To test OAuth locally you have two options:**
+**If you need an HTTPS or public URL, you have two options:**
 
 **Option A - Use ngrok**
 
@@ -339,8 +336,6 @@ OAuth requires a publicly-accessible callback URL. When you click "Connect Gmail
    OAUTH_REDIRECT_BASE_URL=https://abc123.ngrok.io
    BACKEND_URL=https://abc123.ngrok.io
    CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-   GOOGLE_CLIENT_ID=your_client_id_here
-   GOOGLE_CLIENT_SECRET=your_client_secret_here
    ```
 5. In your Google Cloud Console, add `https://abc123.ngrok.io/v1/user-integration/oauth/gmail/callback` as an authorized redirect URI
 6. Restart the backend
@@ -364,8 +359,8 @@ If you want to run the full observability stack locally, see [Observability](/de
 Once everything is set up, here is how to start it each day:
 
 ```bash
-# Start infrastructure (if not already running), plus your OpenSearch and Hatchet
-cd infra/docker && docker compose start
+# Start Postgres from the repo root (if not already running), plus your OpenSearch and Hatchet
+docker compose start postgres
 
 # Terminal 1 - backend
 cd backend
@@ -382,7 +377,7 @@ Open `http://localhost:5173`.
 
 ## Containerized Stack: Repo-Root Docker Compose
 
-Everything above runs the backend and frontend natively for fast reload during development. The repo-root `docker-compose.yaml` instead runs the application as containers, by including `infra/docker/docker-compose.yaml`, `backend/docker-compose.yaml` and `frontend/docker-compose.yaml`:
+Everything above runs the backend and frontend natively for fast reload during development. The repo-root `docker-compose.yaml` can instead run the application as containers: Postgres, plus the backend and frontend from `backend/docker-compose.yaml` and `frontend/docker-compose.yaml`:
 
 ```bash
 cp .env.example .env
@@ -395,7 +390,7 @@ It defines these services on the shared `yew` Docker network:
 
 | Service | Container | Port |
 |---|---|---|
-| PostgreSQL | `yew-postgres` | 5432 |
+| PostgreSQL | `postgres` | 5432 |
 | Backend | `yew-backend` | 8443 |
 | Frontend | `yew-frontend` | 3000 |
 | Tor proxy for the crawler | `yew-proxy` | none published |
@@ -403,14 +398,6 @@ It defines these services on the shared `yew` Docker network:
 
 Backend container config is in `backend/.env.docker-compose`, and frontend config is in `frontend/.env.docker-compose`. Edit those directly rather than the root `.env`, which only covers the Postgres credentials shared by the root compose invocation.
 
-The individual layers can also be started on their own:
+To start only some services, name them, for example `docker compose up -d postgres` (Step 1 above).
 
-```bash
-# Infra only (same as Step 1 above)
-docker compose -f infra/docker/docker-compose.yaml up -d
-
-# Infra + backend (no frontend container)
-docker compose -f infra/docker/docker-compose.yaml -f backend/docker-compose.yaml up -d
-```
-
-See `ai/skills/local-stack/SKILL.md` for the recipe an agent uses to bring the stack up, check it's healthy, and tail logs, and `plans/root-deployment.yaml` for the layered compose design.
+See `ai/skills/local-stack/SKILL.md` for the recipe an agent uses to bring the stack up, check it's healthy, and tail logs.

@@ -77,8 +77,8 @@ Yew Search runs on your own hardware:
 │  Configs (embedding, RAG,    MCP server (/mcp)                  │
 │  agent, rerank, citation)    Internal worker API                │
 │                                                                 │
-│  Integration System: Gmail, Google Calendar, Crawler, FTP,      │
-│  Jellyfin, hello-world                                          │
+│  Integration System: about 30 integrations, each a plugin in    │
+│  backend/src/integration/                                       │
 │  Polling System: scheduler (cron) + task runner (Hatchet)       │
 └──────────────┬────────────────────────┬────────────────┬────────┘
                ▼                        ▼                ▼
@@ -95,7 +95,7 @@ Optional: agent service (agent/), calls the backend's MCP server
 Optional: headless-crawler + yew-proxy, used by the Crawler integration
 ```
 
-The basic homelab install is five containers: postgres, opensearch, hatchet, backend, frontend (`infra/homelab/docker-compose.yaml`). The agent and the web crawler are add-ons with their own compose files (`infra/homelab/agent.yaml`, `infra/homelab/crawler.yaml`).
+The basic homelab install is five containers: postgres, opensearch, hatchet, backend, frontend (see [Install With Docker](/homelab/installation/docker)). The agent and the web crawler are add-ons with their own compose files (see [Agent](/homelab/add-ons/agent) and [Web Crawler](/homelab/add-ons/web-crawler)).
 
 ### Data Flow
 
@@ -188,7 +188,7 @@ The backend is a NestJS monolith that handles all API requests, authentication, 
 - Cookie-based sessions
 
 **User Module** (`src/v1/user/`)
-- User creation (CLI and first-user bootstrap)
+- User creation (first-user bootstrap, the Users page, invitations, and the CLI)
 - Password hashing with Argon2
 - User profile management
 - Active session management
@@ -220,7 +220,7 @@ The backend is a NestJS monolith that handles all API requests, authentication, 
 
 **Location:** `agent/`
 
-An optional, separate service. It answers a search by running its own searches through the backend's MCP server and writing an answer from what it finds. The backend reaches it through `AGENT_SERVICE_URL`. On the homelab it is added with `infra/homelab/agent.yaml`.
+An optional, separate service. It answers a search by running its own searches through the backend's MCP server and writing an answer from what it finds. The backend reaches it through `AGENT_SERVICE_URL`. On the homelab it is added with its own `agent.yaml` compose file, see [Agent](/homelab/add-ons/agent).
 
 ### Frontend (Svelte)
 
@@ -230,17 +230,22 @@ Client-side Svelte single-page application (not server-side rendered) for the us
 
 **Key Pages:**
 
+- `/` - Home
 - `/login` - Authentication
-- `/bootstrap` - Creates the first user on a new install; other users are created via the CLI
+- `/bootstrap` - Creates the first user on a new install
+- `/invite/:id` - Accept an invitation and set up an account
 - `/search` - Main search interface
 - `/search-query` - Search history
-- `/integration`, `/user-integration` - Browse integrations and manage connected services (OAuth and credential-based)
+- `/integration`, `/user-integration`, `/user-integration/:id` - Browse integrations and manage connected services (OAuth and credential-based)
 - `/embedding-config`, `/rag-config`, `/agent-config`, `/rerank-config`, `/citation-config` - Configure vector embeddings and LLM-backed features
 - `/user-setting` - The user's search default configs
 - `/task` - Integration task status
 - `/api-key` - API keys
 - `/user-session` - Active session management
-- `/user`, `/users` - User profile and user management
+- `/user` - The user's own profile
+- `/users` - User management: create accounts directly, or send invitations
+- `/organization`, `/organization/:id` - Organizations, their members and permissions
+- `/team`, `/team/:id` - Teams inside an organization
 - `/oauth-consent`, `/oauth-register`, `/oauth-approve` - OAuth flows for MCP clients
 
 **Authentication:**
@@ -265,7 +270,7 @@ Client-side Svelte single-page application (not server-side rendered) for the us
 - IP address, user agent
 
 **`user_integration`**
-- User's connected services (Gmail, Google Calendar, Crawler, FTP, Jellyfin, etc.)
+- User's connected services (Gmail, Slack, Jira, Crawler, FTP, etc.)
 - Credentials (OAuth tokens, passwords, API keys) in the `credentials` JSONB column
 - Integration domain, status
 - Sync state (last history ID, etc.)
@@ -308,9 +313,16 @@ Each integration is a self-contained plugin:
 backend/src/integration/gmail/
 ├── src/
 │   └── main.ts           # Integration implementation
-├── manifest.json         # Metadata (domain, name, version)
-└── package.json          # Dependencies
+├── test/                 # Tests (*.spec.ts)
+├── manifest.json         # Metadata (domain, name, version, auth type, fields)
+├── strings.json          # UI strings
+├── icon.png
+└── package.json          # Package metadata only
 ```
+
+Every integration's npm dependencies (for example `googleapis` for Gmail) are installed from `backend/package.json`. An integration's own `package.json` isn't installed separately.
+
+There are about 30 integrations. Browse them in `backend/src/integration/`, or on the [Browse Integrations](/homelab/integrations/browse-integrations) page.
 
 **Responsibilities:**
 - Authenticate with external service (OAuth or credentials)
@@ -432,7 +444,7 @@ See [Local Deployment Setup](local-deployment) for the full step-by-step guide.
 - `OPENSEARCH_HOST` / `OPENSEARCH_PORT` (plus optional `OPENSEARCH_USERNAME` / `OPENSEARCH_PASSWORD` / `OPENSEARCH_INDEX`) - OpenSearch connection
 - `HATCHET_CLIENT_TOKEN` / `HATCHET_CLIENT_HOST_PORT` / `HATCHET_CLIENT_TLS_STRATEGY` / `HATCHET_CLIENT_API_URL` - Hatchet connection
 - `SESSION_SECRET` - Random secret for session encryption
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` - OAuth credentials, shared by Gmail and Google Calendar
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` - not used by any integration. Each OAuth integration's client comes from its in-app configuration; the health check only reports a hash of the ID
 - (See `backend/.env.example` for the rest)
 
 ### Homelab Deployment

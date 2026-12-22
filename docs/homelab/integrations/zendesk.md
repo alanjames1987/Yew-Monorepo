@@ -33,12 +33,13 @@ The token acts as the admin who created it. Yew Search only reads with it.
 4. Enter the admin's **Email** and paste the **API Token**.
 5. Click **Add Integration**.
 
-The first sync can take a while: Zendesk lets an app list tickets only 10 times a minute, 100 tickets at a time. Yew Search waits when Zendesk asks it to.
+The first sync can take a while: Zendesk lets an app list tickets only 10 times a minute, 1,000 tickets at a time. Yew Search waits when Zendesk asks it to.
 
 ## What It Indexes
 
 - Every ticket's subject, description and comments, including internal notes. The ticket number, such as `#41`, is searchable too.
-- The requester, the assignee, everyone who commented, the status and the tags.
+- The requester, the assignee, everyone who commented and the tags.
+- The status is shown with the result, but you can't search for it.
 - Attachments aren't read.
 
 Clicking a result opens the ticket in Zendesk.

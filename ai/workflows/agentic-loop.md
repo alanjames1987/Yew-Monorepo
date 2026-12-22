@@ -4,8 +4,7 @@
 
 Use this workflow when given a task to execute autonomously against a
 locally running Yew Search instance - implement, run, observe, iterate
-until done, then hand back for review. See `plans/agentic.md` for the
-full background and rationale.
+until done, then hand back for review.
 
 ## Required context
 
@@ -22,28 +21,25 @@ full background and rationale.
 
 ## Constraints
 
-- Offline mode only: integrations are limited to `crawler`, `ftp`, and
-  `hello-world` (`authType: "credentials"`). Do not build against or
-  re-enable OAuth-based integrations under this workflow.
 - Use `client-cli` to inspect data - never query Postgres directly.
 - Report status in the session: a short update per meaningful change,
   not just at final completion.
 - Don't report something as done or working before verifying it (see
   Validation checklist).
-- Follow the docs/docs standards for whatever layer the task touches
+- Follow the `docs/developer-docs/` standards for whatever layer the task touches
   (`docs/developer-docs/backend/*` for NestJS conventions, `docs/developer-docs/frontend/*` for
   Svelte, etc.) in addition to the `ai/` policy/skill precedence above.
 
 ## Steps
 
 1. Bring up the stack (`local-stack` skill) - native flow for active
-   iteration, or the fully containerized flow if the task specifically
-   requires verifying the whole offline app.
-2. Confirm the stack is actually healthy (`healthcheck`/`databasecheck` via
-   `client-cli`) before starting work - don't assume a prior session left
+   iteration, or the containerized flow if the task specifically needs
+   the app running as containers (see that skill for its known issue).
+2. Confirm the stack is actually healthy (`yew health` and
+   `yew health-status` via `client-cli`) before starting work - don't assume a prior session left
    it running correctly.
-3. Implement the task, following existing architecture and the docs/docs
-   standards for the layer being touched.
+3. Implement the task, following existing architecture and the
+   `docs/developer-docs/` standards for the layer being touched.
 4. While iterating, tail backend output (`tail-logs` skill) to observe real
    behavior - task scheduling, errors, polling cycles - not just static
    code review.
@@ -72,7 +68,7 @@ full background and rationale.
 ## Validation checklist
 
 - Stack was confirmed healthy before and after the change
-  (`healthcheck`/`databasecheck`), not just assumed running.
+  (`yew health`/`yew health-status`), not just assumed running.
 - The change was exercised through the actual running stack - task
   scheduling observed in logs, or content/search results confirmed via
   `client-cli` - not verified by reading code alone.

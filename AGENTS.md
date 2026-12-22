@@ -25,7 +25,9 @@ wrappers. Shared behavior belongs here and in `ai/`.
 ## Current operating model
 
 - Keep the system simple
-- Do not introduce MCP servers yet
+- Do not introduce MCP servers for agent tooling yet (this is about how agents
+  work in this repo; the product's own MCP endpoint in `backend/src/mcp/`
+  exists and is fair game)
 - Prefer local repo context over external systems
 - Focus on reproducible, documented workflows
 

@@ -1,8 +1,9 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
 // Homelab users' docs (served at /homelab) - "how do I run and use Yew
-// Search". The groups follow the web app's own sidebar, so a page in the
-// app and its doc are found in the same place.
+// Search". After Installation, the groups follow the web app's own sidebar
+// (Search, Configs, Integrations, Admin, Account), so a page in the app and
+// its doc are found in the same place.
 // Developer/contributor docs (backend/frontend internals, integration
 // authoring, observability, style, testing, ADRs) live in their own
 // instance - see sidebars-developers.ts.
@@ -25,6 +26,24 @@ const sidebars: SidebarsConfig = {
           label: 'Add-Ons',
           items: ['add-ons/agent', 'add-ons/web-crawler'],
         },
+      ],
+    },
+
+    {
+      type: 'category',
+      label: 'Search',
+      items: ['search/search', 'search/search-history'],
+    },
+
+    {
+      type: 'category',
+      label: 'Configs',
+      items: [
+        'configs/embedding-configs',
+        'configs/summary-configs',
+        'configs/agent-configs',
+        'configs/rerank-configs',
+        'configs/citation-configs',
       ],
     },
 
@@ -75,26 +94,14 @@ const sidebars: SidebarsConfig = {
 
     {
       type: 'category',
-      label: 'Configs',
-      items: [
-        'configs/embedding-configs',
-        'configs/summary-configs',
-        'configs/agent-configs',
-        'configs/rerank-configs',
-        'configs/citation-configs',
-      ],
-    },
-
-    {
-      type: 'category',
-      label: 'Search',
-      items: ['search/search', 'search/search-history'],
-    },
-
-    {
-      type: 'category',
       label: 'Admin',
-      items: ['admin/users', 'admin/permissions', 'admin/permission-reference'],
+      items: [
+        'admin/users',
+        'admin/organizations',
+        'admin/teams',
+        'admin/permissions',
+        'admin/permission-reference',
+      ],
     },
 
     {

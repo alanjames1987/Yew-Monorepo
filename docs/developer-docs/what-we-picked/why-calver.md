@@ -155,17 +155,20 @@ The build scripts reject any version that isn't exactly `yyyy.mm.dd.N`.
 
 ## Pinning a Version
 
-The homelab compose file (`infra/homelab/docker-compose.yaml`) picks the backend and frontend image tag from `YEW_VERSION`, and falls back to `latest` when it isn't set:
+The homelab compose file in [Install With Docker](/homelab/installation/docker) uses the `latest` tag:
 
 ```yaml
 backend:
-  image: ${YEW_IMAGE_REGISTRY}/backend:${YEW_VERSION:-latest}
+  image: alanjames1987/yewsearch-backend:latest
 ```
 
-To pin a release, set it in the `.env` next to the compose file (recommended for production):
+To pin a release (recommended for production), edit the compose file and replace `latest` with the version on both the `backend` and `frontend` images:
 
-```bash
-YEW_VERSION=2026.11.05.0
+```yaml
+backend:
+  image: alanjames1987/yewsearch-backend:2026.11.05.0
+frontend:
+  image: alanjames1987/yewsearch-frontend:2026.11.05.0
 ```
 
 **Why pin to CalVer in production?**

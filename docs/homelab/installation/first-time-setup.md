@@ -50,7 +50,7 @@ Search has nothing to find until you connect at least one integration. Go to [Br
 Once the first sync runs, try a search. Results come from keyword matching until you add an [embedding config](/homelab/configs/embedding-configs), attach it to the integration, and select it on the search page (or set it as your search default in [Settings](/homelab/account/settings)).
 
 :::tip Create the embedding config first
-If you create an embedding config with [Always Apply](/homelab/configs/embedding-configs#always-apply) turned on before adding integrations, every integration you add gets it automatically, with no attaching by hand.
+If you create an embedding config with [Always Apply](/homelab/configs/embedding-configs#always-apply) turned on before adding integrations, every integration anyone in your organization adds gets it automatically, with no attaching by hand.
 :::
 
 ## The Sidebar
@@ -62,7 +62,7 @@ Every page in Yew Search is in the sidebar, grouped the same way as these docs:
 | Search | [Search](/homelab/search), [Search History](/homelab/search/search-history) |
 | Configs | [Embedding](/homelab/configs/embedding-configs), [Summary](/homelab/configs/summary-configs), [Agent](/homelab/configs/agent-configs), [Rerank](/homelab/configs/rerank-configs), [Citation](/homelab/configs/citation-configs) |
 | Integrations | [Browse Integrations](/homelab/integrations/browse-integrations), [My Integrations](/homelab/integrations/my-integrations), [Tasks](/homelab/integrations/tasks) |
-| Admin | [Users](/homelab/admin/users) |
+| Admin | [Users](/homelab/admin/users), [Organizations](/homelab/admin/organizations), [Teams](/homelab/admin/teams) |
 | Account | [Settings](/homelab/account/settings), [Profile](/homelab/account/profile), [Sessions](/homelab/account/sessions), [API Keys](/homelab/account/api-keys), [OAuth Tokens](/homelab/account/oauth-tokens) |
 
 At the bottom of the sidebar, **Stuck? Ask about Yew Search** opens [answers.yewsearch.com](https://answers.yewsearch.com) in a new tab, **Dark Mode** / **Light Mode** switches the theme and **Logout** ends your session. The button at the top collapses the sidebar to icons.

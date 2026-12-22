@@ -17,9 +17,11 @@ deployed endpoint accepts that value as the `connect.sid` session cookie:
 Cookie: connect.sid=<YEW_BACKEND_TOKEN>
 ```
 
-It does not accept this credential as a Bearer token, a raw `Authorization`
-value, or `X-API-Key`. Never print the token or any other `.env-services`
-value.
+That value is a session, so it only works as the cookie, not as a Bearer
+token, a raw `Authorization` value, or `X-API-Key`. The endpoint does accept
+`Authorization: Bearer <token>` for API keys and MCP OAuth access tokens
+(`backend/src/mcp/mcp-authorization.guard.ts`). Never print the token or any
+other `.env-services` value.
 
 Send JSON-RPC 2.0 `POST` requests to:
 
@@ -38,19 +40,25 @@ Use `Content-Type: application/json` and
 2. Call `tools/list` before relying on a tool schema; the server can change
    independently of this checkout.
 3. Use `tools/call` with `search` to find relevant content. It accepts `q`
-   plus optional `skip` and `limit` (1--100); it has no sort parameter.
+   plus optional `skip` and `limit` (1--100), `sortKey`/`sortValue`, id
+   filters (`inIds`, `ninIds`, `inUserIntegrationIds`,
+   `ninUserIntegrationIds`), `updatedAtFrom`/`updatedAtTo`, and
+   `embeddingConfigId`. Use `userIntegration.readMany` to find the
+   `userIntegrationId` values to filter by.
 4. Use the returned `userIntegrationContentId` with
    `userIntegrationContent.readOne` to inspect the complete record,
    including sender, recipient, labels, and `externalTimestamp` metadata.
 
-The currently deployed server provides `search`,
-`userIntegrationContent.readOne`, `userIntegration.readOne`, and `user.me`.
+The server provides `search`, `userIntegrationContent.readOne`,
+`userIntegration.readOne`, `userIntegration.readMany` (the user's connected
+integrations), and `user.me` (see `backend/src/mcp/tools/`).
 Treat `tools/list` as authoritative.
 
 ## Result handling
 
-- Search relevance order is not chronological. For questions about newest or
-  oldest messages, compare `externalTimestamp` values and inspect records to
+- Search results come back in relevance order unless you pass `sortKey`. For
+  questions about newest or oldest messages, sort by `externalTimestamp` (or
+  compare `externalTimestamp` values) and inspect records to
   distinguish incoming messages from sent mail using their metadata.
 - Report dates in the user's relevant time zone when it is known; preserve
   the original timestamp when a conversion could be ambiguous.

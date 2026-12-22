@@ -46,7 +46,8 @@ The first sync starts in the background.
 ## What It Indexes
 
 - Every issue's summary, description and comments, as plain text.
-- The reporter, the assignee, everyone who commented, the status and the labels. The issue key, such as `APP-12`, is searchable too.
+- The reporter, the assignee, everyone who commented and the labels. The issue key, such as `APP-12`, is searchable too.
+- The status is shown with the result, but you can't search for it.
 - Attachments aren't read.
 
 Clicking a result opens the issue in Jira.

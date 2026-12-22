@@ -31,7 +31,7 @@ This is a direct consequence of the homelab deployment goal below: running an em
 
 ### Homelab Deployment
 
-**Shipped.** A single, self-contained `docker-compose.yaml` (`infra/homelab/docker-compose.yaml`) - not a Terraform-style `infra/` module - with the five containers needed to run Yew Search on someone's own hardware: Postgres, OpenSearch, Hatchet, the backend, and the frontend. The agent and web crawler are optional add-ons with their own compose files. This is deliberately distinct from any one person's actual homelab configuration (which mixes in unrelated services); the goal is a file someone with no prior Yew-specific infrastructure can bring up as-is.
+**Shipped.** A single, self-contained `docker-compose.yaml` (shown in full in [Install With Docker](/homelab/installation/docker)) with the five containers needed to run Yew Search on someone's own hardware: Postgres, OpenSearch, Hatchet, the backend, and the frontend. The agent and web crawler are optional add-ons with their own compose files. This is deliberately distinct from any one person's actual homelab configuration (which mixes in unrelated services); the goal is a file someone with no prior Yew-specific infrastructure can bring up as-is.
 
 Two questions came up while building it:
 
@@ -112,7 +112,7 @@ Whether Yew Search should mirror a connected source's own ACLs (the way Glean do
 
 These are named explicitly so they don't get silently assumed one way or the other later:
 
-- Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today; the simplified roadmap lists them under the Business tier with an explicit "TBD". MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Yew Search's SaaS infrastructure at all.
+- Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today, and the [simplified roadmap](README.md#tiers) lists them in the self-hosted tier while noting that the long-term split is still open. MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Yew Search's SaaS infrastructure at all.
 - Which tools get added to the MCP surface beyond the shipped read-only set.
 - Whether permissions get named roles (bundles an admin assigns) on top of the flat list, and when.
 - Whether ACL sync (V5) gets built at all, versus staying a permanently

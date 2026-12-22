@@ -272,6 +272,7 @@ A real manifest (`crawler/manifest.json`, trimmed):
 | `authType` | no | `"oauth"` (needs an externally reachable redirect URL) or `"credentials"` (the default, works offline). Set it accurately so offline installs behave correctly |
 | `notice` | no | `{ "title", "message" }` shown as a yellow note when someone adds or views the integration, e.g. Hello World's "For testing only". It doesn't stop anyone adding it |
 | `hidden` | no | `true` leaves it out of the integration list and its search (and so off the website), so nobody new adds it. It still loads and syncs, and the list still returns it when asked for its domain (`inDomains`), so people who added it before still see it. Immich is hidden this way |
+| `edition` | no | `"community"` (the default) or `"enterprise"`, for integrations meant for companies, such as Slack. Returned by the integration API as a label only; it doesn't hide or block anything |
 | `display` | no | How a search result opens. `"external"` (the default) links to `content.source`. `"internal"` opens the content in Yew Search's side panel, for sources with no browsable URL (FTP) |
 | `controlFlow` | yes | Array of form fields for adding one user integration. The values are saved in `user_integration.credentials` |
 | `configFlow` | no | Array of form fields for the per-user, per-domain integration config (for example Gmail's Google OAuth client id and secret). Saved in `integration_config` through `/v1/integration-config` and passed to the plugin as `__integrationConfig` |
@@ -287,11 +288,12 @@ The frontend renders both arrays with `DynamicIntegrationForm.svelte`. Each fiel
 | `text` | Text input |
 | `email` | Email input with validation |
 | `url` | URL input with validation |
+| `number` | Number input |
 | `password` | Masked input |
 | `boolean` | Switch (use `default` to set its initial state) |
 | `link` | Button that opens `url`. `{{BACKEND_URL}}` in the URL is replaced with the backend's address. Takes `buttonText` and `openInNewTab`. Used for OAuth connect buttons |
 
-Every value arrives as entered, so a number field typed as `text` comes back as a string. Parse it in your constructor.
+Every value arrives as a string, including `number` fields. Parse it in your constructor.
 
 ## Core Concepts
 

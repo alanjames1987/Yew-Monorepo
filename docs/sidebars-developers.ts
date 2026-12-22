@@ -101,9 +101,20 @@ const sidebars: SidebarsConfig = {
     },
 
     {
-      type: 'doc',
-      id: 'style/README',
+      type: 'category',
       label: 'Style',
+      items: [
+        {
+          type: 'doc',
+          id: 'style/README',
+          label: 'Style Guide',
+        },
+        {
+          type: 'doc',
+          id: 'style/markdown',
+          label: 'Docs and Comments',
+        },
+      ],
     },
 
     {

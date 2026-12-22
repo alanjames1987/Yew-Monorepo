@@ -54,8 +54,7 @@ that requires the user's own interactive login.
 `gh` (GitHub CLI) and `kubectl` are not installed by this skill. GitHub is
 only a push-mirror remote for this repo (`origin`'s fetch remote, not where
 CI/CD runs - see `.gitlab-ci.yml` and `glab`'s role above), and `kubectl`
-would only matter for the `infra/aws/k8s` EKS experiment, which is not the
-committed deployment strategy (`infra/aws/managed` is - see
-`infra/README.md`). Matches the repo's instruction not to add speculative
+would only matter for Kubernetes work, which lives in the separate, private
+Yew-Infra repo, not this one. Matches the repo's instruction not to add speculative
 infrastructure. If either becomes load-bearing for a real workflow, add it
 here explicitly rather than by default.

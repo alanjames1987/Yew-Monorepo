@@ -95,7 +95,12 @@ Idempotency implication:
 
 1. Determine integration auth type (OAuth or credential-based)
 2. Define tasks and payloads
-3. Implement integration lifecycle methods
+3. Implement integration lifecycle methods (`backend/src/integration/_base/main.ts`):
+   - Required (abstract): `validateAuthentication`, `runTask`, and
+     `toContent`, which maps a raw fetched item into `BaseContent`
+     (`title`, `body`, `source`, `metadata`, `identities`)
+   - Optional overrides: `initialize`, `shutdown`, and `toSearchableText`
+     (defaults to title plus body)
 4. Implement task handlers and output mapping
 5. Add/adjust tests
 6. Confirm loader and polling compatibility
@@ -104,7 +109,7 @@ Idempotency implication:
 
 Use the same test layout pattern as existing integrations (for example Gmail):
 
-- Primary integration tests live at `backend/src/integration/<domain>/test/test.ts`.
+- Primary integration tests live at `backend/src/integration/<domain>/test/test.spec.ts`. Jest only runs files matching `.spec.ts` (`testRegex` in `backend/package.json`), so a plain `test.ts` never runs.
 - Integration implementation stays at `backend/src/integration/<domain>/src/main.ts`.
 
 Testing guidance:
@@ -117,7 +122,9 @@ Testing guidance:
 
 ## Constraints
 
-- Do not introduce MCP or external workflow infra
+- Do not introduce MCP servers or external workflow infra for agent tooling in
+  this workflow (this is about how agents work, not the product's own MCP
+  endpoint in `backend/src/mcp/`)
 - Keep changes scoped to integration behavior
 - Reuse existing patterns before adding new abstractions
 - Match polling/output contract exactly so task-runner can persist results correctly

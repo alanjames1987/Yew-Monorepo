@@ -26,5 +26,6 @@ Define shared behavior for AI agents working in this repository.
 
 ## Out of scope for now
 
-- MCP server setup
+- MCP server setup for agent tooling (the product's own MCP endpoint in
+  `backend/src/mcp/` is normal product code)
 - External system integrations for workflow orchestration
