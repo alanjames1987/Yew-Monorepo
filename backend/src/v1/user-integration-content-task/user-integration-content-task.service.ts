@@ -239,25 +239,29 @@ export class UserIntegrationContentTaskService {
   async createQueued(
     input: UserIntegrationContentTaskSyncInput,
   ): Promise<boolean> {
-    try {
-      await this.taskRepository.insert(
-        this.taskRepository.create({
-          ...this.baseColumns(input),
-          status: 'queued',
-          queuedAt: new Date(),
-        }),
-      );
-      return true;
-    } catch (error) {
-      const code =
-        (error as any)?.driverError?.code ?? (error as any)?.code ?? null;
-      // 23505 = unique_violation: a live row for this bull_job_id already
-      // exists. That's the de-dup hit - not an error, just "already queued".
-      if (code === '23505') {
-        return false;
-      }
-      throw error;
-    }
+    return this.insertUnlessLive({
+      ...this.baseColumns(input),
+      status: 'queued',
+      queuedAt: new Date(),
+    });
+  }
+
+  // Inserts the row unless a live ('queued'/'active') row for the same
+  // bull_job_id already exists, and says whether it did. ON CONFLICT DO
+  // NOTHING lets the partial unique index UQ_task_live_bull_job_id answer
+  // "already there" without a failed insert, which Postgres would log as an
+  // ERROR - hundreds a night when the crawler re-finds pages it has queued.
+  // The table has no other unique index besides its generated id.
+  private async insertUnlessLive(
+    values: Partial<UserIntegrationContentTaskEntity>,
+  ): Promise<boolean> {
+    const result = await this.taskRepository
+      .createQueryBuilder()
+      .insert()
+      .values(values as UserIntegrationContentTaskEntity)
+      .orIgnore()
+      .execute();
+    return Array.isArray(result.raw) && result.raw.length > 0;
   }
 
   // Correlates a lifecycle event to the latest non-terminal row for the same
@@ -266,34 +270,42 @@ export class UserIntegrationContentTaskService {
   // event with no open row simply creates the row in that state. A fresh
   // `queued` event when an open row already exists is a dedup hit (the same task
   // re-enqueued while still pending) and is ignored, not duplicated.
+  //
+  // The producer inserts the 'queued' row itself (createQueued) and the
+  // broker's 'waiting' event then arrives here too, so both can try to
+  // create the same live row at once. Creating a live row therefore goes
+  // through insertUnlessLive: losing that race means the row now exists, so
+  // a 'queued' event is done and an 'active' event advances that row.
   private async applyEvent(
     status: UserIntegrationContentTaskStatus,
     input: UserIntegrationContentTaskSyncInput,
   ): Promise<void> {
-    const open = await this.taskRepository.findOne({
-      where: {
-        bullJobId: input.bullJobId,
-        status: In(USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES),
-      },
-      order: { createdAt: 'DESC' },
-    });
+    let open = await this.findLive(input.bullJobId);
 
     if (status === 'queued') {
-      if (open) {
-        return;
-      }
-      await this.taskRepository.save(
-        this.taskRepository.create({
+      if (!open) {
+        await this.insertUnlessLive({
           ...this.baseColumns(input),
           status: 'queued',
           queuedAt: new Date(),
-        }),
-      );
+        });
+      }
       return;
     }
 
     const now = new Date();
-    const terminal = TERMINAL_STATUSES.includes(status);
+
+    if (!open && USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES.includes(status)) {
+      const fresh = this.taskRepository.create({
+        ...this.baseColumns(input),
+        status,
+      });
+      this.advance(fresh, status, input, now);
+      if (await this.insertUnlessLive(fresh)) {
+        return;
+      }
+      open = await this.findLive(input.bullJobId);
+    }
 
     const entity =
       open ??
@@ -301,7 +313,29 @@ export class UserIntegrationContentTaskService {
         ...this.baseColumns(input),
         status,
       });
+    this.advance(entity, status, input, now);
+    await this.taskRepository.save(entity);
+  }
 
+  private findLive(
+    bullJobId: string,
+  ): Promise<UserIntegrationContentTaskEntity | null> {
+    return this.taskRepository.findOne({
+      where: {
+        bullJobId,
+        status: In(USER_INTEGRATION_CONTENT_TASK_LIVE_STATUSES),
+      },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  // Moves a row to the event's status and copies what the event carries
+  private advance(
+    entity: UserIntegrationContentTaskEntity,
+    status: UserIntegrationContentTaskStatus,
+    input: UserIntegrationContentTaskSyncInput,
+    now: Date,
+  ): void {
     entity.status = status;
     entity.attemptsMade = input.attemptsMade ?? entity.attemptsMade ?? null;
     if (input.outputCount !== undefined) entity.outputCount = input.outputCount;
@@ -310,9 +344,7 @@ export class UserIntegrationContentTaskService {
     }
     if (input.error !== undefined) entity.error = input.error;
     if (status === 'active' && !entity.startedAt) entity.startedAt = now;
-    if (terminal) entity.finishedAt = now;
-
-    await this.taskRepository.save(entity);
+    if (TERMINAL_STATUSES.includes(status)) entity.finishedAt = now;
   }
 
   private baseColumns(
