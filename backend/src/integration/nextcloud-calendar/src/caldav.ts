@@ -73,11 +73,20 @@ export async function listObjects(
   client: ApiClient,
   calendarHref: string,
 ): Promise<CalendarObject[]> {
-  const responses = await propfind(
+  // Only events: a calendar can hold to-dos too, which are never saved, so
+  // listing them would read them again on every sync
+  const responses = await davRequest(
     client,
+    'REPORT',
     calendarHref,
     1,
-    '<d:getetag/><d:resourcetype/>',
+    '<?xml version="1.0" encoding="utf-8"?>' +
+      '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
+      '<d:prop><d:getetag/></d:prop>' +
+      '<c:filter><c:comp-filter name="VCALENDAR">' +
+      '<c:comp-filter name="VEVENT"/>' +
+      '</c:comp-filter></c:filter>' +
+      '</c:calendar-query>',
   );
   return responses
     .filter((response) => {

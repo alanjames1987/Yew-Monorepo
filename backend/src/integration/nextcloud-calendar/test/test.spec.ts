@@ -32,6 +32,7 @@ const multistatus = (responses: string[]) => {
 describe('NextcloudCalendarIntegration', () => {
   let calendars: Record<string, FakeCalendar>;
   let saved: Map<string, ContentState>;
+  let multigets: string[];
 
   beforeEach(() => {
     calendars = {
@@ -53,6 +54,7 @@ describe('NextcloudCalendarIntegration', () => {
       },
     };
     saved = new Map();
+    multigets = [];
     jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       const path = decodeURIComponent(url.pathname);
@@ -79,20 +81,23 @@ describe('NextcloudCalendarIntegration', () => {
       }
       const slug = path.slice(HOME.length).split('/')[0];
       const calendar = calendars[slug];
-      if (init.method === 'PROPFIND') {
+      if (body.includes('<c:calendar-query')) {
+        // Only what the VEVENT filter matches, like the real one
+        expect(body).toContain('<c:comp-filter name="VEVENT"/>');
         return multistatus([
-          ok(
-            `${HOME}${slug}/`,
-            '<d:resourcetype><d:collection/></d:resourcetype>',
-          ),
-          ...Object.entries(calendar.objects).map(([name, object]) => {
-            return ok(
-              `${HOME}${slug}/${encodeURIComponent(name)}`,
-              `<d:getetag>${object.etag}</d:getetag>`,
-            );
-          }),
+          ...Object.entries(calendar.objects)
+            .filter(([, object]) => {
+              return object.data.includes('BEGIN:VEVENT');
+            })
+            .map(([name, object]) => {
+              return ok(
+                `${HOME}${slug}/${encodeURIComponent(name)}`,
+                `<d:getetag>${object.etag}</d:getetag>`,
+              );
+            }),
         ]);
       }
+      multigets.push(slug);
       const hrefs = [...body.matchAll(/<d:href>([^<]+)<\/d:href>/g)].map(
         (match) => {
           return decodeURIComponent(match[1]);
@@ -202,6 +207,18 @@ describe('NextcloudCalendarIntegration', () => {
 
     delete calendars.personal;
     await expect(sync()).resolves.toEqual(['removed personal/a.ics']);
+  });
+
+  it('never reads the to-dos of a calendar that holds events too', async () => {
+    calendars.personal.objects['t.ics'] = {
+      etag: '"6"',
+      data: 'BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nSUMMARY:Buy milk\r\nEND:VTODO\r\nEND:VCALENDAR',
+    };
+    await sync();
+    multigets = [];
+
+    await expect(sync()).resolves.toEqual([]);
+    expect(multigets).toEqual([]);
   });
 
   it('indexes only the chosen calendars, and fails for a missing one', async () => {
