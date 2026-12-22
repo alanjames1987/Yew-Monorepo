@@ -1,0 +1,117 @@
+name: Push -> * -> arm64 Images
+
+# Builds each Yew Search image natively on an arm64 runner (free for public
+# repositories) and checks it runs there: the OCR, video and SMB tools, PDF
+# and Office text extraction with its native canvas module, and that each
+# server starts. It publishes nothing.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'backend/Dockerfile'
+      - 'backend/package.json'
+      - 'backend/pnpm-lock.yaml'
+      - 'frontend/Dockerfile'
+      - 'frontend/package.json'
+      - 'frontend/pnpm-lock.yaml'
+      - 'agent/Dockerfile'
+      - 'agent/package.json'
+      - 'agent/pnpm-lock.yaml'
+      - 'proxy/**'
+      - '.github/workflows/push->*->arm64-images.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build --build-arg VERSION_TAG=arm64-check -t yew-backend:arm64 -f backend/Dockerfile .
+
+      - name: OCR, video and SMB tools run
+        run: |
+          docker run --rm --entrypoint sh yew-backend:arm64 -c '
+            set -e
+            test "$(uname -m)" = aarch64
+            tesseract --version | head -1
+            echo "Tesseract languages: $(tesseract --list-langs 2>/dev/null | tail -n +2 | wc -l)"
+            subtile-ocr --version
+            mkvextract --version
+            ffmpeg -version | head -1
+            smbclient --version'
+
+      - name: PDF and Office text extraction works
+        run: |
+          docker run --rm -v "$PWD/backend/test/fixtures/file-text:/fixtures:ro" \
+            --entrypoint node yew-backend:arm64 -e '
+            const { readFileSync } = require("fs");
+            const { dirname } = require("path");
+            const { extractFileText } = require("./dist/common/file-text/extract-file-text");
+            (async () => {
+              for (const name of ["sample.pdf", "sample.docx", "sample.xlsx", "sample.pptx"]) {
+                const result = await extractFileText({ bytes: readFileSync("/fixtures/" + name), filename: name });
+                if (!result.ok || !result.text.trim()) throw new Error(name + ": " + JSON.stringify(result));
+                console.log(name, "ok,", result.text.length, "characters");
+              }
+              const pdfjs = dirname(require.resolve("pdfjs-dist/package.json"));
+              require(require.resolve("@napi-rs/canvas", { paths: [pdfjs] }));
+              console.log("@napi-rs/canvas loads on", process.arch);
+            })().catch((error) => { console.error(error); process.exit(1); });'
+
+  frontend:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build --build-arg VERSION_TAG=arm64-check -t yew-frontend:arm64 -f frontend/Dockerfile .
+
+      - name: Serves the web app
+        run: |
+          docker run -d --name frontend -p 3000:3000 -e BACKEND_URL=http://localhost:8443 yew-frontend:arm64
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/config.js && break; sleep 2; done
+          curl -sf http://localhost:3000/config.js | grep -q 'http://localhost:8443'
+          curl -sf http://localhost:3000/ | grep -qi '<html'
+          docker exec frontend uname -m | grep -q aarch64
+
+  agent:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build --build-arg VERSION_TAG=arm64-check -t yew-agent:arm64 -f agent/Dockerfile .
+
+      - name: Starts and answers its health check
+        run: |
+          docker run -d --name agent -p 8600:8600 -e HTTP_PORT=8600 \
+            -e MCP_SERVER_URL=http://localhost:8443/mcp yew-agent:arm64
+          for i in $(seq 1 30); do curl -sf http://localhost:8600/health && break; sleep 2; done
+          curl -sf http://localhost:8600/health
+          docker exec agent uname -m | grep -q aarch64
+
+  proxy:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build --build-arg VERSION_TAG=arm64-check -t yew-proxy:arm64 -f proxy/Dockerfile proxy
+
+      - name: Tor connects
+        run: |
+          docker run -d --name proxy -p 8080:8080 -e YEW_PROXY_TOKEN=arm64-check yew-proxy:arm64
+          docker exec proxy tor --version
+          docker exec proxy uname -m | grep -q aarch64
+          # Healthy once Tor has fully connected, which takes 60-90 seconds
+          for i in $(seq 1 60); do curl -sf http://localhost:8080/healthz && exit 0; sleep 3; done
+          docker logs proxy | tail -20
+          exit 1
