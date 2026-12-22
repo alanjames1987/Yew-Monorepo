@@ -1,0 +1,271 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Sectionhead from "@components/sectionhead.astro";
+import Link from "@components/ui/link.astro";
+import { config } from "../../config";
+import {
+  CATEGORIES,
+  categoryLabel,
+  loadIntegrations,
+  type Integration,
+} from "../../lib/integrations";
+
+// Rendered on each request (cached for a few minutes), so it always lists
+// what the live backend has
+export const prerender = false;
+
+let integrations: Integration[] = [];
+let failed = false;
+try {
+  integrations = await loadIntegrations();
+} catch {
+  failed = true;
+  Astro.response.status = 503;
+}
+Astro.response.headers.set(
+  "Cache-Control",
+  failed ? "no-store" : "public, max-age=300",
+);
+
+// A shared link such as /integrations?q=mail&category=email opens filtered
+const query = (Astro.url.searchParams.get("q") ?? "").trim();
+const chosen = Astro.url.searchParams.get("category") ?? "";
+const category = CATEGORIES.some(({ id }) => id === chosen) ? chosen : "";
+
+const counts = Object.fromEntries(
+  CATEGORIES.map(({ id }) => {
+    return [id, integrations.filter((integration) => integration.category === id).length];
+  }),
+);
+const categories = CATEGORIES.filter(({ id }) => counts[id] > 0);
+
+function searchText(integration: Integration): string {
+  return [
+    integration.name,
+    integration.description,
+    categoryLabel(integration.category),
+    integration.domain.replace(/-/g, " "),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+// Every word somewhere, like the search box below
+const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+function matches(integration: Integration): boolean {
+  const text = searchText(integration);
+  return (
+    (!category || integration.category === category) &&
+    words.every((word) => text.includes(word))
+  );
+}
+
+const shown = integrations.filter(matches).length;
+---
+
+<Layout
+  title="Integrations"
+  description="Every source Yew Search can index: email, calendars, files, chat, issues, notes and more, searched together from one search box on your own hardware."
+>
+  <Container>
+    <Sectionhead>
+      <Fragment slot="title">Integrations</Fragment>
+      <Fragment slot="desc">
+        Every place Yew Search can bring your knowledge in from, searched
+        together from one box.
+      </Fragment>
+    </Sectionhead>
+
+    {
+      failed ? (
+        <div class="max-w-2xl mx-auto mt-16 mb-24 text-center">
+          <p class="text-lg text-zinc-600 dark:text-zinc-400">
+            The list of integrations can't be loaded right now. Try again in
+            a minute, or see them all in the docs.
+          </p>
+          <div class="mt-8">
+            <Link href={`${config.docsUrl}/homelab/integrations/browse-integrations`}>
+              Browse Integrations in the Docs
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div class="mt-12 mb-24" id="integrations">
+          <div class="max-w-2xl mx-auto">
+            <label for="integration-search" class="sr-only">
+              Search integrations
+            </label>
+            <input
+              id="integration-search"
+              type="search"
+              value={query}
+              placeholder={`Search ${integrations.length} integrations`}
+              autocomplete="off"
+              class="w-full rounded-lg border-2 border-zinc-200 dark:border-zinc-700 bg-white dark:bg-stone-900 px-4 py-3 text-lg focus:border-brand-600 focus:outline-none"
+            />
+          </div>
+
+          <div
+            class="flex flex-wrap justify-center gap-2 mt-6"
+            role="group"
+            aria-label="Filter by category"
+          >
+            <button
+              type="button"
+              data-category=""
+              aria-pressed={category === "" ? "true" : "false"}
+              class="category-chip"
+            >
+              All <span class="opacity-60">{integrations.length}</span>
+            </button>
+            {categories.map(({ id, label }) => (
+              <button
+                type="button"
+                data-category={id}
+                aria-pressed={category === id ? "true" : "false"}
+                class="category-chip"
+              >
+                {label} <span class="opacity-60">{counts[id]}</span>
+              </button>
+            ))}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4 max-w-6xl mx-auto mt-10">
+            <p class="text-zinc-600 dark:text-zinc-400" id="integration-count" aria-live="polite">
+              {shown === 1 ? "1 integration" : `${shown} integrations`}
+            </p>
+            <label class="flex items-center gap-2 text-zinc-600 dark:text-zinc-400 cursor-pointer">
+              <input type="checkbox" id="hide-beta" class="accent-brand-600 w-4 h-4" />
+              Hide Beta integrations
+            </label>
+          </div>
+
+          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto mt-4">
+            {integrations.map((integration) => (
+              <li
+                data-integration
+                data-search={searchText(integration)}
+                data-category={integration.category}
+                data-beta={integration.beta ? "true" : "false"}
+                hidden={!matches(integration)}
+              >
+                <a
+                  href={`/integrations/${integration.domain}`}
+                  class="flex gap-4 items-start h-full rounded-lg border border-zinc-200 dark:border-zinc-700 p-5 hover:border-brand-600 hover:shadow-sm transition"
+                >
+                  <img
+                    src={integration.iconUrl}
+                    alt=""
+                    width="48"
+                    height="48"
+                    loading="lazy"
+                    class="w-12 h-12 shrink-0 rounded"
+                  />
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h2 class="font-semibold text-lg">{integration.name}</h2>
+                      {integration.beta && <span class="badge badge-beta">Beta</span>}
+                      {integration.enterprise && <span class="badge">Enterprise</span>}
+                    </div>
+                    <p class="text-zinc-600 dark:text-zinc-400 mt-1 leading-snug">
+                      {integration.description}
+                    </p>
+                    <p class="text-sm text-zinc-500 mt-2">{categoryLabel(integration.category)}</p>
+                  </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <div id="no-integrations" class="max-w-xl mx-auto text-center mt-10" hidden={shown > 0}>
+            <p class="text-lg text-zinc-600 dark:text-zinc-400">
+              No integration matches that yet.{" "}
+              <a href="https://answers.yewsearch.com" class="text-brand-600 hover:underline">
+                Ask about it
+              </a>{" "}
+              and tell us where your knowledge lives.
+            </p>
+          </div>
+
+          <div class="max-w-3xl mx-auto mt-20 text-center">
+            <h2 class="font-bold text-2xl">Built as Plugins</h2>
+            <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400 mt-4">
+              Each integration is a self-contained plugin, so a new source
+              doesn't touch search, sync or storage. Integrations marked Beta
+              are still in early testing.
+            </p>
+            <div class="mt-8">
+              <Link href={`${config.docsUrl}/dev/integration/writing-integrations`} style="outline">
+                Write an Integration
+              </Link>
+            </div>
+          </div>
+        </div>
+      )
+    }
+  </Container>
+</Layout>
+
+<style>
+  .category-chip {
+    @apply rounded-full border border-zinc-200 dark:border-zinc-700 px-4 py-1.5 text-sm transition hover:border-brand-600;
+  }
+  .category-chip[aria-pressed="true"] {
+    @apply bg-brand-600 border-brand-600 text-white;
+  }
+  .badge {
+    @apply rounded px-1.5 py-0.5 text-xs font-medium bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300;
+  }
+  .badge-beta {
+    @apply bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200;
+  }
+</style>
+
+<script>
+  const root = document.getElementById("integrations");
+  if (root) {
+    const search = root.querySelector<HTMLInputElement>("#integration-search")!;
+    const hideBeta = root.querySelector<HTMLInputElement>("#hide-beta")!;
+    const count = root.querySelector<HTMLElement>("#integration-count")!;
+    const none = root.querySelector<HTMLElement>("#no-integrations")!;
+    const chips = [...root.querySelectorAll<HTMLButtonElement>("[data-category]:is(button)")];
+    const items = [...root.querySelectorAll<HTMLElement>("[data-integration]")];
+    let category =
+      chips.find((chip) => chip.getAttribute("aria-pressed") === "true")?.dataset.category ?? "";
+
+    function apply() {
+      const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      items.forEach((item) => {
+        const visible =
+          (!category || item.dataset.category === category) &&
+          (!hideBeta.checked || item.dataset.beta !== "true") &&
+          words.every((word) => item.dataset.search!.includes(word));
+        item.hidden = !visible;
+        shown += visible ? 1 : 0;
+      });
+      chips.forEach((chip) => {
+        chip.setAttribute("aria-pressed", chip.dataset.category === category ? "true" : "false");
+      });
+      count.textContent = shown === 1 ? "1 integration" : `${shown} integrations`;
+      none.hidden = shown > 0;
+
+      // Keep the filters in the address, so a search can be shared
+      const url = new URL(location.href);
+      search.value.trim() ? url.searchParams.set("q", search.value.trim()) : url.searchParams.delete("q");
+      category ? url.searchParams.set("category", category) : url.searchParams.delete("category");
+      history.replaceState(null, "", url);
+    }
+
+    search.addEventListener("input", apply);
+    hideBeta.addEventListener("change", apply);
+    chips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        category = chip.dataset.category ?? "";
+        apply();
+      });
+    });
+    apply();
+  }
+</script>

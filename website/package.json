@@ -10,21 +10,22 @@
     "astro": "astro"
   },
   "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.0",
     "@astrojs/mdx": "^8.1.6",
+    "@astrojs/node": "^11.2.2",
     "@astrojs/sitemap": "^3.7.6",
     "@iconify-json/bx": "^1.1.10",
     "@iconify-json/simple-icons": "^1.1.102",
     "@iconify-json/uil": "^1.1.8",
     "@tailwindcss/typography": "^0.5.13",
-    "astro": "^7.4.13",
+    "astro": "^7.5.3",
     "astro-icon": "^1.2.0",
     "astro-navbar": "^2.4.0",
     "astro-seo": "^1.2.0",
-    "sharp": "^0.35.5",
-    "tailwindcss": "^3.4.19",
-    "@astrojs/markdown-remark": "^7.3.0",
+    "autoprefixer": "^10.4.23",
     "postcss": "^8.5.6",
-    "autoprefixer": "^10.4.23"
+    "sharp": "^0.35.5",
+    "tailwindcss": "^3.4.19"
   },
   "overrides": {
     "postcss-selector-parser": "^7.1.1"

@@ -1,0 +1,124 @@
+---
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/container.astro";
+import Link from "@components/ui/link.astro";
+import {
+  categoryLabel,
+  loadIntegrations,
+  type Integration,
+} from "../../lib/integrations";
+
+// Rendered on each request (cached for a few minutes), so a new integration
+// gets its page as soon as the backend has it
+export const prerender = false;
+
+let integrations: Integration[];
+try {
+  integrations = await loadIntegrations();
+} catch {
+  Astro.response.headers.set("Cache-Control", "no-store");
+  return new Response(
+    "The integrations can't be loaded right now. Try again in a minute.",
+    { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } },
+  );
+}
+
+const integration = integrations.find(({ domain }) => domain === Astro.params.domain);
+if (!integration) {
+  return Astro.redirect("/integrations", 302);
+}
+Astro.response.headers.set("Cache-Control", "public, max-age=300");
+
+const related = integrations
+  .filter((other) => other.category === integration.category && other.domain !== integration.domain)
+  .slice(0, 6);
+const category = categoryLabel(integration.category);
+---
+
+<Layout
+  title={`${integration.name} Integration`}
+  description={`Search ${integration.name} with Yew Search, together with everything else you know. It indexes ${integration.description.charAt(0).toLowerCase()}${integration.description.slice(1)}.`}
+>
+  <Container>
+    <nav class="mt-12 text-sm text-zinc-500" aria-label="Breadcrumb">
+      <a href="/integrations" class="hover:text-brand-600">Integrations</a>
+      <span class="mx-2" aria-hidden="true">/</span>
+      <a href={`/integrations?category=${integration.category}`} class="hover:text-brand-600">{category}</a>
+    </nav>
+
+    <div class="max-w-3xl mt-8 flex flex-col sm:flex-row gap-6 items-start">
+      <img
+        src={integration.iconUrl}
+        alt=""
+        width="96"
+        height="96"
+        class="w-24 h-24 shrink-0 rounded-lg"
+      />
+      <div>
+        <h1 class="text-4xl lg:text-5xl font-bold lg:tracking-tight">{integration.name}</h1>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <span class="badge">{category}</span>
+          {integration.beta && <span class="badge badge-beta">Beta</span>}
+          {integration.enterprise && <span class="badge">Enterprise</span>}
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-3xl mt-10 flex flex-col gap-6 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+      <p>
+        <strong class="text-zinc-800 dark:text-zinc-100">What it indexes:</strong>{" "}
+        {integration.description}.
+      </p>
+      <p>
+        Yew Search copies it into one index on your own hardware, next to
+        everything else you've connected. One search finds it alongside your
+        email, files and chats, and summaries, the agent and the MCP server can
+        all use it.
+      </p>
+      {
+        integration.beta && (
+          <p class="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950 dark:border-amber-800 px-4 py-3 text-base text-amber-900 dark:text-amber-200">
+            {integration.name} is in Beta: it's still in early testing and
+            shouldn't be used in a production environment yet.
+          </p>
+        )
+      }
+    </div>
+
+    <div class="flex flex-wrap gap-4 mt-10">
+      <Link href={integration.docsUrl}>Set Up {integration.name}</Link>
+      <Link href="/integrations" style="outline">All Integrations</Link>
+    </div>
+
+    {
+      related.length > 0 && (
+        <div class="mt-20 mb-24">
+          <h2 class="font-bold text-2xl">More in {category}</h2>
+          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
+            {related.map((other) => (
+              <li>
+                <a
+                  href={`/integrations/${other.domain}`}
+                  class="flex gap-4 items-center rounded-lg border border-zinc-200 dark:border-zinc-700 p-4 hover:border-brand-600 transition"
+                >
+                  <img src={other.iconUrl} alt="" width="40" height="40" loading="lazy" class="w-10 h-10 shrink-0 rounded" />
+                  <span class="font-semibold">{other.name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+    {related.length === 0 && <div class="mb-24" />}
+  </Container>
+</Layout>
+
+<style>
+  .badge {
+    @apply rounded px-2 py-0.5 text-sm font-medium bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300;
+  }
+  .badge-beta {
+    @apply bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200;
+  }
+</style>

@@ -26,6 +26,13 @@ The dev server runs on http://localhost:8443 (set in `astro.config.mjs`).
 `npm run build` writes the site to `dist/`, and `npm run preview` serves that
 build on the same port.
 
+Most pages are built ahead of time. The Integrations pages (`/integrations` and
+`/integrations/<name>`) render on each request from the live API's list of
+integrations (`GET /v1/integration`, which needs no sign-in), cached for five
+minutes. So a backend release that adds or changes an integration shows up
+without rebuilding the website. If the API can't be reached, they show the last
+list they loaded, or a "can't be loaded" message.
+
 ## Configuration
 
 `src/config.ts` reads these at build time, each with a default:
@@ -38,12 +45,17 @@ build on the same port.
 | `PUBLIC_GITHUB_URL`       | empty (not used by any page yet)                  |
 | `PUBLIC_DISCORD_URL`      | empty (not used by any page yet)                  |
 
+The Integrations pages also read this one when they render, not at build time:
+
+| Var           | Default                     |
+| ------------- | --------------------------- |
+| `YEW_API_URL` | `https://api.yewsearch.com` |
+
 ## Docker
 
 The site ships as a Docker image built from `Dockerfile` in this directory.
-The image builds the site and serves it with `astro preview`, so it listens on
-port 8443 from `astro.config.mjs`. `astro preview` answers 403 to any hostname
-not in `allowedHosts` there (`yewsearch.com` and `www.yewsearch.com`).
+The image builds the site and serves it with Astro's Node server
+(`@astrojs/node`, standalone), on port 8443.
 
 The `VERSION_TAG` build argument is written to `/version.json` and set as
 `VERSION` in the container. On startup `push-version.js` logs that version to

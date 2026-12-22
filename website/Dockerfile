@@ -36,8 +36,6 @@ RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY --from=build /app/dist ./dist
 
-# Copy config file needed by Astro preview
-COPY --from=build /app/astro.config.mjs ./
 
 # Deployed version (re-declared here; ARGs don't cross build stages), from
 # CI's VERSION_TAG build-arg - pushed to Loki at startup (push-version.js).
@@ -47,10 +45,14 @@ ENV VERSION=${VERSION_TAG}
 # Startup version pusher (see push-version.js), run fire-and-forget from CMD.
 COPY push-version.js ./push-version.js
 
-EXPOSE 4321
+# Astro's Node server: the built pages, plus the Integrations pages it renders
+# on each request from the live API (YEW_API_URL, https://api.yewsearch.com by
+# default)
+ENV HOST=0.0.0.0
+ENV PORT=8443
+EXPOSE 8443
 
 # Push the running version to Loki (filter event="service.version", Trello
 # card 3D7Vh00s) fire-and-forget so it never blocks startup, then hand off to
-# Astro's preview server (exec so it's PID 1 and receives signals). Bind
-# 0.0.0.0 for external access.
-CMD sh -c "node push-version.js & exec npm run preview -- --host 0.0.0.0"
+# the server (exec so it's PID 1 and receives signals).
+CMD sh -c "node push-version.js & exec node ./dist/server/entry.mjs"
