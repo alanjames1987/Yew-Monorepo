@@ -38,6 +38,10 @@ const PAGE_SIZE = 50;
 // Separates a team's id from its channel's in a ChatChannel id
 const CHANNEL_SEPARATOR = '|';
 const CHAT = 'chat';
+// Every thread is listed again this often, to find the deleted ones
+const FULL_LIST_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+// Changes this long before the last sync are read again, in case clocks differ
+const CLOCK_MARGIN_MS = 5 * 60 * 1000;
 
 interface GraphMessage {
   id: string;
@@ -57,12 +61,21 @@ interface Cursor {
   seen: string[];
   // A chat's oldest day on the part before, which may go on in this one
   carry?: GraphMessage[];
+  startedAt?: string; // When this listing began
+}
+
+/** Kept per channel and chat between syncs. */
+interface ChannelState {
+  readAt: string; // When the last sync began reading
+  listedAt?: string; // When every thread was last listed
 }
 
 /**
  * Channel conversations are threads: a post and its replies. A chat has no
  * threads, so each day of it is one, rather than each message a result.
- * Every sync reads every channel and chat, and saves only what changed.
+ * Every thread is listed once a week, which finds deleted ones. In between,
+ * a channel is read until a thread that hasn't changed (Graph lists them by
+ * their latest change), and a chat only on the days that have changes.
  */
 export class MicrosoftTeamsIntegration extends ChatIntegration {
   private client: OAuthClient;
@@ -177,6 +190,26 @@ export class MicrosoftTeamsIntegration extends ChatIntegration {
   protected async readChannel(
     channel: ChatChannel,
     cursor: Cursor | undefined,
+    state: ChannelState | undefined,
+  ): Promise<ChannelPart> {
+    const now = Date.now();
+    const startedAt = cursor?.startedAt ?? new Date(now).toISOString();
+    const isRecent =
+      !cursor &&
+      state?.readAt &&
+      state.listedAt &&
+      now - Date.parse(state.listedAt) < FULL_LIST_INTERVAL_MS;
+    if (isRecent) {
+      return this.readChanges(channel, state, startedAt);
+    }
+    return this.readWhole(channel, cursor, startedAt);
+  }
+
+  /** Every thread, a page a part, and the saved ones that are gone. */
+  private async readWhole(
+    channel: ChatChannel,
+    cursor: Cursor | undefined,
+    startedAt: string,
   ): Promise<ChannelPart> {
     const [owner, id] = channel.id.split(CHANNEL_SEPARATOR);
     const firstPage =
@@ -236,7 +269,7 @@ export class MicrosoftTeamsIntegration extends ChatIntegration {
     if (next) {
       return {
         threads: changedThreads,
-        cursor: { next, seen, carry } satisfies Cursor,
+        cursor: { next, seen, carry, startedAt } satisfies Cursor,
       };
     }
     const seenIds = new Set(seen);
@@ -247,8 +280,105 @@ export class MicrosoftTeamsIntegration extends ChatIntegration {
           return !seenIds.has(threadId);
         },
       ),
-      state: { readAt: new Date().toISOString() },
+      state: { readAt: startedAt, listedAt: startedAt } satisfies ChannelState,
     };
+  }
+
+  /**
+   * Only the threads changed since the last sync. One left with no
+   * messages, because they were deleted, is removed.
+   */
+  private async readChanges(
+    channel: ChatChannel,
+    state: ChannelState,
+    startedAt: string,
+  ): Promise<ChannelPart> {
+    const [owner, id] = channel.id.split(CHANNEL_SEPARATOR);
+    const since = new Date(
+      Date.parse(state.readAt) - CLOCK_MARGIN_MS,
+    ).toISOString();
+
+    const threads: ChatThread[] = [];
+    if (owner === CHAT) {
+      const changed = await this.listAll<GraphMessage>(
+        `${GRAPH_URL}/chats/${id}/messages?$top=${PAGE_SIZE}&$orderby=lastModifiedDateTime desc&$filter=lastModifiedDateTime gt ${since}`,
+      );
+      const days = new Set(
+        changed.map((message) => {
+          return message.createdDateTime.slice(0, 10);
+        }),
+      );
+      for (const day of days) {
+        threads.push(
+          toThread(
+            day,
+            `https://teams.microsoft.com/l/chat/${encodeURIComponent(id)}/conversations`,
+            await this.chatDay(id, day),
+          ),
+        );
+      }
+    } else {
+      // Newest change first, so the first unchanged thread ends the changes
+      let link: string | undefined =
+        `${GRAPH_URL}/teams/${owner}/channels/${id}/messages?$top=${PAGE_SIZE}&$expand=replies`;
+      while (link) {
+        const page: GraphPage<GraphMessage> =
+          await this.client.getJson<GraphPage<GraphMessage>>(link);
+        link = page['@odata.nextLink'];
+        for (const root of page.value) {
+          if (lastChangeOf([root, ...(root.replies ?? [])]) <= since) {
+            link = undefined;
+            break;
+          }
+          if (root.messageType === 'message') {
+            threads.push(
+              toThread(root.id, root.webUrl ?? '', [
+                root,
+                ...(root.replies ?? []),
+              ]),
+            );
+          }
+        }
+      }
+    }
+
+    const changedIds = await this.changedThreadIds(channel, threads);
+    const savedIds = new Set(await this.savedThreadIds(channel));
+    return {
+      threads: threads.filter((thread) => {
+        // An emptied thread that was never saved has nothing to remove
+        return (
+          changedIds.has(thread.id) &&
+          (thread.messages.length > 0 || savedIds.has(thread.id))
+        );
+      }),
+      state: {
+        readAt: startedAt,
+        listedAt: state.listedAt,
+      } satisfies ChannelState,
+    };
+  }
+
+  /** A chat's messages sent on one day (UTC). */
+  private async chatDay(chatId: string, day: string): Promise<GraphMessage[]> {
+    const start = `${day}T00:00:00.000Z`;
+    const end = new Date(Date.parse(start) + 24 * 60 * 60 * 1000).toISOString();
+    const messages: GraphMessage[] = [];
+    let link: string | undefined =
+      `${GRAPH_URL}/chats/${chatId}/messages?$top=${PAGE_SIZE}&$orderby=createdDateTime desc&$filter=createdDateTime lt ${end}`;
+    while (link) {
+      const page: GraphPage<GraphMessage> =
+        await this.client.getJson<GraphPage<GraphMessage>>(link);
+      link = page['@odata.nextLink'];
+      for (const message of page.value) {
+        if (message.createdDateTime < start) {
+          link = undefined;
+          break;
+        }
+        messages.push(message);
+      }
+    }
+    return messages;
   }
 
   /** Every thread is read whole with its channel, so this has none to do. */
@@ -314,6 +444,20 @@ function toThread(
       };
     }),
   };
+}
+
+/** When any of these messages last changed, as an ISO time. */
+function lastChangeOf(messages: GraphMessage[]): string {
+  return (
+    messages
+      .map((message) => {
+        return new Date(
+          message.lastModifiedDateTime ?? message.createdDateTime,
+        ).toISOString();
+      })
+      .sort()
+      .at(-1) ?? ''
+  );
 }
 
 function textOf(message: GraphMessage): string {

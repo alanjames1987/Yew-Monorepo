@@ -27,6 +27,7 @@ describe('MicrosoftTeamsIntegration', () => {
   let chatMessages: ReturnType<typeof post>[];
   let saved: Map<string, ContentState>;
   let syncState: Record<string, unknown>;
+  let requests: URL[];
 
   beforeEach(() => {
     channelPosts = [
@@ -53,8 +54,10 @@ describe('MicrosoftTeamsIntegration', () => {
     ];
     saved = new Map();
     syncState = {};
+    requests = [];
     jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
       const url = new URL(String(input));
+      requests.push(url);
       const path = url.pathname.replace('/v1.0', '');
       if (path === '/me') {
         return Response.json({ id: 'me-id' });
@@ -85,23 +88,62 @@ describe('MicrosoftTeamsIntegration', () => {
       }
       if (path.startsWith('/teams/team-1/channels/')) {
         expect(url.searchParams.get('$expand')).toBe('replies');
-        return Response.json({ value: channelPosts });
+        // By the latest change in each thread, newest first
+        const changeOf = (root: (typeof channelPosts)[number]) => {
+          return [root, ...(root.replies ?? [])]
+            .map(({ lastModifiedDateTime }) => lastModifiedDateTime)
+            .sort()
+            .at(-1);
+        };
+        return Response.json({
+          value: [...channelPosts].sort((a, b) => {
+            return changeOf(b).localeCompare(changeOf(a));
+          }),
+        });
       }
+      // Graph applies a filter only on the property it orders by
+      const orderBy = url.searchParams.get('$orderby') ?? '';
+      const filter = /^(\w+) (gt|lt) (\S+)$/.exec(
+        url.searchParams.get('$filter') ?? '',
+      );
+      const property = orderBy.split(' ')[0] as
+        'createdDateTime' | 'lastModifiedDateTime';
+      const matching = chatMessages
+        .filter((message) => {
+          if (!filter) {
+            return true;
+          }
+          expect(filter[1]).toBe(property);
+          const value = new Date(message[property]).getTime();
+          const bound = new Date(filter[3]).getTime();
+          return filter[2] === 'gt' ? value > bound : value < bound;
+        })
+        .sort((a, b) => {
+          return (b[property] ?? '').localeCompare(a[property] ?? '');
+        });
       // Two chat messages a page
       const skip = Number(url.searchParams.get('skip') ?? 0);
-      const more = skip + 2 < chatMessages.length;
+      const more = skip + 2 < matching.length;
+      const nextUrl = new URL(url);
+      nextUrl.searchParams.set('skip', String(skip + 2));
       return Response.json({
-        value: chatMessages.slice(skip, skip + 2),
-        ...(more
-          ? { '@odata.nextLink': `${GRAPH}/chats/x/messages?skip=${skip + 2}` }
-          : {}),
+        value: matching.slice(skip, skip + 2),
+        ...(more ? { '@odata.nextLink': nextUrl.href } : {}),
       });
     });
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
+
+  function setClock(at: string): void {
+    jest.useFakeTimers({
+      now: new Date(at),
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
+  }
 
   async function sync() {
     const outcomes: string[] = [];
@@ -180,9 +222,55 @@ describe('MicrosoftTeamsIntegration', () => {
     });
   });
 
-  it('saves edits and removes deleted threads and days', async () => {
+  it('reads only what changed between weekly listings', async () => {
+    setClock('2026-12-21T19:00:00Z');
     await sync();
+    setClock('2026-12-21T19:10:00Z');
+    requests = [];
     await expect(sync()).resolves.toEqual([]);
+    // The channel stopped at its first unchanged thread, and the chat asked
+    // only for changes
+    expect(
+      requests
+        .filter(({ pathname }) => pathname.includes('/chats/'))
+        .map(({ searchParams }) => searchParams.get('$filter')),
+    ).toEqual(['lastModifiedDateTime gt 2026-12-21T18:55:00.000Z']);
+
+    // An edited reply, a deleted thread and a deleted chat message
+    channelPosts[0].replies[0] = post(
+      'r1',
+      'Yes, at 5',
+      '2026-12-20T09:05:00Z',
+      {
+        lastModifiedDateTime: '2026-12-21T19:15:00Z',
+      },
+    );
+    channelPosts[1] = {
+      ...channelPosts[1],
+      lastModifiedDateTime: '2026-12-21T19:16:00Z',
+      replies: [
+        post('r2', '', '2026-12-20T10:30:00Z', {
+          deletedDateTime: '2026-12-21T19:16:00Z',
+          lastModifiedDateTime: '2026-12-21T19:16:00Z',
+        }),
+      ],
+    };
+    chatMessages[2] = post('c1', '', '2026-12-20T08:00:00Z', {
+      deletedDateTime: '2026-12-21T19:17:00Z',
+      lastModifiedDateTime: '2026-12-21T19:17:00Z',
+    });
+    setClock('2026-12-21T19:20:00Z');
+
+    await expect(sync()).resolves.toEqual([
+      'removed 2026-12-20',
+      'removed p2',
+      'saved p1',
+    ]);
+  });
+
+  it('removes threads and days that are gone at the weekly listing', async () => {
+    setClock('2026-12-21T19:00:00Z');
+    await sync();
 
     channelPosts[0].replies[0] = post(
       'r1',
@@ -194,6 +282,7 @@ describe('MicrosoftTeamsIntegration', () => {
     );
     channelPosts.splice(1, 1);
     chatMessages.pop();
+    setClock('2026-12-29T19:00:00Z');
 
     await expect(sync()).resolves.toEqual([
       'removed 2026-12-20',
