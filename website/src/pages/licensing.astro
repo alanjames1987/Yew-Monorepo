@@ -8,7 +8,7 @@ import { config } from "../config";
 
 <Layout
   title="Licensing"
-  description="Yew Search is Fair-Code, not OSI open source: free and unrestricted for individuals, free for internal business use, and licensed for anyone reselling or hosting it as a service."
+  description="Yew Search is Fair-Code, not OSI open source: free for personal use and for internal use in your own organization, but not for hosting, selling or running a product or service for others."
 >
   <Container>
     <Sectionhead>
@@ -23,26 +23,40 @@ import { config } from "../config";
         The Short Version
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-        The source is public. You can run it, read it, and modify it. What
-        you can't do is take Yew Search, host it for other people, and sell
-        it as your own service. That's the entire restriction.
+        You can run it, read its source and modify it for
+        personal use, or inside your own organization for that
+        organization's benefit. You can share copies too, as long as it's
+        free, non-commercial and the license goes with it.
       </p>
+      <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+        What you can't do:
+      </p>
+      <ul class="list-disc list-inside space-y-2 text-lg text-zinc-600 dark:text-zinc-400">
+        <li>Host it as a service for anyone else</li>
+        <li>Use it to run, support or enable a product or service you provide to others</li>
+        <li>Build it into a paid or commercial product</li>
+        <li>Sell, sublicense or otherwise make money from it, or anything built from it</li>
+        <li>Remove or hide the copyright and license notices</li>
+      </ul>
     </div>
 
     <div class="grid md:grid-cols-2 gap-6 mx-auto max-w-4xl mt-16">
       <div class="bg-brand-50 dark:bg-stone-900 p-6 rounded-lg border border-brand-100 dark:border-zinc-800">
         <h3 class="font-semibold text-xl mb-3 text-brand-600">If You're an Individual</h3>
         <p class="text-zinc-600 dark:text-zinc-400">
-          Yew Search behaves exactly like open source for you. Run it,
-          modify it, fork it, share it - for free, forever.
+          Run it, modify it and fork it for free, forever. If you share a
+          copy, share it for free, include the license, and say so if
+          you've changed it.
         </p>
       </div>
       <div class="bg-brand-50 dark:bg-stone-900 p-6 rounded-lg border border-brand-100 dark:border-zinc-800">
         <h3 class="font-semibold text-xl mb-3 text-brand-600">If You're a Company</h3>
         <p class="text-zinc-600 dark:text-zinc-400">
-          Internal use - running it for your own team or business - is also
-          free. A commercial license only comes into play if you're hosting
-          it for customers or selling it as part of a product.
+          Internal use - running it inside your own organization, for that
+          organization alone - is also free. Using it for customers or any
+          other third party isn't covered, whether that's hosting it, running
+          a service on it or selling it in a product. That needs a commercial
+          license.
         </p>
       </div>
     </div>

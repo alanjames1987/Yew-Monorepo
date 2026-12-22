@@ -14,7 +14,7 @@ export const config = {
   // Site metadata
   siteName: 'Yew Search',
   siteUrl: 'https://www.yewsearch.com',
-  description: 'Privacy-focused personal search engine. Self-hosted, searchable access to all your data.',
+  description: 'A self-hosted knowledge engine: one place for your knowledge, or your company\'s. Search, summaries, an agent and MCP across all your data.',
 
   // Social (optional for V1)
   githubUrl: import.meta.env.PUBLIC_GITHUB_URL || '',

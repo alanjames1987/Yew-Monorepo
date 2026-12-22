@@ -34,13 +34,15 @@ import Sectionhead from "@components/sectionhead.astro";
         What's Opt-In, and What That Means
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-        Vector search and summarization need a model to run - that's
-        unavoidable. You choose what that model is. Point it at a local
-        model (Ollama) and nothing leaves your server. Point it at a hosted
-        provider (OpenAI, Voyage, Google, Mistral, or similar) instead, and
-        the relevant content gets sent to that provider the same way it
-        would for any other product built on their API - because you
-        configured it that way, not as a default, and not silently.
+        Vector search, reranking, summaries, citations and the agent need a
+        model to run - that's unavoidable. You choose what that model is.
+        Point them at models you run yourself (Ollama, or Infinity for
+        reranking) and nothing leaves your server. Point them at a hosted
+        provider (OpenAI, Anthropic, Google, Mistral, Voyage, Cohere or
+        Jina) instead, and the relevant content gets sent to that provider
+        the same way it would for any other product built on their API -
+        because you configured it that way, not as a default, and not
+        silently.
       </p>
     </div>
 
