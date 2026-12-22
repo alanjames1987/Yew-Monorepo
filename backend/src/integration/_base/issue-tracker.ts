@@ -57,6 +57,8 @@ export interface IssuePage {
   hasMore: boolean;
   // For a service that pages with a token instead of a number
   nextPageToken?: string;
+  // Issues the service lists as deleted, by number
+  deleted?: (number | string)[];
 }
 
 export type IssueTrackerTaskType =
@@ -68,6 +70,9 @@ export interface IssueTrackerTaskPayload {
   pageToken?: string;
   startedAt?: string; // When this sync began
   since?: string; // Only issues updated after this. Not set: every issue.
+  // Listing every issue: the saved issues' numbers not listed yet. Those
+  // left after the last page are removed.
+  unseen?: string[];
 }
 
 export class IssueTrackerTask extends BaseTask<IssueTrackerTaskPayload> {
@@ -196,6 +201,7 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
     if (task.type === 'listIssues') {
       return this.handleListIssues(task.payload);
     }
+    // Queued by an earlier version, which listed everything a second time
     if (task.type === 'removeMissingIssues') {
       return this.removeMissingIssues(task.payload.project);
     }
@@ -298,12 +304,30 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
     payload: IssueTrackerTaskPayload,
   ): Promise<IssueTrackerTaskResult> {
     const { project, page, startedAt, since, pageToken } = payload;
-    const { issues, hasMore, nextPageToken } = await this.listIssues(
+    const prefix = this.externalId(project, '');
+    // Read on the first page, so an issue created during the listing can't
+    // be taken for a removed one. A listing that began before this was
+    // tracked removes nothing.
+    const isFirstPage = page === 1 && !pageToken;
+    const tracksRemovals =
+      !since && (payload.unseen !== undefined || isFirstPage);
+    const unseen = new Set(
+      !tracksRemovals
+        ? []
+        : (payload.unseen ??
+            [...(await this.getKnownExternalIds(prefix))].map((id) => {
+              return id.slice(prefix.length);
+            })),
+    );
+    const { issues, hasMore, nextPageToken, deleted } = await this.listIssues(
       project,
       page,
       since,
       pageToken,
     );
+    issues.forEach((issue) => {
+      unseen.delete(String(issue.number));
+    });
     const savedStates = await this.getContentState(
       issues.map((issue) => {
         return this.externalId(project, issue.number);
@@ -327,7 +351,14 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
       this.logContext('handleListIssues'),
     );
 
-    const output: BaseTaskOutput[] = [];
+    const output: BaseTaskOutput[] = deletions(
+      (deleted ?? []).map((number) => {
+        return prefix + number;
+      }),
+    );
+    (deleted ?? []).forEach((number) => {
+      unseen.delete(String(number));
+    });
     // One at a time: these services block clients that send many at once
     for (const issue of changedIssues) {
       output.push(await this.readIssue(project, issue));
@@ -341,16 +372,32 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
             ...payload,
             page: page + 1,
             pageToken: nextPageToken,
+            ...(tracksRemovals ? { unseen: [...unseen] } : {}),
           }),
         ],
       });
     }
+    if (tracksRemovals) {
+      this.logger?.logWithContext(
+        issueTrackerLogs.missingIssuesRemoved.replace({
+          deletedCount: unseen.size,
+          project,
+        }),
+        this.logContext('handleListIssues'),
+      );
+      output.push(
+        ...deletions(
+          new Set(
+            [...unseen].map((number) => {
+              return prefix + number;
+            }),
+          ),
+        ),
+      );
+    }
     const state = this.syncState[`project:${project}`] as ProjectState | null;
     return new IssueTrackerTaskResult({
       output,
-      tasks: since
-        ? []
-        : [new IssueTrackerTask('removeMissingIssues', { project })],
       syncState: {
         [`project:${project}`]: {
           syncedAt: startedAt,

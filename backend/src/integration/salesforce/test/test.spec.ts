@@ -45,7 +45,8 @@ describe('SalesforceIntegration', () => {
         queries.push(q);
         if (q.includes('FROM CaseComment')) {
           return Response.json({
-            done: true,
+            done: false,
+            nextRecordsUrl: `${API}/query/01gCOMMENTS-2000`,
             records: [
               {
                 CommentBody: 'Sent a replacement',
@@ -53,6 +54,12 @@ describe('SalesforceIntegration', () => {
               },
               { CommentBody: null, CreatedBy: { Name: 'Bob' } },
             ],
+          });
+        }
+        if (q.includes('01gCOMMENTS')) {
+          return Response.json({
+            done: true,
+            records: [{ CommentBody: 'Arrived', CreatedBy: { Name: 'Ada' } }],
           });
         }
         return Response.json({
@@ -131,6 +138,7 @@ describe('SalesforceIntegration', () => {
       'The lid came off\nPriority: High',
     );
     expect(result.output[0].content.body).toContain('Bob: Sent a replacement');
+    expect(result.output[0].content.body).toContain('Ada: Arrived');
     expect(result.output[0].searchableText).toContain('Case 00001026');
     expect(result.tasks[0].payload).toMatchObject({
       page: 2,

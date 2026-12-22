@@ -103,7 +103,7 @@ describe('ZendeskIntegration', () => {
     ).toEqual(['tickets']);
   });
 
-  it('indexes tickets with their comments, but not deleted ones', async () => {
+  it('indexes tickets with their comments, and removes deleted ones', async () => {
     const result = await zendesk().runTask(
       new IssueTrackerTask('listIssues', {
         project: 'tickets',
@@ -116,8 +116,13 @@ describe('ZendeskIntegration', () => {
     const listing = new URL(requests[0].url);
     expect(listing.searchParams.get('start_time')).toBe('1797724800');
     expect(listing.searchParams.get('include')).toBe('users');
-    expect(result.output).toHaveLength(1);
+    expect(listing.searchParams.get('per_page')).toBe('1000');
+    expect(result.output).toHaveLength(2);
     expect(result.output[0]).toMatchObject({
+      id: 'zendesk:tickets#42',
+      deleted: true,
+    });
+    expect(result.output[1]).toMatchObject({
       id: 'zendesk:tickets#41',
       content: {
         title: 'Cannot log in',
@@ -125,9 +130,9 @@ describe('ZendeskIntegration', () => {
         metadata: { state: 'solved' },
       },
     });
-    expect(result.output[0].content.body).toContain('Bob: Try again');
-    expect(result.output[0].content.body).toContain('Ada L: Works now');
-    expect(result.output[0].content.body.match(/Safari only/g)).toHaveLength(1);
+    expect(result.output[1].content.body).toContain('Bob: Try again');
+    expect(result.output[1].content.body).toContain('Ada L: Works now');
+    expect(result.output[1].content.body.match(/Safari only/g)).toHaveLength(1);
     expect(result.tasks[0].payload).toMatchObject({
       page: 2,
       pageToken: 'MTU3',

@@ -12,6 +12,8 @@ import { toApiError } from './http';
 class FakeTracker extends IssueTrackerIntegration {
   static projects: Record<string, TrackerIssue[]>;
   static commentReads: string[];
+  static listed: string[]; // project@page of every listing
+  static failOnce: string | null; // project@page that fails the first time
 
   protected async listProjects(): Promise<string[]> {
     return Object.keys(FakeTracker.projects);
@@ -22,6 +24,12 @@ class FakeTracker extends IssueTrackerIntegration {
     page: number,
     since?: string,
   ): Promise<IssuePage> {
+    const call = `${project}@${page}`;
+    FakeTracker.listed.push(call);
+    if (FakeTracker.failOnce === call) {
+      FakeTracker.failOnce = null;
+      throw Object.assign(new Error('rate limited'), { retryable: true });
+    }
     const issues = FakeTracker.projects[project].filter((issue) => {
       return !since || issue.updatedAt > since;
     });
@@ -67,6 +75,8 @@ describe('IssueTrackerIntegration', () => {
     saved = new Map();
     syncState = {};
     FakeTracker.commentReads = [];
+    FakeTracker.listed = [];
+    FakeTracker.failOnce = null;
     FakeTracker.projects = {
       'a/app': [issue(1, { hasComments: true }), issue(2), issue(3)],
       'a/site': [issue(1)],
@@ -102,7 +112,15 @@ describe('IssueTrackerIntegration', () => {
           );
         },
       );
-      const result = await tracker.runTask(queue.shift());
+      const task = queue.shift();
+      const result = await tracker.runTask(task).catch((error) => {
+        // The poller retries the same task
+        if (error.retryable) {
+          queue.unshift(task);
+          return { tasks: [], output: [], syncState: {} };
+        }
+        throw error;
+      });
       queue.push(...result.tasks);
       syncState = { ...syncState, ...result.syncState };
       result.output.forEach((output) => {
@@ -158,6 +176,27 @@ describe('IssueTrackerIntegration', () => {
     };
 
     await expect(sync()).resolves.toEqual(['removed fake:a/app#3']);
+  });
+
+  it('removes issues while listing everything, one page a task', async () => {
+    FakeTracker.projects['a/app'].push(issue(4));
+    await sync();
+    FakeTracker.projects['a/app'].shift();
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    syncState['project:a/app'] = {
+      syncedAt: eightDaysAgo.toISOString(),
+      listedAt: eightDaysAgo.toISOString(),
+    };
+    FakeTracker.listed = [];
+    FakeTracker.failOnce = 'a/app@2';
+
+    await expect(sync()).resolves.toEqual(['removed fake:a/app#1']);
+    // Each page once, and once more for the page that failed
+    expect(
+      FakeTracker.listed.filter((call) => {
+        return call.startsWith('a/app');
+      }),
+    ).toEqual(['a/app@1', 'a/app@2', 'a/app@2']);
   });
 
   it('removes the issues of a project that is no longer listed', async () => {

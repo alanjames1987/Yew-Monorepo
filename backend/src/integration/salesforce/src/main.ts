@@ -229,15 +229,30 @@ export class SalesforceIntegration extends IssueTrackerIntegration {
     if (object !== 'Case') {
       return [];
     }
-    const result = await this.client.getJson<
-      QueryResult<{
-        CommentBody: string | null;
-        CreatedBy?: { Name?: string; Email?: string } | null;
-      }>
-    >(`${this.site}/services/data/${API_VERSION}/query`, {
-      q: `SELECT CommentBody, CreatedBy.Name, CreatedBy.Email FROM CaseComment WHERE ParentId = '${String(issue.number).replace(/[^A-Za-z0-9]/g, '')}' ORDER BY CreatedDate ASC`,
-    });
-    return result.records
+    type Comment = {
+      CommentBody: string | null;
+      CreatedBy?: { Name?: string; Email?: string } | null;
+    };
+    const records: Comment[] = [];
+    // A long case's comments come in more than one batch
+    let next: string | undefined = undefined;
+    do {
+      const result: QueryResult<Comment> = await this.client.getJson<
+        QueryResult<Comment>
+      >(
+        next
+          ? `${this.site}${next}`
+          : `${this.site}/services/data/${API_VERSION}/query`,
+        next
+          ? {}
+          : {
+              q: `SELECT CommentBody, CreatedBy.Name, CreatedBy.Email FROM CaseComment WHERE ParentId = '${String(issue.number).replace(/[^A-Za-z0-9]/g, '')}' ORDER BY CreatedDate ASC`,
+            },
+      );
+      records.push(...result.records);
+      next = result.done ? undefined : result.nextRecordsUrl;
+    } while (next);
+    return records
       .filter((comment) => {
         return comment.CommentBody;
       })

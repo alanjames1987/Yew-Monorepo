@@ -25,7 +25,8 @@ import type {
 // Zendesk has no projects, so every ticket is in this one
 const TICKETS = 'tickets';
 // Each changed ticket's comments are read in the same task as its page
-const TICKETS_PAGE_SIZE = 100;
+// The most the export allows. It allows only 10 requests a minute.
+const TICKETS_PAGE_SIZE = 1000;
 const COMMENTS_PAGE_SIZE = 100;
 
 interface ZendeskUser {
@@ -130,14 +131,20 @@ export class ZendeskIntegration extends IssueTrackerIntegration {
     );
     const people = peopleById(page.users);
     return {
-      // Deleted tickets are listed too; leaving them out removes them at the
-      // next full listing
       issues: page.tickets
         .filter((ticket) => {
           return ticket.status !== 'deleted';
         })
         .map((ticket) => {
           return this.toTrackerIssue(ticket, people);
+        }),
+      // The export lists deleted tickets too
+      deleted: page.tickets
+        .filter((ticket) => {
+          return ticket.status === 'deleted';
+        })
+        .map((ticket) => {
+          return ticket.id;
         }),
       hasMore: !page.end_of_stream && Boolean(page.after_cursor),
       nextPageToken: page.after_cursor ?? undefined,
