@@ -47,7 +47,7 @@ Still to do in V2:
 
 - Multi-turn follow-up questions with the agent
 - Collections: grouping integrations to search together
-- More integrations, starting with Google Drive, then Dropbox and Microsoft 365
+- More integrations: Google Drive, Dropbox, Outlook and Microsoft Teams have shipped; OneDrive and SharePoint are next
 
 ## V3: Teams, Permissions and the Business Tier
 

@@ -1,6 +1,8 @@
 # Yew Search Monorepo
 
-Yew Search is a self-hosted search engine for your own data. It copies content from the places you keep it (Gmail, Outlook, Google Calendar, Google Drive, Dropbox, Trello, Jira, Confluence, Asana, Zendesk, Salesforce, Notion, GitHub, GitLab and Gitea issues, Slack, Microsoft Teams, Mattermost, Nextcloud Talk, Notes and Calendar, Paperless-ngx, Immich photo captions, RSS, Jellyfin subtitles, network shares, S3 buckets, FTP servers and websites) into one index on your own hardware, and lets you search all of it from one search box.
+Yew Search is a self-hosted search engine for your own data. It copies content from the places you keep it (Gmail, Outlook, Google Calendar, Google Drive, Dropbox, Trello, Jira, Confluence, Asana, Zendesk, Salesforce, Notion, GitHub, GitLab and Gitea issues, Slack, Microsoft Teams, Mattermost, Nextcloud Talk, Notes and Calendar, Paperless-ngx, RSS, Jellyfin subtitles, network shares, S3 buckets, FTP servers and websites) into one index on your own hardware, and lets you search all of it from one search box. Integrations marked Beta in the app are still in early testing.
+
+Several people can share one install: organizations and teams, integrations shared with a team, and permissions an admin sets for each person.
 
 On top of search it can write a summary of your top results with links to its sources, run an agent for questions one search can't answer, and serve an MCP server so other AI tools can search your data with an API key. The AI models can be your own, self-hosted on Ollama or a similar server, or a hosted provider.
 
@@ -35,7 +37,7 @@ To run Yew Search itself for development, see [Local Deployment](https://docs.ye
 
 Yew Search is in **alpha**. Expect changes between releases, and back up your data before you upgrade.
 
-The self-hosted homelab version and the knowledge engine features (summaries, the agent and MCP) have shipped. Teams, permissions and the hosted business tier are in progress. See the [roadmap](https://docs.yewsearch.com/dev/roadmap).
+The self-hosted homelab version and the knowledge engine features (summaries, the agent and MCP) have shipped. Organizations, teams, invitations and permissions have shipped. The hosted business tier, and API keys with narrower permissions than their owner, are in progress. See the [roadmap](https://docs.yewsearch.com/dev/roadmap).
 
 ## Monorepo Structure
 
@@ -49,7 +51,6 @@ The self-hosted homelab version and the knowledge engine features (summaries, th
 - `observability`: Grafana dashboards and data sources, and the scripts that upload them
 - `ai`: instructions and skills for AI coding agents (`CLAUDE.md`, `AGENTS.md` and `GEMINI.md` point here)
 - `lab`: scripted tests and experiments against a running system
-- `plans`: design and planning documents
 - `branding`: brand assets
 
 Deployment code (homelab, AWS and Hetzner) lives in a separate repository.
