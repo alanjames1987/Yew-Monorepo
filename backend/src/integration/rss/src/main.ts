@@ -24,6 +24,12 @@ import { MAX_FILE_TEXT_LENGTH } from '../../../common/file-text/extract-file-tex
 import { Article, Feed, hash, parseFeed } from './feed';
 import { rssLogs } from './rss.log';
 
+// Far larger than any real feed
+const MAX_FEED_BYTES = 20 * 1024 * 1024;
+// Spaces, or a comma followed by what looks like the start of an address
+const FEED_URL_SEPARATOR =
+  /\s+|,(?=\s*(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:[/:?#,]|$)))/i;
+
 export type RssTaskType = 'start' | 'readFeed';
 
 export class RssTask extends BaseTask<{ feedUrl?: string }> {
@@ -161,7 +167,7 @@ export class RssIntegration extends BaseIntegration {
 
   private async start(): Promise<RssTaskResult> {
     // Feeds that were taken off the list
-    const chosenHashes = new Set(this.feedUrls.map(hash));
+    const chosenHashes = new Set(this.feedUrls.map(feedHashOf));
     const output: BaseTaskOutput[] = [];
     const syncState: Record<string, null> = {};
     for (const [feedHash, state] of Object.entries(this.syncState)) {
@@ -188,7 +194,7 @@ export class RssIntegration extends BaseIntegration {
    * so an article that's no longer in it stays searchable.
    */
   private async readFeed(feedUrl: string): Promise<RssTaskResult> {
-    const feedHash = hash(feedUrl);
+    const feedHash = feedHashOf(feedUrl);
     const lastState = this.forceRefetch
       ? null
       : (this.syncState[feedHash] as FeedState | null);
@@ -303,9 +309,12 @@ async function requestFeed(
     headers['If-Modified-Since'] = lastState.lastModified;
   }
 
-  const response = await sendRequest(url.hostname, withoutLogin(feedUrl), {
-    headers,
-  });
+  const response = await sendRequest(
+    url.hostname,
+    withoutLogin(feedUrl),
+    { headers },
+    MAX_FEED_BYTES,
+  );
   if (!response.ok && response.status !== 304) {
     throw await toApiError(url.hostname, response);
   }
@@ -319,10 +328,25 @@ function withoutLogin(feedUrl: string): string {
   return url.href;
 }
 
+/**
+ * Names a feed in ids and the sync state. Without the login, so changing a
+ * password doesn't index the feed again as a new one.
+ */
+function feedHashOf(feedUrl: string): string {
+  const { username, password } = new URL(feedUrl);
+  return hash(username || password ? withoutLogin(feedUrl) : feedUrl);
+}
+
+/**
+ * Addresses are split on spaces, new lines and commas. An address can have
+ * a comma in it, so a comma only splits when an address starts after it.
+ */
 function parseFeedUrls(value: unknown): string[] {
   const urls = String(value ?? '')
-    // An address can have a comma in it
-    .split(/,?\s+|,(?=https?:)/)
+    .split(FEED_URL_SEPARATOR)
+    .map((url) => {
+      return url.replace(/^,+|,+$/g, '');
+    })
     .filter(Boolean)
     .map((url) => {
       return /^https?:\/\//i.test(url) ? url : `https://${url}`;

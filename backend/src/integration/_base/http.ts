@@ -1,4 +1,8 @@
 const REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
+// Larger than any file we read, but a server can't fill the worker's memory
+export const MAX_RESPONSE_BYTES = 256 * 1024 * 1024;
+// Statuses whose response can't have a body
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 
 export type QueryParameters = Record<string, string | number | undefined>;
 
@@ -84,14 +88,19 @@ export async function getJson<T>(
   return (await response.json()) as T;
 }
 
-/** fetch() with a timeout. No answer at all is worth trying again. */
+/**
+ * fetch() with a timeout, and a body that fails once it's larger than
+ * maxBytes. No answer at all is worth trying again.
+ */
 export async function sendRequest(
   service: string,
   url: string,
   init: RequestInit,
+  maxBytes = MAX_RESPONSE_BYTES,
 ): Promise<Response> {
+  let response: Response;
   try {
-    return await fetch(url, {
+    response = await fetch(url, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...init,
     });
@@ -101,6 +110,45 @@ export async function sendRequest(
       retryable: true,
     });
   }
+  return limitBody(service, response, maxBytes);
+}
+
+function limitBody(
+  service: string,
+  response: Response,
+  maxBytes: number,
+): Response {
+  const tooLarge = () => {
+    return new Error(`${service} sent more than ${maxBytes} bytes`);
+  };
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    void response.body?.cancel();
+    throw tooLarge();
+  }
+  if (!response.body || NULL_BODY_STATUSES.has(response.status)) {
+    return response;
+  }
+
+  let received = 0;
+  const body = response.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        received += chunk.byteLength;
+        if (received > maxBytes) {
+          controller.error(tooLarge());
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+  const limited = new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+  Object.defineProperty(limited, 'url', { value: response.url });
+  return limited;
 }
 
 /** `nas.local:8000/` becomes `http://nas.local:8000`. */

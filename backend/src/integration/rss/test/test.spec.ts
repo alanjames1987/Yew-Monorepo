@@ -203,6 +203,31 @@ describe('RssIntegration', () => {
     expect(JSON.stringify([...saved])).not.toContain('p%40ss');
   });
 
+  it('keeps a feed when its password changes', async () => {
+    await sync('https://ada:old@blog.example.com/feed');
+
+    // Same feed, still unchanged: nothing removed or saved again
+    await expect(
+      sync('https://ada:new@blog.example.com/feed'),
+    ).resolves.toEqual([]);
+  });
+
+  it('splits addresses on commas, spaces and new lines', async () => {
+    feeds = {
+      'https://a.example/feed': RSS,
+      'https://b.example/rss?ids=1,2': ATOM,
+      'https://c.example/feed.json': JSON_FEED,
+    };
+
+    await sync('a.example/feed,b.example/rss?ids=1,2\nc.example/feed.json');
+
+    expect(
+      requests.map(({ url }) => {
+        return url;
+      }),
+    ).toEqual(Object.keys(feeds));
+  });
+
   it('refuses a page that is not a feed', async () => {
     feeds = { 'https://example.com/': '<html><body>Hello</body></html>' };
 
