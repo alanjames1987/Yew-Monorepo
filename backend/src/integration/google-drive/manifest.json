@@ -8,7 +8,7 @@
   "authType": "oauth",
   "display": "external",
   "notice": {
-    "title": "New, and not yet tested with a real account",
+    "title": "Beta",
     "message": "Google Drive has only been tested against a simulated Drive so far. It asks for read-only access, so it can't change your files."
   },
   "controlFlow": [

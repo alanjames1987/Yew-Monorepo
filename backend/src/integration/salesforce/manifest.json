@@ -9,7 +9,7 @@
   "display": "external",
   "edition": "enterprise",
   "notice": {
-    "title": "New, and not yet tested with a real account",
+    "title": "Beta",
     "message": "Salesforce has only been tested against made-up answers that follow its REST API reference. Yew Search only reads, so it can't change any record."
   },
   "configFlow": [

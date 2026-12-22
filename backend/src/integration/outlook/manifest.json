@@ -9,7 +9,7 @@
   "display": "external",
   "edition": "enterprise",
   "notice": {
-    "title": "New, and not yet tested with a real account",
+    "title": "Beta",
     "message": "Outlook has only been tested against made-up answers that follow Microsoft Graph's API reference. It asks for read-only access to your mail, so it can't send, change or delete anything."
   },
   "configFlow": [

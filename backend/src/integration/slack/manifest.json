@@ -9,7 +9,7 @@
   "display": "external",
   "edition": "enterprise",
   "notice": {
-    "title": "New, and not yet tested with a real workspace",
+    "title": "Beta",
     "message": "It was only tested with made-up answers. Yew Search only reads, so it can't change anything in Slack."
   },
   "controlFlow": [

@@ -8,7 +8,7 @@
   "authType": "credentials",
   "display": "external",
   "notice": {
-    "title": "New, and not yet tested with a real account",
+    "title": "Beta",
     "message": "It has read public projects from gitlab.com, but signing in with a token, listing your own projects and reading comments haven't been tested yet. Yew Search only reads, so it can't change anything."
   },
   "controlFlow": [
