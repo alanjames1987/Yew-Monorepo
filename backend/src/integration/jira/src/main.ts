@@ -27,8 +27,10 @@ import type {
 const PAGE_SIZE = 50; // With rendered fields, Jira may return fewer anyway
 const PROJECT_PAGE_SIZE = 50;
 const COMMENT_PAGE_SIZE = 100;
+// Jira renders only the fields asked for, so description has to be here for
+// renderedFields to have it
 const FIELDS =
-  'summary,status,labels,reporter,assignee,created,updated,comment';
+  'summary,description,status,labels,reporter,assignee,created,updated,comment';
 
 interface JiraUser {
   displayName?: string;
@@ -90,7 +92,8 @@ export class JiraIntegration extends IssueTrackerIntegration {
   protected async listProjects(): Promise<string[]> {
     const keys: string[] = [];
     let isLast = false;
-    for (let startAt = 0; !isLast; startAt += PROJECT_PAGE_SIZE) {
+    // By what came back, since Jira may send fewer than it was asked for
+    for (let startAt = 0; !isLast; startAt = keys.length) {
       const page = await this.client.getJson<{
         values: { key: string }[];
         isLast: boolean;
