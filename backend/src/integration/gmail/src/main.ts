@@ -342,10 +342,8 @@ export class GmailIntegration extends BaseIntegration {
         userIntegrationId: this.userIntegrationId,
         hasAccessToken: !!accessToken,
         accessTokenLength: accessToken?.length,
-        accessTokenPrefix: accessToken?.substring(0, 10),
         hasRefreshToken: !!refreshToken,
         refreshTokenLength: refreshToken?.length,
-        refreshTokenPrefix: refreshToken?.substring(0, 10),
         hasClientId: !!clientId,
         clientIdLength: clientId?.length,
         clientIdPrefix: clientId?.substring(0, 10),
@@ -464,7 +462,6 @@ export class GmailIntegration extends BaseIntegration {
             accessTokenLength: currentCreds.accessToken?.length,
             hasRefreshToken: !!currentCreds.refreshToken,
             refreshTokenLength: currentCreds.refreshToken?.length,
-            refreshTokenPrefix: currentCreds.refreshToken?.substring(0, 10),
           });
         }
 
