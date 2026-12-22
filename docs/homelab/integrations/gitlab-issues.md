@@ -17,7 +17,15 @@ This integration is in early testing and should not be used in a production envi
 
 ## Before You Start
 
-You need a personal access token. In GitLab, click your picture, open **Edit profile > Access tokens**, and create a token with the **read_api** scope. It can only read.
+You need a personal access token:
+
+1. Open [gitlab.com/-/user_settings/personal_access_tokens](https://gitlab.com/-/user_settings/personal_access_tokens). On your own GitLab server, it's the same path after your server's address. You can also get there from your picture: **Edit profile > Access tokens**.
+2. Click **Add new token** and name it, such as "Yew Search".
+3. Choose an expiry date. On gitlab.com it can be at most a year away, and Yew Search stops syncing when it expires.
+4. Select only the **read_api** scope. It can only read.
+5. Create the token and copy it. GitLab only shows it once.
+
+Issues must be turned on in the projects you index. If a project's sidebar has no **Plan > Issues**, a maintainer can turn it on under **Settings > General > Visibility, project features, permissions > Issues**.
 
 ## Add the Integration
 

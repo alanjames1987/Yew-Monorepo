@@ -26,6 +26,10 @@ You need an API token:
 
 The token can do what you can, but Yew Search only reads. It sees the spaces and pages you can see.
 
+Your **Site URL** is the start of the address you see when you open Confluence, such as `https://your-company.atlassian.net`.
+
+To find a space's key, open the space. The key is the part of the address after `/wiki/spaces/`. In `https://your-company.atlassian.net/wiki/spaces/ENG/overview` it's `ENG`. A personal space's key starts with `~`, such as `~5570…`.
+
 ## Add the Integration
 
 1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Confluence**.

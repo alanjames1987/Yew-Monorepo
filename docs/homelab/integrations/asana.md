@@ -19,8 +19,12 @@ This integration is in early testing and should not be used in a production envi
 
 Create a personal access token. It can see what your account can see.
 
-1. In Asana, click your profile photo, then **My settings > Apps > Manage developer apps**.
-2. Click **Create new token**, name it, such as "Yew Search", and copy it.
+1. Open the developer console at [app.asana.com/0/my-apps](https://app.asana.com/0/my-apps). You can also get there from your profile photo at the top right: **Settings > Apps > View developer console**.
+2. Under **Personal access tokens**, click **Create new token**.
+3. Name it, such as "Yew Search", agree to the API terms, and click **Create token**.
+4. Copy the token. Asana only shows it once.
+
+Asana's free Personal plan is enough. Yew Search only reads tasks, projects and comments, which every plan has.
 
 ## Add the Integration
 

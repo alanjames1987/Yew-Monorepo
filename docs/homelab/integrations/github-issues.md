@@ -17,11 +17,13 @@ This integration is in early testing and should not be used in a production envi
 
 ## Before You Start
 
-You need a personal access token. On GitHub, open **Settings > Developer settings > Personal access tokens > Fine-grained tokens** and click **Generate new token**:
+You need a fine-grained personal access token:
 
-1. Under **Repository access**, choose the repositories to index.
-2. Under **Permissions > Repository permissions**, set **Issues** to **Read-only**. **Metadata** is added automatically.
-3. Generate the token and copy it. GitHub only shows it once.
+1. Open [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new). It's also under **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
+2. Name it, such as "Yew Search", and choose when it expires. Yew Search stops syncing when it does, so pick the longest that suits you.
+3. Under **Repository access**, choose **Only select repositories** and pick the ones to index, or choose **All repositories**.
+4. Under **Permissions > Repository permissions**, set **Issues** to **Read-only**. **Metadata** is added automatically.
+5. Click **Generate token** and copy it. GitHub only shows it once.
 
 Fine-grained tokens cover one account or organization. To index repositories from several, add the integration once for each.
 
