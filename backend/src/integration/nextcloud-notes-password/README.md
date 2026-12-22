@@ -1,7 +1,8 @@
-# Nextcloud Notes Integration
+# Nextcloud Notes - Password Integration
 
 Indexes the notes in the Nextcloud Notes app through its API v1, signing in
-with a login name and an app password.
+with a login name and an app password. A Login Flow v2 version would be a
+separate integration.
 
 ```
 start -> readNotes (25 ids per task)

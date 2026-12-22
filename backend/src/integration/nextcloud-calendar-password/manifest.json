@@ -1,7 +1,7 @@
 {
   "manifest": "1.0.0",
-  "domain": "nextcloud-calendar",
-  "name": "Nextcloud Calendar",
+  "domain": "nextcloud-calendar-password",
+  "name": "Nextcloud Calendar - Password",
   "version": "1.0.0",
   "description": "The events in your Nextcloud calendars",
   "category": "calendar",

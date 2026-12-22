@@ -5,7 +5,7 @@ sidebar_label: Nextcloud Notes
 
 # Nextcloud Notes
 
-Indexes the notes you keep in the Nextcloud Notes app.
+Indexes the notes you keep in the Nextcloud Notes app. In Yew Search it's called **Nextcloud Notes - Password**, because you sign in with a Nextcloud app password.
 
 **Objective:** make your Nextcloud notes searchable in Yew Search.
 
@@ -25,7 +25,7 @@ Use an app password, not your normal one. Your normal password won't work if you
 
 ## 2. Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Nextcloud Notes**.
+1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Nextcloud Notes - Password**.
 2. Optionally, enter a **Name**.
 3. Enter the **Nextcloud Server URL**, the address you open Nextcloud at, such as `https://nextcloud.example.com`.
 4. Enter your **Username** and paste the **App Password**.

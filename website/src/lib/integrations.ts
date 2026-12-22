@@ -48,6 +48,8 @@ export const CATEGORIES: Category[] = [
 
 // Docs pages whose name isn't the integration's domain
 const DOCS_PAGES: Record<string, string> = {
+  'nextcloud-calendar-password': 'nextcloud-calendar',
+  'nextcloud-notes-password': 'nextcloud-notes',
   'nextcloud-talk-password': 'nextcloud-talk',
 };
 

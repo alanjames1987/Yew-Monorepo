@@ -1,7 +1,7 @@
 {
   "manifest": "1.0.0",
-  "domain": "nextcloud-notes",
-  "name": "Nextcloud Notes",
+  "domain": "nextcloud-notes-password",
+  "name": "Nextcloud Notes - Password",
   "version": "1.0.0",
   "description": "Your notes in Nextcloud Notes",
   "category": "notes",

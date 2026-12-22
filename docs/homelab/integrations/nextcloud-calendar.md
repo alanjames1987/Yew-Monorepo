@@ -5,7 +5,7 @@ sidebar_label: Nextcloud Calendar
 
 # Nextcloud Calendar
 
-Indexes the events in your Nextcloud calendars.
+Indexes the events in your Nextcloud calendars. In Yew Search it's called **Nextcloud Calendar - Password**, because you sign in with a Nextcloud app password.
 
 **Objective:** make your Nextcloud events searchable in Yew Search.
 
@@ -25,7 +25,7 @@ Use an app password, not your normal one. Your normal password won't work if you
 
 ## 2. Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Nextcloud Calendar**.
+1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Nextcloud Calendar - Password**.
 2. Optionally, enter a **Name**.
 3. Enter the **Nextcloud Server URL**, the address you open Nextcloud at, such as `https://nextcloud.example.com`.
 4. Enter your **Username** and paste the **App Password**.

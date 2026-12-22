@@ -1,7 +1,8 @@
-# Nextcloud Calendar Integration
+# Nextcloud Calendar - Password Integration
 
 Indexes the events in Nextcloud calendars over CalDAV, signing in with a login
-name and an app password. It doesn't need the Calendar app.
+name and an app password. It doesn't need the Calendar app. A Login Flow v2
+version would be a separate integration.
 
 ```
 start -> listEvents (one per calendar) -> readEvents (50 per task)

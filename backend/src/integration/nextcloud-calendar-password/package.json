@@ -1,5 +1,5 @@
 {
-  "name": "nextcloud-calendar-integration",
+  "name": "nextcloud-calendar-password-integration",
   "version": "1.0.0",
   "main": "dist/main.js",
   "type": "commonjs",
