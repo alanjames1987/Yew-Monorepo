@@ -19,6 +19,8 @@ describe('NotionIntegration', () => {
   let pages: Record<string, Record<string, unknown>>;
   let blocks: Record<string, unknown[]>;
   let saved: Map<string, ContentState>;
+  let syncState: Record<string, unknown>;
+  let hiddenFromSearch: Set<string>;
 
   beforeEach(() => {
     pages = {
@@ -71,12 +73,16 @@ describe('NotionIntegration', () => {
       ],
     };
     saved = new Map();
+    syncState = {};
+    hiddenFromSearch = new Set();
     jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       const path = url.pathname.replace('/v1', '');
       if (path === '/search') {
         const body = JSON.parse(String(init.body));
-        const all = Object.values(pages);
+        const all = Object.values(pages).filter(({ id }) => {
+          return !hiddenFromSearch.has(String(id));
+        });
         // One a page
         const start = Number(body.start_cursor ?? 0);
         return Response.json({
@@ -108,7 +114,7 @@ describe('NotionIntegration', () => {
     const queue = [new NotionTask('start')];
     while (queue.length > 0) {
       const result = await new NotionIntegration(
-        { apiToken: 'secret', ...credentials },
+        { apiToken: 'secret', __syncState: { ...syncState }, ...credentials },
         undefined,
         undefined,
         'user-integration-1',
@@ -130,6 +136,7 @@ describe('NotionIntegration', () => {
         },
       ).runTask(queue.shift());
       queue.push(...result.tasks);
+      Object.assign(syncState, result.syncState ?? {});
       result.output.forEach((output) => {
         outcomes.push(`${output.deleted ? 'removed' : 'saved'} ${output.id}`);
         if (output.deleted) {
@@ -171,9 +178,35 @@ describe('NotionIntegration', () => {
     delete pages['p-2'];
 
     await expect(sync()).resolves.toEqual([
-      'removed notion:p-2',
       'saved notion:p-1',
+      'removed notion:p-2',
     ]);
+  });
+
+  it('keeps a page that search leaves out but still exists', async () => {
+    await sync();
+    hiddenFromSearch.add('p-2');
+
+    await expect(sync()).resolves.toEqual(['saved notion:p-2']);
+    expect(saved.has('notion:p-2')).toBe(true);
+  });
+
+  it('reads a page again when it was edited in the minute of the last sync', async () => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-21T10:05:20.000Z'),
+      doNotFake: ['nextTick', 'setImmediate'],
+    });
+    try {
+      pages['p-1'].last_edited_time = '2026-12-21T10:05:00.000Z';
+      await sync();
+      // Edited at 10:05:40, which Notion still shows as 10:05
+      jest.setSystemTime(new Date('2026-12-21T10:10:00.000Z'));
+      await expect(sync()).resolves.toEqual(['saved notion:p-1']);
+      jest.setSystemTime(new Date('2026-12-21T10:15:00.000Z'));
+      await expect(sync()).resolves.toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('removes a page deleted between listing and reading', async () => {

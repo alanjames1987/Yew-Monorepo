@@ -13,6 +13,7 @@ import {
   IntegrationCredentials,
   IntegrationLogger,
   KnownExternalIdsReader,
+  reservedCredential,
   stringValue,
 } from '../../_base/main';
 import { ApiClient, ApiError } from '../../_base/http';
@@ -57,6 +58,9 @@ export class NotionTaskResult extends BaseTaskResult {
     super();
     this.output = config.output || [];
     this.tasks = config.tasks || [];
+    if (config.syncState) {
+      this.syncState = config.syncState;
+    }
   }
 }
 
@@ -78,8 +82,13 @@ export interface NotionRawPage {
   text: string;
 }
 
+interface NotionSyncState {
+  searchedAt?: string; // When the last sync listed the pages
+}
+
 export class NotionIntegration extends BaseIntegration {
   private client: ApiClient;
+  private syncState: NotionSyncState;
 
   constructor(
     credentials: IntegrationCredentials,
@@ -101,6 +110,7 @@ export class NotionIntegration extends BaseIntegration {
       integrationManifest,
       knownExternalIdsReader,
     );
+    this.syncState = reservedCredential(credentials, '__syncState');
     const token = (stringValue(credentials.apiToken) ?? '').trim();
     this.client = new ApiClient('Notion', 'https://api.notion.com/v1', {
       Authorization: `Bearer ${token}`,
@@ -163,6 +173,11 @@ export class NotionIntegration extends BaseIntegration {
 
   /** Lists every page shared with the integration, without its content. */
   private async comparePages(): Promise<NotionTaskResult> {
+    const searchedAt = new Date().toISOString();
+    // Notion rounds edit times down to the minute, so an edit made later in
+    // the minute the last sync ran has the same time as what that sync saved
+    const lastSearchedAt = new Date(this.syncState.searchedAt ?? 0);
+    const lastSearchMinute = lastSearchedAt.setUTCSeconds(0, 0);
     const pages = await this.searchPages();
     const savedStates = await this.getContentState(
       pages.map(({ id }) => {
@@ -175,41 +190,45 @@ export class NotionIntegration extends BaseIntegration {
         return (
           !saved ||
           this.forceRefetch ||
-          contentStateMetadata(saved).modifiedDate !== page.last_edited_time
+          contentStateMetadata(saved).modifiedDate !== page.last_edited_time ||
+          new Date(page.last_edited_time).getTime() >= lastSearchMinute
         );
       })
       .map(({ id }) => {
         return id;
       });
 
-    // Pages that were deleted, moved to the trash, or are no longer shared
-    const goneIds = await this.getKnownExternalIds(ID_PREFIX);
+    // Saved pages search didn't return: deleted, in the trash, no longer
+    // shared, or just missing from search, which isn't always complete or
+    // current. Reading each one tells which, and removes only the gone ones.
+    const missingIds = await this.getKnownExternalIds(ID_PREFIX);
     pages.forEach(({ id }) => {
-      goneIds.delete(externalId(id));
+      missingIds.delete(externalId(id));
     });
 
     this.logger?.logWithContext(
       notionLogs.pagesCompared.replace({
         pageCount: pages.length,
         changedCount: changedIds.length,
-        deletedCount: goneIds.size,
+        missingCount: missingIds.size,
       }),
       this.logContext('comparePages'),
     );
+    const toRead = [
+      ...changedIds,
+      ...[...missingIds].map((id) => {
+        return id.slice(ID_PREFIX.length);
+      }),
+    ];
     const tasks: NotionTask[] = [];
-    for (let start = 0; start < changedIds.length; start += PAGES_PER_TASK) {
+    for (let start = 0; start < toRead.length; start += PAGES_PER_TASK) {
       tasks.push(
         new NotionTask('readPages', {
-          ids: changedIds.slice(start, start + PAGES_PER_TASK),
+          ids: toRead.slice(start, start + PAGES_PER_TASK),
         }),
       );
     }
-    return new NotionTaskResult({
-      output: [...goneIds].map((id) => {
-        return new BaseTaskOutput({ code: 200, id, deleted: true });
-      }),
-      tasks,
-    });
+    return new NotionTaskResult({ tasks, syncState: { searchedAt } });
   }
 
   private async searchPages(): Promise<NotionPage[]> {

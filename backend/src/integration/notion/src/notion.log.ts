@@ -6,5 +6,5 @@ export const notionLogs = createLogs('notionLogs', {
   taskReceived: 'Task received: $TASK_TYPE',
   taskTypeUnknown: 'Unknown task type: $TASK_TYPE',
   pagesCompared:
-    'Notion shares $PAGE_COUNT pages: $CHANGED_COUNT to read, $DELETED_COUNT removed',
+    'Notion shares $PAGE_COUNT pages: $CHANGED_COUNT to read, $MISSING_COUNT missing to check',
 });
