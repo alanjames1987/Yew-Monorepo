@@ -50,8 +50,10 @@ import {
   POSTGRES_USERNAME,
   POSTGRES_PASSWORD,
   POSTGRES_DB,
+  POSTGRES_SSL,
   NODE_ENV,
 } from '../common/config/secrets';
+import { postgresSslOption } from '../common/config/deployment';
 
 /**
  * TypeORM DataSource configuration for migrations
@@ -68,12 +70,7 @@ export default new DataSource({
   username: POSTGRES_USERNAME || 'postgres',
   password: POSTGRES_PASSWORD || 'postgres',
   database: POSTGRES_DB || 'yew',
-  ssl:
-    NODE_ENV === 'production'
-      ? {
-          rejectUnauthorized: false,
-        }
-      : false,
+  ssl: postgresSslOption(POSTGRES_SSL),
 
   // Explicitly list all entities
   // This ensures TypeORM knows the expected schema for migration generation

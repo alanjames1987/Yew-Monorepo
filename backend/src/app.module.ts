@@ -78,9 +78,10 @@ import {
   POSTGRES_USERNAME,
   POSTGRES_PASSWORD,
   POSTGRES_DB,
-  NODE_ENV,
+  POSTGRES_SSL,
   PURPOSE,
 } from './common/config/secrets';
+import { postgresSslOption } from './common/config/deployment';
 
 // app controllers
 
@@ -99,12 +100,7 @@ import { RootController } from './app.controller';
       username: POSTGRES_USERNAME || 'postgres',
       password: POSTGRES_PASSWORD || 'postgres',
       database: POSTGRES_DB || 'yew',
-      ssl:
-        NODE_ENV === 'production'
-          ? {
-              rejectUnauthorized: false,
-            }
-          : false,
+      ssl: postgresSslOption(POSTGRES_SSL),
       autoLoadEntities: true,
       // Migrations are the only schema-management mechanism now, for
       // every environment - see the Dockerfile CMD and

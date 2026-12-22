@@ -121,6 +121,7 @@ let POSTGRES_PORT: string = '';
 let POSTGRES_USERNAME: string = '';
 let POSTGRES_PASSWORD: string = '';
 let POSTGRES_DB: string = '';
+let POSTGRES_SSL: boolean = false;
 
 let OPENSEARCH_HOST: string = '';
 let OPENSEARCH_PORT: string = '';
@@ -211,6 +212,7 @@ try {
   POSTGRES_USERNAME = secrets.POSTGRES_USERNAME;
   POSTGRES_PASSWORD = secrets.POSTGRES_PASSWORD;
   POSTGRES_DB = secrets.POSTGRES_DB;
+  POSTGRES_SSL = String(secrets.POSTGRES_SSL ?? '').toLowerCase() === 'true';
 
   OPENSEARCH_HOST = secrets.OPENSEARCH_HOST;
   OPENSEARCH_PORT = secrets.OPENSEARCH_PORT;
@@ -287,6 +289,7 @@ try {
   POSTGRES_USERNAME = process.env.POSTGRES_USERNAME;
   POSTGRES_PASSWORD = process.env.POSTGRES_PASSWORD;
   POSTGRES_DB = process.env.POSTGRES_DB;
+  POSTGRES_SSL = process.env.POSTGRES_SSL?.toLowerCase() === 'true';
 
   OPENSEARCH_HOST = process.env.OPENSEARCH_HOST;
   OPENSEARCH_PORT = process.env.OPENSEARCH_PORT;
@@ -365,6 +368,7 @@ export {
   POSTGRES_USERNAME,
   POSTGRES_PASSWORD,
   POSTGRES_DB,
+  POSTGRES_SSL,
   OPENSEARCH_HOST,
   OPENSEARCH_PORT,
   OPENSEARCH_USERNAME,

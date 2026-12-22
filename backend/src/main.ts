@@ -78,6 +78,7 @@ import {
   SESSION_SECRET,
   NODE_ENV,
   SESSION_DOMAIN,
+  FRONTEND_URL,
   HTTP_PORT,
   CORS_ORIGINS,
   PURPOSE,
@@ -86,6 +87,10 @@ import {
 // modules
 
 import { AppModule } from './app.module';
+import {
+  defaultCorsOrigins,
+  sessionCookieDomain,
+} from './common/config/deployment';
 import { IntegrationWorkerModule } from './integration/_polling/integration-worker.module';
 import { applyInternalWorkerBodyLimits } from './v1/internal-worker/internal-worker.http';
 
@@ -121,10 +126,7 @@ async function bootstrapApi() {
   app.set('trust proxy', 1);
 
   // default origins depending on environment
-  const defaultOrigins =
-    NODE_ENV === 'production'
-      ? ['https://app.yewsearch.com']
-      : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+  const defaultOrigins = defaultCorsOrigins(NODE_ENV, FRONTEND_URL);
 
   // override from env if provided
   const allowedOrigins = CORS_ORIGINS
@@ -212,10 +214,7 @@ async function bootstrapApi() {
         secure: false,
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        domain:
-          NODE_ENV === 'production'
-            ? SESSION_DOMAIN || '.yewsearch.com'
-            : undefined,
+        domain: sessionCookieDomain(NODE_ENV, SESSION_DOMAIN),
       },
       store: app.get(SessionStore),
     }),

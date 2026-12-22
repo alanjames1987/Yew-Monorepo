@@ -93,9 +93,11 @@ cookie: {
   secure: false,       // Traefik terminates TLS and forwards plain HTTP, so this must stay false
   sameSite: 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  domain: NODE_ENV === 'production' ? (SESSION_DOMAIN || '.yewsearch.com') : undefined,
+  domain: sessionCookieDomain(NODE_ENV, SESSION_DOMAIN),
 }
 ```
+
+`sessionCookieDomain` (`src/common/config/deployment.ts`) gives `SESSION_DOMAIN` only in production, and only when it's set. With no domain the cookie belongs to the backend's own host, which works on any domain, IP or `localhost`. The hosted service sets `SESSION_DOMAIN=yewsearch.com` to share the cookie across its subdomains. There's no `yewsearch.com` fallback, so a self-hosted install can run with `NODE_ENV=production`.
 
 Note this is **not** `secure: true` / `sameSite: 'strict'`. `secure: true` would break cookies entirely behind Traefik's HTTP-to-the-backend forwarding, and `sameSite: 'lax'` (not `'strict'`) is what is deployed.
 
