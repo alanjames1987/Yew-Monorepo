@@ -216,11 +216,24 @@ export class PaperlessIntegration extends BaseIntegration {
   }
 
   private async readDocuments(ids: number[]): Promise<PaperlessTaskResult> {
-    const [documents, correspondents, documentTypes, tags] = await Promise.all([
-      readDocuments(this.client, ids),
-      readNames(this.client, 'correspondents'),
-      readNames(this.client, 'document_types'),
-      readNames(this.client, 'tags'),
+    const documents = await readDocuments(this.client, ids);
+    // Only the names these documents use
+    const [correspondents, documentTypes, tags] = await Promise.all([
+      readNames(
+        this.client,
+        'correspondents',
+        documents.map(({ correspondent }) => correspondent).filter(isId),
+      ),
+      readNames(
+        this.client,
+        'document_types',
+        documents.map(({ document_type }) => document_type).filter(isId),
+      ),
+      readNames(
+        this.client,
+        'tags',
+        documents.flatMap(({ tags }) => tags),
+      ),
     ]);
 
     return new PaperlessTaskResult({
@@ -297,3 +310,7 @@ export const integration: IntegrationExport = () => {
     Integration: PaperlessIntegration,
   };
 };
+
+function isId(id: number | null): id is number {
+  return id !== null && id !== undefined;
+}

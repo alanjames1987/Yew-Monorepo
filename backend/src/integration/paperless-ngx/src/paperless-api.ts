@@ -37,16 +37,20 @@ export function readDocuments(
   return listAll(client, '/api/documents/', { id__in: ids.join(',') });
 }
 
-/** Names by id. Empty when the token's user may not see them. */
+/** These ids' names. Empty when the token's user may not see them. */
 export async function readNames(
   client: ApiClient,
   kind: 'correspondents' | 'document_types' | 'tags',
+  ids: number[],
 ): Promise<Map<number, string>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
   try {
     const items = await listAll<{ id: number; name: string }>(
       client,
       `/api/${kind}/`,
-      {},
+      { id__in: [...new Set(ids)].join(',') },
     );
     return new Map(
       items.map((item) => {

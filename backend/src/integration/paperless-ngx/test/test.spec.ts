@@ -22,6 +22,7 @@ describe('PaperlessIntegration', () => {
   // Ids left out of the full list, as when documents shift between pages
   let hiddenFromList: number[];
   let forbiddenPaths: string[];
+  let nameRequests: string[];
   let saved: Map<string, ContentState>;
 
   beforeEach(() => {
@@ -44,6 +45,7 @@ describe('PaperlessIntegration', () => {
     ];
     hiddenFromList = [];
     forbiddenPaths = [];
+    nameRequests = [];
     saved = new Map();
     jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
       return answer(new URL(String(input)), init);
@@ -66,8 +68,18 @@ describe('PaperlessIntegration', () => {
 
   function page(url: URL): { results: unknown[]; next: string | null } {
     if (url.pathname !== '/paperless/api/documents/') {
-      const name = url.pathname.includes('tags') ? 'lease' : 'Contoso Ltd';
-      return { results: [{ id: 1, name }], next: null };
+      const kind = url.pathname.split('/')[3];
+      nameRequests.push(`${kind} ${url.searchParams.get('id__in')}`);
+      const name = kind === 'tags' ? 'lease' : 'Contoso Ltd';
+      return {
+        results: [
+          { id: 1, name },
+          { id: 2, name: 'unused' },
+        ].filter(({ id }) => {
+          return url.searchParams.get('id__in').split(',').includes(String(id));
+        }),
+        next: null,
+      };
     }
     const ids = url.searchParams.get('id__in')?.split(',').map(Number);
     if (ids) {
@@ -202,6 +214,12 @@ describe('PaperlessIntegration', () => {
     hiddenFromList = [2];
 
     await expect(sync()).resolves.toEqual([]);
+  });
+
+  it('reads only the names the documents use', async () => {
+    await sync();
+
+    expect(nameRequests.sort()).toEqual(['correspondents 1', 'tags 1']);
   });
 
   it('works when the user may not see tags', async () => {
