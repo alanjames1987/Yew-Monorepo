@@ -55,14 +55,26 @@ stages:
 #       - backend/coverage/
 #     expire_in: 1 week
 
-manual-build-backend:
+# Backend, frontend, agent and proxy run on people's own machines, so they're
+# built for both x86-64 and Arm64 (Raspberry Pi, Apple Silicon, Arm cloud
+# hosts). Each architecture builds natively on its own hosted runner and pushes
+# "<sha>-amd64" / "<sha>-arm64"; the publish job then joins the two into one
+# image under the sha, the version and latest, so `docker pull` picks the right
+# one. Docker-in-Docker on the Arm runners needs a smaller MTU
+# (gitlab-org/gitlab#473739), harmless on x86-64.
+.multi-arch-build:
   stage: Build
   image: docker:24.0.7
   services:
-    - docker:24.0.7-dind
+    - name: docker:24.0.7-dind
+      command: ['--mtu=1400']
+  tags:
+    - saas-linux-small-${ARCH}
+  parallel:
+    matrix:
+      - ARCH: [amd64, arm64]
   variables:
     DOCKER_TLS_CERTDIR: ""
-    IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
       when: manual
@@ -70,68 +82,67 @@ manual-build-backend:
     - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
     - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f backend/Dockerfile .
-    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-    - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
-    - docker push "$IMAGE_NAME:latest"
-    - |
-      if [ -n "${VERSION_TAG}" ]; then
-        echo "Also tagging as ${VERSION_TAG}"
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
-        docker push "$IMAGE_NAME:${VERSION_TAG}"
-      fi
+    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA-$ARCH" -f "$DOCKERFILE" "$CONTEXT"
+    - docker push "$IMAGE_NAME:$CI_COMMIT_SHA-$ARCH"
+
+.multi-arch-publish:
+  stage: Build
+  image: docker:24.0.7
+  services:
+    - name: docker:24.0.7-dind
+      command: ['--mtu=1400']
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker buildx imagetools create
+        -t "$IMAGE_NAME:$CI_COMMIT_SHA"
+        -t "$IMAGE_NAME:${VERSION_TAG}"
+        -t "$IMAGE_NAME:latest"
+        "$IMAGE_NAME:$CI_COMMIT_SHA-amd64"
+        "$IMAGE_NAME:$CI_COMMIT_SHA-arm64"
+    - docker buildx imagetools inspect "$IMAGE_NAME:${VERSION_TAG}"
+
+manual-build-backend:
+  extends: .multi-arch-build
+  variables:
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
+    DOCKERFILE: backend/Dockerfile
+    CONTEXT: .
+
+publish-backend:
+  extends: .multi-arch-publish
+  needs: ['manual-build-backend']
+  variables:
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/backend"
 
 manual-build-frontend:
-  stage: Build
-  image: docker:24.0.7
-  services:
-    - docker:24.0.7-dind
+  extends: .multi-arch-build
   variables:
-    DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/frontend"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
-      when: manual
-  script:
-    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
-    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f frontend/Dockerfile .
-    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-    - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
-    - docker push "$IMAGE_NAME:latest"
-    - |
-      if [ -n "${VERSION_TAG}" ]; then
-        echo "Also tagging as ${VERSION_TAG}"
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
-        docker push "$IMAGE_NAME:${VERSION_TAG}"
-      fi
+    DOCKERFILE: frontend/Dockerfile
+    CONTEXT: .
+
+publish-frontend:
+  extends: .multi-arch-publish
+  needs: ['manual-build-frontend']
+  variables:
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/frontend"
 
 manual-build-agent:
-  stage: Build
-  image: docker:24.0.7
-  services:
-    - docker:24.0.7-dind
+  extends: .multi-arch-build
   variables:
-    DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/agent"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
-      when: manual
-  script:
-    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
-    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f agent/Dockerfile .
-    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-    - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
-    - docker push "$IMAGE_NAME:latest"
-    - |
-      if [ -n "${VERSION_TAG}" ]; then
-        echo "Also tagging as ${VERSION_TAG}"
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
-        docker push "$IMAGE_NAME:${VERSION_TAG}"
-      fi
+    DOCKERFILE: agent/Dockerfile
+    CONTEXT: .
+
+publish-agent:
+  extends: .multi-arch-publish
+  needs: ['manual-build-agent']
+  variables:
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/agent"
 
 manual-build-website:
   stage: Build
@@ -227,27 +238,15 @@ manual-build-api-docs:
       fi
 
 manual-build-proxy:
-  stage: Build
-  image: docker:24.0.7
-  services:
-    - docker:24.0.7-dind
+  extends: .multi-arch-build
   variables:
-    DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/proxy"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
-      when: manual
-  script:
-    - test "${VERSION_TAG}" != "yyyy.mm.dd.version" || (echo "Set VERSION_TAG when starting the pipeline" && exit 1)
-    - echo "${VERSION_TAG}" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+$' || (echo "VERSION_TAG must match yyyy.mm.dd.version" && exit 1)
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build --build-arg VERSION_TAG="${VERSION_TAG}" -t "$IMAGE_NAME:$CI_COMMIT_SHA" -f proxy/Dockerfile proxy
-    - docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:latest"
-    - docker push "$IMAGE_NAME:$CI_COMMIT_SHA"
-    - docker push "$IMAGE_NAME:latest"
-    - |
-      if [ -n "${VERSION_TAG}" ]; then
-        echo "Also tagging as ${VERSION_TAG}"
-        docker tag "$IMAGE_NAME:$CI_COMMIT_SHA" "$IMAGE_NAME:${VERSION_TAG}"
-        docker push "$IMAGE_NAME:${VERSION_TAG}"
-      fi
+    DOCKERFILE: proxy/Dockerfile
+    CONTEXT: proxy
+
+publish-proxy:
+  extends: .multi-arch-publish
+  needs: ['manual-build-proxy']
+  variables:
+    IMAGE_NAME: "$CI_REGISTRY_IMAGE/proxy"
+

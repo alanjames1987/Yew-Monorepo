@@ -58,14 +58,27 @@ These jobs exist in `.gitlab-ci.yml` but are not the current build path, because
 
 Stages are `Test` (currently has no jobs), `Build` and `Deploy`.
 
-Build stage, seven jobs:
-- `manual-build-backend` - NestJS backend API
-- `manual-build-frontend` - Svelte frontend
-- `manual-build-agent` - agent service (`agent/`)
+Build stage:
+- `manual-build-backend` - NestJS backend API (x86-64 and Arm64)
+- `manual-build-frontend` - Svelte frontend (x86-64 and Arm64)
+- `manual-build-agent` - agent service, `agent/` (x86-64 and Arm64)
+- `manual-build-proxy` - Tor proxy image, `proxy/` (x86-64 and Arm64)
+- `publish-backend`, `publish-frontend`, `publish-agent`, `publish-proxy` - join each image's two architectures into one image (see below)
 - `manual-build-website` - marketing website
 - `manual-build-docs` - documentation site
 - `manual-build-api-docs` - generated API reference docs
-- `manual-build-proxy` - Tor proxy image (`proxy/`)
+
+### x86-64 and Arm64 Images
+
+The backend, frontend, agent and proxy run on people's own machines, including Raspberry Pis, Apple Silicon Macs and Arm cloud hosts, so they're built for both architectures. Each of their `manual-build-*` jobs runs twice through `parallel: matrix`: `manual-build-backend: [amd64]` on the `saas-linux-small-amd64` runner and `manual-build-backend: [arm64]` on `saas-linux-small-arm64`. Both are native builds, with no emulation, and Arm64 small runners cost the same compute minutes as x86-64 ones. Each pushes `<commit-sha>-amd64` or `<commit-sha>-arm64`.
+
+When both have finished, `publish-*` starts by itself and joins them with `docker buildx imagetools create` into one image tagged with the commit SHA, the version and `latest`. `docker pull` then picks the right architecture. Play both architectures of a job, or nothing is published. Until then `latest` and the version tag are untouched.
+
+Docker-in-Docker on the Arm runners needs `--mtu=1400` ([gitlab-org/gitlab#473739](https://gitlab.com/gitlab-org/gitlab/-/issues/473739)), set on the `dind` service of both templates.
+
+The website, docs and API docs only run on our own servers, so they stay x86-64 only.
+
+The GitHub workflow `push->*->arm64-images.yaml` builds the same four images on GitHub's Arm runners and smoke-tests them whenever a Dockerfile or lockfile changes. It publishes nothing, but catches an Arm-only break before a release.
 
 Deploy stage:
 - `manual-deploy-website`, `manual-deploy-docs`, `manual-deploy-api-docs` - deploy to AWS ECS through Terraform (`infra/aws/managed`)
@@ -81,7 +94,7 @@ Every build and deploy job checks `VERSION_TAG` against `^[0-9]{4}\.[0-9]{2}\.[0
 1. In the GitLab project, go to **CI/CD → Pipelines** and click **Run pipeline**
 2. Choose the branch (usually `main`)
 3. Under **Variables**, add `VERSION_TAG` with your CalVer version (e.g., `2026.11.05.0`)
-4. Click **Run pipeline**, open the pipeline, and click Play (▶) on the job you want in the **Build** stage
+4. Click **Run pipeline**, open the pipeline, and click Play (▶) on the job you want in the **Build** stage. For the backend, frontend, agent and proxy, play both the `[amd64]` and `[arm64]` jobs.
 
 All jobs in that pipeline use the same `VERSION_TAG`, so you can start several build jobs from one pipeline to give them the same version.
 
