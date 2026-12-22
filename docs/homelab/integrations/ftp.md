@@ -52,7 +52,7 @@ The first sync starts in the background.
 - Folders up to 8 levels below the base directory.
 - The title is the file name, and the result shows the file's path. The file's text and its path are searchable, up to 900,000 characters of text (a few hundred pages).
 - A file with no readable text, such as a scanned PDF or one that needs a password, can be found by its name and path only.
-- When a file or folder is removed from the server, Yew Search removes it from search. If the whole base directory is suddenly empty, files in its subfolders are kept, in case a disk just isn't mounted.
+- When a file or folder is removed from the server, Yew Search removes it from search. If the whole base directory is suddenly empty, nothing is removed, in case a disk just isn't mounted. Files are removed again once it lists something.
 
 FTP results open inside Yew Search, in a side panel on the search page, since there's no web page to link to.
 

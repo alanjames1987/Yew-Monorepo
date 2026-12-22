@@ -70,7 +70,7 @@ Microsoft sends you back to Yew Search, which opens the new integration's page a
 
 Clicking a result opens the conversation or the chat in Teams.
 
-Each sync goes through your channels and chats, and saves only conversations that changed. Deleted messages are removed, and so are channels and chats you leave.
+Each sync reads only conversations that changed since the last one. Deleted messages are removed, and so are channels and chats you leave. Once a week, every conversation is read again, to catch anything a quick sync can miss.
 
 Everyone you share this integration with can find every conversation it indexed, your chats included.
 

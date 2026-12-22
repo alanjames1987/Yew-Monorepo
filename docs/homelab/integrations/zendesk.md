@@ -43,7 +43,7 @@ The first sync can take a while: Zendesk lets an app list tickets only 10 times 
 
 Clicking a result opens the ticket in Zendesk.
 
-After the first sync, only tickets that changed are read. Deleted tickets are removed within a week.
+After the first sync, only tickets that changed are read. Deleted tickets are removed at the next sync.
 
 Everyone you share this integration with can find every ticket it indexed, internal notes included.
 

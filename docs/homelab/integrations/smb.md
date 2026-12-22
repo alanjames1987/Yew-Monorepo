@@ -53,7 +53,7 @@ The first sync starts in the background. To index several shares, add the integr
 - Folders up to 20 levels below the base directory. Recycle bins and the folders Windows and NAS systems keep for themselves are skipped.
 - The title is the file name, and the result shows where the file is, such as `smb://nas/documents/plan.docx`. The file's text and its location are searchable, up to 900,000 characters of text (a few hundred pages).
 - A file with no readable text, such as a scanned PDF or one that needs a password, can be found by its name and location only.
-- When a file or folder is removed from the share, Yew Search removes it from search. If the whole base directory is suddenly empty, files in its subfolders are kept, in case a disk just isn't mounted.
+- When a file or folder is removed from the share, Yew Search removes it from search. If the whole base directory is suddenly empty, nothing is removed, in case a disk just isn't mounted. Files are removed again once it lists something.
 
 Everyone you share this integration with can find every file it indexed. Yew Search doesn't copy the share's own file permissions.
 
