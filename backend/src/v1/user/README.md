@@ -25,10 +25,10 @@ The entity hashes `password` in a `@BeforeInsert`/`@BeforeUpdate` hook (skipped 
 There are three ways in, and each one decides the organization differently:
 
 1. **First run.** `GET /v1/user/bootstrap-status` returns `{ deploymentMode, canCreateFirstUser }`; `canCreateFirstUser` is true while the `user` table is empty. The frontend then calls `POST /v1/user/bootstrap`, which creates the account under a Postgres advisory lock (so two first-run requests can't both win), logs it straight in, and leaves it in no organization. The next step is `POST /v1/organization/bootstrap`, where this account creates the first organization and becomes its owner.
-2. **By an admin.** `POST /v1/user` needs `user.createOne`. The account and its membership in the default organization are created in one transaction (`OrganizationService.addUserToDefault`), so an account never exists outside every organization.
+2. **By an admin.** `POST /v1/user` names an `organizationId` and a `teamId`, like an invitation. It needs `user.createOne` in that organization, plus `organizationUser.createOne` there (and `teamUser.createOne` for a team other than Main), so an account can't land where the admin couldn't add someone. The team has to be in that organization (404 otherwise). The account, its membership (which puts it on the Main team) and the chosen team are created in one transaction, so an account never exists outside every organization and nothing is half-made on failure.
 3. **By invitation.** `InvitationService.acceptOne` calls `createOneForInvitation(values, manager)` inside its own transaction, then adds the person to the organization and team itself.
 
-There's also the `user:create` CLI command (`commands/user-create.ts`).
+There's also the `user:create` CLI command (`commands/user-create.ts`) for server admin recovery. It calls `createOneInDefault`, which puts the account in the default organization (`OrganizationService.addUserToDefault`).
 
 ## Endpoints
 
@@ -38,7 +38,7 @@ Under `/v1/user`. Grants are on resource `user`.
 | ------ | ------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
 | GET    | `/bootstrap-status` | none, no login             | `{ deploymentMode: 'homelab', canCreateFirstUser }`                                            |
 | POST   | `/bootstrap`        | none, no login             | Creates the first user and logs them in. 409 with code `FIRST_USER_ALREADY_CREATED` once any user exists |
-| POST   | `/`                 | login, `user.createOne`    | Creates an account in the default organization. 409 if the email is taken                      |
+| POST   | `/`                 | login, `user.createOne`    | Creates an account in `organizationId`, on its Main team and `teamId`. 400 if either is missing, 403 without the grants there (an unknown organization too), 404 if the team isn't in it, 409 if the email is taken |
 | GET    | `/`                 | login, `user.readMany`     | Lists users the caller can see                                                                 |
 | GET    | `/me`               | login, no grant            | The caller's own account plus `permissions`, the list of permissions they hold anywhere (so the app can hide what they can't use; every request is still checked) |
 | GET    | `/:id`              | login, `user.readOne`      | One user                                                                                       |
@@ -51,7 +51,8 @@ Rules are in `user.permission.ts`. Every caller-facing method takes a `Caller`.
 
 | Method                                      | Caller model                                                                                         |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `createOne({ caller, name, email, password })` | Needs `user.createOne` in some organization                                                       |
+| `createOne({ caller, name, email, password, organizationId, teamId })` | Needs `user.createOne` in `organizationId`; `OrganizationUserService` and `TeamUserService` check their own grants. Throws `UserTeamNotFoundError` |
+| `createOneInDefault({ name, email, password })` | System only; the `user:create` CLI command. Joins the default organization                    |
 | `createOneForInvitation(values, manager)`   | Internal; only `InvitationService.acceptOne` calls it                                                |
 | `createBootstrap(values)`                   | Open, first run only. Throws `UserFirstUserAlreadyCreatedError` once any user exists                 |
 | `readBootstrapStatus()`                     | Open                                                                                                 |
@@ -70,7 +71,7 @@ A row the caller can't reach is "not found", not forbidden.
 
 ## Errors
 
-From `user.error.ts`: `UserNotFoundError` (404), `UserAlreadyExistsError` (409), `UserFirstUserAlreadyCreatedError` (409), `UserOwnsOrganizationError` (409), plus `UserEmailNotFoundError` and `UserInvalidCredentialsError`, which are defined but not thrown anywhere.
+From `user.error.ts`: `UserNotFoundError` (404), `UserTeamNotFoundError` (404), `UserAlreadyExistsError` (409), `UserFirstUserAlreadyCreatedError` (409), `UserOwnsOrganizationError` (409), plus `UserEmailNotFoundError` and `UserInvalidCredentialsError`, which are defined but not thrown anywhere.
 
 ## Related Files
 

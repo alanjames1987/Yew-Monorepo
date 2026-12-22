@@ -7,7 +7,7 @@ sidebar_label: Organizations
 
 **Organizations** lists the organizations you can see. An organization is the top-level group, like a household or a company. Everyone in it shares its configs, and its teams decide whose integrations people see. [Permissions](./permissions.md) explains how it all fits together.
 
-The organization made during [first-time setup](/homelab/installation/first-time-setup) has a **Default** badge. Accounts created on [Users](./users.md) join it.
+The organization made during [first-time setup](/homelab/installation/first-time-setup) has a **Default** badge. Accounts created on [Users](./users.md) join the organization you pick there.
 
 {/* Screenshot: the Organizations page. */}
 

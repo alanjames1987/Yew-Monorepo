@@ -1,10 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsEmail, IsOptional, MinLength } from 'class-validator';
+import {
+  IsString,
+  IsEmail,
+  IsOptional,
+  IsUUID,
+  MinLength,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
-export class UserCreateOneBodyDTO {
+// First run: the account comes before any organization
+export class UserCreateBootstrapBodyDTO {
   @ApiPropertyOptional({
     type: String,
     description: 'User full name',
@@ -31,6 +38,18 @@ export class UserCreateOneBodyDTO {
   @IsString()
   @MinLength(8)
   public password: string;
+}
+
+// An admin's new account joins the organization and team they choose, like an
+// invitation
+export class UserCreateOneBodyDTO extends UserCreateBootstrapBodyDTO {
+  @ApiProperty({ type: String })
+  @IsUUID()
+  public organizationId: string;
+
+  @ApiProperty({ type: String })
+  @IsUUID()
+  public teamId: string;
 }
 
 export class UserUpdateOneBodyDTO {

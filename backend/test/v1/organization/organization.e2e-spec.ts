@@ -4,6 +4,7 @@ import { OrganizationService } from '../../../src/v1/organization/organization.s
 import { App } from '../../util/app.module';
 
 import { createUserAndSessionCookie, userMock } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
 
 // organization, organization-user, team and team-user together: none of them
 // means anything without the others (Trello j6DdErcE).
@@ -25,8 +26,21 @@ describe('Organizations and teams (e2e)', () => {
   const list = async (path: string) =>
     (await http('get', path).expect(200)).body.results;
 
-  const createUser = (email = 'new@test.com') =>
-    create('user', { name: 'New', email, password: 'password' });
+  // Into the default organization and its Main team
+  const createUser = async (email = 'new@test.com') => {
+    const organizationId = await defaultOrganizationId(options.dataSource);
+    const [main] = await options.dataSource.query(
+      'SELECT id FROM team WHERE organization_id = $1 AND is_default',
+      [organizationId],
+    );
+    return create('user', {
+      name: 'New',
+      email,
+      password: 'password',
+      organizationId,
+      teamId: main.id,
+    });
+  };
 
   const mainTeamOf = async (organizationId: string) =>
     (await list(`team?organizationId=${organizationId}`)).find(

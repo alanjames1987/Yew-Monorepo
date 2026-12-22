@@ -10,9 +10,17 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
   entity: UserEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // user.createOne in some organization. Anyone holding user.createOne can
-    // add an account; it joins the default organization
-    createOne: { values: {} },
+    // user.createOne in the organization the account joins. The service also
+    // requires organizationUser.createOne there (and teamUser.createOne for a
+    // team other than Main), so an account can't land where you couldn't add
+    // someone yourself.
+    createOne: { values: { organizationId: 'organizations' } },
+    // No restriction for workers, which see every row. A user calling this is
+    // refused before any query runs.
+    createOneInDefault: {
+      system:
+        'the user:create command; the account joins the default organization',
+    },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
     createOneForInvitation: {

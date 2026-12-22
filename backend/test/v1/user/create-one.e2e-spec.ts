@@ -5,6 +5,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
 
 describe('UserController (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
@@ -12,6 +13,8 @@ describe('UserController (e2e)', () => {
   let REPOSITORIES: any = {};
   // Creating a user requires a logged-in user (Trello 5QC2s7Lu).
   let cookie: string;
+  // Where the new account goes: the default organization and its Main team
+  let place: { organizationId: string; teamId: string };
 
   beforeAll(async () => {
     options = await App.init();
@@ -46,6 +49,13 @@ describe('UserController (e2e)', () => {
         user: userMock.user2,
       });
       cookie = values.cookie;
+
+      const organizationId = await defaultOrganizationId(options.dataSource);
+      const [main] = await options.dataSource.query(
+        'SELECT id FROM team WHERE organization_id = $1 AND is_default',
+        [organizationId],
+      );
+      place = { organizationId, teamId: main.id };
     });
 
     afterEach(async () => {
@@ -59,6 +69,7 @@ describe('UserController (e2e)', () => {
           name: mockData.user.name,
           email: mockData.user.email,
           password: mockData.user.password,
+          ...place,
         })
         .expect(403);
 
@@ -77,6 +88,7 @@ describe('UserController (e2e)', () => {
           name: mockData.user.name,
           email: mockData.user.email,
           password: mockData.user.password,
+          ...place,
         })
         .expect(201);
 
@@ -104,6 +116,7 @@ describe('UserController (e2e)', () => {
           name: mockData.user.name,
           email: 'testtest.com',
           password: mockData.user.password,
+          ...place,
         })
         .expect(400);
 
@@ -120,6 +133,7 @@ describe('UserController (e2e)', () => {
           name: mockData.user.name,
           email: mockData.user.email,
           password: '123',
+          ...place,
         })
         .expect(400);
 
@@ -142,6 +156,7 @@ describe('UserController (e2e)', () => {
           name: mockData.userDuplicate.name,
           email: mockData.userDuplicate.email,
           password: mockData.userDuplicate.password,
+          ...place,
         })
         .expect(409);
 

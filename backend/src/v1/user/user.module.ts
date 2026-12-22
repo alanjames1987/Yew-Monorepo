@@ -9,10 +9,11 @@ import { AuthorizationModule } from '../../common/auth/authorization.module';
 // cascades to content) - see UserService.deleteOne(). UserIntegrationModule
 // has no dependency back on this module, so this stays one-directional.
 import { UserIntegrationModule } from '../user-integration/user-integration.module';
-// New accounts join the default organization; deleted ones leave every
-// organization. Neither module depends back on this one.
+// New accounts join an organization and team; deleted ones leave every
+// organization. None of these modules depend back on this one.
 import { OrganizationModule } from '../organization/organization.module';
 import { OrganizationUserModule } from '../organization-user/organization-user.module';
+import { TeamUserModule } from '../team-user/team-user.module';
 // First run logs the new account in (UserSessionModule imports this one too)
 import { UserSessionModule } from '../user-session/user-session.module';
 
@@ -35,6 +36,7 @@ import { UserService } from './user.service';
     UserIntegrationModule,
     OrganizationModule,
     OrganizationUserModule,
+    TeamUserModule,
     forwardRef(() => UserSessionModule),
   ],
   controllers: [UserController],

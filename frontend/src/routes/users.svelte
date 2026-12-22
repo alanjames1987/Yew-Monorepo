@@ -15,6 +15,10 @@
   import * as Pagination from '$lib/components/ui/pagination';
   import { Tabs, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
   import InviteForm from '$lib/components/InviteForm.svelte';
+  import OrganizationTeamSelect, {
+    type Team,
+  } from '$lib/components/OrganizationTeamSelect.svelte';
+  import type { Organization } from '$lib/organizations.svelte';
   import PendingInvitations from '$lib/components/PendingInvitations.svelte';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
@@ -78,6 +82,9 @@
   let createEmail = $state('');
   let createPassword = $state('');
   let createConfirmPassword = $state('');
+  // Where the account goes, as with an invitation
+  let createOrganization = $state<Organization | undefined>();
+  let createTeam = $state<Team | undefined>();
 
   // Edit dialog state - API only supports updating `name` today (see
   // UserUpdateOneBodyDTO), so that's all this form offers.
@@ -160,6 +167,13 @@
       return;
     }
 
+    if (!createOrganization || !createTeam) {
+      toast.error('Error', {
+        description: 'Choose an organization and a team.',
+      });
+      return;
+    }
+
     isCreating = true;
     try {
       const response = await authenticatedFetch(
@@ -171,6 +185,8 @@
             name: createName.trim() || undefined,
             email: createEmail.trim(),
             password: createPassword,
+            organizationId: createOrganization.id,
+            teamId: createTeam.id,
           }),
         },
       );
@@ -395,7 +411,7 @@
       <Dialog.Title>New User</Dialog.Title>
       <Dialog.Description>
         {createMode === 'user'
-          ? 'Creates the account now. No email is sent: share the password with them yourself.'
+          ? 'Creates the account now, in the organization and team you pick. No email is sent: share the password with them yourself.'
           : 'Makes a link they open to choose a password and sign up. No email is sent: share the link yourself.'}
       </Dialog.Description>
     </Dialog.Header>
@@ -457,6 +473,12 @@
             placeholder="Re-enter password"
           />
         </div>
+
+        <OrganizationTeamSelect
+          idPrefix="user"
+          bind:organization={createOrganization}
+          bind:team={createTeam}
+        />
       </div>
 
       <Dialog.Footer>

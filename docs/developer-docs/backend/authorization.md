@@ -64,7 +64,7 @@ There is no `lastAccessedAt` or `metadata` field. This row isn't touched on ever
 2. `UserSessionService.createOne()` either inserts a new `user_session` row keyed by the current `req.session.id`, or, if a row for that `sessionId` already exists (the same browser session logging in again), updates it in place instead of inserting a duplicate, since `sessionId` is a unique column.
 3. Sets `req.session.userId` on the express-session session. This is the actual authentication state.
 
-There is **no registration endpoint**. Users are created through the first-user bootstrap page (`POST /v1/user/bootstrap`, only while no users exist), by a logged-in user on the Users page (`POST /v1/user`), or with the `user:create` CLI command.
+There is **no registration endpoint**. Users are created through the first-user bootstrap page (`POST /v1/user/bootstrap`, only while no users exist), by a logged-in user on the Users page (`POST /v1/user`, into the organization and team they pick), by invitation, or with the `user:create` CLI command (into the default organization).
 
 ### Logout: `DELETE /v1/user-session/me`
 

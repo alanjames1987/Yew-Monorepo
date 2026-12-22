@@ -49,3 +49,11 @@ export class UserOwnsOrganizationError extends Error {
     this.name = 'user.ownsOrganization';
   }
 }
+
+// The team isn't in the organization the account is for
+export class UserTeamNotFoundError extends Error {
+  constructor(public teamId: string) {
+    super(`Team with id '${teamId}' not found in that organization`);
+    this.name = 'user.teamNotFound';
+  }
+}

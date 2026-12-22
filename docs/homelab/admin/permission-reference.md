@@ -81,7 +81,7 @@ A few things apply to all of them:
 | `oauthClient.readMany`                     | List the apps registered to connect to Yew Search over OAuth, like Claude.                                                                                      |
 | `oauthClient.readOne`                      | See one registered app.                                                                                                                                         |
 | `oauthClient.deleteOne`                    | Remove a registered app, so it can no longer connect.                                                                                                           |
-| `user.createOne`                           | Create an account directly, without an invitation.                                                                                                              |
+| `user.createOne`                           | Create an account in the organization without an invitation. Also needs `organizationUser.createOne`, and `teamUser.createOne` for a team other than Main.      |
 | `user.readMany`                            | See your own account in the users list.                                                                                                                         |
 | `user.readMany.others`                     | List the accounts of everyone in the organization.                                                                                                              |
 | `user.readOne`                             | See your own account.                                                                                                                                           |

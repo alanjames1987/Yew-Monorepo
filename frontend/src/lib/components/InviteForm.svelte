@@ -1,21 +1,18 @@
 <script lang="ts">
   // Creates an invitation and shows its link to copy. Yew
   // sends no email: whoever creates it shares the link.
-  import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { Check, Copy } from 'lucide-svelte';
 
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
   import { Label } from '$lib/components/ui/label';
-  import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-  } from '$lib/components/ui/select';
-  import { apiRequest, readAll, type ApiOne } from '$lib/resource';
+  import OrganizationTeamSelect, {
+    type Team,
+  } from '$lib/components/OrganizationTeamSelect.svelte';
+  import { apiRequest, type ApiOne } from '$lib/resource';
   import { inviteUrl } from '$lib/invitation';
+  import type { Organization } from '$lib/organizations.svelte';
 
   interface Props {
     onCancel: () => void;
@@ -25,80 +22,20 @@
 
   let { onCancel, onCreated }: Props = $props();
 
-  interface Organization {
-    id: string;
-    name: string;
-    isDefault: boolean;
-  }
-
-  interface Team {
-    id: string;
-    name: string;
-    isDefault: boolean;
-  }
-
-  let organizations = $state<Organization[]>([]);
-  let teams = $state<Team[]>([]);
-  let organizationId = $state('');
-  let teamId = $state('');
+  let organization = $state<Organization | undefined>();
+  let team = $state<Team | undefined>();
   let email = $state('');
   let isCreating = $state(false);
   // The link of the invitation just made
   let link = $state<string | null>(null);
   let hasCopied = $state(false);
 
-  const organization = $derived(
-    organizations.find((o) => o.id === organizationId),
-  );
-  const team = $derived(teams.find((t) => t.id === teamId));
-
-  async function loadTeams(forOrganizationId: string) {
-    teams = [];
-    teamId = '';
-    try {
-      teams = (
-        await readAll<Team>('team', { organizationId: forOrganizationId })
-      ).sort(
-        (a, b) =>
-          Number(b.isDefault) - Number(a.isDefault) ||
-          a.name.localeCompare(b.name),
-      );
-      // Main is already chosen: everyone should be on a team
-      teamId = teams.find((t) => t.isDefault)?.id ?? teams[0]?.id ?? '';
-    } catch (error) {
-      console.error(error);
-      toast.error('Error', { description: 'Failed to load teams.' });
-    }
-  }
-
-  function handleOrganizationChange(value: string) {
-    organizationId = value;
-    void loadTeams(value);
-  }
-
-  onMount(async () => {
-    try {
-      organizations = (await readAll<Organization>('organization')).sort(
-        (a, b) =>
-          Number(b.isDefault) - Number(a.isDefault) ||
-          a.name.localeCompare(b.name),
-      );
-      const first = organizations[0]?.id;
-      if (first) {
-        handleOrganizationChange(first);
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error('Error', { description: 'Failed to load organizations.' });
-    }
-  });
-
   async function handleCreate() {
     if (!email.trim()) {
       toast.error('Error', { description: 'Email is required.' });
       return;
     }
-    if (!organizationId || !teamId) {
+    if (!organization || !team) {
       toast.error('Error', {
         description: 'Choose an organization and a team.',
       });
@@ -112,8 +49,8 @@
         'POST',
         {
           email: email.trim(),
-          organizationId,
-          teamId,
+          organizationId: organization.id,
+          teamId: team.id,
         },
       );
       link = inviteUrl(data.result.id);
@@ -191,47 +128,7 @@
       />
     </div>
 
-    <div class="space-y-1.5">
-      <Label id="invite-organization-label">Organization</Label>
-      <Select
-        type="single"
-        value={organizationId}
-        onValueChange={handleOrganizationChange}
-      >
-        <SelectTrigger
-          class="w-full"
-          aria-labelledby="invite-organization-label"
-        >
-          <span class="truncate">
-            {organization?.name ?? 'Choose an organization'}
-          </span>
-        </SelectTrigger>
-        <SelectContent>
-          {#each organizations as option (option.id)}
-            <SelectItem value={option.id} label={option.name} />
-          {/each}
-        </SelectContent>
-      </Select>
-    </div>
-
-    <div class="space-y-1.5">
-      <Label id="invite-team-label">Team</Label>
-      <Select type="single" bind:value={teamId}>
-        <SelectTrigger class="w-full" aria-labelledby="invite-team-label">
-          <span class="truncate">{team?.name ?? 'Choose a team'}</span>
-        </SelectTrigger>
-        <SelectContent>
-          {#each teams as option (option.id)}
-            <SelectItem value={option.id} label={option.name} />
-          {/each}
-        </SelectContent>
-      </Select>
-      {#if team && !team.isDefault}
-        <p class="text-muted-foreground text-xs">
-          They also join the organization's default team.
-        </p>
-      {/if}
-    </div>
+    <OrganizationTeamSelect idPrefix="invite" bind:organization bind:team />
 
     <div class="flex justify-end gap-2">
       <Button variant="outline" onclick={onCancel}>Cancel</Button>

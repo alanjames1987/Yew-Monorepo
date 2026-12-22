@@ -39,11 +39,13 @@ import {
   UserFirstUserAlreadyCreatedError,
   UserNotFoundError,
   UserOwnsOrganizationError,
+  UserTeamNotFoundError,
 } from './user.error';
 import { UserSessionService } from '../user-session/user-session.service';
 
 import {
   UserReadManyQueryDTO,
+  UserCreateBootstrapBodyDTO,
   UserCreateOneBodyDTO,
   UserUpdateOneBodyDTO,
 } from './dto/request.dto';
@@ -85,11 +87,11 @@ export class UserController {
   }
 
   @Post('bootstrap')
-  @ApiBody({ type: UserCreateOneBodyDTO })
+  @ApiBody({ type: UserCreateBootstrapBodyDTO })
   @ApiCreatedResponse({ type: UserCreateBootstrapResponseDTO })
   async createBootstrap(
     @Req() req: BaseRequest,
-    @Body() body: UserCreateOneBodyDTO,
+    @Body() body: UserCreateBootstrapBodyDTO,
   ): Promise<UserCreateBootstrapResponseDTO> {
     try {
       const result = await this.userService.createBootstrap({
@@ -132,7 +134,8 @@ export class UserController {
   // Accounts are created by a logged-in user (the /users page); the very
   // first one goes through POST /bootstrap, which refuses once any user
   // exists. This route had no guard at all until 2026-11-19 - anyone could
-  // create an account (Trello 5QC2s7Lu).
+  // create an account (Trello 5QC2s7Lu). The account joins the organization
+  // and team in the body, like an invitation (Trello knf4qkWY).
   @Post()
   @UseGuards(AuthorizationGuard)
   @ApiBody({ type: UserCreateOneBodyDTO })
@@ -148,6 +151,8 @@ export class UserController {
         name: body.name,
         email: body.email,
         password: body.password,
+        organizationId: body.organizationId,
+        teamId: body.teamId,
       });
 
       return new UserCreateOneResponseDTO({
@@ -156,6 +161,9 @@ export class UserController {
     } catch (error) {
       if (error instanceof UserAlreadyExistsError) {
         throw new ConflictException(error.message);
+      }
+      if (error instanceof UserTeamNotFoundError) {
+        throw new NotFoundException(error.message);
       }
       throw error;
     }

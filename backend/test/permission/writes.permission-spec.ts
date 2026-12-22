@@ -1,5 +1,6 @@
 import { App } from '../util/app.module';
 import { assertWrite } from '../../src/common/permission/secure';
+import { PERMISSIONS } from '../../src/v1/permission/permission.list';
 import { RecipeMethod, World, allMethods } from './world';
 
 // What a create or update may write (Trello RF4uCiqn): owner fields and
@@ -78,12 +79,16 @@ describe('Permission writes', () => {
     });
 
     it("can't write someone else as the owner, even with .others", async () => {
-      // .others only exists where the recipe reaches other people's rows
+      // .others only exists where the recipe reaches other people's rows,
+      // and not for every method there (user.createOne has none)
       const ownsUsers = Object.values(m.recipe.methods).some(
         (rule: any) => rule?.rows?.withOthers === 'organization',
       );
+      const others = `${m.permission}.others`;
+      const withOthers =
+        ownsUsers && (PERMISSIONS as readonly string[]).includes(others);
       await world.setGrants({
-        alice: [`${m.permission}${ownsUsers ? '.others' : ''} @ Default`],
+        alice: [`${withOthers ? others : m.permission} @ Default`],
       });
       for (const [key, subject] of Object.entries(m.rule.values!)) {
         const values = {

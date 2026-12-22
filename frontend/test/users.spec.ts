@@ -48,10 +48,28 @@ test('creates a user through the UI', async ({ page }) => {
   await page.locator('#user-email').fill('created-via-ui@example.com');
   await page.locator('#user-password').fill('Passw0rd!23');
   await page.locator('#user-confirm-password').fill('Passw0rd!23');
+  // Like an invitation, it names an organization and team: the default
+  // organization and its Main team to start with
+  await expect(page.getByTestId('user-organization-select')).toContainText(
+    'Default',
+  );
+  await expect(page.getByTestId('user-team-select')).toContainText('Main');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
 
   // On success the dialog closes and the list refetches with the new user.
   await expect(page.getByText('created-via-ui@example.com')).toBeVisible();
+
+  // In the default organization and on its Main team
+  const memberships = await db.query(
+    `SELECT o.name AS organization, t.name AS team
+     FROM "user" u
+     JOIN team_user tu ON tu.user_id = u.id
+     JOIN team t ON t.id = tu.team_id
+     JOIN organization o ON o.id = t.organization_id
+     WHERE u.email = $1`,
+    ['created-via-ui@example.com'],
+  );
+  expect(memberships.rows).toEqual([{ organization: 'Default', team: 'Main' }]);
 });
 
 test('updates your own user through the UI', async ({ page }) => {
@@ -94,6 +112,10 @@ test('invites someone who signs up from the link', async ({
   await page.getByRole('button', { name: 'New User' }).click();
   await page.getByRole('tab', { name: 'Create Invitation' }).click();
   await page.locator('#invite-email').fill('invited@example.com');
+  await expect(page.getByTestId('invite-organization-select')).toContainText(
+    'Default',
+  );
+  await expect(page.getByTestId('invite-team-select')).toContainText('Main');
   await page.getByRole('button', { name: 'Create Invitation' }).click();
 
   const link = await page.getByTestId('invitation-link').inputValue();

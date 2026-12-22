@@ -14,9 +14,10 @@ sidebar_label: Users
 1. Click **New User**.
 2. Leave **Create User** selected.
 3. Enter a **Name (optional)**, an **Email**, and a **Password** of at least 8 characters, twice.
-4. Click **Create**.
+4. Pick the **Organization** and **Team**.
+5. Click **Create**.
 
-The new account joins the default organization and its Main team. Yew Search doesn't send an email, so give the new user their email and password yourself.
+The new account joins the organization and team you picked, and the organization's Main team. Yew Search doesn't send an email, so give the new user their email and password yourself.
 
 ## Inviting Someone
 

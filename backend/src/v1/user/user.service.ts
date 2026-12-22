@@ -17,18 +17,25 @@ import {
   UserFirstUserAlreadyCreatedError,
   UserNotFoundError,
   UserOwnsOrganizationError,
+  UserTeamNotFoundError,
 } from './user.error';
 import { userLogs } from './user.log';
 
 import { UserIntegrationService } from '../user-integration/user-integration.service';
 import { OrganizationService } from '../organization/organization.service';
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { TeamUserService } from '../team-user/team-user.service';
+import { TeamEntity } from '../team/entities/team.entity';
 import {
   systemCaller,
   Caller,
   callerLabel,
 } from '../../common/permission/caller';
-import { assertWrite, secure } from '../../common/permission/secure';
+import {
+  SecureRefusedError,
+  assertWrite,
+  secure,
+} from '../../common/permission/secure';
 import { userRecipe } from './user.permission';
 
 // Domain Types
@@ -43,11 +50,16 @@ export interface User {
 
 // inputs
 
-export interface UserCreateOneInput {
-  caller: Caller;
+export interface UserAccountValues {
   name: string;
   email: string;
   password: string;
+}
+
+export interface UserCreateOneInput extends UserAccountValues {
+  caller: Caller;
+  organizationId: string;
+  teamId: string;
 }
 
 export interface UserReadManyInput extends BaseReadManyInput {
@@ -112,6 +124,7 @@ export class UserService {
     private readonly userIntegrationService: UserIntegrationService,
     private readonly organizationService: OrganizationService,
     private readonly organizationUserService: OrganizationUserService,
+    private readonly teamUserService: TeamUserService,
   ) {}
 
   /**
@@ -130,15 +143,70 @@ export class UserService {
   }
 
   /**
-   * Create a new user
-   * @param values - Input parameters including email and password
+   * Create an account in the organization and team the caller chooses, like
+   * an invitation does
+   * @param values - Input parameters including email, password, organization and team
    * @returns The created user domain object
+   * @throws {UserTeamNotFoundError} When the team isn't in that organization
    * @throws {UserAlreadyExistsError} When a user with the email already exists
    */
   async createOne(values: UserCreateOneInput): Promise<User> {
+    const { organizationId, teamId } = values;
+
+    // Needs user.createOne in the organization the account joins
+    await assertWrite(
+      this.userRepository.manager,
+      userRecipe,
+      'createOne',
+      values.caller,
+      { organizationId },
+    );
+
+    // Read-only: teams are TeamService's
+    const team = await this.userRepository.manager
+      .getRepository(TeamEntity)
+      .findOne({ where: { id: teamId, organizationId } });
+    if (!team) {
+      throw new UserTeamNotFoundError(teamId);
+    }
+
+    return this.create(values, 'createOne', async (userId, manager) => {
+      // Also puts them on its Main team. The caller's own grants are checked,
+      // so an account can't land where they couldn't add someone themselves.
+      await this.organizationUserService.createOne(
+        { caller: values.caller, organizationId, userId },
+        manager,
+      );
+      if (!team.isDefault) {
+        await this.teamUserService.createOne(
+          { caller: values.caller, teamId, userId },
+          manager,
+        );
+      }
+    });
+  }
+
+  /**
+   * Create an account in the default organization. Only the user:create
+   * command calls this, to let a server admin back in.
+   * @throws {UserAlreadyExistsError} When a user with the email already exists
+   */
+  async createOneInDefault(values: UserAccountValues): Promise<User> {
+    return this.create(values, 'createOneInDefault', (userId, manager) =>
+      this.organizationService.addUserToDefault(userId, manager),
+    );
+  }
+
+  // The account and its place in an organization are created together, so an
+  // account never exists outside every organization
+  private async create(
+    values: UserAccountValues,
+    method: string,
+    join: (userId: string, manager: EntityManager) => Promise<void>,
+  ): Promise<User> {
     const context = {
       module: 'UserService',
-      method: 'createOne',
+      method,
       ...this.contextService.getLoggingContext(),
       email: values.email,
     };
@@ -146,15 +214,6 @@ export class UserService {
     this.logger.logWithContext(
       userLogs.createOneStarting.replace({ email: values.email }),
       context,
-    );
-
-    // Needs user.createOne somewhere; a new account has no owner field
-    await assertWrite(
-      this.userRepository.manager,
-      userRecipe,
-      'createOne',
-      values.caller,
-      {},
     );
 
     try {
@@ -180,12 +239,10 @@ export class UserService {
         password: values.password,
       });
 
-      // The account and its place in the default organization are created
-      // together, so an account never exists outside every organization.
       const savedUser = await this.userRepository.manager.transaction(
         async (manager) => {
           const saved = await manager.getRepository(UserEntity).save(user);
-          await this.organizationService.addUserToDefault(saved.id, manager);
+          await join(saved.id, manager);
           return saved;
         },
       );
@@ -200,7 +257,10 @@ export class UserService {
 
       return this.toUser(savedUser);
     } catch (error) {
-      if (!(error instanceof UserAlreadyExistsError)) {
+      if (
+        !(error instanceof UserAlreadyExistsError) &&
+        !(error instanceof SecureRefusedError)
+      ) {
         this.logger.errorWithContext(
           userLogs.createOneUnexpectedError.replace({
             email: values.email,
@@ -220,7 +280,7 @@ export class UserService {
    * @throws {UserAlreadyExistsError} When a user with the email already exists
    */
   async createOneForInvitation(
-    values: Omit<UserCreateOneInput, 'caller'>,
+    values: UserAccountValues,
     manager: EntityManager,
   ): Promise<User> {
     const repository = manager.getRepository(UserEntity);
@@ -260,9 +320,7 @@ export class UserService {
    * @returns The created user domain object
    * @throws {UserFirstUserAlreadyCreatedError} When any user already exists
    */
-  async createBootstrap(
-    values: Omit<UserCreateOneInput, 'caller'>,
-  ): Promise<User> {
+  async createBootstrap(values: UserAccountValues): Promise<User> {
     const context = {
       module: 'UserService',
       method: 'createBootstrap',

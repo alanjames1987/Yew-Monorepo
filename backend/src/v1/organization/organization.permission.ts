@@ -27,7 +27,7 @@ export const organizationRecipe = defineRecipe<
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
     addUserToDefault: {
-      internal: 'UserService.createOne, adding a new account',
+      internal: 'UserService.createOneInDefault, the user:create command',
     },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
