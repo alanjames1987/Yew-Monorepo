@@ -81,13 +81,14 @@ describe('DropboxIntegration', () => {
     jest.restoreAllMocks();
   });
 
-  async function sync() {
+  async function sync(credentials: Record<string, unknown> = {}) {
     const saved: string[] = [];
     const queue = [new DropboxTask('start', new DropboxTaskPayload({}))];
     while (queue.length > 0) {
       const result = await new DropboxIntegration({
         accessToken: 'token',
         refreshToken: 'refresh',
+        ...credentials,
       }).runTask(queue.shift());
       queue.push(...result.tasks);
       result.output.forEach((output) => {
@@ -107,6 +108,18 @@ describe('DropboxIntegration', () => {
       recursive: false,
       limit: 2000,
     });
+  });
+
+  it('skips files over 25 MB and folders more than 20 levels down', async () => {
+    expect(
+      new DropboxIntegration({ accessToken: 'token', refreshToken: 'refresh' }),
+    ).toMatchObject({ maxFileBytes: 26214400, maxDepth: 20 });
+
+    // Every file here is 12 bytes
+    await expect(sync({ maxFileBytes: 11 })).resolves.toEqual([]);
+    await expect(sync({ maxDepth: 0 })).resolves.toEqual([
+      'https://www.dropbox.com/home?preview=readme.md text of /readme.md',
+    ]);
   });
 
   it('sends paths in the header as ASCII', async () => {

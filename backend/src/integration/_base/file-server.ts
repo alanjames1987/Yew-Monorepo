@@ -28,6 +28,9 @@ import {
 } from './main';
 
 const DEFAULT_REFRESH_INTERVAL_MINUTES = 1440;
+// Used when the manifest has no default, or the saved value isn't a number
+const DEFAULT_MAX_DEPTH = 20;
+const DEFAULT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 export type FileServerTaskType = 'start' | 'listDirectory' | 'downloadFile';
 
@@ -96,6 +99,9 @@ export interface FileServerRawFile {
   mimeType: string;
   textFailure: FileTextFailure | null;
   textTruncated: boolean;
+  // When Yew Search downloaded it, which stale_only refreshes by. Not the
+  // file's own modifiedDate: an old file would then be downloaded every sync.
+  downloadedAt?: string;
   diff?: {
     changed: boolean;
     previousHash: string;
@@ -161,10 +167,20 @@ export abstract class FileServerIntegration extends BaseIntegration {
     this.allowedExtensions = parseFileTypes(
       stringValue(credentials.fileTypes) ?? '',
     );
-    this.maxDepth = Number(this.getCredentialWithManifestDefault('maxDepth'));
-    this.maxFileBytes = Number(
+    // Without a usable limit every comparison with it is false, so nothing
+    // would ever be skipped
+    const maxDepth = Number(this.getCredentialWithManifestDefault('maxDepth'));
+    this.maxDepth =
+      Number.isFinite(maxDepth) && maxDepth >= 0
+        ? Math.floor(maxDepth)
+        : DEFAULT_MAX_DEPTH;
+    const maxFileBytes = Number(
       this.getCredentialWithManifestDefault('maxFileBytes'),
     );
+    this.maxFileBytes =
+      Number.isFinite(maxFileBytes) && maxFileBytes > 0
+        ? maxFileBytes
+        : DEFAULT_MAX_FILE_BYTES;
     const config = reservedCredential(credentials, '__config');
     this.refreshMode = parseRefreshMode(
       credentials.refreshMode || config.refreshMode,
@@ -233,6 +249,7 @@ export abstract class FileServerIntegration extends BaseIntegration {
         textFailure: raw.textFailure,
         textTruncated: raw.textTruncated,
         diff: raw.diff,
+        downloadedAt: raw.downloadedAt,
       },
       identities: [],
     };
@@ -476,6 +493,7 @@ export abstract class FileServerIntegration extends BaseIntegration {
         textFailure,
         textTruncated,
         diff: summarizeDiff(saved?.content?.body, text),
+        downloadedAt: this.downloadedAt(saved),
       });
       return new FileServerTaskResult({
         output: [
@@ -528,12 +546,29 @@ export abstract class FileServerIntegration extends BaseIntegration {
     if (this.refreshMode === 'new_only') {
       return false;
     }
-    const savedAt = saved.externalTimestamp || saved.createdAt;
+    // When we last downloaded it, not when the file itself last changed.
+    // Saved before downloadedAt was kept: when it was first saved.
+    const savedAt =
+      validDate(stringValue(contentStateMetadata(saved).downloadedAt)) ||
+      validDate(saved.createdAt);
     return (
       !savedAt ||
       Date.now() - new Date(savedAt).getTime() >=
         this.refreshIntervalMinutes * 60 * 1000
     );
+  }
+
+  /**
+   * Now, for stale_only to age the file from. Other modes don't use it, so
+   * they keep the saved one: a new date would make every file downloaded
+   * again look changed, and saved and indexed again.
+   */
+  private downloadedAt(saved: ContentState | undefined): string {
+    const savedAt = stringValue(contentStateMetadata(saved).downloadedAt);
+    if (this.refreshMode === 'stale_only' || !validDate(savedAt)) {
+      return new Date().toISOString();
+    }
+    return savedAt;
   }
 
   private warnIncompletePayload(taskType: FileServerTaskType): void {

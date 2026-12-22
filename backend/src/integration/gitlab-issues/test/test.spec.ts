@@ -72,7 +72,7 @@ describe('GitLabIssuesIntegration', () => {
     expect(headers.get('PRIVATE-TOKEN')).toBe('secret');
   });
 
-  it('uses the chosen projects, and fails for one that does not exist', async () => {
+  it('uses the chosen projects, and skips one that does not exist', async () => {
     const start = (projects: string) => {
       return new GitLabIssuesIntegration({
         apiToken: 'secret',
@@ -82,7 +82,20 @@ describe('GitLabIssuesIntegration', () => {
 
     const result = await start(' /Octo/App/ ');
     expect(result.tasks[0].payload.project).toBe('octo/app');
-    await expect(start('octo/typo')).rejects.toThrow('answered 404');
+    // Deleted since it was chosen: the rest still sync
+    const withMissing = await start('octo/gone, Octo/App');
+    expect(
+      withMissing.tasks.map((task) => {
+        return task.payload.project;
+      }),
+    ).toEqual(['octo/app']);
+    // A wrong name still fails the check when the integration is saved
+    await expect(
+      new GitLabIssuesIntegration({
+        apiToken: 'secret',
+        projects: 'octo/typo',
+      }).validateAuthentication(),
+    ).resolves.toBe(false);
   });
 
   it('indexes an issue with its comments', async () => {

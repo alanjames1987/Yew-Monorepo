@@ -80,19 +80,17 @@ export class GitLabIssuesIntegration extends IssueTrackerIntegration {
     this.projects = parseProjectList(credentials.projects);
   }
 
-  protected async listProjects(): Promise<string[]> {
-    const paths: string[] = [];
-    // Also corrects upper and lower case, and fails for a wrong name
-    for (const project of this.projects) {
-      const result = await this.client.getJson<{ path_with_namespace: string }>(
-        projectPath(project),
-      );
-      paths.push(result.path_with_namespace);
-    }
+  protected async listProjects(skipMissing = false): Promise<string[]> {
     if (this.projects.length > 0) {
-      return paths;
+      return this.namedProjects(this.projects, skipMissing, async (project) => {
+        const result = await this.client.getJson<{
+          path_with_namespace: string;
+        }>(projectPath(project));
+        return result.path_with_namespace;
+      });
     }
 
+    const paths: string[] = [];
     let hasMore = true;
     for (let page = 1; hasMore; page++) {
       const projects = await this.client.getJson<

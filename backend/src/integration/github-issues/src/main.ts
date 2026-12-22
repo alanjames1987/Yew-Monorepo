@@ -92,19 +92,17 @@ export class GitHubIssuesIntegration extends IssueTrackerIntegration {
     this.projects = parseProjectList(credentials.projects);
   }
 
-  protected async listProjects(): Promise<string[]> {
-    const names: string[] = [];
-    // Also corrects upper and lower case, and fails for a wrong name
-    for (const project of this.projects) {
-      const repository = await this.client.getJson<GitHubRepository>(
-        `/repos/${project}`,
-      );
-      names.push(repository.full_name);
-    }
+  protected async listProjects(skipMissing = false): Promise<string[]> {
     if (this.projects.length > 0) {
-      return names;
+      return this.namedProjects(this.projects, skipMissing, async (project) => {
+        const repository = await this.client.getJson<GitHubRepository>(
+          `/repos/${project}`,
+        );
+        return repository.full_name;
+      });
     }
 
+    const names: string[] = [];
     let hasMore = true;
     for (let page = 1; hasMore; page++) {
       const repositories = await this.client.getJson<GitHubRepository[]>(

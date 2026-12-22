@@ -5,6 +5,7 @@ import {
   CrawlerAuthCredentials,
   CrawlerIntegration,
   CrawlerTask,
+  parseMaxDepth,
 } from '../src/main';
 
 dotenv.config({
@@ -146,6 +147,35 @@ describe('Crawler Integration', () => {
 
     const queued = (result.tasks || []).map((t) => t.payload.url).sort();
     expect(queued).toEqual(['https://yewsearch.com/c']);
+  });
+
+  it('treats a max depth of 0, nothing or text as 2', async () => {
+    expect(
+      ['0', 0, '', undefined, null, 'abc', '-1'].map(parseMaxDepth),
+    ).toEqual([2, 2, 2, 2, 2, 2, 2]);
+    expect(parseMaxDepth('3')).toBe(3);
+
+    // The form sends text: "0" still follows links one level below the seed
+    for (const maxDepth of ['0', '']) {
+      mockFetch({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><body><a href="/next">Next</a></body></html>',
+        url: 'https://yewsearch.com/a',
+      });
+      const result = await new CrawlerIntegration(
+        { seedUrl: 'https://yewsearch.com', maxDepth },
+        async () => new Set(),
+      ).runTask(
+        new CrawlerTask('crawlPage', {
+          url: 'https://yewsearch.com/a',
+          depth: 1,
+        } as any),
+      );
+      expect((result.tasks || []).map((t) => t.payload.url)).toEqual([
+        'https://yewsearch.com/next',
+      ]);
+    }
   });
 
   const crawlLinks = async (links: string[]) => {

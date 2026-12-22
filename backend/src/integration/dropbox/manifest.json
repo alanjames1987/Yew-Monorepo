@@ -54,6 +54,18 @@
       "type": "string",
       "required": true,
       "description": "OAuth2 Refresh Token"
+    },
+    "maxDepth": {
+      "type": "number",
+      "required": false,
+      "default": 20,
+      "description": "Maximum directory recursion depth"
+    },
+    "maxFileBytes": {
+      "type": "number",
+      "required": false,
+      "default": 26214400,
+      "description": "Maximum bytes allowed per file download"
     }
   }
 }

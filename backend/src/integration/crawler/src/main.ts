@@ -111,6 +111,17 @@ export class CrawlerTaskResult extends BaseTaskResult {
   }
 }
 
+const DEFAULT_MAX_DEPTH = 2;
+
+/**
+ * The form sends text, so "0" isn't falsy. 0, nothing and anything that
+ * isn't a number are all the default: 0 would crawl only the seed page.
+ */
+export function parseMaxDepth(value: unknown): number {
+  const depth = Math.floor(Number(value));
+  return Number.isFinite(depth) && depth > 0 ? depth : DEFAULT_MAX_DEPTH;
+}
+
 export class CrawlerAuthCredentials extends BaseAuthCredentials {
   seedUrl: string;
   maxDepth: number;
@@ -120,9 +131,7 @@ export class CrawlerAuthCredentials extends BaseAuthCredentials {
   constructor(credentials: Partial<CrawlerAuthCredentials>) {
     super();
     this.seedUrl = credentials.seedUrl;
-    this.maxDepth = Number.isFinite(Number(credentials.maxDepth))
-      ? Number(credentials.maxDepth)
-      : 2;
+    this.maxDepth = parseMaxDepth(credentials.maxDepth);
     this.refreshMode = String(credentials.refreshMode || 'new_only');
     this.refreshIntervalMinutes = Number.isFinite(
       Number(credentials.refreshIntervalMinutes),
@@ -630,8 +639,7 @@ export class CrawlerIntegration extends BaseIntegration {
     const tasks: CrawlerTask[] = [];
 
     const seedUrl = String(this.getCredential('seedUrl') || '');
-    const parsedMaxDepth = Number(this.getCredential('maxDepth') || 2);
-    const maxDepth = Number.isFinite(parsedMaxDepth) ? parsedMaxDepth : 2;
+    const maxDepth = parseMaxDepth(this.getCredential('maxDepth'));
     const currentUrl = String(task.payload.url || '').trim();
     const depth = Number(task.payload.depth || 0);
 

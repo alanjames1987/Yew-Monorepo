@@ -8,4 +8,6 @@ export const issueTrackerLogs = createLogs('issueTrackerLogs', {
   issuesListed:
     'Listed page $PAGE of $PROJECT: $ISSUE_COUNT issues, $CHANGED_COUNT new or changed',
   missingIssuesRemoved: 'Removed $DELETED_COUNT issues no longer in $PROJECT',
+  projectNotFound:
+    'Skipped project $PROJECT: it was not found, so its saved issues are removed',
 });

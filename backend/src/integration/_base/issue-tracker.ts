@@ -1,5 +1,6 @@
 import type { IntegrationManifest } from '../../common/integration-loader/integration-loader.service';
 import { MAX_FILE_TEXT_LENGTH } from '../../common/file-text/extract-file-text';
+import { ApiError } from './http';
 import { issueTrackerLogs } from './issue-tracker.log';
 import {
   BaseContent,
@@ -151,9 +152,45 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
 
   /**
    * The names of the projects to index, such as `owner/repository`. Saved
-   * issues of any other project are removed.
+   * issues of any other project are removed. With skipMissing, a named
+   * project the service says doesn't exist is left out instead of failing
+   * (see namedProjects).
    */
-  protected abstract listProjects(): Promise<string[]>;
+  protected abstract listProjects(skipMissing?: boolean): Promise<string[]>;
+
+  /**
+   * The names the service gives the projects the user named, which also
+   * corrects upper and lower case. One it answers 404 for fails, so a wrong
+   * name is shown when the integration is checked. While syncing
+   * (skipMissing) it's left out instead: it was deleted, or can't be seen any
+   * more, so its saved issues are removed like those of a project taken off
+   * the list. Any other error still fails.
+   */
+  protected async namedProjects(
+    projects: string[],
+    skipMissing: boolean,
+    resolve: (project: string) => Promise<string>,
+  ): Promise<string[]> {
+    const names: string[] = [];
+    for (const project of projects) {
+      try {
+        names.push(await resolve(project));
+      } catch (error) {
+        if (
+          !skipMissing ||
+          !(error instanceof ApiError) ||
+          error.status !== 404
+        ) {
+          throw error;
+        }
+        this.logger?.warnWithContext(
+          issueTrackerLogs.projectNotFound.replace({ project }),
+          this.logContext('namedProjects'),
+        );
+      }
+    }
+    return names;
+  }
 
   /**
    * One page of issues, counted from 1. In an order that doesn't change
@@ -266,7 +303,7 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
   private async start(): Promise<IssueTrackerTaskResult> {
     const now = Date.now();
     const startedAt = new Date(now).toISOString();
-    const projects = await this.listProjects();
+    const projects = await this.listProjects(true);
 
     const tasks = projects.map((project) => {
       const state = this.syncState[`project:${project}`] as ProjectState | null;

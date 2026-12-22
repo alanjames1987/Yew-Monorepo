@@ -6,7 +6,7 @@ import {
   TrackerComment,
   TrackerIssue,
 } from './issue-tracker';
-import { toApiError } from './http';
+import { ApiError, toApiError } from './http';
 
 /** Issues per project, in pages of two. */
 class FakeTracker extends IssueTrackerIntegration {
@@ -14,9 +14,24 @@ class FakeTracker extends IssueTrackerIntegration {
   static commentReads: string[];
   static listed: string[]; // project@page of every listing
   static failOnce: string | null; // project@page that fails the first time
+  static named: string[] | null; // Projects the user chose, if any
+  static errors: Record<string, number>; // Status a named project answers
 
-  protected async listProjects(): Promise<string[]> {
-    return Object.keys(FakeTracker.projects);
+  protected async listProjects(skipMissing = false): Promise<string[]> {
+    if (!FakeTracker.named) {
+      return Object.keys(FakeTracker.projects);
+    }
+    return this.namedProjects(
+      FakeTracker.named,
+      skipMissing,
+      async (project) => {
+        const status = FakeTracker.errors[project];
+        if (status) {
+          throw new ApiError('Fake', status, {}, 'Not Found', status >= 500);
+        }
+        return project;
+      },
+    );
   }
 
   protected async listIssues(
@@ -77,6 +92,8 @@ describe('IssueTrackerIntegration', () => {
     FakeTracker.commentReads = [];
     FakeTracker.listed = [];
     FakeTracker.failOnce = null;
+    FakeTracker.named = null;
+    FakeTracker.errors = {};
     FakeTracker.projects = {
       'a/app': [issue(1, { hasComments: true }), issue(2), issue(3)],
       'a/site': [issue(1)],
@@ -205,6 +222,28 @@ describe('IssueTrackerIntegration', () => {
 
     await expect(sync()).resolves.toEqual(['removed fake:a/site#1']);
     expect(syncState['project:a/site']).toBeNull();
+  });
+
+  it('removes the issues of a chosen project that was deleted, and syncs the rest', async () => {
+    FakeTracker.named = ['a/app', 'a/site'];
+    await sync();
+    FakeTracker.errors = { 'a/site': 404 };
+    FakeTracker.projects['a/app'].push(
+      issue(4, { updatedAt: new Date().toISOString() }),
+    );
+
+    await expect(sync()).resolves.toEqual([
+      'removed fake:a/site#1',
+      'saved fake:a/app#4',
+    ]);
+    expect(syncState['project:a/site']).toBeNull();
+  });
+
+  it('fails when a chosen project answers anything but 404', async () => {
+    FakeTracker.named = ['a/app', 'a/site'];
+    FakeTracker.errors = { 'a/site': 403 };
+
+    await expect(sync()).rejects.toThrow('answered 403');
   });
 });
 

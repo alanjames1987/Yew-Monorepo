@@ -138,6 +138,18 @@
       "type": "number",
       "required": false,
       "description": "Re-download age threshold in minutes for stale_only mode"
+    },
+    "maxDepth": {
+      "type": "number",
+      "required": false,
+      "default": 20,
+      "description": "Maximum directory recursion depth"
+    },
+    "maxFileBytes": {
+      "type": "number",
+      "required": false,
+      "default": 26214400,
+      "description": "Maximum bytes allowed per file download"
     }
   }
 }

@@ -29,7 +29,7 @@ The first pages show up in search within a few minutes. The integration's page i
 | Field | Default | What it does |
 |---|---|---|
 | Seed URL | (required) | The page to start from, such as `https://example.com` |
-| Max Crawl Depth | `2` | How many links away from the seed page to go. The form suggests 0 to 10, but `0` is treated as `2`, so use 1 or more. |
+| Max Crawl Depth | `2` | How many links away from the seed page to go. Use 1 to 10. Leaving it empty or entering `0` gives `2`. |
 | Refresh Mode | `new_only` | Which pages to fetch again on later syncs (see [Refresh Mode](#refresh-mode)). Use `stale_only` for a site that changes. |
 | Refresh Interval (Minutes) | `1440` | With `stale_only`, how old a page must be before it's fetched again. Minimum `1`. |
 
