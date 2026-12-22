@@ -121,6 +121,7 @@ export class GiteaIssuesIntegration extends IssueTrackerIntegration {
   ): Promise<IssuePage> {
     const issues = await this.client.getJson<GiteaIssue[]>(
       `/repos/${project}/issues`,
+      // Newest first by creation: Gitea has no other order (checked on 28.5)
       {
         state: 'all',
         type: 'issues',

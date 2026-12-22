@@ -157,7 +157,8 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
 
   /**
    * One page of issues, counted from 1. In an order that doesn't change
-   * while the pages are read, so by creation and not by last update.
+   * while the pages are read, so by creation (oldest or newest first) and
+   * not by last update.
    */
   protected abstract listIssues(
     project: string,
