@@ -1,7 +1,7 @@
 Yew Search Commercial License
 Version 1.0
 
-Copyright (c) 2025 Yew Labs.
+Copyright (c) 2025-2026 Canknowpy LLC.
 
 This license applies only to customers who have purchased a valid
 commercial, business, or enterprise subscription to Yew Search.
@@ -12,7 +12,7 @@ Grant of License
 ----------------------------------------------------------------------
 
 Subject to payment of applicable fees and compliance with this
-license, Yew Labs grants you a non-exclusive, worldwide,
+license, Canknowpy LLC grants you a non-exclusive, worldwide,
 non-transferable license to:
 
 1. Use and deploy Yew Search for commercial production use;
@@ -40,9 +40,9 @@ You may NOT:
   data retrieval service;
 
 - Distribute modifications or derivative works to third parties,
-  except with written permission from Yew Labs.
+  except with written permission from Canknowpy LLC.
 
-Internal modifications are permitted, but Yew Labs retains all
+Internal modifications are permitted, but Canknowpy LLC retains all
 rights, title, and interest in the software and all derivatives.
 
 ----------------------------------------------------------------------
@@ -50,7 +50,7 @@ Term and Termination
 ----------------------------------------------------------------------
 
 This license remains valid for the duration of your paid subscription
-or enterprise agreement. Yew Labs may terminate this license if you:
+or enterprise agreement. Canknowpy LLC may terminate this license if you:
 
 - Fail to pay required fees;
 - Violate any term of this license;
@@ -63,7 +63,7 @@ Search and destroy all copies of commercial components.
 Intellectual Property
 ----------------------------------------------------------------------
 
-Yew Labs retains all ownership rights to Yew Search, including all
+Canknowpy LLC retains all ownership rights to Yew Search, including all
 commercial modules, enterprise features, source code, and related
 intellectual property.
 
@@ -84,7 +84,7 @@ Governing Law
 ----------------------------------------------------------------------
 
 This license is governed by the laws of the jurisdiction in which
-Yew Labs operates.
+Canknowpy LLC operates.
 
 ----------------------------------------------------------------------
 END OF TERMS

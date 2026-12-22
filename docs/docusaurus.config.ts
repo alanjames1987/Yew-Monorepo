@@ -166,7 +166,7 @@ const config: Config = {
           ],
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} Yew Search, Inc.`
+      copyright: `Copyright © ${new Date().getFullYear()} Canknowpy LLC`
     },
     prism: {
       theme: prismThemes.github,

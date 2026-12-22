@@ -1,7 +1,7 @@
 Yew Search Fair-Code License
 Version 1.0
 
-Copyright (c) 2025 Yew Labs.
+Copyright (c) 2025-2026 Canknowpy LLC.
 
 By using the software, you agree to all of the terms below.
 
@@ -87,7 +87,7 @@ from these terms or the use of the software.
 Definitions
 ----------------------------------------------------------------------
 
-“Licensor” means Yew Labs.
+“Licensor” means Canknowpy LLC.
 
 “Software” means the Yew Search source code and associated files
 distributed under this license.
