@@ -12,7 +12,7 @@ Indexes the tasks in your Asana projects, with their comments.
 **Done when:** your tasks show up in search results.
 
 :::note New
-This integration hasn't been tested with a real Asana account yet. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 ## Before You Start

@@ -12,7 +12,7 @@ Indexes the Notion pages and database entries you share with Yew Search.
 **Done when:** your pages show up in search results.
 
 :::note New
-This integration hasn't been tested with a real Notion workspace yet. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 ## Before You Start

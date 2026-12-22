@@ -12,7 +12,7 @@ Indexes the tickets in Zendesk Support, with their comments.
 **Done when:** your tickets show up in search results.
 
 :::note New
-This integration hasn't been tested with a real Zendesk account yet. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 ## Before You Start

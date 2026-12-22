@@ -14,7 +14,7 @@ Indexes the accounts, contacts, opportunities, cases and leads in Salesforce. Yo
 Yew Search only reads. It can't create, change or delete records.
 
 :::note New
-This integration hasn't been tested with a real Salesforce org yet, and the setup steps follow Salesforce's documentation, so names in Setup may differ slightly. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. Its setup steps follow Salesforce's documentation, so names in Setup may differ slightly. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 ## Before You Start

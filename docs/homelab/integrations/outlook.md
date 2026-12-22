@@ -14,7 +14,7 @@ Indexes your email in Outlook and Microsoft 365. You connect it by signing in wi
 Yew Search asks Microsoft for read-only access to your mail. It can't send, change or delete anything.
 
 :::note New
-This integration hasn't been tested with a real Microsoft account yet. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 ## Before You Start

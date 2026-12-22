@@ -14,7 +14,7 @@ Indexes the conversations in your Teams channels and your chats. You connect it 
 Yew Search asks Microsoft for read-only access to your teams and chats. It can't post, change or delete anything.
 
 :::note New
-This integration hasn't been tested with a real Microsoft account yet. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 :::tip Already set up Outlook?

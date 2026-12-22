@@ -14,7 +14,7 @@ Indexes your Google Docs, Sheets and Slides, and the documents and text files yo
 Yew Search asks Google for read-only access to your files. It can't create, change or delete them.
 
 :::note New
-This integration hasn't been tested with a real Google account yet. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 :::tip Already set up Gmail or Google Calendar?

@@ -14,7 +14,7 @@ Indexes the documents and text files in your Dropbox. You connect it by signing 
 Yew Search asks Dropbox for read-only access to your files. It can't create, change or delete them.
 
 :::note New
-This integration hasn't been tested with a real Dropbox account yet. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
 ## Before You Start
