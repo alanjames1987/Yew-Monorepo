@@ -246,9 +246,9 @@ export class OutlookIntegration extends BaseIntegration {
         skipped.add(folder.id);
       }
     }
-    const folders = (await this.listFolders()).filter(({ id }) => {
-      return !skipped.has(id);
-    });
+    // A folder deleted in Outlook moves under Deleted Items, so a skipped
+    // folder's subfolders are skipped too
+    const folders = await this.listFolders(skipped);
 
     // Mail in folders that were deleted, or are skipped now
     const gone = [...(await this.getKnownExternalIds(ID_PREFIX))].filter(
@@ -294,7 +294,10 @@ export class OutlookIntegration extends BaseIntegration {
     });
   }
 
-  private async listFolders(parentId?: string): Promise<MailFolder[]> {
+  private async listFolders(
+    skipped: Set<string>,
+    parentId?: string,
+  ): Promise<MailFolder[]> {
     const folders: MailFolder[] = [];
     let link: string | undefined = parentId
       ? `${GRAPH_URL}/me/mailFolders/${parentId}/childFolders?$top=100`
@@ -302,13 +305,17 @@ export class OutlookIntegration extends BaseIntegration {
     while (link) {
       const page: GraphPage<MailFolder> =
         await this.client.getJson<GraphPage<MailFolder>>(link);
-      folders.push(...page.value);
+      folders.push(
+        ...page.value.filter(({ id }) => {
+          return !skipped.has(id);
+        }),
+      );
       link = page['@odata.nextLink'];
     }
     const children: MailFolder[] = [];
     for (const folder of folders) {
       if (folder.childFolderCount > 0) {
-        children.push(...(await this.listFolders(folder.id)));
+        children.push(...(await this.listFolders(skipped, folder.id)));
       }
     }
     return [...folders, ...children];

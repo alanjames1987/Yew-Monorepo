@@ -43,11 +43,20 @@ describe('OutlookIntegration', () => {
         childFolderCount: 0,
         parent: 'inbox-id',
       },
-      { id: 'deleted-id', displayName: 'Deleted Items', childFolderCount: 0 },
+      { id: 'deleted-id', displayName: 'Deleted Items', childFolderCount: 1 },
+      // A folder deleted in Outlook
+      {
+        id: 'old-id',
+        displayName: 'Old Project',
+        childFolderCount: 0,
+        parent: 'deleted-id',
+      },
     ];
     changes = {
       'inbox-id': [message('m1', 'Budget'), message('m2', 'Lunch')],
       'projects-id': [message('m3', 'Launch')],
+      'deleted-id': [message('m4', 'Trash')],
+      'old-id': [message('m5', 'Deleted folder')],
     };
     expired = false;
     saved = new Map();
