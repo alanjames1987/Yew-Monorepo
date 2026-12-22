@@ -1,10 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, IsOptional, IsArray, IsIn } from 'class-validator';
 
 // system libs
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
+import { INTEGRATION_SORT_KEYS } from '../integration.service';
 
 export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   constructor(value: any) {
@@ -13,7 +14,17 @@ export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   }
 
   @ApiPropertyOptional({
-    description: 'Search query to filter integrations by name or description',
+    description:
+      'What to sort on. Without it, integrations are sorted by name, A to Z.',
+    enum: INTEGRATION_SORT_KEYS,
+  })
+  @IsOptional()
+  @IsIn(INTEGRATION_SORT_KEYS)
+  public sortKey?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Search query to filter integrations by name, description or domain',
     example: 'gmail',
   })
   @IsOptional()

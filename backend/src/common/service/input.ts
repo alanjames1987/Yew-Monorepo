@@ -1,5 +1,7 @@
 import { SelectQueryBuilder } from 'typeorm';
 
+import { SORT_VALUE_OPTIONS_ASC } from '../dto/enums';
+
 export interface BaseReadManyInput {
   inIds?: string[];
   ninIds?: string[];
@@ -14,6 +16,22 @@ export interface BaseReadManyInput {
   createdAtTo?: Date;
   updatedAtFrom?: Date;
   updatedAtTo?: Date;
+}
+
+/**
+ * Whether a sortValue asks for ascending order. ToSort() turns `asc` into 1
+ * before a service sees it, so comparing with the text 'asc' is always false
+ * there; this accepts both forms, for callers that bypass the DTO.
+ */
+export function isAscending(sortValue: string | number | undefined): boolean {
+  if (typeof sortValue === 'number') {
+    return sortValue > 0;
+  }
+  return SORT_VALUE_OPTIONS_ASC.includes(
+    String(sortValue ?? '')
+      .trim()
+      .toLowerCase(),
+  );
 }
 
 export function applyBaseReadManyFilters<T>(

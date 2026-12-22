@@ -11,11 +11,13 @@ import {
   IsArray,
   Min,
   Max,
+  MaxLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { UserIntegrationSyncStatus } from '../entities/user-integration.entity';
+import { USER_INTEGRATION_SORT_KEYS } from '../user-integration.sort';
 
 // A querystring with exactly one `inUserIds=x` parses to a bare string, not a
 // single-element array - normalize both so `@IsArray()` accepts it.
@@ -66,6 +68,25 @@ export class UserIntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
   @IsOptional()
   @IsEnum(UserIntegrationSyncStatus)
   public syncStatus?: UserIntegrationSyncStatus;
+
+  @ApiPropertyOptional({
+    description:
+      "Only integrations whose name, or their integration's name or domain, contains this text. Case doesn't matter.",
+    example: 'gmail',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  public q?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "What to sort on. `name` is the name shown in the app: the integration's own name, or its integration's name when it has none. Without it, newest first.",
+    enum: USER_INTEGRATION_SORT_KEYS,
+  })
+  @IsOptional()
+  @IsIn(USER_INTEGRATION_SORT_KEYS)
+  public sortKey?: string;
 }
 
 export class UserIntegrationCreateOneBodyDTO {

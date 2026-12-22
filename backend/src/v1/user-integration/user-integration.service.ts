@@ -1,12 +1,14 @@
 import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
 
 import {
   BaseReadManyInput,
   applyBaseReadManyFilters,
+  isAscending,
 } from '../../common/service/input';
+import { escapeLike, isUserIntegrationSortKey } from './user-integration.sort';
 
 import {
   CustomLoggerService,
@@ -81,6 +83,7 @@ export interface UserIntegrationReadManyInput extends BaseReadManyInput {
   integrationDomain?: string;
   syncStatus?: UserIntegrationSyncStatus;
   includeCredentials?: boolean;
+  q?: string;
 }
 
 export interface UserIntegrationReadOneInput {
@@ -146,6 +149,58 @@ export class UserIntegrationService {
    * @param entity - The user integration entity from database
    * @returns Plain user integration object matching UserIntegration interface
    */
+  /**
+   * Orders a readMany query. Only keys from USER_INTEGRATION_SORT_KEYS are
+   * used, each mapped to a fixed expression; anything else gets the default,
+   * newest first. The id breaks ties, so paging never repeats or skips a row.
+   */
+  private applyReadManyOrder(
+    queryBuilder: SelectQueryBuilder<UserIntegrationEntity>,
+    values: UserIntegrationReadManyInput,
+  ): void {
+    const sortKey = isUserIntegrationSortKey(values.sortKey)
+      ? values.sortKey
+      : undefined;
+    if (!sortKey) {
+      queryBuilder
+        .orderBy('user_integration.createdAt', 'DESC')
+        .addOrderBy('user_integration.id', 'DESC');
+      return;
+    }
+    const order =
+      values.sortValue === undefined || isAscending(values.sortValue)
+        ? 'ASC'
+        : 'DESC';
+
+    if (sortKey === 'name') {
+      // The name the app shows: the integration's own name, or its
+      // integration's catalog name when it has none
+      const catalog = Object.values(this.integrationLoaderService.getAll());
+      const parameters: Record<string, string> = {};
+      const cases = catalog.map(({ manifest }, index) => {
+        parameters[`sortDomain${index}`] = manifest.domain;
+        parameters[`sortName${index}`] = manifest.name ?? manifest.domain;
+        return `WHEN :sortDomain${index} THEN CAST(:sortName${index} AS text)`;
+      });
+      const catalogName = cases.length
+        ? `CASE user_integration.integration_domain ${cases.join(' ')} ELSE user_integration.integration_domain END`
+        : 'user_integration.integration_domain';
+      queryBuilder
+        .addSelect(
+          `LOWER(COALESCE(NULLIF(user_integration.name, ''), ${catalogName}))`,
+          'sort_name',
+        )
+        .setParameters(parameters)
+        .orderBy('sort_name', order)
+        .addOrderBy('user_integration.id', order);
+      return;
+    }
+
+    queryBuilder
+      .orderBy(`user_integration.${sortKey}`, order, 'NULLS LAST')
+      .addOrderBy('user_integration.id', order);
+  }
+
   private toUserIntegration(
     entity: UserIntegrationEntity,
     options?: { includeCredentials?: boolean },
@@ -369,14 +424,41 @@ export class UserIntegrationService {
         });
       }
 
+      const search = values.q?.trim();
+      if (search) {
+        const pattern = `%${escapeLike(search)}%`;
+        const needle = search.toLowerCase();
+        // Integrations whose catalog name matches, e.g. "mail" finds Gmail
+        // even when the user named theirs "Work"
+        const catalogDomains = Object.values(
+          this.integrationLoaderService.getAll(),
+        )
+          .filter(({ manifest }) => {
+            return manifest.name?.toLowerCase().includes(needle);
+          })
+          .map(({ manifest }) => {
+            return manifest.domain;
+          });
+        queryBuilder.andWhere(
+          new Brackets((where) => {
+            where
+              .where('user_integration.name ILIKE :pattern', { pattern })
+              .orWhere('user_integration.integrationDomain ILIKE :pattern', {
+                pattern,
+              });
+            if (catalogDomains.length > 0) {
+              where.orWhere(
+                'user_integration.integrationDomain IN (:...catalogDomains)',
+                { catalogDomains },
+              );
+            }
+          }),
+        );
+      }
+
       const total = await queryBuilder.getCount();
 
-      if (values.sortKey && values.sortValue) {
-        const order = values.sortValue === 'asc' ? 'ASC' : 'DESC';
-        queryBuilder.orderBy(`user_integration.${values.sortKey}`, order);
-      } else {
-        queryBuilder.orderBy('user_integration.createdAt', 'DESC');
-      }
+      this.applyReadManyOrder(queryBuilder, values);
 
       if (values.skip) {
         queryBuilder.skip(values.skip);

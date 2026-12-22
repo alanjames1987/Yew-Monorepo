@@ -93,6 +93,75 @@ describe('IntegrationController (e2e)', () => {
       expect(integration.edition).toBe('community');
     });
 
+    it('(success) sorts by name, A to Z, by default and on request', async () => {
+      const names = async (query: string): Promise<string[]> => {
+        const response = await request(app.getHttpServer())
+          .get(`/v1/integration?limit=100${query}`)
+          .set('Cookie', cookie)
+          .expect(200);
+        return response.body.results.map((result: { name: string }) => {
+          return result.name;
+        });
+      };
+      const byName = (list: string[]): string[] => {
+        return [...list].sort((a, b) => {
+          return a.localeCompare(b, 'en', { sensitivity: 'base' });
+        });
+      };
+
+      const defaultOrder = await names('');
+      expect(defaultOrder.length).toBeGreaterThan(10);
+      expect(defaultOrder).toEqual(byName(defaultOrder));
+
+      expect(await names('&sortKey=name&sortValue=asc')).toEqual(defaultOrder);
+      expect(await names('&sortKey=name&sortValue=desc')).toEqual(
+        [...defaultOrder].reverse(),
+      );
+    });
+
+    it('(success) pages through every integration once, in name order', async () => {
+      const all = await request(app.getHttpServer())
+        .get('/v1/integration?limit=100')
+        .set('Cookie', cookie)
+        .expect(200);
+      const paged: string[] = [];
+      for (let skip = 0; skip < all.body.pagination.total; skip += 10) {
+        const page = await request(app.getHttpServer())
+          .get(`/v1/integration?skip=${skip}&limit=10`)
+          .set('Cookie', cookie)
+          .expect(200);
+        paged.push(
+          ...page.body.results.map((result: { domain: string }) => {
+            return result.domain;
+          }),
+        );
+      }
+      expect(paged).toEqual(
+        all.body.results.map((result: { domain: string }) => {
+          return result.domain;
+        }),
+      );
+    });
+
+    it('(success) q matches name, description and domain, ignoring case', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration?q=HELLO%20wor')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(
+        response.body.results.map((result: { domain: string }) => {
+          return result.domain;
+        }),
+      ).toContain('hello-world');
+    });
+
+    it('(error) 400 for a sortKey it does not sort on', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/integration?sortKey=description&sortValue=asc')
+        .set('Cookie', cookie)
+        .expect(400);
+    });
+
     it('(success) filter by inDomains', async () => {
       const response = await request(app.getHttpServer())
         .get('/v1/integration?inDomains[]=hello-world')

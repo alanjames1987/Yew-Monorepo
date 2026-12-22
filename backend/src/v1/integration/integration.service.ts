@@ -4,6 +4,7 @@ import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
 import { BACKEND_URL } from '../../common/config/secrets';
+import { isAscending } from '../../common/service/input';
 
 import {
   IntegrationNotFoundError,
@@ -52,7 +53,15 @@ export interface IntegrationReadManyInput {
   skip?: number;
   limit?: number;
   sortKey?: string;
-  sortValue?: string;
+  sortValue?: string | number;
+}
+
+export const INTEGRATION_SORT_KEYS = ['name', 'domain'] as const;
+export type IntegrationSortKey = (typeof INTEGRATION_SORT_KEYS)[number];
+
+// Case- and accent-insensitive, so "network share" sorts with "Network"
+function compareText(a: string | undefined, b: string | undefined): number {
+  return (a ?? '').localeCompare(b ?? '', 'en', { sensitivity: 'base' });
 }
 
 export interface IntegrationReadManyOutput {
@@ -190,15 +199,21 @@ export class IntegrationService {
         );
       }
 
-      // Apply sorting
-      if (values.sortKey && values.sortValue) {
-        const sortOrder = values.sortValue === 'asc' ? 1 : -1;
-        results.sort((a, b) => {
-          const aValue = a[values.sortKey as keyof Integration] || '';
-          const bValue = b[values.sortKey as keyof Integration] || '';
-          return aValue > bValue ? sortOrder : -sortOrder;
-        });
-      }
+      // By name A to Z unless asked otherwise. The domain breaks ties, so
+      // paging never repeats or skips an integration.
+      const sortKey: IntegrationSortKey =
+        values.sortKey === 'domain' ? 'domain' : 'name';
+      const direction =
+        values.sortValue === undefined || isAscending(values.sortValue)
+          ? 1
+          : -1;
+      results.sort((a, b) => {
+        return (
+          direction *
+          (compareText(a[sortKey], b[sortKey]) ||
+            compareText(a.domain, b.domain))
+        );
+      });
 
       const total = results.length;
 
