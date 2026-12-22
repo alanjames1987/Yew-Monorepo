@@ -156,6 +156,30 @@ describe('SmbIntegration', () => {
     expect(deletedIds).toEqual(['/gone.txt', '/gone/a.txt']);
   });
 
+  it('keeps every saved file when the base directory lists empty', async () => {
+    const outputs = await sync(smb({}, ['/a.pdf', '/b.txt', '/sub/c.md']));
+
+    expect(outputs).toEqual([]);
+  });
+
+  it("fails instead of removing files when a listed line can't be read", async () => {
+    addFile('kept.txt');
+    addFile('.new-format');
+
+    await expect(sync(smb({}, ['/kept.txt', '/report.txt']))).rejects.toThrow(
+      "smbclient listed a line it can't read",
+    );
+  });
+
+  it('fails instead of removing files when a listing is cut short', async () => {
+    addFile('kept.txt');
+    addFile('.cut-short');
+
+    await expect(sync(smb({}, ['/kept.txt', '/other.txt']))).rejects.toThrow(
+      "smbclient's listing is incomplete",
+    );
+  });
+
   it('skips recycle bins and files over the size limit', async () => {
     addFile('small.txt', 'ok');
     addFile('large.txt', 'far too large');

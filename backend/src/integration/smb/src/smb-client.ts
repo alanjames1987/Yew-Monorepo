@@ -41,6 +41,9 @@ const SYSTEM_DIRECTORIES = new Set([
 // smbclient prints `  <name, padded to 30><attributes, 7 wide> <size>  <date>`
 const ENTRY_PATTERN =
   /^ {2}(.+?) *(?<=^.{32,})(.{7}) +(\d+) {2}(\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4})$/;
+// The last line of every listing
+const FREE_SPACE_PATTERN = /^\s+\d+ blocks of size \d+\. \d+ blocks available$/;
+const BANNER = 'Try "help" to get a list of possible commands.';
 
 /** Everything in a directory. Throws when any part of the listing failed. */
 export async function listDirectory(
@@ -113,7 +116,10 @@ async function runCommand(
   connection: SmbConnection,
   command: string,
 ): Promise<string> {
-  const { exitCode, output } = await spawnSmbClient(connection, command);
+  const { exitCode, output, stdout } = await spawnSmbClient(
+    connection,
+    command,
+  );
   const failure = output.split('\n').find((line) => {
     // Not a listed or downloaded file with an error's name
     return (
@@ -123,7 +129,7 @@ async function runCommand(
     );
   });
   if (exitCode === 0 && !failure) {
-    return output;
+    return stdout;
   }
 
   const message = (failure || output).trim() || `smbclient exited ${exitCode}`;
@@ -136,7 +142,7 @@ async function runCommand(
 function spawnSmbClient(
   connection: SmbConnection,
   command: string,
-): Promise<{ exitCode: number | null; output: string }> {
+): Promise<{ exitCode: number | null; output: string; stdout: string }> {
   const args = [
     `//${connection.host}/${connection.share}`,
     '--port',
@@ -162,15 +168,21 @@ function spawnSmbClient(
       timeout: COMMAND_TIMEOUT_MS,
     });
     const chunks: Buffer[] = [];
+    const stdoutChunks: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
+      stdoutChunks.push(chunk);
     });
     child.stderr.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
     });
     child.on('error', reject);
     child.on('close', (exitCode) => {
-      resolve({ exitCode, output: Buffer.concat(chunks).toString('utf8') });
+      resolve({
+        exitCode,
+        output: Buffer.concat(chunks).toString('utf8'),
+        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+      });
     });
     child.stdin.on('error', () => {
       // It exits without reading its input when it can't connect
@@ -188,21 +200,38 @@ function quote(path: string): string {
   return `"${path}"`;
 }
 
+/**
+ * Throws on any line it doesn't recognise, and when the listing has no
+ * free-space line at the end. A file left out of a listing is removed from
+ * search, so a new smbclient output format, or a listing that was cut
+ * short, must fail instead of looking like fewer files.
+ */
 function parseListing(output: string): FileServerEntry[] {
-  return output
-    .split('\n')
-    .map((line) => {
-      return ENTRY_PATTERN.exec(line);
-    })
-    .filter((match) => {
-      return match && match[1] !== '.' && match[1] !== '..';
-    })
-    .map(([, name, attributes, size, date]): FileServerEntry => {
-      return {
-        name,
-        type: attributes.includes('D') ? 'directory' : 'file',
-        size: Number(size),
-        modifiedAt: new Date(`${date} UTC`),
-      };
+  const lines = output.split('\n').map((line) => {
+    return line.replace(/\r$/, '');
+  });
+  if (!lines.some((line) => FREE_SPACE_PATTERN.test(line))) {
+    throw new Error(`smbclient's listing is incomplete: ${output.trim()}`);
+  }
+  const entries: FileServerEntry[] = [];
+  for (const line of lines) {
+    if (!line.trim() || line === BANNER || FREE_SPACE_PATTERN.test(line)) {
+      continue;
+    }
+    const match = ENTRY_PATTERN.exec(line);
+    if (!match) {
+      throw new Error(`smbclient listed a line it can't read: ${line}`);
+    }
+    const [, name, attributes, size, date] = match;
+    if (name === '.' || name === '..') {
+      continue;
+    }
+    entries.push({
+      name,
+      type: attributes.includes('D') ? 'directory' : 'file',
+      size: Number(size),
+      modifiedAt: new Date(`${date} UTC`),
     });
+  }
+  return entries;
 }

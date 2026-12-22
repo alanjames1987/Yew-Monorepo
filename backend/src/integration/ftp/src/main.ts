@@ -178,14 +178,8 @@ export class FtpIntegration extends FileServerIntegration {
     filename: string,
     maxBytes: number,
   ): Promise<FileServerDownload | null> {
-    const entries = await this.listEntries(directory);
-    const entry = entries.find((candidate) => {
-      return candidate.name === filename;
-    });
-    if (entry?.size > maxBytes) {
-      return null;
-    }
-
+    // The listing already left out files over the limit, and the download
+    // stops if one has grown past it since
     const path = joinPath(directory, filename);
     const chunks: Buffer[] = [];
     let totalBytes = 0;
@@ -203,11 +197,7 @@ export class FtpIntegration extends FileServerIntegration {
     });
     await this.ftpClient.downloadTo(destination, path);
 
-    return {
-      bytes: Buffer.concat(chunks),
-      size: entry?.size,
-      modifiedAt: entry?.modifiedAt,
-    };
+    return { bytes: Buffer.concat(chunks) };
   }
 }
 

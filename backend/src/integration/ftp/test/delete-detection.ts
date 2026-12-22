@@ -7,12 +7,14 @@
 // test.spec.ts.
 
 const mockList = jest.fn();
+const mockDownloadTo = jest.fn();
 
 jest.mock('basic-ftp', () => ({
   ...jest.requireActual('basic-ftp'),
   Client: jest.fn().mockImplementation(() => ({
     access: jest.fn(),
     list: mockList,
+    downloadTo: mockDownloadTo,
     close: jest.fn(),
   })),
 }));
@@ -70,6 +72,33 @@ const listTask = (path = '/') =>
 describe('FtpIntegration delete detection', () => {
   beforeEach(() => {
     mockList.mockReset();
+    mockDownloadTo.mockReset();
+  });
+
+  it('downloads a file without listing its directory again', async () => {
+    mockList.mockResolvedValue([fileEntry('notes.txt', { size: 5 })]);
+    mockDownloadTo.mockImplementation(async (destination) => {
+      await new Promise<void>((resolve, reject) => {
+        destination.write(Buffer.from('hello'), (error) => {
+          return error ? reject(error) : resolve();
+        });
+      });
+    });
+
+    const integration = makeFtp(new Set());
+    const [download] = (await integration.runTask(listTask())).tasks;
+    mockList.mockClear();
+    const result = await integration.runTask(download);
+
+    expect(mockList).not.toHaveBeenCalled();
+    expect(result.output[0].content.body).toBe('hello');
+    expect(result.output[0].content.metadata).toMatchObject({
+      size: 5,
+      modifiedDate: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    expect(result.output[0].timestamp).toEqual(
+      new Date('2026-01-01T00:00:00.000Z'),
+    );
   });
 
   it('emits a delete output for a previously-known file no longer in the listing', async () => {
@@ -133,10 +162,12 @@ describe('FtpIntegration delete detection', () => {
     expect(result.output.filter((o) => o.deleted)).toEqual([]);
   });
 
-  it('does not delete every subdirectory when the base directory is empty', async () => {
+  it('does not delete anything when the base directory is empty', async () => {
     mockList.mockResolvedValue([]);
 
-    const integration = makeFtp(new Set(['/sub/nested.txt']));
+    const integration = makeFtp(
+      new Set(['/a.pdf', '/b.txt', '/sub/nested.txt']),
+    );
     const result = await integration.runTask(listTask());
 
     expect(result.output.filter((o) => o.deleted)).toEqual([]);

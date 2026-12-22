@@ -36,12 +36,18 @@ export class FileServerTaskPayload {
   filename: string | null; // downloadFile only
   depth: number; // How far below the base directory this one is
   visited: string[]; // Directories already listed on the way here
+  // downloadFile only: what the directory listing said, so the download
+  // doesn't have to list the directory again
+  size: number | null;
+  modifiedAt: string | null;
 
   constructor(config: Partial<FileServerTaskPayload>) {
     this.path = config.path || null;
     this.filename = config.filename || null;
     this.depth = config.depth || 0;
     this.visited = config.visited || [];
+    this.size = config.size ?? null;
+    this.modifiedAt = config.modifiedAt ?? null;
   }
 }
 
@@ -289,7 +295,12 @@ export abstract class FileServerIntegration extends BaseIntegration {
         .map((file) => {
           return new FileServerTask(
             'downloadFile',
-            new FileServerTaskPayload({ path: directory, filename: file.name }),
+            new FileServerTaskPayload({
+              path: directory,
+              filename: file.name,
+              size: file.size ?? null,
+              modifiedAt: validDate(file.modifiedAt)?.toISOString() ?? null,
+            }),
           );
         });
       const tasks = [
@@ -353,8 +364,11 @@ export abstract class FileServerIntegration extends BaseIntegration {
       paths.add(joinPath(directory, entry.name));
     }
     // A base directory with nothing in it is more likely a disk that isn't
-    // mounted than every directory being removed at once
-    const canDetectRemovedDirectories = depth > 0 || entries.length > 0;
+    // mounted, or a listing we couldn't read, than everything in it being
+    // removed at once. So nothing is removed until it lists something again.
+    if (depth === 0 && entries.length === 0) {
+      return [];
+    }
 
     return [...knownIds].filter((id) => {
       const relative = id.slice(prefix.length);
@@ -363,10 +377,7 @@ export abstract class FileServerIntegration extends BaseIntegration {
       }
       // A subdirectory that exists checks its own files. One that's gone
       // never gets a task, so its files are removed from here.
-      return (
-        canDetectRemovedDirectories &&
-        !directoryPaths.has(prefix + relative.split('/')[0])
-      );
+      return !directoryPaths.has(prefix + relative.split('/')[0]);
     });
   }
 
@@ -453,11 +464,13 @@ export abstract class FileServerIntegration extends BaseIntegration {
       }
 
       const saved = (await this.getContentState([path])).get(path);
+      const modifiedAt =
+        download.modifiedAt || validDate(payload.modifiedAt) || null;
       const content = this.toContent({
         filename,
         path,
-        size: download.size || download.bytes.length,
-        modifiedDate: download.modifiedAt || null,
+        size: download.size || payload.size || download.bytes.length,
+        modifiedDate: modifiedAt,
         content: text,
         mimeType,
         textFailure,
@@ -469,7 +482,7 @@ export abstract class FileServerIntegration extends BaseIntegration {
           new BaseTaskOutput({
             code: 200,
             id: path,
-            timestamp: download.modifiedAt || null,
+            timestamp: modifiedAt,
             content,
             searchableText: this.toSearchableText(content),
           }),
@@ -626,4 +639,13 @@ function summarizeDiff(
 
 function hashText(value: string): string {
   return createHash('sha256').update(value).digest('hex');
+}
+
+/** A date, or null when there isn't a usable one. */
+function validDate(value: Date | string | null | undefined): Date | null {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }

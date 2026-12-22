@@ -35,6 +35,9 @@ function printEntry(name, path) {
   );
 }
 
+// The real one prints this before anything else, on stdout
+console.log('Try "help" to get a list of possible commands.');
+
 const [verb, path, target] = command
   .split('"')
   .map((part) => part.trim())
@@ -55,7 +58,15 @@ if (verb === 'get') {
   readdirSync(directory).forEach((name) => {
     printEntry(name, join(directory, name));
   });
+  // Stand-ins for a future output format and a listing that was cut short
+  if (existsSync(join(directory, '.new-format'))) {
+    console.log('  report.txt  N  12  2026-12-21T20:03:15Z');
+  }
+  if (existsSync(join(directory, '.cut-short'))) {
+    process.exit(0);
+  }
   console.log('\n\t\t100 blocks of size 1024. 50 blocks available');
 } else {
   printEntry(basename(path), join(root, path));
+  console.log('\n\t\t100 blocks of size 1024. 50 blocks available');
 }
