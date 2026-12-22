@@ -15,6 +15,8 @@ describe('ConfluenceIntegration', () => {
   let saved: Map<string, ContentState>;
   let syncState: Record<string, unknown>;
 
+  let pageListings: number;
+
   beforeEach(() => {
     pages = [
       {
@@ -34,6 +36,7 @@ describe('ConfluenceIntegration', () => {
     ];
     saved = new Map();
     syncState = {};
+    pageListings = 0;
     jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
       return answer(new URL(String(input)));
     });
@@ -57,6 +60,7 @@ describe('ConfluenceIntegration', () => {
       });
     }
     if (path === '/spaces/10/pages') {
+      pageListings++;
       // Two a page, with a cursor in a relative `next` link
       const start = Number(query.get('cursor') ?? 0);
       return Response.json({
@@ -193,9 +197,19 @@ describe('ConfluenceIntegration', () => {
     pages.pop();
 
     await expect(sync()).resolves.toEqual([
-      'saved Holidays',
       'removed Onboarding',
+      'saved Holidays',
     ]);
+  });
+
+  it('lists the pages once a sync, finding removed ones on the way', async () => {
+    await sync();
+    pages.shift();
+    pageListings = 0;
+
+    await expect(sync()).resolves.toEqual(['removed Runbook']);
+    // The two pages left fit in one listing; before, removals listed again
+    expect(pageListings).toBe(1);
   });
 
   it('removes the pages of a space taken off the list', async () => {

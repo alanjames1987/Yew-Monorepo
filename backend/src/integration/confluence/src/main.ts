@@ -62,6 +62,9 @@ export interface ConfluenceTaskPayload {
   kind?: Kind;
   cursor?: string;
   ids?: string[];
+  // listPages: the saved pages not listed yet. Those left after the last
+  // page are removed.
+  unseen?: string[];
 }
 
 export class ConfluenceTask extends BaseTask<ConfluenceTaskPayload> {
@@ -157,16 +160,17 @@ export class ConfluenceIntegration extends BaseIntegration {
       confluenceLogs.taskReceived.replace({ taskType: task.type }),
       this.logContext('runTask'),
     );
-    const { space, kind, cursor, ids } = task.payload;
+    const { space, kind, cursor, ids, unseen } = task.payload;
     if (task.type === 'start') {
       return this.start();
     }
     if (task.type === 'listPages') {
-      return this.listPages(space, kind, cursor);
+      return this.listPages(space, kind, cursor, unseen);
     }
     if (task.type === 'readPages') {
       return this.readPages(space, kind, ids);
     }
+    // Queued by an earlier version, which listed everything a second time
     if (task.type === 'removeMissingPages') {
       return this.removeMissingPages(space, kind);
     }
@@ -273,11 +277,28 @@ export class ConfluenceIntegration extends BaseIntegration {
     space: Space,
     kind: Kind,
     cursor: string | undefined,
+    unseenIds: string[] | undefined,
   ): Promise<ConfluenceTaskResult> {
+    const prefix = externalId(space.id, kind, '');
+    // Read on the first page, so a page created during the listing can't be
+    // taken for a removed one. A listing that began before this was tracked
+    // removes nothing.
+    const tracksRemovals = unseenIds !== undefined || !cursor;
+    const unseen = new Set(
+      !tracksRemovals
+        ? []
+        : (unseenIds ??
+            [...(await this.getKnownExternalIds(prefix))].map((id) => {
+              return id.slice(prefix.length);
+            })),
+    );
     const result = await this.client.getJson<Results<ConfluencePage>>(
       `/spaces/${space.id}/${kind}`,
       { status: 'current', limit: PAGE_SIZE, cursor },
     );
+    result.results.forEach((page) => {
+      unseen.delete(page.id);
+    });
     const savedStates = await this.getContentState(
       result.results.map((page) => {
         return externalId(space.id, kind, page.id);
@@ -311,12 +332,35 @@ export class ConfluenceIntegration extends BaseIntegration {
       tasks.push(new ConfluenceTask('readPages', { space, kind, ids }));
     }
     const next = nextCursor(result);
-    tasks.push(
-      next
-        ? new ConfluenceTask('listPages', { space, kind, cursor: next })
-        : new ConfluenceTask('removeMissingPages', { space, kind }),
-    );
-    return new ConfluenceTaskResult({ tasks });
+    if (next) {
+      tasks.push(
+        new ConfluenceTask('listPages', {
+          space,
+          kind,
+          cursor: next,
+          ...(tracksRemovals ? { unseen: [...unseen] } : {}),
+        }),
+      );
+      return new ConfluenceTaskResult({ tasks });
+    }
+    if (tracksRemovals) {
+      this.logger?.logWithContext(
+        confluenceLogs.missingRemoved.replace({
+          count: unseen.size,
+          kind,
+          spaceId: space.id,
+        }),
+        this.logContext('listPages'),
+      );
+    }
+    return new ConfluenceTaskResult({
+      tasks,
+      output: deletions(
+        [...unseen].map((id) => {
+          return prefix + id;
+        }),
+      ),
+    });
   }
 
   private async readPages(
