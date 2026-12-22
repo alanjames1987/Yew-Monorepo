@@ -1,7 +1,7 @@
 {
   "manifest": "1.0.0",
   "domain": "outlook",
-  "name": "Outlook",
+  "name": "Microsoft Outlook",
   "version": "1.0.0",
   "description": "Your email in Outlook and Microsoft 365",
   "category": "email",
@@ -11,7 +11,7 @@
   "edition": "enterprise",
   "notice": {
     "title": "Beta",
-    "message": "Outlook has only been tested against made-up answers that follow Microsoft Graph's API reference. It asks for read-only access to your mail, so it can't send, change or delete anything."
+    "message": "Microsoft Outlook has only been tested against made-up answers that follow Microsoft Graph's API reference. It asks for read-only access to your mail, so it can't send, change or delete anything."
   },
   "configFlow": [
     {
@@ -20,7 +20,7 @@
       "label": "Application (Client) ID",
       "required": true,
       "placeholder": "00000000-0000-0000-0000-000000000000",
-      "helpText": "From the app you register in Microsoft Entra ID. You must configure this before connecting Outlook."
+      "helpText": "From the app you register in Microsoft Entra ID. You must configure this before connecting Microsoft Outlook."
     },
     {
       "type": "password",
@@ -42,9 +42,9 @@
     {
       "type": "link",
       "name": "oauth_link",
-      "label": "Authorize Outlook Access",
+      "label": "Authorize Microsoft Outlook Access",
       "url": "{{BACKEND_URL}}/v1/user-integration/oauth/outlook/authorize",
-      "buttonText": "Connect to Outlook",
+      "buttonText": "Connect to Microsoft Outlook",
       "helpText": "Click the button above to sign in with Microsoft and allow read-only access to your mail",
       "openInNewTab": true
     }

@@ -1,4 +1,4 @@
-# Outlook Integration
+# Microsoft Outlook Integration
 
 Indexes Outlook and Microsoft 365 mail through Microsoft Graph, signing in with
 OAuth (`_base/oauth.ts`, `_base/microsoft.ts`). Each user registers their own

@@ -1,6 +1,6 @@
 # Yew Search Monorepo
 
-Yew Search is a self-hosted search engine for your own data. It copies content from the places you keep it (Gmail, Outlook, Google Calendar, Google Drive, Dropbox, Trello, Jira, Confluence, Asana, Zendesk, Notion, GitHub, GitLab and Gitea issues, Slack, Microsoft Teams, Mattermost, Nextcloud Talk, Notes and Calendar, Paperless-ngx, RSS, Jellyfin subtitles, network shares, S3 buckets, FTP servers and websites) into one index on your own hardware, and lets you search all of it from one search box. Integrations marked Beta in the app are still in early testing.
+Yew Search is a self-hosted search engine for your own data. It copies content from the places you keep it (Gmail, Microsoft Outlook, Google Calendar, Google Drive, Dropbox, Trello, Jira, Confluence, Asana, Zendesk, Notion, GitHub, GitLab and Gitea issues, Slack, Microsoft Teams, Mattermost, Nextcloud Talk, Notes and Calendar, Paperless-ngx, RSS, Jellyfin subtitles, network shares, S3 buckets, FTP servers and websites) into one index on your own hardware, and lets you search all of it from one search box. Integrations marked Beta in the app are still in early testing.
 
 Several people can share one install: organizations and teams, integrations shared with a team, and permissions an admin sets for each person.
 

@@ -320,7 +320,7 @@ See also the `db-reset` recipe in `ai/skills/backend-admin-cli/SKILL.md`.
 
 ### OAuth Integrations
 
-The OAuth integrations (manifest `authType: "oauth"`) are Gmail, Google Calendar, Google Drive, Dropbox, Outlook and Microsoft Teams. They always load, but each one needs its provider's OAuth client ID and secret, which you paste in the app (**Integrations**, then **Configure Integration** next to the integration), and a redirect URI the provider accepts. See each integration's page under [Integrations](/homelab/integrations/browse-integrations) for the provider setup.
+The OAuth integrations (manifest `authType: "oauth"`) are Gmail, Google Calendar, Google Drive, Dropbox, Microsoft Outlook and Microsoft Teams. They always load, but each one needs its provider's OAuth client ID and secret, which you paste in the app (**Integrations**, then **Configure Integration** next to the integration), and a redirect URI the provider accepts. See each integration's page under [Integrations](/homelab/integrations/browse-integrations) for the provider setup.
 
 When you click "Connect Gmail", Google sends you back to a URL like `http://localhost:8443/v1/user-integration/oauth/gmail/callback`. Google accepts `http://localhost` redirect URIs for web OAuth clients, so for Google you can add that URI to your OAuth client and test on localhost. Other providers may insist on HTTPS, and you need a public URL anyway if you test from another device.
 

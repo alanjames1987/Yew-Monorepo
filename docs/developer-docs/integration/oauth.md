@@ -1,6 +1,6 @@
 # Integration OAuth Standards
 
-Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew Search stores the tokens it gets back. Gmail, Google Calendar, Google Drive, Dropbox, Outlook and Microsoft Teams use it today.
+Yew Search supports OAuth 2.0 integrations through one shared pair of endpoints. The user signs in with the provider (Google, for example), and Yew Search stores the tokens it gets back. Gmail, Google Calendar, Google Drive, Dropbox, Microsoft Outlook and Microsoft Teams use it today.
 
 ## Overview
 
@@ -195,7 +195,7 @@ The frontend renders both from the manifest, so an OAuth integration needs no fr
 | Google Calendar | `calendar.events.readonly` |
 | Google Drive | `drive.readonly` |
 | Dropbox | `account_info.read`, `files.metadata.read`, `files.content.read` |
-| Outlook | `offline_access`, `User.Read`, `Mail.Read` |
+| Microsoft Outlook | `offline_access`, `User.Read`, `Mail.Read` |
 | Microsoft Teams | `offline_access`, `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All`, `Chat.Read` |
 
 ## Environment Configuration
@@ -252,7 +252,7 @@ When a Google API call returns 401, Gmail and Google Calendar call `refreshCrede
 - Google Calendar
 - Google Drive
 - Dropbox
-- Outlook
+- Microsoft Outlook
 - Microsoft Teams
 
 **Credentials (`authType: "credentials"`):** every other integration. The user types a server address, token or password into the form, for example FTP's host, username and password or Jellyfin's server URL and API key.

@@ -14,7 +14,7 @@ An integration connects Yew Search to one place where you keep data. Yew Search 
 1. Open **Browse Integrations** in the sidebar.
 2. Click **Add Integration** next to the one you want.
 3. Optionally, give it a **Name**, such as "Work email" or "Family photos FTP". Leave it blank to use the integration's own name.
-4. Fill in the integration's fields, then click **Add Integration**. For integrations that sign in with your account, such as Gmail, Google Calendar, Google Drive, Dropbox, Outlook and Microsoft Teams, click the **Connect** button instead, such as **Connect to Gmail**. Each integration's page lists its fields.
+4. Fill in the integration's fields, then click **Add Integration**. For integrations that sign in with your account, such as Gmail, Google Calendar, Google Drive, Dropbox, Microsoft Outlook and Microsoft Teams, click the **Connect** button instead, such as **Connect to Gmail**. Each integration's page lists its fields.
 
 The new integration appears in [My Integrations](/homelab/integrations/my-integrations), and its first sync starts in the background. You can add the same integration more than once, for example two Gmail accounts or several websites.
 
@@ -42,13 +42,13 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Jellyfin Subtitles](/homelab/integrations/jellyfin) | The subtitles in your movies and shows | A Jellyfin API key |
 | [Jira](/homelab/integrations/jira) | Issues and comments in your projects | An Atlassian API token |
 | [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
-| [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
+| [Microsoft Outlook](/homelab/integrations/outlook) | Your email in Outlook and Microsoft 365 | An app you register in Microsoft Entra |
 | [Microsoft Teams](/homelab/integrations/microsoft-teams) | Channel conversations and chats | An app you register in Microsoft Entra |
+| [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Calendar](/homelab/integrations/nextcloud-calendar) | The events in your calendars | A Nextcloud app password |
 | [Nextcloud Notes](/homelab/integrations/nextcloud-notes) | Your notes | A Nextcloud app password |
 | [Nextcloud Talk](/homelab/integrations/nextcloud-talk) | Your Talk chat messages | A Nextcloud app password |
 | [Notion](/homelab/integrations/notion) | Pages and database entries you share with it | A Notion internal integration |
-| [Outlook](/homelab/integrations/outlook) | Your email in Outlook and Microsoft 365 | An app you register in Microsoft Entra |
 | [Paperless-ngx](/homelab/integrations/paperless-ngx) | Your documents, including the text of scans | A Paperless-ngx API token |
 | [RSS](/homelab/integrations/rss) | Articles in RSS, Atom and JSON feeds | The feeds' addresses |
 | [Slack](/homelab/integrations/slack) | Messages in your channels, with their replies | A Slack app you create in your workspace |

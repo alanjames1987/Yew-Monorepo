@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "dist/main.js",
   "type": "commonjs",
-  "description": "Integration to fetch and index email from Outlook.",
+  "description": "Integration to fetch and index email from Microsoft Outlook.",
   "author": "Yew Search",
   "scripts": {
     "build": "tsc",

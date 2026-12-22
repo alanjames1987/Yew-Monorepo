@@ -1,13 +1,13 @@
 ---
-title: Outlook
-sidebar_label: Outlook
+title: Microsoft Outlook
+sidebar_label: Microsoft Outlook
 ---
 
-# Outlook
+# Microsoft Outlook
 
 Indexes your email in Outlook and Microsoft 365. You connect it by signing in with Microsoft.
 
-**Objective:** connect an Outlook mailbox to Yew Search.
+**Objective:** connect a Microsoft Outlook mailbox to Yew Search.
 
 **Done when:** the integration shows **✓ Active** in [My Integrations](/homelab/integrations/my-integrations) and your email shows up in search.
 
@@ -43,18 +43,18 @@ In the steps below, `<BACKEND_URL>` means that value.
 
 If your organization requires an admin to approve apps, ask one to click **Grant admin consent** on the same page.
 
-## 2. Configure Outlook in Yew Search
+## 2. Configure Microsoft Outlook in Yew Search
 
 1. In Yew Search, open **Browse Integrations**.
-2. Next to **Outlook**, click **Configure Integration**.
+2. Next to **Microsoft Outlook**, click **Configure Integration**.
 3. Paste the **Application (Client) ID**, the **Client Secret** and the **Directory (Tenant) ID**, then click **Save Configuration**.
 
 The tenant ID can stay empty only when the app was registered for accounts in any organization or personal accounts.
 
 ## 3. Connect Your Mailbox
 
-1. Click **Add Integration** next to Outlook.
-2. Optionally, enter a **Name**, then click **Connect to Outlook**. Microsoft's sign-in opens in a new tab.
+1. Click **Add Integration** next to Microsoft Outlook.
+2. Optionally, enter a **Name**, then click **Connect to Microsoft Outlook**. Microsoft's sign-in opens in a new tab.
 3. Sign in and click **Accept**.
 
 Microsoft sends you back to Yew Search, which opens the new integration's page and starts the first sync.
@@ -76,6 +76,6 @@ Everyone you share this integration with can find every message it indexed.
 
 **Microsoft says the app isn't found in the directory, or to use a tenant-specific endpoint.** The tenant ID is missing or wrong. Copy it from the app's **Overview** and reconfigure.
 
-**The integration shows ⚠ Needs re-auth.** The client secret expired, or access was revoked. Create a new secret, reconfigure, and click **Connect to Outlook** again.
+**The integration shows ⚠ Needs re-auth.** The client secret expired, or access was revoked. Create a new secret, reconfigure, and click **Connect to Microsoft Outlook** again.
 
 **Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.

@@ -33,7 +33,7 @@ import { MAX_FILE_TEXT_LENGTH } from '../../../common/file-text/extract-file-tex
 import { htmlToText } from '../../../common/html-text/html-to-text';
 import { outlookLogs } from './outlook.log';
 
-const OUTLOOK = microsoftProvider('Outlook', ['Mail.Read']);
+const OUTLOOK = microsoftProvider('Microsoft Outlook', ['Mail.Read']);
 const ID_PREFIX = 'outlook:';
 const PAGE_SIZE = 50;
 const MESSAGE_FIELDS = [

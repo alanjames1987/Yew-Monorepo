@@ -17,7 +17,7 @@ Yew Search asks Microsoft for read-only access to your teams and chats. It can't
 This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
 
-:::tip Already set up Outlook?
+:::tip Already set up Microsoft Outlook?
 You can reuse its app: add the Teams permissions from [step 1](#1-register-an-app-in-microsoft-entra) and the Microsoft Teams redirect URI to the same app, then continue from [step 2](#2-configure-microsoft-teams-in-yew-search) with the same IDs and secret.
 :::
 
