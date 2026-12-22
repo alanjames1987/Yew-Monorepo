@@ -1,43 +1,65 @@
-# Full-stack entry point for running Yew Search locally.
+# Containerized entry point for running Yew Search locally.
 #
 #   docker compose up -d
 #
-# brings up Postgres, the backend API, and the frontend SPA as one
-# stack.
+# brings up Postgres (declared below), the backend API and the frontend SPA
+# as one stack. The backend and frontend come from their own compose files
+# via the `include:` directive (Compose v2.20+ / Docker Desktop 4.22+
+# required).
 #
-# This file adds no services of its own - it composes the layered compose
-# files below via the `include:` directive (Compose v2.20+ / Docker Desktop
-# 4.22+ required). See plans/root-deployment.yaml for the full design and
-# plans/agentic.md Part 3 for why this exists.
+# This stack has no OpenSearch or Hatchet service, so the backend container
+# doesn't start a fully working backend. See the "Containerized Stack"
+# section of docs/developer-docs/getting-started/local-deployment.md, and
+# the homelab install (docs/homelab/installation/docker.md) for a complete
+# containerized setup.
 #
-# Each included file also works standalone for narrower use cases:
-#   docker compose -f infra/docker/docker-compose.yaml up -d
-#     -> Postgres only, for running the backend natively with
-#        `pnpm run start:dev` (see docs/docs/getting-started/local-deployment.md
-#        and the local-stack skill in ai/skills/local-stack/SKILL.md).
+# To run only Postgres, for the native `pnpm run start:dev` flow:
+#   docker compose up -d postgres
+# (see docs/developer-docs/getting-started/local-deployment.md and the
+# local-stack skill in ai/skills/local-stack/SKILL.md).
 
 include:
-  - infra/docker/docker-compose.yaml
   - backend/docker-compose.yaml
   - frontend/docker-compose.yaml
 
 # headless-crawler + yew-proxy: optional JS-rendering + Tor-proxying support
-# for the Crawler integration. Declared directly in this file rather than as
-# their own included compose file, since neither benefits from standalone
-# use the way backend/frontend do (see plans/crawler-headless-rendering-and-proxy.md).
-# Local-development scope only - homelab/AWS deployment of these two is not
-# addressed here.
+# for the Crawler integration. Local-development scope only.
 #
-# `yew` is redeclared (not `external: true`) for the same reason
-# infra/docker/docker-compose.yaml and backend/docker-compose.yaml do -
-# Compose's `include:` can't reconcile an `external: true` network against
-# one owned elsewhere at plan time, but merges identically-declared
-# non-external networks across included files without issue.
+# `yew` is redeclared here (not `external: true`) because Compose's
+# `include:` can't reconcile an `external: true` network against one owned
+# elsewhere at plan time, but merges identically-declared non-external
+# networks across included files without issue.
 networks:
   yew:
     driver: bridge
 
+volumes:
+  postgres:
+
 services:
+  # Postgres for the backend. Credentials come from the root `.env` (copy
+  # .env.example) and must match backend/.env.docker-compose, which reaches
+  # it at the host name `postgres`.
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USERNAME:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-main}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USERNAME:-admin}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - yew
+
   yew-proxy:
     build:
       context: ./proxy
@@ -78,8 +100,7 @@ services:
       # this browserless version (2.55.1) - verified live, no such env var
       # exists. Proxy routing has to be supplied per-request instead, via a
       # `launch` query-string JSON param on every call to /content. See
-      # HEADLESS_CRAWLER_PROXY_SERVER in the Yew backend's own env config,
-      # and plans/crawler-headless-rendering-and-proxy.md.
+      # HEADLESS_CRAWLER_PROXY_SERVER in the Yew backend's own env config.
     ports:
       - '${HEADLESS_CRAWLER_PORT:-3030}:3000'
     networks:

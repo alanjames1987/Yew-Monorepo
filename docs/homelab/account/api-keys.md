@@ -53,6 +53,8 @@ The tool can then:
 
 It can't change anything in Yew Search. Searches it runs appear in [Search History](/homelab/search/search-history) under **MCP**.
 
+AI tools that support MCP's OAuth sign-in, such as Claude's connectors, don't need a key: add the same address without the header, and the tool sends you to Yew Search to sign in. They find the sign-in pages from `OAUTH_REDIRECT_BASE_URL` (or `BACKEND_URL` if that's empty), so it must be an address the AI tool can reach.
+
 ## Managing Keys
 
 The list shows each key's name, the key with all but its last group of characters hidden, and when it was created. **Edit** renames a key. **Revoke** stops it working immediately, and anything using it loses access. Revoking can't be undone.

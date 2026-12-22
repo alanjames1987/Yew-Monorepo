@@ -1,7 +1,6 @@
 # Backend API container only. Requires Postgres to already be reachable
-# on the `yew` network (see infra/docker/docker-compose.yaml) - either bring
-# that file up first, or use the repo-root docker-compose.yaml which includes
-# both. See plans/root-deployment.yaml for the full layered compose design.
+# on the `yew` network at the host name `postgres` - use the repo-root
+# docker-compose.yaml, which declares Postgres and includes this file.
 #
 # The `yew` network is declared here (not `external: true`) because Compose's
 # `include:` directive does not reconcile an `external: true` network in one

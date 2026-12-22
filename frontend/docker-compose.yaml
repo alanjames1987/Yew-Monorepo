@@ -3,7 +3,7 @@
 # config.js for the browser. Requires the backend to already be reachable
 # from the browser at the URL configured in .env.docker-compose - either
 # bring backend/docker-compose.yaml up first, or use the repo-root
-# docker-compose.yaml which includes both. See plans/root-deployment.yaml.
+# docker-compose.yaml which includes both.
 #
 # The `yew` network is declared here (not `external: true`) - see the
 # comment in backend/docker-compose.yaml for why.
