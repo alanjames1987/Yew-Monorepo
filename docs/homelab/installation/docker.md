@@ -33,6 +33,8 @@ All data is kept in Docker named volumes, so it survives restarts and upgrades.
 
 Make a folder for Yew Search, and save the file below in it as `docker-compose.yaml`. Run every `docker compose` command on this page from this folder.
 
+The file holds no passwords or keys. Those go in a separate `.env` file in step 2, which Docker Compose reads from the same folder. That way you can keep `docker-compose.yaml` in Git without publishing your secrets.
+
 ```yaml title="docker-compose.yaml"
 name: yew
 
@@ -56,7 +58,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: yew
-      POSTGRES_PASSWORD: REPLACE_WITH_POSTGRES_PASSWORD
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: yew
     configs:
       - source: create-hatchet-database
@@ -110,7 +112,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://yew:REPLACE_WITH_POSTGRES_PASSWORD@yew-postgres:5432/hatchet?sslmode=disable
+      DATABASE_URL: postgresql://yew:${POSTGRES_PASSWORD}@yew-postgres:5432/hatchet?sslmode=disable
       SERVER_URL: http://localhost:8888
       SERVER_AUTH_COOKIE_DOMAIN: localhost
       SERVER_AUTH_SET_EMAIL_VERIFIED: 't'
@@ -137,7 +139,7 @@ services:
       hatchet:
         condition: service_started
     environment:
-      NODE_ENV: development
+      NODE_ENV: production
       SERVICE_NAME: yew-backend
       HTTP_PORT: 8443
       INTEGRATIONS_ENABLED: 'true'
@@ -152,18 +154,18 @@ services:
       POSTGRES_URL: yew-postgres
       POSTGRES_PORT: 5432
       POSTGRES_USERNAME: yew
-      POSTGRES_PASSWORD: REPLACE_WITH_POSTGRES_PASSWORD
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: yew
 
       OPENSEARCH_HOST: yew-opensearch
       OPENSEARCH_PORT: 9200
 
-      HATCHET_CLIENT_TOKEN: REPLACE_WITH_HATCHET_TOKEN
+      HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN}
       HATCHET_CLIENT_HOST_PORT: yew-hatchet:7077
       HATCHET_CLIENT_TLS_STRATEGY: none
       HATCHET_CLIENT_API_URL: http://yew-hatchet:8888
 
-      SESSION_SECRET: REPLACE_WITH_SESSION_SECRET
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
 
       LOGGING_ENABLED: 'true'
       TRACING_ENABLED: 'false'
@@ -190,23 +192,22 @@ services:
       - yew
 ```
 
-## 2. Fill In the Two Secrets
+## 2. Create the `.env` File
 
-Generate two values:
+Run this in the same folder. It creates `.env` with a random Postgres password and session secret, and an empty line for the Hatchet token you create in step 4:
 
 ```bash
-uuidgen   # use this for the Postgres password
-uuidgen   # use this for the session secret
+cat > .env <<EOF
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+SESSION_SECRET=$(openssl rand -hex 32)
+HATCHET_CLIENT_TOKEN=
+EOF
+chmod 600 .env
 ```
 
-In `docker-compose.yaml`:
+`chmod 600` lets only your user read it. If you keep the folder in Git, add `.env` to `.gitignore`.
 
-- Replace all three `REPLACE_WITH_POSTGRES_PASSWORD` with the first value. They must match.
-- Replace `REPLACE_WITH_SESSION_SECRET` with the second value.
-
-Leave `REPLACE_WITH_HATCHET_TOKEN` for now. You create the token in step 4.
-
-The Postgres password is also part of Hatchet's database URL, where characters like `@`, `:` and `/` break the URL. A UUID only contains letters, numbers and dashes, so it's safe there.
+The Postgres password is also part of Hatchet's database URL, where characters like `@`, `:` and `/` break the URL. `openssl rand -hex` only uses `0`–`9` and `a`–`f`, so it's safe there. If your machine doesn't have `openssl`, `tr -dc a-f0-9 < /dev/urandom | head -c 64` makes the same kind of value.
 
 ## 3. Set OpenSearch's Memory Limit (Linux Only)
 
@@ -234,14 +235,18 @@ Check that Hatchet is running:
 docker compose ps hatchet
 ```
 
-Its status should be `Up`. Then create the token:
+Its status should be `Up`. Then create the token and save it in `.env`:
 
 ```bash
-docker compose exec hatchet /hatchet-admin token create \
-  --config /config --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52 --name yew
+TOKEN=$(docker compose exec -T hatchet /hatchet-admin token create \
+  --config /config --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52 --name yew) \
+  && sed -i.bak "s/^HATCHET_CLIENT_TOKEN=.*/HATCHET_CLIENT_TOKEN=$TOKEN/" .env \
+  && rm .env.bak
 ```
 
-The tenant id is Hatchet's built-in default tenant, so use it exactly as written. The command prints a long token. Replace `REPLACE_WITH_HATCHET_TOKEN` in `docker-compose.yaml` with it.
+The tenant id is Hatchet's built-in default tenant, so use it exactly as written. Afterwards, the `HATCHET_CLIENT_TOKEN=` line in `.env` has a long token after it.
+
+If the command fails with `could not create session store`, Hatchet is still setting itself up. Wait a few seconds and run it again.
 
 You only do this once. The token keeps working as long as the `hatchet-config` volume exists.
 
@@ -289,6 +294,87 @@ Google only sends you back to an `https` address or to `localhost`, never to a p
 
 To publish on different host ports, change the left side of the `ports` entries (for example `'9000:3000'`), and update the addresses to match.
 
+## Behind Traefik
+
+**Objective:** serve Yew Search over HTTPS on your own host names, through a Traefik you already run.
+
+**Done when:** `https://yew.example.home` opens Yew Search, and you're still logged in after reloading the page.
+
+The web app and the backend are separate addresses, so Traefik needs two host names: one for the web app, such as `yew.example.home`, and one for the backend, such as `api.yew.example.home`. Both must be under the same domain (here `example.home`). The login cookie belongs to the backend's host name, and the browser only sends it with the web app's requests when the two share a domain.
+
+This assumes Traefik runs in Docker with an HTTPS entrypoint named `websecure`, a certificate resolver named `letsencrypt`, and a Docker network named `traefik` that it routes through. Change those names below if yours are different. You also need Docker Compose 2.24.4 or newer here, for `!reset`.
+
+1. Save the file below as `traefik.yaml`, in the same folder as `docker-compose.yaml`, with your host names in place of the examples:
+
+   ```yaml title="traefik.yaml"
+   networks:
+     traefik:
+       external: true
+
+   services:
+     backend:
+       environment:
+         BACKEND_URL: https://api.yew.example.home
+         OAUTH_REDIRECT_BASE_URL: https://api.yew.example.home
+         FRONTEND_URL: https://yew.example.home
+         CORS_ORIGINS: https://yew.example.home
+       labels:
+         - traefik.enable=true
+         - traefik.docker.network=traefik
+         - traefik.http.routers.yew-backend.rule=Host(`api.yew.example.home`)
+         - traefik.http.routers.yew-backend.entrypoints=websecure
+         - traefik.http.routers.yew-backend.tls.certresolver=letsencrypt
+         - traefik.http.services.yew-backend.loadbalancer.server.port=8443
+       # Only reachable through Traefik
+       ports: !reset []
+       networks:
+         - traefik
+
+     frontend:
+       environment:
+         BACKEND_URL: https://api.yew.example.home
+       labels:
+         - traefik.enable=true
+         - traefik.docker.network=traefik
+         - traefik.http.routers.yew-frontend.rule=Host(`yew.example.home`)
+         - traefik.http.routers.yew-frontend.entrypoints=websecure
+         - traefik.http.routers.yew-frontend.tls.certresolver=letsencrypt
+         - traefik.http.services.yew-frontend.loadbalancer.server.port=3000
+       ports: !reset []
+       networks:
+         - traefik
+   ```
+
+   It changes the five addresses from [Reaching Yew Search From Another Machine](#reaching-yew-search-from-another-machine) to the HTTPS ones, joins both containers to Traefik's network, and stops publishing ports `3000` and `8443` on the host, so Yew Search is only reachable through Traefik.
+
+2. Start Yew Search with both files:
+
+   ```bash
+   docker compose -f docker-compose.yaml -f traefik.yaml up -d
+   ```
+
+   From now on, pass both `-f` flags to every command, including `pull`, `logs` and `down`. If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), add their files too.
+
+3. Open `https://yew.example.home`, log in, and reload the page. You should stay logged in.
+
+If you're logged out on every reload, the two host names aren't under the same domain, or `BACKEND_URL` doesn't match the backend's host name.
+
+With an `https` backend address, Gmail and Google Calendar work from any device. Use `https://api.yew.example.home` as the base of the redirect URI in your Google client.
+
+### Caddy, nginx and Other Proxies
+
+Other proxies need the same two host names and the same five addresses. Keep the `ports` entries so the proxy can reach the containers, and point one host name at port `3000` and the other at `8443`. For example, with Caddy running on the same machine:
+
+```text title="Caddyfile"
+yew.example.home {
+    reverse_proxy localhost:3000
+}
+
+api.yew.example.home {
+    reverse_proxy localhost:8443
+}
+```
+
 ## Updating
 
 ```bash
@@ -311,7 +397,7 @@ Everything lives in three named volumes. Back up these two:
 
 The `opensearch` volume holds the search index, which Yew Search rebuilds from Postgres.
 
-Keep a copy of your `docker-compose.yaml` as well, since it holds your secrets.
+Keep a copy of your `.env` file as well, since it holds your secrets. Without its Postgres password, a restored `postgres` volume can't be opened.
 
 ## Troubleshooting
 

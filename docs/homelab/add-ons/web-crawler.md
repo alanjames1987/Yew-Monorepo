@@ -40,7 +40,7 @@ services:
         condition: service_healthy
     environment:
       # The browser checks this token on every request.
-      TOKEN: REPLACE_WITH_CRAWLER_TOKEN
+      TOKEN: ${CRAWLER_TOKEN:?Set CRAWLER_TOKEN in .env}
       # One page at a time, the rest wait in line, so a big crawl can't
       # take over a small machine.
       CONCURRENT: 1
@@ -63,7 +63,7 @@ services:
       # off; the crawler still asks for a new address when a site answers
       # 429 or 503.
       NEW_IDENTITY_INTERVAL_MINUTES: 10
-      YEW_PROXY_TOKEN: REPLACE_WITH_CRAWLER_PROXY_TOKEN
+      YEW_PROXY_TOKEN: ${CRAWLER_PROXY_TOKEN:?Set CRAWLER_PROXY_TOKEN in .env}
     healthcheck:
       # Healthy once Tor has fully connected, which takes 60-90 seconds.
       test:
@@ -86,26 +86,23 @@ services:
     environment:
       # Setting HEADLESS_CRAWLER_URL turns the crawler on.
       HEADLESS_CRAWLER_URL: http://yew-headless-crawler:3000
-      HEADLESS_CRAWLER_TOKEN: REPLACE_WITH_CRAWLER_TOKEN
+      HEADLESS_CRAWLER_TOKEN: ${CRAWLER_TOKEN}
       HEADLESS_CRAWLER_PROXY_SERVER: socks5://yew-proxy:9050
       HEADLESS_CRAWLER_PROXY_ROTATE_URL: http://yew-proxy:8080/rotate-identity
-      HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN: REPLACE_WITH_CRAWLER_PROXY_TOKEN
+      HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN: ${CRAWLER_PROXY_TOKEN}
       HEADLESS_CRAWLER_ROTATE_ON_STATUS: '429,503'
 ```
 
 ## 2. Add the Two Tokens
 
-The browser and the proxy each need a token, so nothing else on your network can use them. Generate two:
+The browser and the proxy each need a token, so nothing else on your network can use them. Add two random ones to the `.env` file you made during the [Docker install](/homelab/installation/docker#2-create-the-env-file):
 
 ```bash
-openssl rand -hex 24
-openssl rand -hex 24
+echo "CRAWLER_TOKEN=$(openssl rand -hex 24)" >> .env
+echo "CRAWLER_PROXY_TOKEN=$(openssl rand -hex 24)" >> .env
 ```
 
-In `crawler.yaml`:
-
-- Replace both `REPLACE_WITH_CRAWLER_TOKEN` with the first value. They must match.
-- Replace both `REPLACE_WITH_CRAWLER_PROXY_TOKEN` with the second value. They must match.
+`crawler.yaml` reads both from there, so it holds no secrets.
 
 ## 3. Start the Crawler
 
@@ -142,13 +139,11 @@ The first pages show up in search within a few minutes. The integration's page i
 
 ## Settings
 
-These are in `crawler.yaml`:
-
-| Setting | Default | What it does |
-|---|---|---|
-| `REPLACE_WITH_CRAWLER_TOKEN` | (required) | Token the backend uses to reach the browser |
-| `REPLACE_WITH_CRAWLER_PROXY_TOKEN` | (required) | Token the backend uses to ask the proxy for a new address |
-| `NEW_IDENTITY_INTERVAL_MINUTES` | `10` | Minutes between scheduled address changes. `0` turns the timer off. The crawler still asks for a new address when a site answers 429 or 503. |
+| Setting | Where | Default | What it does |
+|---|---|---|---|
+| `CRAWLER_TOKEN` | `.env` | (required) | Token the backend uses to reach the browser |
+| `CRAWLER_PROXY_TOKEN` | `.env` | (required) | Token the backend uses to ask the proxy for a new address |
+| `NEW_IDENTITY_INTERVAL_MINUTES` | `crawler.yaml` | `10` | Minutes between scheduled address changes. `0` turns the timer off. The crawler still asks for a new address when a site answers 429 or 503. |
 
 ## Troubleshooting
 
