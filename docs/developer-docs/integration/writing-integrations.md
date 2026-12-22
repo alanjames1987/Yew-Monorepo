@@ -373,6 +373,10 @@ Jira and Confluence sign in through `atlassianClient()` in `_base/atlassian.ts`.
 
 A chat service with channels and threads extends `ChatIntegration` from `_base/chat.ts`. One thread, meaning a message and its replies, is one result. Your class adds `listChannels()`, `readChannel(channel, cursor, state)` and `readThreads(channel, ids)`; the base reads the `channels` and `includeDirectMessages` settings, queues the tasks and removes channels the user left. `changedThreadIds()` and `savedThreadIds()` help work out what changed.
 
+### A Fork With the Same API
+
+When a service is a fork that serves another integration's API, its integration extends that one instead of copying it, so it gets its own name, icon, domain and docs page. Forgejo Issues is the example: its folder has a `manifest.json`, an `icon.png` and a `src/main.ts` of a few lines whose class extends `GiteaIssuesIntegration` and passes its own manifest. It has no tests of its own, because the code is Gitea's. A fix only the fork needs goes in its class.
+
 ### Editions
 
 A manifest can say `"edition": "enterprise"` for an integration meant for companies, such as Slack. The API returns it with each integration as `edition`, `community` when the manifest has none. For now it's only a label.
@@ -596,7 +600,7 @@ See `crawler/src/availability.ts` for a full example.
 | `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory whose file or subdirectory is no longer in the listing (`getKnownExternalIds`) |
 | `asana` | `start`, `listIssues`, `removeMissingIssues` | `asana:<projectGid>#<taskGid>` | Same as `jira` |
 | `confluence` | `start`, `listPages`, `readPages`, `removeMissingPages` | `confluence:<spaceId>:<pages\|blogposts>:<id>` | Ids listed again after each sync, and spaces no longer listed |
-| `gitea-issues`, `github-issues`, `gitlab-issues`, `jira` | `start`, `listIssues`, `removeMissingIssues` | `<domain>:<project>#<number>` | A full listing once a week, and projects no longer listed |
+| `gitea-issues`, `forgejo-issues`, `github-issues`, `gitlab-issues`, `jira` | `start`, `listIssues`, `removeMissingIssues` | `<domain>:<project>#<number>` | A full listing once a week, and projects no longer listed |
 | `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |

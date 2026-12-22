@@ -43,6 +43,7 @@ const sidebars: SidebarsConfig = {
             'integrations/crawler',
             'integrations/dropbox',
             'integrations/ftp',
+            'integrations/forgejo-issues',
             'integrations/gitea-issues',
             'integrations/github-issues',
             'integrations/gitlab-issues',

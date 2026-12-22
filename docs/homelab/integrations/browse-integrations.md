@@ -32,6 +32,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Crawler](/homelab/integrations/crawler) | The pages of a website | Needs the [web crawler add-on](/homelab/add-ons/web-crawler) |
 | [Dropbox](/homelab/integrations/dropbox) | Documents and text files in your Dropbox | A Dropbox app you create |
 | [FTP Server](/homelab/integrations/ftp) | Documents and text files on an FTP server | The server's address and a login |
+| [Forgejo Issues](/homelab/integrations/forgejo-issues) | Issues and comments in your repositories, including on Codeberg | An access token |
 | [Gitea Issues](/homelab/integrations/gitea-issues) | Issues and comments in your repositories | An access token |
 | [GitHub Issues](/homelab/integrations/github-issues) | Issues and comments in your repositories | A personal access token |
 | [GitLab Issues](/homelab/integrations/gitlab-issues) | Issues and comments in your projects | A personal access token |

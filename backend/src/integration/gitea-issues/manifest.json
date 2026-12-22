@@ -3,7 +3,7 @@
   "domain": "gitea-issues",
   "name": "Gitea Issues",
   "version": "1.0.0",
-  "description": "Issues and comments in your Gitea and Forgejo repositories",
+  "description": "Issues and comments in your Gitea repositories",
   "category": "issues",
   "author": "Yew Search",
   "authType": "credentials",
@@ -36,7 +36,7 @@
     "serverUrl": {
       "type": "string",
       "required": true,
-      "description": "Gitea or Forgejo server address"
+      "description": "Gitea server address"
     },
     "apiToken": {
       "type": "string",

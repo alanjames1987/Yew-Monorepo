@@ -1,0 +1,52 @@
+{
+  "manifest": "1.0.0",
+  "domain": "forgejo-issues",
+  "name": "Forgejo Issues",
+  "version": "1.0.0",
+  "description": "Issues and comments in your Forgejo repositories, including on Codeberg",
+  "category": "issues",
+  "author": "Yew Search",
+  "authType": "credentials",
+  "display": "external",
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "Server URL",
+      "type": "text",
+      "required": true,
+      "placeholder": "https://forgejo.example.com"
+    },
+    {
+      "name": "apiToken",
+      "label": "Access Token",
+      "type": "password",
+      "required": true,
+      "helpText": "Create one under Settings, Applications, with read access to issues, repositories and your user."
+    },
+    {
+      "name": "projects",
+      "label": "Repositories",
+      "type": "text",
+      "required": false,
+      "placeholder": "owner/repository",
+      "helpText": "Comma-separated owner/repository names. Leave empty for every repository you can access."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "Forgejo server address"
+    },
+    "apiToken": {
+      "type": "string",
+      "required": true,
+      "description": "Forgejo access token"
+    },
+    "projects": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated owner/repository names"
+    }
+  }
+}

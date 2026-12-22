@@ -5,7 +5,7 @@ sidebar_label: Gitea Issues
 
 # Gitea Issues
 
-Indexes the issues in your Gitea repositories, with their comments. Forgejo uses the same API, so it should work too, but it hasn't been tested.
+Indexes the issues in your Gitea repositories, with their comments. For Forgejo, including Codeberg, use [Forgejo Issues](/homelab/integrations/forgejo-issues).
 
 **Objective:** make your Gitea issues searchable in Yew Search.
 
