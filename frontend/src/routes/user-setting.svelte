@@ -34,6 +34,7 @@
   import { apiRequest, readAll, type ApiOne } from '$lib/resource';
   import { currentUserId } from '$lib/current-user';
   import { canAny, loadPermissions } from '$lib/stores/permissions';
+  import { UserOrganizations } from '$lib/organizations.svelte';
   import IconButton from '$lib/components/IconButton.svelte';
 
   // Types
@@ -50,6 +51,7 @@
   interface ConfigOption {
     id: string;
     label: string;
+    organizationId?: string;
   }
 
   interface UserSetting {
@@ -105,6 +107,9 @@
   // State
 
   let isLoading = $state(true);
+  // The viewer's organizations, only to label configs: a failed load just
+  // leaves the names off
+  const organizations = new UserOrganizations();
 
   // Someone else's settings, when an admin opened this with ?userId=
   let forUserId = $state<string | null>(null);
@@ -133,7 +138,17 @@
   // Helpers
 
   function toOption(c: ConfigResult): ConfigOption {
-    return { id: c.id, label: c.name || c.model || c.provider || c.id };
+    return {
+      id: c.id,
+      label: c.name || c.model || c.provider || c.id,
+      organizationId: c.organizationId,
+    };
+  }
+
+  // With configs from more than one organization, the organization tells
+  // same-named ones apart
+  function optionLabel(option: ConfigOption): string {
+    return organizations.label(option.label, option.organizationId);
   }
 
   function triggerLabel(field: SettingField): string {
@@ -142,7 +157,7 @@
       return 'None';
     }
     const match = optionsByField[field].find((o) => o.id === value);
-    return match ? match.label : 'Unknown config';
+    return match ? optionLabel(match) : 'Unknown config';
   }
 
   function fieldLabel(field: SettingField): string {
@@ -321,6 +336,7 @@
 
   onMount(() => {
     loadAll();
+    organizations.load({ quiet: true });
   });
 </script>
 
@@ -412,7 +428,10 @@
                     <SelectContent>
                       <SelectItem value={NONE} label="None" />
                       {#each optionsByField[f.field] as option (option.id)}
-                        <SelectItem value={option.id} label={option.label} />
+                        <SelectItem
+                          value={option.id}
+                          label={optionLabel(option)}
+                        />
                       {/each}
                     </SelectContent>
                   </Select>

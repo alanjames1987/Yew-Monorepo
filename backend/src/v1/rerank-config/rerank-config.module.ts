@@ -8,11 +8,9 @@ import { RerankConfigEntity } from './entities/rerank-config.entity';
 import { RerankConfigController } from './rerank-config.controller';
 
 import { RerankConfigService } from './rerank-config.service';
-import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 @Module({
   imports: [
-    OrganizationUserModule,
     TypeOrmModule.forFeature([RerankConfigEntity]),
     forwardRef(() => AuthorizationModule),
   ],

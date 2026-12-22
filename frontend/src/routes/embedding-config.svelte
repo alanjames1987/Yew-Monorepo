@@ -25,6 +25,8 @@
   } from '$lib/components/ui/select';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import { UserOrganizations } from '$lib/organizations.svelte';
+  import OrganizationSelect from '$lib/components/OrganizationSelect.svelte';
 
   // Types
 
@@ -71,6 +73,7 @@
 
   let configs = $state<EmbeddingConfigResult[]>([]);
   let isLoading = $state(false);
+  const organizations = new UserOrganizations();
 
   // The user's search default embedding config (from /v1/user-setting),
   // indicated with a star and settable per config. Search only - which
@@ -93,6 +96,7 @@
   let createChunkSize = $state('1000');
   let createChunkOverlap = $state('150');
   let createAlwaysApply = $state(false);
+  let createOrganizationId = $state('');
 
   // Ids of configs whose Always Apply toggle is mid-save
   let savingAlwaysApplyIds = $state<string[]>([]);
@@ -151,6 +155,15 @@
     createChunkSize = '1000';
     createChunkOverlap = '150';
     createAlwaysApply = false;
+    createOrganizationId = organizations.defaultId;
+  }
+
+  function openCreate() {
+    // A form left by Cancel keeps what was typed, the organization too
+    if (!createOrganizationId) {
+      createOrganizationId = organizations.defaultId;
+    }
+    isCreateOpen = true;
   }
 
   // Data
@@ -317,6 +330,13 @@
       toast.error('Error', { description: 'Model is required.' });
       return;
     }
+    const organizationId = organizations.forCreate(createOrganizationId);
+    if (!organizationId) {
+      toast.error('Error', {
+        description: organizations.cannotCreateReason,
+      });
+      return;
+    }
 
     isCreating = true;
     try {
@@ -329,7 +349,9 @@
         apiKey?: string;
         chunkSize?: number;
         chunkOverlap?: number;
+        organizationId: string;
       } = {
+        organizationId,
         provider: createProvider,
         model: createModel.trim(),
         name: createName.trim() || undefined,
@@ -527,6 +549,7 @@
   onMount(() => {
     fetchConfigs();
     fetchUserSetting();
+    organizations.load();
   });
 </script>
 
@@ -550,7 +573,7 @@
         label="New Config"
         class="shrink-0"
         data-tutorial-anchor="create-embedding-config-button"
-        onclick={() => (isCreateOpen = true)}
+        onclick={openCreate}
       >
         <Plus class="h-4 w-4" />
       </IconButton>
@@ -681,6 +704,17 @@
                   <span class="text-foreground font-medium">Created:</span>
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
+                {#if organizations.nameOf(c.organizationId)}
+                  <div
+                    class="col-span-2 truncate"
+                    data-testid="config-organization-name"
+                  >
+                    <span class="text-foreground font-medium"
+                      >Organization:</span
+                    >
+                    {organizations.nameOf(c.organizationId)}
+                  </div>
+                {/if}
               </div>
               <div class="mt-4 flex items-center justify-between gap-4">
                 <div>
@@ -743,6 +777,11 @@
     </Dialog.Header>
 
     <div class="space-y-4">
+      <OrganizationSelect
+        organizations={organizations.list}
+        bind:value={createOrganizationId}
+      />
+
       <div class="space-y-1.5">
         <Label for="ec-name">Name (optional)</Label>
         <Input
@@ -834,7 +873,10 @@
       <Button variant="outline" onclick={() => (isCreateOpen = false)}>
         Cancel
       </Button>
-      <Button onclick={handleCreateSubmit} disabled={isCreating}>
+      <Button
+        onclick={handleCreateSubmit}
+        disabled={isCreating || organizations.hasFailed}
+      >
         {isCreating ? 'Creating...' : 'Create'}
       </Button>
     </Dialog.Footer>

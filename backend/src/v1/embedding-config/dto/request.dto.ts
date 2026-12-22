@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsString, IsInt, IsOptional } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsString,
+  IsInt,
+  IsOptional,
+  IsUUID,
+} from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { EMBEDDING_PROVIDERS } from '../providers/build-embeddings';
@@ -8,6 +15,13 @@ export class EmbeddingConfigCreateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
   }
+
+  @ApiProperty({
+    type: String,
+    description: 'The organization the config belongs to',
+  })
+  @IsUUID()
+  public organizationId: string;
 
   @ApiProperty({
     type: String,

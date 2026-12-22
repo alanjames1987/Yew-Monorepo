@@ -27,7 +27,8 @@ import {
 
 import { rerankConfigLogs } from './rerank-config.log';
 
-import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { isForeignKeyViolation } from '../../common/database/postgres-error';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 import {
   Caller,
   actingUserId,
@@ -57,6 +58,7 @@ export interface RerankConfig {
 
 export interface RerankConfigCreateOneInput {
   caller: Caller;
+  organizationId: string;
   provider: string;
   apiKey?: string;
   model: string;
@@ -94,7 +96,6 @@ export class RerankConfigService {
     private readonly rerankConfigRepository: Repository<RerankConfigEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toRerankConfig(
@@ -162,6 +163,16 @@ export class RerankConfigService {
       context,
     );
 
+    // Only into an organization where the caller holds the create grant,
+    // checked before the provider is called
+    await assertWrite(
+      this.rerankConfigRepository.manager,
+      rerankConfigRecipe,
+      'createOne',
+      values.caller,
+      { organizationId: values.organizationId },
+    );
+
     const candidateLimit =
       values.candidateLimit ?? RERANK_DEFAULT_CANDIDATE_LIMIT;
     this.assertCandidateLimitGteTopN(candidateLimit, values.topN ?? null);
@@ -175,24 +186,8 @@ export class RerankConfigService {
       context,
     );
 
-    // A new config goes into the caller's organization, which has to be one
-    // where they hold the create grant
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        actingUserId(values.caller),
-      );
-    await assertWrite(
-      this.rerankConfigRepository.manager,
-      rerankConfigRecipe,
-      'createOne',
-      values.caller,
-      {
-        organizationId,
-      },
-    );
-
     const entity = this.rerankConfigRepository.create({
-      organizationId,
+      organizationId: values.organizationId,
       createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
@@ -203,7 +198,15 @@ export class RerankConfigService {
       candidateLimit,
     });
 
-    const saved = await this.rerankConfigRepository.save(entity);
+    let saved: RerankConfigEntity;
+    try {
+      saved = await this.rerankConfigRepository.save(entity);
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new OrganizationNotFoundError(values.organizationId);
+      }
+      throw error;
+    }
 
     this.logger.logWithContext(
       rerankConfigLogs.createOneComplete.replace({

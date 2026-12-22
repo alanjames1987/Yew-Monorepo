@@ -24,7 +24,7 @@ You need a self-hosted [Infinity](https://github.com/michaelfeil/infinity) serve
 ## 1. Create the Config
 
 1. Open **Citation Configs** in the sidebar and click **New Config**.
-2. Fill in **Name**, **Provider**, **Model**, **Base URL** and **API Key** the same way as a [rerank config](/homelab/configs/rerank-configs#1-create-the-config), plus:
+2. Fill in **Organization** (only shown if you're in more than one), **Name**, **Provider**, **Model**, **Base URL** and **API Key** the same way as a [rerank config](/homelab/configs/rerank-configs#1-create-the-config), plus:
 
 | Field | What to enter |
 |---|---|

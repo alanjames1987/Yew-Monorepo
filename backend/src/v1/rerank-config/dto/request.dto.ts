@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  IsUUID,
+} from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { Trim } from '../../../common/dto/transforms';
@@ -14,6 +22,13 @@ export class RerankConfigCreateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
   }
+
+  @ApiProperty({
+    type: String,
+    description: 'The organization the config belongs to',
+  })
+  @IsUUID()
+  public organizationId: string;
 
   @ApiProperty({
     type: String,

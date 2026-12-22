@@ -5,6 +5,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
 
 import {
   FAKE_LLM_API_KEY,
@@ -28,14 +29,16 @@ describe('EmbeddingConfigController (e2e)', () => {
   let provisionIndex: jest.SpyInstance;
   let deleteIndex: jest.SpyInstance;
   let validBody: any;
+  let organizationId: string;
 
   const NON_EXISTENT_ID = '00000000-0000-0000-0000-000000000000';
 
+  // Into the default organization, unless the body says otherwise
   function createConfig(body: any = validBody, as = cookie) {
     return request(app.getHttpServer())
       .post('/v1/embedding-config')
       .set('Cookie', as)
-      .send(body);
+      .send({ organizationId, ...body });
   }
 
   async function createConfigId(as = cookie): Promise<string> {
@@ -79,6 +82,7 @@ describe('EmbeddingConfigController (e2e)', () => {
       user: userMock.user,
     });
     cookie = values.cookie;
+    organizationId = await defaultOrganizationId(options.dataSource);
     provisionIndex.mockClear();
     deleteIndex.mockClear();
   });
@@ -123,6 +127,17 @@ describe('EmbeddingConfigController (e2e)', () => {
         'SELECT id FROM embedding_config',
       );
       expect(rows).toHaveLength(0);
+      expect(provisionIndex).not.toHaveBeenCalled();
+    });
+
+    it('(error) 400 when organizationId is missing, without calling anything', async () => {
+      const before = llm.requests.length;
+
+      await createConfig({ ...validBody, organizationId: undefined }).expect(
+        400,
+      );
+
+      expect(llm.requests.length).toBe(before);
       expect(provisionIndex).not.toHaveBeenCalled();
     });
   });

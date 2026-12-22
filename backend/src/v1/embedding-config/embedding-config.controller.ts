@@ -50,6 +50,7 @@ import {
   EmbeddingConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
 import { callerOf } from '../../common/permission/caller';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 
 // Scoped to embedding_config itself - create/validate/provision, list,
 // get, rename, delete. Attaching a config to an integration is a separate resource, see
@@ -78,6 +79,7 @@ export class EmbeddingConfigController {
     try {
       const result = await this.embeddingConfigService.createOne({
         caller: callerOf(req),
+        organizationId: body.organizationId,
         provider: body.provider,
         model: body.model,
         baseUrl: body.baseUrl,
@@ -92,6 +94,9 @@ export class EmbeddingConfigController {
     } catch (error) {
       if (error instanceof EmbeddingConfigValidationFailedError) {
         throw new UnprocessableEntityException(error.message);
+      }
+      if (error instanceof OrganizationNotFoundError) {
+        throw new NotFoundException(error.message);
       }
       throw error;
     }

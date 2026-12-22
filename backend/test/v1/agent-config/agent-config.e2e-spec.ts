@@ -5,6 +5,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
 
 import {
   FAKE_LLM_API_KEY,
@@ -23,14 +24,16 @@ describe('AgentConfigController (e2e)', () => {
   let cookie: string;
   let llm: FakeLlmServer;
   let validBody: any;
+  let organizationId: string;
 
   const NON_EXISTENT_ID = '00000000-0000-0000-0000-000000000000';
 
+  // Into the default organization, unless the body says otherwise
   function createConfig(body: any = validBody, as = cookie) {
     return request(app.getHttpServer())
       .post('/v1/agent-config')
       .set('Cookie', as)
-      .send(body);
+      .send({ organizationId, ...body });
   }
 
   // A config made by another member of the organization. Configs belong
@@ -85,6 +88,7 @@ describe('AgentConfigController (e2e)', () => {
       user: userMock.user,
     });
     cookie = values.cookie;
+    organizationId = await defaultOrganizationId(options.dataSource);
   });
 
   afterEach(async () => {
@@ -221,6 +225,12 @@ describe('AgentConfigController (e2e)', () => {
 
     it('(error) 400 when model is missing for a self-hosted provider', async () => {
       await createConfig({ provider: 'ollama' }).expect(400);
+    });
+
+    it('(error) 400 when organizationId is missing', async () => {
+      await createConfig({ ...validBody, organizationId: undefined }).expect(
+        400,
+      );
     });
 
     it('(error) 403 if not authenticated', async () => {

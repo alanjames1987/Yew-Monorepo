@@ -28,6 +28,8 @@
   } from '$lib/components/ui/select';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import { UserOrganizations } from '$lib/organizations.svelte';
+  import OrganizationSelect from '$lib/components/OrganizationSelect.svelte';
 
   // Props
 
@@ -91,6 +93,7 @@
 
   let configs = $state<ChatModelConfigResult[]>([]);
   let isLoading = $state(false);
+  const organizations = new UserOrganizations();
 
   // The user's default config of this type (from /v1/user-setting). The field
   // name is derived from `resource`, e.g. 'rag-config' -> 'defaultRagConfigId'.
@@ -113,6 +116,8 @@
   let formApiKey = $state('');
   let formPrompt = $state('');
   let formMaxSteps = $state(DEFAULT_MAX_STEPS);
+  // Create only: an existing config stays in its organization
+  let formOrganizationId = $state('');
 
   // Delete confirmation state
   let configToDelete = $state<ChatModelConfigResult | null>(null);
@@ -133,6 +138,7 @@
     formApiKey = '';
     formPrompt = '';
     formMaxSteps = DEFAULT_MAX_STEPS;
+    formOrganizationId = organizations.defaultId;
     isFormOpen = true;
   }
 
@@ -244,6 +250,7 @@
       name?: string | null;
       prompt?: string | null;
       maxSteps?: number;
+      organizationId?: string;
     } = {
       provider: formProvider,
       model: formModel.trim(),
@@ -259,6 +266,16 @@
     }
 
     const isEdit = editingId !== null;
+    if (!isEdit) {
+      const organizationId = organizations.forCreate(formOrganizationId);
+      if (!organizationId) {
+        toast.error('Error', {
+          description: organizations.cannotCreateReason,
+        });
+        return;
+      }
+      body.organizationId = organizationId;
+    }
     if (isEdit) {
       // null clears name/prompt on update
       body.name = formName.trim() || null;
@@ -341,6 +358,7 @@
   onMount(() => {
     fetchConfigs();
     fetchUserSetting();
+    organizations.load();
   });
 </script>
 
@@ -450,6 +468,14 @@
                   <span class="text-foreground font-medium">Created:</span>
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
+                {#if organizations.nameOf(c.organizationId)}
+                  <div class="truncate" data-testid="config-organization-name">
+                    <span class="text-foreground font-medium"
+                      >Organization:</span
+                    >
+                    {organizations.nameOf(c.organizationId)}
+                  </div>
+                {/if}
               </div>
               {#if c.prompt}
                 <p class="text-muted-foreground line-clamp-2 text-sm">
@@ -494,6 +520,13 @@
     </Dialog.Header>
 
     <div class="space-y-4">
+      {#if !editingId}
+        <OrganizationSelect
+          organizations={organizations.list}
+          bind:value={formOrganizationId}
+        />
+      {/if}
+
       <div class="space-y-1.5">
         <Label for="cm-name">Name (optional)</Label>
         <Input
@@ -578,7 +611,10 @@
       <Button variant="outline" onclick={() => (isFormOpen = false)}>
         Cancel
       </Button>
-      <Button onclick={handleFormSubmit} disabled={isSaving}>
+      <Button
+        onclick={handleFormSubmit}
+        disabled={isSaving || (!editingId && organizations.hasFailed)}
+      >
         {#if isSaving}
           Checking and saving...
         {:else}

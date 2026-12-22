@@ -25,7 +25,6 @@ import { UserEntity } from '../user/entities/user.entity';
 import {
   OrganizationUserAlreadyExistsError,
   OrganizationUserInvalidError,
-  OrganizationUserNoOrganizationError,
   OrganizationUserNotFoundError,
   OrganizationUserOwnerError,
 } from './organization-user.error';
@@ -272,43 +271,15 @@ export class OrganizationUserService {
   }
 
   /**
-   * The organization a person's requests act on: the default organization,
-   * as long as they are in it. There is no way to pick another one yet; that
-   * comes with permissions (Trello yZHpHevi).
-   * @throws {OrganizationUserNoOrganizationError} When they aren't in it
+   * Every organization a person is in. For system work done on their behalf,
+   * like attaching Always Apply configs to their new integration.
    */
-  async readOrganizationIdForUser(userId: string): Promise<string> {
-    const row = await this.organizationUserRepository
-      .createQueryBuilder('organization_user')
-      .innerJoin(
-        'organization',
-        'organization',
-        'organization.id = organization_user.organization_id AND organization.is_default',
-      )
-      .select('organization_user.organization_id', 'organizationId')
-      .where('organization_user.user_id = :userId', { userId })
-      .getRawOne<{ organizationId: string }>();
-
-    if (!row) {
-      throw new OrganizationUserNoOrganizationError();
-    }
-
-    return row.organizationId;
-  }
-
-  /**
-   * Everyone in the caller's organization, the caller included. Integrations
-   * and their content belong to users, so this is how members reach each
-   * other's: through current membership, not a stored organization id.
-   * Throws OrganizationUserNoOrganizationError (403) for someone outside it.
-   */
-  async readMemberUserIdsForUser(userId: string): Promise<string[]> {
-    const organizationId = await this.readOrganizationIdForUser(userId);
+  async readOrganizationIdsForUser(userId: string): Promise<string[]> {
     const rows = await this.organizationUserRepository.find({
-      select: { userId: true },
-      where: { organizationId },
+      select: { organizationId: true },
+      where: { userId },
     });
-    return rows.map((row) => row.userId);
+    return rows.map((row) => row.organizationId);
   }
 
   /**

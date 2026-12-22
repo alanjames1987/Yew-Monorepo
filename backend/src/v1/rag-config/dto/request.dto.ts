@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength, IsUUID } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 import { CHAT_MODEL_PROVIDERS } from '../../../common/llm/build-chat-model';
@@ -10,6 +10,13 @@ export class RagConfigCreateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
   }
+
+  @ApiProperty({
+    type: String,
+    description: 'The organization the config belongs to',
+  })
+  @IsUUID()
+  public organizationId: string;
 
   @ApiProperty({
     type: String,

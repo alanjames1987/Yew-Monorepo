@@ -31,13 +31,9 @@ export const organizationUserRecipe = defineRecipe<
     deleteOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
-    readOrganizationIdForUser: {
-      internal: "other services, for the signed-in user's own organization",
-    },
-    // No restriction here: only another service calls this, and that service
-    // has already restricted the request (see the reason).
-    readMemberUserIdsForUser: {
-      internal: 'other services; secure() replaces it once services use it',
+    readOrganizationIdsForUser: {
+      internal:
+        'EmbeddingConfigService.readManyAlwaysApply, for a new integration of this user',
     },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).

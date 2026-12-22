@@ -6,7 +6,10 @@
   import { toast } from 'svelte-sonner';
 
   import { getRouteParam, updateRouteQuery } from '$lib/url';
-  import { readAll } from '$lib/resource';
+  import {
+    loadOrganizations,
+    type Organization,
+  } from '$lib/organizations.svelte';
   import { Toaster } from '$lib/components/ui/sonner';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import {
@@ -16,12 +19,6 @@
     SelectTrigger,
   } from '$lib/components/ui/select';
   import NamedList from '$lib/components/NamedList.svelte';
-
-  interface Organization {
-    id: string;
-    name: string;
-    isDefault: boolean;
-  }
 
   let organizations = $state<Organization[]>([]);
   let organizationId = $state('');
@@ -43,11 +40,7 @@
 
   onMount(async () => {
     try {
-      organizations = (await readAll<Organization>('organization')).sort(
-        (a, b) =>
-          Number(b.isDefault) - Number(a.isDefault) ||
-          a.name.localeCompare(b.name),
-      );
+      organizations = await loadOrganizations();
       const fromUrl = getRouteParam('organization');
       organizationId =
         organizations.find((o) => o.id === fromUrl)?.id ??

@@ -50,6 +50,7 @@ import {
   RerankConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
 import { callerOf } from '../../common/permission/caller';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 
 @ApiTags('Rerank Config')
 @UseGuards(AuthorizationGuard)
@@ -72,6 +73,7 @@ export class RerankConfigController {
     try {
       const result = await this.rerankConfigService.createOne({
         caller: callerOf(req),
+        organizationId: body.organizationId,
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,
@@ -85,6 +87,9 @@ export class RerankConfigController {
     } catch (error) {
       if (error instanceof RerankConfigValidationFailedError) {
         throw new UnprocessableEntityException(error.message);
+      }
+      if (error instanceof OrganizationNotFoundError) {
+        throw new NotFoundException(error.message);
       }
       throw error;
     }

@@ -29,6 +29,8 @@
   } from '$lib/components/ui/select';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import { UserOrganizations } from '$lib/organizations.svelte';
+  import OrganizationSelect from '$lib/components/OrganizationSelect.svelte';
 
   // Types
 
@@ -60,6 +62,8 @@
   // The user's default citation config (from /v1/user-setting).
   let defaultConfigId = $state<string | null>(null);
 
+  const organizations = new UserOrganizations();
+
   // Form dialog state - shared by create and edit. editingId is null
   // when creating.
   let isFormOpen = $state(false);
@@ -71,6 +75,8 @@
   let formBaseUrl = $state('');
   let formApiKey = $state('');
   let formMinConfidence = $state('');
+  // Create only: an existing config stays in its organization
+  let formOrganizationId = $state('');
 
   // Delete confirmation state
   let configToDelete = $state<CitationConfigResult | null>(null);
@@ -90,6 +96,7 @@
     formBaseUrl = '';
     formApiKey = '';
     formMinConfidence = '';
+    formOrganizationId = organizations.defaultId;
     isFormOpen = true;
   }
 
@@ -204,6 +211,7 @@
       // null clears it on update
       name?: string | null;
       minConfidence?: number | null;
+      organizationId?: string;
     } = {
       provider: formProvider,
       model: formModel.trim(),
@@ -216,6 +224,16 @@
     }
 
     const isEdit = editingId !== null;
+    if (!isEdit) {
+      const organizationId = organizations.forCreate(formOrganizationId);
+      if (!organizationId) {
+        toast.error('Error', {
+          description: organizations.cannotCreateReason,
+        });
+        return;
+      }
+      body.organizationId = organizationId;
+    }
     if (isEdit) {
       // null clears name/minConfidence on update
       body.name = formName.trim() || null;
@@ -300,6 +318,7 @@
   onMount(() => {
     fetchConfigs();
     fetchUserSetting();
+    organizations.load();
   });
 </script>
 
@@ -410,6 +429,14 @@
                   <span class="text-foreground font-medium">Created:</span>
                   {new Date(c.createdAt).toLocaleDateString()}
                 </div>
+                {#if organizations.nameOf(c.organizationId)}
+                  <div class="truncate" data-testid="config-organization-name">
+                    <span class="text-foreground font-medium"
+                      >Organization:</span
+                    >
+                    {organizations.nameOf(c.organizationId)}
+                  </div>
+                {/if}
               </div>
               {#if c.id !== defaultConfigId}
                 <Button
@@ -448,6 +475,13 @@
     </Dialog.Header>
 
     <div class="space-y-4">
+      {#if !editingId}
+        <OrganizationSelect
+          organizations={organizations.list}
+          bind:value={formOrganizationId}
+        />
+      {/if}
+
       <div class="space-y-1.5">
         <Label for="cc-name">Name (optional)</Label>
         <Input
@@ -526,7 +560,10 @@
       <Button variant="outline" onclick={() => (isFormOpen = false)}>
         Cancel
       </Button>
-      <Button onclick={handleFormSubmit} disabled={isSaving}>
+      <Button
+        onclick={handleFormSubmit}
+        disabled={isSaving || (!editingId && organizations.hasFailed)}
+      >
         {#if isSaving}
           Checking and saving...
         {:else}

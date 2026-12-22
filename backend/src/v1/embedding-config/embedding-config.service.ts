@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import {
   BaseReadManyInput,
@@ -30,6 +30,8 @@ import { embeddingConfigLogs } from './embedding-config.log';
 const DEFAULT_VECTOR_SIMILARITY = 'cosine';
 
 import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { isForeignKeyViolation } from '../../common/database/postgres-error';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 import {
   Caller,
   actingUserId,
@@ -62,6 +64,7 @@ export interface EmbeddingConfig {
 
 export interface EmbeddingConfigCreateOneInput {
   caller: Caller;
+  organizationId: string;
   provider: string;
   model: string;
   baseUrl?: string;
@@ -104,11 +107,6 @@ export class EmbeddingConfigService {
     private readonly contextService: ContextService,
     private readonly organizationUserService: OrganizationUserService,
   ) {}
-
-  // Configs belong to the caller's organization (Trello yZHpHevi)
-  private organizationIdFor(userId: string): Promise<string> {
-    return this.organizationUserService.readOrganizationIdForUser(userId);
-  }
 
   // A config this caller's grants reach with this method, or null, so one
   // outside their organizations is "not found"
@@ -182,6 +180,16 @@ export class EmbeddingConfigService {
       context,
     );
 
+    // Only into an organization where the caller holds the create grant,
+    // checked before the provider is called
+    await assertWrite(
+      this.embeddingConfigRepository.manager,
+      embeddingConfigRecipe,
+      'createOne',
+      values.caller,
+      { organizationId: values.organizationId },
+    );
+
     this.logger.logWithContext(
       embeddingConfigLogs.createOneValidating.replace({
         provider: values.provider,
@@ -211,21 +219,8 @@ export class EmbeddingConfigService {
       throw new EmbeddingConfigValidationFailedError(reason);
     }
 
-    // A new config goes into the caller's organization, which has to be one
-    // where they hold the create grant
-    const organizationId = await this.organizationIdFor(
-      actingUserId(values.caller),
-    );
-    await assertWrite(
-      this.embeddingConfigRepository.manager,
-      embeddingConfigRecipe,
-      'createOne',
-      values.caller,
-      { organizationId },
-    );
-
     const entity = this.embeddingConfigRepository.create({
-      organizationId,
+      organizationId: values.organizationId,
       createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
@@ -238,7 +233,15 @@ export class EmbeddingConfigService {
       alwaysApply: values.alwaysApply ?? false,
     });
 
-    const saved = await this.embeddingConfigRepository.save(entity);
+    let saved: EmbeddingConfigEntity;
+    try {
+      saved = await this.embeddingConfigRepository.save(entity);
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new OrganizationNotFoundError(values.organizationId);
+      }
+      throw error;
+    }
 
     await this.embeddingOpenSearchService.provisionIndex(
       saved.id,
@@ -308,17 +311,20 @@ export class EmbeddingConfigService {
   }
 
   /**
-   * Every config in this user's organization marked Always Apply,
+   * Every config marked Always Apply in any organization this user is in,
    * unpaginated - the set
    * UserIntegrationEmbeddingConfigService.attachAlwaysApplyConfigs attaches
    * to a newly created integration.
    */
   async readManyAlwaysApply(userId: string): Promise<EmbeddingConfig[]> {
+    const organizationIds =
+      await this.organizationUserService.readOrganizationIdsForUser(userId);
+    if (!organizationIds.length) {
+      return [];
+    }
+
     const entities = await this.embeddingConfigRepository.find({
-      where: {
-        organizationId: await this.organizationIdFor(userId),
-        alwaysApply: true,
-      },
+      where: { organizationId: In(organizationIds), alwaysApply: true },
       order: { createdAt: 'ASC' },
     });
 

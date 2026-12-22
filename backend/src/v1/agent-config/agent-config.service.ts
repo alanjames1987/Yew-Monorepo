@@ -26,7 +26,8 @@ import {
 
 import { agentConfigLogs } from './agent-config.log';
 
-import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { isForeignKeyViolation } from '../../common/database/postgres-error';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 import {
   Caller,
   actingUserId,
@@ -56,6 +57,7 @@ export interface AgentConfig {
 
 export interface AgentConfigCreateOneInput {
   caller: Caller;
+  organizationId: string;
   provider: string;
   apiKey?: string;
   model: string;
@@ -95,7 +97,6 @@ export class AgentConfigService {
     private readonly agentConfigHistoryService: AgentConfigHistoryService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toAgentConfig(
@@ -163,6 +164,16 @@ export class AgentConfigService {
       context,
     );
 
+    // Only into an organization where the caller holds the create grant,
+    // checked before the provider is called
+    await assertWrite(
+      this.agentConfigRepository.manager,
+      agentConfigRecipe,
+      'createOne',
+      values.caller,
+      { organizationId: values.organizationId },
+    );
+
     // Reconstruct the objects buildChatModel() expects from the flat inputs
     // (build-chat-model.ts keeps its credentials/config signature).
     const credentials = { apiKey: values.apiKey };
@@ -170,24 +181,8 @@ export class AgentConfigService {
 
     await this.validate(values.provider, credentials, config, context);
 
-    // A new config goes into the caller's organization, which has to be one
-    // where they hold the create grant
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        actingUserId(values.caller),
-      );
-    await assertWrite(
-      this.agentConfigRepository.manager,
-      agentConfigRecipe,
-      'createOne',
-      values.caller,
-      {
-        organizationId,
-      },
-    );
-
     const entity = this.agentConfigRepository.create({
-      organizationId,
+      organizationId: values.organizationId,
       createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
@@ -199,7 +194,15 @@ export class AgentConfigService {
       ...(values.maxSteps !== undefined ? { maxSteps: values.maxSteps } : {}),
     });
 
-    const saved = await this.agentConfigRepository.save(entity);
+    let saved: AgentConfigEntity;
+    try {
+      saved = await this.agentConfigRepository.save(entity);
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new OrganizationNotFoundError(values.organizationId);
+      }
+      throw error;
+    }
 
     const agentConfig = this.toAgentConfig(saved);
 

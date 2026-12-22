@@ -7,6 +7,7 @@ import {
   Max,
   MaxLength,
   Min,
+  IsUUID,
 } from 'class-validator';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
@@ -23,6 +24,13 @@ export class AgentConfigCreateOneBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
   }
+
+  @ApiProperty({
+    type: String,
+    description: 'The organization the config belongs to',
+  })
+  @IsUUID()
+  public organizationId: string;
 
   @ApiProperty({
     type: String,

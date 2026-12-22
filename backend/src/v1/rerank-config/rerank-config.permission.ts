@@ -13,8 +13,7 @@ export const rerankConfigRecipe = defineRecipe<
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
     // rerankConfig.createOne in some organization. The new row's organizationId
-    // must be an organization where you hold the grant. The service puts it in
-    // the caller's organization; the check makes sure they hold the grant there
+    // must be an organization where you hold the grant. The request names it.
     createOne: { values: { organizationId: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
     // rerankConfig.readMany. Every other row is left out, and without the grant

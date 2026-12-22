@@ -8,6 +8,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
 
 import {
   FAKE_LLM_API_KEY,
@@ -209,6 +210,7 @@ describe('FTP update/delete reconciliation (e2e)', () => {
       .post('/v1/embedding-config')
       .set('Cookie', cookie)
       .send({
+        organizationId: await defaultOrganizationId(options.dataSource),
         provider: 'openai',
         apiKey: FAKE_LLM_API_KEY,
         model: 'fake-embedding',

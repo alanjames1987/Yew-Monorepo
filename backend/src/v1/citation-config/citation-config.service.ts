@@ -27,7 +27,8 @@ import { citationConfigLogs } from './citation-config.log';
 // Default support-score cutoff when a config leaves minConfidence unset.
 const CITATION_DEFAULT_MIN_CONFIDENCE = 0.5;
 
-import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { isForeignKeyViolation } from '../../common/database/postgres-error';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 import {
   Caller,
   actingUserId,
@@ -56,6 +57,7 @@ export interface CitationConfig {
 
 export interface CitationConfigCreateOneInput {
   caller: Caller;
+  organizationId: string;
   provider: string;
   apiKey?: string;
   model: string;
@@ -91,7 +93,6 @@ export class CitationConfigService {
     private readonly citationConfigRepository: Repository<CitationConfigEntity>,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toCitationConfig(
@@ -163,6 +164,16 @@ export class CitationConfigService {
       context,
     );
 
+    // Only into an organization where the caller holds the create grant,
+    // checked before the provider is called
+    await assertWrite(
+      this.citationConfigRepository.manager,
+      citationConfigRecipe,
+      'createOne',
+      values.caller,
+      { organizationId: values.organizationId },
+    );
+
     // Reconstruct the credentials/config objects the cross-encoder call
     // expects from the flat columns.
     await this.validate(
@@ -172,24 +183,8 @@ export class CitationConfigService {
       context,
     );
 
-    // A new config goes into the caller's organization, which has to be one
-    // where they hold the create grant
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        actingUserId(values.caller),
-      );
-    await assertWrite(
-      this.citationConfigRepository.manager,
-      citationConfigRecipe,
-      'createOne',
-      values.caller,
-      {
-        organizationId,
-      },
-    );
-
     const entity = this.citationConfigRepository.create({
-      organizationId,
+      organizationId: values.organizationId,
       createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
@@ -199,7 +194,15 @@ export class CitationConfigService {
       minConfidence: values.minConfidence ?? CITATION_DEFAULT_MIN_CONFIDENCE,
     });
 
-    const saved = await this.citationConfigRepository.save(entity);
+    let saved: CitationConfigEntity;
+    try {
+      saved = await this.citationConfigRepository.save(entity);
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new OrganizationNotFoundError(values.organizationId);
+      }
+      throw error;
+    }
 
     this.logger.logWithContext(
       citationConfigLogs.createOneComplete.replace({

@@ -26,7 +26,8 @@ import {
 
 import { ragConfigLogs } from './rag-config.log';
 
-import { OrganizationUserService } from '../organization-user/organization-user.service';
+import { isForeignKeyViolation } from '../../common/database/postgres-error';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 import {
   Caller,
   actingUserId,
@@ -55,6 +56,7 @@ export interface RagConfig {
 
 export interface RagConfigCreateOneInput {
   caller: Caller;
+  organizationId: string;
   provider: string;
   apiKey?: string;
   model: string;
@@ -92,7 +94,6 @@ export class RagConfigService {
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
     private readonly ragConfigHistoryService: RagConfigHistoryService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   private toRagConfig(
@@ -159,6 +160,16 @@ export class RagConfigService {
       context,
     );
 
+    // Only into an organization where the caller holds the create grant,
+    // checked before the provider is called
+    await assertWrite(
+      this.ragConfigRepository.manager,
+      ragConfigRecipe,
+      'createOne',
+      values.caller,
+      { organizationId: values.organizationId },
+    );
+
     // Reconstruct the credentials/config objects buildChatModel() expects
     // from the flat columns (Option A - build-chat-model.ts is unchanged).
     await this.validate(
@@ -168,24 +179,8 @@ export class RagConfigService {
       context,
     );
 
-    // A new config goes into the caller's organization, which has to be one
-    // where they hold the create grant
-    const organizationId =
-      await this.organizationUserService.readOrganizationIdForUser(
-        actingUserId(values.caller),
-      );
-    await assertWrite(
-      this.ragConfigRepository.manager,
-      ragConfigRecipe,
-      'createOne',
-      values.caller,
-      {
-        organizationId,
-      },
-    );
-
     const entity = this.ragConfigRepository.create({
-      organizationId,
+      organizationId: values.organizationId,
       createdByUserId: actingUserId(values.caller),
       provider: values.provider,
       name: values.name || null,
@@ -195,7 +190,15 @@ export class RagConfigService {
       prompt: values.prompt || null,
     });
 
-    const saved = await this.ragConfigRepository.save(entity);
+    let saved: RagConfigEntity;
+    try {
+      saved = await this.ragConfigRepository.save(entity);
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new OrganizationNotFoundError(values.organizationId);
+      }
+      throw error;
+    }
 
     // Snapshot the new config into the append-only history. Defensive inside
     // the hook, so a history-write failure can't break the create.

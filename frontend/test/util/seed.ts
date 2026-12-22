@@ -120,16 +120,34 @@ export async function seedOAuthConsent(
   return rows[0].id;
 }
 
+// The id of the default organization, which every test user is in.
+export async function defaultOrganizationId(page: Page): Promise<string> {
+  const res = await page.request.get(`${BACKEND_URL}/v1/organization`);
+  if (!res.ok()) {
+    throw new Error(`list organizations failed: ${res.status()}`);
+  }
+  const { results } = await res.json();
+  const organization = results.find((o: any) => o.isDefault);
+  if (!organization) {
+    throw new Error('no default organization');
+  }
+  return organization.id;
+}
+
 // Create a config via its API (setup only), pointing at the fake LLM server
-// so the backend's on-create validation passes. page.request carries the
+// so the backend's on-create validation passes. It goes in the default
+// organization unless overrides say otherwise. page.request carries the
 // session cookie, so call after login.
 export async function createConfigViaApi(
   page: Page,
   kind: 'agent-config' | 'rag-config' | 'embedding-config',
   overrides: Record<string, unknown> = {},
 ): Promise<any> {
+  const organizationId =
+    overrides.organizationId ?? (await defaultOrganizationId(page));
   const res = await page.request.post(`${BACKEND_URL}/v1/${kind}`, {
     data: {
+      organizationId,
       provider: 'openai',
       model: FAKE_LLM_MODEL,
       baseUrl: FAKE_LLM_BASE_URL,

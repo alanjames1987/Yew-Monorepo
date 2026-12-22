@@ -43,6 +43,7 @@
   import Markdown from '$lib/components/Markdown.svelte';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import { UserOrganizations } from '$lib/organizations.svelte';
 
   // Types
   interface SearchResult {
@@ -96,30 +97,35 @@
     id: string;
     name: string | null;
     model: string | null;
+    organizationId?: string;
   }
 
   interface RagConfigOption {
     id: string;
     name: string | null;
     model: string | null;
+    organizationId?: string;
   }
 
   interface AgentConfigOption {
     id: string;
     name: string | null;
     model: string | null;
+    organizationId?: string;
   }
 
   interface RerankConfigOption {
     id: string;
     name: string | null;
     model: string | null;
+    organizationId?: string;
   }
 
   interface CitationConfigOption {
     id: string;
     name: string | null;
     model: string | null;
+    organizationId?: string;
   }
 
   // A cited source from the summary's `done` SSE event (sources: CitedSource[]).
@@ -256,6 +262,10 @@
   let totalPages = $state(1);
   let totalResults = $state(0);
 
+  // The person's organizations, only to label configs: a failed load just
+  // leaves the names off
+  const organizations = new UserOrganizations();
+
   // Filters
   let embeddingConfigs = $state<EmbeddingConfigOption[]>([]);
   let selectedEmbeddingConfigId = $state<string>('');
@@ -313,12 +323,25 @@
 
   // Helper functions
 
+  // With configs from more than one organization, the organization tells
+  // same-named ones apart
+  function configLabel(c: {
+    name: string | null;
+    model: string | null;
+    organizationId?: string;
+  }): string {
+    return organizations.label(
+      c.name || c.model || 'Unnamed config',
+      c.organizationId,
+    );
+  }
+
   function embeddingConfigLabel(c: EmbeddingConfigOption): string {
-    return c.name || c.model || 'Unnamed config';
+    return configLabel(c);
   }
 
   function ragConfigLabel(c: RagConfigOption): string {
-    return c.name || c.model || 'Unnamed config';
+    return configLabel(c);
   }
 
   // selectedEmbeddingConfigId/selectedRagConfigId of '' means "none" - the
@@ -340,7 +363,7 @@
   }
 
   function rerankConfigLabel(c: RerankConfigOption): string {
-    return c.name || c.model || 'Unnamed config';
+    return configLabel(c);
   }
 
   function rerankConfigTriggerLabel(): string {
@@ -350,7 +373,7 @@
   }
 
   function citationConfigLabel(c: CitationConfigOption): string {
-    return c.name || c.model || 'Unnamed config';
+    return configLabel(c);
   }
 
   function citationConfigTriggerLabel(): string {
@@ -362,7 +385,7 @@
   }
 
   function agentConfigLabel(c: AgentConfigOption): string {
-    return c.name || c.model || 'Unnamed config';
+    return configLabel(c);
   }
 
   function integrationLabel(ui: UserIntegrationOption): string {
@@ -1144,6 +1167,7 @@
     // ones, so the user's saved defaults must not be applied on top of it.
     // A fresh, un-searched load still gets the saved defaults. See Trello
     // Vsx8CxS3/0paoXnYb.
+    organizations.load({ quiet: true });
     filterOptionsReady = fetchFilterOptions({
       skipRagDefault: !!searchQueryId,
       skipEmbeddingDefault: !!searchQueryId,

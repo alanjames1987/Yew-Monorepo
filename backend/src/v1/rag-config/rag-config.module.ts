@@ -11,11 +11,9 @@ import { RagConfigHistoryController } from '../rag-config-history/rag-config-his
 
 import { RagConfigService } from './rag-config.service';
 import { RagConfigHistoryService } from '../rag-config-history/rag-config-history.service';
-import { OrganizationUserModule } from '../organization-user/organization-user.module';
 
 @Module({
   imports: [
-    OrganizationUserModule,
     TypeOrmModule.forFeature([RagConfigEntity, RagConfigHistoryEntity]),
     forwardRef(() => AuthorizationModule),
   ],

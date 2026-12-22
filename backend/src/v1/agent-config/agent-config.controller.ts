@@ -52,6 +52,7 @@ import {
   AgentConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
 import { callerOf } from '../../common/permission/caller';
+import { OrganizationNotFoundError } from '../organization/organization.error';
 
 @ApiTags('Agent Config')
 @UseGuards(AuthorizationGuard)
@@ -74,6 +75,7 @@ export class AgentConfigController {
     try {
       const result = await this.agentConfigService.createOne({
         caller: callerOf(req),
+        organizationId: body.organizationId,
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,
@@ -87,6 +89,9 @@ export class AgentConfigController {
     } catch (error) {
       if (error instanceof AgentConfigValidationFailedError) {
         throw new UnprocessableEntityException(error.message);
+      }
+      if (error instanceof OrganizationNotFoundError) {
+        throw new NotFoundException(error.message);
       }
       throw error;
     }

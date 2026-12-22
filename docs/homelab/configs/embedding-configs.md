@@ -33,6 +33,7 @@ You need one of these:
 
 | Field | What to enter |
 |---|---|
+| Organization | Only shown if you're in more than one. The organization the config belongs to: everyone in it can use the config. You need permission to create configs there. |
 | Name (optional) | A label for the dropdowns, such as "Qwen3 on Ollama" |
 | Provider | `ollama`, `openai`, `voyage`, `google-genai` or `mistralai` |
 | Model | The model name, such as `qwen3-embedding:0.6b` |
@@ -40,7 +41,7 @@ You need one of these:
 | API Key (hosted providers) | For hosted providers |
 | Chunk Size | Characters per chunk. The form starts at `1000`. If you clear the field, Yew Search uses `2000`. |
 | Chunk Overlap | Characters each chunk shares with the next. The form starts at `150`. If you clear the field, Yew Search uses `200`. Keep it smaller than Chunk Size. |
-| Always Apply | Attach this config to every integration anyone in your organization adds from now on. See [Always Apply](#always-apply). |
+| Always Apply | Attach this config to every integration anyone in the config's organization adds from now on. See [Always Apply](#always-apply). |
 
 3. Click **Create**.
 
@@ -70,7 +71,7 @@ Attaching starts a reindex that embeds everything the integration has already sy
 
 ### Always Apply
 
-Turn on **Always Apply**, in the New Config form or with the switch on the config's card, and Yew Search attaches the config to every integration anyone in your organization adds from then on, not just yours. You don't need to attach it by hand. More than one config can have Always Apply on, and a new integration gets all of them.
+Turn on **Always Apply**, in the New Config form or with the switch on the config's card, and Yew Search attaches the config to every integration anyone in its organization adds from then on, not just yours. You don't need to attach it by hand. More than one config can have Always Apply on, and a new integration gets all of them.
 
 Always Apply only affects integrations added after you turn it on. It doesn't attach the config to integrations you already have; attach those by hand as above. Turning it off doesn't detach the config from anything.
 

@@ -27,7 +27,7 @@ Alex installed Yew Search and signed up first, so Alex owns the organization. Sa
 
 ## Organizations and Teams
 
-An **organization** is the top-level group, like a household or a company. Configs (embedding, summary, agent, rerank and citation) belong to an organization and are shared by everyone in it.
+An **organization** is the top-level group, like a household or a company. Configs (embedding, summary, agent, rerank and citation) belong to an organization and are shared by everyone in it. If you're in more than one organization, you choose which one when you create a config.
 
 A **team** is a group of people inside an organization. A person can be on many teams and in many organizations. Every organization starts with a **Main** team, and everyone who joins is put on it.
 

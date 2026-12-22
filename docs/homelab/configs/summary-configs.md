@@ -28,6 +28,7 @@ You need an API key for a chat model provider (Anthropic, OpenAI, Google or Mist
 
 | Field | What to enter |
 |---|---|
+| Organization | Only shown if you're in more than one. The organization the config belongs to: everyone in it can use the config. You need permission to create configs there. |
 | Name (optional) | A label for the dropdowns |
 | Provider | `anthropic`, `openai`, `ollama`, `google-genai` or `mistralai` |
 | Model | The model name, such as `claude-sonnet-5-5` |

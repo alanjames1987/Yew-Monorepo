@@ -6,6 +6,7 @@ import { systemCaller } from '../../../src/common/permission/caller';
 
 import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
 import {
   FAKE_LLM_API_KEY,
   FakeLlmServer,
@@ -145,6 +146,7 @@ describe('Organization membership access (e2e)', () => {
       .post('/v1/embedding-config')
       .set('Cookie', myCookie)
       .send({
+        organizationId: await defaultOrganizationId(options.dataSource),
         provider: 'openai',
         apiKey: FAKE_LLM_API_KEY,
         model: 'fake-embedding',

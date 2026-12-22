@@ -7,6 +7,7 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
 
 import {
   FAKE_LLM_API_KEY,
@@ -44,6 +45,7 @@ describe('SearchController rag (e2e)', () => {
       .post('/v1/rag-config')
       .set('Cookie', as)
       .send({
+        organizationId: await defaultOrganizationId(options.dataSource),
         provider: 'anthropic',
         apiKey: FAKE_LLM_API_KEY,
         model: FAKE_LLM_MODEL,
