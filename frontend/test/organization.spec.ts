@@ -10,6 +10,7 @@ import {
 import { login, seedAndLogin, seedUser, userMock } from './util/user.mock';
 import {
   createConfigViaApi,
+  defaultOrganizationId,
   seedUserIntegration,
   skipFirstRunTutorial,
 } from './util/seed';
@@ -40,12 +41,26 @@ async function post(page: Page, path: string, data: object): Promise<any> {
 const seedOrganization = (page: Page, name = 'Acme') =>
   post(page, 'organization', { name });
 
-// Joins the default organization, like any new account.
-const seedPerson = (
+// Into the default organization and its Main team
+async function seedPerson(
   page: Page,
   name = 'Jane Doe',
   email = 'jane@example.com',
-) => post(page, 'user', { name, email, password: 'Passw0rd!23' });
+): Promise<any> {
+  const organizationId = await defaultOrganizationId(page);
+  const res = await page.request.get(
+    `${BACKEND_URL}/v1/team?organizationId=${organizationId}`,
+  );
+  const { results } = await res.json();
+  const teamId = results.find((team: any) => team.isDefault).id;
+  return post(page, 'user', {
+    name,
+    email,
+    password: 'Passw0rd!23',
+    organizationId,
+    teamId,
+  });
+}
 
 test('creates and renames an organization, which has no Delete', async ({
   page,
