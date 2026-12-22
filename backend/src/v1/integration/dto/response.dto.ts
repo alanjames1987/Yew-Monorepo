@@ -1,6 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 import {
+  INTEGRATION_CATEGORIES,
+  IntegrationCategory,
+} from '../../../common/integration-loader/integration-loader.service';
+
+import {
   BaseReadManyResponseDTO,
   BaseReadOneResponseDTO,
 } from '../../../common/dto/responses';
@@ -109,6 +114,16 @@ export class IntegrationResult {
       "The edition the integration belongs to. 'enterprise' marks one meant for companies, such as Slack.",
   })
   public edition: 'community' | 'enterprise';
+
+  @ApiProperty({
+    type: String,
+    enum: INTEGRATION_CATEGORIES,
+    required: false,
+    example: 'email',
+    description:
+      'What kind of source it is, for grouping and filtering lists of integrations.',
+  })
+  public category?: IntegrationCategory;
 
   @ApiProperty({
     type: String,

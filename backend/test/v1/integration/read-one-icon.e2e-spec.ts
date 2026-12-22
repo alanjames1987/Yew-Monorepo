@@ -54,10 +54,12 @@ describe('IntegrationController (e2e)', () => {
         .expect(404);
     });
 
-    it('(error) throws 403 when not authenticated', async () => {
-      await request(app.getHttpServer())
-        .get('/v1/integration/hello-world/icon.png')
-        .expect(403);
+    it('(success) answers without signing in', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration/gmail/icon.png')
+        .expect(200);
+
+      expect(response.headers['content-type']).toBe('image/png');
     });
   });
 });

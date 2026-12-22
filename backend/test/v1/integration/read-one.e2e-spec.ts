@@ -117,10 +117,15 @@ describe('IntegrationController (e2e)', () => {
       );
     });
 
-    it('(error) throws 403 when not authenticated', async () => {
-      await request(app.getHttpServer())
-        .get('/v1/integration/hello-world')
-        .expect(403);
+    it('(success) answers without signing in', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration/gmail')
+        .expect(200);
+
+      expect(response.body.result).toMatchObject({
+        domain: 'gmail',
+        category: 'email',
+      });
     });
   });
 });

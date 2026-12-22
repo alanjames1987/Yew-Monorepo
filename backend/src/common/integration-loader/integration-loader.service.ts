@@ -27,6 +27,21 @@ export interface IntegrationManifestField {
   min?: number;
 }
 
+/** Where an integration is listed, such as on the website's Integrations page. */
+export const INTEGRATION_CATEGORIES = [
+  'email',
+  'calendar',
+  'files',
+  'issues',
+  'chat',
+  'notes',
+  'support',
+  'media',
+  'web',
+  'testing',
+] as const;
+export type IntegrationCategory = (typeof INTEGRATION_CATEGORIES)[number];
+
 export interface IntegrationManifest {
   domain: string;
   name: string;
@@ -65,6 +80,13 @@ export interface IntegrationManifest {
   // companies, such as Slack. Only a label for now; it doesn't hide anything.
   // Defaults to "community" when omitted.
   edition?: 'community' | 'enterprise';
+  // Left out of the integration list, so nobody new finds it to add it. It
+  // still loads and syncs, and the list returns it when asked for its domain
+  // (inDomains), so the people who already added it still see it.
+  hidden?: boolean;
+  // What kind of source it is, for grouping and filtering lists of
+  // integrations. Every integration has one (integration-loader.spec.ts).
+  category?: IntegrationCategory;
 }
 
 /** An integration's class, as its folder exports it. */

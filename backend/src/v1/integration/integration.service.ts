@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 
 import { CustomLoggerService } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
-import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
+import {
+  IntegrationCategory,
+  IntegrationLoaderService,
+} from '../../common/integration-loader/integration-loader.service';
 import { BACKEND_URL } from '../../common/config/secrets';
 import { isAscending } from '../../common/service/input';
 
@@ -36,6 +39,8 @@ export interface Integration {
   notice?: IntegrationNotice;
   // From the manifest's "edition", "community" when it has none
   edition: 'community' | 'enterprise';
+  // From the manifest's "category", such as "email" or "files"
+  category?: IntegrationCategory;
   // How it signs in, from the manifest's "authType": "oauth" connects through
   // the provider, "credentials" takes a token or password in a form
   authType: 'oauth' | 'credentials';
@@ -153,20 +158,30 @@ export class IntegrationService {
       // Convert to array of Integration domain objects
       let results: Omit<Integration, 'availability'>[] = Object.values(
         loadedIntegrations,
-      ).map((integration) => ({
-        domain: integration.manifest.domain,
-        name: integration.manifest.name,
-        description: integration.manifest.description,
-        version: integration.manifest.version,
-        author: integration.manifest.author,
-        manifest: integration.manifest.manifest,
-        controlFlow: integration.manifest.controlFlow,
-        configFlow: integration.manifest.configFlow,
-        display: integration.manifest.display ?? 'external',
-        notice: integration.manifest.notice,
-        edition: integration.manifest.edition ?? 'community',
-        authType: integration.manifest.authType ?? 'credentials',
-      }));
+      )
+        // A hidden one is still found by its domain, for the people who
+        // already added it
+        .filter((integration) => {
+          return (
+            !integration.manifest.hidden ||
+            (values.inDomains ?? []).includes(integration.manifest.domain)
+          );
+        })
+        .map((integration) => ({
+          domain: integration.manifest.domain,
+          name: integration.manifest.name,
+          description: integration.manifest.description,
+          version: integration.manifest.version,
+          author: integration.manifest.author,
+          manifest: integration.manifest.manifest,
+          controlFlow: integration.manifest.controlFlow,
+          configFlow: integration.manifest.configFlow,
+          display: integration.manifest.display ?? 'external',
+          notice: integration.manifest.notice,
+          edition: integration.manifest.edition ?? 'community',
+          category: integration.manifest.category,
+          authType: integration.manifest.authType ?? 'credentials',
+        }));
 
       // Interpolate variables in manifests
       const variables = {
@@ -305,6 +320,7 @@ export class IntegrationService {
         display: loadedIntegration.manifest.display ?? 'external',
         notice: loadedIntegration.manifest.notice,
         edition: loadedIntegration.manifest.edition ?? 'community',
+        category: loadedIntegration.manifest.category,
         authType: loadedIntegration.manifest.authType ?? 'credentials',
       };
 

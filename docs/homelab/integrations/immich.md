@@ -1,6 +1,7 @@
 ---
 title: Immich
 sidebar_label: Immich
+unlisted: true
 ---
 
 # Immich

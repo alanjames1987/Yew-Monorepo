@@ -49,7 +49,6 @@ const sidebars: SidebarsConfig = {
             'integrations/gmail',
             'integrations/google-calendar',
             'integrations/google-drive',
-            'integrations/immich',
             'integrations/jellyfin',
             'integrations/jira',
             'integrations/mattermost',

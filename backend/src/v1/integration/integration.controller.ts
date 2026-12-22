@@ -5,14 +5,11 @@ import {
   Param,
   Query,
   Res,
-  UseGuards,
 } from '@nestjs/common';
 
 import { ApiOkResponse, ApiParam, ApiTags } from '@nestjs/swagger';
 
 import { Response } from 'express';
-
-import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 
 import {
   IntegrationNotFoundError,
@@ -30,7 +27,8 @@ import {
 import { GrantPublic } from '../../common/auth/grant.decorator';
 
 @ApiTags('Integration')
-@UseGuards(AuthorizationGuard)
+// Open to anyone, signed in or not: the website lists the integrations from
+// here. It's only the manifests, the same on every install.
 @GrantPublic('The list of integration types is the same for everyone')
 @Controller({
   version: '1',

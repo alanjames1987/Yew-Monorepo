@@ -203,10 +203,56 @@ describe('IntegrationController (e2e)', () => {
       expect(domains.includes('hello-world')).toBe(false);
     });
 
-    it('(error) throws 403 when not authenticated', async () => {
-      await request(app.getHttpServer())
-        .get('/v1/integration?q=hello-world')
-        .expect(403);
+    // Immich's manifest says "hidden": true
+    it('(success) leaves a hidden integration out of the list and searches', async () => {
+      const all = await request(app.getHttpServer())
+        .get('/v1/integration?limit=100')
+        .set('Cookie', cookie)
+        .expect(200);
+      const domains = all.body.results.map((r: any) => r.domain);
+      expect(domains).not.toContain('immich');
+      expect(domains).toContain('hello-world');
+      expect(all.body.pagination.total).toBe(domains.length);
+
+      const searched = await request(app.getHttpServer())
+        .get('/v1/integration?q=immich')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(searched.body.pagination.total).toBe(0);
+    });
+
+    it('(success) still returns a hidden integration asked for by domain', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration?inDomains[]=immich&inDomains[]=hello-world')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      const domains = response.body.results.map((r: any) => r.domain).sort();
+      expect(domains).toEqual(['hello-world', 'immich']);
+    });
+
+    // The website lists the integrations from here
+    it('(success) answers without signing in, with each category', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration?limit=100')
+        .expect(200);
+
+      const gmail = response.body.results.find((r: any) => {
+        return r.domain === 'gmail';
+      });
+      expect(gmail).toMatchObject({
+        name: 'Gmail',
+        description: 'Your email in Gmail',
+        category: 'email',
+      });
+      expect(
+        response.body.results.map((r: any) => {
+          return r.domain;
+        }),
+      ).not.toContain('immich');
+      response.body.results.forEach((r: any) => {
+        expect(r.category).toEqual(expect.any(String));
+      });
     });
   });
 });
