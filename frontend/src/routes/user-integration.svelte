@@ -1,7 +1,11 @@
 <script lang="ts">
   import type { IntegrationFormField } from '$lib/integration-form';
   import { onMount } from 'svelte';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    getLiveRouteParam,
+    onRouteQueryChange,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
   import {
     Eye,
@@ -102,6 +106,16 @@
   let totalPages = $state(1);
   let totalItems = $state(0);
   let itemsPerPage = $state(10);
+
+  // Search: `searchText` is the box, `searchQuery` the search that's shown.
+  // The box waits a moment after typing before searching.
+  const SEARCH_DELAY_MS = 300;
+  let searchText = $state('');
+  let searchQuery = $state('');
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  // Only the newest request may update the list, so a slow answer to an old
+  // search can't replace a newer one
+  let latestRequest = 0;
 
   // domain -> catalog name, kept around so a rename's fallback label can be
   // recomputed without refetching the integration manifests.
@@ -355,11 +369,74 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /** Waits for typing to pause, then searches from the first page. */
+  function handleSearchInput(value: string) {
+    searchText = value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const query = value.trim();
+      if (query === searchQuery) {
+        return;
+      }
+      searchQuery = query;
+      currentPage = 1;
+      updateRouteQuery({ q: query || null, page: null });
+      fetchIntegrations();
+    }, SEARCH_DELAY_MS);
+  }
+
+  /** The people whose integrations the address asks for. */
+  function readSelectedUserIds(): string[] {
+    const usersParam = getLiveRouteParam('users');
+    if (usersParam === null) {
+      return me ? [me] : [];
+    }
+    const known = new Set(people.map((p) => p.id));
+    return usersParam.split(',').filter((id) => known.has(id) || id === me);
+  }
+
+  /** The page and search the address asks for. */
+  function readRouteState(): { page: number; query: string } {
+    const page = parseInt(getLiveRouteParam('page') ?? '', 10);
+    return {
+      page: !isNaN(page) && page > 0 ? page : 1,
+      query: (getLiveRouteParam('q') ?? '').trim(),
+    };
+  }
+
+  /**
+   * Shows what the address asks for, when it changed without this page
+   * being opened again: an edited address, back or forward.
+   */
+  function handleRouteQueryChange() {
+    if (!/^#\/user-integration(\?|$)/.test(window.location.hash)) {
+      return;
+    }
+    const { page, query } = readRouteState();
+    const userIds = readSelectedUserIds();
+    if (
+      page === currentPage &&
+      query === searchQuery &&
+      userIds.join(',') === selectedUserIds.join(',')
+    ) {
+      return;
+    }
+    clearTimeout(searchTimer);
+    currentPage = page;
+    searchQuery = query;
+    searchText = query;
+    selectedUserIds = userIds;
+    fetchIntegrations();
+  }
+
   /**
    * fetchIntegrations - Fetches integrations from API
    */
   async function fetchIntegrations() {
     if (selectedUserIds.length === 0) {
+      // Also drops any request still on its way
+      latestRequest++;
+      isLoading = false;
       integrations = [];
       totalItems = 0;
       totalPages = 1;
@@ -367,14 +444,20 @@
     }
 
     isLoading = true;
+    const request = ++latestRequest;
 
     try {
-      // Step 1: Fetch user integrations with pagination
+      // Step 1: Fetch user integrations with pagination, by name
       const skip = (currentPage - 1) * itemsPerPage;
       const query = new URLSearchParams({
         skip: String(skip),
         limit: String(itemsPerPage),
+        sortKey: 'name',
+        sortValue: 'asc',
       });
+      if (searchQuery) {
+        query.set('q', searchQuery);
+      }
       for (const userId of selectedUserIds) {
         query.append('inUserIds', userId);
       }
@@ -391,6 +474,9 @@
       }
 
       const userIntegrationsData = await userIntegrationsResponse.json();
+      if (request !== latestRequest) {
+        return;
+      }
       const userIntegrations: UserIntegration[] = userIntegrationsData.results;
 
       // Update pagination based on user-integrations total
@@ -425,6 +511,9 @@
       }
 
       const integrationsData = await integrationsResponse.json();
+      if (request !== latestRequest) {
+        return;
+      }
       const integrationManifests: IntegrationManifest[] =
         integrationsData.results;
 
@@ -469,7 +558,9 @@
       console.error('Failed to fetch integrations:', error);
       // Could add toast notification here
     } finally {
-      isLoading = false;
+      if (request === latestRequest) {
+        isLoading = false;
+      }
     }
   }
 
@@ -478,18 +569,15 @@
   onMount(async () => {
     // Read URL query parameters
     const urlParams = new URLSearchParams(window.location.search);
-    const page = getRouteParam('page');
     const success = urlParams.get('success');
     const error = urlParams.get('error');
     const message = urlParams.get('message');
 
-    // Set page from URL if present
-    if (page) {
-      const pageNum = parseInt(page, 10);
-      if (!isNaN(pageNum) && pageNum > 0) {
-        currentPage = pageNum;
-      }
-    }
+    // Page and search from the address
+    const routeState = readRouteState();
+    currentPage = routeState.page;
+    searchQuery = routeState.query;
+    searchText = routeState.query;
 
     // Handle post-reauth redirect messages
     if (success === 'true' && message) {
@@ -525,16 +613,17 @@
       });
     }
 
-    const usersParam = getRouteParam('users');
-    const known = new Set(people.map((p) => p.id));
-    selectedUserIds =
-      usersParam === null
-        ? me
-          ? [me]
-          : []
-        : usersParam.split(',').filter((id) => known.has(id) || id === me);
+    selectedUserIds = readSelectedUserIds();
 
     await fetchIntegrations();
+  });
+
+  $effect(() => {
+    const stopListening = onRouteQueryChange(handleRouteQueryChange);
+    return () => {
+      stopListening();
+      clearTimeout(searchTimer);
+    };
   });
 </script>
 
@@ -550,7 +639,7 @@
       </p>
     </header>
 
-    <div class="mb-6 flex items-center gap-3">
+    <div class="mb-6 flex flex-wrap items-center gap-3">
       <span class="text-muted-foreground text-sm" id="integration-people-label"
         >Showing</span
       >
@@ -577,6 +666,14 @@
           {/each}
         </SelectContent>
       </Select>
+      <Input
+        type="search"
+        placeholder="Search integrations"
+        aria-label="Search integrations"
+        class="w-full sm:w-72"
+        value={searchText}
+        oninput={(event) => handleSearchInput(event.currentTarget.value)}
+      />
     </div>
 
     <!-- Loading State -->
@@ -605,7 +702,9 @@
         <p class="text-muted-foreground text-lg">
           {selectedUserIds.length === 0
             ? 'Choose someone to see their integrations'
-            : 'No integrations available'}
+            : searchQuery
+              ? `No integrations match "${searchQuery}"`
+              : 'No integrations available'}
         </p>
       </div>
 

@@ -3,7 +3,11 @@ import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, seedUser, userMock } from './util/user.mock';
-import { seedUserIntegration, shareWithMain } from './util/seed';
+import {
+  seedUserIntegration,
+  shareWithMain,
+  skipFirstRunTutorial,
+} from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -234,4 +238,41 @@ test('View Details is a link to the integration page', async ({ page }) => {
 
   await link.click();
   await expect.poll(() => page.url()).toContain(`#/user-integration/${id}`);
+});
+
+test('lists by name, follows page= in the address, and searches', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  // Seeded out of order, so the list has to sort them
+  for (const number of [12, 3, 7, 1, 10, 5, 2, 11, 9, 4, 8, 6]) {
+    await seedUserIntegration(db, userId, {
+      name: `Integration ${String(number).padStart(2, '0')}`,
+    });
+  }
+
+  await page.goto('/#/user-integration');
+  const names = page.locator('ul li h2');
+  await expect(names).toHaveCount(10);
+  await expect(names.first()).toHaveText('Integration 01');
+  await expect(names.last()).toHaveText('Integration 10');
+
+  // Editing the address, not clicking a page button
+  await page.evaluate(() => {
+    window.location.hash = '#/user-integration?page=2';
+  });
+  await expect(names).toHaveText(['Integration 11', 'Integration 12']);
+
+  await page.goBack();
+  await expect(names.first()).toHaveText('Integration 01');
+
+  // Search goes back to the first page and is kept in the address
+  await page.getByLabel('Search integrations').fill('07');
+  await expect(names).toHaveText(['Integration 07']);
+  await expect(page).toHaveURL(/#\/user-integration\?q=07$/);
+
+  await page.reload();
+  await expect(names).toHaveText(['Integration 07']);
 });

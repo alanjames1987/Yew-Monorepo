@@ -4,7 +4,11 @@
     IntegrationFormField,
   } from '$lib/integration-form';
   import { onMount } from 'svelte';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    getLiveRouteParam,
+    onRouteQueryChange,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import IconButton from '$lib/components/IconButton.svelte';
@@ -81,6 +85,16 @@
   let totalPages = $state(1);
   let totalItems = $state(0);
   let itemsPerPage = $state(10);
+
+  // Search: `searchText` is the box, `searchQuery` the search that's shown.
+  // The box waits a moment after typing before searching.
+  const SEARCH_DELAY_MS = 300;
+  let searchText = $state('');
+  let searchQuery = $state('');
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  // Only the newest request may update the list, so a slow answer to an old
+  // search can't replace a newer one
+  let latestRequest = 0;
 
   // handlers
 
@@ -271,16 +285,68 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /** Waits for typing to pause, then searches from the first page. */
+  function handleSearchInput(value: string) {
+    searchText = value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const query = value.trim();
+      if (query === searchQuery) {
+        return;
+      }
+      searchQuery = query;
+      currentPage = 1;
+      updateRouteQuery({ q: query || null, page: null });
+      fetchIntegrations();
+    }, SEARCH_DELAY_MS);
+  }
+
+  /** The page and search the address asks for. */
+  function readRouteState(): { page: number; query: string } {
+    const page = parseInt(getLiveRouteParam('page') ?? '', 10);
+    return {
+      page: !isNaN(page) && page > 0 ? page : 1,
+      query: (getLiveRouteParam('q') ?? '').trim(),
+    };
+  }
+
+  /**
+   * Shows what the address asks for, when it changed without this page
+   * being opened again: an edited address, back or forward.
+   */
+  function handleRouteQueryChange() {
+    if (!/^#\/integration(\?|$)/.test(window.location.hash)) {
+      return;
+    }
+    const { page, query } = readRouteState();
+    if (page === currentPage && query === searchQuery) {
+      return;
+    }
+    clearTimeout(searchTimer);
+    currentPage = page;
+    searchQuery = query;
+    searchText = query;
+    fetchIntegrations();
+  }
+
   /**
    * fetchIntegrations - Fetches integrations from API
    */
   async function fetchIntegrations() {
     isLoading = true;
+    const request = ++latestRequest;
 
     try {
       const skip = (currentPage - 1) * itemsPerPage;
+      const query = new URLSearchParams({
+        skip: String(skip),
+        limit: String(itemsPerPage),
+      });
+      if (searchQuery) {
+        query.set('q', searchQuery);
+      }
       const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/integration?skip=${skip}&limit=${itemsPerPage}`,
+        `${config.BACKEND_URL}/v1/integration?${query}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
@@ -292,6 +358,9 @@
       }
 
       const data = await response.json();
+      if (request !== latestRequest) {
+        return;
+      }
 
       integrations = data.results;
       totalPages = Math.ceil(data.pagination.total / itemsPerPage);
@@ -302,7 +371,9 @@
         description: 'Failed to load integrations. Please try again.',
       });
     } finally {
-      isLoading = false;
+      if (request === latestRequest) {
+        isLoading = false;
+      }
     }
   }
 
@@ -344,18 +415,21 @@
       });
     }
 
-    // Read page URL query parameter
-    const page = getRouteParam('page');
-
-    // Set page from URL if present
-    if (page) {
-      const pageNum = parseInt(page, 10);
-      if (!isNaN(pageNum) && pageNum > 0) {
-        currentPage = pageNum;
-      }
-    }
+    // Page and search from the address
+    const { page, query } = readRouteState();
+    currentPage = page;
+    searchQuery = query;
+    searchText = query;
 
     await Promise.all([fetchIntegrations(), fetchIntegrationConfigs()]);
+  });
+
+  $effect(() => {
+    const stopListening = onRouteQueryChange(handleRouteQueryChange);
+    return () => {
+      stopListening();
+      clearTimeout(searchTimer);
+    };
   });
 </script>
 
@@ -375,6 +449,17 @@
         Connect data sources to search through your content
       </p>
     </header>
+
+    <div class="mb-6">
+      <Input
+        type="search"
+        placeholder="Search integrations"
+        aria-label="Search integrations"
+        class="w-full sm:w-72"
+        value={searchText}
+        oninput={(event) => handleSearchInput(event.currentTarget.value)}
+      />
+    </div>
 
     <!-- Loading State -->
     {#if isLoading}
@@ -399,7 +484,11 @@
       <!-- Empty State -->
     {:else if integrations.length === 0}
       <div class="py-12 text-center">
-        <p class="text-muted-foreground text-lg">No integrations available</p>
+        <p class="text-muted-foreground text-lg">
+          {searchQuery
+            ? `No integrations match "${searchQuery}"`
+            : 'No integrations available'}
+        </p>
       </div>
 
       <!-- Integration List -->

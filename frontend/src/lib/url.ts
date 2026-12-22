@@ -55,3 +55,35 @@ export function updateRouteQuery(
   url.hash = qs ? `${path}?${qs}` : path;
   window.history.pushState({}, '', url);
 }
+
+/**
+ * Read a query parameter from the live hash querystring. Unlike
+ * getRouteParam, this is current even after updateRouteQuery's pushState,
+ * which doesn't update svelte-spa-router's $querystring store.
+ */
+export function getLiveRouteParam(name: string): string | null {
+  const hash = window.location.hash;
+  const queryIndex = hash.indexOf('?');
+  return new URLSearchParams(
+    queryIndex === -1 ? '' : hash.slice(queryIndex + 1),
+  ).get(name);
+}
+
+/**
+ * Call `handler` whenever the address changes without the page component
+ * being mounted again: an edited address, back or forward. svelte-spa-router
+ * keeps the same component when only the querystring changes, so a page that
+ * reads its state from the address only in onMount would miss these.
+ * Listens to both hashchange (an edited address) and popstate (back and
+ * forward over entries updateRouteQuery pushed, which fire no hashchange).
+ * A change can fire both, so the handler should ignore a state it already
+ * shows. Returns a function that stops listening.
+ */
+export function onRouteQueryChange(handler: () => void): () => void {
+  window.addEventListener('hashchange', handler);
+  window.addEventListener('popstate', handler);
+  return () => {
+    window.removeEventListener('hashchange', handler);
+    window.removeEventListener('popstate', handler);
+  };
+}
