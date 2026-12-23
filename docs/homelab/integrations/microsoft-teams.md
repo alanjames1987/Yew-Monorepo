@@ -13,6 +13,10 @@ Indexes the conversations in your Teams channels and your chats. You connect it 
 
 Yew Search asks Microsoft for read-only access to your teams and chats. It can't post, change or delete anything.
 
+:::info Work or School Accounts Only
+Microsoft Teams needs a work or school account on Microsoft 365, such as `you@your-company.com` or `you@your-company.onmicrosoft.com`. Teams for personal use, at teams.live.com with an outlook.com or hotmail.com account, can't be read by apps, so Yew Search can't index it.
+:::
+
 :::note New
 This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
 :::
@@ -52,7 +56,7 @@ In the steps below, `<BACKEND_URL>` means that value.
 2. Next to **Microsoft Teams**, click **Configure Integration**.
 3. Paste the **Application (Client) ID**, the **Client Secret** and the **Directory (Tenant) ID**, then click **Save Configuration**.
 
-The tenant ID can stay empty only when the app was registered for accounts in any organization or personal accounts.
+Enter the tenant ID: Teams is always in your organization's directory.
 
 ## 3. Connect Your Account
 

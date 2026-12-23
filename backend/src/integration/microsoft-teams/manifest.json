@@ -3,7 +3,7 @@
   "domain": "microsoft-teams",
   "name": "Microsoft Teams",
   "version": "1.0.0",
-  "description": "Channel conversations and chats in Microsoft Teams",
+  "description": "Channel conversations and chats in Microsoft Teams for work or school (Microsoft 365)",
   "category": "chat",
   "keywords": ["microsoft 365", "office 365", "team chat"],
   "author": "Yew Search",
@@ -12,7 +12,7 @@
   "edition": "enterprise",
   "notice": {
     "title": "Beta",
-    "message": "Microsoft Teams has only been tested against made-up answers that follow Microsoft Graph's API reference. It asks for read-only access to your teams and chats, so it can't post, change or delete anything."
+    "message": "Microsoft Teams needs a work or school account on Microsoft 365. Teams for personal use (teams.live.com) can't be read by apps. Microsoft Teams has only been tested against made-up answers that follow Microsoft Graph's API reference. It asks for read-only access to your teams and chats, so it can't post, change or delete anything."
   },
   "configFlow": [
     {
@@ -46,7 +46,7 @@
       "label": "Authorize Microsoft Teams Access",
       "url": "{{BACKEND_URL}}/v1/user-integration/oauth/microsoft-teams/authorize",
       "buttonText": "Connect to Microsoft Teams",
-      "helpText": "Click the button above to sign in with Microsoft and allow read-only access to your teams and chats",
+      "helpText": "Click the button above to sign in with your work or school Microsoft account and allow read-only access to your teams and chats",
       "openInNewTab": true
     }
   ],

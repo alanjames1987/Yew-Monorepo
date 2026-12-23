@@ -43,7 +43,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Jira](/homelab/integrations/jira) | Issues and comments in your projects | An Atlassian API token |
 | [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
 | [Microsoft Outlook](/homelab/integrations/outlook) | Your email in Outlook and Microsoft 365 | An app you register in Microsoft Entra |
-| [Microsoft Teams](/homelab/integrations/microsoft-teams) | Channel conversations and chats | An app you register in Microsoft Entra |
+| [Microsoft Teams](/homelab/integrations/microsoft-teams) | Channel conversations and chats | A Microsoft 365 work or school account, and an app you register in Microsoft Entra |
 | [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Calendar](/homelab/integrations/nextcloud-calendar) | The events in your calendars | A Nextcloud app password |
 | [Nextcloud Notes](/homelab/integrations/nextcloud-notes) | Your notes | A Nextcloud app password |
