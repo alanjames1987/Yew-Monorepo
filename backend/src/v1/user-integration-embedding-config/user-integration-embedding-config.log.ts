@@ -42,5 +42,9 @@ export const userIntegrationEmbeddingConfigLogs = createLogs(
     deleteOneComplete: 'User integration embedding config $ID deleted',
     deleteOneNotFoundError:
       'User integration embedding config deletion failed - not found for id: $ID',
+
+    // softDeleteByUserIntegrationId method
+    softDeleteByUserIntegrationIdComplete:
+      'Deleted $COUNT embedding config link(s) of deleted user integration $USER_INTEGRATION_ID',
   },
 );

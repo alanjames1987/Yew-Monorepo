@@ -398,6 +398,31 @@ export class UserIntegrationEmbeddingConfigService {
     return this.toDomain(entity);
   }
 
+  /**
+   * Called by UserIntegrationService.deleteOne: a deleted integration's
+   * embedding config links go with it, like its content. No permission
+   * check here: the caller already checked it may delete the integration.
+   */
+  async softDeleteByUserIntegrationId(
+    userIntegrationId: string,
+  ): Promise<void> {
+    const result = await this.repository.softDelete({ userIntegrationId });
+    this.logger.logWithContext(
+      userIntegrationEmbeddingConfigLogs.softDeleteByUserIntegrationIdComplete.replace(
+        {
+          count: result.affected ?? 0,
+          userIntegrationId,
+        },
+      ),
+      {
+        module: 'UserIntegrationEmbeddingConfigService',
+        method: 'softDeleteByUserIntegrationId',
+        ...this.contextService.getLoggingContext(),
+        userIntegrationId,
+      },
+    );
+  }
+
   async deleteOne(
     values: UserIntegrationEmbeddingConfigDeleteOneInput,
   ): Promise<void> {

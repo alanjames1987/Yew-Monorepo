@@ -960,10 +960,13 @@ export class UserIntegrationService {
 
       await this.userIntegrationRepository.softRemove(entity);
 
-      // Cascade: a deleted integration shouldn't leave its content behind
-      // still readable/searchable. Separate call rather than a DB-level
+      // Cascade: a deleted integration shouldn't leave its content (still
+      // readable/searchable) or its embedding config links behind. Separate call rather than a DB-level
       // cascade since the two entities live in different modules/services.
       await this.userIntegrationContentService.softDeleteByUserIntegrationId(
+        values.id,
+      );
+      await this.userIntegrationEmbeddingConfigService.softDeleteByUserIntegrationId(
         values.id,
       );
 

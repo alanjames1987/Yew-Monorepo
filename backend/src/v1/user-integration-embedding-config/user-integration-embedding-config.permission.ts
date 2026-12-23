@@ -41,6 +41,12 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
       internal:
         'UserIntegrationService.createOne, attaching the always-apply configs',
     },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
+    softDeleteByUserIntegrationId: {
+      internal:
+        'UserIntegrationService.deleteOne, deleting the links of the integration it deletes',
+    },
     // Includes rows whose userId is you, if you hold
     // userIntegrationEmbeddingConfig.read in any organization. Also rows of
     // integrations shared with a team you're on. Every other row is left out,

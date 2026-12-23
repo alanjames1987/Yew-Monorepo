@@ -144,6 +144,24 @@ describe('Always Apply embedding configs (e2e)', () => {
     expect(enqueueReindex).toHaveBeenCalledWith(userIntegrationId);
   });
 
+  it('(success) deleting the integration deletes its embedding config links too', async () => {
+    const configId = await createConfig({ alwaysApply: true });
+    const userIntegrationId = await createIntegration();
+    expect(await attachedConfigIds(userIntegrationId)).toEqual([configId]);
+
+    await request(app.getHttpServer())
+      .delete(`/v1/user-integration/${userIntegrationId}`)
+      .set('Cookie', cookie)
+      .expect(204);
+
+    expect(await attachedConfigIds(userIntegrationId)).toEqual([]);
+    const [{ count }] = await options.dataSource.query(
+      'SELECT count(*)::int AS count FROM user_integration_embedding_config WHERE user_integration_id = $1 AND deleted_at IS NOT NULL',
+      [userIntegrationId],
+    );
+    expect(count).toBe(1);
+  });
+
   it('(success) attaches nothing when no config is Always Apply', async () => {
     await createConfig();
 
