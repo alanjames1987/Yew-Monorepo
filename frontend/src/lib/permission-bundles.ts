@@ -33,15 +33,15 @@ const isRead = (permission: string) =>
   resourceOf(permission) === 'search';
 
 const MANAGE_PEOPLE = new Set([
-  'organization.updateOne',
-  'organizationUser.createOne',
-  'organizationUser.deleteOne',
-  'team.createOne',
-  'team.updateOne',
-  'team.deleteOne',
-  'teamUser.createOne',
-  'teamUser.deleteOne',
-  'user.createOne',
+  'organization.update',
+  'organizationUser.create',
+  'organizationUser.delete',
+  'team.create',
+  'team.update',
+  'team.delete',
+  'teamUser.create',
+  'teamUser.delete',
+  'user.create',
 ]);
 
 // Order matters: the first match wins, and "use" catches the rest
@@ -75,7 +75,7 @@ export const BUNDLES: Bundle[] = [
     matches: (p) =>
       (CONFIGS.includes(resourceOf(p)) && !isRead(p)) ||
       (resourceOf(p) === 'userSetting' && isOthers(p)) ||
-      p === 'oauthClient.deleteOne',
+      p === 'oauthClient.delete',
   },
   {
     key: 'pick-configs',

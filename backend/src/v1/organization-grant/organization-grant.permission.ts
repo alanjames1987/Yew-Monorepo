@@ -14,11 +14,11 @@ export const organizationGrantRecipe = defineRecipe<
   entity: OrganizationGrantEntity,
   methods: {
     // Includes rows whose organizationId is an organization where you hold
-    // organizationGrant.readMany. Every other row is left out, and without
+    // organizationGrant.read. Every other row is left out, and without
     // the grant no rows match.
     readMany: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // organizationGrant.updateMany. The grants to replace are looked up
+    // organizationGrant.update. The grants to replace are looked up
     // through this filter, so an organization outside it is "not found".
     updateMany: { rows: { field: 'organizationId', is: 'organizations' } },
     // No restriction here: only another service calls this, and that

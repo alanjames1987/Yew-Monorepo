@@ -47,7 +47,7 @@ export class OauthConsentController {
 
   @Get()
   @ApiOkResponse({ type: OauthConsentReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: OauthConsentReadManyQueryDTO,
@@ -66,7 +66,7 @@ export class OauthConsentController {
 
   @Get(':id')
   @ApiOkResponse({ type: OauthConsentReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -87,7 +87,7 @@ export class OauthConsentController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

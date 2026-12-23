@@ -13,16 +13,16 @@ describe('hasGrantResource / hasGrantAction', () => {
   });
 
   it('matches the resource on the first segment only', () => {
-    expect(hasGrantResource(['user.readOne'], 'user')).toBe(true);
-    expect(hasGrantResource(['userSession.readOne'], 'user')).toBe(false);
+    expect(hasGrantResource(['user.read'], 'user')).toBe(true);
+    expect(hasGrantResource(['userSession.read'], 'user')).toBe(false);
     expect(hasGrantResource([], 'user')).toBe(false);
   });
 
   it('matches the action on the first two segments', () => {
-    const grants = ['userIntegration.readMany.others'];
-    expect(hasGrantAction(grants, 'userIntegration', 'readMany')).toBe(true);
-    expect(hasGrantAction(grants, 'userIntegration', 'readOne')).toBe(false);
-    expect(hasGrantAction(grants, 'user', 'readMany')).toBe(false);
+    const grants = ['userIntegration.read.others'];
+    expect(hasGrantAction(grants, 'userIntegration', 'read')).toBe(true);
+    expect(hasGrantAction(grants, 'userIntegration', 'update')).toBe(false);
+    expect(hasGrantAction(grants, 'user', 'read')).toBe(false);
   });
 });
 
@@ -33,14 +33,14 @@ describe('HasGrantResource', () => {
     // @ts-expect-error not an action
     expect(() => HasGrantAction('nope')).not.toThrow();
     // @ts-expect-error .others is not part of an action
-    expect(() => HasGrantAction('readMany.others')).not.toThrow();
+    expect(() => HasGrantAction('read.others')).not.toThrow();
   });
 
   it('adds GrantGuard to the controller', () => {
     @HasGrantResource('team')
     class TeamController {
       @Get()
-      @HasGrantAction('readMany')
+      @HasGrantAction('read')
       readMany() {}
     }
     expect(Reflect.getMetadata(GUARDS_METADATA, TeamController)).toEqual([
@@ -66,7 +66,7 @@ describe('HasGrantResource', () => {
       @HasGrantResource('team')
       class TeamController {
         @Get()
-        @HasGrantAction('readMany')
+        @HasGrantAction('read')
         readMany() {}
 
         helper() {}
@@ -81,11 +81,11 @@ describe('HasGrantResource', () => {
       @HasGrantResource('oauthClient')
       class OauthClientController {
         @Get()
-        @HasGrantAction('createOne')
+        @HasGrantAction('create')
         createOne() {}
       }
       return OauthClientController;
-    }).toThrow('oauthClient.createOne is not a permission');
+    }).toThrow('oauthClient.create is not a permission');
   });
 
   it('refuses an excluded name that is not a method', () => {
@@ -93,7 +93,7 @@ describe('HasGrantResource', () => {
       @HasGrantResource('userSession', { exclude: ['create'] })
       class UserSessionController {
         @Get()
-        @HasGrantAction('readMany')
+        @HasGrantAction('read')
         readMany() {}
       }
       return UserSessionController;
@@ -105,7 +105,7 @@ describe('HasGrantResource', () => {
       @HasGrantResource('userSession', { exclude: ['readMany'] })
       class UserSessionController {
         @Get()
-        @HasGrantAction('readMany')
+        @HasGrantAction('read')
         readMany() {}
       }
       return UserSessionController;
@@ -122,7 +122,7 @@ describe('GrantGuard', () => {
     readMe() {}
 
     @Get()
-    @HasGrantAction('readMany')
+    @HasGrantAction('read')
     readMany() {}
   }
 
@@ -172,15 +172,15 @@ describe('GrantGuard', () => {
   });
 
   it('allows the action with a matching grant and keeps the grants', async () => {
-    const { guard, context, req } = setup(['userSession.readMany']);
+    const { guard, context, req } = setup(['userSession.read']);
     await expect(guard.canActivate(context('readMany'))).resolves.toBe(true);
     expect(req.user).toBe(user);
-    expect(req.grants).toEqual(['userSession.readMany']);
+    expect(req.grants).toEqual(['userSession.read']);
     // and who services act for
     expect(req.caller).toEqual({
       kind: 'user',
       userId: user.id,
-      grants: [{ permission: 'userSession.readMany', organizationId: 'org-1' }],
+      grants: [{ permission: 'userSession.read', organizationId: 'org-1' }],
     });
   });
 
@@ -190,16 +190,16 @@ describe('GrantGuard', () => {
   });
 
   it('refuses without any grant on the resource', async () => {
-    const { guard, context } = setup(['user.readMany']);
+    const { guard, context } = setup(['user.read']);
     await expect(guard.canActivate(context('readMany'))).rejects.toThrow(
       new ForbiddenException('Missing a grant for userSession'),
     );
   });
 
   it('refuses a grant on the resource for another action', async () => {
-    const { guard, context } = setup(['userSession.deleteOne']);
+    const { guard, context } = setup(['userSession.delete']);
     await expect(guard.canActivate(context('readMany'))).rejects.toThrow(
-      new ForbiddenException('Missing the grant userSession.readMany'),
+      new ForbiddenException('Missing the grant userSession.read'),
     );
   });
 

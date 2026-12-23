@@ -45,7 +45,8 @@ export interface ReferenceRule {
 // What one service method is allowed to do. One of these kinds:
 //
 // - rows / values / references: the method acts for a caller, under the
-//   grant `resource.permission` (permission defaults to the method name)
+//   grant `resource.permission` (permission defaults to the method's action,
+//   see actionOfMethod)
 // - all: any row, as long as the caller holds the grant in some
 //   organization (for tables that belong to nobody yet)
 // - own: only the caller's own records, with no grant needed (your
@@ -86,6 +87,13 @@ export interface Recipe<Entity, Service> {
   entity?: new (...args: any[]) => Entity;
   // Every public method of the service needs an entry, or it won't compile
   methods: { [Key in keyof MethodsOf<Service>]: MethodRule<Entity> };
+}
+
+// The permission action a method checks when its rule names none: the
+// method name without One or Many (readOne and readMany both check read,
+// Trello DEKKnFvr). Any other method name is its own action (sync).
+export function actionOfMethod(method: string): string {
+  return method.replace(/^(create|read|update|delete)(One|Many)$/, '$1');
 }
 
 // Identity function: gives the recipe its types and nothing else. The

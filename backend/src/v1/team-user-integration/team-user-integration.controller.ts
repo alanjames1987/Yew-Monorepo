@@ -60,7 +60,7 @@ export class TeamUserIntegrationController {
   @Post()
   @ApiBody({ type: TeamUserIntegrationCreateOneBodyDTO })
   @ApiCreatedResponse({ type: TeamUserIntegrationCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: TeamUserIntegrationCreateOneBodyDTO,
@@ -85,7 +85,7 @@ export class TeamUserIntegrationController {
 
   @Get()
   @ApiOkResponse({ type: TeamUserIntegrationReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: TeamUserIntegrationReadManyQueryDTO,
@@ -101,7 +101,7 @@ export class TeamUserIntegrationController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,

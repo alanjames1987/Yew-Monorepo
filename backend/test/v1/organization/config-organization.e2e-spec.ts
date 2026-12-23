@@ -194,7 +194,7 @@ describe('Configs in an organization other than the default (e2e)', () => {
     // Acme's owner gives the admin the create grant in Acme
     await options.dataSource.query(
       `INSERT INTO organization_grant (organization_id, user_id, permission)
-       VALUES ($1, $2, 'ragConfig.createOne')`,
+       VALUES ($1, $2, 'ragConfig.create')`,
       [acmeId, adminId],
     );
 

@@ -29,7 +29,7 @@ export class AgentConfigHistoryController {
 
   @Get()
   @ApiOkResponse({ type: AgentConfigHistoryReadManyResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: AgentConfigHistoryReadManyQueryDTO,

@@ -77,7 +77,7 @@ export class UserIntegrationEmbeddingConfigController {
   @ApiCreatedResponse({
     type: UserIntegrationEmbeddingConfigCreateOneResponseDTO,
   })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: UserIntegrationEmbeddingConfigCreateOneBodyDTO,
@@ -143,7 +143,7 @@ export class UserIntegrationEmbeddingConfigController {
 
   @Get()
   @ApiOkResponse({ type: UserIntegrationEmbeddingConfigReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationEmbeddingConfigReadManyQueryDTO,
@@ -162,7 +162,7 @@ export class UserIntegrationEmbeddingConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: UserIntegrationEmbeddingConfigReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -180,7 +180,7 @@ export class UserIntegrationEmbeddingConfigController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

@@ -106,7 +106,7 @@ export class TeamUserService {
     }
 
     // Only onto a team in an organization where the caller holds
-    // teamUser.createOne
+    // teamUser.create
     await assertWrite(manager, teamUserRecipe, 'createOne', values.caller, {
       organizationId: team.organizationId,
     });

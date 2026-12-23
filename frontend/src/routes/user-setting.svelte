@@ -175,11 +175,11 @@
       `${config.BACKEND_URL}/v1/${endpoint}?limit=100`,
       { method: 'GET', headers: { 'Content-Type': 'application/json' } },
     );
-    // Picking one takes reading it too (QapeQbl2)
+    // Picking one takes reading configs (Trello DEKKnFvr)
     const kind = endpoint.replace('-config', '');
     if (
       response.status === 403 ||
-      !canAny(await loadPermissions(), [`${kind}Config.readOne`])
+      !canAny(await loadPermissions(), [`${kind}Config.read`])
     ) {
       return null;
     }

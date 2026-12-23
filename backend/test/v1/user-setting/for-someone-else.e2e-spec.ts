@@ -169,24 +169,6 @@ describe('Settings chosen by an admin (e2e)', () => {
       expect(response.body.result.query.ragConfigId).toBe(ragConfigId);
     });
 
-    it('someone who can list configs but not read them gets their settings (QapeQbl2)', async () => {
-      await onlyPermissions(options.dataSource, memberId, [
-        ...NO_CONFIG_READS,
-        'ragConfig.readMany',
-      ]);
-      // They can list them, but not pick one
-      await request(server())
-        .get('/v1/rag-config')
-        .set('Cookie', memberCookie)
-        .expect(200);
-      const response = await request(server())
-        .post('/v1/search-query')
-        .set('Cookie', memberCookie)
-        .send({ q: 'hello' })
-        .expect(201);
-      expect(response.body.result.query.ragConfigId).toBe(ragConfigId);
-    });
-
     it('someone who can pick configs keeps their choice, none included', async () => {
       await request(server())
         .patch('/v1/user-setting')

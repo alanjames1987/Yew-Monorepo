@@ -81,7 +81,7 @@ export class UserIntegrationController {
   @Post()
   @ApiBody({ type: UserIntegrationCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserIntegrationCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: UserIntegrationCreateOneBodyDTO,
@@ -113,7 +113,7 @@ export class UserIntegrationController {
 
   @Get()
   @ApiOkResponse({ type: UserIntegrationReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationReadManyQueryDTO,
@@ -138,7 +138,7 @@ export class UserIntegrationController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserIntegrationReauthUrlResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async getReauthUrl(
     @Req() req: any, // Use 'any' to access session
     @Param('id') id: string,
@@ -193,7 +193,7 @@ export class UserIntegrationController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserIntegrationReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -224,7 +224,7 @@ export class UserIntegrationController {
   })
   @ApiBody({ type: UserIntegrationUpdateOneBodyDTO })
   @ApiOkResponse({ type: UserIntegrationUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -260,7 +260,7 @@ export class UserIntegrationController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -279,7 +279,7 @@ export class UserIntegrationController {
   }
 
   @Get('oauth/:integration/authorize')
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async authorize(
     @Param('integration') integration: string,
     @Query('name') name: string,

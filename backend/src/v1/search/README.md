@@ -43,8 +43,8 @@ Summaries and agent answers live in their own tables, `rag_output` and `agent_ou
 | Method | Path                     | Grant                 | What it does                                                                 |
 | ------ | ------------------------ | --------------------- | ---------------------------------------------------------------------------- |
 | POST   | `/v1/search-query`       | none (own row only)   | Saves a search and returns it with its id                                    |
-| GET    | `/v1/search-query`       | `searchQuery.readMany` | Search history, newest first. Supports `skip`, `limit`, `userId`, `inSources`, `ninSources` |
-| GET    | `/v1/search-query/:id`   | `searchQuery.readOne` | One search, used to restore an open history item on refresh                  |
+| GET    | `/v1/search-query`       | `searchQuery.read` | Search history, newest first. Supports `skip`, `limit`, `userId`, `inSources`, `ninSources` |
+| GET    | `/v1/search-query/:id`   | `searchQuery.read` | One search, used to restore an open history item on refresh                  |
 
 ### Search (`search.controller.ts`)
 
@@ -81,8 +81,8 @@ Once an SSE stream has started the status is locked at 200, so errors after that
 | `SearchService`      | `searchForRag(caller, values)`      | `search.rag`; same row scope                                                                         |
 | `SearchQueryService` | `createOne({ caller, query, source, … })` | No grant; the row's `userId` is always the caller                                              |
 | `SearchQueryService` | `setTopResultsIfEmpty(caller, id, topResults)` | Own rows only; writes only while `top_results` is null                                    |
-| `SearchQueryService` | `readOne({ caller, id })`           | `searchQuery.readOne`; own rows, or any org member's with `.others`. Returns null when not reachable |
-| `SearchQueryService` | `readMany({ caller, … })`           | `searchQuery.readMany`; same row scope                                                               |
+| `SearchQueryService` | `readOne({ caller, id })`           | `searchQuery.read`; own rows, or any org member's with `.others`. Returns null when not reachable |
+| `SearchQueryService` | `readMany({ caller, … })`           | `searchQuery.read`; same row scope                                                               |
 | `SearchRagService`   | `summarize(caller, input, onChunk)` | Internal: only the controller calls it, after `search.rag` is checked                                |
 | `SearchAgentService` | `run(input)`                        | Internal: only the controller calls it, after `search.agent` is checked                              |
 

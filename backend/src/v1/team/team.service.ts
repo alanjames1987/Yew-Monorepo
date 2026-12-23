@@ -87,7 +87,7 @@ export class TeamService {
   }
 
   async createOne(values: TeamCreateOneInput): Promise<Team> {
-    // Only into an organization where the caller holds team.createOne
+    // Only into an organization where the caller holds team.create
     await assertWrite(
       this.teamRepository.manager,
       teamRecipe,

@@ -30,7 +30,7 @@ export class RagConfigHistoryController {
 
   @Get()
   @ApiOkResponse({ type: RagConfigHistoryReadManyResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RagConfigHistoryReadManyQueryDTO,

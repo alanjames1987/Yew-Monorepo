@@ -14,15 +14,15 @@ export const oauthConsentRecipe = defineRecipe<
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
     createOne: { internal: 'the OAuth flow, when the signed-in user consents' },
-    // Includes rows whose userId is you, if you hold oauthConsent.readMany in
-    // any organization. With oauthConsent.readMany.others in an organization,
+    // Includes rows whose userId is you, if you hold oauthConsent.read in
+    // any organization. With oauthConsent.read.others in an organization,
     // also rows whose userId is any member of it. Every other row is left out,
     // and without the grant no rows match.
     readMany: {
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose userId is you, if you hold oauthConsent.readOne in
-    // any organization. With oauthConsent.readOne.others in an organization,
+    // Includes rows whose userId is you, if you hold oauthConsent.read in
+    // any organization. With oauthConsent.read.others in an organization,
     // also rows whose userId is any member of it. Every other row is left out,
     // and without the grant no rows match.
     readOne: {
@@ -33,8 +33,8 @@ export const oauthConsentRecipe = defineRecipe<
     readOneForUserAndClient: {
       internal: 'the OAuth flow, for the signed-in user',
     },
-    // Includes rows whose userId is you, if you hold oauthConsent.deleteOne in
-    // any organization. With oauthConsent.deleteOne.others in an organization,
+    // Includes rows whose userId is you, if you hold oauthConsent.delete in
+    // any organization. With oauthConsent.delete.others in an organization,
     // also rows whose userId is any member of it. Every other row is left out,
     // and without the grant no rows match. The row to change is looked up
     // through this filter, so a row outside it is "not found".

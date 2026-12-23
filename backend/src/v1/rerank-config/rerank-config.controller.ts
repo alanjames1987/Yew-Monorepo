@@ -65,7 +65,7 @@ export class RerankConfigController {
   @Post()
   @ApiBody({ type: RerankConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: RerankConfigCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: RerankConfigCreateOneBodyDTO,
@@ -97,7 +97,7 @@ export class RerankConfigController {
 
   @Get()
   @ApiOkResponse({ type: RerankConfigReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RerankConfigReadManyQueryDTO,
@@ -116,7 +116,7 @@ export class RerankConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: RerankConfigReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -135,7 +135,7 @@ export class RerankConfigController {
   @Patch(':id')
   @ApiBody({ type: RerankConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: RerankConfigUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -169,7 +169,7 @@ export class RerankConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

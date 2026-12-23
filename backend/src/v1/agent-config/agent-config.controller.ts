@@ -67,7 +67,7 @@ export class AgentConfigController {
   @Post()
   @ApiBody({ type: AgentConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: AgentConfigCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: AgentConfigCreateOneBodyDTO,
@@ -99,7 +99,7 @@ export class AgentConfigController {
 
   @Get()
   @ApiOkResponse({ type: AgentConfigReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: AgentConfigReadManyQueryDTO,
@@ -119,7 +119,7 @@ export class AgentConfigController {
   // Declared before GET :id so "service-status" isn't read as an id.
   @Get('service-status')
   @ApiOkResponse({ type: AgentConfigServiceStatusResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readServiceStatus(): Promise<AgentConfigServiceStatusResponseDTO> {
     const result = await readAgentServiceStatus();
     return new AgentConfigServiceStatusResponseDTO({ result });
@@ -127,7 +127,7 @@ export class AgentConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: AgentConfigReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -146,7 +146,7 @@ export class AgentConfigController {
   @Patch(':id')
   @ApiBody({ type: AgentConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: AgentConfigUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -180,7 +180,7 @@ export class AgentConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

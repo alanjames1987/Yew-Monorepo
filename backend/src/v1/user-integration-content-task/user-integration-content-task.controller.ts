@@ -47,7 +47,7 @@ export class UserIntegrationContentTaskController {
 
   @Get()
   @ApiOkResponse({ type: UserIntegrationContentTaskReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationContentTaskReadManyQueryDTO,
@@ -66,7 +66,7 @@ export class UserIntegrationContentTaskController {
 
   @Get(':id')
   @ApiOkResponse({ type: UserIntegrationContentTaskReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

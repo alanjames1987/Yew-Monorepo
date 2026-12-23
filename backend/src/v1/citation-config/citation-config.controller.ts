@@ -65,7 +65,7 @@ export class CitationConfigController {
   @Post()
   @ApiBody({ type: CitationConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: CitationConfigCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: CitationConfigCreateOneBodyDTO,
@@ -96,7 +96,7 @@ export class CitationConfigController {
 
   @Get()
   @ApiOkResponse({ type: CitationConfigReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: CitationConfigReadManyQueryDTO,
@@ -115,7 +115,7 @@ export class CitationConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: CitationConfigReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -137,7 +137,7 @@ export class CitationConfigController {
   @Patch(':id')
   @ApiBody({ type: CitationConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: CitationConfigUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -170,7 +170,7 @@ export class CitationConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

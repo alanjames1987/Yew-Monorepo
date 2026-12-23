@@ -500,13 +500,11 @@
         userSetting = (await userSettingRes.json()).result;
       }
 
-      // Picking a config takes listing them and reading the one picked
-      // (QapeQbl2): someone who can only list them searches with the
-      // configs in their settings, like someone who can't list them
+      // Picking a config takes reading configs (Trello DEKKnFvr). Without
+      // it, they search with the configs in their settings
       const permissions = await loadPermissions();
       const pickable = (response: Response, kind: string) =>
-        response.status !== 403 &&
-        canAny(permissions, [`${kind}Config.readOne`]);
+        response.status !== 403 && canAny(permissions, [`${kind}Config.read`]);
       canPick = {
         embedding: pickable(embeddingConfigsRes, 'embedding'),
         rag: pickable(ragConfigsRes, 'rag'),

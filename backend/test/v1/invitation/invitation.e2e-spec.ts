@@ -188,17 +188,17 @@ describe('Invitations (e2e)', () => {
       }).expect(404);
     });
 
-    it('needs invitation.createOne', async () => {
+    it('needs invitation.create', async () => {
       await onlyPermissions(options.dataSource, memberId, [
-        'organizationUser.createOne',
-        'teamUser.createOne',
+        'organizationUser.create',
+        'teamUser.create',
       ]);
       await invite(memberCookie).expect(403);
     });
 
     it('also needs to be able to add people to the organization and team', async () => {
       await onlyPermissions(options.dataSource, memberId, [
-        'invitation.createOne',
+        'invitation.create',
       ]);
       await invite(memberCookie).expect(403);
     });
@@ -211,12 +211,11 @@ describe('Invitations (e2e)', () => {
 
   describe('listing and revoking', () => {
     const INVITER = [
-      'invitation.createOne',
-      'invitation.readMany',
-      'invitation.readOne',
-      'invitation.deleteOne',
-      'organizationUser.createOne',
-      'teamUser.createOne',
+      'invitation.create',
+      'invitation.read',
+      'invitation.delete',
+      'organizationUser.create',
+      'teamUser.create',
     ];
 
     it('the person who made one sees and revokes it', async () => {
@@ -259,7 +258,7 @@ describe('Invitations (e2e)', () => {
         .expect(404);
     });
 
-    it('invitation.deleteOne.others revokes anyone in the organization', async () => {
+    it('invitation.delete.others revokes anyone in the organization', async () => {
       await onlyPermissions(options.dataSource, memberId, INVITER);
       const created = await invite(memberCookie).expect(201);
       const id = created.body.result.id;

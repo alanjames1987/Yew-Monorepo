@@ -51,8 +51,8 @@ When grants move somewhere else (SpiceDB, say), `loadCaller` is what
 changes.
 
 A grant covers a required permission if it is `*`, the same permission, or
-that permission's `.others` form. `userIntegration.readMany.others` therefore
-also covers `userIntegration.readMany`.
+that permission's `.others` form. `userIntegration.read.others` therefore
+also covers `userIntegration.read`.
 
 ### The Recipe
 
@@ -82,9 +82,12 @@ export const userIntegrationRecipe = defineRecipe<
 });
 ```
 
-- `resource` plus the method name is the grant that gets checked:
-  `userIntegration.readMany`. A rule can borrow another method's grant with
-  `permission`, for example `authorize: { permission: 'createOne', ... }`.
+- `resource` plus the method's action is the grant that gets checked. The
+  action is the method name without `One` or `Many`, so `readOne` and
+  `readMany` both check `userIntegration.read`, `updateOne` checks
+  `userIntegration.update` (`actionOfMethod` in `recipe.ts`). Any other
+  method name is its own action. A rule can name its grant with
+  `permission`, for example `authorize: { permission: 'create', ... }`.
 - `methods` must list **every** public method of the service, or the file
   doesn't compile. A misspelled method name or entity field (`userID`) fails
   to compile too.
@@ -155,7 +158,7 @@ secure(qb, userIntegrationRecipe, 'readMany', caller);
 const rows = await qb.getMany();
 ```
 
-alice holds `userIntegration.readMany` (everyone does: it's in the baseline):
+alice holds `userIntegration.read` (everyone does: it's in the baseline):
 
 ```sql
 SELECT ... FROM user_integration
@@ -174,7 +177,7 @@ Result: `alice`, `bob`. carol's isn't shared with Finance, so it stays out.
 ### 2. Everyone in the Organization, With `.others`
 
 API keys use `withOthers: 'organization'`. alice holds
-`apiKey.readMany.others` in Default. The `.others` grant also covers the
+`apiKey.read.others` in Default. The `.others` grant also covers the
 plain grant, so both conditions apply:
 
 ```sql
@@ -202,7 +205,7 @@ WHERE (user_integration.user_id = :alice)
 
 ### 4. No Grant
 
-alice only holds `userIntegration.readOne`, which doesn't cover `readMany`:
+alice only holds `team.read`, which doesn't cover `userIntegration.read`:
 
 ```sql
 SELECT ... FROM user_integration
@@ -221,7 +224,7 @@ Teams belong to an organization, not a user:
 readMany: { rows: { field: 'organizationId', is: 'organizations' } },
 ```
 
-With `team.readMany` in Default:
+With `team.read` in Default:
 
 ```sql
 SELECT ... FROM team
@@ -281,7 +284,7 @@ await assertWrite(manager, userIntegrationRecipe, 'createOne', caller, {
 });
 ```
 
-- **Missing grant**: refused with `Missing the grant userIntegration.createOne`.
+- **Missing grant**: refused with `Missing the grant userIntegration.create`.
 - **`values: { userId: 'self' }`**: `userId` must be the caller. alice
   creating an integration for bob is refused with `userId has to be you`.
 - **`values: { organizationId: 'organizations' }`**: it must be an
@@ -329,7 +332,7 @@ controller passes it on with `callerOf(req)`:
 
 ```ts
 @Get()
-@HasGrantAction('readMany')
+@HasGrantAction('read')
 async readMany(@Req() req: BaseRequest, @Query() query: ReadManyQueryDTO) {
   return this.userIntegrationService.readMany({ caller: callerOf(req), ...query });
 }
@@ -440,7 +443,7 @@ npm run test:permission
 ## Changing Grants
 
 `PUT /v1/organization-grant` replaces someone's grants in one organization.
-Holding `organizationGrant.updateMany` there gets you in; three rules in
+Holding `organizationGrant.update` there gets you in; three rules in
 `organization-grant.rules.ts` then decide what you may change (Trello
 FE0TfPQU):
 

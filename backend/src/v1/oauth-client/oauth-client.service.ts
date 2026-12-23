@@ -123,7 +123,7 @@ export class OauthClientService {
     this.logger.logWithContext(oauthClientLogs.readManyStarting, context);
 
     const qb = this.oauthClientRepository.createQueryBuilder('oauth_client');
-    // `all`: every client, for anyone holding oauthClient.readMany
+    // `all`: every client, for anyone holding oauthClient.read
     secure(qb, oauthClientRecipe, 'readMany', values.caller);
     applyBaseReadManyFilters(qb, values);
 

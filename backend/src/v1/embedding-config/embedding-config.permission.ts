@@ -12,34 +12,34 @@ export const embeddingConfigRecipe = defineRecipe<
   entity: EmbeddingConfigEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // embeddingConfig.createOne in some organization. The new row's
+    // embeddingConfig.create in some organization. The new row's
     // organizationId must be an organization where you hold the grant. The
     // request names it.
     createOne: { values: { organizationId: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // embeddingConfig.readMany. Every other row is left out, and without the
+    // embeddingConfig.read. Every other row is left out, and without the
     // grant no rows match.
     readMany: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // embeddingConfig.readOne. Every other row is left out, and without the
+    // embeddingConfig.read. Every other row is left out, and without the
     // grant no rows match.
     readOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // embeddingConfig.updateOne. Every other row is left out, and without the
+    // embeddingConfig.update. Every other row is left out, and without the
     // grant no rows match. The row to change is looked up through this filter,
     // so a row outside it is "not found".
     updateOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // embeddingConfig.deleteOne. Every other row is left out, and without the
+    // embeddingConfig.delete. Every other row is left out, and without the
     // grant no rows match. The row to change is looked up through this filter,
     // so a row outside it is "not found".
     deleteOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // embeddingConfig.readOne. Every other row is left out, and without the
+    // embeddingConfig.read. Every other row is left out, and without the
     // grant no rows match. Search, RAG and agents load it with its API key to
     // use it
     readOneWithCredentialsForUser: {
-      permission: 'readOne',
+      permission: 'read',
       rows: { field: 'organizationId', is: 'organizations' },
     },
     // No restriction here: only another service calls this, and that service

@@ -13,7 +13,7 @@ export const userIntegrationContentTaskRecipe = defineRecipe<
   entity: UserIntegrationContentTaskEntity,
   methods: {
     // Includes rows whose userId is you, if you hold
-    // userIntegrationContentTask.readMany in any organization. Also rows of
+    // userIntegrationContentTask.read in any organization. Also rows of
     // integrations shared with a team you're on. Every other row is left out,
     // and without the grant no rows match.
     readMany: {
@@ -25,7 +25,7 @@ export const userIntegrationContentTaskRecipe = defineRecipe<
       },
     },
     // Includes rows whose userId is you, if you hold
-    // userIntegrationContentTask.readOne in any organization. Also rows of
+    // userIntegrationContentTask.read in any organization. Also rows of
     // integrations shared with a team you're on. Every other row is left out,
     // and without the grant no rows match.
     readOne: {

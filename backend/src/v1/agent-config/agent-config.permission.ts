@@ -12,39 +12,39 @@ export const agentConfigRecipe = defineRecipe<
   entity: AgentConfigEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // agentConfig.createOne in some organization. The new row's organizationId
+    // agentConfig.create in some organization. The new row's organizationId
     // must be an organization where you hold the grant. The request names it.
     createOne: { values: { organizationId: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // agentConfig.readMany. Every other row is left out, and without the grant
+    // agentConfig.read. Every other row is left out, and without the grant
     // no rows match.
     readMany: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // agentConfig.readOne. Every other row is left out, and without the grant
+    // agentConfig.read. Every other row is left out, and without the grant
     // no rows match.
     readOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // agentConfig.updateOne. Every other row is left out, and without the grant
+    // agentConfig.update. Every other row is left out, and without the grant
     // no rows match. The row to change is looked up through this filter, so a
     // row outside it is "not found".
     updateOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // agentConfig.deleteOne. Every other row is left out, and without the grant
+    // agentConfig.delete. Every other row is left out, and without the grant
     // no rows match. The row to change is looked up through this filter, so a
     // row outside it is "not found".
     deleteOne: { rows: { field: 'organizationId', is: 'organizations' } },
     // Includes rows whose organizationId is an organization where you hold
-    // agentConfig.readOne. Every other row is left out, and without the grant
+    // agentConfig.read. Every other row is left out, and without the grant
     // no rows match. Search, RAG and agents load it with its API key to use it
     readOneWithCredentialsForUser: {
-      permission: 'readOne',
+      permission: 'read',
       rows: { field: 'organizationId', is: 'organizations' },
     },
     // Like readOneWithCredentialsForUser, without the credentials: which
     // config a search used. Configs in their own settings are usable too
     // (see the service).
     readOneUsable: {
-      permission: 'readOne',
+      permission: 'read',
       rows: { field: 'organizationId', is: 'organizations' },
     },
   },

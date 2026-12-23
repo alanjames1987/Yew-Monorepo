@@ -125,7 +125,7 @@ export class OrganizationGrantService {
       caller,
       organizationId,
       userId,
-      'organizationGrant.readMany',
+      'organizationGrant.read',
       manager,
     );
     const grants = await this.current(
@@ -175,7 +175,7 @@ export class OrganizationGrantService {
           values.caller,
           values.organizationId,
           values.userId,
-          'organizationGrant.updateMany',
+          'organizationGrant.update',
           manager,
         );
         if (isOwner) {

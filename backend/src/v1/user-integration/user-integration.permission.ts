@@ -14,10 +14,10 @@ export const userIntegrationRecipe = defineRecipe<
   entity: UserIntegrationEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // userIntegration.createOne in some organization. The new row's userId must
+    // userIntegration.create in some organization. The new row's userId must
     // be you.
     createOne: { values: { userId: 'self' } },
-    // Includes rows whose userId is you, if you hold userIntegration.readMany
+    // Includes rows whose userId is you, if you hold userIntegration.read
     // in any organization. Also rows of integrations shared with a team you're
     // on. Every other row is left out, and without the grant no rows match.
     readMany: {
@@ -28,7 +28,7 @@ export const userIntegrationRecipe = defineRecipe<
         integration: 'id',
       },
     },
-    // Includes rows whose userId is you, if you hold userIntegration.readOne in
+    // Includes rows whose userId is you, if you hold userIntegration.read in
     // any organization. Also rows of integrations shared with a team you're on.
     // Every other row is left out, and without the grant no rows match.
     readOne: {
@@ -39,12 +39,12 @@ export const userIntegrationRecipe = defineRecipe<
         integration: 'id',
       },
     },
-    // Includes rows whose userId is you, if you hold userIntegration.updateOne in any
+    // Includes rows whose userId is you, if you hold userIntegration.update in any
     // organization. Only the owner: being on a team an integration is shared
     // with gives read access, never this (Trello pdbQfza6). The row to change
     // is looked up through this filter, so a row outside it is "not found".
     updateOne: { rows: { field: 'userId', is: 'self' } },
-    // Includes rows whose userId is you, if you hold userIntegration.deleteOne in any
+    // Includes rows whose userId is you, if you hold userIntegration.delete in any
     // organization. Only the owner: being on a team an integration is shared
     // with gives read access, never this (Trello pdbQfza6). The row to change
     // is looked up through this filter, so a row outside it is "not found".
@@ -62,9 +62,9 @@ export const userIntegrationRecipe = defineRecipe<
         'SearchService, after narrowing to the people the caller can search',
     },
     // A write, so nothing is filtered: it is refused unless you hold
-    // userIntegration.createOne in some organization. The new row's userId must
+    // userIntegration.create in some organization. The new row's userId must
     // be you. Starting OAuth connects your own account
-    authorize: { permission: 'createOne', values: { userId: 'self' } },
+    authorize: { permission: 'create', values: { userId: 'self' } },
     // No restriction: this runs without a caller (see the reason).
     callback: {
       open: "the provider's redirect; the state token ties it to authorize",

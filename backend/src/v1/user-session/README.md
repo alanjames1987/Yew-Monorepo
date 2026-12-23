@@ -32,11 +32,11 @@ Under `/v1/user-session`. Grants are on resource `userSession`. Note that `:id` 
 | Method | Path   | Guard / grant              | What it does                                                                                   |
 | ------ | ------ | -------------------------- | ---------------------------------------------------------------------------------------------- |
 | POST   | `/`    | none, no login             | Logs in with `{ email, password }`. Sets `req.session.userId` and returns the session. 401 on bad credentials |
-| GET    | `/`    | login, `userSession.readMany` | Lists unexpired sessions the caller can see. Optional `userId` filter, plus paging and sort |
+| GET    | `/`    | login, `userSession.read` | Lists unexpired sessions the caller can see. Optional `userId` filter, plus paging and sort |
 | GET    | `/me`  | login, no grant            | The session this request's cookie belongs to                                                   |
-| GET    | `/:id` | login, `userSession.readOne` | One session by `session_id`                                                                  |
+| GET    | `/:id` | login, `userSession.read` | One session by `session_id`                                                                  |
 | DELETE | `/me`  | login, no grant            | Logs out: deletes this session and destroys the express session. Returns `{ success: true }`   |
-| DELETE | `/:id` | login, `userSession.deleteOne` | Ends another session by `session_id` (e.g. logging out a different browser). 204           |
+| DELETE | `/:id` | login, `userSession.delete` | Ends another session by `session_id` (e.g. logging out a different browser). 204           |
 
 `POST /v1/user/bootstrap` also calls `createOne` so the first user is logged in straight away.
 
@@ -47,9 +47,9 @@ Rules are in `user-session.permission.ts`.
 | Method                                  | Caller model                                                                                              |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `createOne({ email, password, sessionId, ipAddress?, userAgent?, expiresAt })` | Open (it's the login). Verifies the argon2 hash and throws `InvalidCredentialsError` for a wrong email or password alike. If a row with that `sessionId` already exists (logging in again in the same browser), it's updated rather than duplicated |
-| `readOne({ caller, sessionId })`        | `userSession.readOne`: your own sessions, or any org member's with `.others`. Throws `SessionNotFoundError` |
-| `readMany({ caller, userId?, … })`      | `userSession.readMany`, same scope. Only returns sessions whose `expires_at` is in the future             |
-| `deleteOne({ caller, sessionId })`      | `userSession.deleteOne`, same scope. Deletes the `session` store row first (which logs that cookie out), then the `user_session` row |
+| `readOne({ caller, sessionId })`        | `userSession.read`: your own sessions, or any org member's with `.others`. Throws `SessionNotFoundError` |
+| `readMany({ caller, userId?, … })`      | `userSession.read`, same scope. Only returns sessions whose `expires_at` is in the future             |
+| `deleteOne({ caller, sessionId })`      | `userSession.delete`, same scope. Deletes the `session` store row first (which logs that cookie out), then the `user_session` row |
 
 The `/me` routes don't need a grant because the cookie itself proves the session is yours. The controller calls the service with a system caller (`CURRENT_SESSION`) and the request's own `req.session.id`.
 

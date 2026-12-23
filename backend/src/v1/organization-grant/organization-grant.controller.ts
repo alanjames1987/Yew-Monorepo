@@ -95,7 +95,7 @@ export class OrganizationGrantController {
 
   @Get()
   @ApiOkResponse({ type: OrganizationGrantReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: OrganizationGrantReadManyQueryDTO,
@@ -116,7 +116,7 @@ export class OrganizationGrantController {
   @Put()
   @ApiBody({ type: OrganizationGrantUpdateManyBodyDTO })
   @ApiOkResponse({ type: OrganizationGrantReadManyResponseDTO })
-  @HasGrantAction('updateMany')
+  @HasGrantAction('update')
   async updateMany(
     @Req() req: BaseRequest,
     @Body() body: OrganizationGrantUpdateManyBodyDTO,

@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { Brackets, EntityManager, SelectQueryBuilder } from 'typeorm';
 
 import { Caller, UserCaller, grantCovers } from './caller';
-import { MethodRule, Recipe } from './recipe';
+import { MethodRule, Recipe, actionOfMethod } from './recipe';
 
 // The one place permission rules are enforced (Trello RF4uCiqn). Services
 // hand it their query, their recipe, the method and the caller; it hands
@@ -44,7 +44,7 @@ function permissionFor(
       `${method} acts for a caller, but its recipe names no resource`,
     );
   }
-  return `${recipe.resource}.${rule.permission ?? method}`;
+  return `${recipe.resource}.${rule.permission ?? actionOfMethod(method)}`;
 }
 
 // The organizations where the caller holds a permission (Trello pdbQfza6)

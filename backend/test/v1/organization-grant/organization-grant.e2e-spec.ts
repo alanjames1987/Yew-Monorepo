@@ -84,7 +84,7 @@ describe('Organization permissions (e2e)', () => {
       [...MEMBER_PERMISSIONS].sort(),
     );
     expect(response.body.available).toContain('*');
-    expect(response.body.available).toContain('organizationGrant.updateMany');
+    expect(response.body.available).toContain('organizationGrant.update');
   });
 
   it('a member holds the baseline with no grants at all', async () => {
@@ -115,9 +115,9 @@ describe('Organization permissions (e2e)', () => {
     await read(memberCookie, memberId).expect(403);
 
     const given = await setPermissions(ownerCookie, memberId, [
-      'organizationGrant.readMany',
+      'organizationGrant.read',
     ]).expect(200);
-    expect(given.body.results).toEqual(['organizationGrant.readMany']);
+    expect(given.body.results).toEqual(['organizationGrant.read']);
     await read(memberCookie, memberId).expect(200);
 
     await setPermissions(ownerCookie, memberId, []).expect(200);
@@ -130,7 +130,7 @@ describe('Organization permissions (e2e)', () => {
     );
     expect(rows).toEqual([
       {
-        permission: 'organizationGrant.readMany',
+        permission: 'organizationGrant.read',
         created_by_user_id: ownerId,
         deleted_at: expect.any(Date),
         deleted_by_user_id: ownerId,
@@ -139,9 +139,9 @@ describe('Organization permissions (e2e)', () => {
   });
 
   it('giving it again adds a new row, so the history shows both', async () => {
-    await setPermissions(ownerCookie, memberId, ['team.createOne']).expect(200);
+    await setPermissions(ownerCookie, memberId, ['team.create']).expect(200);
     await setPermissions(ownerCookie, memberId, []).expect(200);
-    await setPermissions(ownerCookie, memberId, ['team.createOne']).expect(200);
+    await setPermissions(ownerCookie, memberId, ['team.create']).expect(200);
     const [{ count }] = await options.dataSource.query(
       'SELECT count(*)::int AS count FROM organization_grant WHERE user_id = $1',
       [memberId],
@@ -151,10 +151,10 @@ describe('Organization permissions (e2e)', () => {
 
   it('ignores baseline permissions: every member holds them already', async () => {
     const response = await setPermissions(ownerCookie, memberId, [
-      'team.readMany',
-      'team.createOne',
+      'team.read',
+      'team.create',
     ]).expect(200);
-    expect(response.body.results).toEqual(['team.createOne']);
+    expect(response.body.results).toEqual(['team.create']);
   });
 
   it("refuses someone who can't manage permissions", async () => {
@@ -173,7 +173,7 @@ describe('Organization permissions (e2e)', () => {
   });
 
   it('removing someone from the organization ends their grants', async () => {
-    await setPermissions(ownerCookie, memberId, ['team.createOne']).expect(200);
+    await setPermissions(ownerCookie, memberId, ['team.create']).expect(200);
     const [row] = await options.dataSource.query(
       'SELECT id FROM organization_user WHERE organization_id = $1 AND user_id = $2',
       [organizationId, memberId],
@@ -227,75 +227,71 @@ describe('Organization permissions (e2e)', () => {
 
     it("someone who can change permissions can't make themselves an admin", async () => {
       await onlyPermissions(options.dataSource, adminId, [
-        'organizationGrant.readMany',
-        'organizationGrant.updateMany',
+        'organizationGrant.read',
+        'organizationGrant.update',
       ]);
       const response = await setPermissions(adminCookie, adminId, [
         '*',
-        'organizationGrant.readMany',
-        'organizationGrant.updateMany',
+        'organizationGrant.read',
+        'organizationGrant.update',
       ]).expect(403);
       expect(response.body.code).toBe('GRANT_SELF');
     });
 
     it("can't give someone a permission they don't hold, and nothing is saved", async () => {
       await onlyPermissions(options.dataSource, adminId, [
-        'organizationGrant.updateMany',
-        'team.createOne',
+        'organizationGrant.update',
+        'team.create',
       ]);
       const response = await setPermissions(adminCookie, memberId, [
-        'team.createOne',
-        'user.readMany.others',
+        'team.create',
+        'user.read.others',
         '*',
       ]).expect(403);
       expect(response.body.code).toBe('GRANT_NOT_HELD');
-      expect(response.body.permissions).toEqual(['*', 'user.readMany.others']);
+      expect(response.body.permissions).toEqual(['*', 'user.read.others']);
       expect(await grantsOf(memberId)).toEqual([]);
     });
 
     it('can give someone a permission they hold', async () => {
       await onlyPermissions(options.dataSource, adminId, [
-        'organizationGrant.updateMany',
-        'team.createOne',
+        'organizationGrant.update',
+        'team.create',
       ]);
-      await setPermissions(adminCookie, memberId, ['team.createOne']).expect(
-        200,
-      );
-      expect(await grantsOf(memberId)).toEqual(['team.createOne']);
+      await setPermissions(adminCookie, memberId, ['team.create']).expect(200);
+      expect(await grantsOf(memberId)).toEqual(['team.create']);
     });
 
     it("can take away what they don't hold, and leave it in place", async () => {
       await onlyPermissions(options.dataSource, adminId, [
-        'organizationGrant.updateMany',
-        'team.createOne',
+        'organizationGrant.update',
+        'team.create',
       ]);
       await onlyPermissions(options.dataSource, memberId, [
-        'apiKey.readMany',
-        'user.readMany.others',
+        'apiKey.read',
+        'user.read.others',
       ]);
 
       // Kept as they are while giving something else
       await setPermissions(adminCookie, memberId, [
-        'apiKey.readMany',
-        'team.createOne',
-        'user.readMany.others',
+        'apiKey.read',
+        'team.create',
+        'user.read.others',
       ]).expect(200);
       expect(await grantsOf(memberId)).toEqual([
-        'apiKey.readMany',
-        'team.createOne',
-        'user.readMany.others',
+        'apiKey.read',
+        'team.create',
+        'user.read.others',
       ]);
 
       // Taken away
-      await setPermissions(adminCookie, memberId, ['team.createOne']).expect(
-        200,
-      );
-      expect(await grantsOf(memberId)).toEqual(['team.createOne']);
+      await setPermissions(adminCookie, memberId, ['team.create']).expect(200);
+      expect(await grantsOf(memberId)).toEqual(['team.create']);
     });
 
     it('only someone with * can take * away', async () => {
       await onlyPermissions(options.dataSource, adminId, [
-        'organizationGrant.updateMany',
+        'organizationGrant.update',
       ]);
       await onlyPermissions(options.dataSource, memberId, ['*']);
       const response = await setPermissions(adminCookie, memberId, []).expect(
@@ -314,15 +310,15 @@ describe('Organization permissions (e2e)', () => {
       await onlyPermissions(options.dataSource, adminId, ['*']);
       await setPermissions(adminCookie, memberId, [
         '*',
-        'user.deleteOne.others',
+        'user.delete.others',
       ]).expect(200);
-      expect(await grantsOf(memberId)).toEqual(['*', 'user.deleteOne.others']);
+      expect(await grantsOf(memberId)).toEqual(['*', 'user.delete.others']);
     });
 
     it('an API key follows the same limits as its owner', async () => {
       await onlyPermissions(options.dataSource, adminId, [
-        'organizationGrant.updateMany',
-        'apiKey.createOne',
+        'organizationGrant.update',
+        'apiKey.create',
       ]);
       const key = await request(server())
         .post('/v1/api-key')

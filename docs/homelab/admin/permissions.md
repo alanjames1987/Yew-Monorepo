@@ -88,7 +88,7 @@ Opening the link shows their email and where they're joining. They choose a name
 
 **Pending Invitations** on **Users** lists the links nobody has used yet, so you can copy one again or revoke it. Revoking stops the link working.
 
-Inviting needs **Invite people** and **Manage members and teams**, since an invitation can only put someone where you could add them yourself. To let someone invite without creating accounts directly, open **Advanced** and turn off `user.createOne`. You can't invite an email that already has an account: add that person to the team instead.
+Inviting needs **Invite people** and **Manage members and teams**, since an invitation can only put someone where you could add them yourself. To let someone invite without creating accounts directly, open **Advanced** and turn off `user.create`. You can't invite an email that already has an account: add that person to the team instead.
 
 ## Sharing Integrations
 

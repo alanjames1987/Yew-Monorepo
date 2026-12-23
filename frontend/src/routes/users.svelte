@@ -49,11 +49,9 @@
   // What the signed-in person may do here: create accounts directly, invite
   // people with a link, or both
   let permissions = $state<string[] | null>(null);
-  const canCreateUser = $derived(canAny(permissions, ['user.createOne']));
-  const canInvite = $derived(canAny(permissions, ['invitation.createOne']));
-  const canSeeInvitations = $derived(
-    canAny(permissions, ['invitation.readMany']),
-  );
+  const canCreateUser = $derived(canAny(permissions, ['user.create']));
+  const canInvite = $derived(canAny(permissions, ['invitation.create']));
+  const canSeeInvitations = $derived(canAny(permissions, ['invitation.read']));
 
   // Users or Pending Invitations, kept in the URL (?tab=invitations)
   let tab = $state('users');

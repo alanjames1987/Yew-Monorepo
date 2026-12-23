@@ -70,7 +70,7 @@ export class OrganizationUserController {
   @Post()
   @ApiBody({ type: OrganizationUserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: OrganizationUserCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: OrganizationUserCreateOneBodyDTO,
@@ -95,7 +95,7 @@ export class OrganizationUserController {
 
   @Get()
   @ApiOkResponse({ type: OrganizationUserReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: OrganizationUserReadManyQueryDTO,
@@ -114,7 +114,7 @@ export class OrganizationUserController {
 
   @Get(':id')
   @ApiOkResponse({ type: OrganizationUserReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
@@ -137,7 +137,7 @@ export class OrganizationUserController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,

@@ -37,61 +37,59 @@ describe('assertCanChangeGrants', () => {
     expect(change(caller(['*']), [], [], 'sam')).toThrow(
       OrganizationGrantSelfError,
     );
-    expect(change(caller(['*']), [], ['team.createOne'], 'sam')).toThrow(
+    expect(change(caller(['*']), [], ['team.create'], 'sam')).toThrow(
       OrganizationGrantSelfError,
     );
   });
 
   it('lets you give what you hold', () => {
     expect(
-      change(caller(['organizationGrant.updateMany'], ['team.createOne']), [
-        'team.createOne',
+      change(caller(['organizationGrant.update'], ['team.create']), [
+        'team.create',
       ]),
     ).not.toThrow();
   });
 
   it("refuses giving what you don't hold, and lists it", () => {
-    const from = caller(['organizationGrant.updateMany'], ['team.createOne']);
-    expect(change(from, ['team.createOne', 'user.readMany.others'])).toThrow(
+    const from = caller(['organizationGrant.update'], ['team.create']);
+    expect(change(from, ['team.create', 'user.read.others'])).toThrow(
       OrganizationGrantNotHeldError,
     );
     try {
-      change(from, ['user.readMany.others', '*'])();
+      change(from, ['user.read.others', '*'])();
     } catch (error) {
       expect((error as OrganizationGrantNotHeldError).permissions).toEqual([
         '*',
-        'user.readMany.others',
+        'user.read.others',
       ]);
     }
   });
 
   it('counts the .others form as holding the plain one, not the reverse', () => {
-    expect(
-      change(caller(['user.readMany.others']), ['user.readMany']),
-    ).not.toThrow();
-    expect(change(caller(['user.readMany']), ['user.readMany.others'])).toThrow(
+    expect(change(caller(['user.read.others']), ['user.read'])).not.toThrow();
+    expect(change(caller(['user.read']), ['user.read.others'])).toThrow(
       OrganizationGrantNotHeldError,
     );
   });
 
   it('only counts what you hold in that organization', () => {
-    expect(change(caller(['*', other]), ['team.createOne'])).toThrow(
+    expect(change(caller(['*', other]), ['team.create'])).toThrow(
       OrganizationGrantNotHeldError,
     );
   });
 
   it('lets * give anything, * included', () => {
-    expect(change(caller(['*']), ['*', 'user.deleteOne.others'])).not.toThrow();
+    expect(change(caller(['*']), ['*', 'user.delete.others'])).not.toThrow();
   });
 
   it("lets you take away what you don't hold, apart from *", () => {
     expect(
-      change(caller(['organizationGrant.updateMany']), [], ['apiKey.readMany']),
+      change(caller(['organizationGrant.update']), [], ['apiKey.read']),
     ).not.toThrow();
   });
 
   it('only lets * take * away', () => {
-    expect(change(caller(['organizationGrant.updateMany']), [], ['*'])).toThrow(
+    expect(change(caller(['organizationGrant.update']), [], ['*'])).toThrow(
       OrganizationGrantAdminError,
     );
     expect(change(caller(['*']), [], ['*'])).not.toThrow();

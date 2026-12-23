@@ -35,19 +35,19 @@ export const organizationRecipe = defineRecipe<
       internal: 'UserService.deleteOne, refusing to delete an owner',
     },
     // Includes rows whose id is an organization where you hold
-    // organization.readOne. Every other row is left out, and without the grant
+    // organization.read. Every other row is left out, and without the grant
     // no rows match. Lists the organizations you can read, which replaces
     // today's unscoped list
     readMany: {
-      permission: 'readOne',
+      permission: 'read',
       rows: { field: 'id', is: 'organizations' },
     },
     // Includes rows whose id is an organization where you hold
-    // organization.readOne. Every other row is left out, and without the grant
+    // organization.read. Every other row is left out, and without the grant
     // no rows match.
     readOne: { rows: { field: 'id', is: 'organizations' } },
     // Includes rows whose id is an organization where you hold
-    // organization.updateOne. Every other row is left out, and without the
+    // organization.update. Every other row is left out, and without the
     // grant no rows match. The row to change is looked up through this filter,
     // so a row outside it is "not found".
     updateOne: { rows: { field: 'id', is: 'organizations' } },

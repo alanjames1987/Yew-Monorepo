@@ -20,15 +20,15 @@ export const searchQueryRecipe = defineRecipe<
     // so a row outside it is "not found".
     // Only ever your own search, right after it runs
     setTopResultsIfEmpty: { own: 'userId' },
-    // Includes rows whose userId is you, if you hold searchQuery.readOne in any
-    // organization. With searchQuery.readOne.others in an organization, also
+    // Includes rows whose userId is you, if you hold searchQuery.read in any
+    // organization. With searchQuery.read.others in an organization, also
     // rows whose userId is any member of it. Every other row is left out, and
     // without the grant no rows match.
     readOne: {
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose userId is you, if you hold searchQuery.readMany in
-    // any organization. With searchQuery.readMany.others in an organization,
+    // Includes rows whose userId is you, if you hold searchQuery.read in
+    // any organization. With searchQuery.read.others in an organization,
     // also rows whose userId is any member of it. Every other row is left out,
     // and without the grant no rows match.
     readMany: {

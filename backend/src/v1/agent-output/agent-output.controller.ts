@@ -32,7 +32,7 @@ export class AgentOutputController {
 
   @Get()
   @ApiOkResponse({ type: AgentOutputReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: AgentOutputReadManyQueryDTO,

@@ -16,15 +16,15 @@ export const ragOutputRecipe = defineRecipe<RagOutputEntity, RagOutputService>({
     // you and nothing else. The row to change is looked up through this
     // filter, so a row outside it is "not found".
     complete: { own: 'userId' },
-    // Includes rows whose userId is you, if you hold ragOutput.readMany in any
+    // Includes rows whose userId is you, if you hold ragOutput.read in any
     // organization. Every other row is left out, and without the grant no rows
     // match. Reopening your own search shows your own saved answer
     readOneForSearch: {
-      permission: 'readMany',
+      permission: 'read',
       rows: { field: 'userId', is: 'self' },
     },
-    // Includes rows whose userId is you, if you hold ragOutput.readMany in any
-    // organization. With ragOutput.readMany.others in an organization, also
+    // Includes rows whose userId is you, if you hold ragOutput.read in any
+    // organization. With ragOutput.read.others in an organization, also
     // rows whose userId is any member of it. Every other row is left out, and
     // without the grant no rows match.
     readMany: {

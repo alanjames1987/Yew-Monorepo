@@ -85,7 +85,7 @@ export class SearchQueryService {
   /**
    * Fills in the configs from the caller's settings (Trello 8rgMr2wW) for
    * each kind of config they can't list, so can't have picked: someone
-   * without ragConfig.readMany still gets summaries from the rag config an
+   * without ragConfig.read still gets summaries from the rag config an
    * admin put in their settings. Someone who can list them picked
    * deliberately, "none" included, so their choice stands.
    */

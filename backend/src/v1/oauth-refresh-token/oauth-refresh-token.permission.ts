@@ -18,28 +18,28 @@ export const oauthRefreshTokenRecipe = defineRecipe<
     rotateOne: {
       open: 'the token endpoint; the refresh token itself is the proof',
     },
-    // Includes rows whose userId is you, if you hold oauthRefreshToken.readMany
-    // in any organization. With oauthRefreshToken.readMany.others in an
+    // Includes rows whose userId is you, if you hold oauthRefreshToken.read
+    // in any organization. With oauthRefreshToken.read.others in an
     // organization, also rows whose userId is any member of it. Every other row
     // is left out, and without the grant no rows match.
     readMany: {
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose userId is you, if you hold oauthRefreshToken.readOne
-    // in any organization. With oauthRefreshToken.readOne.others in an
+    // Includes rows whose userId is you, if you hold oauthRefreshToken.read
+    // in any organization. With oauthRefreshToken.read.others in an
     // organization, also rows whose userId is any member of it. Every other row
     // is left out, and without the grant no rows match.
     readOne: {
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
     // Includes rows whose userId is you, if you hold
-    // oauthRefreshToken.deleteOne in any organization. With
-    // oauthRefreshToken.deleteOne.others in an organization, also rows whose
+    // oauthRefreshToken.delete in any organization. With
+    // oauthRefreshToken.delete.others in an organization, also rows whose
     // userId is any member of it. Every other row is left out, and without the
     // grant no rows match. The row to change is looked up through this filter,
     // so a row outside it is "not found".
     revokeOne: {
-      permission: 'deleteOne',
+      permission: 'delete',
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
     // No restriction here: only another service calls this, and that service

@@ -64,7 +64,7 @@ import { callerOf } from '../../common/permission/caller';
 //
 // The bootstrap routes work during first run only. Anyone logged in can
 // create an organization and gets `*` in it. Listing them shows the ones
-// where the caller holds organization.readOne.
+// where the caller holds organization.read.
 @ApiTags('Organization')
 @HasGrantResource('organization', {
   exclude: [
@@ -157,7 +157,7 @@ export class OrganizationController {
   @Get(':id')
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: OrganizationReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
@@ -178,7 +178,7 @@ export class OrganizationController {
   @UseGuards(AuthorizationGuard)
   @ApiBody({ type: OrganizationUpdateOneBodyDTO })
   @ApiOkResponse({ type: OrganizationUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,

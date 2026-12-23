@@ -34,7 +34,7 @@ export class OrganizationGrantUpdateManyBodyDTO {
     type: [String],
     description:
       'Every permission they should be granted; the rest are taken away. Baseline permissions are ignored: every member holds them.',
-    example: ['team.createOne', 'userSetting.updateOne.others'],
+    example: ['team.create', 'userSetting.update.others'],
   })
   @IsArray()
   @IsIn(PERMISSIONS, { each: true })

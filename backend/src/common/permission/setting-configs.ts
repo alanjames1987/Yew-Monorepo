@@ -67,16 +67,13 @@ export async function isSettingConfig(
   return !!row;
 }
 
-// Whether the caller can pick a kind of config themselves: list them and
-// read the one picked. Someone who can only list them (QapeQbl2) can't use
-// what they'd pick, so they search with their settings too.
+// Whether the caller can pick a kind of config themselves: read them, which
+// covers listing them and loading the one picked (Trello DEKKnFvr)
 export function canPickConfigs(caller: Caller, kind: ConfigKind): boolean {
   if (caller.kind !== 'user') {
     return true;
   }
-  return ['readMany', 'readOne'].every((action) =>
-    caller.grants.some((grant) =>
-      grantCovers(grant.permission, `${kind}Config.${action}`),
-    ),
+  return caller.grants.some((grant) =>
+    grantCovers(grant.permission, `${kind}Config.read`),
   );
 }

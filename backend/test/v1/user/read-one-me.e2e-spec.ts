@@ -34,7 +34,7 @@ describe('GET /v1/user/me permissions (e2e)', () => {
       options,
       user: userMock.user,
     });
-    await onlyPermissions(options.dataSource, user.id, ['apiKey.readMany']);
+    await onlyPermissions(options.dataSource, user.id, ['apiKey.read']);
 
     const response = await request(app.getHttpServer())
       .get('/v1/user/me')
@@ -45,10 +45,10 @@ describe('GET /v1/user/me permissions (e2e)', () => {
     const permissions: string[] = response.body.permissions;
     expect(permissions).toEqual([...permissions].sort());
     expect(permissions).toEqual(
-      expect.arrayContaining([...MEMBER_PERMISSIONS, 'apiKey.readMany']),
+      expect.arrayContaining([...MEMBER_PERMISSIONS, 'apiKey.read']),
     );
     expect(permissions).toHaveLength(MEMBER_PERMISSIONS.length + 1);
-    expect(permissions).not.toContain('apiKey.createOne');
+    expect(permissions).not.toContain('apiKey.create');
     expect(permissions).not.toContain('*');
   });
 

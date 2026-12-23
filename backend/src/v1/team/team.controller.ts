@@ -66,7 +66,7 @@ export class TeamController {
   @Post()
   @ApiBody({ type: TeamCreateOneBodyDTO })
   @ApiCreatedResponse({ type: TeamCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: TeamCreateOneBodyDTO,
@@ -88,7 +88,7 @@ export class TeamController {
 
   @Get()
   @ApiOkResponse({ type: TeamReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: TeamReadManyQueryDTO,
@@ -107,7 +107,7 @@ export class TeamController {
 
   @Get(':id')
   @ApiOkResponse({ type: TeamReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
@@ -127,7 +127,7 @@ export class TeamController {
   @Patch(':id')
   @ApiBody({ type: TeamUpdateOneBodyDTO })
   @ApiOkResponse({ type: TeamUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,
@@ -152,7 +152,7 @@ export class TeamController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,

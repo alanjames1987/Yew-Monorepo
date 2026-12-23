@@ -179,8 +179,8 @@ describe('Permission invariants', () => {
       requireSeeded(m);
       // Someone else holds something in each, so grant tables have rows
       await world.setGrants({
-        frank: ['team.readMany @ Default'],
-        gina: ['team.readMany @ Acme'],
+        frank: ['team.read @ Default'],
+        gina: ['team.read @ Acme'],
       });
       // The people directory reaches everyone in her organizations
       const expected =
@@ -219,9 +219,9 @@ describe('Permission invariants', () => {
   describe.each(table(ownMethods))('%s (own)', (_label, m) => {
     // Everyone holds something, so tables like `grant` have rows to find
     const someGrants = {
-      alice: ['team.readMany @ Default'],
-      bob: ['team.readMany @ Default'],
-      gina: ['team.readMany @ Acme'],
+      alice: ['team.read @ Default'],
+      bob: ['team.read @ Default'],
+      gina: ['team.read @ Acme'],
     };
 
     // Whether a user has any row of their own in this table; olivia owns

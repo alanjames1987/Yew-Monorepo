@@ -1,7 +1,7 @@
 <script lang="ts">
   // Invitations nobody has used yet: copy a link again, or
   // revoke it so it stops working. Shows yours, and with
-  // invitation.readMany.others everyone's in your organizations.
+  // invitation.read.others everyone's in your organizations.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { Copy, Trash2 } from 'lucide-svelte';

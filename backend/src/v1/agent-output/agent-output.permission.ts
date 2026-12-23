@@ -19,15 +19,15 @@ export const agentOutputRecipe = defineRecipe<
     // you and nothing else. The row to change is looked up through this
     // filter, so a row outside it is "not found".
     complete: { own: 'userId' },
-    // Includes rows whose userId is you, if you hold agentOutput.readMany in
+    // Includes rows whose userId is you, if you hold agentOutput.read in
     // any organization. Every other row is left out, and without the grant no
     // rows match. Reopening your own search shows your own saved answer
     readOneForSearch: {
-      permission: 'readMany',
+      permission: 'read',
       rows: { field: 'userId', is: 'self' },
     },
-    // Includes rows whose userId is you, if you hold agentOutput.readMany in
-    // any organization. With agentOutput.readMany.others in an organization,
+    // Includes rows whose userId is you, if you hold agentOutput.read in
+    // any organization. With agentOutput.read.others in an organization,
     // also rows whose userId is any member of it. Every other row is left out,
     // and without the grant no rows match.
     readMany: {

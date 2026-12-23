@@ -15,7 +15,7 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
   entity: UserIntegrationEmbeddingConfigEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // userIntegrationEmbeddingConfig.createOne in some organization.
+    // userIntegrationEmbeddingConfig.create in some organization.
     // userIntegrationId must point at a userIntegration you could updateOne
     // (checked with that recipe), or it is "not found". embeddingConfigId must
     // point at a embeddingConfig you could readOne (checked with that recipe),
@@ -42,7 +42,7 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
         'UserIntegrationService.createOne, attaching the always-apply configs',
     },
     // Includes rows whose userId is you, if you hold
-    // userIntegrationEmbeddingConfig.readMany in any organization. Also rows of
+    // userIntegrationEmbeddingConfig.read in any organization. Also rows of
     // integrations shared with a team you're on. Every other row is left out,
     // and without the grant no rows match.
     readMany: {
@@ -54,7 +54,7 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
       },
     },
     // Includes rows whose userId is you, if you hold
-    // userIntegrationEmbeddingConfig.readOne in any organization. Also rows of
+    // userIntegrationEmbeddingConfig.read in any organization. Also rows of
     // integrations shared with a team you're on. Every other row is left out,
     // and without the grant no rows match.
     readOne: {
@@ -65,7 +65,7 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
         integration: 'userIntegrationId',
       },
     },
-    // Includes rows whose userId is you, if you hold userIntegrationEmbeddingConfig.deleteOne in any
+    // Includes rows whose userId is you, if you hold userIntegrationEmbeddingConfig.delete in any
     // organization. Only the owner: being on a team an integration is shared
     // with gives read access, never this (Trello pdbQfza6). The row to change
     // is looked up through this filter, so a row outside it is "not found".

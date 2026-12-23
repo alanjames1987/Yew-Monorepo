@@ -93,7 +93,7 @@ export function hasGrantResource(grants: string[], resource: string): boolean {
 }
 
 // `*`, or a permission whose first two segments are resource.action
-// (userIntegration.readMany.others counts as userIntegration.readMany)
+// (userIntegration.read.others counts as userIntegration.read)
 export function hasGrantAction(
   grants: string[],
   resource: string,

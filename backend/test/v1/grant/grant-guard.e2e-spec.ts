@@ -69,7 +69,7 @@ describe('Grant guard on endpoints (e2e)', () => {
 
   describe('configs', () => {
     it('refuses every config endpoint without a grant on it', async () => {
-      await grantOnly('ragConfig.readMany');
+      await grantOnly('ragConfig.read');
 
       await get('/v1/embedding-config').expect(403);
       await get(`/v1/embedding-config/${organizationId}`).expect(403);
@@ -81,7 +81,7 @@ describe('Grant guard on endpoints (e2e)', () => {
     });
 
     it('allows exactly the granted action', async () => {
-      await grantOnly('embeddingConfig.readMany');
+      await grantOnly('embeddingConfig.read');
 
       await get('/v1/embedding-config').expect(200);
       await request(app.getHttpServer())
@@ -91,11 +91,11 @@ describe('Grant guard on endpoints (e2e)', () => {
         .expect(403);
     });
 
-    it('reads config history with readOne on the config', async () => {
-      await grantOnly('ragConfig.readMany');
+    it('reads config history with read on the config', async () => {
+      await grantOnly('ragConfig.update');
       await get('/v1/rag-config-history').expect(403);
 
-      await grantOnly('ragConfig.readOne');
+      await grantOnly('ragConfig.read');
       await get('/v1/rag-config-history').expect(200);
     });
 
@@ -108,7 +108,7 @@ describe('Grant guard on endpoints (e2e)', () => {
 
   describe('organizations and teams', () => {
     it('refuses changing teams without a grant for it', async () => {
-      await grantOnly('organization.updateOne');
+      await grantOnly('organization.update');
       // Seeing teams is in the baseline; changing them isn't
       await get('/v1/team').expect(200);
       await request(app.getHttpServer())
@@ -223,7 +223,7 @@ describe('Grant guard on endpoints (e2e)', () => {
 
   describe('API keys and OAuth', () => {
     it('refuses each without its own grant', async () => {
-      await grantOnly('apiKey.readMany');
+      await grantOnly('apiKey.read');
       await get('/v1/api-key').expect(200);
       await get('/v1/oauth-access-token').expect(403);
       await get('/v1/oauth-refresh-token').expect(403);

@@ -114,7 +114,7 @@ export class OrganizationUserService {
 
     const { organizationId, userId } = values;
 
-    // Only into an organization where the caller holds organizationUser.createOne
+    // Only into an organization where the caller holds organizationUser.create
     await assertWrite(
       manager,
       organizationUserRecipe,

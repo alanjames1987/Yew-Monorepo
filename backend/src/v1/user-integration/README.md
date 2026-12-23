@@ -76,7 +76,7 @@ Every public method takes a `Caller` and goes through the recipe in `user-integr
 
 | Method                                   | Who can                                                                                                   |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `createOne({ caller, userId, … })`       | Holders of `userIntegration.createOne`; `userId` must be the caller                                        |
+| `createOne({ caller, userId, … })`       | Holders of `userIntegration.create`; `userId` must be the caller                                        |
 | `readMany({ caller, … })`                | `readMany`; your own connections plus ones shared with a team you're on                                   |
 | `readOne({ caller, id })`                | `readOne`; same scope                                                                                     |
 | `updateOne({ caller, id, … })`           | `updateOne`; owner only. Sharing gives read access, never write                                           |

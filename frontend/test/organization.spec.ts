@@ -226,7 +226,7 @@ test("a member's permissions are switched on in plain words", async ({
 
   const { rows } = await db.query(
     `SELECT permission FROM organization_grant WHERE user_id = $1
-     AND permission = 'embeddingConfig.createOne' AND deleted_at IS NULL`,
+     AND permission = 'embeddingConfig.create' AND deleted_at IS NULL`,
     [memberId],
   );
   expect(rows).toHaveLength(1);
@@ -351,11 +351,11 @@ test("someone who isn't an admin can only give what they have", async ({
   await db.query('DELETE FROM organization_grant WHERE user_id = $1', [
     memberId,
   ]);
-  // user.readMany.others, so the member list can show who's who
+  // user.read.others, so the member list can show who's who
   const organizationId = await signInAs(page, 'manager@example.com', [
-    'organizationGrant.readMany',
-    'organizationGrant.updateMany',
-    'user.readMany.others',
+    'organizationGrant.read',
+    'organizationGrant.update',
+    'user.read.others',
   ]);
 
   await page.goto(`/#/organization/${organizationId}?tab=members`);

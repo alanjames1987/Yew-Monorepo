@@ -149,7 +149,7 @@ describe('POST /v1/user in an organization (e2e)', () => {
     expect(await teamsOf(userId)).toEqual([acmeMainId]);
   });
 
-  it('refuses the default organization to someone without user.createOne there, and saves nothing', async () => {
+  it('refuses the default organization to someone without user.create there, and saves nothing', async () => {
     await createUser(acmeOwnerCookie, {
       organizationId: defaultId,
       teamId: defaultMainId,
@@ -176,14 +176,12 @@ describe('POST /v1/user in an organization (e2e)', () => {
     expect(await userRow()).toBeUndefined();
   });
 
-  it('needs organizationUser.createOne there too, and leaves nothing half-made without it', async () => {
+  it('needs organizationUser.create there too, and leaves nothing half-made without it', async () => {
     const helper = await createUserAndSessionCookie({
       options,
       user: userMock.user2,
     });
-    await onlyPermissions(options.dataSource, helper.user.id, [
-      'user.createOne',
-    ]);
+    await onlyPermissions(options.dataSource, helper.user.id, ['user.create']);
 
     await createUser(helper.cookie, {
       organizationId: defaultId,

@@ -4,7 +4,7 @@ import { RagConfigHistoryEntity } from './entities/rag-config-history.entity';
 import type { RagConfigHistoryService } from './rag-config-history.service';
 
 // A RAG config's history belongs to the config's organization. Reading it needs
-// ragConfig.readOne. (Trello RF4uCiqn)
+// ragConfig.read. (Trello RF4uCiqn)
 export const ragConfigHistoryRecipe = defineRecipe<
   RagConfigHistoryEntity,
   RagConfigHistoryService
@@ -19,10 +19,10 @@ export const ragConfigHistoryRecipe = defineRecipe<
         'RagConfigService.createOne and updateOne, after their own check',
     },
     // Includes rows whose organizationId is an organization where you hold
-    // ragConfig.readOne. Every other row is left out, and without the grant no
+    // ragConfig.read. Every other row is left out, and without the grant no
     // rows match.
     readMany: {
-      permission: 'readOne',
+      permission: 'read',
       rows: { field: 'organizationId', is: 'organizations' },
     },
   },

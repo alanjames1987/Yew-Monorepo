@@ -65,7 +65,7 @@ export class RagConfigController {
   @Post()
   @ApiBody({ type: RagConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: RagConfigCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: RagConfigCreateOneBodyDTO,
@@ -96,7 +96,7 @@ export class RagConfigController {
 
   @Get()
   @ApiOkResponse({ type: RagConfigReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RagConfigReadManyQueryDTO,
@@ -115,7 +115,7 @@ export class RagConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: RagConfigReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -134,7 +134,7 @@ export class RagConfigController {
   @Patch(':id')
   @ApiBody({ type: RagConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: RagConfigUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -167,7 +167,7 @@ export class RagConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

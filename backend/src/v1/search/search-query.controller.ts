@@ -88,7 +88,7 @@ export class SearchQueryController {
 
   @Get()
   @ApiOkResponse({ type: SearchQueryReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: SearchQueryReadManyQueryDTO,
@@ -111,7 +111,7 @@ export class SearchQueryController {
 
   @Get(':id')
   @ApiOkResponse({ type: SearchQueryReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id', ParseUUIDPipe) id: string,

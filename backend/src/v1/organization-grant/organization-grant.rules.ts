@@ -7,7 +7,7 @@ import {
 } from './organization-grant.error';
 
 // Who may change whose permissions (Trello FE0TfPQU). These are the only
-// limits on someone holding organizationGrant.updateMany:
+// limits on someone holding organizationGrant.update:
 //
 // 1. Nobody changes their own permissions, `*` holders included.
 // 2. You can only give a permission you hold in that organization (the

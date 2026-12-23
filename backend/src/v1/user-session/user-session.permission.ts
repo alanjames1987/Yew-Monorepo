@@ -13,22 +13,22 @@ export const userSessionRecipe = defineRecipe<
   methods: {
     // No restriction: this runs without a caller (see the reason).
     createOne: { open: 'logging in' },
-    // Includes rows whose userId is you, if you hold userSession.readOne in any
-    // organization. With userSession.readOne.others in an organization, also
+    // Includes rows whose userId is you, if you hold userSession.read in any
+    // organization. With userSession.read.others in an organization, also
     // rows whose userId is any member of it. Every other row is left out, and
     // without the grant no rows match.
     readOne: {
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose userId is you, if you hold userSession.readMany in
-    // any organization. With userSession.readMany.others in an organization,
+    // Includes rows whose userId is you, if you hold userSession.read in
+    // any organization. With userSession.read.others in an organization,
     // also rows whose userId is any member of it. Every other row is left out,
     // and without the grant no rows match.
     readMany: {
       rows: { field: 'userId', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose userId is you, if you hold userSession.deleteOne in
-    // any organization. With userSession.deleteOne.others in an organization,
+    // Includes rows whose userId is you, if you hold userSession.delete in
+    // any organization. With userSession.delete.others in an organization,
     // also rows whose userId is any member of it. Every other row is left out,
     // and without the grant no rows match. The row to change is looked up
     // through this filter, so a row outside it is "not found".

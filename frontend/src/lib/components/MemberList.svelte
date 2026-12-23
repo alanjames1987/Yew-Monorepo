@@ -153,7 +153,7 @@
   // What someone can do is set per organization (Trello pdbQfza6), so
   // only the organization's list offers it
   const canSeePermissions = $derived(
-    !teamId && canAny($permissionsStore, ['organizationGrant.readMany']),
+    !teamId && canAny($permissionsStore, ['organizationGrant.read']),
   );
 
   function openPermissions(member: Membership) {

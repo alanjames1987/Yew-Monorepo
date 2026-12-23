@@ -27,7 +27,7 @@ export class OrganizationGrantReadManyResponseDTO {
   @ApiProperty({
     type: [String],
     description: 'Their grants, without the baseline',
-    example: ['team.createOne'],
+    example: ['team.create'],
   })
   public results: string[];
 

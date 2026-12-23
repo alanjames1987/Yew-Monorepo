@@ -35,7 +35,7 @@ const scenarios: Scenario[] = [
   },
   {
     name: "being on a team shows what's shared with it",
-    grant: { bob: ['userIntegration.readMany @ Default'] },
+    grant: { bob: ['userIntegration.read @ Default'] },
     // bob is on Finance with alice and erin; alice holds nothing
     expect: {
       bob: { integrations: ['alice', 'bob', 'erin'] },
@@ -44,7 +44,7 @@ const scenarios: Scenario[] = [
   },
   {
     name: 'erin is on two teams in Default and one in Acme',
-    grant: { erin: ['userIntegration.readMany @ Default'] },
+    grant: { erin: ['userIntegration.read @ Default'] },
     expect: {
       erin: {
         integrations: ['alice', 'bob', 'carol', 'dave', 'erin', 'gina'],
@@ -53,39 +53,34 @@ const scenarios: Scenario[] = [
   },
   {
     name: 'gina, in Acme, never reaches Default',
-    grant: { gina: ['userIntegration.readMany @ Acme'] },
+    grant: { gina: ['userIntegration.read @ Acme'] },
     // Ops is Acme's team: erin shared hers with it, but nothing of Default's
     expect: { gina: { integrations: ['erin', 'gina'] } },
   },
   {
     name: 'frank is on no team, so he sees only his own',
-    grant: { frank: ['userIntegration.readMany @ Default'] },
+    grant: { frank: ['userIntegration.read @ Default'] },
     expect: { frank: { integrations: ['frank'] } },
   },
   {
     name: 'a grant ended (soft-deleted) counts for nothing',
-    grant: { alice: ['userIntegration.readMany @ Default ended'] },
+    grant: { alice: ['userIntegration.read @ Default ended'] },
     expect: { alice: { integrations: [] } },
   },
   {
     name: 'a grant left in an organization you are not in counts for nothing',
-    grant: { zoe: ['userIntegration.readMany @ Default'] },
+    grant: { zoe: ['userIntegration.read @ Default'] },
     expect: { zoe: { integrations: [] } },
   },
   {
-    name: 'team.readMany reaches the teams of that organization',
-    grant: { alice: ['team.readMany @ Default'] },
+    name: 'team.read reaches the teams of that organization',
+    grant: { alice: ['team.read @ Default'] },
     expect: { alice: { teams: ['Finance', 'Sales'] } },
   },
   {
-    name: 'team.readMany in Acme reaches only Acme teams',
-    grant: { erin: ['team.readMany @ Acme'] },
+    name: 'team.read in Acme reaches only Acme teams',
+    grant: { erin: ['team.read @ Acme'] },
     expect: { erin: { teams: ['Ops'] } },
-  },
-  {
-    name: 'a grant on readOne is not a grant on readMany',
-    grant: { alice: ['userIntegration.readOne @ Default'] },
-    expect: { alice: { integrations: [] } },
   },
 ];
 
@@ -152,5 +147,5 @@ describe('Permission scenarios', () => {
   it.todo(
     'an API key or MCP consent only reaches what its scope and its owner both allow',
   );
-  it.todo('search: the OpenSearch filter matches userIntegration.readMany');
+  it.todo('search: the OpenSearch filter matches userIntegration.read');
 });

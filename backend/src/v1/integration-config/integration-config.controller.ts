@@ -66,7 +66,7 @@ export class IntegrationConfigController {
   @Post()
   @ApiBody({ type: IntegrationConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: IntegrationConfigCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: IntegrationConfigCreateOneBodyDTO,
@@ -89,7 +89,7 @@ export class IntegrationConfigController {
 
   @Get()
   @ApiOkResponse({ type: IntegrationConfigReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: IntegrationConfigReadManyQueryDTO,
@@ -108,7 +108,7 @@ export class IntegrationConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: IntegrationConfigReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -130,7 +130,7 @@ export class IntegrationConfigController {
   @Patch(':id')
   @ApiBody({ type: IntegrationConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: IntegrationConfigUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -155,7 +155,7 @@ export class IntegrationConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

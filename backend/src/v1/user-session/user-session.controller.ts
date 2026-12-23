@@ -103,7 +103,7 @@ export class UserSessionController {
   @Get()
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: UserSessionReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserSessionReadManyQueryDTO,
@@ -152,7 +152,7 @@ export class UserSessionController {
     description: 'Session ID (sessionId from user_session table)',
   })
   @ApiOkResponse({ type: UserSessionReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -211,7 +211,7 @@ export class UserSessionController {
     description: 'Session ID to delete',
   })
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

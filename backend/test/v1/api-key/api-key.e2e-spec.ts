@@ -148,8 +148,8 @@ describe('ApiKeyController (e2e)', () => {
       });
       // Can use API keys, but not other people's (no `.others`)
       await onlyPermissions(options.dataSource, other.user.id, [
-        'apiKey.readOne',
-        'apiKey.deleteOne',
+        'apiKey.read',
+        'apiKey.delete',
       ]);
 
       await request(app.getHttpServer())
@@ -165,7 +165,7 @@ describe('ApiKeyController (e2e)', () => {
   });
 
   describe('ownership by an admin', () => {
-    it("an organization admin (`*`, so apiKey.readOne.others) can read a member's key", async () => {
+    it("an organization admin (`*`, so apiKey.read.others) can read a member's key", async () => {
       const created = await createKey({ name: 'mine' }).expect(201);
 
       // test users hold `*` in the default organization

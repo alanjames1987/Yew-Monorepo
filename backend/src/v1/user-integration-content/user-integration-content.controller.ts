@@ -44,7 +44,7 @@ export class UserIntegrationContentController {
   @Get()
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: UserIntegrationContentReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserIntegrationContentReadManyQueryDTO,
@@ -88,7 +88,7 @@ export class UserIntegrationContentController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserIntegrationContentReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

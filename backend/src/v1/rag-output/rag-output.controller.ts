@@ -32,7 +32,7 @@ export class RagOutputController {
 
   @Get()
   @ApiOkResponse({ type: RagOutputReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: RagOutputReadManyQueryDTO,

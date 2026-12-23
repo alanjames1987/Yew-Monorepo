@@ -11,15 +11,15 @@ export const teamUserIntegrationRecipe = defineRecipe<
   resource: 'teamUserIntegration',
   entity: TeamUserIntegrationEntity,
   methods: {
-    // Refused unless you hold teamUserIntegration.createOne somewhere. The
+    // Refused unless you hold teamUserIntegration.create somewhere. The
     // service then only lets you share your own integration, with a team in
     // an organization you're in.
     createOne: { all: true },
-    // Refused unless you hold teamUserIntegration.readMany somewhere. The
+    // Refused unless you hold teamUserIntegration.read somewhere. The
     // service then only finds shares of your own integrations, and shares
     // with teams you're on.
     readMany: { all: true },
-    // Refused unless you hold teamUserIntegration.deleteOne somewhere. The
+    // Refused unless you hold teamUserIntegration.delete somewhere. The
     // service then only finds shares of your own integrations.
     deleteOne: { all: true },
     // No restriction here: only another service calls this, and that service

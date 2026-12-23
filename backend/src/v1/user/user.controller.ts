@@ -140,7 +140,7 @@ export class UserController {
   @UseGuards(AuthorizationGuard)
   @ApiBody({ type: UserCreateOneBodyDTO })
   @ApiCreatedResponse({ type: UserCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: UserCreateOneBodyDTO,
@@ -172,7 +172,7 @@ export class UserController {
   @Get()
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: UserReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: UserReadManyQueryDTO,
@@ -225,7 +225,7 @@ export class UserController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiOkResponse({ type: UserReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -257,7 +257,7 @@ export class UserController {
   })
   @ApiBody({ type: UserUpdateOneBodyDTO })
   @ApiOkResponse({ type: UserUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -296,7 +296,7 @@ export class UserController {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

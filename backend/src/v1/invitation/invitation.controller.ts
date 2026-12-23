@@ -84,7 +84,7 @@ export class InvitationController {
   @UseGuards(AuthorizationGuard)
   @ApiBody({ type: InvitationCreateOneBodyDTO })
   @ApiCreatedResponse({ type: InvitationCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: InvitationCreateOneBodyDTO,
@@ -115,7 +115,7 @@ export class InvitationController {
   @Get()
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: InvitationReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: InvitationReadManyQueryDTO,
@@ -198,7 +198,7 @@ export class InvitationController {
   @Get(':id')
   @UseGuards(AuthorizationGuard)
   @ApiOkResponse({ type: InvitationReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -220,7 +220,7 @@ export class InvitationController {
   @UseGuards(AuthorizationGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

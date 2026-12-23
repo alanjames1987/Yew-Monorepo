@@ -4,7 +4,7 @@ import { InvitationEntity } from './entities/invitation.entity';
 import type { InvitationService } from './invitation.service';
 
 // Invitations to sign up. A permission of their own, apart
-// from user.createOne: inviting someone is less than making their account,
+// from user.create: inviting someone is less than making their account,
 // since they choose their own password.
 export const invitationRecipe = defineRecipe<
   InvitationEntity,
@@ -14,15 +14,15 @@ export const invitationRecipe = defineRecipe<
   entity: InvitationEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // invitation.createOne in the organization the invitation is for. The
-    // service also requires organizationUser.createOne and teamUser.createOne
+    // invitation.create in the organization the invitation is for. The
+    // service also requires organizationUser.create and teamUser.create
     // there, so an invitation can't put someone where you couldn't put them
     // yourself.
     createOne: {
       values: { organizationId: 'organizations', createdByUserId: 'self' },
     },
-    // Includes invitations you created, if you hold invitation.readMany in any
-    // organization. With invitation.readMany.others, also those created by
+    // Includes invitations you created, if you hold invitation.read in any
+    // organization. With invitation.read.others, also those created by
     // anyone in the organizations where you hold it. Every other row is left
     // out.
     readMany: {
@@ -32,8 +32,8 @@ export const invitationRecipe = defineRecipe<
         withOthers: 'organization',
       },
     },
-    // Includes invitations you created, if you hold invitation.readOne in any
-    // organization. With invitation.readOne.others, also those created by
+    // Includes invitations you created, if you hold invitation.read in any
+    // organization. With invitation.read.others, also those created by
     // anyone in the organizations where you hold it. Every other row is left
     // out.
     readOne: {
@@ -44,8 +44,8 @@ export const invitationRecipe = defineRecipe<
       },
     },
     // Revoking. Includes invitations you created, if you hold
-    // invitation.deleteOne in any organization. With
-    // invitation.deleteOne.others, also those created by anyone in the
+    // invitation.delete in any organization. With
+    // invitation.delete.others, also those created by anyone in the
     // organizations where you hold it. The row is looked up through this
     // filter, so a row outside it is "not found".
     deleteOne: {

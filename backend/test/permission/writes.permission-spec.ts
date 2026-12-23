@@ -1,5 +1,6 @@
 import { App } from '../util/app.module';
 import { assertWrite } from '../../src/common/permission/secure';
+import { MethodRule, actionOfMethod } from '../../src/common/permission/recipe';
 import { PERMISSIONS } from '../../src/v1/permission/permission.list';
 import { RecipeMethod, World, allMethods } from './world';
 
@@ -80,7 +81,7 @@ describe('Permission writes', () => {
 
     it("can't write someone else as the owner, even with .others", async () => {
       // .others only exists where the recipe reaches other people's rows,
-      // and not for every method there (user.createOne has none)
+      // and not for every method there (user.create has none)
       const ownsUsers = Object.values(m.recipe.methods).some(
         (rule: any) => rule?.rows?.withOthers === 'organization',
       );
@@ -126,10 +127,13 @@ describe('Permission writes', () => {
     // Every grant this create needs, on Default: its own and each reference's
     const allGrants = () => [
       `${m.permission} @ Default`,
-      ...Object.values(m.rule.references!).map(
-        (reference) =>
-          `${reference.recipe().resource}.${reference.method} @ Default`,
-      ),
+      ...Object.values(m.rule.references!).map((reference) => {
+        const target = reference.recipe();
+        const rule = (target.methods as Record<string, MethodRule<unknown>>)[
+          reference.method
+        ];
+        return `${target.resource}.${rule.permission ?? actionOfMethod(reference.method)} @ Default`;
+      }),
     ];
 
     it("can't point at a row you couldn't act on", async () => {

@@ -49,7 +49,7 @@ export class OauthRefreshTokenController {
 
   @Get()
   @ApiOkResponse({ type: OauthRefreshTokenReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: OauthRefreshTokenReadManyQueryDTO,
@@ -68,7 +68,7 @@ export class OauthRefreshTokenController {
 
   @Get(':id')
   @ApiOkResponse({ type: OauthRefreshTokenReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -90,7 +90,7 @@ export class OauthRefreshTokenController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

@@ -153,7 +153,7 @@ export class UserService {
   async createOne(values: UserCreateOneInput): Promise<User> {
     const { organizationId, teamId } = values;
 
-    // Needs user.createOne in the organization the account joins
+    // Needs user.create in the organization the account joins
     await assertWrite(
       this.userRepository.manager,
       userRecipe,

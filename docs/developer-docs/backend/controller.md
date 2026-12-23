@@ -48,7 +48,7 @@ export class ApiKeyController {
   @Post()
   @ApiBody({ type: ApiKeyCreateOneBodyDTO })
   @ApiCreatedResponse({ type: ApiKeyCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: ApiKeyCreateOneBodyDTO,
@@ -63,7 +63,7 @@ export class ApiKeyController {
 
   @Get()
   @ApiOkResponse({ type: ApiKeyReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: ApiKeyReadManyQueryDTO,
@@ -82,7 +82,7 @@ export class ApiKeyController {
 
   @Get(':id')
   @ApiOkResponse({ type: ApiKeyReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -101,7 +101,7 @@ export class ApiKeyController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,

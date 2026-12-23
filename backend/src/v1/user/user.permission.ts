@@ -10,8 +10,8 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
   entity: UserEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // user.createOne in the organization the account joins. The service also
-    // requires organizationUser.createOne there (and teamUser.createOne for a
+    // user.create in the organization the account joins. The service also
+    // requires organizationUser.create there (and teamUser.create for a
     // team other than Main), so an account can't land where you couldn't add
     // someone yourself.
     createOne: { values: { organizationId: 'organizations' } },
@@ -30,16 +30,16 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
     createBootstrap: { open: 'first run only; refused once any user exists' },
     // No restriction: this runs without a caller (see the reason).
     readBootstrapStatus: { open: 'first run, before anyone exists' },
-    // Includes rows whose id is you, if you hold user.readMany in any
-    // organization. With user.readMany.others, also everyone in the
+    // Includes rows whose id is you, if you hold user.read in any
+    // organization. With user.read.others, also everyone in the
     // organizations where you hold it: the people directory, so admins can find
     // who to add (Trello 8rgMr2wW). Every other row is left out, and without
     // the grant no rows match.
     readMany: {
       rows: { field: 'id', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose id is you, if you hold user.readOne in any
-    // organization. With user.readOne.others, also everyone in the
+    // Includes rows whose id is you, if you hold user.read in any
+    // organization. With user.read.others, also everyone in the
     // organizations where you hold it: the people directory, so admins can find
     // who to add (Trello 8rgMr2wW). Every other row is left out, and without
     // the grant no rows match.
@@ -49,16 +49,16 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
     // Only your own rows, with no grant needed: includes rows whose id is you
     // and nothing else.
     readOneMe: { own: 'id' },
-    // Includes rows whose id is you, if you hold user.updateOne in any
-    // organization. With user.updateOne.others in an organization, also rows
+    // Includes rows whose id is you, if you hold user.update in any
+    // organization. With user.update.others in an organization, also rows
     // whose id is any member of it. Every other row is left out, and without
     // the grant no rows match. The row to change is looked up through this
     // filter, so a row outside it is "not found".
     updateOne: {
       rows: { field: 'id', is: 'self', withOthers: 'organization' },
     },
-    // Includes rows whose id is you, if you hold user.deleteOne in any
-    // organization. With user.deleteOne.others in an organization, also rows
+    // Includes rows whose id is you, if you hold user.delete in any
+    // organization. With user.delete.others in an organization, also rows
     // whose id is any member of it. Every other row is left out, and without
     // the grant no rows match. The row to change is looked up through this
     // filter, so a row outside it is "not found".

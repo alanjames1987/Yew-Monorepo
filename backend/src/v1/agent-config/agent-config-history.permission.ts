@@ -4,7 +4,7 @@ import { AgentConfigHistoryEntity } from './entities/agent-config-history.entity
 import type { AgentConfigHistoryService } from './agent-config-history.service';
 
 // An agent config's history belongs to the config's organization. Reading it
-// needs agentConfig.readOne. (Trello RF4uCiqn)
+// needs agentConfig.read. (Trello RF4uCiqn)
 export const agentConfigHistoryRecipe = defineRecipe<
   AgentConfigHistoryEntity,
   AgentConfigHistoryService
@@ -19,10 +19,10 @@ export const agentConfigHistoryRecipe = defineRecipe<
         'AgentConfigService.createOne and updateOne, after their own check',
     },
     // Includes rows whose organizationId is an organization where you hold
-    // agentConfig.readOne. Every other row is left out, and without the grant
+    // agentConfig.read. Every other row is left out, and without the grant
     // no rows match.
     readMany: {
-      permission: 'readOne',
+      permission: 'read',
       rows: { field: 'organizationId', is: 'organizations' },
     },
   },

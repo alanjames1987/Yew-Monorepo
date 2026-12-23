@@ -13,26 +13,26 @@ export const integrationConfigRecipe = defineRecipe<
   entity: IntegrationConfigEntity,
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
-    // integrationConfig.createOne in some organization. The new row's userId
+    // integrationConfig.create in some organization. The new row's userId
     // must be you. Question: integration configs are still per user; should
     // they move to the organization like the other configs?
     createOne: { values: { userId: 'self' } },
-    // Includes rows whose userId is you, if you hold integrationConfig.readMany
+    // Includes rows whose userId is you, if you hold integrationConfig.read
     // in any organization. Nobody else's are included: these hold credentials,
     // so there is no .others.
     readMany: { rows: { field: 'userId', is: 'self' } },
-    // Includes rows whose userId is you, if you hold integrationConfig.readOne
+    // Includes rows whose userId is you, if you hold integrationConfig.read
     // in any organization. Nobody else's are included: these hold credentials,
     // so there is no .others.
     readOne: { rows: { field: 'userId', is: 'self' } },
     // Includes rows whose userId is you, if you hold
-    // integrationConfig.updateOne in any organization. Nobody else's are
+    // integrationConfig.update in any organization. Nobody else's are
     // included: these hold credentials, so there is no .others. The row to
     // change is looked up through this filter, so a row outside it is "not
     // found".
     updateOne: { rows: { field: 'userId', is: 'self' } },
     // Includes rows whose userId is you, if you hold
-    // integrationConfig.deleteOne in any organization. Nobody else's are
+    // integrationConfig.delete in any organization. Nobody else's are
     // included: these hold credentials, so there is no .others. The row to
     // change is looked up through this filter, so a row outside it is "not
     // found".

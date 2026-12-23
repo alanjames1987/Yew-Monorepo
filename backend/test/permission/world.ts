@@ -4,7 +4,11 @@ import { randomUUID } from 'crypto';
 import { DataSource, EntityMetadata } from 'typeorm';
 
 import { loadCaller, UserCaller } from '../../src/common/permission/caller';
-import { MethodRule, Recipe } from '../../src/common/permission/recipe';
+import {
+  MethodRule,
+  Recipe,
+  actionOfMethod,
+} from '../../src/common/permission/recipe';
 import { secure } from '../../src/common/permission/secure';
 
 // The permission test world (Trello RF4uCiqn). One fixed set of people,
@@ -130,7 +134,7 @@ export function allMethods(): RecipeMethod[] {
         method,
         rule,
         permission: recipe.resource
-          ? `${recipe.resource}.${rule.permission ?? method}`
+          ? `${recipe.resource}.${rule.permission ?? actionOfMethod(method)}`
           : null,
         file,
       }),

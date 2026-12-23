@@ -58,7 +58,7 @@
     {
       href: '/#/search-query',
       label: 'Search History',
-      needs: ['searchQuery.readMany'],
+      needs: ['searchQuery.read'],
       icon: History,
     },
   ];
@@ -68,9 +68,9 @@
       href: '/#/embedding-config',
       // only for people who can change them
       needs: [
-        'embeddingConfig.createOne',
-        'embeddingConfig.updateOne',
-        'embeddingConfig.deleteOne',
+        'embeddingConfig.create',
+        'embeddingConfig.update',
+        'embeddingConfig.delete',
       ],
       label: 'Embedding Configs',
       icon: Cpu,
@@ -78,22 +78,14 @@
     {
       href: '/#/rag-config',
       // only for people who can change them
-      needs: [
-        'ragConfig.createOne',
-        'ragConfig.updateOne',
-        'ragConfig.deleteOne',
-      ],
+      needs: ['ragConfig.create', 'ragConfig.update', 'ragConfig.delete'],
       label: 'Summary Configs',
       icon: MessageSquareText,
     },
     {
       href: '/#/agent-config',
       // only for people who can change them
-      needs: [
-        'agentConfig.createOne',
-        'agentConfig.updateOne',
-        'agentConfig.deleteOne',
-      ],
+      needs: ['agentConfig.create', 'agentConfig.update', 'agentConfig.delete'],
       label: 'Agent Configs',
       icon: Bot,
     },
@@ -101,9 +93,9 @@
       href: '/#/rerank-config',
       // only for people who can change them
       needs: [
-        'rerankConfig.createOne',
-        'rerankConfig.updateOne',
-        'rerankConfig.deleteOne',
+        'rerankConfig.create',
+        'rerankConfig.update',
+        'rerankConfig.delete',
       ],
       label: 'Rerank Configs',
       icon: ListOrdered,
@@ -112,9 +104,9 @@
       href: '/#/citation-config',
       // only for people who can change them
       needs: [
-        'citationConfig.createOne',
-        'citationConfig.updateOne',
-        'citationConfig.deleteOne',
+        'citationConfig.create',
+        'citationConfig.update',
+        'citationConfig.delete',
       ],
       label: 'Citation Configs',
       icon: Quote,
@@ -125,19 +117,19 @@
     {
       href: '/#/integration',
       label: 'Browse Integrations',
-      needs: ['userIntegration.createOne'],
+      needs: ['userIntegration.create'],
       icon: Puzzle,
     },
     {
       href: '/#/user-integration',
       label: 'My Integrations',
-      needs: ['userIntegration.readMany'],
+      needs: ['userIntegration.read'],
       icon: Settings,
     },
     {
       href: '/#/task',
       label: 'Tasks',
-      needs: ['userIntegrationContentTask.readMany'],
+      needs: ['userIntegrationContentTask.read'],
       icon: ListChecks,
     },
   ];
@@ -148,19 +140,19 @@
     {
       href: '/#/user-session',
       label: 'Sessions',
-      needs: ['userSession.readMany'],
+      needs: ['userSession.read'],
       icon: KeyRound,
     },
     {
       href: '/#/api-key',
       label: 'API Keys',
-      needs: ['apiKey.readMany'],
+      needs: ['apiKey.read'],
       icon: KeySquare,
     },
     {
       href: '/#/oauth-consent',
       label: 'OAuth Tokens',
-      needs: ['oauthConsent.readMany'],
+      needs: ['oauthConsent.read'],
       icon: ShieldCheck,
     },
   ];
@@ -170,27 +162,23 @@
     {
       href: '/#/users',
       label: 'Users',
-      needs: [
-        'user.createOne',
-        'user.updateOne.others',
-        'invitation.createOne',
-      ],
+      needs: ['user.create', 'user.update.others', 'invitation.create'],
       icon: Users,
     },
     {
       href: '/#/organization',
       label: 'Organizations',
       needs: [
-        'organization.updateOne',
-        'organizationUser.createOne',
-        'organizationGrant.readMany',
+        'organization.update',
+        'organizationUser.create',
+        'organizationGrant.read',
       ],
       icon: Building2,
     },
     {
       href: '/#/team',
       label: 'Teams',
-      needs: ['team.createOne', 'teamUser.createOne'],
+      needs: ['team.create', 'teamUser.create'],
       icon: UsersRound,
     },
   ];

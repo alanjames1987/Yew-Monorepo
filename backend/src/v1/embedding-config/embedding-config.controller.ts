@@ -71,7 +71,7 @@ export class EmbeddingConfigController {
   @Post()
   @ApiBody({ type: EmbeddingConfigCreateOneBodyDTO })
   @ApiCreatedResponse({ type: EmbeddingConfigCreateOneResponseDTO })
-  @HasGrantAction('createOne')
+  @HasGrantAction('create')
   async createOne(
     @Req() req: BaseRequest,
     @Body() body: EmbeddingConfigCreateOneBodyDTO,
@@ -104,7 +104,7 @@ export class EmbeddingConfigController {
 
   @Get()
   @ApiOkResponse({ type: EmbeddingConfigReadManyResponseDTO })
-  @HasGrantAction('readMany')
+  @HasGrantAction('read')
   async readMany(
     @Req() req: BaseRequest,
     @Query() query: EmbeddingConfigReadManyQueryDTO,
@@ -123,7 +123,7 @@ export class EmbeddingConfigController {
 
   @Get(':id')
   @ApiOkResponse({ type: EmbeddingConfigReadOneResponseDTO })
-  @HasGrantAction('readOne')
+  @HasGrantAction('read')
   async readOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -145,7 +145,7 @@ export class EmbeddingConfigController {
   @Patch(':id')
   @ApiBody({ type: EmbeddingConfigUpdateOneBodyDTO })
   @ApiOkResponse({ type: EmbeddingConfigUpdateOneResponseDTO })
-  @HasGrantAction('updateOne')
+  @HasGrantAction('update')
   async updateOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
@@ -173,7 +173,7 @@ export class EmbeddingConfigController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  @HasGrantAction('deleteOne')
+  @HasGrantAction('delete')
   async deleteOne(
     @Req() req: BaseRequest,
     @Param('id') id: string,
