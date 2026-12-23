@@ -6,9 +6,13 @@ import { IssueTrackerTask } from '../../_base/issue-tracker';
 
 describe('ZendeskIntegration', () => {
   let requests: Request[];
+  let tokensGiven: number;
+  let tokenLifetime: number | null;
 
   beforeEach(() => {
     requests = [];
+    tokensGiven = 0;
+    tokenLifetime = 1800;
     jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       requests.push(new Request(url, init));
@@ -16,6 +20,23 @@ describe('ZendeskIntegration', () => {
         { id: 1, name: 'Ada L', email: 'ada@example.com' },
         { id: 2, name: 'Bob', email: 'bob@example.com' },
       ];
+      if (url.pathname === '/oauth/tokens') {
+        const body = JSON.parse(String(init?.body));
+        return body.client_secret === 'secret'
+          ? Response.json({
+              access_token: `token-${++tokensGiven}`,
+              token_type: 'bearer',
+              scope: 'read',
+              expires_in: tokenLifetime,
+            })
+          : Response.json(
+              {
+                error: 'invalid_client',
+                error_description: 'Client authentication failed',
+              },
+              { status: 401 },
+            );
+      }
       if (url.pathname === '/api/v2/users/me.json') {
         return Response.json({ user: users[0] });
       }
@@ -79,23 +100,35 @@ describe('ZendeskIntegration', () => {
     jest.restoreAllMocks();
   });
 
-  const zendesk = () => {
+  const zendesk = (clientSecret = 'secret') => {
     return new ZendeskIntegration({
       siteUrl: 'http://acme.zendesk.com/agent/tickets/1',
-      email: 'ada@example.com',
-      apiToken: 'secret',
+      clientId: 'yew_search',
+      clientSecret,
     });
   };
 
-  it('signs in with the token, and has one list of tickets', async () => {
+  const apiRequests = () => {
+    return requests.filter((request) => {
+      return new URL(request.url).pathname.startsWith('/api/v2/');
+    });
+  };
+
+  it('signs in with the OAuth client, and has one list of tickets', async () => {
     const result = await zendesk().runTask(new IssueTrackerTask('start'));
 
-    expect(requests[0].url).toBe(
+    expect(requests[0].url).toBe('https://acme.zendesk.com/oauth/tokens');
+    expect(requests[0].method).toBe('POST');
+    expect(JSON.parse(await requests[0].text())).toEqual({
+      grant_type: 'client_credentials',
+      client_id: 'yew_search',
+      client_secret: 'secret',
+      scope: 'read',
+    });
+    expect(requests[1].url).toBe(
       'https://acme.zendesk.com/api/v2/users/me.json',
     );
-    expect(requests[0].headers.get('Authorization')).toBe(
-      `Basic ${Buffer.from('ada@example.com/token:secret').toString('base64')}`,
-    );
+    expect(requests[1].headers.get('Authorization')).toBe('Bearer token-1');
     expect(
       result.tasks.map((task) => {
         return task.payload.project;
@@ -113,7 +146,14 @@ describe('ZendeskIntegration', () => {
       }),
     );
 
-    const listing = new URL(requests[0].url);
+    // One token for the whole task
+    expect(tokensGiven).toBe(1);
+    expect(
+      apiRequests().every((request) => {
+        return request.headers.get('Authorization') === 'Bearer token-1';
+      }),
+    ).toBe(true);
+    const listing = new URL(apiRequests()[0].url);
     expect(listing.searchParams.get('start_time')).toBe('1797724800');
     expect(listing.searchParams.get('include')).toBe('users');
     expect(listing.searchParams.get('per_page')).toBe('1000');
@@ -137,5 +177,41 @@ describe('ZendeskIntegration', () => {
       page: 2,
       pageToken: 'MTU3',
     });
+  });
+
+  it('asks for a new token when the last one ran out', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-21T00:00:00Z') });
+    try {
+      const integration = zendesk();
+      await integration.runTask(new IssueTrackerTask('start'));
+      jest.setSystemTime(new Date('2026-12-21T00:29:30Z'));
+      await integration.runTask(new IssueTrackerTask('start'));
+
+      expect(tokensGiven).toBe(2);
+      expect(apiRequests()[1].headers.get('Authorization')).toBe(
+        'Bearer token-2',
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps a token that never runs out', async () => {
+    tokenLifetime = null;
+    const integration = zendesk();
+    await integration.runTask(new IssueTrackerTask('start'));
+    await integration.runTask(new IssueTrackerTask('start'));
+
+    expect(tokensGiven).toBe(1);
+  });
+
+  it('fails with 401 when the secret is wrong, which asks for new settings', async () => {
+    await expect(
+      zendesk('wrong').runTask(new IssueTrackerTask('start')),
+    ).rejects.toMatchObject({
+      status: 401,
+      response: { data: { error: 'invalid_client' } },
+    });
+    expect(apiRequests()).toHaveLength(0);
   });
 });

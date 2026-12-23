@@ -19,18 +19,22 @@ This integration is in early testing and should not be used in a production envi
 
 You need a Zendesk admin. Only admins can list every ticket, including archived ones, which are tickets closed for over 120 days.
 
-1. In Zendesk, open **Admin Center > Apps and integrations > APIs > Zendesk API**.
-2. Turn on **Token access** if it's off.
-3. Click **Add API token**, describe it, such as "Yew Search", and copy the token.
+Yew Search signs in with an OAuth client that the admin creates in Zendesk. Zendesk is ending API tokens on April 30, 2027, so Yew Search doesn't use them.
 
-The token acts as the admin who created it. Yew Search only reads with it.
+1. In Zendesk, open **Admin Center > Apps and integrations > APIs > OAuth clients**.
+2. Click **Add OAuth client**.
+3. Enter a **Name**, such as "Yew Search", and set **Client kind** to **Confidential**.
+4. If Zendesk asks for a **Redirect URL**, enter your Yew Search address. Yew Search doesn't use it.
+5. Click **Save**, then copy the **Secret**. Zendesk shows it only once. The **Identifier** is the client ID.
+
+The client acts as the admin who created it. Yew Search only reads with it.
 
 ## Add the Integration
 
 1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Zendesk**.
 2. Optionally, enter a **Name**.
 3. Enter the **Zendesk URL**, such as `https://your-company.zendesk.com`.
-4. Enter the admin's **Email** and paste the **API Token**.
+4. Enter the OAuth client's **Identifier** as the **Client ID** and paste its **Secret** as the **Client Secret**.
 5. Click **Add Integration**.
 
 The first sync can take a while: Zendesk lets an app list tickets only 10 times a minute, 1,000 tickets at a time. Yew Search waits when Zendesk asks it to.
@@ -50,8 +54,8 @@ Everyone you share this integration with can find every ticket it indexed, inter
 
 ## Troubleshooting
 
-**The integration shows ⚠ Needs re-auth.** The token was deleted, or token access was turned off. Create a new token and update the integration's settings.
+**The integration shows ⚠ Needs re-auth.** The Client ID or Secret is wrong, or the OAuth client was deleted. Check them, or create a new client, and update the integration's settings.
 
-**The sync fails with 403.** The token's owner isn't an admin. Create the token as an admin.
+**The sync fails with 403.** The OAuth client was created by someone who isn't an admin. Create it as an admin.
 
 **Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.

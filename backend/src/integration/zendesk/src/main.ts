@@ -9,7 +9,14 @@ import {
   KnownExternalIdsReader,
   stringValue,
 } from '../../_base/main';
-import { ApiClient, normalizeBaseUrl } from '../../_base/http';
+import {
+  ApiRequester,
+  getJson,
+  normalizeBaseUrl,
+  QueryParameters,
+  sendRequest,
+  toApiError,
+} from '../../_base/http';
 import {
   IssuePage,
   IssueTrackerIntegration,
@@ -61,12 +68,89 @@ interface CommentPage {
 }
 
 /**
+ * Calls Zendesk's API with a token from the account's OAuth client, by the
+ * client credentials grant: Zendesk is ending API tokens on April 30, 2027.
+ * Zendesk gives no refresh token for it, so a token is asked for when the
+ * last one runs out. A wrong ID or secret answers 401, which asks the user to
+ * update the settings.
+ */
+class ZendeskClient implements ApiRequester {
+  private readonly siteUrl: string;
+  private readonly clientId: string;
+  private readonly clientSecret: string;
+  private token: { value: string; expiresAt: number } | null = null;
+
+  constructor(siteUrl: string, clientId: string, clientSecret: string) {
+    this.siteUrl = siteUrl;
+    this.clientId = clientId;
+    this.clientSecret = clientSecret;
+  }
+
+  async request(path: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${await this.accessToken()}`);
+    headers.set('Accept', 'application/json');
+    const response = await sendRequest(
+      'Zendesk',
+      `${this.siteUrl}/api/v2${path}`,
+      { ...init, headers },
+    );
+    if (!response.ok) {
+      throw await toApiError('Zendesk', response);
+    }
+    return response;
+  }
+
+  getJson<T>(path: string, query?: QueryParameters): Promise<T> {
+    return getJson(this, path, query);
+  }
+
+  private async accessToken(): Promise<string> {
+    if (this.token && Date.now() < this.token.expiresAt) {
+      return this.token.value;
+    }
+    const response = await sendRequest(
+      'Zendesk',
+      `${this.siteUrl}/oauth/tokens`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          grant_type: 'client_credentials',
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          // Reading only. Covers tickets, archived ones too, and their users
+          scope: 'read',
+        }),
+      },
+    );
+    if (!response.ok) {
+      throw await toApiError('Zendesk', response);
+    }
+    const { access_token, expires_in } = (await response.json()) as {
+      access_token: string;
+      expires_in?: number | null;
+    };
+    this.token = {
+      value: access_token,
+      // A minute early, so a token doesn't run out mid-request. Clients made
+      // before April 2026 give tokens that don't run out
+      expiresAt: expires_in
+        ? Date.now() + (expires_in - 60) * 1000
+        : Number.POSITIVE_INFINITY,
+    };
+    return access_token;
+  }
+}
+
+/**
  * Lists tickets with the incremental export, the only list that includes
- * archived tickets (closed for over 120 days). It needs an admin's token.
+ * archived tickets (closed for over 120 days). Its OAuth client must be an
+ * admin's.
  * Syncing, comments and deletions are IssueTrackerIntegration's job.
  */
 export class ZendeskIntegration extends IssueTrackerIntegration {
-  private client: ApiClient;
+  private client: ZendeskClient;
   private siteUrl: string;
 
   constructor(
@@ -95,13 +179,11 @@ export class ZendeskIntegration extends IssueTrackerIntegration {
         '',
       ),
     ).replace(/^http:/, 'https:');
-    const email = (stringValue(credentials.email) ?? '').trim();
-    const token = (stringValue(credentials.apiToken) ?? '').trim();
-    const login = Buffer.from(`${email}/token:${token}`).toString('base64');
-    this.client = new ApiClient('Zendesk', `${this.siteUrl}/api/v2`, {
-      Authorization: `Basic ${login}`,
-      Accept: 'application/json',
-    });
+    this.client = new ZendeskClient(
+      this.siteUrl,
+      (stringValue(credentials.clientId) ?? '').trim(),
+      (stringValue(credentials.clientSecret) ?? '').trim(),
+    );
   }
 
   protected listProjects(): Promise<string[]> {

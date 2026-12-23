@@ -23,18 +23,18 @@
       "placeholder": "https://your-company.zendesk.com"
     },
     {
-      "name": "email",
-      "label": "Email",
-      "type": "email",
+      "name": "clientId",
+      "label": "Client ID",
+      "type": "text",
       "required": true,
-      "helpText": "The email address of the Zendesk admin the token belongs to."
+      "helpText": "The Identifier of an OAuth client. In Admin Center, open Apps and integrations, then APIs, then OAuth clients, and add a confidential client. An admin must create it to read every ticket."
     },
     {
-      "name": "apiToken",
-      "label": "API Token",
+      "name": "clientSecret",
+      "label": "Client Secret",
       "type": "password",
       "required": true,
-      "helpText": "In Admin Center, open Apps and integrations, then Zendesk API, and add an API token. Reading every ticket needs an admin."
+      "helpText": "The OAuth client's Secret. Zendesk shows it only once, when the client is saved."
     }
   ],
   "credentials": {
@@ -43,15 +43,15 @@
       "required": true,
       "description": "Address of the Zendesk account"
     },
-    "email": {
+    "clientId": {
       "type": "string",
       "required": true,
-      "description": "Email address of a Zendesk admin"
+      "description": "Identifier of the account's OAuth client"
     },
-    "apiToken": {
+    "clientSecret": {
       "type": "string",
       "required": true,
-      "description": "Zendesk API token"
+      "description": "Secret of the account's OAuth client"
     }
   }
 }
