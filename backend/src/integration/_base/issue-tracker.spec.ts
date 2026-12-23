@@ -245,6 +245,40 @@ describe('IssueTrackerIntegration', () => {
 
     await expect(sync()).rejects.toThrow('answered 403');
   });
+
+  it('makes who opened an issue and its assignees searchable', () => {
+    const tracker = new FakeTracker(
+      {},
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { domain: 'fake' },
+    );
+    const content = tracker.toContent({
+      project: 'a/app',
+      issue: issue(7, {
+        author: { name: 'Priya Test', email: 'priya@example.com' },
+        assignees: [
+          { name: 'Ada L', username: 'ada' },
+          { username: 'priya-t', name: 'Priya Test' },
+        ],
+      }),
+      comments: [{ body: 'Done', author: { name: 'Bob' } }],
+    });
+
+    expect(content.metadata.people).toEqual([
+      'Priya Test',
+      'Ada L',
+      'ada',
+      'priya-t',
+    ]);
+    const text = tracker.toSearchableText(content);
+    expect(text).toContain('Priya Test');
+    expect(text).toContain('Ada L ada');
+    expect(text).toContain('Bob: Done');
+  });
 });
 
 describe('toApiError', () => {

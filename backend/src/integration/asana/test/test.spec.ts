@@ -106,7 +106,7 @@ describe('AsanaIntegration', () => {
     expect(result.output[0]).toMatchObject({
       id: 'asana:p1#t1',
       searchableText:
-        'Fix the login page Safari only\n\nBob: Fixed in 1.2 Website bug',
+        'Fix the login page Safari only\n\nBob: Fixed in 1.2 Website bug Ada L Bob',
       content: {
         source: 'https://app.asana.com/0/p1/t1',
         metadata: { state: 'open' },

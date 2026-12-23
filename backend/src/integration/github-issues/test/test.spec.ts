@@ -126,7 +126,7 @@ describe('GitHubIssuesIntegration', () => {
       id: 'github-issues:octo/app#7',
       timestamp: new Date('2026-12-20T03:07:04Z'),
       searchableText:
-        'Login fails It broke\n\nbob: Fixed in 1.2 octo/app#7 bug',
+        'Login fails It broke\n\nbob: Fixed in 1.2 octo/app#7 bug ada bob',
       content: {
         title: 'Login fails',
         source: 'https://example.com/7',

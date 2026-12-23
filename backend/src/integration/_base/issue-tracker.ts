@@ -275,6 +275,15 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
         createdDate: issue.createdAt,
         modifiedDate: issue.updatedAt,
         commentCount: comments.length,
+        // Who opened it and who it's assigned to, by name and username, so
+        // they can be searched for. Comment authors are in the body
+        people: [
+          ...new Set(
+            [issue.author, ...issue.assignees].flatMap((person) => {
+              return [person?.name, person?.username].filter(Boolean);
+            }),
+          ),
+        ],
       },
       identities: uniqueIdentities([
         ...identitiesOf(issue.author, 'sender'),
@@ -290,13 +299,17 @@ export abstract class IssueTrackerIntegration extends BaseIntegration {
     };
   }
 
-  /** Adds the reference and labels, so `app#12` can be searched for. */
+  /**
+   * Adds the reference, labels and people, so `app#12` and whoever opened or
+   * is assigned an issue can be searched for.
+   */
   public toSearchableText(content: BaseContent): string {
-    const { reference, labels } = content.metadata;
+    const { reference, labels, people } = content.metadata;
     return [
       super.toSearchableText(content),
       reference,
       ...(labels as string[]),
+      ...((people as string[] | undefined) ?? []),
     ].join(' ');
   }
 
