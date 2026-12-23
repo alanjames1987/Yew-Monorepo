@@ -116,6 +116,8 @@ export class MattermostIntegration extends ChatIntegration {
           channel.type === 'D'
             ? (people.get(otherId(channel))?.name ?? 'themselves')
             : channel.display_name || channel.name,
+        // Town Square is town-square in its address; either can be chosen
+        ...(isDirect ? {} : { handle: channel.name }),
         isDirect,
       };
     });

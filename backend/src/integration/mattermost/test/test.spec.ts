@@ -147,10 +147,23 @@ describe('MattermostIntegration', () => {
         return task.payload.channel;
       }),
     ).toEqual([
-      { id: 'c-ops', name: 'Operations', isDirect: false },
+      { id: 'c-ops', name: 'Operations', handle: 'ops', isDirect: false },
       { id: 'c-dm', name: 'bob', isDirect: true },
     ]);
   });
+
+  it.each(['ops', 'Operations', '#ops'])(
+    'chooses a channel by its address or its display name (%s)',
+    async (channels) => {
+      const result = await run(new ChatTask('start'), { channels });
+
+      expect(
+        result.tasks.map((task) => {
+          return task.payload.channel.id;
+        }),
+      ).toEqual(['c-ops']);
+    },
+  );
 
   it('reads a whole channel, with threads, attachments and files', async () => {
     const channel = { id: 'c-ops', name: 'Operations', isDirect: false };

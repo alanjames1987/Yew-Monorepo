@@ -43,7 +43,7 @@ Clicking a result opens the message in Mattermost.
 
 Leave **Channels** empty to index every channel you're in. Channels you join later are added on the next sync, and the messages of channels you leave are removed.
 
-To index only some, list their names with commas between them, such as `general, support`.
+To index only some, list their names with commas between them, such as `general, support`. A channel's name as shown (`Town Square`) and the name in its address (`town-square`) both work.
 
 Direct messages are off by default. Turn on **Include direct messages** to add them, whatever the Channels field says. Everyone you share this integration with can find every message it indexed, including private channels and direct messages.
 

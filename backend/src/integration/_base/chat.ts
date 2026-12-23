@@ -24,6 +24,9 @@ const THREADS_PER_TASK = 20;
 export interface ChatChannel {
   id: string;
   name: string; // For a direct message, the names of the other people
+  // Another name the Channels setting may use, such as Mattermost's
+  // town-square for Town Square: the name in the channel's address
+  handle?: string;
   isDirect: boolean;
 }
 
@@ -274,9 +277,11 @@ export abstract class ChatIntegration extends BaseIntegration {
       return (
         channel.isDirect ||
         this.chosenChannels.length === 0 ||
-        [channel.id, channel.name].map(normalizeChannelName).some((name) => {
-          return this.chosenChannels.includes(name);
-        })
+        [channel.id, channel.name, channel.handle ?? '']
+          .map(normalizeChannelName)
+          .some((name) => {
+            return this.chosenChannels.includes(name);
+          })
       );
     });
 
