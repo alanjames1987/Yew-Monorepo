@@ -21,7 +21,7 @@ import type {
   IntegrationManifest,
 } from '../../../common/integration-loader/integration-loader.service';
 import { MAX_FILE_TEXT_LENGTH } from '../../../common/file-text/extract-file-text';
-import { nextcloudNotesLogs } from './nextcloud-notes.log';
+import { nextcloudNotesPasswordLogs } from './nextcloud-notes-password.log';
 
 const ID_PREFIX = 'nextcloud-notes:';
 const NOTES_API = '/index.php/apps/notes/api/v1';
@@ -103,7 +103,7 @@ export class NextcloudNotesIntegration extends BaseIntegration {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger?.errorWithContext(
-        nextcloudNotesLogs.authenticationValidationFailed.replace({
+        nextcloudNotesPasswordLogs.authenticationValidationFailed.replace({
           error: message,
         }),
         error instanceof Error ? error.stack || '' : message,
@@ -117,7 +117,7 @@ export class NextcloudNotesIntegration extends BaseIntegration {
     task: NextcloudNotesTask,
   ): Promise<NextcloudNotesTaskResult> {
     this.logger?.logWithContext(
-      nextcloudNotesLogs.taskReceived.replace({ taskType: task.type }),
+      nextcloudNotesPasswordLogs.taskReceived.replace({ taskType: task.type }),
       this.logContext('runTask'),
     );
     if (task.type === 'start') {
@@ -127,7 +127,9 @@ export class NextcloudNotesIntegration extends BaseIntegration {
       return this.readNotes(task.payload.ids ?? []);
     }
     this.logger?.warnWithContext(
-      nextcloudNotesLogs.taskTypeUnknown.replace({ taskType: task.type }),
+      nextcloudNotesPasswordLogs.taskTypeUnknown.replace({
+        taskType: task.type,
+      }),
       this.logContext('runTask'),
     );
     return new NextcloudNotesTaskResult();
@@ -178,7 +180,7 @@ export class NextcloudNotesIntegration extends BaseIntegration {
     });
 
     this.logger?.logWithContext(
-      nextcloudNotesLogs.notesCompared.replace({
+      nextcloudNotesPasswordLogs.notesCompared.replace({
         noteCount: notes.length,
         changedCount: changedIds.length,
         deletedCount: goneIds.size,

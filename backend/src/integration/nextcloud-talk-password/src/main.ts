@@ -23,7 +23,7 @@ import type {
   IntegrationManifest,
 } from '../../../common/integration-loader/integration-loader.service';
 import type { LogMessage } from '../../../common/logger/create-logs.helper';
-import { nextcloudTalkLogs } from './nextcloud-talk.log';
+import { nextcloudTalkPasswordLogs } from './nextcloud-talk-password.log';
 
 // =============================================================================
 // Type Definitions
@@ -383,7 +383,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       });
       this.log(
         'validateAuthentication',
-        nextcloudTalkLogs.authenticationValidated,
+        nextcloudTalkPasswordLogs.authenticationValidated,
         {
           username:
             (user?.data as { id?: string } | undefined)?.id || this.username,
@@ -394,7 +394,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       const message = error instanceof Error ? error.message : String(error);
       if (this.logger) {
         this.logger.errorWithContext(
-          nextcloudTalkLogs.authenticationValidationFailed.replace({
+          nextcloudTalkPasswordLogs.authenticationValidationFailed.replace({
             error: message,
           }),
           error instanceof Error ? error.stack || '' : message,
@@ -412,7 +412,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
   public async runTask(
     task: NextcloudTalkTask,
   ): Promise<NextcloudTalkTaskResult> {
-    this.log('runTask', nextcloudTalkLogs.runTaskReceived, {
+    this.log('runTask', nextcloudTalkPasswordLogs.runTaskReceived, {
       taskType: task.type,
     });
 
@@ -424,7 +424,9 @@ export class NextcloudTalkIntegration extends BaseIntegration {
 
     if (this.logger) {
       this.logger.warnWithContext(
-        nextcloudTalkLogs.runTaskUnknownType.replace({ taskType: task.type }),
+        nextcloudTalkPasswordLogs.runTaskUnknownType.replace({
+          taskType: task.type,
+        }),
         {
           module: 'NextcloudTalkIntegration',
           method: 'runTask',
@@ -493,7 +495,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       }
     }
 
-    this.log('handleStart', nextcloudTalkLogs.startComplete, {
+    this.log('handleStart', nextcloudTalkPasswordLogs.startComplete, {
       roomCount: indexed.length,
       changedCount: tasks.length,
       removedIdCount: output.length,
@@ -535,7 +537,11 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       roomActivity = null,
     } = task.payload || {};
     if (!token) {
-      this.log('handleSyncRoom', nextcloudTalkLogs.syncRoomInvalidPayload, {});
+      this.log(
+        'handleSyncRoom',
+        nextcloudTalkPasswordLogs.syncRoomInvalidPayload,
+        {},
+      );
       return new NextcloudTalkTaskResult();
     }
 
@@ -563,10 +569,14 @@ export class NextcloudTalkIntegration extends BaseIntegration {
         // 404: left or deleted; 403/412: not allowed or behind a lobby. The
         // next start removes it if it's gone; otherwise try again later.
         if (status === 404 || status === 403 || status === 412) {
-          this.log('handleSyncRoom', nextcloudTalkLogs.syncRoomUnavailable, {
-            token,
-            status,
-          });
+          this.log(
+            'handleSyncRoom',
+            nextcloudTalkPasswordLogs.syncRoomUnavailable,
+            {
+              token,
+              status,
+            },
+          );
           return new NextcloudTalkTaskResult();
         }
         throw error;
@@ -595,7 +605,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
     const output = Array.from(outputs.values());
     const deleteCount = output.filter((item) => item.deleted).length;
 
-    this.log('handleSyncRoom', nextcloudTalkLogs.syncRoomComplete, {
+    this.log('handleSyncRoom', nextcloudTalkPasswordLogs.syncRoomComplete, {
       token,
       readCount,
       afterId: startId,

@@ -30,7 +30,7 @@ import {
   readObjects,
 } from './caldav';
 import { IcalEvent, IcalTime, parseEvent } from './ical';
-import { nextcloudCalendarLogs } from './nextcloud-calendar.log';
+import { nextcloudCalendarPasswordLogs } from './nextcloud-calendar-password.log';
 
 const ID_PREFIX = 'nextcloud-calendar:';
 const EVENTS_PER_TASK = 50;
@@ -126,7 +126,7 @@ export class NextcloudCalendarIntegration extends BaseIntegration {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger?.errorWithContext(
-        nextcloudCalendarLogs.authenticationValidationFailed.replace({
+        nextcloudCalendarPasswordLogs.authenticationValidationFailed.replace({
           error: message,
         }),
         error instanceof Error ? error.stack || '' : message,
@@ -140,7 +140,9 @@ export class NextcloudCalendarIntegration extends BaseIntegration {
     task: NextcloudCalendarTask,
   ): Promise<NextcloudCalendarTaskResult> {
     this.logger?.logWithContext(
-      nextcloudCalendarLogs.taskReceived.replace({ taskType: task.type }),
+      nextcloudCalendarPasswordLogs.taskReceived.replace({
+        taskType: task.type,
+      }),
       this.logContext('runTask'),
     );
     const { calendar, hrefs } = task.payload;
@@ -154,7 +156,9 @@ export class NextcloudCalendarIntegration extends BaseIntegration {
       return this.readEvents(calendar, hrefs ?? []);
     }
     this.logger?.warnWithContext(
-      nextcloudCalendarLogs.taskTypeUnknown.replace({ taskType: task.type }),
+      nextcloudCalendarPasswordLogs.taskTypeUnknown.replace({
+        taskType: task.type,
+      }),
       this.logContext('runTask'),
     );
     return new NextcloudCalendarTaskResult();
@@ -269,7 +273,7 @@ export class NextcloudCalendarIntegration extends BaseIntegration {
     });
 
     this.logger?.logWithContext(
-      nextcloudCalendarLogs.calendarCompared.replace({
+      nextcloudCalendarPasswordLogs.calendarCompared.replace({
         calendar: calendar.name,
         eventCount: objects.length,
         changedCount: changed.length,
