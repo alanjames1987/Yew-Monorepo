@@ -34,5 +34,5 @@ People are read with `users.info` and kept for an hour across tasks.
 ## Tests
 
 `test/test.spec.ts` runs syncs against a fake workspace that answers like
-Slack's API reference. Not yet tried against a real workspace; the manifest's
-`notice` says so.
+Slack's API reference. Also tested against a real workspace on Dec 23,
+2026: threads, edits, deletes and search.

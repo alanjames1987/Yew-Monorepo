@@ -18,5 +18,5 @@ once for each.
 ## Tests
 
 `test/test.spec.ts` covers project choice, paging and comments against
-answers shaped like Asana's API reference. Not yet tried against a real
-account; the manifest's `notice` says so.
+answers shaped like Asana's API reference. Also tested
+against a real workspace on Dec 23, 2026: tasks, comments and search.

@@ -9,10 +9,6 @@
   "author": "Yew Search",
   "authType": "oauth",
   "display": "external",
-  "notice": {
-    "title": "Beta",
-    "message": "Dropbox has only been tested against made-up answers that follow its API reference. It asks for read-only access, so it can't change your files."
-  },
   "configFlow": [
     {
       "type": "text",

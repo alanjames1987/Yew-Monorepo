@@ -11,10 +11,6 @@ Indexes the messages in your Slack channels, with their replies.
 
 **Done when:** messages from your channels show up in search results.
 
-:::note New
-This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
-:::
-
 ## Before You Start
 
 Yew Search reads Slack through a small Slack app that you create in your own workspace. Slack lets apps made for one workspace read messages much faster than apps shared between workspaces. Depending on your workspace's settings, an admin may need to approve it.

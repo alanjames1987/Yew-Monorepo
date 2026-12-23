@@ -26,5 +26,5 @@ unchanged issues from being read twice.
 ## Tests
 
 `test/test.spec.ts` covers the requests and mapping. Listing issues was also
-run against public projects on gitlab.com. Tokens, project listing and notes
-haven't been tried for real; the manifest's `notice` says so.
+run against public projects on gitlab.com. A token, project listing and
+notes were tested with a real account on Dec 23, 2026.

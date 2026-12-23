@@ -24,5 +24,6 @@ the poller honours.
 ## Tests
 
 `test/test.spec.ts` covers the token request and renewal, a wrong secret, paging, deleted tickets and comments
-against answers shaped like Zendesk's API reference. Not yet tried against a
-real account; the manifest's `notice` says so.
+against answers shaped like Zendesk's API reference. Also tested against a real
+account on Dec 23, 2026: tickets, comments, internal notes, edits, deletes and
+search.

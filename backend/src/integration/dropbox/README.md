@@ -21,5 +21,5 @@ and S3. `src/dropbox-api.ts` lists and downloads.
 ## Tests
 
 `test/test.spec.ts` covers listing, paging, downloads and rate limits against
-answers shaped like Dropbox's API v2 reference. Not yet tried against a real
-account; the manifest's `notice` says so.
+answers shaped like Dropbox's API v2 reference. Also tested against a
+real account on Dec 23, 2026.

@@ -9,10 +9,6 @@
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",
-  "notice": {
-    "title": "Beta",
-    "message": "It was only tested with made-up answers that follow Notion's API reference. It only reads, so it can't change anything in Notion."
-  },
   "controlFlow": [
     {
       "name": "apiToken",

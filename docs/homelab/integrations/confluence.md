@@ -11,10 +11,6 @@ Indexes the pages and blog posts in your Confluence spaces.
 
 **Done when:** your pages show up in search results.
 
-:::note New
-This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
-:::
-
 ## Before You Start
 
 This works with Atlassian Cloud, at an address like `https://your-company.atlassian.net`. Jira and Confluence that you run on your own servers (Data Center) aren't supported yet.

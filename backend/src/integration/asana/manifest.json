@@ -10,10 +10,6 @@
   "authType": "credentials",
   "display": "external",
   "edition": "enterprise",
-  "notice": {
-    "title": "Beta",
-    "message": "It was only tested with made-up answers that follow Asana's API reference. Yew Search only reads, so it can't change anything in Asana."
-  },
   "controlFlow": [
     {
       "name": "apiToken",

@@ -31,5 +31,5 @@ edit.
 ## Tests
 
 `test/test.spec.ts` runs syncs against a fake site that answers like
-Confluence Cloud's REST API v2 reference. Not yet tried against a real site;
-the manifest's `notice` says so.
+Confluence Cloud's REST API v2 reference. Also tested against a real site on
+Dec 23, 2026: pages, deletes and search.

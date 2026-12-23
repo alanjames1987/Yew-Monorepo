@@ -22,6 +22,6 @@ GitLab and Gitea.
 ## Tests
 
 `test/test.spec.ts` covers the requests and mapping against answers shaped
-like Jira Cloud's REST API v3 reference. Not yet tried against a real site; the
-manifest's `notice` says so. Data Center isn't supported:
+like Jira Cloud's REST API v3 reference. Also tested against a real Jira Cloud
+site on Dec 23, 2026. Data Center isn't supported:
 `/rest/api/3/search/jql` is Cloud only.

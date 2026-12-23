@@ -28,5 +28,5 @@ unchanged issues from being read twice.
 ## Tests
 
 `test/test.spec.ts` covers the requests and mapping. Reading issues and
-comments was also run against public repositories on github.com. Tokens and
-`/user/repos` haven't been tried for real; the manifest's `notice` says so.
+comments was also run against public repositories on github.com. A token,
+`/user/repos` and comments were tested with a real account on Dec 23, 2026.

@@ -13,10 +13,6 @@ Indexes your Google Docs, Sheets and Slides, and the documents and text files yo
 
 Yew Search asks Google for read-only access to your files. It can't create, change or delete them.
 
-:::note New
-This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
-:::
-
 :::tip Already set up Gmail or Google Calendar?
 You can reuse its Google Cloud project and OAuth client. Enable the **Google Drive API** in the same project ([step 1](#1-create-a-google-cloud-project)), add the Google Drive redirect URI to the same client ([step 3](#3-create-the-oauth-client)), then continue from [step 4](#4-configure-google-drive-in-yew-search) with the same Client ID and Client Secret.
 :::

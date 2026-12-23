@@ -11,10 +11,6 @@ Indexes the issues in your GitLab projects, with their comments. It works with g
 
 **Done when:** your issues show up in search results.
 
-:::note New
-This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
-:::
-
 ## Before You Start
 
 You need a personal access token:

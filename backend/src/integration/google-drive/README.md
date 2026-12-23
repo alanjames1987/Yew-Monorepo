@@ -4,8 +4,8 @@ Indexes Google Docs, Sheets and Slides, and uploaded documents and text files,
 from the user's My Drive and every shared drive they're in. One file is one
 result, and clicking it opens the file in Google Drive.
 
-It has only run against a simulated Drive so far (see [Tests](#tests)). The
-manifest's `notice` says so; remove it once it has synced a real account.
+It was tested against a real Drive on Dec 23, 2026, as well as the simulated
+one in [Tests](#tests).
 
 ## Task Flow
 

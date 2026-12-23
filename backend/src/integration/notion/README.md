@@ -26,5 +26,5 @@ capability, so there are no identities.
 ## Tests
 
 `test/test.spec.ts` runs syncs against a fake workspace that answers like
-Notion's API reference. Not yet tried against a real workspace; the manifest's
-`notice` says so.
+Notion's API reference. Also tested against a real workspace on Dec 23,
+2026: pages, edits, renames, archiving and search.

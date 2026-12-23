@@ -11,10 +11,6 @@ Indexes the tickets in Zendesk Support, with their comments.
 
 **Done when:** your tickets show up in search results.
 
-:::note New
-This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
-:::
-
 ## Before You Start
 
 You need a Zendesk admin. Only admins can list every ticket, including archived ones, which are tickets closed for over 120 days.

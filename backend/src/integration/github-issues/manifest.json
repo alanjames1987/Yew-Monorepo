@@ -9,10 +9,6 @@
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",
-  "notice": {
-    "title": "Beta",
-    "message": "It has read public repositories from github.com, but signing in with a token and listing your own repositories haven't been tested yet. Yew Search only reads, so it can't change anything."
-  },
   "controlFlow": [
     {
       "name": "apiToken",

@@ -13,10 +13,6 @@ Indexes the documents and text files in your Dropbox. You connect it by signing 
 
 Yew Search asks Dropbox for read-only access to your files. It can't create, change or delete them.
 
-:::note New
-This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
-:::
-
 ## Before You Start
 
 Decide the address of your backend, because Dropbox needs it now and only accepts an `https` address or `localhost`:
