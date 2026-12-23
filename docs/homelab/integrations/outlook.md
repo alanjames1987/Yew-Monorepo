@@ -28,9 +28,13 @@ In the steps below, `<BACKEND_URL>` means that value.
 
 ## 1. Register an App in Microsoft Entra
 
+:::info Personal Accounts Need a Directory First
+Microsoft only lets you register an app inside a directory (a tenant). A work or school account already has one. A personal account, such as outlook.com or hotmail.com, doesn't: Microsoft says "The ability to create applications outside of a directory has been deprecated." Sign up for a free [Azure account](https://azure.microsoft.com/free) with your personal account first, which gives you a directory to register the app in. Then, in step 3, choose **Accounts in any organizational directory and personal Microsoft accounts**, so your personal mailbox can sign in, and leave the tenant ID empty in Yew Search.
+:::
+
 1. Open the [Microsoft Entra admin center](https://entra.microsoft.com/) and go to **Identity > Applications > App registrations**. Click **New registration**.
 2. Name it, such as "Yew Search".
-3. Under **Supported account types**, keep **Accounts in this organizational directory only**.
+3. Under **Supported account types**, keep **Accounts in this organizational directory only** for a work or school mailbox. For a personal mailbox, choose **Accounts in any organizational directory and personal Microsoft accounts**.
 4. Under **Redirect URI**, choose **Web** and enter:
 
    ```
