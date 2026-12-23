@@ -19,10 +19,10 @@ describe('hasGrantResource / hasGrantAction', () => {
   });
 
   it('matches the action on the first two segments', () => {
-    const grants = ['userIntegration.read.others'];
-    expect(hasGrantAction(grants, 'userIntegration', 'read')).toBe(true);
-    expect(hasGrantAction(grants, 'userIntegration', 'update')).toBe(false);
-    expect(hasGrantAction(grants, 'user', 'read')).toBe(false);
+    const grants = ['user.read.others'];
+    expect(hasGrantAction(grants, 'user', 'read')).toBe(true);
+    expect(hasGrantAction(grants, 'user', 'update')).toBe(false);
+    expect(hasGrantAction(grants, 'userSession', 'read')).toBe(false);
   });
 });
 

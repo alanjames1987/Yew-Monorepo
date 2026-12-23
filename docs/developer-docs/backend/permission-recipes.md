@@ -51,8 +51,8 @@ When grants move somewhere else (SpiceDB, say), `loadCaller` is what
 changes.
 
 A grant covers a required permission if it is `*`, the same permission, or
-that permission's `.others` form. `userIntegration.read.others` therefore
-also covers `userIntegration.read`.
+that permission's `.others` form. `user.read.others` therefore also covers
+`user.read`.
 
 ### The Recipe
 
