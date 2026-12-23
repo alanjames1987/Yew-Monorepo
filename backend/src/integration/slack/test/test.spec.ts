@@ -86,6 +86,8 @@ describe('SlackIntegration', () => {
           channels: [
             { id: 'C1', name: 'general' },
             { id: 'D1', is_im: true, user: 'U2' },
+            // Listed, but its history is never readable with a user token
+            { id: 'DSB', is_im: true, user: 'USLACKBOT' },
           ].filter(({ is_im }) => {
             return !is_im || query.types.includes('im');
           }),
@@ -101,6 +103,18 @@ describe('SlackIntegration', () => {
           },
         });
       case 'conversations.history':
+        // Like the real Slack (checked 2026-12-23): oldest "0" is fine,
+        // "0.000000" is not
+        if (
+          query.oldest &&
+          Number(query.oldest) === 0 &&
+          query.oldest !== '0'
+        ) {
+          return Response.json({ ok: false, error: 'invalid_ts_oldest' });
+        }
+        if (query.channel === 'DSB') {
+          return Response.json({ ok: false, error: 'channel_not_found' });
+        }
         return ok(history(query));
       case 'conversations.replies':
         return ok({ messages: thread(query.channel, query.ts) });

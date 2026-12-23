@@ -28,6 +28,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // much again to find edits, replies and deletions, and everything once a week.
 const REREAD_MS = 30 * DAY_MS;
 const FULL_READ_INTERVAL_MS = 7 * DAY_MS;
+// The user id Slack gives Slackbot in every workspace
+const SLACKBOT = 'USLACKBOT';
 
 // Other kinds are Slack's own, such as "Ada joined the channel"
 const INDEXED_SUBTYPES = new Set([
@@ -94,6 +96,11 @@ export class SlackIntegration extends ChatIntegration {
     );
     const results: ChatChannel[] = [];
     for (const channel of channels) {
+      // Slack lists the direct messages with Slackbot, but won't let a
+      // user token read them (channel_not_found)
+      if (channel.is_im && channel.user === SLACKBOT) {
+        continue;
+      }
       const name = channel.is_im
         ? (await this.client.readPerson(teamId, channel.user)).name
         : channel.name;
@@ -295,8 +302,12 @@ function threadVersion(root: SlackMessage): string {
     .join('/');
 }
 
+// Slack rejects "0.000000" as oldest (invalid_ts_oldest), but takes "0"
 function toTimestamp(milliseconds: number): string {
-  return (Math.max(milliseconds, 0) / 1000).toFixed(6);
+  if (milliseconds <= 0) {
+    return '0';
+  }
+  return (milliseconds / 1000).toFixed(6);
 }
 
 export const integration: IntegrationExport = () => {
