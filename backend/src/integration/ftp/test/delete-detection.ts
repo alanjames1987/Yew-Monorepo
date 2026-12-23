@@ -26,7 +26,7 @@ import {
   FtpTaskPayload,
 } from '../src/main';
 
-const credentials = (overrides: Record<string, any> = {}) =>
+const credentials = (overrides: Record<string, unknown> = {}) =>
   new FtpAuthCredentials({
     host: 'ftp.example.com',
     port: 21,
@@ -51,7 +51,10 @@ const directoryEntry = (name: string) => ({ name, type: 2 }); // FileType.Direct
 // whatever the test says is already saved, mirroring
 // UserIntegrationContentLookup.knownExternalIdsByPrefix's real LIKE-prefix
 // behavior (anchored at the start, not a substring match).
-const makeFtp = (knownIds: Set<string>, overrides: Record<string, any> = {}) =>
+const makeFtp = (
+  knownIds: Set<string>,
+  overrides: Record<string, unknown> = {},
+) =>
   new FtpIntegration(
     credentials(overrides),
     undefined, // contentExists
