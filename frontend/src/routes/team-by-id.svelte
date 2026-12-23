@@ -8,7 +8,11 @@
   import { Card } from '$lib/components/ui/card';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { Tabs, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
   import MemberList from '$lib/components/MemberList.svelte';
   import TeamIntegrations from '$lib/components/TeamIntegrations.svelte';
@@ -35,11 +39,17 @@
     });
   }
 
+  /** The tab the address asks for */
+  function applyRouteTab() {
+    tab =
+      getLiveRouteParam('tab') === 'integrations' ? 'integrations' : 'members';
+  }
+
+  // Back, forward and an edited address switch to the tab the address names
+  $effect(() => followRouteQuery(applyRouteTab));
+
   onMount(async () => {
-    const tabParam = getRouteParam('tab');
-    if (tabParam === 'integrations') {
-      tab = tabParam;
-    }
+    applyRouteTab();
     try {
       const result = (
         await apiRequest<

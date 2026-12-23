@@ -192,6 +192,71 @@ test('a reload keeps the tab, the page and the open modal', async ({
   await expect(page.getByRole('heading', { name: 'Add Member' })).toBeVisible();
 });
 
+// JdxZUjj2: back and forward undo and redo the page, the modal and the tab,
+// which the page writes to the address with pushState
+test('back and forward follow the page, the modal and the tab', async ({
+  page,
+}) => {
+  const { id } = await seedOrganization(page);
+  for (let n = 1; n <= 11; n++) {
+    await post(page, 'team', {
+      organizationId: id,
+      name: `Team ${String(n).padStart(2, '0')}`,
+    });
+  }
+  const team01 = page.getByRole('link', { name: /Team 01/ });
+  const team11 = page.getByRole('link', { name: /Team 11/ });
+  const nameField = page.locator('#named-list-name');
+  const membersTab = page.getByRole('tab', { name: 'Members' });
+  const addMember = page.getByRole('heading', { name: 'Add Member' });
+
+  await page.goto(`/#/organization/${id}`);
+  await expect(team01).toBeVisible();
+  await page.getByRole('button', { name: 'Page 2' }).click();
+  await expect(team11).toBeVisible();
+  await page.getByRole('button', { name: 'Edit Team 11' }).click();
+  await expect(nameField).toHaveValue('Team 11');
+
+  await page.goBack();
+  await expect(nameField).toBeHidden();
+  await expect(team11).toBeVisible();
+  await page.goBack();
+  await expect(team01).toBeVisible();
+  await page.goForward();
+  await expect(team11).toBeVisible();
+  await page.goForward();
+  await expect(nameField).toHaveValue('Team 11');
+
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await membersTab.click();
+  await page.getByRole('button', { name: 'Add Member' }).click();
+  await expect(addMember).toBeVisible();
+  await page.goBack();
+  await expect(addMember).toBeHidden();
+  await expect(membersTab).toHaveAttribute('aria-selected', 'true');
+  // Back on Teams, still on the page it was left on
+  await page.goBack();
+  await expect(membersTab).toHaveAttribute('aria-selected', 'false');
+  await expect(team11).toBeVisible();
+});
+
+test('back and forward follow the tab on a team', async ({ page }) => {
+  const organizationId = await defaultOrganizationId(page);
+  const res = await page.request.get(
+    `${BACKEND_URL}/v1/team?organizationId=${organizationId}`,
+  );
+  const teamId = (await res.json()).results[0].id;
+  const integrationsTab = page.getByRole('tab', { name: 'Integrations' });
+
+  await page.goto(`/#/team/${teamId}`);
+  await integrationsTab.click();
+  await expect(integrationsTab).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(integrationsTab).toHaveAttribute('aria-selected', 'false');
+  await page.goForward();
+  await expect(integrationsTab).toHaveAttribute('aria-selected', 'true');
+});
+
 test('unknown ids show a not found message', async ({ page }) => {
   const missing = '00000000-0000-4000-8000-000000000000';
   await page.goto(`/#/organization/${missing}`);

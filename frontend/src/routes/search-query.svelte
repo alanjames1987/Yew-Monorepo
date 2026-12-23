@@ -6,7 +6,11 @@
   // inSources (qlzkg7F8). Ticket KSTHxuh5.
 
   import { onMount } from 'svelte';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Button } from '$lib/components/ui/button';
@@ -126,7 +130,11 @@
     if (filter === next) return;
     filter = next;
     currentPage = 1;
-    updateRouteQuery({ source: next === 'all' ? null : next, page: null });
+    updateRouteQuery({
+      inSources: next === 'all' ? null : next,
+      source: null,
+      page: null,
+    });
     fetchQueries();
   }
 
@@ -251,33 +259,74 @@
     return q || '(no search text)';
   }
 
+  /** The list view the address asks for. */
+  function readRouteState() {
+    // `source=` is the old name, still read so old links work
+    const s = getLiveRouteParam('inSources') ?? getLiveRouteParam('source');
+    const perPageNum = parseInt(getLiveRouteParam('perPage') ?? '', 10);
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    return {
+      filter: (s === 'api' || s === 'mcp' ? s : 'all') as Filter,
+      itemsPerPage: ITEMS_PER_PAGE_OPTIONS.includes(perPageNum)
+        ? perPageNum
+        : 25,
+      page: !isNaN(pageNum) && pageNum > 0 ? pageNum : 1,
+    };
+  }
+
+  /** Puts the address's list view on screen. Returns false if it already was. */
+  function applyRouteState(): boolean {
+    const next = readRouteState();
+    if (
+      next.filter === filter &&
+      next.itemsPerPage === itemsPerPage &&
+      next.page === currentPage
+    ) {
+      return false;
+    }
+    filter = next.filter;
+    itemsPerPage = next.itemsPerPage;
+    currentPage = next.page;
+    return true;
+  }
+
+  /** Opens or closes the detail sheet to match the address's id. */
+  function applyRouteDetail() {
+    const id = getLiveRouteParam('id');
+    if (!id) {
+      isDetailOpen = false;
+      return;
+    }
+    if (isDetailOpen && selectedQuery?.id === id) {
+      return;
+    }
+    const listed = queries.find((q) => q.id === id);
+    if (listed) {
+      selectedQuery = listed;
+      isDetailOpen = true;
+      loadOutputs(id);
+    } else {
+      restoreDetail(id);
+    }
+  }
+
   // lifecycle
 
   onMount(() => {
-    const s = getRouteParam('source');
-    if (s === 'api' || s === 'mcp') {
-      filter = s;
-    }
-    const perPage = getRouteParam('perPage');
-    if (perPage) {
-      const perPageNum = parseInt(perPage, 10);
-      if (ITEMS_PER_PAGE_OPTIONS.includes(perPageNum)) {
-        itemsPerPage = perPageNum;
-      }
-    }
-    const page = getRouteParam('page');
-    if (page) {
-      const pageNum = parseInt(page, 10);
-      if (!isNaN(pageNum) && pageNum > 0) {
-        currentPage = pageNum;
-      }
-    }
+    applyRouteState();
     fetchQueries();
-    const id = getRouteParam('id');
-    if (id) {
-      restoreDetail(id);
-    }
+    applyRouteDetail();
   });
+
+  // Back, forward and an edited address show what the address asks for
+  $effect(() =>
+    followRouteQuery(() => {
+      if (applyRouteState()) {
+        fetchQueries();
+      }
+      applyRouteDetail();
+    }),
+  );
 </script>
 
 <Toaster />
@@ -299,6 +348,7 @@
     <div class="mb-4 flex gap-2">
       <Button
         variant={filter === 'all' ? 'default' : 'outline'}
+        aria-pressed={filter === 'all'}
         size="sm"
         onclick={() => setFilter('all')}
       >
@@ -306,6 +356,7 @@
       </Button>
       <Button
         variant={filter === 'api' ? 'default' : 'outline'}
+        aria-pressed={filter === 'api'}
         size="sm"
         onclick={() => setFilter('api')}
       >
@@ -313,6 +364,7 @@
       </Button>
       <Button
         variant={filter === 'mcp' ? 'default' : 'outline'}
+        aria-pressed={filter === 'mcp'}
         size="sm"
         onclick={() => setFilter('mcp')}
       >

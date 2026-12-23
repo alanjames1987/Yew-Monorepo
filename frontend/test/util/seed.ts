@@ -101,13 +101,14 @@ export async function seedOAuthConsent(
   db: Client,
   userId: string,
   clientName = 'Test MCP Client',
+  clientId = 'test-client-1',
 ): Promise<string> {
   const { rows: clientRows } = await db.query<{ id: string }>(
     `INSERT INTO "oauth_client"
        (client_id, client_name, redirect_uris)
      VALUES ($1, $2, $3) RETURNING id`,
     [
-      'test-client-1',
+      clientId,
       clientName,
       JSON.stringify(['https://app.yewsearch.com/#/oauth-register']),
     ],

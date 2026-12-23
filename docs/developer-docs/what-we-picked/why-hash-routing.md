@@ -92,7 +92,7 @@ The tradeoff is mostly aesthetic.
 
 The only functional change is that `window.location.search` does not include query parameters set after the `#`, so `new URLSearchParams(window.location.search)` finds nothing in `/#/search?page=1`.
 
-Yew Search keeps route state after the hash anyway (for example `#/search-query?page=2`, never `?page=2#/search-query`) and reads it through the router's `querystring` store, via the helpers in `frontend/src/lib/url.ts`. See [URL State](/dev/frontend/url-state).
+Yew Search keeps route state after the hash anyway (for example `#/search-query?page=2`, never `?page=2#/search-query`) and reads it from `window.location.hash`, via the helpers in `frontend/src/lib/url.ts`. See [URL State](/dev/frontend/url-state).
 
 Additionally, the majority of users do not manually alter their URLs to navigate to pages.
 

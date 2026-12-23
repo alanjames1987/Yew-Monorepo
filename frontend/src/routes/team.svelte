@@ -1,11 +1,15 @@
 <script lang="ts">
   // Teams, one organization at a time. The organization is picked from a
-  // dropdown and kept in the URL (?organization=id) so a reload keeps it;
+  // dropdown and kept in the URL (?organizationId=id) so a reload keeps it;
   // without one, the default organization is shown.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
 
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import {
     loadOrganizations,
     type Organization,
@@ -31,22 +35,40 @@
     const isDefault = organizations.find((o) => o.id === value)?.isDefault;
     // the page and any open modal belonged to the previous organization
     updateRouteQuery({
-      organization: isDefault ? null : value,
+      organizationId: isDefault ? null : value,
+      organization: null,
       page: null,
       modal: null,
       modalId: null,
     });
   }
 
+  /** The organization the address asks for, else the default one */
+  function routeOrganizationId(): string {
+    // `organization=` is the old name, still read so old links work
+    const fromUrl =
+      getLiveRouteParam('organizationId') ?? getLiveRouteParam('organization');
+    return (
+      organizations.find((o) => o.id === fromUrl)?.id ??
+      organizations.find((o) => o.isDefault)?.id ??
+      organizations[0]?.id ??
+      ''
+    );
+  }
+
+  // Back, forward and an edited address show the organization it names
+  $effect(() =>
+    followRouteQuery(() => {
+      if (organizations.length > 0) {
+        organizationId = routeOrganizationId();
+      }
+    }),
+  );
+
   onMount(async () => {
     try {
       organizations = await loadOrganizations();
-      const fromUrl = getRouteParam('organization');
-      organizationId =
-        organizations.find((o) => o.id === fromUrl)?.id ??
-        organizations.find((o) => o.isDefault)?.id ??
-        organizations[0]?.id ??
-        '';
+      organizationId = routeOrganizationId();
     } catch (error) {
       console.error(error);
       toast.error('Error', {

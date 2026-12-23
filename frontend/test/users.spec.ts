@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import type { Client } from 'pg';
 
-import { createDbClient, clearDatabase } from './util/database';
-import { seedAndLogin, seedUser } from './util/user.mock';
+import { createDbClient, clearDatabase, getUserId } from './util/database';
+import { seedAndLogin, seedUser, userMock } from './util/user.mock';
+import { skipFirstRunTutorial } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -161,4 +162,21 @@ test('an unknown invitation link says so', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Invitation Not Found' }),
   ).toBeVisible();
+});
+
+// JdxZUjj2: back and forward follow the tab, which the page writes to the
+// address with pushState
+test('back and forward follow the tab', async ({ page }) => {
+  await seedAndLogin(db, page);
+  await skipFirstRunTutorial(db, await getUserId(db, userMock.email));
+  const usersTab = page.getByRole('tab', { name: 'Users' });
+  const invitationsTab = page.getByRole('tab', { name: 'Pending Invitations' });
+
+  await page.goto('/#/users');
+  await invitationsTab.click();
+  await expect(invitationsTab).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(usersTab).toHaveAttribute('aria-selected', 'true');
+  await page.goForward();
+  await expect(invitationsTab).toHaveAttribute('aria-selected', 'true');
 });

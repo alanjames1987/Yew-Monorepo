@@ -5,7 +5,11 @@
   import { toast } from 'svelte-sonner';
   import { Plus, Pencil, Trash2 } from 'lucide-svelte';
 
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { apiRequest, type ApiMany } from '$lib/resource';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
@@ -154,30 +158,49 @@
     }
   }
 
-  onMount(async () => {
-    const pageNum = parseInt(getRouteParam('page') ?? '', 10);
-    if (pageNum > 0) page = pageNum;
+  /**
+   * Shows the page and modal the address asks for: on load, and on back,
+   * forward or an edited address.
+   */
+  async function applyRouteState(isFirstLoad: boolean) {
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    const nextPage = pageNum > 0 ? pageNum : 1;
+    if (isFirstLoad || nextPage !== page) {
+      page = nextPage;
+      await fetchItems();
+    }
 
-    const modalParam = getRouteParam('modal');
-    const modalId = getRouteParam('modalId');
+    const modalParam = getLiveRouteParam('modal');
+    const modalId = getLiveRouteParam('modalId');
 
-    if (modalParam === 'create') modal = 'create';
-    await fetchItems();
-
-    if (modalParam === 'edit' || modalParam === 'delete') {
+    if (modalParam === 'create') {
+      if (modal !== 'create') {
+        target = null;
+        name = '';
+        modal = 'create';
+      }
+    } else if (modalParam === 'edit' || modalParam === 'delete') {
       const item = items.find((i) => i.id === modalId);
       if (
         item &&
         !(modalParam === 'delete' && (item.isDefault || !deleteDescription))
       ) {
-        target = item;
-        name = item.name;
-        modal = modalParam;
+        if (modal !== modalParam || target?.id !== item.id) {
+          target = item;
+          name = item.name;
+          modal = modalParam;
+        }
       } else {
         closeModal();
       }
+    } else {
+      modal = null;
     }
-  });
+  }
+
+  onMount(() => applyRouteState(true));
+
+  $effect(() => followRouteQuery(() => applyRouteState(false)));
 </script>
 
 <header class="mb-8 flex items-start justify-between gap-4">

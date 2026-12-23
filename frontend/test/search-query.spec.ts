@@ -124,3 +124,46 @@ test('search history detail closes from its footer button', async ({
   await expect(sheet).toBeHidden();
   expect(page.url()).not.toContain(`id=${id}`);
 });
+
+// JdxZUjj2: the source filter is kept in the address as the backend's
+// inSources, and back and forward follow it and the open detail
+test('back and forward follow the source filter and the detail', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  await seedSearchQuery(userId, 'searched in the app');
+  await db.query(
+    `INSERT INTO search_query (user_id, query, source)
+     VALUES ($1, $2, 'mcp')`,
+    [userId, JSON.stringify({ q: 'searched by an agent' })],
+  );
+  const fromApp = page.getByRole('cell', { name: 'searched in the app' });
+  const fromAgent = page.getByRole('cell', { name: 'searched by an agent' });
+  const sheet = page.getByRole('dialog');
+
+  await page.goto('/#/search-query');
+  await expect(fromApp).toBeVisible();
+  await page.getByRole('button', { name: 'MCP' }).click();
+  await expect(fromApp).toBeHidden();
+  await expect(page).toHaveURL(/inSources=mcp/);
+
+  await fromAgent.click();
+  await expect(sheet.getByText('Search Detail')).toBeVisible();
+
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(fromApp).toBeHidden();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(fromApp).toBeVisible();
+
+  await page.goForward();
+  await expect(fromApp).toBeHidden();
+  await page.goForward();
+  await expect(sheet.getByText('searched by an agent').first()).toBeVisible();
+});

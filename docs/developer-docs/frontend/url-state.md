@@ -44,38 +44,74 @@ State must **not** go in the document's pre-hash query string (`/?page=2#/search
 `frontend/src/lib/url.ts` is the standard way to read and write hash-querystring state:
 
 ```typescript
-import { getRouteParam, updateRouteQuery } from '$lib/url';
+import {
+  followRouteQuery,
+  getLiveRouteList,
+  getLiveRouteParam,
+  updateRouteQuery,
+} from '$lib/url';
 
-// READ (in onMount): the current route's hash querystring
-const page = getRouteParam('page'); // '2' | null
+// READ: the current route's hash querystring, straight from the address
+const page = getLiveRouteParam('page'); // '2' | null
+const statuses = getLiveRouteList('inStatuses'); // ['completed', 'failed']
 
 // WRITE (on a state change): merge into the hash querystring via
 // history.pushState, no reload. A null/''/undefined value removes the param.
 updateRouteQuery({ page: newPage > 1 ? newPage : null });
+
+// FOLLOW: run a handler on back, forward and an edited address
+$effect(() => followRouteQuery(handleRouteQueryChange));
 ```
 
 `updateRouteQuery` preserves the current route path (so it works for parameterised routes like `#/user-integration/:id` too), clears any stray pre-hash query string, and keeps everything after the `#`.
 
-`getRouteParam` reads svelte-spa-router's `querystring` store. That store only updates on a `hashchange` event, and `history.pushState` (which `updateRouteQuery` uses) doesn't fire one, so after the page writes the URL the store is out of date. Use `getRouteParam` when restoring state in `onMount`, not to read back a value the page wrote itself. `updateRouteQuery` reads `window.location.hash` directly for this reason.
+Read with `getLiveRouteParam`, which reads `window.location.hash` itself. `getRouteParam` reads svelte-spa-router's `querystring` store instead, which only updates on a `hashchange` event. `history.pushState` (which `updateRouteQuery` uses) doesn't fire one, so after the page writes the URL that store is out of date.
 
 ---
 
-## Restoring State on Load
+## Restoring State on Load and Following the Address
 
-Read the URL in `onMount`, before anything else runs, and use it to seed initial state:
+A page reads its state from the address in two places, and both use the same code:
+
+1. **On load**, in `onMount`, before anything else runs.
+2. **Whenever the address changes without the page being opened again**: back, forward, or an address edited by hand.
+
+The second is easy to miss. svelte-spa-router keeps the same page mounted when only the querystring changes, so `onMount` doesn't run again. Back and forward over an entry that `updateRouteQuery` pushed fire `popstate` but no `hashchange`. A page that only reads in `onMount` shows the wrong thing: the address goes back, but the page keeps showing what was clicked last.
+
+So every page that writes the address also follows it with `followRouteQuery`. Put the reading in one function that sets state from the address and reports whether anything changed, call it from `onMount`, and call it again from `followRouteQuery`:
 
 ```typescript
-onMount(() => {
-  const page = getRouteParam('page');
-  if (page) {
-    const pageNum = parseInt(page, 10);
-    if (!isNaN(pageNum) && pageNum > 0) {
-      currentPage = pageNum;
-    }
+/** Puts the address's view on screen. Returns false if it already was. */
+function applyRouteState(): boolean {
+  const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+  const page = !isNaN(pageNum) && pageNum > 0 ? pageNum : 1;
+  if (page === currentPage) {
+    return false;
   }
+  currentPage = page;
+  return true;
+}
+
+onMount(() => {
+  applyRouteState();
   fetchData();
 });
+
+// Back, forward and an edited address show what the address asks for
+$effect(() =>
+  followRouteQuery(() => {
+    if (applyRouteState()) {
+      fetchData();
+    }
+  }),
+);
 ```
+
+`followRouteQuery` only calls the handler while the address is still on the route the page was opened on, so a page that's about to be replaced never reacts to the next page's address. One change can fire both `popstate` and `hashchange`, which is why the handler must do nothing when the address asks for what's already on screen.
+
+A missing parameter means the default, so the handler resets to it: back from `?page=2` to no `page` at all must show page 1.
+
+References: `integration.svelte` and `user-integration.svelte` (page and search), `task.svelte` (filters, page and page size), `search-query.svelte` (filters plus an open detail sheet), and `NamedList.svelte` / `MemberList.svelte` (page plus an open modal). Each has a Playwright test that clicks, then goes back and forward (`frontend/test/util/history.ts` has a helper for paging).
 
 ---
 
@@ -95,9 +131,15 @@ function handlePageChange(newPage: number) {
 
 ## Filters, Sort, and Search
 
-Same mechanism: every filter, sort key, or search term that changes the result set goes in the hash querystring, so the exact view can be rebuilt from the URL alone. `task.svelte` is a good reference: it keeps `filter`, `perPage`, `inUserIntegrationIds` and `page` in the URL.
+Same mechanism: every filter, sort key, or search term that changes the result set goes in the hash querystring, so the exact view can be rebuilt from the URL alone. `task.svelte` is a good reference: it keeps `inStatuses`, `inUserIntegrationIds`, `perPage` and `page` in the URL.
 
-`search.svelte` does this differently. A search is saved on the backend (`POST /v1/search-query`) with its query and every selection (embedding, RAG, rerank and citation configs, integration filters). The URL holds only that saved search's id plus the view on it, `#/search?searchQueryId=...&page=2&userIntegrationContentId=...`, and `onMount` restores everything else from the saved search (`restoreSearch()`). `writeSearchUrl()` builds this hash itself instead of calling `updateRouteQuery`, because it replaces the whole querystring each time.
+**A filter's name in the address is the name of the backend query parameter it becomes**, following the backend's `inXs` / `ninXs` convention: `inStatuses`, `inSources`, `inUserIds`, `inUserIntegrationIds`, `organizationId`. The address, the API call and the backend DTO then all say the same thing, and nobody has to translate between them.
+
+- A list is written comma-joined, `inStatuses=completed,failed`, and read with `getLiveRouteList`. (The API call repeats the parameter instead, `inStatuses=completed&inStatuses=failed`.)
+- A filter whose default is "everything" leaves the parameter out. Where the page's default is narrower than "everything" (Tasks shows Active by default), "everything" lists every value, so a missing parameter can keep meaning the default.
+- When a parameter is renamed, keep reading the old name too, so bookmarks and old links still work, and write only the new one. `task.svelte` still reads `filter=`, `search-query.svelte` `source=`, `user-integration.svelte` `users=` and `team.svelte` `organization=`.
+
+`search.svelte` does this differently. A search is saved on the backend (`POST /v1/search-query`) with its query and every selection (embedding, RAG, rerank and citation configs, integration filters). The URL holds only that saved search's id plus the view on it, `#/search?searchQueryId=...&page=2&userIntegrationContentId=...`. `onMount` restores everything else from the saved search (`restoreSearch()`), and on back or forward to a different `searchQueryId` its `followRouteQuery` handler restores that search the same way. `writeSearchUrl()` builds this hash itself instead of calling `updateRouteQuery`, because it replaces the whole querystring each time.
 
 ---
 
@@ -118,9 +160,14 @@ function closeDialog() {
   modalParam = null;
 }
 
-onMount(() => {
-  modalParam = getRouteParam('modal');
-});
+function applyRouteModal() {
+  modalParam = getLiveRouteParam('modal');
+}
+
+onMount(applyRouteModal);
+
+// Back closes the modal, forward opens it again
+$effect(() => followRouteQuery(applyRouteModal));
 ```
 
 For a modal that targets a specific record (a delete confirmation, an edit dialog), include the id the same way: `updateRouteQuery({ modal: 'delete-integration', modalId: integration.id })`.
@@ -129,7 +176,9 @@ For a modal that targets a specific record (a delete confirmation, an edit dialo
 
 ## What NOT to Do
 
-- **Don't treat `$state` as the only source of truth.** It's lost on reload. Mirror the URL into `$state`, reading it in `onMount`.
+- **Don't treat `$state` as the only source of truth.** It's lost on reload. Mirror the URL into `$state`, reading it in `onMount` and again from `followRouteQuery`.
+- **Don't read the address only in `onMount`.** Back, forward and an edited address don't mount the page again, so a page that writes the address and doesn't follow it shows stale state.
+- **Don't invent a filter name.** Use the backend's query parameter name (`inStatuses`, not `filter` or `status`).
 - **Don't read or write `window.location.search` for route state.** That's the pre-hash query string and is empty for hash routes; use the `$lib/url` helpers.
 - **Don't skip the URL update because an interaction "feels minor."** A modal, an expanded row, a selected tab and a sort column are exactly the kind of state that stops being addressable when one URL update is skipped. Apply this standard to every piece of view state, not only the obvious ones.
 
@@ -140,6 +189,7 @@ For a modal that targets a specific record (a delete confirmation, an edit dialo
 - **The URL is the source of truth for view state, not `$state` alone.**
 - **Reloading the page must never change what the user sees.**
 - **State lives in the hash querystring, after the route** (`#/route?page=2`), never in the pre-hash query string.
-- **Use `getRouteParam` / `updateRouteQuery` from `$lib/url`.**
-- **Restore state from the URL in `onMount`**, before anything else runs.
+- **Use `getLiveRouteParam` / `updateRouteQuery` / `followRouteQuery` from `$lib/url`.**
+- **Restore state from the URL in `onMount`**, before anything else runs, **and again on back, forward and an edited address** with `followRouteQuery`.
+- **Filter names in the address match the backend's** (`inXs` / `ninXs`).
 - Applies to **pagination, filters, sort, search, tabs, and modals**.

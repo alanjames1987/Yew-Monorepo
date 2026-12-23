@@ -6,7 +6,7 @@
   import { onMount } from 'svelte';
   import {
     getLiveRouteParam,
-    onRouteQueryChange,
+    followRouteQuery,
     updateRouteQuery,
   } from '$lib/url';
   import { toast } from 'svelte-sonner';
@@ -315,9 +315,6 @@
    * being opened again: an edited address, back or forward.
    */
   function handleRouteQueryChange() {
-    if (!/^#\/integration(\?|$)/.test(window.location.hash)) {
-      return;
-    }
     const { page, query } = readRouteState();
     if (page === currentPage && query === searchQuery) {
       return;
@@ -425,7 +422,7 @@
   });
 
   $effect(() => {
-    const stopListening = onRouteQueryChange(handleRouteQueryChange);
+    const stopListening = followRouteQuery(handleRouteQueryChange);
     return () => {
       stopListening();
       clearTimeout(searchTimer);

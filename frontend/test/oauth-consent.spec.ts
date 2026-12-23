@@ -4,6 +4,7 @@ import type { Client } from 'pg';
 import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
 import { seedOAuthConsent } from './util/seed';
+import { expectBackAndForwardFollowPaging } from './util/history';
 import { expectGuardedRouteRendered } from './util/render';
 
 let db: Client;
@@ -45,4 +46,15 @@ test('revokes an oauth consent through the UI', async ({ page }) => {
 
   // After a successful revoke the consent is removed from the list.
   await expect(page.getByText('Test MCP Client')).toBeHidden();
+});
+
+test('back and forward follow the page', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  for (let n = 1; n <= 11; n++) {
+    await seedOAuthConsent(db, userId, `MCP Client ${n}`, `test-client-${n}`);
+  }
+
+  await page.goto('/#/oauth-consent');
+  await expectBackAndForwardFollowPaging(page);
 });

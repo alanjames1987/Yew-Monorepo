@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteList,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Button } from '$lib/components/ui/button';
@@ -61,6 +66,25 @@
     history: ['completed', 'failed', 'stalled'],
     all: [],
   };
+  // Every status, so the address can say "all" with inStatuses too. Absent
+  // inStatuses means the default view, Active.
+  const ALL_STATUSES = ['queued', 'active', 'completed', 'failed', 'stalled'];
+
+  /** The inStatuses the address carries for a filter. */
+  function statusesInAddress(next: Filter): string[] {
+    return next === 'all' ? ALL_STATUSES : STATUSES_BY_FILTER[next];
+  }
+
+  /** The filter whose statuses are exactly `statuses`, else Active. */
+  function filterForStatuses(statuses: string[]): Filter {
+    const key = [...statuses].sort().join(',');
+    for (const f of ['history', 'all'] as const) {
+      if ([...statusesInAddress(f)].sort().join(',') === key) {
+        return f;
+      }
+    }
+    return 'active';
+  }
 
   // State
 
@@ -183,7 +207,11 @@
     if (filter === next) return;
     filter = next;
     currentPage = 1;
-    updateRouteQuery({ filter: next === 'active' ? null : next, page: null });
+    updateRouteQuery({
+      inStatuses: next === 'active' ? null : statusesInAddress(next).join(','),
+      filter: null,
+      page: null,
+    });
     fetchTasks();
   }
 
@@ -231,34 +259,63 @@
     return new Date(value).toLocaleString();
   }
 
+  /** The view the address asks for. */
+  function readRouteState() {
+    const statuses = getLiveRouteList('inStatuses');
+    // `filter=history|all` is the old name, still read so old links work
+    const legacy = getLiveRouteParam('filter');
+    const nextFilter: Filter =
+      statuses.length > 0
+        ? filterForStatuses(statuses)
+        : legacy === 'history' || legacy === 'all'
+          ? legacy
+          : 'active';
+    const perPageNum = parseInt(getLiveRouteParam('perPage') ?? '', 10);
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    return {
+      filter: nextFilter,
+      itemsPerPage: ITEMS_PER_PAGE_OPTIONS.includes(perPageNum)
+        ? perPageNum
+        : 25,
+      page: !isNaN(pageNum) && pageNum > 0 ? pageNum : 1,
+      integrationIds: getLiveRouteList('inUserIntegrationIds'),
+    };
+  }
+
+  /** Puts the address's view on screen. Returns false if it already was. */
+  function applyRouteState(): boolean {
+    const next = readRouteState();
+    if (
+      next.filter === filter &&
+      next.itemsPerPage === itemsPerPage &&
+      next.page === currentPage &&
+      next.integrationIds.join(',') === selectedIntegrationIds.join(',')
+    ) {
+      return false;
+    }
+    filter = next.filter;
+    itemsPerPage = next.itemsPerPage;
+    currentPage = next.page;
+    selectedIntegrationIds = next.integrationIds;
+    return true;
+  }
+
   // lifecycle
 
   onMount(() => {
-    const f = getRouteParam('filter');
-    if (f === 'history' || f === 'all') {
-      filter = f;
-    }
-    const perPage = getRouteParam('perPage');
-    if (perPage) {
-      const perPageNum = parseInt(perPage, 10);
-      if (ITEMS_PER_PAGE_OPTIONS.includes(perPageNum)) {
-        itemsPerPage = perPageNum;
-      }
-    }
-    const page = getRouteParam('page');
-    if (page) {
-      const pageNum = parseInt(page, 10);
-      if (!isNaN(pageNum) && pageNum > 0) {
-        currentPage = pageNum;
-      }
-    }
-    const integrations = getRouteParam('inUserIntegrationIds');
-    if (integrations) {
-      selectedIntegrationIds = integrations.split(',').filter(Boolean);
-    }
+    applyRouteState();
     fetchIntegrationOptions();
     fetchTasks();
   });
+
+  // Back, forward and an edited address show what the address asks for
+  $effect(() =>
+    followRouteQuery(() => {
+      if (applyRouteState()) {
+        fetchTasks();
+      }
+    }),
+  );
 </script>
 
 <Toaster />
@@ -279,6 +336,7 @@
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <Button
         variant={filter === 'active' ? 'default' : 'outline'}
+        aria-pressed={filter === 'active'}
         size="sm"
         onclick={() => setFilter('active')}
       >
@@ -286,6 +344,7 @@
       </Button>
       <Button
         variant={filter === 'history' ? 'default' : 'outline'}
+        aria-pressed={filter === 'history'}
         size="sm"
         onclick={() => setFilter('history')}
       >
@@ -293,6 +352,7 @@
       </Button>
       <Button
         variant={filter === 'all' ? 'default' : 'outline'}
+        aria-pressed={filter === 'all'}
         size="sm"
         onclick={() => setFilter('all')}
       >

@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import {
     getLiveRouteParam,
-    onRouteQueryChange,
+    followRouteQuery,
     updateRouteQuery,
   } from '$lib/url';
   import { toast } from 'svelte-sonner';
@@ -180,7 +180,8 @@
     currentPage = 1;
     const isOnlyMe = userIds.length === 1 && userIds[0] === me;
     updateRouteQuery({
-      users: isOnlyMe ? null : userIds.join(',') || 'none',
+      inUserIds: isOnlyMe ? null : userIds.join(',') || 'none',
+      users: null,
       page: null,
     });
     fetchIntegrations();
@@ -392,7 +393,9 @@
 
   /** The people whose integrations the address asks for. */
   function readSelectedUserIds(): string[] {
-    const usersParam = getLiveRouteParam('users');
+    // `users=` is the old name, still read so old links work
+    const usersParam =
+      getLiveRouteParam('inUserIds') ?? getLiveRouteParam('users');
     if (usersParam === null) {
       return me ? [me] : [];
     }
@@ -414,9 +417,6 @@
    * being opened again: an edited address, back or forward.
    */
   function handleRouteQueryChange() {
-    if (!/^#\/user-integration(\?|$)/.test(window.location.hash)) {
-      return;
-    }
     const { page, query } = readRouteState();
     const userIds = readSelectedUserIds();
     if (
@@ -625,7 +625,7 @@
   });
 
   $effect(() => {
-    const stopListening = onRouteQueryChange(handleRouteQueryChange);
+    const stopListening = followRouteQuery(handleRouteQueryChange);
     return () => {
       stopListening();
       clearTimeout(searchTimer);

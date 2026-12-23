@@ -188,7 +188,7 @@ test('only the owner can re-authenticate an integration', async ({ page }) => {
     'Re-authentication can only be done by the user who set up the integration.';
 
   // List page, showing both people
-  await page.goto(`/#/user-integration?users=${myId},${theirId}`);
+  await page.goto(`/#/user-integration?inUserIds=${myId},${theirId}`);
   await expect(page.getByText('Their Expired Gmail')).toBeVisible();
 
   const ownerOnly = page.getByTestId('reauth-owner-only');

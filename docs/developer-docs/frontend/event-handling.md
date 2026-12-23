@@ -149,7 +149,11 @@ Modal open state is a `?modal=` query parameter, not a local boolean, so a reloa
 
 ```typescript
 import { onMount } from 'svelte';
-import { getRouteParam, updateRouteQuery } from '$lib/url';
+import {
+  followRouteQuery,
+  getLiveRouteParam,
+  updateRouteQuery,
+} from '$lib/url';
 
 // State
 let modalParam = $state<string | null>(null);
@@ -183,10 +187,12 @@ async function handleModalSubmit() {
   }
 }
 
-// Restore on load
-onMount(() => {
-  modalParam = getRouteParam('modal');
-});
+// Restore on load, and on back, forward or an edited address
+function applyRouteModal() {
+  modalParam = getLiveRouteParam('modal');
+}
+onMount(applyRouteModal);
+$effect(() => followRouteQuery(applyRouteModal));
 ```
 
 ---
@@ -247,10 +253,7 @@ async function handleSubmit(event: Event) {
 ```typescript
 // From search.svelte (trimmed)
 onMount(async () => {
-  const urlParams = new URLSearchParams(get(querystring) ?? '');
-  const searchQueryId = urlParams.get('searchQueryId');
-  const pageParam = parseInt(urlParams.get('page') ?? '1', 10);
-  const page = !isNaN(pageParam) && pageParam > 0 ? pageParam : 1;
+  const { searchQueryId, page } = readRouteState();
 
   await fetchFilterOptions({ skipRagDefault: !!searchQueryId /* ... */ });
 
@@ -260,7 +263,7 @@ onMount(async () => {
 });
 ```
 
-`querystring` is svelte-spa-router's store for the hash querystring, the same source `getRouteParam()` reads.
+`readRouteState()` reads the hash querystring with `getLiveRouteParam()`. The same function runs again from `followRouteQuery` on back, forward and an edited address, since those don't run `onMount` again (see `url-state.md`).
 
 ### Use Event Handlers For:
 - All user interactions after mount
@@ -322,6 +325,7 @@ function handleSubmit(event: Event) {
 | Keyboard shortcut | `handleXKeydown(event)` |
 | Complex logic reused by handlers | Central function (no `handle` prefix) |
 | Initial load | `onMount()` |
+| Back, forward, edited address | `followRouteQuery()` in an `$effect()` |
 | Browser API side effects | `$effect()` with cleanup |
 | User interaction logic | **Never** `$effect()` |
 
@@ -335,4 +339,4 @@ The modal example above is the target pattern (see `url-state.md`). Two panels a
 
 ---
 
-*Last Updated: 2026-11-26*
+*Last Updated: 2026-12-23*

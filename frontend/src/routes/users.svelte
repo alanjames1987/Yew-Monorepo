@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
   import { Plus, Pencil } from 'lucide-svelte';
 
@@ -264,18 +268,30 @@
 
   onMount(() => {
     loadPermissions().then((loaded) => (permissions = loaded));
-    if (getRouteParam('tab') === 'invitations') {
-      tab = 'invitations';
-    }
-    const page = getRouteParam('page');
-    if (page) {
-      const pageNum = parseInt(page, 10);
-      if (!isNaN(pageNum) && pageNum > 0) {
-        currentPage = pageNum;
-      }
-    }
+    applyRouteState();
     fetchUsers();
   });
+
+  /** The tab and page the address asks for. Returns true if the page changed. */
+  function applyRouteState(): boolean {
+    tab = getLiveRouteParam('tab') === 'invitations' ? 'invitations' : 'users';
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    const page = !isNaN(pageNum) && pageNum > 0 ? pageNum : 1;
+    if (page === currentPage) {
+      return false;
+    }
+    currentPage = page;
+    return true;
+  }
+
+  // Back, forward and an edited address show what the address asks for
+  $effect(() =>
+    followRouteQuery(() => {
+      if (applyRouteState()) {
+        fetchUsers();
+      }
+    }),
+  );
 </script>
 
 <Toaster />

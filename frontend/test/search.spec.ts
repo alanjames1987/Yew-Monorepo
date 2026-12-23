@@ -287,3 +287,89 @@ test("someone who can't see configs gets summaries from the configs an admin cho
     )
     .toBe(1);
 });
+
+// JdxZUjj2: a search, its page and the content sidebar are written to the
+// address with pushState, and back and forward follow all three
+test('back and forward follow the search, its page and the sidebar', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  const userIntegrationId = await seedUserIntegration(db, userId);
+  for (let i = 1; i <= 12; i++) {
+    await indexSearchContent({
+      userId,
+      userIntegrationId,
+      title: `Zebraphone Report ${i}`,
+      body: `zebraphone report number ${i}`,
+    });
+  }
+  await indexSearchContent({
+    userId,
+    userIntegrationId,
+    title: 'Quokkaphone Memo',
+    body: 'quokkaphone memo',
+  });
+  const input = page.locator('input[aria-label="Search query"]').first();
+  const zebra = page.getByText(/^Zebraphone Report \d+$/);
+  const quokka = page.getByText('Quokkaphone Memo').first();
+
+  await page.goto('/#/search');
+  await searchFor(page, 'zebraphone');
+  await expect(zebra).toHaveCount(10);
+  await page.getByRole('button', { name: 'Go to next page' }).click();
+  await expect(zebra).toHaveCount(2);
+  await searchFor(page, 'quokkaphone');
+  await expect(quokka).toBeVisible();
+
+  // Back to the second page of the first search
+  await page.goBack();
+  await expect(input).toHaveValue('zebraphone');
+  await expect(zebra).toHaveCount(2);
+  await expect(quokka).toBeHidden();
+  // Its first page
+  await page.goBack();
+  await expect(zebra).toHaveCount(10);
+  // The empty search page
+  await page.goBack();
+  await expect(input).toHaveValue('');
+  await expect(zebra).toHaveCount(0);
+
+  await page.goForward();
+  await expect(input).toHaveValue('zebraphone');
+  await expect(zebra).toHaveCount(10);
+  await page.goForward();
+  await page.goForward();
+  await expect(input).toHaveValue('quokkaphone');
+  await expect(quokka).toBeVisible();
+});
+
+test('back and forward close and reopen the content sidebar', async ({
+  page,
+}) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  const userIntegrationId = await seedUserIntegration(db, userId, {
+    domain: 'ftp',
+    name: 'Sidebar Source',
+  });
+  const contentId = await seedContent(db, userId, userIntegrationId, {
+    domain: 'ftp',
+    title: 'Snail Notes',
+    body: 'Gary ran away to Rock Bottom',
+  });
+  const sheet = page.getByRole('dialog');
+  const body = sheet.getByText('Gary ran away to Rock Bottom');
+
+  await page.goto(`/#/search?userIntegrationContentId=${contentId}`);
+  await expect(body).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  await page.goBack();
+  await expect(body).toBeVisible();
+  await page.goForward();
+  await expect(sheet).toBeHidden();
+});

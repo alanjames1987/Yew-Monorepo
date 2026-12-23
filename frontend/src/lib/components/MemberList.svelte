@@ -6,7 +6,11 @@
   import { KeyRound, Plus, SlidersHorizontal, UserMinus } from 'lucide-svelte';
   import { push } from 'svelte-spa-router';
 
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { apiRequest, readAll, type ApiMany } from '$lib/resource';
   import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
@@ -201,17 +205,28 @@
     }
   }
 
-  onMount(async () => {
-    const pageNum = parseInt(getRouteParam('page') ?? '', 10);
-    if (pageNum > 0) page = pageNum;
+  /**
+   * Shows the page and modal the address asks for: on load, and on back,
+   * forward or an edited address.
+   */
+  async function applyRouteState(isFirstLoad: boolean) {
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    const nextPage = pageNum > 0 ? pageNum : 1;
+    if (isFirstLoad || nextPage !== page) {
+      page = nextPage;
+      await fetchMembers();
+    }
 
-    const modalParam = getRouteParam('modal');
-    const modalId = getRouteParam('modalId');
+    const modalParam = getLiveRouteParam('modal');
+    const modalId = getLiveRouteParam('modalId');
 
-    if (modalParam === 'add') openAdd();
-    await fetchMembers();
-
-    if (modalParam === 'remove' || modalParam === 'permissions') {
+    if (modalParam === 'add') {
+      if (modal !== 'add') {
+        modal = 'add';
+        selectedUserId = '';
+        fetchCandidates();
+      }
+    } else if (modalParam === 'remove' || modalParam === 'permissions') {
       const member = members.find((m) => m.id === modalId);
       if (member) {
         target = member;
@@ -219,8 +234,14 @@
       } else {
         closeModal();
       }
+    } else {
+      modal = null;
     }
-  });
+  }
+
+  onMount(() => applyRouteState(true));
+
+  $effect(() => followRouteQuery(() => applyRouteState(false)));
 
   const selectedUser = $derived(
     candidates.find((user) => user.id === selectedUserId),

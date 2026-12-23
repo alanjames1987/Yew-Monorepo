@@ -87,3 +87,37 @@ export function onRouteQueryChange(handler: () => void): () => void {
     window.removeEventListener('popstate', handler);
   };
 }
+
+/**
+ * The current route's path, without its querystring: "/task" for
+ * #/task?page=2, "/team/abc" for #/team/abc?tab=integrations.
+ */
+export function currentRoutePath(): string {
+  return window.location.hash.replace(/^#/, '').split('?')[0] || '/';
+}
+
+/**
+ * Read a list parameter from the live hash querystring. Lists are written
+ * comma-joined (inStatuses=completed,failed), so this splits them. Returns
+ * an empty array if absent.
+ */
+export function getLiveRouteList(name: string): string[] {
+  return (getLiveRouteParam(name) ?? '').split(',').filter(Boolean);
+}
+
+/**
+ * onRouteQueryChange for the page that calls it: `handler` runs only while
+ * the address is still on the route it was called on, so a page that is
+ * about to be swapped for another one never reacts to that page's address.
+ * Call it once the page has read its first state, usually from an $effect.
+ * The handler should read the address with getLiveRouteParam and do nothing
+ * if it already shows that state. Returns a function that stops listening.
+ */
+export function followRouteQuery(handler: () => void): () => void {
+  const path = currentRoutePath();
+  return onRouteQueryChange(() => {
+    if (currentRoutePath() === path) {
+      handler();
+    }
+  });
+}

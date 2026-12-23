@@ -5,6 +5,7 @@ import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
 import { seedUserSession } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
+import { expectBackAndForwardFollowPaging } from './util/history';
 
 let db: Client;
 
@@ -62,4 +63,18 @@ test('deletes a session through the UI', async ({ page }) => {
   await expect(page.getByText('Seeded Device')).toHaveCount(0);
   // The current session survived the delete.
   await expect(page.getByText('Current Session')).toBeVisible();
+});
+
+test('back and forward follow the page', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  for (let n = 1; n <= 11; n++) {
+    await seedUserSession(db, userId, {
+      sessionId: `seeded-session-${n}`,
+      userAgent: `Seeded Device ${n}`,
+    });
+  }
+
+  await page.goto('/#/user-session');
+  await expectBackAndForwardFollowPaging(page);
 });
