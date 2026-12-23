@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Issues and comments in your Forgejo repositories, including on Codeberg",
   "category": "issues",
+  "keywords": ["git", "bug tracker", "self-hosted"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

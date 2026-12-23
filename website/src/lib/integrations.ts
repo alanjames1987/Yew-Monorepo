@@ -22,6 +22,8 @@ export interface Integration {
   name: string;
   description: string;
   category: string;
+  // More words its search matches, such as the vendor ("atlassian")
+  keywords: string[];
   beta: boolean;
   enterprise: boolean;
   iconUrl: string;
@@ -58,6 +60,8 @@ interface ApiIntegration {
   name: string;
   description: string;
   category?: string;
+  // Missing from a backend older than 2026.12.23.2
+  keywords?: string[];
   edition?: string;
   notice?: { title: string; message?: string };
 }
@@ -113,6 +117,7 @@ function toIntegration(integration: ApiIntegration): Integration {
     name: integration.name,
     description: integration.description,
     category: integration.category as string,
+    keywords: integration.keywords ?? [],
     beta: Boolean(integration.notice),
     enterprise: integration.edition === 'enterprise',
     iconUrl: `${apiUrl}/v1/integration/${encodeURIComponent(integration.domain)}/icon.png`,

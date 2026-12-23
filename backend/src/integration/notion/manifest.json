@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Notion pages and database entries you share with it",
   "category": "notes",
+  "keywords": ["wiki", "documentation", "databases"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

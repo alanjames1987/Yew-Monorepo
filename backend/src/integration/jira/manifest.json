@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Issues and comments in your Jira projects",
   "category": "issues",
+  "keywords": ["atlassian", "bug tracker", "tickets"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

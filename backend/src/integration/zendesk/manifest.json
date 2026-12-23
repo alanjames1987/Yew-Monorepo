@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Tickets and their comments in Zendesk Support",
   "category": "support",
+  "keywords": ["help desk", "customer support", "tickets"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

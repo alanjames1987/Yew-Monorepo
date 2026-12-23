@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Documents and text files in your Dropbox",
   "category": "files",
+  "keywords": ["cloud storage"],
   "author": "Yew Search",
   "authType": "oauth",
   "display": "external",

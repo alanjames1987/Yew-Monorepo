@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Articles in RSS, Atom and JSON feeds",
   "category": "web",
+  "keywords": ["atom", "json feed", "news", "blogs", "feeds"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

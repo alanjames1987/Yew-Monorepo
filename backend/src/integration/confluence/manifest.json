@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Pages and blog posts in your Confluence spaces",
   "category": "notes",
+  "keywords": ["atlassian", "wiki", "documentation"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

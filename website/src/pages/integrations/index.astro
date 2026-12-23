@@ -46,6 +46,7 @@ function searchText(integration: Integration): string {
     integration.description,
     categoryLabel(integration.category),
     integration.domain.replace(/-/g, " "),
+    ...integration.keywords,
   ]
     .join(" ")
     .toLowerCase();

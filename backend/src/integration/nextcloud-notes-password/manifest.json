@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Your notes in Nextcloud Notes",
   "category": "notes",
+  "keywords": ["markdown", "self-hosted"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

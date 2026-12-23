@@ -5,6 +5,13 @@
   "version": "1.0.0",
   "description": "Your Paperless-ngx documents, including the text of scans",
   "category": "files",
+  "keywords": [
+    "paperless",
+    "document management",
+    "ocr",
+    "scans",
+    "self-hosted"
+  ],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

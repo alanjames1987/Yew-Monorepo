@@ -87,6 +87,10 @@ export interface IntegrationManifest {
   // What kind of source it is, for grouping and filtering lists of
   // integrations. Every integration has one (integration-loader.spec.ts).
   category?: IntegrationCategory;
+  // More words it's found by when searching the integration list: its
+  // vendor ("atlassian" for Jira, Confluence and Trello), other names
+  // ("bug tracker"), and compatible products ("minio" for S3). Lowercase.
+  keywords?: string[];
 }
 
 /** An integration's class, as its folder exports it. */

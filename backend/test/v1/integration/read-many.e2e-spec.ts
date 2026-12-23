@@ -231,6 +231,18 @@ describe('IntegrationController (e2e)', () => {
       expect(domains).toEqual(['hello-world', 'immich']);
     });
 
+    it('(success) a search matches keywords, such as the vendor', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/v1/integration?q=Atlassian&limit=100')
+        .set('Cookie', cookie)
+        .expect(200);
+
+      const domains = response.body.results.map((r: any) => r.domain).sort();
+      expect(domains).toEqual(['confluence', 'jira', 'trello']);
+      const jira = response.body.results.find((r: any) => r.domain === 'jira');
+      expect(jira.keywords).toContain('atlassian');
+    });
+
     // The website lists the integrations from here
     it('(success) answers without signing in, with each category', async () => {
       const response = await request(app.getHttpServer())

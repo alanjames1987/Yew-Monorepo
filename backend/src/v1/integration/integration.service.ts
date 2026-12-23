@@ -41,6 +41,9 @@ export interface Integration {
   edition: 'community' | 'enterprise';
   // From the manifest's "category", such as "email" or "files"
   category?: IntegrationCategory;
+  // From the manifest's "keywords": more words its search matches, such
+  // as its vendor. Empty when it has none
+  keywords: string[];
   // How it signs in, from the manifest's "authType": "oauth" connects through
   // the provider, "credentials" takes a token or password in a form
   authType: 'oauth' | 'credentials';
@@ -180,6 +183,7 @@ export class IntegrationService {
           notice: integration.manifest.notice,
           edition: integration.manifest.edition ?? 'community',
           category: integration.manifest.category,
+          keywords: integration.manifest.keywords ?? [],
           authType: integration.manifest.authType ?? 'credentials',
         }));
 
@@ -199,7 +203,10 @@ export class IntegrationService {
           return (
             integration.name?.toLowerCase().includes(searchQuery) ||
             integration.description?.toLowerCase().includes(searchQuery) ||
-            integration.domain?.toLowerCase().includes(searchQuery)
+            integration.domain?.toLowerCase().includes(searchQuery) ||
+            integration.keywords.some((keyword) => {
+              return keyword.toLowerCase().includes(searchQuery);
+            })
           );
         });
       }
@@ -321,6 +328,7 @@ export class IntegrationService {
         notice: loadedIntegration.manifest.notice,
         edition: loadedIntegration.manifest.edition ?? 'community',
         category: loadedIntegration.manifest.category,
+        keywords: loadedIntegration.manifest.keywords ?? [],
         authType: loadedIntegration.manifest.authType ?? 'credentials',
       };
 

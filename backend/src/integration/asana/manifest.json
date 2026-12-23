@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Tasks and their comments in your Asana projects",
   "category": "issues",
+  "keywords": ["project management", "to-do"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

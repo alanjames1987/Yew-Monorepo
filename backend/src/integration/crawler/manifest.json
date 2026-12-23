@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "The pages of a website, crawled from an address you give it",
   "category": "web",
+  "keywords": ["website", "scraper", "spider"],
   "author": "Alan James",
   "authType": "credentials",
   "display": "external",

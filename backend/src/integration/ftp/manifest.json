@@ -5,6 +5,7 @@
   "version": "1.2.0",
   "description": "Documents and text files on an FTP or FTPS server",
   "category": "files",
+  "keywords": ["ftps", "file server"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "internal",

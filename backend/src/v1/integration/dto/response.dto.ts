@@ -126,6 +126,14 @@ export class IntegrationResult {
   public category?: IntegrationCategory;
 
   @ApiProperty({
+    type: [String],
+    example: ['atlassian', 'bug tracker', 'tickets'],
+    description:
+      'More words the integration search matches, such as its vendor or other names for it. Empty when it has none.',
+  })
+  public keywords: string[];
+
+  @ApiProperty({
     type: String,
     enum: ['oauth', 'credentials'],
     example: 'credentials',

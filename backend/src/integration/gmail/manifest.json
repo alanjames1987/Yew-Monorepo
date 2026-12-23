@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Your email in Gmail",
   "category": "email",
+  "keywords": ["google", "google workspace", "mail"],
   "author": "Alan James",
   "authType": "oauth",
   "display": "external",

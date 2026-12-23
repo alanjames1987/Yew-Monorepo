@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Channel conversations and chats in Microsoft Teams",
   "category": "chat",
+  "keywords": ["microsoft 365", "office 365", "team chat"],
   "author": "Yew Search",
   "authType": "oauth",
   "display": "external",

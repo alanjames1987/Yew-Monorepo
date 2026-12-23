@@ -36,4 +36,22 @@ describe('integration manifests', () => {
     expect(manifest.description.length).toBeLessThanOrEqual(100);
     expect(manifest.description).not.toMatch(/\.$/);
   });
+
+  it.each(
+    manifests.map((manifest) => {
+      return [manifest.domain, manifest];
+    }),
+  )('%s has lowercase, distinct keywords, if any', (_domain, manifest) => {
+    if (manifest.keywords === undefined) {
+      return;
+    }
+    expect(Array.isArray(manifest.keywords)).toBe(true);
+    for (const keyword of manifest.keywords) {
+      expect(typeof keyword).toBe('string');
+      expect(keyword.trim()).toBe(keyword);
+      expect(keyword).not.toBe('');
+      expect(keyword).toBe(keyword.toLowerCase());
+    }
+    expect(new Set(manifest.keywords).size).toBe(manifest.keywords.length);
+  });
 });

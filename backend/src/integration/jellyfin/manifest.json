@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "The subtitles in your Jellyfin movies and shows, so you can find a scene by what's said",
   "category": "media",
+  "keywords": ["media server", "movies", "tv", "captions"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

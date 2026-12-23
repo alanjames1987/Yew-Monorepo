@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Messages in your Mattermost channels, with their replies",
   "category": "chat",
+  "keywords": ["team chat", "self-hosted"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

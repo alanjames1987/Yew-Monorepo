@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Your email in Outlook and Microsoft 365",
   "category": "email",
+  "keywords": ["microsoft 365", "office 365", "exchange", "mail"],
   "author": "Yew Search",
   "authType": "oauth",
   "display": "external",

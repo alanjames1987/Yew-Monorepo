@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Your chat messages in Nextcloud Talk",
   "category": "chat",
+  "keywords": ["team chat", "self-hosted"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

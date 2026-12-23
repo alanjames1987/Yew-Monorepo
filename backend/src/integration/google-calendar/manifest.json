@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "The events on your primary Google Calendar",
   "category": "calendar",
+  "keywords": ["google", "google workspace", "schedule"],
   "author": "Alan James",
   "authType": "oauth",
   "display": "external",

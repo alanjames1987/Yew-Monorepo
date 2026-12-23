@@ -24,7 +24,7 @@ export class IntegrationReadManyQueryDTO extends BaseReadManyQueryDTO {
 
   @ApiPropertyOptional({
     description:
-      'Search query to filter integrations by name, description or domain',
+      'Search query to filter integrations by name, description, domain or keyword',
     example: 'gmail',
   })
   @IsOptional()

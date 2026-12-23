@@ -268,6 +268,7 @@ A real manifest (`crawler/manifest.json`, trimmed):
 | `domain` | yes | Unique id for the integration. Used in URLs, `user_integration.integration_domain`, and as the loader key |
 | `name`, `description`, `author` | yes | Shown in the UI and on the website's Integrations page. Write `description` as what it indexes, in plain words and without a closing period, such as "Issues and comments in your Jira projects" |
 | `category` | yes | One of `email`, `calendar`, `files`, `issues`, `chat`, `notes`, `support`, `media`, `web` or `testing`. The website groups and filters integrations by it, and leaves out `testing` |
+| `keywords` | no | Lowercase words the integration search also matches, in the app and on the website: the vendor (`"atlassian"` for Jira, Confluence and Trello, `"google"`), other names for it (`"bug tracker"`, `"team chat"`), and compatible products (`"minio"` for S3, `"truenas"` for SMB). No need to repeat the name or description, which are searched already |
 | `version` | yes | Stamped onto every saved content row as `integrationVersion`, so a later migration can target rows by (domain, version) |
 | `authType` | no | `"oauth"` (needs an externally reachable redirect URL) or `"credentials"` (the default, works offline). Set it accurately so offline installs behave correctly |
 | `notice` | no | `{ "title", "message" }` shown as a yellow note when someone adds or views the integration, e.g. Hello World's "For testing only". It doesn't stop anyone adding it |

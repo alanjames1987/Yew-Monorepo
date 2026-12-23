@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "The cards on your Trello boards, with their checklists and comments",
   "category": "issues",
+  "keywords": ["atlassian", "kanban", "boards"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

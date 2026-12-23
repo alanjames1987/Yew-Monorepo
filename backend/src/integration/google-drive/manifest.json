@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Google Docs, Sheets and Slides, and the documents and text files in your Google Drive",
   "category": "files",
+  "keywords": ["google", "google workspace", "cloud storage"],
   "author": "Yew Search",
   "authType": "oauth",
   "display": "external",

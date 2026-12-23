@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Issues and comments in your GitHub repositories",
   "category": "issues",
+  "keywords": ["git", "bug tracker"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "The events in your Nextcloud calendars",
   "category": "calendar",
+  "keywords": ["caldav", "self-hosted"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",

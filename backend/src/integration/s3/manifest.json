@@ -5,6 +5,16 @@
   "version": "1.0.0",
   "description": "Documents and text files in an Amazon S3 bucket, or on S3-compatible storage",
   "category": "files",
+  "keywords": [
+    "aws",
+    "amazon web services",
+    "minio",
+    "cloudflare r2",
+    "backblaze b2",
+    "wasabi",
+    "s3-compatible",
+    "object storage"
+  ],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "internal",
