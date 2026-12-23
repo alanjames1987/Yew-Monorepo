@@ -362,10 +362,11 @@ export abstract class FileServerIntegration extends BaseIntegration {
   }
 
   /**
-   * Saved files that are gone. Reconciliation never works this out from a
-   * file simply not showing up again, so this is the only place it can come
-   * from. It compares with every listed file, not just the readable ones: a
-   * file the filter now skips still exists.
+   * Saved files that are gone, or that the settings no longer cover
+   * (Trello uwXGQn5l): outside the base directory, in a subdirectory that
+   * isn't scanned any more, or of a type the File Types setting now skips.
+   * Reconciliation never works this out from a file simply not showing up
+   * again, so this is the only place it can come from.
    */
   private async findRemovedIds(
     directory: string,
@@ -387,15 +388,30 @@ export abstract class FileServerIntegration extends BaseIntegration {
       return [];
     }
 
-    return [...knownIds].filter((id) => {
+    const listsSubdirectories = this.recursive && depth + 1 <= this.maxDepth;
+    const removed = [...knownIds].filter((id) => {
       const relative = id.slice(prefix.length);
       if (!relative.includes('/')) {
-        return !filePaths.has(id);
+        return !filePaths.has(id) || !this.shouldReadFile(relative);
       }
-      // A subdirectory that exists checks its own files. One that's gone
-      // never gets a task, so its files are removed from here.
-      return !directoryPaths.has(prefix + relative.split('/')[0]);
+      // A subdirectory that exists and is scanned checks its own files. One
+      // that's gone, or isn't scanned, never gets a task, so its files are
+      // removed from here.
+      return (
+        !listsSubdirectories ||
+        !directoryPaths.has(prefix + relative.split('/')[0])
+      );
     });
+
+    // Files from before the base directory moved
+    if (depth === 0 && prefix !== '/') {
+      for (const id of await this.getKnownExternalIds('/')) {
+        if (!id.startsWith(prefix)) {
+          removed.push(id);
+        }
+      }
+    }
+    return removed;
   }
 
   private subdirectoryTasks(

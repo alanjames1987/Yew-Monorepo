@@ -26,14 +26,15 @@ import {
   FtpTaskPayload,
 } from '../src/main';
 
-const credentials = () =>
+const credentials = (overrides: Record<string, any> = {}) =>
   new FtpAuthCredentials({
     host: 'ftp.example.com',
     port: 21,
     username: 'user',
     password: 'pass',
     baseLocation: '/',
-    recursive: 'false',
+    recursive: 'true',
+    ...overrides,
   });
 
 const fileEntry = (name: string, overrides: Record<string, any> = {}) => ({
@@ -50,9 +51,9 @@ const directoryEntry = (name: string) => ({ name, type: 2 }); // FileType.Direct
 // whatever the test says is already saved, mirroring
 // UserIntegrationContentLookup.knownExternalIdsByPrefix's real LIKE-prefix
 // behavior (anchored at the start, not a substring match).
-const makeFtp = (knownIds: Set<string>) =>
+const makeFtp = (knownIds: Set<string>, overrides: Record<string, any> = {}) =>
   new FtpIntegration(
-    credentials(),
+    credentials(overrides),
     undefined, // contentExists
     undefined, // credentialService
     'user-integration-1',
@@ -189,14 +190,55 @@ describe('FtpIntegration delete detection', () => {
     ]);
   });
 
-  it('does not treat a file whose extension changed as deleted', async () => {
-    // shouldReadFile() filtering only affects whether a file gets downloaded,
-    // not whether it still exists on the server for delete-detection
-    // purposes - a renamed/retyped file is still present in the listing.
-    mockList.mockResolvedValue([fileEntry('report.bin')]);
+  it('removes a saved file the File Types setting no longer covers (uwXGQn5l)', async () => {
+    mockList.mockResolvedValue([
+      fileEntry('report.pdf'),
+      fileEntry('notes.txt'),
+    ]);
 
-    const integration = makeFtp(new Set(['/report.bin']));
+    const integration = makeFtp(new Set(['/report.pdf', '/notes.txt']), {
+      fileTypes: '.pdf',
+    });
     const result = await integration.runTask(listTask());
+
+    const deletedIds = result.output.filter((o) => o.deleted).map((o) => o.id);
+    expect(deletedIds).toEqual(['/notes.txt']);
+  });
+
+  it('removes files in subdirectories once subdirectories are not scanned (uwXGQn5l)', async () => {
+    mockList.mockResolvedValue([fileEntry('kept.txt'), directoryEntry('sub')]);
+
+    const integration = makeFtp(
+      new Set(['/kept.txt', '/sub/nested.txt', '/sub/deep/b.txt']),
+      { recursive: 'false' },
+    );
+    const result = await integration.runTask(listTask());
+
+    const deletedIds = result.output.filter((o) => o.deleted).map((o) => o.id);
+    expect(deletedIds).toEqual(['/sub/nested.txt', '/sub/deep/b.txt']);
+    expect(result.tasks.filter((t) => t.type === 'listDirectory')).toEqual([]);
+  });
+
+  it('removes files outside a base directory that moved (uwXGQn5l)', async () => {
+    mockList.mockResolvedValue([fileEntry('roadmap.md')]);
+
+    const integration = makeFtp(
+      new Set(['/Projects/roadmap.md', '/README.md', '/Reports/a.pdf']),
+      { baseLocation: '/Projects' },
+    );
+    const result = await integration.runTask(listTask('/Projects'));
+
+    const deletedIds = result.output.filter((o) => o.deleted).map((o) => o.id);
+    expect(deletedIds.sort()).toEqual(['/README.md', '/Reports/a.pdf']);
+  });
+
+  it('keeps files outside the base directory while it lists nothing', async () => {
+    mockList.mockResolvedValue([]);
+
+    const integration = makeFtp(new Set(['/README.md']), {
+      baseLocation: '/Projects',
+    });
+    const result = await integration.runTask(listTask('/Projects'));
 
     expect(result.output.filter((o) => o.deleted)).toEqual([]);
   });
