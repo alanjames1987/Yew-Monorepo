@@ -5,7 +5,11 @@
     IntegrationFormField,
   } from '$lib/integration-form';
   import { onMount } from 'svelte';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
   import {
     ArrowLeft,
@@ -1035,9 +1039,7 @@
       window.history.replaceState({}, '', `/#/user-integration/${id}`);
     }
 
-    const pageParam = getRouteParam('page');
-    const initialPage =
-      pageParam && parseInt(pageParam, 10) > 0 ? parseInt(pageParam, 10) : 1;
+    const initialPage = routePage();
 
     try {
       const meResponse = await authenticatedFetch(
@@ -1054,6 +1056,22 @@
     await fetchContent(initialPage);
     await fetchAttachedConfig();
   });
+
+  /** The Recent Content page the address asks for */
+  function routePage(): number {
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    return pageNum > 0 ? pageNum : 1;
+  }
+
+  // Back, forward and an edited address show the page the address asks for
+  $effect(() =>
+    followRouteQuery(() => {
+      const page = routePage();
+      if (userIntegration && page !== currentPage) {
+        fetchContent(page);
+      }
+    }),
+  );
 
   // Initialize poll interval from user integration
   $effect(() => {

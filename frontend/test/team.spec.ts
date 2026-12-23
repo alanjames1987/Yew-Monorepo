@@ -58,7 +58,7 @@ test('picks an organization and manages its teams', async ({ page }) => {
   await picker.click();
   await page.getByRole('option', { name: 'Acme' }).click();
   await expect(page.getByText('Teams in Acme')).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`organization=${acme.id}`));
+  await expect(page).toHaveURL(new RegExp(`organizationId=${acme.id}`));
 
   // Create a team there
   await page.getByRole('button', { name: 'New Team' }).click();
@@ -76,4 +76,27 @@ test('picks an organization and manages its teams', async ({ page }) => {
   await page.getByRole('option', { name: 'Default' }).click();
   await expect(page.getByText('Teams in Default')).toBeVisible();
   await expect(page.getByRole('link', { name: /Finance/ })).toHaveCount(0);
+});
+
+// JdxZUjj2: back and forward follow the organization picked, and an old
+// ?organization= link still opens it
+test('back and forward follow the organization', async ({ page }) => {
+  const acme = await seedOrganization(page, 'Acme');
+  const picker = page.getByTestId('team-organization-select');
+
+  await page.goto('/#/team');
+  await expect(page.getByText('Teams in Default')).toBeVisible();
+  await picker.click();
+  await page.getByRole('option', { name: 'Acme' }).click();
+  await expect(page.getByText('Teams in Acme')).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByText('Teams in Default')).toBeVisible();
+  await expect(picker).toHaveText('Default');
+  await page.goForward();
+  await expect(page.getByText('Teams in Acme')).toBeVisible();
+
+  await page.goto(`/#/team?organization=${acme.id}`);
+  await page.reload();
+  await expect(page.getByText('Teams in Acme')).toBeVisible();
 });

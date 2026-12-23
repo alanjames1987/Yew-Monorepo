@@ -7,7 +7,9 @@ import {
   seedUserIntegration,
   seedContent,
   createConfigViaApi,
+  skipFirstRunTutorial,
 } from './util/seed';
+import { expectBackAndForwardFollowPaging } from './util/history';
 
 // The dynamic /user-integration/:id route. With no matching integration it
 // renders its "Integration Not Found" state - which is enough to prove the
@@ -177,4 +179,20 @@ test('content sheet closes from its footer button', async ({ page }) => {
 
   await close.click();
   await expect(sheet).toBeHidden();
+});
+
+test('back and forward follow the Recent Content page', async ({ page }) => {
+  await seedAndLogin(db, page);
+  const userId = await getUserId(db, userMock.email);
+  await skipFirstRunTutorial(db, userId);
+  const id = await seedUserIntegration(db, userId, { name: 'Content Host' });
+  for (let n = 1; n <= 11; n++) {
+    await seedContent(db, userId, id, { title: `Content Item ${n}` });
+  }
+
+  await page.goto(`/#/user-integration/${id}`);
+  await expect(page.getByRole('heading', { name: /Content Item/ })).toHaveCount(
+    10,
+  );
+  await expectBackAndForwardFollowPaging(page);
 });

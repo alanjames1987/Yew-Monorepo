@@ -102,7 +102,7 @@ Use this order of preference:
 
 - **Shared logic or helpers** - A focused module in `src/lib/`, named for what it does. Existing examples:
   - `$lib/api.ts` - `authenticatedFetch()`
-  - `$lib/url.ts` - `getRouteParam()`, `updateRouteQuery()`
+  - `$lib/url.ts` - `getLiveRouteParam()`, `updateRouteQuery()`, `followRouteQuery()`
   - `$lib/config.ts` - Runtime `BACKEND_URL`
   - `$lib/integration-status.ts` - `getIntegrationStatusBadge()`
   - `$lib/integration-availability.ts` - The `IntegrationAvailability` type the backend returns

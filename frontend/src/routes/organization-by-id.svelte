@@ -3,7 +3,11 @@
   import { push } from 'svelte-spa-router';
   import { ArrowLeft } from 'lucide-svelte';
 
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { apiRequest, type ApiOne } from '$lib/resource';
   import IconButton from '$lib/components/IconButton.svelte';
   import { Card } from '$lib/components/ui/card';
@@ -30,8 +34,16 @@
     });
   }
 
+  /** The tab the address asks for */
+  function applyRouteTab() {
+    tab = getLiveRouteParam('tab') === 'members' ? 'members' : 'teams';
+  }
+
+  // Back, forward and an edited address switch to the tab the address names
+  $effect(() => followRouteQuery(applyRouteTab));
+
   onMount(async () => {
-    if (getRouteParam('tab') === 'members') tab = 'members';
+    applyRouteTab();
     try {
       organization = (
         await apiRequest<ApiOne<{ id: string; name: string }>>(

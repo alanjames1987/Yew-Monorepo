@@ -7,7 +7,11 @@
     return me ? `&userId=${encodeURIComponent(me)}` : '';
   }
   import { onMount } from 'svelte';
-  import { getRouteParam, updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Trash2 } from 'lucide-svelte';
@@ -192,15 +196,28 @@
 
   // Lifecycle
 
-  onMount(async () => {
-    const page = getRouteParam('page');
-
-    if (page) {
-      const pageNum = parseInt(page, 10);
-      if (!isNaN(pageNum) && pageNum > 0) {
-        currentPage = pageNum;
-      }
+  /** The page the address asks for. Returns false if it was already shown. */
+  function applyRoutePage(): boolean {
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    const next = !isNaN(pageNum) && pageNum > 0 ? pageNum : 1;
+    if (next === currentPage) {
+      return false;
     }
+    currentPage = next;
+    return true;
+  }
+
+  // Back, forward and an edited address show the page the address asks for
+  $effect(() =>
+    followRouteQuery(() => {
+      if (applyRoutePage()) {
+        fetchConsents();
+      }
+    }),
+  );
+
+  onMount(async () => {
+    applyRoutePage();
 
     await fetchConsents();
   });

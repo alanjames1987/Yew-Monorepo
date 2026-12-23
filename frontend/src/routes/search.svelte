@@ -4,9 +4,11 @@
   // @ts-nocheck - bits-ui pagination slot props type inference issue
   import { Search, ChevronDown } from 'lucide-svelte';
   import { onMount } from 'svelte';
-  import { get } from 'svelte/store';
-  import { querystring } from 'svelte-spa-router';
-  import { updateRouteQuery } from '$lib/url';
+  import {
+    followRouteQuery,
+    getLiveRouteParam,
+    updateRouteQuery,
+  } from '$lib/url';
   import { toast } from 'svelte-sonner';
 
   import { Input } from '$lib/components/ui/input';
@@ -1146,20 +1148,11 @@
   // lifecycle
 
   onMount(async () => {
-    const urlParams = new URLSearchParams(get(querystring) ?? '');
-    const searchQueryId = urlParams.get('searchQueryId');
-    const pageParam = parseInt(urlParams.get('page') ?? '1', 10);
-    const page = !isNaN(pageParam) && pageParam > 0 ? pageParam : 1;
+    const { searchQueryId, page } = readRouteState();
 
     // Reopen the content sidebar before anything rewrites the URL, so
     // writeSearchUrl keeps its id (z8HBGUFF).
-    const userIntegrationContentId = urlParams.get('userIntegrationContentId');
-    if (userIntegrationContentId) {
-      openContentSidebar(
-        { id: userIntegrationContentId, title: '' },
-        { restoring: true },
-      );
-    }
+    applyRouteSidebar();
 
     // A restored search defines every selection itself, including "off"
     // ones, so the user's saved defaults must not be applied on top of it.
@@ -1179,33 +1172,69 @@
     }
   });
 
-  // Reset to the fresh "new search" state when the user navigates back to
-  // /search with no query parameters - e.g. clicking the "Search" link in
-  // the sidebar while a search is active. svelte-spa-router keeps the same
-  // route component mounted across #/search?q=... -> #/search, so onMount
-  // never re-runs and the old query/results would otherwise stay on screen
-  // under an empty URL. See Trello card bINMK7st.
-  //
-  // This listens to the browser's hashchange event and reads the real
-  // window.location.hash rather than svelte-spa-router's $querystring store.
-  // writeSearchUrl writes the URL with history.pushState, which neither fires
-  // hashchange nor updates $querystring - so a fresh search never triggers a
-  // reset (good), but it also means $querystring is stale and useless here.
-  // A genuine hash navigation (the sidebar link, back/forward) is the only
-  // thing that fires hashchange, which is exactly when we want to re-check.
-  $effect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash;
-      const queryIndex = hash.indexOf('?');
-      const query = queryIndex === -1 ? '' : hash.slice(queryIndex + 1);
-      if (!new URLSearchParams(query).has('searchQueryId') && hasSearched) {
-        resetToNewSearch();
-      }
+  /** The search, page and open content the address asks for */
+  function readRouteState() {
+    const pageNum = parseInt(getLiveRouteParam('page') ?? '', 10);
+    return {
+      searchQueryId: getLiveRouteParam('searchQueryId'),
+      page: !isNaN(pageNum) && pageNum > 0 ? pageNum : 1,
+      userIntegrationContentId: getLiveRouteParam('userIntegrationContentId'),
     };
+  }
 
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  });
+  /** Opens or closes the content sidebar to match the address */
+  function applyRouteSidebar() {
+    const { userIntegrationContentId } = readRouteState();
+    if (userIntegrationContentId) {
+      if (
+        !contentSidebarOpen ||
+        contentSidebarContentId !== userIntegrationContentId
+      ) {
+        openContentSidebar(
+          { id: userIntegrationContentId, title: '' },
+          { restoring: true },
+        );
+      }
+    } else if (contentSidebarOpen) {
+      contentSidebarOpen = false;
+      contentSidebarContentId = null;
+    }
+  }
+
+  // Back, forward, an edited address and the sidebar's Search link show what
+  // the address asks for. svelte-spa-router keeps this page mounted when only
+  // the querystring changes, so onMount never runs again for these.
+  // writeSearchUrl writes with history.pushState, which fires no event, so a
+  // search the user just ran never comes back through here. See Trello
+  // bINMK7st and JdxZUjj2.
+  $effect(() =>
+    followRouteQuery(async () => {
+      const { searchQueryId, page } = readRouteState();
+      applyRouteSidebar();
+
+      if (!searchQueryId) {
+        // #/search with nothing after it: the empty "new search" state
+        if (hasSearched) {
+          resetToNewSearch();
+        }
+        return;
+      }
+
+      if (searchQueryId !== currentSearchQueryId) {
+        // A different saved search: load it as a reload would
+        await filterOptionsReady;
+        resetAgentState();
+        activeAnswerTab = 'summary';
+        await restoreSearch(searchQueryId, page);
+        return;
+      }
+
+      if (page !== currentPage) {
+        currentPage = page;
+        fetchResults();
+      }
+    }),
+  );
 </script>
 
 <Toaster />
