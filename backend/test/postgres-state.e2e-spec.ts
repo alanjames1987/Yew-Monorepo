@@ -41,6 +41,36 @@ describe('State kept in Postgres (e2e)', () => {
   const get = <T>(type: new (...args: any[]) => T): T =>
     app.get(type, { strict: false });
 
+  // Codes, locks and tokens reference a real user, client, consent and
+  // integration (foreign keys).
+  const realGrant = async () => {
+    const user = await createUser({ options, user: userMock.user });
+    const client = await repository(OauthClientEntity).save({
+      clientId: randomUUID(),
+      clientName: 'test',
+      redirectUris: ['http://localhost/callback'],
+    });
+    const consent = await repository(OauthConsentEntity).save({
+      userId: user.id,
+      oauthClientId: client.id,
+      scope: [],
+    });
+    return {
+      userId: user.id as string,
+      oauthClientId: client.id,
+      oauthConsentId: consent.id,
+    };
+  };
+  const realIntegrationId = async (userId: string): Promise<string> => {
+    const saved = await options.REPOSITORIES.userIntegration.save(
+      options.REPOSITORIES.userIntegration.create({
+        userId,
+        integrationDomain: 'hello-world',
+      }),
+    );
+    return saved.id;
+  };
+
   beforeAll(async () => {
     options = await App.init();
     app = options.app;
@@ -140,7 +170,11 @@ describe('State kept in Postgres (e2e)', () => {
   });
 
   describe('OAuth refresh lock', () => {
-    const id = randomUUID();
+    let id: string;
+
+    beforeEach(async () => {
+      id = await realIntegrationId((await realGrant()).userId);
+    });
 
     it('only one of many simultaneous callers gets it', async () => {
       const lock = get(OauthRefreshLockService);
@@ -183,15 +217,17 @@ describe('State kept in Postgres (e2e)', () => {
   });
 
   describe('authorization codes', () => {
-    const payload = {
-      oauthClientId: randomUUID(),
-      userId: randomUUID(),
-      oauthConsentId: randomUUID(),
-      redirectUri: 'http://localhost/callback',
-      codeChallenge: 'challenge',
-      codeChallengeMethod: 'S256',
-      resource: 'http://localhost/mcp',
-    };
+    let payload: Parameters<OauthCodeService['issueOne']>[0];
+
+    beforeEach(async () => {
+      payload = {
+        ...(await realGrant()),
+        redirectUri: 'http://localhost/callback',
+        codeChallenge: 'challenge',
+        codeChallengeMethod: 'S256',
+        resource: 'http://localhost/mcp',
+      };
+    });
 
     it('redeems to exactly what was issued, once', async () => {
       const codes = get(OauthCodeService);
@@ -222,24 +258,8 @@ describe('State kept in Postgres (e2e)', () => {
   });
 
   describe('MCP tokens', () => {
-    // Tokens reference a real user, client and consent.
     const issue = async () => {
-      const user = await createUser({ options, user: userMock.user });
-      const client = await repository(OauthClientEntity).save({
-        clientId: randomUUID(),
-        clientName: 'test',
-        redirectUris: ['http://localhost/callback'],
-      });
-      const consent = await repository(OauthConsentEntity).save({
-        userId: user.id,
-        oauthClientId: client.id,
-        scope: [],
-      });
-      const grant = {
-        userId: user.id as string,
-        oauthClientId: client.id,
-        oauthConsentId: consent.id,
-      };
+      const grant = await realGrant();
       const access = await get(OauthAccessTokenService).issueOne(grant);
       const refresh = await get(OauthRefreshTokenService).issueOne({
         ...grant,
@@ -319,21 +339,20 @@ describe('State kept in Postgres (e2e)', () => {
 
   it('cleanup removes only expired sessions, locks and codes', async () => {
     const future = new Date(Date.now() + 60_000);
+    const grant = await realGrant();
     for (const [name, expiresAt] of [
       ['old', past],
       ['new', future],
     ] as const) {
       await get(SessionService).upsertOne(name, {}, expiresAt);
       await repository(OauthRefreshLockEntity).insert({
-        userIntegrationId: randomUUID(),
+        userIntegrationId: await realIntegrationId(grant.userId),
         lockValue: randomUUID(),
         expiresAt,
       });
       await repository(OauthCodeEntity).insert({
         code: name,
-        oauthClientId: randomUUID(),
-        userId: randomUUID(),
-        oauthConsentId: randomUUID(),
+        ...grant,
         redirectUri: '',
         codeChallenge: '',
         codeChallengeMethod: 'S256',
