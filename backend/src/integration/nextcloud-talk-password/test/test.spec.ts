@@ -240,7 +240,7 @@ describe('NextcloudTalkIntegration', () => {
     );
   });
 
-  it('start queues new conversations, skips the changelog and quiet ones', async () => {
+  it('start queues every conversation but the changelog, new ones from the beginning', async () => {
     global.fetch = mockFetch({
       [ROOM_PATH]: [HOMELAB, DIRECT, CHANGELOG],
     }) as any;
@@ -252,15 +252,16 @@ describe('NextcloudTalkIntegration', () => {
 
     expect(result.tasks!.map((task) => task.payload.token)).toEqual([
       HOMELAB.token,
+      DIRECT.token,
     ]);
     expect(result.tasks![0].payload.afterId).toBeUndefined();
   });
 
-  it('start re-reads a conversation whose last message is newer than the saved one', async () => {
+  it('start reads a conversation that looks unchanged, since an edit or delete changes neither its activity nor its last message (lwajTcxC)', async () => {
     global.fetch = mockFetch({ [ROOM_PATH]: [DIRECT] }) as any;
     const result = await makeIntegration({
       syncState: {
-        [`room:${DIRECT.token}`]: { lastId: 50, activity: DIRECT.lastActivity },
+        [`room:${DIRECT.token}`]: { lastId: 60, activity: DIRECT.lastActivity },
       },
     }).runTask(new NextcloudTalkTask('start', new NextcloudTalkTaskPayload()));
     expect(result.tasks).toHaveLength(1);

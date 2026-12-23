@@ -33,13 +33,14 @@ import { nextcloudTalkLogs } from './nextcloud-talk.log';
  * Flow: start -> syncRoom (one per conversation with new activity, chained
  * while a conversation has more to read).
  *
- * start lists the conversations and compares each one's lastActivity and last
- * message id with what was saved after its last sync, so a quiet conversation
- * costs one shared API call. syncRoom reads messages after the last id it
- * saved, oldest first: the first sync starts at 0 and so backfills the whole
- * history, and later syncs read only what's new. Talk announces edits and
- * deletes as new system messages pointing at the original, so reading
- * forward also catches those.
+ * start lists the conversations and queues a syncRoom for each one. syncRoom
+ * reads messages after the last id it saved, oldest first: the first sync
+ * starts at 0 and so backfills the whole history, and later syncs read only
+ * what's new, which for a quiet conversation is one request Talk answers with
+ * 304. Talk announces edits and deletes as new system messages pointing at
+ * the original, so reading forward also catches those. Every conversation is
+ * read: those system messages are hidden, so they change neither its
+ * lastActivity nor its last message id (Trello lwajTcxC).
  */
 export type NextcloudTalkTaskType = 'start' | 'syncRoom';
 
@@ -324,11 +325,6 @@ function toReplyTo(
   };
 }
 
-function lastMessageId(room: TalkRoom | undefined): number {
-  const last = room?.lastMessage;
-  return last && !Array.isArray(last) ? Number(last.id) || 0 : 0;
-}
-
 // =============================================================================
 // Integration Implementation
 // =============================================================================
@@ -510,26 +506,18 @@ export class NextcloudTalkIntegration extends BaseIntegration {
     });
   }
 
+  // Every conversation, unless it's being read in steps right now
   private roomNeedsSync(room: TalkRoom): boolean {
     if (this.forceRefetch) {
       return true;
     }
     const saved: RoomSyncState | undefined =
       this.syncState?.[`room:${room.token}`];
-    if (!saved) {
+    if (!saved?.continuingAt) {
       return true;
     }
-    if (saved.continuingAt) {
-      const since = Date.now() - new Date(saved.continuingAt).getTime();
-      if (Number.isFinite(since) && since < CONTINUATION_GRACE_MS) {
-        return false;
-      }
-      return true;
-    }
-    return (
-      (room.lastActivity ?? null) !== saved.activity ||
-      lastMessageId(room) > (Number(saved.lastId) || 0)
-    );
+    const since = Date.now() - new Date(saved.continuingAt).getTime();
+    return !(Number.isFinite(since) && since < CONTINUATION_GRACE_MS);
   }
 
   /**

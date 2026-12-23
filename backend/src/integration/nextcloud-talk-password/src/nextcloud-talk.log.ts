@@ -7,7 +7,7 @@ export const nextcloudTalkLogs = createLogs('nextcloudTalkLogs', {
   runTaskReceived: 'Run task received: $TASK_TYPE',
   runTaskUnknownType: 'Run task received unknown type: $TASK_TYPE',
   startComplete:
-    'Found $ROOM_COUNT conversations to index; $CHANGED_COUNT changed since the last sync, $REMOVED_ID_COUNT messages removed with their conversations',
+    'Found $ROOM_COUNT conversations to index; $CHANGED_COUNT to read, $REMOVED_ID_COUNT messages removed with their conversations',
   syncRoomInvalidPayload:
     'Skipped conversation sync - task payload has no token',
   syncRoomUnavailable:
