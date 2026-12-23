@@ -9,15 +9,16 @@ loses nothing.
 ## Task Flow
 
 ```
-start -> syncRoom (one per conversation with new activity) -> syncRoom (while more to read)
+start -> syncRoom (one per conversation) -> syncRoom (while more to read)
 ```
 
 - **start** lists the conversations (`/ocs/v2.php/apps/spreed/api/v4/room`),
   skips the Talk changelog, keeps the ones named in the Conversations field
-  (all of them when it's empty), and queues a `syncRoom` for each one whose
-  `lastActivity` or last message id is past what `sync_state` holds under
-  `room:<token>`. It also removes the messages of conversations that are no
-  longer indexed.
+  (all of them when it's empty), and queues a `syncRoom` for each one. A quiet
+  conversation costs one request that Talk answers with 304. It can't skip
+  quiet-looking ones: an edit or delete is a hidden system message that
+  changes neither `lastActivity` nor the last message id (Trello lwajTcxC).
+  It also removes the messages of conversations that are no longer indexed.
 - **syncRoom** reads messages after the saved id, oldest first
   (`/api/v1/chat/<token>?lookIntoFuture=1&timeout=0`), following
   `X-Chat-Last-Given` until Talk answers 304. The first sync starts at 0, so
