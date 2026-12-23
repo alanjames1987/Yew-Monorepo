@@ -643,6 +643,20 @@ export class UserIntegrationService {
             OR user_integration.lastSyncAt <= NOW() - (user_integration.pollIntervalMinutes * INTERVAL '1 minute')
           )`,
         )
+        // ...and no sync started within that interval either. lastSyncAt is
+        // only set once a sync saves something, which for a new integration
+        // can be a minute or more after its first start, so without this
+        // the next tick started a second, overlapping sync (Trello
+        // 3zn3wFSV). Bounded by the interval, so a stuck sync can't hide an
+        // integration for longer than a missed one could.
+        .andWhere(
+          `NOT EXISTS (
+            SELECT 1 FROM user_integration_content_task started
+            WHERE started.user_integration_id = user_integration.id
+              AND started.task_type = 'start'
+              AND started.created_at > NOW() - (user_integration.pollIntervalMinutes * INTERVAL '1 minute')
+          )`,
+        )
         // Never-synced and most-overdue integrations first.
         .orderBy('user_integration.lastSyncAt', 'ASC', 'NULLS FIRST')
         .limit(100)
