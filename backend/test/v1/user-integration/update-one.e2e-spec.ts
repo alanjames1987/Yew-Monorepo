@@ -112,6 +112,36 @@ describe('UserIntegrationController updateOne (e2e)', () => {
       expect(stored.credentials.username).toBe('alan2');
     });
 
+    it('(success) a blank setting clears it, but a blank secret or undeclared key is kept (N5MRSLID)', async () => {
+      const saved = await options.REPOSITORIES.userIntegration.save(
+        options.REPOSITORIES.userIntegration.create({
+          userId: user.id,
+          integrationDomain: 'hello-world',
+          credentials: {
+            username: 'alan',
+            api_key: 'super-secret',
+            accessToken: 'oauth-token',
+          },
+        }),
+      );
+
+      const response = await request(app.getHttpServer())
+        .patch(`/v1/user-integration/${saved.id}`)
+        .set('Cookie', cookie)
+        .send({ credentials: { username: '', api_key: '', accessToken: null } })
+        .expect(200);
+
+      expect(response.body.result.credentials).toEqual({ username: '' });
+      const stored = await options.REPOSITORIES.userIntegration.findOneOrFail({
+        where: { id: saved.id },
+      });
+      expect(stored.credentials).toEqual({
+        username: '',
+        api_key: 'super-secret',
+        accessToken: 'oauth-token',
+      });
+    });
+
     it('(success) updates config', async () => {
       const response = await request(app.getHttpServer())
         .patch(`/v1/user-integration/${userIntegrationId}`)

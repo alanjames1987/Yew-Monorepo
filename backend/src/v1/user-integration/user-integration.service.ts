@@ -16,7 +16,10 @@ import {
 } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { IntegrationLoaderService } from '../../common/integration-loader/integration-loader.service';
-import { getCredentialVisibility } from './credential-visibility';
+import {
+  getCredentialVisibility,
+  isRedactedField,
+} from './credential-visibility';
 import { UserIntegrationContentService } from '../user-integration-content/user-integration-content.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { UserIntegrationEmbeddingConfigService } from '../user-integration-embedding-config/user-integration-embedding-config.service';
@@ -233,6 +236,28 @@ export class UserIntegrationService {
     }
 
     return domainObject;
+  }
+
+  // Declared, non-secret fields: the ones a blank value clears
+  private clearableCredentialFields(integrationDomain: string): Set<string> {
+    const controlFlow =
+      this.integrationLoaderService.getControlFlow(integrationDomain);
+    const names = new Set<string>();
+    if (!Array.isArray(controlFlow)) {
+      return names;
+    }
+    for (const field of controlFlow) {
+      if (
+        field &&
+        typeof field === 'object' &&
+        typeof field.name === 'string' &&
+        field.type !== 'link' &&
+        !isRedactedField(field)
+      ) {
+        names.add(field.name);
+      }
+    }
+    return names;
   }
 
   private extractPollIntervalMinutes(
@@ -781,17 +806,28 @@ export class UserIntegrationService {
       if (values.credentials !== undefined) {
         const extracted = this.extractPollIntervalMinutes(values.credentials);
         // PATCH semantics: merge the provided credential fields into the
-        // existing ones rather than replacing wholesale. Empty/undefined/null
-        // values are ignored so a blank field (e.g. a secret the user left
-        // untouched in a reconfigure form) keeps its current value instead of
-        // wiping it. Reconfigure UI relies on this (Trello 5ts2akbI).
+        // existing ones rather than replacing wholesale. A blank secret
+        // (a password the reconfigure form never shows) keeps its current
+        // value (Trello 5ts2akbI); so does a blank key the manifest doesn't
+        // declare, like an OAuth token. A blank in any other field clears
+        // it, so a Base Directory can be emptied again (Trello N5MRSLID).
+        const clearable = this.clearableCredentialFields(
+          entity.integrationDomain,
+        );
         const mergedCredentials: Record<string, any> = {
           ...(entity.credentials || {}),
         };
         for (const [key, value] of Object.entries(extracted.credentials)) {
-          if (value !== undefined && value !== null && value !== '') {
-            mergedCredentials[key] = value;
+          if (value === undefined) {
+            continue;
           }
+          if (value === null || value === '') {
+            if (clearable.has(key)) {
+              mergedCredentials[key] = '';
+            }
+            continue;
+          }
+          mergedCredentials[key] = value;
         }
         entity.credentials = mergedCredentials;
         if (
