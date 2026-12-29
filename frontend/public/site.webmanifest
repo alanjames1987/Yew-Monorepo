@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Canknowpy",
-  "short_name": "Yew",
+  "short_name": "Canknowpy",
   "description": "Search everything you've connected to Canknowpy.",
   "start_url": "/",
   "scope": "/",

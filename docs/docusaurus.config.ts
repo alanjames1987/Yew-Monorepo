@@ -124,11 +124,9 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: 'Canknowpy',
       logo: {
-        alt: 'Canknowpy Logo',
-        src: 'img/logo.svg',
-        srcDark: 'img/logo-dark.svg',
+        alt: 'Canknowpy',
+        src: 'img/logo-long.png',
       },
       items: [
         {

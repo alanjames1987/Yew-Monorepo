@@ -1,6 +1,6 @@
 {
   "name": "Ask about Canknowpy",
-  "short_name": "Yew Answers",
+  "short_name": "Canknowpy Answers",
   "description": "Ask anything about Canknowpy, answered from Canknowpy's own docs.",
   "start_url": "/",
   "scope": "/",

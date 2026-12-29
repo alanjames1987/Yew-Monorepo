@@ -267,7 +267,7 @@
         on:click={handleNavClick}
         class="flex items-center gap-2 overflow-hidden transition-opacity group-data-[collapsible=icon]:invisible group-data-[collapsible=icon]:opacity-0"
       >
-        <span class="truncate text-lg font-semibold">Canknowpy</span>
+        <img src="/images/logo-long.png" alt="Canknowpy" class="h-7 w-auto" />
       </a>
     </div>
   </SidebarHeader>

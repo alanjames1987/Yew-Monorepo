@@ -191,7 +191,7 @@
       >
         <SidebarTrigger />
         <a href="/#/search" class="flex items-center gap-2">
-          <span class="text-lg font-semibold">Canknowpy</span>
+          <img src="/images/logo-long.png" alt="Canknowpy" class="h-7 w-auto" />
         </a>
       </header>
 
