@@ -7,7 +7,7 @@ sidebar_label: Jira
 
 Indexes the issues in your Jira projects, with their comments.
 
-**Objective:** make your Jira issues searchable in Yew Search.
+**Objective:** make your Jira issues searchable in Canknowpy.
 
 **Done when:** your issues show up in search results.
 
@@ -18,13 +18,13 @@ This works with Atlassian Cloud, at an address like `https://your-company.atlass
 You need an API token:
 
 1. Open [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens) and click **Create API token**.
-2. Name it, such as "Yew Search", choose when it expires, and copy it. Atlassian only shows it once.
+2. Name it, such as "Canknowpy", choose when it expires, and copy it. Atlassian only shows it once.
 
-The token can do what you can, but Yew Search only reads. It sees the projects and issues you can see.
+The token can do what you can, but Canknowpy only reads. It sees the projects and issues you can see.
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Jira**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Jira**.
 2. Optionally, enter a **Name**.
 3. Enter the **Site URL**, your **Email** and the **API Token**.
 4. Optionally, list the project keys, such as `APP, OPS` to index in **Projects**.
@@ -60,4 +60,4 @@ Everyone you share this integration with can find every issue it indexed.
 
 **The error says "has no project".** The key in **Projects** is misspelled, or you can't see that project. Keys are the letters before the number, such as `APP` in `APP-12`.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

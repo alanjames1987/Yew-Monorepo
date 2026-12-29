@@ -6,7 +6,7 @@
   "description": "The cards on your Trello boards, with their checklists and comments",
   "category": "issues",
   "keywords": ["atlassian", "kanban", "boards"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [
@@ -22,14 +22,14 @@
       "label": "Token",
       "type": "password",
       "required": true,
-      "helpText": "On the same page, follow the Token link next to your API key and allow access. Yew Search only reads."
+      "helpText": "On the same page, follow the Token link next to your API key and allow access. Canknowpy only reads."
     },
     {
       "name": "boards",
       "label": "Boards",
       "type": "text",
       "required": false,
-      "placeholder": "Yew Search, https://trello.com/b/eeXNaXff",
+      "placeholder": "Canknowpy, https://trello.com/b/eeXNaXff",
       "helpText": "Optional. Comma-separated board names or links. Leave empty to index every open board you can see."
     }
   ],

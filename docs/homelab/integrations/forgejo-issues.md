@@ -7,7 +7,7 @@ sidebar_label: Forgejo Issues
 
 Indexes the issues in your Forgejo repositories, with their comments, on your own Forgejo server or on a hosted one such as [Codeberg](https://codeberg.org). Forgejo is a fork of Gitea and serves the same API, so this works the same way as [Gitea Issues](/homelab/integrations/gitea-issues).
 
-**Objective:** make your Forgejo issues searchable in Yew Search.
+**Objective:** make your Forgejo issues searchable in Canknowpy.
 
 **Done when:** your issues show up in search results.
 
@@ -15,11 +15,11 @@ Indexes the issues in your Forgejo repositories, with their comments, on your ow
 
 You need an access token. In Forgejo, open **Settings > Applications**, and generate a token with **Read** access to **issue**, **repository** and **user**.
 
-The server must be reachable from the machine Yew Search runs on.
+The server must be reachable from the machine Canknowpy runs on.
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Forgejo Issues**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Forgejo Issues**.
 2. Optionally, enter a **Name**.
 3. Fill in the fields below, then click **Add Integration**.
 
@@ -49,4 +49,4 @@ Everyone you share this integration with can find every issue it indexed, includ
 
 **The error says "answered 404".** One of the names in the list is misspelled, or the token can't see it.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

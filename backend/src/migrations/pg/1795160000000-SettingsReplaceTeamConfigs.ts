@@ -21,7 +21,7 @@ export class SettingsReplaceTeamConfigs1795160000000 implements MigrationInterfa
        ('userSetting.readOne'), ('userSetting.readOne.others'),
        ('userSetting.updateOne'), ('userSetting.updateOne.others')`,
     );
-    // Main teams use Yew Search for themselves, settings included
+    // Main teams use Canknowpy for themselves, settings included
     await queryRunner.query(
       `INSERT INTO "team_grant" ("team_id", "permission")
        SELECT "team"."id", "permission"."name"

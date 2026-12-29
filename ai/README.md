@@ -1,7 +1,7 @@
 # AI Workflow Docs
 
 This directory holds provider-agnostic guidance for AI coding agents working
-on Yew Search.
+on Canknowpy.
 
 ## Goals
 

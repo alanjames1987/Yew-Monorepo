@@ -1,6 +1,6 @@
-# Yew Search Colors
+# Canknowpy Colors
 
-The one list of Yew Search's colors. The app (`frontend/src/app.css`) is the source these values come from. The website and the docs use the same values, so a color here looks the same everywhere.
+The one list of Canknowpy's colors. The app (`frontend/src/app.css`) is the source these values come from. The website and the docs use the same values, so a color here looks the same everywhere.
 
 Every surface has a white background by default. Dark mode is optional, and the visitor turns it on with a toggle.
 

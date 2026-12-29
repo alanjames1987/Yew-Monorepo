@@ -7,25 +7,25 @@ sidebar_label: Dropbox
 
 Indexes the documents and text files in your Dropbox. You connect it by signing in with Dropbox.
 
-**Objective:** connect a Dropbox to Yew Search.
+**Objective:** connect a Dropbox to Canknowpy.
 
 **Done when:** the integration shows **✓ Active** in [My Integrations](/homelab/integrations/my-integrations) and your files show up in search.
 
-Yew Search asks Dropbox for read-only access to your files. It can't create, change or delete them.
+Canknowpy asks Dropbox for read-only access to your files. It can't create, change or delete them.
 
 ## Before You Start
 
 Decide the address of your backend, because Dropbox needs it now and only accepts an `https` address or `localhost`:
 
-- **Using Yew Search only on the machine it runs on:** the default `http://localhost:8443` works.
-- **Using Yew Search from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Yew Search From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
+- **Using Canknowpy only on the machine it runs on:** the default `http://localhost:8443` works.
+- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
 
 In the steps below, `<BACKEND_URL>` means that value.
 
 ## 1. Create a Dropbox App
 
 1. Open the [Dropbox App Console](https://www.dropbox.com/developers/apps) and click **Create app**.
-2. Choose **Scoped access** and **Full Dropbox**, name it, such as "Yew Search (your name)", and click **Create app**. App names have to be unique across Dropbox.
+2. Choose **Scoped access** and **Full Dropbox**, name it, such as "Canknowpy (your name)", and click **Create app**. App names have to be unique across Dropbox.
 3. On the **Permissions** tab, tick **files.metadata.read**, **files.content.read** and **account_info.read**, and click **Submit**.
 4. On the **Settings** tab, under **Redirect URIs**, add:
 
@@ -37,9 +37,9 @@ In the steps below, `<BACKEND_URL>` means that value.
 
 Leave the app in development. That's enough for your own account and a few others; Dropbox only reviews apps that many people use.
 
-## 2. Configure Dropbox in Yew Search
+## 2. Configure Dropbox in Canknowpy
 
-1. In Yew Search, open **Browse Integrations**.
+1. In Canknowpy, open **Browse Integrations**.
 2. Next to **Dropbox**, click **Configure Integration**.
 3. Paste the **Dropbox App Key** and **Dropbox App Secret**, then click **Save Configuration**.
 
@@ -49,7 +49,7 @@ Leave the app in development. That's enough for your own account and a few other
 2. Optionally, enter a **Name**, then click **Connect to Dropbox**. Dropbox's sign-in opens in a new tab.
 3. Sign in and click **Allow**.
 
-Dropbox sends you back to Yew Search, which opens the new integration's page and starts the first sync.
+Dropbox sends you back to Canknowpy, which opens the new integration's page and starts the first sync.
 
 ## What It Indexes
 
@@ -57,9 +57,9 @@ Dropbox sends you back to Yew Search, which opens the new integration's page and
 - Folders up to 20 levels deep. Paper docs aren't indexed, because Dropbox can only export them.
 - The title is the file name, and clicking a result opens the file's preview on dropbox.com. The file's text and its location are searchable, up to 900,000 characters of text (a few hundred pages).
 - A file with no readable text, such as a scanned PDF or one that needs a password, can be found by its name and location only.
-- When a file or folder is deleted from Dropbox, Yew Search removes it from search. If your whole Dropbox suddenly lists as empty, nothing is removed, in case the listing was incomplete. Files are removed again once it lists something.
+- When a file or folder is deleted from Dropbox, Canknowpy removes it from search. If your whole Dropbox suddenly lists as empty, nothing is removed, in case the listing was incomplete. Files are removed again once it lists something.
 
-Everyone you share this integration with can find every file it indexed. Yew Search doesn't copy Dropbox's own sharing settings.
+Everyone you share this integration with can find every file it indexed. Canknowpy doesn't copy Dropbox's own sharing settings.
 
 It indexes your whole Dropbox, including folders others shared with you that you added to it. Each sync downloads only files that are new or changed.
 
@@ -69,6 +69,6 @@ It indexes your whole Dropbox, including folders others shared with you that you
 
 **The integration shows ⚠ Needs re-auth.** The app was disconnected from your account, or its permissions changed. Click **Connect to Dropbox** again.
 
-**A sync stops with "too_many_requests".** Dropbox limits how fast an app can read. Yew Search waits and tries again.
+**A sync stops with "too_many_requests".** Dropbox limits how fast an app can read. Canknowpy waits and tries again.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

@@ -6,7 +6,7 @@
   "description": "Issues and comments in your Gitea repositories",
   "category": "issues",
   "keywords": ["git", "bug tracker", "self-hosted"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [

@@ -1,10 +1,10 @@
-Yew Search Commercial License
+Canknowpy Commercial License
 Version 1.0
 
 Copyright (c) 2025-2026 Canknowpy LLC.
 
 This license applies only to customers who have purchased a valid
-commercial, business, or enterprise subscription to Yew Search.
+commercial, business, or enterprise subscription to Canknowpy.
 It does not apply to the publicly available version of the software.
 
 ----------------------------------------------------------------------
@@ -15,7 +15,7 @@ Subject to payment of applicable fees and compliance with this
 license, Canknowpy LLC grants you a non-exclusive, worldwide,
 non-transferable license to:
 
-1. Use and deploy Yew Search for commercial production use;
+1. Use and deploy Canknowpy for commercial production use;
 
 2. Operate internal hosted instances for your organization’s own
    business purposes, including multi-user or multi-team use;
@@ -32,11 +32,11 @@ Restrictions
 
 You may NOT:
 
-- Offer Yew Search as a hosted service or SaaS to any third party;
+- Offer Canknowpy as a hosted service or SaaS to any third party;
 
-- Redistribute, resell, sublicense, or white-label Yew Search;
+- Redistribute, resell, sublicense, or white-label Canknowpy;
 
-- Use Yew Search to operate any competing search, indexing, LLM, or
+- Use Canknowpy to operate any competing search, indexing, LLM, or
   data retrieval service;
 
 - Distribute modifications or derivative works to third parties,
@@ -63,7 +63,7 @@ Search and destroy all copies of commercial components.
 Intellectual Property
 ----------------------------------------------------------------------
 
-Canknowpy LLC retains all ownership rights to Yew Search, including all
+Canknowpy LLC retains all ownership rights to Canknowpy, including all
 commercial modules, enterprise features, source code, and related
 intellectual property.
 

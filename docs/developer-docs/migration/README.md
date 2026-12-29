@@ -1,6 +1,6 @@
 # Database Migrations
 
-Yew Search uses [TypeORM migrations](https://typeorm.io/migrations) to manage database schema changes in a version-controlled, reversible way.
+Canknowpy uses [TypeORM migrations](https://typeorm.io/migrations) to manage database schema changes in a version-controlled, reversible way.
 
 ## Overview
 

@@ -1,6 +1,6 @@
 # Companies That Inspire Us
 
-There are several companies that we look up to and hope to emulate at Yew Search. These companies are selected mostly because of their approach to being open source / source available companies and how they divide their commercial product from their community products. They allow individuals to self host their products while still maintaining a clear value to larger companies and organizations.
+There are several companies that we look up to and hope to emulate at Canknowpy. These companies are selected mostly because of their approach to being open source / source available companies and how they divide their commercial product from their community products. They allow individuals to self host their products while still maintaining a clear value to larger companies and organizations.
 
 - GitLab (Community Edition) – MIT + proprietary dual-license model
 
@@ -84,7 +84,7 @@ There are several companies that we look up to and hope to emulate at Yew Search
 
 ## Honorable Mention
 
-Home Assistant is a huge inspiration to us but is not a  company we plan to emulate. It is a true open-source product and not fair-code like Yew Search is. However, without Home Assistant and Nabu Casa we would not have the daringness to have started Yew Search.
+Home Assistant is a huge inspiration to us but is not a  company we plan to emulate. It is a true open-source product and not fair-code like Canknowpy is. However, without Home Assistant and Nabu Casa we would not have the daringness to have started Canknowpy.
 
 - Home Assistant – Apache License 2.0 (core) + proprietary cloud services
 

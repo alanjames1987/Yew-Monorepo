@@ -6,7 +6,7 @@
   "description": "Your Jellyfin movies and shows, found by what they're about, who's in them or what's said",
   "category": "media",
   "keywords": ["media server", "movies", "tv", "captions", "subtitles", "cast"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [

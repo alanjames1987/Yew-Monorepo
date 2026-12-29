@@ -6,7 +6,7 @@
   "description": "Messages in your Mattermost channels, with their replies",
   "category": "chat",
   "keywords": ["team chat", "self-hosted"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [

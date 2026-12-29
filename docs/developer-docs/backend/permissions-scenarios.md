@@ -93,7 +93,7 @@ Format for each scenario, once answered:
     doesn't imply the scope; it still needs a grant, or does it? (Flag if
     ownership vs. access isn't resolved for the owner's own read access.)
 16. Give Alice `integration.read` on an admin-provisioned integration
-    (`companyId` set, `userId` null - not yet matched to a Yew Search account).
+    (`companyId` set, `userId` null - not yet matched to a Canknowpy account).
 17. Same as 16, but for a row that *has* been matched (`userId` and
     `companyId` both set) - confirm both the owning user and anyone else
     with team/company-level access can each independently reach it.

@@ -1,6 +1,6 @@
 # API Integration
 
-How to communicate with the Yew Search backend API from the frontend.
+How to communicate with the Canknowpy backend API from the frontend.
 
 ## Backend URL Configuration
 

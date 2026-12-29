@@ -1,10 +1,10 @@
 # Local Development Setup
 
-This guide walks you through running Yew Search on your local machine for development. It doesn't need a homelab, a server, or any cloud accounts.
+This guide walks you through running Canknowpy on your local machine for development. It doesn't need a homelab, a server, or any cloud accounts.
 
 For a printable progress checklist see [Local Deployment Checklist](local-deployment-checklist).
 
-> **Want to self-host Yew Search on your own hardware**, not run it locally for development? See [Install With Docker](/homelab/installation/docker) instead. Its compose file includes all five containers the app needs: postgres, opensearch, hatchet, backend and frontend.
+> **Want to self-host Canknowpy on your own hardware**, not run it locally for development? See [Install With Docker](/homelab/installation/docker) instead. Its compose file includes all five containers the app needs: postgres, opensearch, hatchet, backend and frontend.
 
 ---
 

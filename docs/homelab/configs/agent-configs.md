@@ -35,7 +35,7 @@ An agent config picks the chat model the agent uses and how many steps it may ta
 
 3. Click **Create**.
 
-Yew Search sends the model one short test message when you save, so a wrong key or model name shows an error now.
+Canknowpy sends the model one short test message when you save, so a wrong key or model name shows an error now.
 
 <DocVideo src="/video/agent-config.mp4" title="Creating an Ollama agent config with a prompt, then making it the search default" />
 

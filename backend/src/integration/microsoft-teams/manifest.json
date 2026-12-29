@@ -6,7 +6,7 @@
   "description": "Channel conversations and chats in Microsoft Teams for work or school (Microsoft 365)",
   "category": "chat",
   "keywords": ["microsoft 365", "office 365", "team chat"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "oauth",
   "display": "external",
   "edition": "enterprise",

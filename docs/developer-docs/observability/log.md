@@ -66,7 +66,7 @@ userLogs.controllerComplete  // requestId: 0193f1a2-...
 
 Background work runs on Hatchet. `TaskRunnerService`, `ResultIngestQueue` and `EmbeddingReindexQueue` wrap each task in `ContextService.runBackgroundJob()`, which sets:
 
-- `jobId` - the Yew Search job id of the task, result ingest, or reindex page being processed
+- `jobId` - the Canknowpy job id of the task, result ingest, or reindex page being processed
 - `requestId` - the Hatchet run id of this attempt (falls back to the `jobId`)
 - `userId` - the owning user, when known
 

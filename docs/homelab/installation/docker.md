@@ -5,23 +5,23 @@ sidebar_label: Docker
 
 # Install With Docker
 
-**Objective:** run Yew Search on your own machine with Docker Compose.
+**Objective:** run Canknowpy on your own machine with Docker Compose.
 
-**Done when:** the Yew Search web app opens in your browser at `http://localhost:3000`.
+**Done when:** the Canknowpy web app opens in your browser at `http://localhost:3000`.
 
 ## Before You Start
 
 You need:
 
 - **Docker Engine with Docker Compose v2.23.1 or newer.** The Compose file below uses an inline `configs` block, which older versions don't support. Check with `docker compose version`.
-- **An x86_64 (amd64) machine.** The Yew Search images are built for x86_64 only.
+- **An x86_64 (amd64) machine.** The Canknowpy images are built for x86_64 only.
 - **Memory for OpenSearch.** OpenSearch reserves 1 GB of heap by default, on top of what the other containers use.
 
 ## The Five Containers
 
 | Container | What it does |
 |---|---|
-| `postgres` | Stores Yew Search's data. It also holds a second database, `hatchet`, for the task queue. |
+| `postgres` | Stores Canknowpy's data. It also holds a second database, `hatchet`, for the task queue. |
 | `opensearch` | The search index. It has no published port, so only the backend can reach it. |
 | `hatchet` | The task queue that runs integration syncs. |
 | `backend` | The API on port `8443`, plus the workers that sync your integrations. |
@@ -31,7 +31,7 @@ All data is kept in Docker named volumes, so it survives restarts and upgrades.
 
 ## 1. Create the Compose File
 
-Make a folder for Yew Search, and save the file below in it as `docker-compose.yaml`. Run every `docker compose` command on this page from this folder.
+Make a folder for Canknowpy, and save the file below in it as `docker-compose.yaml`. Run every `docker compose` command on this page from this folder.
 
 The file holds no passwords or keys. Those go in a separate `.env` file in step 2, which Docker Compose reads from the same folder. That way you can keep `docker-compose.yaml` in Git without publishing your secrets.
 
@@ -144,7 +144,7 @@ services:
       HTTP_PORT: 8443
       INTEGRATIONS_ENABLED: 'true'
 
-      # The addresses your browser uses to reach Yew Search.
+      # The addresses your browser uses to reach Canknowpy.
       BACKEND_URL: http://localhost:8443
       FRONTEND_URL: http://localhost:3000
       CORS_ORIGINS: http://localhost:3000
@@ -250,7 +250,7 @@ If the command fails with `could not create session store`, Hatchet is still set
 
 You only do this once. The token keeps working as long as the `hatchet-config` volume exists.
 
-## 5. Start Yew Search
+## 5. Start Canknowpy
 
 ```bash
 docker compose up -d
@@ -268,11 +268,11 @@ Every container should be `Up`, and `postgres` and `opensearch` should be `healt
 docker compose logs backend --tail 100
 ```
 
-## 6. Open Yew Search
+## 6. Open Canknowpy
 
-Go to `http://localhost:3000`. On a new install, Yew Search takes you to a page to create your first user. Continue with [First-Time Setup](/homelab/installation/first-time-setup).
+Go to `http://localhost:3000`. On a new install, Canknowpy takes you to a page to create your first user. Continue with [First-Time Setup](/homelab/installation/first-time-setup).
 
-## Reaching Yew Search From Another Machine
+## Reaching Canknowpy From Another Machine
 
 The web app runs in your browser and calls the backend directly, so the addresses in the Compose file must be ones your browser can reach. They're set in five places:
 
@@ -284,7 +284,7 @@ The web app runs in your browser and calls the backend directly, so the addresse
 | `CORS_ORIGINS` | `backend` | `http://localhost:3000` |
 | `BACKEND_URL` | `frontend` | `http://localhost:8443` |
 
-To use Yew Search from other devices, change the `8443` addresses to the backend's address and the `3000` addresses to the web app's, using the machine's LAN address (for example `http://192.168.1.50:8443` and `http://192.168.1.50:3000`). Then run `docker compose up -d` again.
+To use Canknowpy from other devices, change the `8443` addresses to the backend's address and the `3000` addresses to the web app's, using the machine's LAN address (for example `http://192.168.1.50:8443` and `http://192.168.1.50:3000`). Then run `docker compose up -d` again.
 
 For HTTPS or a domain name, put a reverse proxy (Traefik, Caddy, nginx) in front of the two ports and use the addresses the proxy serves. The Compose file doesn't include a proxy, because it depends on how you expose your network.
 
@@ -296,9 +296,9 @@ To publish on different host ports, change the left side of the `ports` entries 
 
 ## Behind Traefik
 
-**Objective:** serve Yew Search over HTTPS on your own host names, through a Traefik you already run.
+**Objective:** serve Canknowpy over HTTPS on your own host names, through a Traefik you already run.
 
-**Done when:** `https://yew.example.home` opens Yew Search, and you're still logged in after reloading the page.
+**Done when:** `https://yew.example.home` opens Canknowpy, and you're still logged in after reloading the page.
 
 The web app and the backend are separate addresses, so Traefik needs two host names: one for the web app, such as `yew.example.home`, and one for the backend, such as `api.yew.example.home`. Both must be under the same domain (here `example.home`). The login cookie belongs to the backend's host name, and the browser only sends it with the web app's requests when the two share a domain.
 
@@ -345,9 +345,9 @@ This assumes Traefik runs in Docker with an HTTPS entrypoint named `websecure`, 
          - traefik
    ```
 
-   It changes the five addresses from [Reaching Yew Search From Another Machine](#reaching-yew-search-from-another-machine) to the HTTPS ones, joins both containers to Traefik's network, and stops publishing ports `3000` and `8443` on the host, so Yew Search is only reachable through Traefik.
+   It changes the five addresses from [Reaching Canknowpy From Another Machine](#reaching-yew-search-from-another-machine) to the HTTPS ones, joins both containers to Traefik's network, and stops publishing ports `3000` and `8443` on the host, so Canknowpy is only reachable through Traefik.
 
-2. Start Yew Search with both files:
+2. Start Canknowpy with both files:
 
    ```bash
    docker compose -f docker-compose.yaml -f traefik.yaml up -d
@@ -386,7 +386,7 @@ Database migrations run automatically when the backend starts.
 
 The `latest` image tags always get the newest release. To control when you upgrade, replace `latest` on the `backend` and `frontend` images with a release, such as `2026.11.26.0`, and keep both on the same release. Versions are dates: `2026.11.26.0` is the first build on 26 November 2026 and `2026.11.26.1` the second.
 
-If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), replace `latest` with the same release on their Yew Search images too: `yewsearch-agent` in `agent.yaml` and `yewsearch-proxy` in `crawler.yaml`. The crawler's browser image (`browserless/chromium`) isn't part of Yew Search and stays on `latest`.
+If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), replace `latest` with the same release on their Canknowpy images too: `yewsearch-agent` in `agent.yaml` and `yewsearch-proxy` in `crawler.yaml`. The crawler's browser image (`browserless/chromium`) isn't part of Canknowpy and stays on `latest`.
 
 The images come from Docker Hub. The same images are also on GitHub's registry: use `ghcr.io/alanjames1987/yewsearch-backend` and so on instead, if you prefer it or reach Docker Hub's pull limit.
 
@@ -394,9 +394,9 @@ The images come from Docker Hub. The same images are also on GitHub's registry: 
 
 Everything lives in three named volumes. Back up all three:
 
-- **`postgres`**: all of Yew Search's data, plus Hatchet's database.
+- **`postgres`**: all of Canknowpy's data, plus Hatchet's database.
 - **`hatchet-config`**: Hatchet's signing keys. Without them, the Hatchet token in your `.env` file stops working.
-- **`opensearch`**: the search index, including your embeddings. Yew Search doesn't rebuild it from Postgres on its own. Without a backup, you'd have to create your embedding configs again, then delete and re-add each integration so its first sync indexes everything again.
+- **`opensearch`**: the search index, including your embeddings. Canknowpy doesn't rebuild it from Postgres on its own. Without a backup, you'd have to create your embedding configs again, then delete and re-add each integration so its first sync indexes everything again.
 
 Keep a copy of your `.env` file as well, since it holds your secrets. Without its Postgres password, a restored `postgres` volume can't be opened.
 
@@ -408,7 +408,7 @@ If a container won't start, read its log, replacing `backend` with the container
 docker compose logs backend --tail 100
 ```
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
 
 ## Next Steps
 

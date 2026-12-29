@@ -45,7 +45,7 @@ export class SmbIntegration extends FileServerIntegration {
       available: false,
       title: "smbclient isn't installed",
       message:
-        'Yew Search uses it to read network shares. The Docker image includes it. When you run the backend yourself, install the smbclient package on that machine.',
+        'Canknowpy uses it to read network shares. The Docker image includes it. When you run the backend yourself, install the smbclient package on that machine.',
     };
   }
 

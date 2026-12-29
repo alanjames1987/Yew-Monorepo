@@ -10,7 +10,7 @@ export const firstTimeSetup: Tutorial = {
   steps: [
     {
       id: 'welcome',
-      title: 'Welcome to Yew Search',
+      title: 'Welcome to Canknowpy',
       description:
         "Let's walk through the two things worth setting up first: connecting a data source, and enabling semantic search over it.",
       component: WelcomeStep,

@@ -1,6 +1,6 @@
 # Website
 
-The Yew Search marketing site at https://www.yewsearch.com, built with
+The Canknowpy marketing site at https://www.yewsearch.com, built with
 [Astro](https://astro.build/) and Tailwind.
 
 ## Layout

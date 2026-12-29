@@ -1,9 +1,9 @@
 ---
 name: yewsearch-mcp
-description: Use when querying a user's indexed Yew Search content through the deployed MCP endpoint at api.yewsearch.com, including search and reading matching records.
+description: Use when querying a user's indexed Canknowpy content through the deployed MCP endpoint at api.yewsearch.com, including search and reading matching records.
 ---
 
-# Skill: Yew Search MCP
+# Skill: Canknowpy MCP
 
 Use the deployed Streamable HTTP MCP server for read-only access to the
 authenticated user's indexed content.

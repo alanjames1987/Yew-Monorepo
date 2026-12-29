@@ -7,21 +7,21 @@ sidebar_label: Slack
 
 Indexes the messages in your Slack channels, with their replies.
 
-**Objective:** make your Slack conversations searchable in Yew Search.
+**Objective:** make your Slack conversations searchable in Canknowpy.
 
 **Done when:** messages from your channels show up in search results.
 
 ## Before You Start
 
-Yew Search reads Slack through a small Slack app that you create in your own workspace. Slack lets apps made for one workspace read messages much faster than apps shared between workspaces. Depending on your workspace's settings, an admin may need to approve it.
+Canknowpy reads Slack through a small Slack app that you create in your own workspace. Slack lets apps made for one workspace read messages much faster than apps shared between workspaces. Depending on your workspace's settings, an admin may need to approve it.
 
 1. Open [api.slack.com/apps](https://api.slack.com/apps), click **Create New App**, and choose **From a manifest**.
 2. Choose your workspace, then replace the manifest with this:
 
    ```yaml
    display_information:
-     name: Yew Search
-     description: Makes your messages searchable in Yew Search. Only reads.
+     name: Canknowpy
+     description: Makes your messages searchable in Canknowpy. Only reads.
    oauth_config:
      scopes:
        user:
@@ -48,12 +48,12 @@ The token reads as you: the channels you're in, and the direct messages you choo
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Slack**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Slack**.
 2. Optionally, enter a **Name**.
 3. Paste the **User Token**.
 4. Click **Add Integration**.
 
-The first sync reads every message in your channels. Slack limits how fast that can go, so a large workspace can take hours. Yew Search waits when Slack asks it to.
+The first sync reads every message in your channels. Slack limits how fast that can go, so a large workspace can take hours. Canknowpy waits when Slack asks it to.
 
 ## What It Indexes
 
@@ -84,4 +84,4 @@ An edit to a reply only shows up when something else in its thread changes. Clic
 
 **The error says "missing_scope".** The app was created without one of the scopes above. Add it under **OAuth & Permissions**, reinstall the app, and paste the new token.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

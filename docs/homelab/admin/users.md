@@ -17,7 +17,7 @@ sidebar_label: Users
 4. Pick the **Organization** and **Team**.
 5. Click **Create**.
 
-The new account joins the organization and team you picked, and the organization's Main team. Yew Search doesn't send an email, so give the new user their email and password yourself.
+The new account joins the organization and team you picked, and the organization's Main team. Canknowpy doesn't send an email, so give the new user their email and password yourself.
 
 ## Inviting Someone
 
@@ -27,7 +27,7 @@ An invitation lets someone choose their own password, and puts them in the organ
 2. Enter their **Email**, and pick the **Organization** and **Team**.
 3. Click **Create Invitation** and copy the link.
 
-Yew Search doesn't send an email, so send the link yourself. Opening it shows their email and where they're joining. They choose a name and password and are signed in. They're also put on the organization's Main team. Each link works once.
+Canknowpy doesn't send an email, so send the link yourself. Opening it shows their email and where they're joining. They choose a name and password and are signed in. They're also put on the organization's Main team. Each link works once.
 
 **Pending Invitations** lists the links nobody has used yet. You can copy a link again, or revoke it so it stops working.
 

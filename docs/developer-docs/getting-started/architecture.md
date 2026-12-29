@@ -1,12 +1,12 @@
 # Architecture
 
-Welcome to Yew Search! This document provides a high-level overview of how the system works. If you're new to the project, start here before diving into specific component documentation.
+Welcome to Canknowpy! This document provides a high-level overview of how the system works. If you're new to the project, start here before diving into specific component documentation.
 
 **There is a lot in this document, so feel free to skip around.**
 
-## What Is Yew Search?
+## What Is Canknowpy?
 
-Yew Search is a **privacy-focused personal search engine** that aggregates data from your external services (Gmail, Google Calendar, Jellyfin, your own websites via a crawler, FTP servers, etc.) and makes it all searchable in one place. Think of it as "Google search for your personal data", but you own the data and control who can access it.
+Canknowpy is a **privacy-focused personal search engine** that aggregates data from your external services (Gmail, Google Calendar, Jellyfin, your own websites via a crawler, FTP servers, etc.) and makes it all searchable in one place. Think of it as "Google search for your personal data", but you own the data and control who can access it.
 
 **Key Features:**
 - Search across all your connected services simultaneously
@@ -18,7 +18,7 @@ Yew Search is a **privacy-focused personal search engine** that aggregates data 
 
 ## Core Architectural Principles
 
-Yew Search is built on several key principles that guide all technical decisions:
+Canknowpy is built on several key principles that guide all technical decisions:
 
 ### Privacy and Security First
 
@@ -51,7 +51,7 @@ Small teams need systems that enforce order automatically:
 
 ### Self-Hosted First
 
-Yew Search runs on your own hardware:
+Canknowpy runs on your own hardware:
 - No mandatory cloud dependencies
 - Docker containers for deployment
 - Resource-efficient design
@@ -395,7 +395,7 @@ See: [Writing Integrations](../integration/writing-integrations.md)
 
 **Future Plans:**
 
-Yew Search will run in 3 different ways, similar to [Mattermost](https://mattermost.com/), [N8N](https://n8n.io/), or [GitLab](https://gitlab.com).
+Canknowpy will run in 3 different ways, similar to [Mattermost](https://mattermost.com/), [N8N](https://n8n.io/), or [GitLab](https://gitlab.com).
 
 1. Local homelab deployment (for individuals)
     - We like homelabs and we want to get this community to like us
@@ -449,7 +449,7 @@ See [Local Deployment Setup](local-deployment) for the full step-by-step guide.
 
 ### Homelab Deployment
 
-To run Yew Search on your own server, see [Install With Docker](/homelab/installation/docker).
+To run Canknowpy on your own server, see [Install With Docker](/homelab/installation/docker).
 
 ## Observability
 

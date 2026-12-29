@@ -4,7 +4,7 @@
   "main": "dist/main.js",
   "type": "commonjs",
   "description": "Integration to fetch and index messages from Mattermost.",
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",

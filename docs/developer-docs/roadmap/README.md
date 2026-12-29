@@ -1,6 +1,6 @@
 # Roadmap
 
-Yew Search is a **knowledge engine**: "one place for your knowledge" for individuals, and "one place for your company's knowledge" for teams. Search is the foundation. Summaries, an agent, and a read-only MCP server that other AI tools can connect to are what make it a knowledge engine rather than a search box.
+Canknowpy is a **knowledge engine**: "one place for your knowledge" for individuals, and "one place for your company's knowledge" for teams. Search is the foundation. Summaries, an agent, and a read-only MCP server that other AI tools can connect to are what make it a knowledge engine rather than a search box.
 
 It follows the fair-code, open-core model of GitLab, Mattermost and n8n: a self-hosted version that's free for personal use, a hosted business tier, and an enterprise tier.
 
@@ -87,9 +87,9 @@ Still to do:
 **For:** the same enterprise customers, once V3's permission model has been stable in real use.
 
 - SSO with SAML 2.0 and OIDC
-- SCIM provisioning, mapping identity-provider groups to Yew Search teams
-- A Terraform provider for Yew Search's own resources, such as organizations, teams and permission grants
-- To consider at this point: syncing a source system's own access-control lists into Yew Search, instead of using only Yew Search's permission model
+- SCIM provisioning, mapping identity-provider groups to Canknowpy teams
+- A Terraform provider for Canknowpy's own resources, such as organizations, teams and permission grants
+- To consider at this point: syncing a source system's own access-control lists into Canknowpy, instead of using only Canknowpy's permission model
 
 ## Tiers
 

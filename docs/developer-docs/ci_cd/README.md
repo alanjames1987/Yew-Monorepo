@@ -1,6 +1,6 @@
 # CI/CD Build and Release Process
 
-Yew Search images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry, and public releases also go to Docker Hub and GHCR. The current build path is the `build-and-push.sh` script in the separate, private Yew-Infra repo, run on a build machine. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
+Canknowpy images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry, and public releases also go to Docker Hub and GHCR. The current build path is the `build-and-push.sh` script in the separate, private Yew-Infra repo, run on a build machine. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
 
 ## Overview
 
@@ -138,7 +138,7 @@ echo $GITHUB_TOKEN | docker login ghcr.io -u your-username --password-stdin
 
 ## CalVer Version Format
 
-Yew Search uses **Calendar Versioning (CalVer)** with the format:
+Canknowpy uses **Calendar Versioning (CalVer)** with the format:
 
 ```
 YYYY.MM.DD.patch

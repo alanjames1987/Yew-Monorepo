@@ -5,7 +5,7 @@ sidebar_label: Permission Reference
 
 # Permission Reference
 
-This page lists every permission in Yew Search and what it lets someone do. These are the raw permissions behind the switches on the [Permissions](./permissions.md) page, and the ones you see under **Advanced** on a member's permissions.
+This page lists every permission in Canknowpy and what it lets someone do. These are the raw permissions behind the switches on the [Permissions](./permissions.md) page, and the ones you see under **Advanced** on a member's permissions.
 
 A few things apply to all of them:
 
@@ -68,7 +68,7 @@ A few things apply to all of them:
 | `integrationConfig.read`                 | See your integration type setups. Secrets are never shown.                                                                                                      |
 | `integrationConfig.update`               | Change one of your integration type setups.                                                                                                                     |
 | `integrationConfig.delete`               | Delete one of your integration type setups.                                                                                                                     |
-| `oauthClient.read`                       | See the apps registered to connect to Yew Search over OAuth, like Claude.                                                                                       |
+| `oauthClient.read`                       | See the apps registered to connect to Canknowpy over OAuth, like Claude.                                                                                       |
 | `oauthClient.delete`                     | Remove a registered app, so it can no longer connect.                                                                                                           |
 | `user.create`                            | Create an account in the organization without an invitation. Also needs `organizationUser.create`, and `teamUser.create` for a team other than Main.            |
 | `user.read`                              | See your own account.                                                                                                                                           |

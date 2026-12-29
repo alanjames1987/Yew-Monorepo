@@ -4,7 +4,7 @@
   "main": "dist/main.js",
   "type": "commonjs",
   "description": "Integration to index text subtitles from a Jellyfin media server.",
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",

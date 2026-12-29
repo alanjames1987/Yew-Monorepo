@@ -6,7 +6,7 @@
   "description": "The events in your Nextcloud calendars",
   "category": "calendar",
   "keywords": ["caldav", "self-hosted"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [
@@ -30,7 +30,7 @@
       "label": "App Password",
       "type": "password",
       "required": true,
-      "helpText": "In Nextcloud, open Settings > Security > Devices & sessions, enter a name such as Yew Search and create a new app password. Your normal password won't work if you use two-factor sign-in."
+      "helpText": "In Nextcloud, open Settings > Security > Devices & sessions, enter a name such as Canknowpy and create a new app password. Your normal password won't work if you use two-factor sign-in."
     },
     {
       "name": "calendars",

@@ -1,6 +1,6 @@
 name: Push -> * -> arm64 Images
 
-# Builds each Yew Search image natively on an arm64 runner (free for public
+# Builds each Canknowpy image natively on an arm64 runner (free for public
 # repositories) and checks it runs there: the OCR, video and SMB tools, PDF
 # and Office text extraction with its native canvas module, and that each
 # server starts. It publishes nothing.

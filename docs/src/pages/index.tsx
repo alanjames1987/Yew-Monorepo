@@ -17,7 +17,7 @@ const FeatureList: FeatureItem[] = [
     title: 'Privacy First',
     description: (
       <>
-        Your data stays yours. Yew Search is self-hosted, giving you complete
+        Your data stays yours. Canknowpy is self-hosted, giving you complete
         control over your search index and personal information. No tracking,
         no data mining, no third parties.
       </>
@@ -27,7 +27,7 @@ const FeatureList: FeatureItem[] = [
     title: 'Full-Stack Search',
     description: (
       <>
-        Built with NestJS backend and Svelte frontend, Yew Search provides a
+        Built with NestJS backend and Svelte frontend, Canknowpy provides a
         modern, fast search experience. Connect integrations like Gmail to
         search across all your content in one place.
       </>
@@ -37,7 +37,7 @@ const FeatureList: FeatureItem[] = [
     title: 'Self-Hosted',
     description: (
       <>
-        Deploy with Docker Compose in minutes. Run Yew Search on your own
+        Deploy with Docker Compose in minutes. Run Canknowpy on your own
         infrastructure with full control over versioning, updates, and data
         retention. Production-ready with CalVer versioning.
       </>
@@ -113,7 +113,7 @@ function QuickLinks(): ReactNode {
                 <Heading as="h3">📖 Documentation</Heading>
               </div>
               <div className="card__body">
-                <p>Learn how to install, configure, and use Yew Search.</p>
+                <p>Learn how to install, configure, and use Canknowpy.</p>
                 <Link to="/homelab/getting-started">Read the docs →</Link>
               </div>
             </div>
@@ -151,7 +151,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="Documentation"
-      description="Self-hosted, privacy-focused personal search engine. Search across Gmail and more with Yew Search.">
+      description="Self-hosted, privacy-focused personal search engine. Search across Gmail and more with Canknowpy.">
       <HomepageHeader />
       <main>
         <HomepageFeatures />

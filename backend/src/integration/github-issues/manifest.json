@@ -6,7 +6,7 @@
   "description": "Issues and comments in your GitHub repositories",
   "category": "issues",
   "keywords": ["git", "bug tracker"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [

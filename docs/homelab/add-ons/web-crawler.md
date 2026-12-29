@@ -128,7 +128,7 @@ Both should be `Up`, and the proxy `healthy`.
 
 ## 4. Add a Website
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Crawler**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Crawler**.
 2. Optionally, enter a **Name** for it.
 3. Enter the **Seed URL**: the page to start from, such as a site's home page. The crawler only follows links on the same host name as this page.
 4. Choose a **Max Crawl Depth**: how many links away from the seed page to go. Leave it blank for `2`. Start small (2 or 3), because the number of pages grows quickly with depth. A value of `0` is treated as `2`.
@@ -147,7 +147,7 @@ The first pages show up in search within a few minutes. The integration's page i
 
 ## Troubleshooting
 
-**The Crawler integration says "The web crawler add-on isn't installed".** The backend doesn't have `HEADLESS_CRAWLER_URL` set, which usually means Yew Search was started without `crawler.yaml`. Run `up -d` again with both files:
+**The Crawler integration says "The web crawler add-on isn't installed".** The backend doesn't have `HEADLESS_CRAWLER_URL` set, which usually means Canknowpy was started without `crawler.yaml`. Run `up -d` again with both files:
 
 ```bash
 docker compose -f docker-compose.yaml -f crawler.yaml up -d
@@ -164,11 +164,11 @@ The browser won't start until the proxy is healthy, so a proxy stuck connecting 
 
 **Pages fail with 429 or 503.** The site is limiting requests. The crawler asks the proxy for a new address and retries on its own. The proxy log shows `Identity rotated (on-demand)` each time. If a site keeps refusing, it may block Tor entirely.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
 
 ## Removing the Crawler
 
-Start Yew Search without `crawler.yaml`, and remove its containers:
+Start Canknowpy without `crawler.yaml`, and remove its containers:
 
 ```bash
 docker compose -f docker-compose.yaml up -d --remove-orphans

@@ -1,6 +1,6 @@
 # Authorization Standards
 
-Yew Search authenticates requests in four ways: cookie-based sessions for the web app, API keys sent as a bearer token, OAuth 2.1 access tokens for MCP clients, and a shared worker token for the internal worker API. This document explains each one, the rationale behind choosing server-side sessions over JWT, and how they are implemented in the codebase today. None of these credentials is a JWT.
+Canknowpy authenticates requests in four ways: cookie-based sessions for the web app, API keys sent as a bearer token, OAuth 2.1 access tokens for MCP clients, and a shared worker token for the internal worker API. This document explains each one, the rationale behind choosing server-side sessions over JWT, and how they are implemented in the codebase today. None of these credentials is a JWT.
 
 ## Why Cookies Over JWT?
 
@@ -29,7 +29,7 @@ For a privacy-focused search engine handling sensitive personal data, remote log
 
 ## Sessions
 
-Yew Search has **no dedicated authentication controller or `/v1/auth/*` namespace**. Login, logout, and session management are CRUD operations on the `UserSession` resource.
+Canknowpy has **no dedicated authentication controller or `/v1/auth/*` namespace**. Login, logout, and session management are CRUD operations on the `UserSession` resource.
 
 ### Two Tables: One for the Live Session, One for the Audit Trail
 
@@ -238,11 +238,11 @@ There is no rate limiting (`@Throttle`) on the login endpoint, no CSRF token mec
 
 ### JWT Advantages We're Giving Up
 
-JWT needs no session store and no per-request lookup, and verifies independently across services. None of that matters here, since Yew Search is a monolith and remote logout matters more than a small performance gain.
+JWT needs no session store and no per-request lookup, and verifies independently across services. None of that matters here, since Canknowpy is a monolith and remote logout matters more than a small performance gain.
 
 ## Summary
 
-Yew Search uses server-side credentials instead of JWT because:
+Canknowpy uses server-side credentials instead of JWT because:
 
 1. **Remote logout is critical** - sessions, API keys, and OAuth tokens can be terminated immediately when needed
 2. **Privacy and security first** - users trust us with sensitive data

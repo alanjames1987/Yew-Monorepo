@@ -7,7 +7,7 @@ sidebar_label: GitLab Issues
 
 Indexes the issues in your GitLab projects, with their comments. It works with gitlab.com and your own GitLab server.
 
-**Objective:** make your GitLab issues searchable in Yew Search.
+**Objective:** make your GitLab issues searchable in Canknowpy.
 
 **Done when:** your issues show up in search results.
 
@@ -16,8 +16,8 @@ Indexes the issues in your GitLab projects, with their comments. It works with g
 You need a personal access token:
 
 1. Open [gitlab.com/-/user_settings/personal_access_tokens](https://gitlab.com/-/user_settings/personal_access_tokens). On your own GitLab server, it's the same path after your server's address. You can also get there from your picture: **Edit profile > Access tokens**.
-2. Click **Add new token** and name it, such as "Yew Search".
-3. Choose an expiry date. On gitlab.com it can be at most a year away, and Yew Search stops syncing when it expires.
+2. Click **Add new token** and name it, such as "Canknowpy".
+3. Choose an expiry date. On gitlab.com it can be at most a year away, and Canknowpy stops syncing when it expires.
 4. Select only the **read_api** scope. It can only read.
 5. Create the token and copy it. GitLab only shows it once.
 
@@ -25,7 +25,7 @@ Issues must be turned on in the projects you index. If a project's sidebar has n
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **GitLab Issues**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **GitLab Issues**.
 2. Optionally, enter a **Name**.
 3. Fill in the fields below, then click **Add Integration**.
 
@@ -55,4 +55,4 @@ Everyone you share this integration with can find every issue it indexed, includ
 
 **The error says "answered 404".** One of the names in the list is misspelled, or the token can't see it.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

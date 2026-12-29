@@ -8,7 +8,7 @@ unlisted: true
 
 Indexes the captions you write on your photos and videos in Immich, so you can find them by what you wrote.
 
-**Objective:** make your Immich captions searchable in Yew Search.
+**Objective:** make your Immich captions searchable in Canknowpy.
 
 **Done when:** a photo you captioned shows up when you search for words in its caption.
 
@@ -17,12 +17,12 @@ Indexes the captions you write on your photos and videos in Immich, so you can f
 Create an API key in Immich. It only needs to read:
 
 1. In Immich, click your profile picture, then **Account Settings > API Keys**.
-2. Click **New API Key** and name it, such as "Yew Search".
+2. Click **New API Key** and name it, such as "Canknowpy".
 3. Under permissions, choose only **asset.read** and **user.read**, then click **Create** and copy the key.
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Immich**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Immich**.
 2. Optionally, enter a **Name**.
 3. Enter the **Server URL**, the address you open Immich at, such as `https://photos.example.com`.
 4. Paste the **API Key**.
@@ -46,4 +46,4 @@ Everyone you share this integration with can find every caption it indexed.
 
 **Some captions are missing.** Check the key has the **asset.read** permission, and that the photos belong to the account the key was made in. Photos in the locked folder aren't indexed.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

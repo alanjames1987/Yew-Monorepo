@@ -139,7 +139,7 @@ OCR tasks share `TASK_RUNNER_MAX_OCR_RUNS` across all workers (see
 ## Authentication
 
 A Jellyfin API key or user access token, sent as
-`Authorization: MediaBrowser Token="<key>", Client="Yew Search", ...`.
+`Authorization: MediaBrowser Token="<key>", Client="Canknowpy", ...`.
 Jellyfin 12 rejects the legacy `X-Emby-Token` header and `api_key` query
 parameter; this form also works on 10.x. A dashboard API key sees the whole
 library. `userId` is only for a per-user token and is added to `/Items`

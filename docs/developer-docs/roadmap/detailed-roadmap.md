@@ -31,7 +31,7 @@ This is a direct consequence of the homelab deployment goal below: running an em
 
 ### Homelab Deployment
 
-**Shipped.** A single, self-contained `docker-compose.yaml` (shown in full in [Install With Docker](/homelab/installation/docker)) with the five containers needed to run Yew Search on someone's own hardware: Postgres, OpenSearch, Hatchet, the backend, and the frontend. The agent and web crawler are optional add-ons with their own compose files. This is deliberately distinct from any one person's actual homelab configuration (which mixes in unrelated services); the goal is a file someone with no prior Yew-specific infrastructure can bring up as-is.
+**Shipped.** A single, self-contained `docker-compose.yaml` (shown in full in [Install With Docker](/homelab/installation/docker)) with the five containers needed to run Canknowpy on someone's own hardware: Postgres, OpenSearch, Hatchet, the backend, and the frontend. The agent and web crawler are optional add-ons with their own compose files. This is deliberately distinct from any one person's actual homelab configuration (which mixes in unrelated services); the goal is a file someone with no prior Yew-specific infrastructure can bring up as-is.
 
 Two questions came up while building it:
 
@@ -42,16 +42,16 @@ Two questions came up while building it:
 
 ## V2 Details: The MCP Server and the Agent
 
-### The MCP Server Is Scoped to Knowledge Retrieval, Not Controlling Yew Search
+### The MCP Server Is Scoped to Knowledge Retrieval, Not Controlling Canknowpy
 
-This is a narrower, more defensible scope than "an MCP server for Yew Search" might suggest, and it's a deliberate choice: every tool it exposes is read-only and about *getting knowledge out*, never about managing integrations, users, or configuration. A read-only retrieval surface has a much smaller blast radius than a general control plane.
+This is a narrower, more defensible scope than "an MCP server for Canknowpy" might suggest, and it's a deliberate choice: every tool it exposes is read-only and about *getting knowledge out*, never about managing integrations, users, or configuration. A read-only retrieval surface has a much smaller blast radius than a general control plane.
 
 Shipped tool surface: `search`, `userIntegration.readMany`, `userIntegration.readOne`, `userIntegrationContent.readOne` (read a document's full content), and `user.me`. It is a thin protocol adapter over the same search and content-read logic the REST API uses, not a new retrieval engine - an agent doing "more complicated searches across knowledge" doesn't need fundamentally different primitives than a human typing into the search box, it needs to call the same `search` primitive multiple times in a reasoning loop, refining its query as it goes.
 
 ### Two Consumers, One Surface
 
-1. **Yew Search's own conversational assistant** - built as an MCP client against Yew Search's own server, not a separate bespoke retrieval implementation. This is a deliberate dogfooding choice: one well-tested tool surface improves both consumers at once, instead of maintaining two retrieval code paths that can drift apart.
-2. **External AI assistants from other products** - for companies that want to plug their existing AI tooling (their own Claude/ChatGPT deployment, or other agents) directly into their Yew Search knowledge base, without needing Yew Search's own UI at all. This is what makes the MCP server valuable independent of whether anyone uses Yew Search's search UI or conversational assistant - it's a standalone value delivery mechanism, not just plumbing for the assistant.
+1. **Canknowpy's own conversational assistant** - built as an MCP client against Canknowpy's own server, not a separate bespoke retrieval implementation. This is a deliberate dogfooding choice: one well-tested tool surface improves both consumers at once, instead of maintaining two retrieval code paths that can drift apart.
+2. **External AI assistants from other products** - for companies that want to plug their existing AI tooling (their own Claude/ChatGPT deployment, or other agents) directly into their Canknowpy knowledge base, without needing Canknowpy's own UI at all. This is what makes the MCP server valuable independent of whether anyone uses Canknowpy's search UI or conversational assistant - it's a standalone value delivery mechanism, not just plumbing for the assistant.
 
 ### The Conversational Assistant Needs Grounding, Not Just Retrieval
 
@@ -67,7 +67,7 @@ Search result summarization reuses the provider-routing pattern already built fo
 
 ### What Shipped Before Permissions, and What Still Waits for Them
 
-The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Yew Search's own agent connecting on behalf of one user. Access shared across people has since shipped: organizations, per-person permissions, and integrations shared with teams, which search follows. What still waits is a credential with less than its owner's access (per-key permissions) and multi-tenant hosting.
+The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Canknowpy's own agent connecting on behalf of one user. Access shared across people has since shipped: organizations, per-person permissions, and integrations shared with teams, which search follows. What still waits is a credential with less than its owner's access (per-key permissions) and multi-tenant hosting.
 
 ### API Keys Are First-Class Principals, Not Scoped Delegations
 
@@ -94,17 +94,17 @@ V4's SSO/SAML and SCIM items were originally scoped as V4 Enterprise features, b
 
 ### SSO and SCIM Are Two Different Things, Usually Bought Together
 
-SSO (SAML 2.0/OIDC) only answers "how does someone log in" - it doesn't create accounts or manage group membership. SCIM is the separate protocol that lets an IdP push user creation, deactivation, and group membership into Yew Search automatically, mapping IdP groups to Yew Search teams. Enterprises adopt both together almost universally, but they're distinct integrations, not one feature - worth keeping them named separately so neither gets silently assumed to cover the other.
+SSO (SAML 2.0/OIDC) only answers "how does someone log in" - it doesn't create accounts or manage group membership. SCIM is the separate protocol that lets an IdP push user creation, deactivation, and group membership into Canknowpy automatically, mapping IdP groups to Canknowpy teams. Enterprises adopt both together almost universally, but they're distinct integrations, not one feature - worth keeping them named separately so neither gets silently assumed to cover the other.
 
 SSO doesn't conflict with the existing "cookie sessions only, never JWT" decision ([Authorization](/dev/backend/authorization), chosen for instant remote logout) - it only changes how the initial login handshake happens. The session that results afterward is the same cookie-based session as any other login.
 
 ### Terraform Provider
 
-A thin plugin over Yew Search's own REST API (organizations, teams, members, integration sharing, permission grants), the same pattern already proven by products like Grafana - not a novel piece of infrastructure to invent. The one design implication worth carrying into API work now, even though the provider itself is a V5 deliverable: resources need a stable, human-meaningful identifier (a `slug`, not just a UUID) for `terraform import` and idempotent re-apply to work the way Terraform users expect.
+A thin plugin over Canknowpy's own REST API (organizations, teams, members, integration sharing, permission grants), the same pattern already proven by products like Grafana - not a novel piece of infrastructure to invent. The one design implication worth carrying into API work now, even though the provider itself is a V5 deliverable: resources need a stable, human-meaningful identifier (a `slug`, not just a UUID) for `terraform import` and idempotent re-apply to work the way Terraform users expect.
 
 ### ACL Sync - A Real Fork, Not a Default
 
-Whether Yew Search should mirror a connected source's own ACLs (the way Glean does - inherit, don't own) rather than only using Yew Search's own permission model, for integrations where the underlying source genuinely has its own access control (e.g. a domain-wide Google Workspace connection). This is explicitly *not* a committed V5 feature - it's the point at which it becomes worth reconsidering, because the customer sophisticated enough to want Terraform-managed provisioning and SCIM sync is the same customer who'd actually have a source-system ACL worth syncing from. See [Permissions](/dev/backend/permissions) for the full tradeoff (written for an earlier design, but the tradeoff still holds).
+Whether Canknowpy should mirror a connected source's own ACLs (the way Glean does - inherit, don't own) rather than only using Canknowpy's own permission model, for integrations where the underlying source genuinely has its own access control (e.g. a domain-wide Google Workspace connection). This is explicitly *not* a committed V5 feature - it's the point at which it becomes worth reconsidering, because the customer sophisticated enough to want Terraform-managed provisioning and SCIM sync is the same customer who'd actually have a source-system ACL worth syncing from. See [Permissions](/dev/backend/permissions) for the full tradeoff (written for an earlier design, but the tradeoff still holds).
 
 ---
 
@@ -112,10 +112,10 @@ Whether Yew Search should mirror a connected source's own ACLs (the way Glean do
 
 These are named explicitly so they don't get silently assumed one way or the other later:
 
-- Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today, and the [simplified roadmap](README.md#tiers) lists them in the self-hosted tier while noting that the long-term split is still open. MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Yew Search's SaaS infrastructure at all.
+- Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today, and the [simplified roadmap](README.md#tiers) lists them in the self-hosted tier while noting that the long-term split is still open. MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Canknowpy's SaaS infrastructure at all.
 - Which tools get added to the MCP surface beyond the shipped read-only set.
 - Whether permissions get named roles (bundles an admin assigns) on top of the flat list, and when.
 - Whether ACL sync (V5) gets built at all, versus staying a permanently
-  rejected idea in favor of Yew Search always owning its own permission model.
+  rejected idea in favor of Canknowpy always owning its own permission model.
 - The exact scope of the V5 Terraform provider - which resources it
   covers on day one versus later.

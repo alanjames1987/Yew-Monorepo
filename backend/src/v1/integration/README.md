@@ -76,7 +76,7 @@ Each result has `domain`, `name`, `description`, `version`, `author`, `manifest`
   "name": "FTP Server",
   "description": "Integration for FTP servers to discover and download text files",
   "version": "1.0.0",
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "manifest": "1.0.0",
   "controlFlow": [ { "name": "host", "label": "FTP Host", "type": "text", "required": true } ],
   "display": "internal",

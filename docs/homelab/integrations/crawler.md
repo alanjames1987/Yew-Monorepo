@@ -7,7 +7,7 @@ sidebar_label: Crawler
 
 Crawls a website: starts at one page, follows that site's links, and indexes each page.
 
-**Objective:** index a website in Yew Search.
+**Objective:** index a website in Canknowpy.
 
 **Done when:** pages from the website show up in search results.
 
@@ -17,7 +17,7 @@ The Crawler needs the [web crawler add-on](/homelab/add-ons/web-crawler), two ex
 
 ## Add a Website
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Crawler**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Crawler**.
 2. Optionally, enter a **Name** for it.
 3. Enter the **Seed URL**: the page to start from, such as a site's home page.
 4. Choose a **Max Crawl Depth**. Start small (2 or 3), because the number of pages grows quickly with depth.
@@ -41,7 +41,7 @@ The first pages show up in search within a few minutes. The integration's page i
 - Wiki housekeeping links are skipped: MediaWiki `Special:` pages, `api.php`, and links with `action=`, `oldid=` or `diff=`.
 - The crawler doesn't read `robots.txt`.
 
-Clicking a result opens the page on the site. When a page Yew Search already has returns 404 on a later fetch, Yew Search removes it from search. With `new_only`, known pages are never fetched again, so removed pages stay in search.
+Clicking a result opens the page on the site. When a page Canknowpy already has returns 404 on a later fetch, Canknowpy removes it from search. With `new_only`, known pages are never fetched again, so removed pages stay in search.
 
 ## Refresh Mode
 
@@ -49,7 +49,7 @@ Clicking a result opens the page on the site. When a page Yew Search already has
 
 | Value | What it does |
 |---|---|
-| `new_only` | A page Yew Search already has is never fetched again. Since links are only found on pages that get fetched, later syncs don't find pages added to the site after the first crawl, and don't notice removed pages. |
+| `new_only` | A page Canknowpy already has is never fetched again. Since links are only found on pages that get fetched, later syncs don't find pages added to the site after the first crawl, and don't notice removed pages. |
 | `stale_only` | Pages are fetched again once they're older than **Refresh Interval (Minutes)**, which also finds new links and removed pages. |
 | `always` | Every page is fetched again on every sync. |
 
@@ -61,4 +61,4 @@ How often a sync runs is set separately, on the integration's **Sync Settings** 
 
 For problems with the browser or proxy containers, see the add-on's [troubleshooting](/homelab/add-ons/web-crawler#troubleshooting).
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

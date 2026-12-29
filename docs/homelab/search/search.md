@@ -7,7 +7,7 @@ import DocVideo from '@site/src/components/DocVideo';
 
 # Search
 
-**Search** is the page Yew Search opens after you log in. Type a query and press Enter, or click the search button.
+**Search** is the page Canknowpy opens after you log in. Type a query and press Enter, or click the search button.
 
 <DocVideo src="/video/search.mp4" title="A search limited to one integration, with a streamed summary and its cited source" />
 
@@ -15,9 +15,9 @@ import DocVideo from '@site/src/components/DocVideo';
 
 Results show 10 per page. Each result shows its title, its source address, a snippet of its text, and which integration it came from.
 
-Clicking a title opens the original, such as the email in Gmail or the web page, in a new tab. Results that have no web page to open, such as FTP files, open in a side panel inside Yew Search instead.
+Clicking a title opens the original, such as the email in Gmail or the web page, in a new tab. Results that have no web page to open, such as FTP files, open in a side panel inside Canknowpy instead.
 
-With no embedding config selected, Yew Search finds results by matching your words. With one selected, it also finds results that match the meaning of your query, and combines both into one list.
+With no embedding config selected, Canknowpy finds results by matching your words. With one selected, it also finds results that match the meaning of your query, and combines both into one list.
 
 ## Advanced Options
 

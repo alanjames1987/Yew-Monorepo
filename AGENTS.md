@@ -1,4 +1,4 @@
-# Yew Search agent instructions
+# Canknowpy agent instructions
 
 This file is the canonical instruction source for AI agents in this repo.
 

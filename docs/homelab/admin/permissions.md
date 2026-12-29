@@ -7,7 +7,7 @@ import DocVideo from '@site/src/components/DocVideo';
 
 # Permissions
 
-Permissions decide what people can do in Yew Search and whose things they can see. There are only three ideas to learn:
+Permissions decide what people can do in Canknowpy and whose things they can see. There are only three ideas to learn:
 
 1. People belong to **organizations**, and to **teams** inside them.
 2. **What someone can do is set per person, in each organization.** Everyone starts with the basics; an admin turns on more.
@@ -17,7 +17,7 @@ The examples below use one household throughout.
 
 ## The Example Household
 
-Alex installed Yew Search and signed up first, so Alex owns the organization. Sam is Alex's partner, and Jo and Max are their kids.
+Alex installed Canknowpy and signed up first, so Alex owns the organization. Sam is Alex's partner, and Jo and Max are their kids.
 
 | Organization | Teams |
 | --- | --- |
@@ -42,7 +42,7 @@ Open the organization, choose **Members**, and select the key button next to a p
 | Switch | Lets them |
 | --- | --- |
 | **Admin** | Do everything in the organization |
-| **Use Yew Search for themselves** | Connect their own integrations, search them and what's shared with their teams, use summaries and agents, and share their integrations with teams. Everyone has this. |
+| **Use Canknowpy for themselves** | Connect their own integrations, search them and what's shared with their teams, use summaries and agents, and share their integrations with teams. Everyone has this. |
 | **API keys and app connections** | Make API keys and connect apps like Claude with OAuth |
 | **See and choose configs** | See the organization's configs and pick which ones a search uses |
 | **See other people's search history** | See the searches of everyone in the organization |
@@ -52,7 +52,7 @@ Open the organization, choose **Members**, and select the key button next to a p
 | **Invite people** | Make sign-up links that put someone in the organization and on a team, and see or revoke anyone's |
 | **Change permissions** | Change what other people in the organization can do, within the limits below |
 
-**Use Yew Search for themselves** is on for everyone and can't be turned off. Everything else starts off.
+**Use Canknowpy for themselves** is on for everyone and can't be turned off. Everything else starts off.
 
 The organization's **owner** can always do everything, and their switches can't be changed. To change that, transfer the organization to someone else.
 
@@ -82,7 +82,7 @@ Everyone has exactly one set of settings, so someone in several organizations al
 
 ## Inviting People
 
-Nobody can sign up on their own: after the first account, people join by invitation. On **Users**, click **New User** and choose **Create Invitation**. Enter their email, pick the organization and team, and copy the link. Yew Search doesn't send an email, so send the link yourself.
+Nobody can sign up on their own: after the first account, people join by invitation. On **Users**, click **New User** and choose **Create Invitation**. Enter their email, pick the organization and team, and copy the link. Canknowpy doesn't send an email, so send the link yourself.
 
 Opening the link shows their email and where they're joining. They choose a name and password and are signed in, in the organization, on its Main team and on the team you picked. Each link works once.
 
@@ -118,7 +118,7 @@ Alex turns on **Manage configs** for Sam. Sam can now create and change the orga
 
 ### Helping Another Family Without Seeing Their Data
 
-Alex sets up Yew Search for a friend's family, in their own organization, and their parent turns on **Admin** for Alex. Alex can manage its configs, people and teams.
+Alex sets up Canknowpy for a friend's family, in their own organization, and their parent turns on **Admin** for Alex. Alex can manage its configs, people and teams.
 
 Alex isn't on any team that the family shares integrations with, so none of their email or files ever show up for Alex.
 

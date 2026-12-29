@@ -98,7 +98,7 @@ history.
 The fix separates two things that got conflated:
 
 - **Structure** - which resource types contain or compose which others.
-  This is close to the stable core of what Yew Search *is*; it doesn't change
+  This is close to the stable core of what Canknowpy *is*; it doesn't change
   often. Modeled as real, FK-constrained join tables again, so it's an
   actual traversable graph, not a claim.
 - **Access** - who currently has what scope. This is the genuinely
@@ -277,7 +277,7 @@ cover both integration-authorization models:
    access to many people's data; concretely, one `UserIntegration` row
    per known domain member, not one row for the whole domain.
 
-- `userId` - set when this row is known to belong to a specific Yew Search
+- `userId` - set when this row is known to belong to a specific Canknowpy
   account.
 - `companyId` - set when the company holds administrative/revocation
   authority over the credential (self-service: null; admin-provisioned:
@@ -290,8 +290,8 @@ cover both integration-authorization models:
 |---|---|---|---|
 | set | null | set | Self-service Gmail - individual owns it entirely |
 | set | null | null | Self-service FTP - individual owns it, no external identity concept |
-| null | set | set | Domain-wide Workspace row for an employee not yet matched to a Yew Search account |
-| set | set | set | Domain-wide Workspace row matched to a known Yew Search user |
+| null | set | set | Domain-wide Workspace row for an employee not yet matched to a Canknowpy account |
+| set | set | set | Domain-wide Workspace row matched to a known Canknowpy user |
 | null | set | null | Company-managed resource with no per-person identity at all |
 | null | null | - | Invalid - no owner, must be rejected |
 

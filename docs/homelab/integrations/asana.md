@@ -7,7 +7,7 @@ sidebar_label: Asana
 
 Indexes the tasks in your Asana projects, with their comments.
 
-**Objective:** make your Asana tasks searchable in Yew Search.
+**Objective:** make your Asana tasks searchable in Canknowpy.
 
 **Done when:** your tasks show up in search results.
 
@@ -17,14 +17,14 @@ Create a personal access token. It can see what your account can see.
 
 1. Open the developer console at [app.asana.com/0/my-apps](https://app.asana.com/0/my-apps). You can also get there from your profile photo at the top right: **My settings > Apps > Manage developer apps**.
 2. Under **Personal access tokens**, click **Create new token**.
-3. Name it, such as "Yew Search", agree to the API terms, and click **Create token**.
+3. Name it, such as "Canknowpy", agree to the API terms, and click **Create token**.
 4. Copy the token. Asana only shows it once.
 
-Asana's free Personal plan is enough. Yew Search only reads tasks, projects and comments, which every plan has.
+Asana's free Personal plan is enough. Canknowpy only reads tasks, projects and comments, which every plan has.
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Asana**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Asana**.
 2. Optionally, enter a **Name**.
 3. Paste the **Personal Access Token**.
 4. Optionally, list **Projects** by name, separated by commas. Leave it empty for every project you can see, in every workspace. Archived projects are left out.
@@ -49,4 +49,4 @@ Everyone you share this integration with can find every task it indexed.
 
 **The integration shows ⚠ Needs re-auth.** The token was deleted. Create a new one and update the integration's settings.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

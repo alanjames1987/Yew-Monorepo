@@ -7,7 +7,7 @@ sidebar_label: GitHub Issues
 
 Indexes the issues in your GitHub repositories, with their comments.
 
-**Objective:** make your GitHub issues searchable in Yew Search.
+**Objective:** make your GitHub issues searchable in Canknowpy.
 
 **Done when:** your issues show up in search results.
 
@@ -16,7 +16,7 @@ Indexes the issues in your GitHub repositories, with their comments.
 You need a fine-grained personal access token:
 
 1. Open [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new). It's also under **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
-2. Name it, such as "Yew Search", and choose when it expires. Yew Search stops syncing when it does, so pick the longest that suits you.
+2. Name it, such as "Canknowpy", and choose when it expires. Canknowpy stops syncing when it does, so pick the longest that suits you.
 3. Under **Repository access**, choose **Only select repositories** and pick the ones to index, or choose **All repositories**.
 4. Under **Permissions > Repository permissions**, set **Issues** to **Read-only**. **Metadata** is added automatically.
 5. Click **Generate token** and copy it. GitHub only shows it once.
@@ -25,7 +25,7 @@ Fine-grained tokens cover one account or organization. To index repositories fro
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **GitHub Issues**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **GitHub Issues**.
 2. Optionally, enter a **Name**.
 3. Fill in the fields below, then click **Add Integration**.
 
@@ -55,6 +55,6 @@ Everyone you share this integration with can find every issue it indexed, includ
 
 **The error says "answered 404".** One of the names in the list is misspelled, or the token can't see it.
 
-**The first sync pauses.** GitHub allows 5,000 requests an hour. Yew Search waits for the limit to reset and carries on.
+**The first sync pauses.** GitHub allows 5,000 requests an hour. Canknowpy waits for the limit to reset and carries on.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

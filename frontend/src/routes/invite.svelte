@@ -102,7 +102,7 @@
       if (me.ok) {
         authStore.setAuthenticated((await me.json()).result);
       }
-      toast.success('Welcome to Yew Search');
+      toast.success('Welcome to Canknowpy');
       push('/search');
     } catch (err) {
       console.error('Sign-up failed:', err);
@@ -145,7 +145,7 @@
           <h1
             class="text-foreground text-3xl font-bold tracking-tight md:text-4xl"
           >
-            Join Yew Search
+            Join Canknowpy
           </h1>
           <p class="text-muted-foreground">
             You've been invited to join

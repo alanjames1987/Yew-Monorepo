@@ -1,12 +1,12 @@
 <h1 align="center">
 
-Yew Search Backend
+Canknowpy Backend
 
 </h1>
 
 ## About
 
-This is the backend for Yew Search. It's a NestJS app that serves the REST API, runs the polling scheduler and integration task worker, and handles authentication, search and integrations.
+This is the backend for Canknowpy. It's a NestJS app that serves the REST API, runs the polling scheduler and integration task worker, and handles authentication, search and integrations.
 
 ### Integrations
 

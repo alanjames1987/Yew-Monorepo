@@ -1,6 +1,6 @@
 # Docs
 
-The Yew Search documentation site at https://docs.yewsearch.com, built with
+The Canknowpy documentation site at https://docs.yewsearch.com, built with
 [Docusaurus](https://docusaurus.io/).
 
 ## What's in It

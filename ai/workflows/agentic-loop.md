@@ -3,7 +3,7 @@
 ## Trigger
 
 Use this workflow when given a task to execute autonomously against a
-locally running Yew Search instance - implement, run, observe, iterate
+locally running Canknowpy instance - implement, run, observe, iterate
 until done, then hand back for review.
 
 ## Required context

@@ -1,6 +1,6 @@
 # Frontend
 
-The Yew Search web app: search, summaries, the agent, and the pages for
+The Canknowpy web app: search, summaries, the agent, and the pages for
 connecting sources and managing configs. It's a static single-page app built
 with Svelte 5, Vite and Tailwind 4, using shadcn-svelte components. It talks
 to the backend's HTTP API from the browser and has no server of its own.

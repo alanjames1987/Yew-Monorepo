@@ -5,7 +5,7 @@ sidebar_label: Browse Integrations
 
 # Browse Integrations
 
-An integration connects Yew Search to one place where you keep data. Yew Search syncs from it on a schedule and copies what it finds into your search index. **Browse Integrations** (the page is titled **Integrations**) lists every integration this install supports.
+An integration connects Canknowpy to one place where you keep data. Canknowpy syncs from it on a schedule and copies what it finds into your search index. **Browse Integrations** (the page is titled **Integrations**) lists every integration this install supports.
 
 {/* Screenshot: the Browse Integrations page. */}
 

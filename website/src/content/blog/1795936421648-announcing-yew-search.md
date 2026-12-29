@@ -1,13 +1,13 @@
 ---
-title: "Announcing Yew Search"
+title: "Announcing Canknowpy"
 publishDate: 2026-11-28
 ---
 
-I am excited and anxious to announce Yew Search.
+I am excited and anxious to announce Canknowpy.
 
 Anxious because I've wanted this product for the last 10 years, and this is the first time I'm showing it. Excited because it works reall well.
 
-Yew Search is a self-hosted, privacy-focused knowledge base and search engine for all of your data. It indexes your email, calendars, media, files, and websites, and makes all of that searchable in one place, on hardware you own.
+Canknowpy is a self-hosted, privacy-focused knowledge base and search engine for all of your data. It indexes your email, calendars, media, files, and websites, and makes all of that searchable in one place, on hardware you own.
 
 In short, it's your personal Google.
 
@@ -54,7 +54,7 @@ Some products do try. [Onyx](https://onyx.app/) is a genuinely great one, and if
 
 ## So I Built the System
 
-Yew Search connects to your sources and indexes them together. Today that's Gmail, Google Calendar, Jellyfin, FTP servers and websites, with many more to come. Espessially for homelab users.
+Canknowpy connects to your sources and indexes them together. Today that's Gmail, Google Calendar, Jellyfin, FTP servers and websites, with many more to come. Espessially for homelab users.
 
 It's semantic first. It understands what your data means, so you can ask for what you remember instead of guessing the exact words someone used.
 
@@ -71,9 +71,9 @@ My niece's description. The exact episode. Found in the subtitles on our own NAS
 > Q: Where does your data live? <br />
 > A: On your hardware.
 
-Yew Search can run entirely on your own hardware. Nothing depends on a third-party service except the sources you connect it to.
+Canknowpy can run entirely on your own hardware. Nothing depends on a third-party service except the sources you connect it to.
 
-No feature in Yew Search depends on AI.
+No feature in Canknowpy depends on AI.
 
 If you want AI, you choose it.
 - Vector search with any embedding model
@@ -88,22 +88,22 @@ Your data is yours. It should never depend on someone else's server keeping it p
 
 ## Free for Individuals, Fair Code for Everyone
 
-Yew Search is [fair code](https://faircode.io/). You can download it, read it, modify it and run it. If you're an individual, it behaves exactly like open source. What you can't do is host it for other people and sell it as a service.
+Canknowpy is [fair code](https://faircode.io/). You can download it, read it, modify it and run it. If you're an individual, it behaves exactly like open source. What you can't do is host it for other people and sell it as a service.
 
-That means Yew Search is not open source by the [OSI definition](https://opensource.org/osd). I'd rather say that plainly now than have you find out later.
+That means Canknowpy is not open source by the [OSI definition](https://opensource.org/osd). I'd rather say that plainly now than have you find out later.
 
-I think this is the best way to balance individual freedome to use the software while protecting the Yew Search code from being monitized from under us.
+I think this is the best way to balance individual freedome to use the software while protecting the Canknowpy code from being monitized from under us.
 
 If you want the details on where we stand, read the [license](/licensing) and the [principles](/principles).
 
 ## Finally
 
-Over the next few weeks I'll be writing about what makes Yew Search different and why I think it can surpass the competition, how Yew Search's indexers and hybrid search work under the hood, and how you can use Yew Search to make managing your digital life better.
+Over the next few weeks I'll be writing about what makes Canknowpy different and why I think it can surpass the competition, how Canknowpy's indexers and hybrid search work under the hood, and how you can use Canknowpy to make managing your digital life better.
 
 For now, try it. The [installation instructions](https://docs.yewsearch.com/homelab/installation/docker) are [here](https://docs.yewsearch.com/homelab/installation/docker).
 
-If you want to know where Yew Search is going and why, check out the [roadmap](https://docs.yewsearch.com/dev/roadmap/), the [license](/licensing) and the [our principles](/principles).
+If you want to know where Canknowpy is going and why, check out the [roadmap](https://docs.yewsearch.com/dev/roadmap/), the [license](/licensing) and the [our principles](/principles).
 
-I built Yew Search because I was tired of hunting for my own data. I hope it means you never have to again.
+I built Canknowpy because I was tired of hunting for my own data. I hope it means you never have to again.
 
 Please send me any feedback you have at [alanjames1987@gmail.com](mailto:alanjames1987@gmail.com).

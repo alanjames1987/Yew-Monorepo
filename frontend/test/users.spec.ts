@@ -132,7 +132,7 @@ test('invites someone who signs up from the link', async ({
   const invitee = await context.newPage();
   await invitee.goto(link);
   await expect(
-    invitee.getByRole('heading', { name: 'Join Yew Search' }),
+    invitee.getByRole('heading', { name: 'Join Canknowpy' }),
   ).toBeVisible();
   await expect(invitee.locator('#invite-email')).toHaveValue(
     'invited@example.com',

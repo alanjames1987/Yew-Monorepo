@@ -7,27 +7,27 @@ sidebar_label: Jellyfin
 
 Indexes the descriptions and subtitles in a Jellyfin media library, so you can search your movies and shows by what they're about, who's in them, and what's said in them.
 
-**Objective:** index your Jellyfin library in Yew Search.
+**Objective:** index your Jellyfin library in Canknowpy.
 
 **Done when:** searching an actor's name or a line of dialogue finds the movie or episode.
 
 ## Before You Start
 
-You need a Jellyfin server that Yew Search can reach, and an administrator account on it to create an API key.
+You need a Jellyfin server that Canknowpy can reach, and an administrator account on it to create an API key.
 
 ## 1. Create a Jellyfin API Key
 
 1. In Jellyfin, open **Dashboard > API Keys**.
-2. Click **+** to add a key, and name it "Yew Search".
+2. Click **+** to add a key, and name it "Canknowpy".
 3. Copy the key.
 
 A dashboard API key can see the whole library, which indexing needs.
 
 {/* Screenshot: Jellyfin's API Keys page. */}
 
-## 2. Add the Integration in Yew Search
+## 2. Add the Integration in Canknowpy
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Jellyfin**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Jellyfin**.
 2. Optionally, enter a **Name**.
 3. Enter the **Jellyfin Server URL**, such as `https://jellyfin.example.com`, with no path.
 4. Paste the **API Key**.
@@ -56,7 +56,7 @@ The first sync starts in the background. A large library takes a while, especial
 - A description has the overview, taglines, genres, the cast with their roles, guest stars, directors, writers, studios, tags and original title. What you've watched or favourited isn't indexed.
 - Clicking a result opens the item's page in Jellyfin.
 - A track is downloaded again only when Jellyfin reports the item changed. When only a description changes, the result is updated without downloading the subtitles again.
-- Items and tracks removed from the library are removed from search. As a safety check, if more than 10% of the items Yew Search knows about disappear in one sync, Yew Search removes none of them. This keeps a library that's briefly unmounted or unreachable from being wiped from search.
+- Items and tracks removed from the library are removed from search. As a safety check, if more than 10% of the items Canknowpy knows about disappear in one sync, Canknowpy removes none of them. This keeps a library that's briefly unmounted or unreachable from being wiped from search.
 
 ## Image Subtitles
 
@@ -64,4 +64,4 @@ Text subtitles are cheap to index. Image subtitles (DVD and Blu-ray formats) hav
 
 ## Troubleshooting
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

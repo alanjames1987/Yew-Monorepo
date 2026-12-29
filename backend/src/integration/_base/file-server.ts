@@ -99,7 +99,7 @@ export interface FileServerRawFile {
   mimeType: string;
   textFailure: FileTextFailure | null;
   textTruncated: boolean;
-  // When Yew Search downloaded it, which stale_only refreshes by. Not the
+  // When Canknowpy downloaded it, which stale_only refreshes by. Not the
   // file's own modifiedDate: an old file would then be downloaded every sync.
   downloadedAt?: string;
   diff?: {

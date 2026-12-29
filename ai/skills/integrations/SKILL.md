@@ -9,7 +9,7 @@ Use this skill when the user asks to create or modify integration plugins.
 
 ## Goal
 
-Create integrations that match Yew Search's existing plugin architecture and
+Create integrations that match Canknowpy's existing plugin architecture and
 are easy to extend.
 
 ## Read first

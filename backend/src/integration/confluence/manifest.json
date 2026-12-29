@@ -6,7 +6,7 @@
   "description": "Pages and blog posts in your Confluence spaces",
   "category": "notes",
   "keywords": ["atlassian", "wiki", "documentation"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "edition": "enterprise",

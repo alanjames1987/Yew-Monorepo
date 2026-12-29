@@ -6,7 +6,7 @@
   "description": "Tickets and their comments in Zendesk Support",
   "category": "support",
   "keywords": ["help desk", "customer support", "tickets"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "edition": "enterprise",

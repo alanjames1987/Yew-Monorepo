@@ -6,7 +6,7 @@
   "description": "Your email in Outlook and Microsoft 365",
   "category": "email",
   "keywords": ["microsoft 365", "office 365", "exchange", "mail"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "oauth",
   "display": "external",
   "edition": "enterprise",

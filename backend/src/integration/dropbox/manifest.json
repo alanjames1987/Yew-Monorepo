@@ -6,7 +6,7 @@
   "description": "Documents and text files in your Dropbox",
   "category": "files",
   "keywords": ["cloud storage"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "oauth",
   "display": "external",
   "configFlow": [

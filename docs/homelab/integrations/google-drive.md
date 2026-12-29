@@ -7,11 +7,11 @@ sidebar_label: Google Drive
 
 Indexes your Google Docs, Sheets and Slides, and the documents and text files you keep in Google Drive. You connect it by signing in with Google.
 
-**Objective:** connect a Google Drive to Yew Search.
+**Objective:** connect a Google Drive to Canknowpy.
 
 **Done when:** the integration shows **✓ Active** in [My Integrations](/homelab/integrations/my-integrations) and your files show up in search.
 
-Yew Search asks Google for read-only access to your files. It can't create, change or delete them.
+Canknowpy asks Google for read-only access to your files. It can't create, change or delete them.
 
 :::tip Already set up Gmail or Google Calendar?
 You can reuse its Google Cloud project and OAuth client. Enable the **Google Drive API** in the same project ([step 1](#1-create-a-google-cloud-project)), add the Google Drive redirect URI to the same client ([step 3](#3-create-the-oauth-client)), then continue from [step 4](#4-configure-google-drive-in-yew-search) with the same Client ID and Client Secret.
@@ -19,7 +19,7 @@ You can reuse its Google Cloud project and OAuth client. Enable the **Google Dri
 
 ## Why This Needs Setup
 
-Google only lets an app read your files after you sign in and approve it, and the app has to be registered with Google. Yew Search doesn't ship a shared registration. Each install uses its own, which you create in a Google Cloud project. It's free, and it means your files go straight from Google to your server.
+Google only lets an app read your files after you sign in and approve it, and the app has to be registered with Google. Canknowpy doesn't ship a shared registration. Each install uses its own, which you create in a Google Cloud project. It's free, and it means your files go straight from Google to your server.
 
 You do this once per install. The same Google client works for Google Drive, [Gmail](/homelab/integrations/gmail) and [Google Calendar](/homelab/integrations/google-calendar).
 
@@ -27,15 +27,15 @@ You do this once per install. The same Google client works for Google Drive, [Gm
 
 Decide the address of your backend, because Google needs it now and only accepts an `https` address or `localhost`:
 
-- **Using Yew Search only on the machine it runs on:** the default `http://localhost:8443` works.
-- **Using Yew Search from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Yew Search From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
+- **Using Canknowpy only on the machine it runs on:** the default `http://localhost:8443` works.
+- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
 
-In the steps below, `<BACKEND_URL>` means that value. Yew Search builds the redirect address from `OAUTH_REDIRECT_BASE_URL`, so keep it the same as the backend's `BACKEND_URL`.
+In the steps below, `<BACKEND_URL>` means that value. Canknowpy builds the redirect address from `OAUTH_REDIRECT_BASE_URL`, so keep it the same as the backend's `BACKEND_URL`.
 
 ## 1. Create a Google Cloud Project
 
 1. Go to the [Google Cloud console](https://console.cloud.google.com/) and sign in.
-2. Create a new project, such as "Yew Search".
+2. Create a new project, such as "Canknowpy".
 3. Open **APIs & Services > Library**, search for **Google Drive API**, and click **Enable**.
 
 {/* Screenshot: enabling the Google Drive API in the API Library. */}
@@ -43,7 +43,7 @@ In the steps below, `<BACKEND_URL>` means that value. Yew Search builds the redi
 ## 2. Set Up the Consent Screen
 
 1. Open **Google Auth Platform** (shown as **OAuth consent screen** in some menus) and click **Get Started**.
-2. Enter an app name, such as "Yew Search", and your email address.
+2. Enter an app name, such as "Canknowpy", and your email address.
 3. For **Audience**, choose **External**.
 4. Finish the setup.
 5. Under **Audience > Test users**, add the Google account whose files you want to index.
@@ -68,9 +68,9 @@ Leave the app in **Testing**. Publishing it would require a review by Google, wh
 
 {/* Screenshot: the redirect URI field filled in. */}
 
-## 4. Configure Google Drive in Yew Search
+## 4. Configure Google Drive in Canknowpy
 
-1. In Yew Search, open **Browse Integrations**.
+1. In Canknowpy, open **Browse Integrations**.
 2. Next to **Google Drive**, click **Configure Integration**.
 3. Paste the **Google OAuth Client ID** and **Google OAuth Client Secret**, then click **Save Configuration**.
 
@@ -84,9 +84,9 @@ The secret is stored and never shown again. To change it later, click the pencil
 2. Optionally, enter a **Name**, then click **Connect to Google Drive**. Google's sign-in opens in a new tab. Don't click the **Add Integration** button below it: that saves an integration without signing in to Google, which can't sync.
 3. Sign in with a test user from step 2.
 4. Google warns that it hasn't verified the app. That's expected for an app in Testing: click **Continue**.
-5. Approve the access Yew Search asks for.
+5. Approve the access Canknowpy asks for.
 
-Google sends you back to Yew Search, which opens the new integration's page and starts the first sync.
+Google sends you back to Canknowpy, which opens the new integration's page and starts the first sync.
 
 ## What It Indexes
 
@@ -99,7 +99,7 @@ Clicking a result opens the file in Google Drive.
 
 After the first sync, each sync only reads what changed. A file you delete or put in the trash is removed from search on the next sync. The files inside a folder you trash can take up to a day longer.
 
-Everyone you share this integration with can find every file it indexed. Yew Search doesn't copy Google Drive's own sharing settings.
+Everyone you share this integration with can find every file it indexed. Canknowpy doesn't copy Google Drive's own sharing settings.
 
 ## Troubleshooting
 
@@ -109,6 +109,6 @@ Everyone you share this integration with can find every file it indexed. Yew Sea
 
 **The integration shows ⚠ Needs re-auth after a week.** Google expires sign-ins for apps in Testing after 7 days. Open the integration in [My Integrations](/homelab/integrations/my-integrations) and click **Re-authenticate**.
 
-**Yew Search shows "OAuth session expired. Please try again."** The sign-in took more than 5 minutes. Start again from **Add Integration**.
+**Canknowpy shows "OAuth session expired. Please try again."** The sign-in took more than 5 minutes. Start again from **Add Integration**.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

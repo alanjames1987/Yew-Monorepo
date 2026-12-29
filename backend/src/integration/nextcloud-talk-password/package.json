@@ -4,7 +4,7 @@
   "main": "dist/main.js",
   "type": "commonjs",
   "description": "Integration to index Nextcloud Talk chat messages, signing in with an app password.",
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",

@@ -5,27 +5,27 @@ sidebar_label: Nextcloud Calendar
 
 # Nextcloud Calendar
 
-Indexes the events in your Nextcloud calendars. In Yew Search it's called **Nextcloud Calendar - Password**, because you sign in with a Nextcloud app password.
+Indexes the events in your Nextcloud calendars. In Canknowpy it's called **Nextcloud Calendar - Password**, because you sign in with a Nextcloud app password.
 
-**Objective:** make your Nextcloud events searchable in Yew Search.
+**Objective:** make your Nextcloud events searchable in Canknowpy.
 
 **Done when:** your events show up in search results.
 
 ## Before You Start
 
-You need a Nextcloud server that Yew Search can reach, and your Nextcloud login name. Yew Search reads calendars the same way phone and desktop calendar apps do (CalDAV), so it works without the Calendar app too.
+You need a Nextcloud server that Canknowpy can reach, and your Nextcloud login name. Canknowpy reads calendars the same way phone and desktop calendar apps do (CalDAV), so it works without the Calendar app too.
 
 ## 1. Create an App Password
 
 1. In Nextcloud, open **Settings > Security**.
-2. Under **Devices & sessions**, enter an app name such as "Yew Search" and click **Create new app password**.
+2. Under **Devices & sessions**, enter an app name such as "Canknowpy" and click **Create new app password**.
 3. Copy the password Nextcloud shows. It isn't shown again.
 
 Use an app password, not your normal one. Your normal password won't work if you use two-factor sign-in, and an app password can be revoked on its own from the same **Devices & sessions** list. If you already made one for another Nextcloud integration, you can reuse it.
 
 ## 2. Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Nextcloud Calendar - Password**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Nextcloud Calendar - Password**.
 2. Optionally, enter a **Name**.
 3. Enter the **Nextcloud Server URL**, the address you open Nextcloud at, such as `https://nextcloud.example.com`.
 4. Enter your **Username** and paste the **App Password**.
@@ -51,4 +51,4 @@ Everyone you share this integration with can find every event it indexed.
 
 **The integration shows ⚠ Needs re-auth.** The app password was revoked. Create a new one and update the integration's settings.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

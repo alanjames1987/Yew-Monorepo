@@ -576,7 +576,7 @@ export class OauthFlowController {
     const query = returnToQuery ?? returnToUrl.split('?')[1] ?? '';
     return `<!doctype html>
 <html><body>
-<h1>Log in to Yew Search</h1>
+<h1>Log in to Canknowpy</h1>
 ${failed ? '<p>Invalid email or password.</p>' : ''}
 <form method="post" action="/oauth/login">
   <input type="hidden" name="return_to" value="${escapeHtml(query)}" />

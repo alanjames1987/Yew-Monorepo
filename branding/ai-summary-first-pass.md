@@ -1,6 +1,6 @@
 # Branding: AI Summary, First Pass
 
-This is Claude's understanding of the Yew Search branding direction, written
+This is Claude's understanding of the Canknowpy branding direction, written
 down after a styling review of the live website. It's a first pass to be
 corrected, not a finished brand guide - if something here is wrong, that's
 useful signal, not a problem.

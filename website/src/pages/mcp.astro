@@ -8,14 +8,14 @@ import { config } from "../config";
 
 <Layout
   title="MCP"
-  description="Yew Search includes an MCP server so AI tools can search and read your indexed content directly. Here's what it does and how to connect."
+  description="Canknowpy includes an MCP server so AI tools can search and read your indexed content directly. Here's what it does and how to connect."
 >
   <Container>
     <Sectionhead>
       <Fragment slot="title">MCP: Let Your Own AI Tools Use Your Knowledge</Fragment>
       <Fragment slot="desc">
         The Model Context Protocol is how AI assistants connect to real data
-        sources instead of guessing. Yew Search ships a server for it.
+        sources instead of guessing. Canknowpy ships a server for it.
       </Fragment>
     </Sectionhead>
 
@@ -34,11 +34,11 @@ import { config } from "../config";
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-brand-600">
-        What Yew Search's MCP Server Does Today
+        What Canknowpy's MCP Server Does Today
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         It's scoped deliberately narrow: read-only knowledge retrieval, never
-        a control plane for managing your Yew Search instance itself. The tools that
+        a control plane for managing your Canknowpy instance itself. The tools that
         exist today:
       </p>
       <ul class="list-disc list-inside space-y-2 text-lg text-zinc-600 dark:text-zinc-400">
@@ -55,8 +55,8 @@ import { config } from "../config";
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         Add the MCP server to your AI tool. If the tool supports MCP's
-        OAuth sign-in, it sends you to Yew Search to sign in and there's
-        nothing to copy. If it doesn't, create an API key in Yew Search and
+        OAuth sign-in, it sends you to Canknowpy to sign in and there's
+        nothing to copy. If it doesn't, create an API key in Canknowpy and
         give the tool that key instead. Revoke the key and its access stops
         immediately. Every search it runs shows up in your search history,
         marked as MCP, so you can see what it looked at.
@@ -70,10 +70,10 @@ import { config } from "../config";
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16">
       <h2 class="font-bold text-3xl text-brand-600">
-        Yew Search's Own Agent Uses It Too
+        Canknowpy's Own Agent Uses It Too
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-        Yew Search's agent, which answers harder questions by running several
+        Canknowpy's agent, which answers harder questions by running several
         searches and citing what it finds, is an MCP client of this same
         server. It doesn't have a separate way into your data, so what the
         agent can reach is exactly what any MCP tool can reach.

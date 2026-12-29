@@ -16,7 +16,7 @@ The organization made during [first-time setup](/homelab/installation/first-time
 1. Click **New Organization**.
 2. Enter a **Name** and click **Create**.
 
-Yew Search creates the organization and its Main team, with you on both. You own it, so you can do everything in it.
+Canknowpy creates the organization and its Main team, with you on both. You own it, so you can do everything in it.
 
 ## Renaming an Organization
 

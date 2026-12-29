@@ -6,7 +6,7 @@
   "description": "Documents and text files on an FTP or FTPS server",
   "category": "files",
   "keywords": ["ftps", "file server"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "internal",
   "controlFlow": [

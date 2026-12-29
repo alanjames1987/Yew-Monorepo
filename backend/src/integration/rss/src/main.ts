@@ -293,7 +293,7 @@ async function requestFeed(
   const url = new URL(feedUrl);
   const headers: Record<string, string> = {
     // Some sites refuse requests that don't say what they are
-    'User-Agent': 'YewSearch (feed reader)',
+    'User-Agent': 'Canknowpy (feed reader)',
     Accept:
       'application/rss+xml, application/atom+xml, application/feed+json, application/xml, application/json, text/xml, */*;q=0.5',
   };

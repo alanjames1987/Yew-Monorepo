@@ -7,7 +7,7 @@ sidebar_label: Mattermost
 
 Indexes the messages in your Mattermost channels, with their replies.
 
-**Objective:** make your Mattermost conversations searchable in Yew Search.
+**Objective:** make your Mattermost conversations searchable in Canknowpy.
 
 **Done when:** messages from your channels show up in search results.
 
@@ -19,11 +19,11 @@ You need a personal access token. Mattermost turns them off by default:
 2. If you aren't an admin yourself, they also open **System Console > User Management > Users**, choose your account, and allow you to create tokens under **Manage Roles**.
 3. You open **Profile > Security > Personal Access Tokens**, click **Create Token**, and copy the **Access Token**. Mattermost only shows it once.
 
-The server must be reachable from the machine Yew Search runs on.
+The server must be reachable from the machine Canknowpy runs on.
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Mattermost**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Mattermost**.
 2. Optionally, enter a **Name**.
 3. Enter the **Server URL**, such as `https://mattermost.example.com`, and the **Access Token**.
 4. Click **Add Integration**.
@@ -51,6 +51,6 @@ Direct messages are off by default. Turn on **Include direct messages** to add t
 
 **The integration shows ⚠ Needs re-auth.** The token was revoked, or your account was deactivated. Create a new token and update the integration's settings.
 
-**Adding it fails.** Check the address, including `http` or `https`. If both run in Docker, `localhost` means Yew Search's own container, so use the server's name or IP address.
+**Adding it fails.** Check the address, including `http` or `https`. If both run in Docker, `localhost` means Canknowpy's own container, so use the server's name or IP address.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

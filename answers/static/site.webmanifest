@@ -1,7 +1,7 @@
 {
-  "name": "Ask about Yew Search",
+  "name": "Ask about Canknowpy",
   "short_name": "Yew Answers",
-  "description": "Ask anything about Yew Search, answered from Yew Search's own docs.",
+  "description": "Ask anything about Canknowpy, answered from Canknowpy's own docs.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

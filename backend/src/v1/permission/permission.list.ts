@@ -224,7 +224,7 @@ export const OPT_IN_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter(
 );
 
 // What every member of an organization holds without a grant (Trello
-// pdbQfza6): use Yew Search for yourself (your own integrations, searches,
+// pdbQfza6): use Canknowpy for yourself (your own integrations, searches,
 // sessions and settings, and what's shared with your teams) and nothing of
 // anyone else's. Checked on every request, so changing this list changes it
 // for everyone at once.

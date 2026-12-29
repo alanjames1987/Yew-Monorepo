@@ -7,14 +7,14 @@ import DocVideo from '@site/src/components/DocVideo';
 
 # Search History
 
-**Search History** lists every search you've run, newest first. That includes searches from the Search page and searches that AI tools ran through Yew Search's MCP server.
+**Search History** lists every search you've run, newest first. That includes searches from the Search page and searches that AI tools ran through Canknowpy's MCP server.
 
 <DocVideo src="/video/search-history.mp4" title="Filtering to searches from AI tools and opening one" />
 
 ## Filters
 
 - **All**: every search.
-- **API**: searches from the Yew Search web app or the API.
+- **API**: searches from the Canknowpy web app or the API.
 - **MCP**: searches that AI tools ran through the MCP server, including the [agent](/homelab/configs/agent-configs).
 
 Each row shows the query, when it ran, and its source.

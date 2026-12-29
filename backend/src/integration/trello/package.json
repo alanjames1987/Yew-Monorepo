@@ -4,7 +4,7 @@
   "main": "dist/main.js",
   "type": "commonjs",
   "description": "Integration to index the cards on Trello boards.",
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",

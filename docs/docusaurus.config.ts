@@ -5,7 +5,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
 const config: Config = {
-  title: 'Yew Search',
+  title: 'Canknowpy',
   tagline: 'Your privacy focused personal search engine.',
   favicon: 'img/favicon.ico',
 
@@ -124,9 +124,9 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: 'Yew Search',
+      title: 'Canknowpy',
       logo: {
-        alt: 'Yew Search Logo',
+        alt: 'Canknowpy Logo',
         src: 'img/logo.svg',
         srcDark: 'img/logo-dark.svg',
       },
@@ -151,7 +151,7 @@ const config: Config = {
           label: 'API',
         },
         {
-          // Yew Search running over these docs, open to anyone.
+          // Canknowpy running over these docs, open to anyone.
           href: 'https://answers.yewsearch.com',
           position: 'left',
           label: 'Ask a Question',
@@ -161,7 +161,7 @@ const config: Config = {
     footer: {
       links: [
         {
-          title: 'Yew Search',
+          title: 'Canknowpy',
           items: [
             {
               label: 'Homelab',

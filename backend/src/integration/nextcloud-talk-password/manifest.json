@@ -6,7 +6,7 @@
   "description": "Your chat messages in Nextcloud Talk",
   "category": "chat",
   "keywords": ["team chat", "self-hosted"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [
@@ -30,7 +30,7 @@
       "label": "App Password",
       "type": "password",
       "required": true,
-      "helpText": "In Nextcloud, open Settings > Security > Devices & sessions, enter a name such as Yew Search and create a new app password. Your normal password won't work if you use two-factor sign-in. Yew Search only reads, and never marks messages as read."
+      "helpText": "In Nextcloud, open Settings > Security > Devices & sessions, enter a name such as Canknowpy and create a new app password. Your normal password won't work if you use two-factor sign-in. Canknowpy only reads, and never marks messages as read."
     },
     {
       "name": "conversations",

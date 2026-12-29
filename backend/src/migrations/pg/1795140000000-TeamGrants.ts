@@ -5,7 +5,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // - team_grant replaces grant: one permission held by one team
 // - every organization gets an Admins team holding `*`, with everyone who
 //   held `*` there, and its owner, on it
-// - every organization's Main team gets MEMBER_PERMISSIONS: use Yew Search
+// - every organization's Main team gets MEMBER_PERMISSIONS: use Canknowpy
 //   for yourself, and nothing of anyone else's
 // - grants people held on a team become that team's; grants people held on
 //   an organization (other than `*`) are dropped
@@ -158,7 +158,7 @@ export class TeamGrants1795140000000 implements MigrationInterface {
       );
     }
 
-    // Main teams: use Yew Search for yourself
+    // Main teams: use Canknowpy for yourself
     await queryRunner.query(
       `INSERT INTO "team_grant" ("team_id", "permission")
        SELECT "team"."id", "permission"."name"

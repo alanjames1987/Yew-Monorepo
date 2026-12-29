@@ -914,7 +914,7 @@
       if (data.queued) {
         toast.success('Sync started', {
           description:
-            'Yew Search is checking the source for new content now. This runs in the background.',
+            'Canknowpy is checking the source for new content now. This runs in the background.',
         });
       } else {
         toast.info('Already syncing', {
@@ -958,7 +958,7 @@
       } else {
         toast.success('Resync started', {
           description:
-            'Yew Search is re-pulling everything from the source. This runs in the background and may take a while.',
+            'Canknowpy is re-pulling everything from the source. This runs in the background and may take a while.',
         });
       }
     } catch (err) {
@@ -1228,7 +1228,7 @@
               </Tooltip.Provider>
               <IconButton
                 label="Resync"
-                tooltip="Resync: re-pulls all data for this integration from its source, re-fetching every item even if Yew Search already has it (e.g. to pick up data a newer version of the integration now captures). Unlike Reindex, which only re-embeds what's already stored, this goes back out to the source."
+                tooltip="Resync: re-pulls all data for this integration from its source, re-fetching every item even if Canknowpy already has it (e.g. to pick up data a newer version of the integration now captures). Unlike Reindex, which only re-embeds what's already stored, this goes back out to the source."
                 disabled={isResyncing}
                 onclick={() => (isResyncDialogOpen = true)}
               >
@@ -1526,7 +1526,7 @@
                       </Tooltip.Trigger>
                       <Tooltip.Content class="max-w-xs">
                         Regenerates the search embeddings for this integration's
-                        content that's already stored in Yew Search. It does not
+                        content that's already stored in Canknowpy. It does not
                         re-fetch from the source - it re-embeds the existing
                         data into the search index (e.g. after you attach or
                         change an embedding config).
@@ -1875,7 +1875,7 @@
       <AlertDialog.Title>Resync all data from source?</AlertDialog.Title>
       <AlertDialog.Description>
         Warning: This will resync all data from the source, re-fetching every
-        item even if Yew Search already has it. This can take a significant
+        item even if Canknowpy already has it. This can take a significant
         amount of time and runs in the background.
       </AlertDialog.Description>
     </AlertDialog.Header>

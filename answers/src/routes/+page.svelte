@@ -17,9 +17,9 @@
   const noInAppContent = () => {};
 
   const EXAMPLES = [
-    'How do I install Yew Search?',
+    'How do I install Canknowpy?',
     'What does the agent add-on do?',
-    'Can Yew Search index my Gmail?',
+    'Can Canknowpy index my Gmail?',
   ];
 
   interface Result {
@@ -229,15 +229,15 @@
     <header class="flex flex-col gap-3">
       <div class="flex items-center justify-between">
         <p class="text-primary text-xs font-semibold tracking-widest uppercase">
-          Yew Search
+          Canknowpy
         </p>
         <ThemeToggle />
       </div>
       <h1 class="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-        Ask anything about Yew Search
+        Ask anything about Canknowpy
       </h1>
       <p class="text-muted-foreground max-w-prose">
-        Answered from Yew Search's own documentation, by Yew Search itself. This page is a Yew Search
+        Answered from Canknowpy's own documentation, by Canknowpy itself. This page is a Canknowpy
         install searching one source: the docs.
       </p>
     </header>
@@ -409,7 +409,7 @@
     <footer
       class="border-border text-muted-foreground mt-8 border-t pt-6 text-sm"
     >
-      Yew Search is a self-hosted search engine for your own email, files and
+      Canknowpy is a self-hosted search engine for your own email, files and
       sites.
       <a
         href="https://docs.yewsearch.com/homelab/getting-started/"

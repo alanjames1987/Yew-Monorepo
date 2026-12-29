@@ -1,6 +1,6 @@
 # Style Guide
 
-This guide defines all coding standards, architectural principles, and workflow practices for Yew Search. These rules exist to keep the codebase consistent as the team grows.
+This guide defines all coding standards, architectural principles, and workflow practices for Canknowpy. These rules exist to keep the codebase consistent as the team grows.
 
 ## Code Style
 

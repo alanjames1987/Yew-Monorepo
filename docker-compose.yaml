@@ -1,4 +1,4 @@
-# Containerized entry point for running Yew Search locally.
+# Containerized entry point for running Canknowpy locally.
 #
 #   docker compose up -d
 #

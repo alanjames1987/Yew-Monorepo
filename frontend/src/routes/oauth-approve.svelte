@@ -131,7 +131,7 @@
         {:else}
           <p class="text-muted-foreground">
             <strong class="text-foreground">{clientLabel}</strong> wants to access
-            your Yew Search data via MCP.
+            your Canknowpy data via MCP.
           </p>
         {/if}
       </header>

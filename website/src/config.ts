@@ -12,7 +12,7 @@ export const config = {
   apiDocsUrl: import.meta.env.PUBLIC_API_DOCS_URL || 'https://api.yewsearch.com/docs',
 
   // Site metadata
-  siteName: 'Yew Search',
+  siteName: 'Canknowpy',
   siteUrl: 'https://www.yewsearch.com',
   description: 'A self-hosted knowledge engine: one place for your knowledge, or your company\'s. Search, summaries, an agent and MCP across all your data.',
 

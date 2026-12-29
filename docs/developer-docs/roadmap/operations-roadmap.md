@@ -1,6 +1,6 @@
 # Operations Roadmap
 
-This is deliberately separate from the [Roadmap](./README.md) and [Detailed Roadmap](./detailed-roadmap.md). Those describe the product - what Yew Search does for the people using it. This page describes the supporting software needed to actually *run and understand* Yew Search as a service: observing whether the system is healthy, and understanding whether anyone is actually using the marketing/docs sites. None of this is user-facing product functionality.
+This is deliberately separate from the [Roadmap](./README.md) and [Detailed Roadmap](./detailed-roadmap.md). Those describe the product - what Canknowpy does for the people using it. This page describes the supporting software needed to actually *run and understand* Canknowpy as a service: observing whether the system is healthy, and understanding whether anyone is actually using the marketing/docs sites. None of this is user-facing product functionality.
 
 ---
 

@@ -267,7 +267,7 @@
         on:click={handleNavClick}
         class="flex items-center gap-2 overflow-hidden transition-opacity group-data-[collapsible=icon]:invisible group-data-[collapsible=icon]:opacity-0"
       >
-        <span class="truncate text-lg font-semibold">Yew Search</span>
+        <span class="truncate text-lg font-semibold">Canknowpy</span>
       </a>
     </div>
   </SidebarHeader>
@@ -398,7 +398,7 @@
     <SidebarMenu>
       <!-- Stuck? Opens answers.yewsearch.com in a new tab. -->
       <SidebarMenuItem>
-        <SidebarMenuButton tooltipContent="Stuck? Ask about Yew Search">
+        <SidebarMenuButton tooltipContent="Stuck? Ask about Canknowpy">
           {#snippet child({ props })}
             <a
               href={ANSWERS_URL}
@@ -407,7 +407,7 @@
               {...props}
             >
               <LifeBuoy class="h-5 w-5" />
-              <span>Stuck? Ask about Yew Search</span>
+              <span>Stuck? Ask about Canknowpy</span>
             </a>
           {/snippet}
         </SidebarMenuButton>

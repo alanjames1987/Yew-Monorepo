@@ -1842,7 +1842,7 @@ export class JellyfinIntegration extends BaseIntegration {
    */
   private authHeaders(): Record<string, string> {
     return {
-      Authorization: `MediaBrowser Token="${this.apiKey}", Client="Yew Search", Device="Yew Search", DeviceId="yew-search", Version="1.0.0"`,
+      Authorization: `MediaBrowser Token="${this.apiKey}", Client="Canknowpy", Device="Canknowpy", DeviceId="yew-search", Version="1.0.0"`,
     };
   }
 

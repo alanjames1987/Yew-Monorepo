@@ -6,7 +6,7 @@
   "description": "Messages in your Slack channels, with their replies",
   "category": "chat",
   "keywords": ["team chat"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "edition": "enterprise",
@@ -17,7 +17,7 @@
       "type": "password",
       "required": true,
       "placeholder": "xoxp-...",
-      "helpText": "The User OAuth Token of a Slack app you create for Yew Search. The docs have a ready-made setup for it."
+      "helpText": "The User OAuth Token of a Slack app you create for Canknowpy. The docs have a ready-made setup for it."
     },
     {
       "name": "channels",

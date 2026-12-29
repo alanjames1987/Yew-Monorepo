@@ -191,7 +191,7 @@
       >
         <SidebarTrigger />
         <a href="/#/search" class="flex items-center gap-2">
-          <span class="text-lg font-semibold">Yew Search</span>
+          <span class="text-lg font-semibold">Canknowpy</span>
         </a>
       </header>
 

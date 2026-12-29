@@ -7,13 +7,13 @@ import DocVideo from '@site/src/components/DocVideo';
 
 # API Keys
 
-**Objective:** let a script or an AI tool search your Yew Search data.
+**Objective:** let a script or an AI tool search your Canknowpy data.
 
-**Done when:** your tool gets results from Yew Search using the key.
+**Done when:** your tool gets results from Canknowpy using the key.
 
 ## What an API Key Does
 
-An API key lets a program act as you without logging in. It works on Yew Search's API and on its MCP server, which is how AI tools such as Claude connect to your data. A key can do everything you can. There are no per-key permissions yet, so only give a key to tools you trust.
+An API key lets a program act as you without logging in. It works on Canknowpy's API and on its MCP server, which is how AI tools such as Claude connect to your data. A key can do everything you can. There are no per-key permissions yet, so only give a key to tools you trust.
 
 **API Keys** only shows in the sidebar if you can make keys. If it's missing, ask an admin to turn on **API keys and app connections** for you (see [Permissions](../admin/permissions.md)).
 
@@ -23,9 +23,9 @@ An API key lets a program act as you without logging in. It works on Yew Search'
 2. Optionally, enter a **Name** that says what it's for, such as "Claude Code".
 3. Click **Create**.
 
-Yew Search shows the full key once. Copy it and store it somewhere safe. Once you close the dialog it can't be shown again, only revoked.
+Canknowpy shows the full key once. Copy it and store it somewhere safe. Once you close the dialog it can't be shown again, only revoked.
 
-<DocVideo src="/video/api-key-mcp.mp4" title="Creating an API key, then adding Yew Search to Claude Code over MCP and asking it a question" />
+<DocVideo src="/video/api-key-mcp.mp4" title="Creating an API key, then adding Canknowpy to Claude Code over MCP and asking it a question" />
 
 ## Using a Key
 
@@ -37,7 +37,7 @@ Authorization: Bearer <key>
 
 ### Connecting an AI Tool With MCP
 
-Yew Search's MCP server is at `<BACKEND_URL>/mcp`, for example `http://localhost:8443/mcp`. Add it to your AI tool as a remote (HTTP) MCP server with the header above. For example, in Claude Code:
+Canknowpy's MCP server is at `<BACKEND_URL>/mcp`, for example `http://localhost:8443/mcp`. Add it to your AI tool as a remote (HTTP) MCP server with the header above. For example, in Claude Code:
 
 ```bash
 claude mcp add --transport http yew http://localhost:8443/mcp \
@@ -51,9 +51,9 @@ The tool can then:
 - **list** your integrations and their sync status
 - see your name and email
 
-It can't change anything in Yew Search. Searches it runs appear in [Search History](/homelab/search/search-history) under **MCP**.
+It can't change anything in Canknowpy. Searches it runs appear in [Search History](/homelab/search/search-history) under **MCP**.
 
-AI tools that support MCP's OAuth sign-in, such as Claude's connectors, don't need a key: add the same address without the header, and the tool sends you to Yew Search to sign in. They find the sign-in pages from `OAUTH_REDIRECT_BASE_URL` (or `BACKEND_URL` if that's empty), so it must be an address the AI tool can reach.
+AI tools that support MCP's OAuth sign-in, such as Claude's connectors, don't need a key: add the same address without the header, and the tool sends you to Canknowpy to sign in. They find the sign-in pages from `OAUTH_REDIRECT_BASE_URL` (or `BACKEND_URL` if that's empty), so it must be an address the AI tool can reach.
 
 ## Managing Keys
 

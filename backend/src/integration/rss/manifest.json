@@ -6,7 +6,7 @@
   "description": "Articles in RSS, Atom and JSON feeds",
   "category": "web",
   "keywords": ["atom", "json feed", "news", "blogs", "feeds"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [

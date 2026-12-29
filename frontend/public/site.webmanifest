@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Yew Search",
+  "name": "Canknowpy",
   "short_name": "Yew",
-  "description": "Search everything you've connected to Yew Search.",
+  "description": "Search everything you've connected to Canknowpy.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

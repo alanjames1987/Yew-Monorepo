@@ -6,7 +6,7 @@
   "description": "Issues and comments in your Jira projects",
   "category": "issues",
   "keywords": ["atlassian", "bug tracker", "tickets"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "edition": "enterprise",

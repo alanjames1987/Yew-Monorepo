@@ -1,6 +1,6 @@
 ---
 name: local-stack
-description: Use when you need to bring up the Yew Search stack locally to work on a task - start Postgres/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the containerized repo-root compose flow.
+description: Use when you need to bring up the Canknowpy stack locally to work on a task - start Postgres/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the containerized repo-root compose flow.
 ---
 
 # Skill: Local Stack

@@ -13,7 +13,7 @@ import { OrganizationEntity } from '../../organization/entities/organization.ent
 import { TeamEntity } from '../../team/entities/team.entity';
 import { UserEntity } from '../../user/entities/user.entity';
 
-// An invitation to join Yew Search: whoever opens its link signs up as
+// An invitation to join Canknowpy: whoever opens its link signs up as
 // `email` and joins the organization and team. The link is the only
 // credential, so the id is a random (v4) UUID that can't be guessed. Used
 // once: accepting it, or revoking it, deletes the row. Yew sends no email;

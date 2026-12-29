@@ -107,7 +107,7 @@ export const BUNDLES: Bundle[] = [
   },
   {
     key: 'use',
-    label: 'Use Yew Search for themselves',
+    label: 'Use Canknowpy for themselves',
     description:
       "Connect their own integrations, search them and what's shared with their teams, use answers and agents, and share their integrations with teams.",
     matches: () => true,

@@ -1,6 +1,6 @@
 # Why CalVer
 
-Yew Search uses **Calendar Versioning (CalVer)** instead of Semantic Versioning (SemVer) for its release versioning strategy.
+Canknowpy uses **Calendar Versioning (CalVer)** instead of Semantic Versioning (SemVer) for its release versioning strategy.
 
 ## What Is CalVer?
 
@@ -22,7 +22,7 @@ Semantic Versioning (`MAJOR.MINOR.PATCH`) is excellent for **libraries and APIs*
 - **MINOR** - New features, backward compatible
 - **PATCH** - Bug fixes only
 
-However, for **full-stack, self-hosted applications** like Yew Search, SemVer's semantic signaling creates unnecessary overhead:
+However, for **full-stack, self-hosted applications** like Canknowpy, SemVer's semantic signaling creates unnecessary overhead:
 
 ### SemVer Limitations for Self-Hosted Apps
 
@@ -42,7 +42,7 @@ However, for **full-stack, self-hosted applications** like Yew Search, SemVer's 
    - Was this last week or 2 years ago?
    - Which version should I use in production?
 
-## CalVer Benefits for Yew Search
+## CalVer Benefits for Canknowpy
 
 ### 1. **Deployment Age Is Immediately Visible**
 
@@ -208,7 +208,7 @@ A: No - version only builds you release. Every build is also tagged with its com
 
 ## Conclusion
 
-For Yew Search - a self-hosted, full-stack application where frontend and backend are deployed together - CalVer provides:
+For Canknowpy - a self-hosted, full-stack application where frontend and backend are deployed together - CalVer provides:
 - **Clarity** over semantic complexity
 - **Time context** over version arithmetic
 - **Simplicity** over artificial version inflation

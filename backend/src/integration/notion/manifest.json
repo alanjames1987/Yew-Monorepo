@@ -6,7 +6,7 @@
   "description": "Notion pages and database entries you share with it",
   "category": "notes",
   "keywords": ["wiki", "documentation", "databases"],
-  "author": "Yew Search",
+  "author": "Canknowpy",
   "authType": "credentials",
   "display": "external",
   "controlFlow": [

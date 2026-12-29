@@ -7,7 +7,7 @@ sidebar_label: Confluence
 
 Indexes the pages and blog posts in your Confluence spaces.
 
-**Objective:** make your Confluence pages searchable in Yew Search.
+**Objective:** make your Confluence pages searchable in Canknowpy.
 
 **Done when:** your pages show up in search results.
 
@@ -18,9 +18,9 @@ This works with Atlassian Cloud, at an address like `https://your-company.atlass
 You need an API token:
 
 1. Open [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens) and click **Create API token**.
-2. Name it, such as "Yew Search", choose when it expires, and copy it. Atlassian only shows it once.
+2. Name it, such as "Canknowpy", choose when it expires, and copy it. Atlassian only shows it once.
 
-The token can do what you can, but Yew Search only reads. It sees the spaces and pages you can see.
+The token can do what you can, but Canknowpy only reads. It sees the spaces and pages you can see.
 
 Your **Site URL** is the start of the address you see when you open Confluence, such as `https://your-company.atlassian.net`.
 
@@ -28,7 +28,7 @@ To find a space's key, open the space. The key is the part of the address after 
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Confluence**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Confluence**.
 2. Optionally, enter a **Name**.
 3. Enter the **Site URL**, your **Email** and the **API Token**.
 4. Optionally, list the space keys, such as `ENG, HR` to index in **Spaces**.
@@ -63,4 +63,4 @@ Everyone you share this integration with can find every page it indexed.
 
 **The error says "has no space".** The key in **Spaces** is misspelled, or you can't see that space. A space's key is in its address, after `/spaces/`.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

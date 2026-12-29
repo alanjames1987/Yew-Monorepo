@@ -2,7 +2,7 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
 // Developer/contributor-facing docs - backend/frontend internals,
 // integration authoring, observability, style, testing, and ADRs.
-// Operator/homelab-user docs (how to run and use Yew Search) live in the
+// Operator/homelab-user docs (how to run and use Canknowpy) live in the
 // default docs instance - see sidebars.ts.
 const sidebars: SidebarsConfig = {
   developerSidebar: [

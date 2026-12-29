@@ -1,4 +1,4 @@
-Yew Search Fair-Code License
+Canknowpy Fair-Code License
 Version 1.0
 
 Copyright (c) 2025-2026 Canknowpy LLC.
@@ -50,7 +50,7 @@ You may NOT:
 
 - Remove or obscure copyright or license notices.
 
-Use of any Yew Search trademarks is subject to applicable trademark law.
+Use of any Canknowpy trademarks is subject to applicable trademark law.
 
 ----------------------------------------------------------------------
 Notices
@@ -89,7 +89,7 @@ Definitions
 
 “Licensor” means Canknowpy LLC.
 
-“Software” means the Yew Search source code and associated files
+“Software” means the Canknowpy source code and associated files
 distributed under this license.
 
 “You” means the individual or entity agreeing to these terms.

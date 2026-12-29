@@ -5,9 +5,9 @@ sidebar_label: Notion
 
 # Notion
 
-Indexes the Notion pages and database entries you share with Yew Search.
+Indexes the Notion pages and database entries you share with Canknowpy.
 
-**Objective:** make your Notion pages searchable in Yew Search.
+**Objective:** make your Notion pages searchable in Canknowpy.
 
 **Done when:** your pages show up in search results.
 
@@ -16,14 +16,14 @@ Indexes the Notion pages and database entries you share with Yew Search.
 Notion lets an app read only the pages you share with it. You create a small "internal integration" for that:
 
 1. Open [notion.so/profile/integrations](https://www.notion.so/profile/integrations) and click **New integration**.
-2. Name it, such as "Yew Search", choose your workspace, and keep the type **Internal**. You need to be a workspace owner to do this.
+2. Name it, such as "Canknowpy", choose your workspace, and keep the type **Internal**. You need to be a workspace owner to do this.
 3. Under **Capabilities**, keep only **Read content**, and click **Save**.
 4. Copy the **Internal Integration Secret**.
 5. Share pages with it: open a page, click **•••**, then **Connections**, and add the integration. Pages below it, and the entries of databases on it, are shared too. Sharing a few top-level pages usually covers everything.
 
 ## Add the Integration
 
-1. In Yew Search, open **Browse Integrations** and click **Add Integration** next to **Notion**.
+1. In Canknowpy, open **Browse Integrations** and click **Add Integration** next to **Notion**.
 2. Optionally, enter a **Name**.
 3. Paste the **Internal Integration Secret**.
 4. Click **Add Integration**.
@@ -48,4 +48,4 @@ Everyone you share this integration with can find every page it indexed.
 
 **The integration shows ⚠ Needs re-auth.** The secret was replaced, or the integration was removed. Copy the new secret and update the integration's settings.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Yew Search and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
