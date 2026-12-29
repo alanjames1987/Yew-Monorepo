@@ -1,4 +1,4 @@
-# Static Redoc image for api-docs.yewsearch.com, built from a spec
+# Static Redoc image for api-docs.canknowpy.com, built from a spec
 # dumped by `pnpm run generate:openapi` (backend/src/generate-openapi.ts)
 # before this build runs - see .gitlab-ci.yml's manual-build-api-docs job.
 # Separate from backend/Dockerfile (the actual backend service) - this

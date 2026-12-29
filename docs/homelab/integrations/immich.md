@@ -46,4 +46,4 @@ Everyone you share this integration with can find every caption it indexed.
 
 **Some captions are missing.** Check the key has the **asset.read** permission, and that the photos belong to the account the key was made in. Photos in the locked folder aren't indexed.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

@@ -1,7 +1,7 @@
 // Settings that used to follow from NODE_ENV=production, which meant "the
-// hosted yewsearch.com service". A self-hosted install can run in production
+// hosted canknowpy.com service". A self-hosted install can run in production
 // mode too, so each one is now driven by its own setting, and production
-// alone no longer points anything at yewsearch.com.
+// alone no longer points anything at canknowpy.com.
 
 // Whether to connect to Postgres over TLS (POSTGRES_SSL=true), for a managed
 // database such as RDS. The bundled postgres container doesn't serve TLS.
@@ -12,7 +12,7 @@ export function postgresSslOption(
 }
 
 // The login cookie's domain. Only set in production with SESSION_DOMAIN
-// given, for example "yewsearch.com" to share it across subdomains.
+// given, for example "canknowpy.com" to share it across subdomains.
 // Otherwise the cookie belongs to the backend's own host, which works for
 // any domain, IP or localhost.
 export function sessionCookieDomain(

@@ -26,7 +26,7 @@ const config: Config = {
       tagName: 'link',
       attributes: { rel: 'apple-touch-icon', sizes: '180x180', href: '/img/apple-touch-icon.png' },
     },
-    // Matomo, self-hosted at analytics.yewsearch.com (site 2 is the docs).
+    // Matomo, self-hosted at analytics.canknowpy.com (site 2 is the docs).
     // This tracks the first page view; src/clientModules/matomo.ts tracks
     // the client-side page changes after it.
     {
@@ -37,7 +37,7 @@ const config: Config = {
         _paq.push(['trackPageView']);
         _paq.push(['enableLinkTracking']);
         (function() {
-          var u="https://analytics.yewsearch.com/";
+          var u="https://analytics.canknowpy.com/";
           _paq.push(['setTrackerUrl', u+'matomo.php']);
           _paq.push(['setSiteId', '2']);
           var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
@@ -64,7 +64,7 @@ const config: Config = {
     },
   },
 
-  url: 'https://docs.yewsearch.com',
+  url: 'https://docs.canknowpy.com',
   baseUrl: '/',
 
   // GitHub pages deployment config.
@@ -146,13 +146,13 @@ const config: Config = {
         },
         {
           // The live API reference (Swagger), served by the backend itself.
-          href: 'https://api.yewsearch.com/docs',
+          href: 'https://api.canknowpy.com/docs',
           position: 'left',
           label: 'API',
         },
         {
           // Canknowpy running over these docs, open to anyone.
-          href: 'https://answers.yewsearch.com',
+          href: 'https://answers.canknowpy.com',
           position: 'left',
           label: 'Ask a Question',
         },

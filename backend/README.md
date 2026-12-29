@@ -20,7 +20,7 @@ The backend needs these running and configured in `backend/.env` (see `.env.exam
 - **OpenSearch** - search indexes
 - **Hatchet** - the task queue that runs integration syncs
 
-For a full local setup, follow the developer docs: [Local Development Setup](../docs/developer-docs/getting-started/local-deployment.md) ([online](https://docs.yewsearch.com/dev/getting-started/local-deployment)).
+For a full local setup, follow the developer docs: [Local Development Setup](../docs/developer-docs/getting-started/local-deployment.md) ([online](https://docs.canknowpy.com/dev/getting-started/local-deployment)).
 
 ## Installation
 

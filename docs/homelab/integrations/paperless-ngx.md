@@ -44,4 +44,4 @@ Each sync reads only new and changed documents. Documents you delete in Paperles
 
 **The error says Paperless-ngx can't be reached.** Check the address, including `http` or `https` and the port. If both run in Docker, `localhost` means Canknowpy's own container, so use the server's name or IP address.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

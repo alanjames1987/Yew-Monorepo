@@ -14,19 +14,19 @@ describe('deployment settings', () => {
 
   describe('sessionCookieDomain', () => {
     it('keeps the hosted service on its shared domain', () => {
-      expect(sessionCookieDomain('production', 'yewsearch.com')).toBe(
-        'yewsearch.com',
+      expect(sessionCookieDomain('production', 'canknowpy.com')).toBe(
+        'canknowpy.com',
       );
     });
 
-    it("doesn't fall back to yewsearch.com for a self-hosted production install", () => {
+    it("doesn't fall back to canknowpy.com for a self-hosted production install", () => {
       expect(sessionCookieDomain('production', undefined)).toBeUndefined();
       expect(sessionCookieDomain('production', '  ')).toBeUndefined();
     });
 
     it('ignores SESSION_DOMAIN outside production, as before', () => {
       expect(
-        sessionCookieDomain('development', 'yewsearch.com'),
+        sessionCookieDomain('development', 'canknowpy.com'),
       ).toBeUndefined();
       expect(sessionCookieDomain(undefined, 'localhost')).toBeUndefined();
     });
@@ -39,9 +39,9 @@ describe('deployment settings', () => {
       ).toEqual(['https://yew.example.home']);
     });
 
-    it('never defaults to yewsearch.com', () => {
+    it('never defaults to canknowpy.com', () => {
       expect(defaultCorsOrigins('production', undefined)).not.toContain(
-        'https://app.yewsearch.com',
+        'https://app.canknowpy.com',
       );
     });
 

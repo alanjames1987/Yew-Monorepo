@@ -31,7 +31,7 @@ const renderResponse = (status: number) => ({
       const lower = key.toLowerCase();
       if (lower === 'content-type') return 'text/html';
       if (lower === 'x-response-code') return String(status);
-      if (lower === 'x-response-url') return 'https://yewsearch.com';
+      if (lower === 'x-response-url') return 'https://canknowpy.com';
       return null;
     },
   },
@@ -41,7 +41,7 @@ const renderResponse = (status: number) => ({
 const makeIntegration = () =>
   new CrawlerIntegration(
     new CrawlerAuthCredentials({
-      seedUrl: 'https://yewsearch.com',
+      seedUrl: 'https://canknowpy.com',
       maxDepth: 2,
     } as any),
     async () => new Set(),
@@ -50,7 +50,7 @@ const makeIntegration = () =>
 const crawl = (integration: CrawlerIntegration) =>
   integration.runTask(
     new CrawlerTask('crawlPage', {
-      url: 'https://yewsearch.com',
+      url: 'https://canknowpy.com',
       depth: 0,
     } as any),
   );

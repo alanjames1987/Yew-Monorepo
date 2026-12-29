@@ -81,4 +81,4 @@ A Trello token covers every board on your account, so use **Boards** to choose w
 
 **A board is missing.** Check that it's open (not closed) and that your account can see it. If you filled in **Boards**, check the board's name or link is in the list.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

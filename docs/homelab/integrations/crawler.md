@@ -61,4 +61,4 @@ How often a sync runs is set separately, on the integration's **Sync Settings** 
 
 For problems with the browser or proxy containers, see the add-on's [troubleshooting](/homelab/add-ons/web-crawler#troubleshooting).
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

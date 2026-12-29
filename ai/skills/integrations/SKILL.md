@@ -116,7 +116,7 @@ Testing guidance:
 
 - Prefer deterministic unit-style tests with mocked network calls.
 - If a live/integration test is needed, keep it explicit/optional (for example `it.skip(...)`) and isolate credentials in `<integration>/.env`.
-- For crawler integration tests, use `https://yewsearch.com` as the domain fixture to keep testing on owned infrastructure.
+- For crawler integration tests, use `https://canknowpy.com` as the domain fixture to keep testing on owned infrastructure.
 - Validate output contract fields in tests: `code`, `id`, `content`, `timestamp`, `searchableText`.
 - Validate task contract fields in tests: `type`, `payload`.
 

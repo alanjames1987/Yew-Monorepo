@@ -1,5 +1,5 @@
 <!--
-  "Stuck?" link to answers.yewsearch.com, a public page that answers
+  "Stuck?" link to answers.canknowpy.com, a public page that answers
   questions about Canknowpy from its own docs. A plain link: nothing is
   sent anywhere unless the user clicks it.
 -->

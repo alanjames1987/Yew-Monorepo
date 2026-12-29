@@ -110,4 +110,4 @@ Clicking a result opens the email in Gmail. The link opens the first Google acco
 
 **A result is titled "Error" with the text "Failed to download email".** One email failed to download. A **Resync** on the integration's page tries it again.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

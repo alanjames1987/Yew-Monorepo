@@ -9,4 +9,4 @@ sidebar_label: OAuth Tokens
 
 Each entry shows the app's name, the access it was granted and when. Click **Revoke**, then **Revoke Access**, to cut off an app's access immediately.
 
-On a homelab install, connect AI tools with an [API key](/homelab/account/api-keys). The OAuth sign-in flow currently only works with the hosted Canknowpy service at yewsearch.com.
+On a homelab install, connect AI tools with an [API key](/homelab/account/api-keys). The OAuth sign-in flow currently only works with the hosted Canknowpy service at canknowpy.com.

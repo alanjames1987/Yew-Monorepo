@@ -396,7 +396,7 @@
   <!-- Footer Section -->
   <SidebarFooter class="bg-sidebar-accent/50 mt-auto">
     <SidebarMenu>
-      <!-- Stuck? Opens answers.yewsearch.com in a new tab. -->
+      <!-- Stuck? Opens answers.canknowpy.com in a new tab. -->
       <SidebarMenuItem>
         <SidebarMenuButton tooltipContent="Stuck? Ask about Canknowpy">
           {#snippet child({ props })}

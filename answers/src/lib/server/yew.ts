@@ -5,7 +5,7 @@ const env = privateEnv as unknown as Record<string, string | undefined>;
 import { error } from '@sveltejs/kit';
 
 // The only place this app talks to Yew. Every call goes to the normal Yew
-// API (api.yewsearch.com) as the answers account, using its API key - the
+// API (api.canknowpy.com) as the answers account, using its API key - the
 // visitor's browser never sees the key, the account, or which sources and
 // configs are used. Those all come from this server's environment, so the
 // page never fetches integration or config lists.
@@ -23,7 +23,7 @@ function optional(name: string): string | undefined {
 }
 
 function apiUrl(path: string): URL {
-  return new URL(path, optional('YEW_API_URL') ?? 'https://api.yewsearch.com');
+  return new URL(path, optional('YEW_API_URL') ?? 'https://api.canknowpy.com');
 }
 
 // The key, plus the visitor's address in X-Forwarded-For. The backend

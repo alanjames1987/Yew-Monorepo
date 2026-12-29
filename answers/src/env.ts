@@ -9,7 +9,7 @@ const optional = (value: string | undefined) => value?.trim() || undefined;
 const setting = (description: string) => ({ schema: optional, description });
 
 export const variables = defineEnvVars({
-  YEW_API_URL: setting('Yew API base URL (default https://api.yewsearch.com)'),
+  YEW_API_URL: setting('Yew API base URL (default https://api.canknowpy.com)'),
   YEW_API_KEY: setting('API key of the answers account'),
   YEW_INTEGRATION_IDS: setting('Comma-separated integration ids to search'),
   YEW_EMBEDDING_CONFIG_ID: setting('Embedding config id'),

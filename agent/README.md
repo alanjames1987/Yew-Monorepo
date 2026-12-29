@@ -8,7 +8,7 @@ step it takes as it works.
 It's a small, separate Node service. Canknowpy works without it: search and
 summaries don't need it, and the agent only works once the backend knows
 where to find it. Installing it is covered in the
-[agent add-on docs](https://docs.yewsearch.com/homelab/add-ons/agent).
+[agent add-on docs](https://docs.canknowpy.com/homelab/add-ons/agent).
 
 ## How a run works
 

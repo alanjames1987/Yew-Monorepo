@@ -54,4 +54,4 @@ Everyone you share this integration with can find every ticket it indexed, inter
 
 **The sync fails with 403.** The OAuth client was created by someone who isn't an admin. Create it as an admin.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

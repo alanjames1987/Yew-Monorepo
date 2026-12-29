@@ -60,4 +60,4 @@ Everyone you share this integration with can find every issue it indexed.
 
 **The error says "has no project".** The key in **Projects** is misspelled, or you can't see that project. Keys are the letters before the number, such as `APP` in `APP-12`.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

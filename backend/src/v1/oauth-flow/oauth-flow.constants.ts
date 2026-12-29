@@ -5,7 +5,7 @@ import {
 
 // The backend's public address, the same base the OAuth integrations build
 // their redirect URIs from. On the hosted service this is
-// https://api.yewsearch.com; a self-hosted install points it at its own
+// https://api.canknowpy.com; a self-hosted install points it at its own
 // backend so AI clients are sent back to that server, not ours. Falls back
 // to BACKEND_URL when the redirect base isn't set.
 const PUBLIC_BACKEND_URL = (

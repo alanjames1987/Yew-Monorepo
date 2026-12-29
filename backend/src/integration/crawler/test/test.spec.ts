@@ -19,7 +19,7 @@ describe('Crawler Integration', () => {
   ) => {
     return new CrawlerIntegration(
       new CrawlerAuthCredentials({
-        seedUrl: 'https://yewsearch.com',
+        seedUrl: 'https://canknowpy.com',
         maxDepth: 2,
       } as any),
       contentExists,
@@ -51,7 +51,7 @@ describe('Crawler Integration', () => {
             return String(response.status);
           }
           if (lower === 'x-response-url') {
-            return response.url || 'https://yewsearch.com/page?b=2&a=1';
+            return response.url || 'https://canknowpy.com/page?b=2&a=1';
           }
           return null;
         },
@@ -74,7 +74,7 @@ describe('Crawler Integration', () => {
     expect(result.output).toHaveLength(0);
     expect(result.tasks).toHaveLength(1);
     expect(result.tasks?.[0].type).toBe('crawlPage');
-    expect(result.tasks?.[0].payload.url).toBe('https://yewsearch.com');
+    expect(result.tasks?.[0].payload.url).toBe('https://canknowpy.com');
   });
 
   it('uses canonical URL as output id with sorted query params', async () => {
@@ -82,20 +82,20 @@ describe('Crawler Integration', () => {
       status: 200,
       contentType: 'text/html',
       body: '<html><head><title>T</title></head><body></body></html>',
-      url: 'https://yewsearch.com/page?z=9&a=1&b=2',
+      url: 'https://canknowpy.com/page?z=9&a=1&b=2',
     });
 
     const integration = makeIntegration(async () => new Set());
 
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com/page?b=2&z=9&a=1',
+        url: 'https://canknowpy.com/page?b=2&z=9&a=1',
         depth: 0,
       } as any),
     );
 
     expect(result.output).toHaveLength(1);
-    expect(result.output[0].id).toBe('https://yewsearch.com/page?a=1&b=2&z=9');
+    expect(result.output[0].id).toBe('https://canknowpy.com/page?a=1&b=2&z=9');
   });
 
   it('decodes HTML entities in the extracted title', async () => {
@@ -103,14 +103,14 @@ describe('Crawler Integration', () => {
       status: 200,
       contentType: 'text/html',
       body: '<html><head><title>Bob&#39;s Burgers &amp; Fries</title></head><body></body></html>',
-      url: 'https://yewsearch.com/page',
+      url: 'https://canknowpy.com/page',
     });
 
     const integration = makeIntegration(async () => new Set());
 
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com/page',
+        url: 'https://canknowpy.com/page',
         depth: 0,
       } as any),
     );
@@ -125,13 +125,13 @@ describe('Crawler Integration', () => {
       body: `
         <html>
           <body>
-            <a href="https://yewsearch.com/a">A</a>
-            <a href="https://app.yewsearch.com/b">B</a>
+            <a href="https://canknowpy.com/a">A</a>
+            <a href="https://app.canknowpy.com/b">B</a>
             <a href="/c">C</a>
           </body>
         </html>
       `,
-      url: 'https://yewsearch.com',
+      url: 'https://canknowpy.com',
     });
 
     const integration = makeIntegration(async (ids: string[]) => {
@@ -140,13 +140,13 @@ describe('Crawler Integration', () => {
 
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com',
+        url: 'https://canknowpy.com',
         depth: 0,
       } as any),
     );
 
     const queued = (result.tasks || []).map((t) => t.payload.url).sort();
-    expect(queued).toEqual(['https://yewsearch.com/c']);
+    expect(queued).toEqual(['https://canknowpy.com/c']);
   });
 
   it('treats a max depth of 0, nothing or text as 2', async () => {
@@ -161,19 +161,19 @@ describe('Crawler Integration', () => {
         status: 200,
         contentType: 'text/html',
         body: '<html><body><a href="/next">Next</a></body></html>',
-        url: 'https://yewsearch.com/a',
+        url: 'https://canknowpy.com/a',
       });
       const result = await new CrawlerIntegration(
-        { seedUrl: 'https://yewsearch.com', maxDepth },
+        { seedUrl: 'https://canknowpy.com', maxDepth },
         async () => new Set(),
       ).runTask(
         new CrawlerTask('crawlPage', {
-          url: 'https://yewsearch.com/a',
+          url: 'https://canknowpy.com/a',
           depth: 1,
         } as any),
       );
       expect((result.tasks || []).map((t) => t.payload.url)).toEqual([
-        'https://yewsearch.com/next',
+        'https://canknowpy.com/next',
       ]);
     }
   });
@@ -185,11 +185,11 @@ describe('Crawler Integration', () => {
       body: `<html><body>${links
         .map((href) => `<a href="${href}">x</a>`)
         .join('')}</body></html>`,
-      url: 'https://yewsearch.com',
+      url: 'https://canknowpy.com',
     });
     const result = await makeIntegration(async () => new Set()).runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com',
+        url: 'https://canknowpy.com',
         depth: 0,
       } as any),
     );
@@ -203,8 +203,8 @@ describe('Crawler Integration', () => {
     ]);
     const queued = tasks.map((t) => t.payload.url).sort();
     expect(queued).toEqual([
-      'https://yewsearch.com/index.php?section=2&title=Foo',
-      'https://yewsearch.com/page?a=1&b=2',
+      'https://canknowpy.com/index.php?section=2&title=Foo',
+      'https://canknowpy.com/page?a=1&b=2',
     ]);
     expect(queued.join(' ')).not.toContain('amp');
   });
@@ -215,12 +215,12 @@ describe('Crawler Integration', () => {
       status: 200,
       contentType: 'text/html',
       body: '<a href="/shared">x</a>',
-      url: 'https://yewsearch.com/other',
+      url: 'https://canknowpy.com/other',
     });
     const fromB = (
       await makeIntegration(async () => new Set()).runTask(
         new CrawlerTask('crawlPage', {
-          url: 'https://yewsearch.com/other',
+          url: 'https://canknowpy.com/other',
           depth: 0,
         } as any),
       )
@@ -245,20 +245,20 @@ describe('Crawler Integration', () => {
       '/index.php?title=Jesse_Gray',
     ]);
     expect(tasks.map((t) => t.payload.url).sort()).toEqual([
-      'https://yewsearch.com/index.php?title=Jesse_Gray',
-      'https://yewsearch.com/wiki/Cynthia_Breazeal',
+      'https://canknowpy.com/index.php?title=Jesse_Gray',
+      'https://canknowpy.com/wiki/Cynthia_Breazeal',
     ]);
   });
 
   it('skips fetch when URL was already crawled', async () => {
     (global as any).fetch = jest.fn();
     const integration = makeIntegration(async () => {
-      return new Set(['https://yewsearch.com/a']);
+      return new Set(['https://canknowpy.com/a']);
     });
 
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com/a',
+        url: 'https://canknowpy.com/a',
         depth: 0,
       } as any),
     );
@@ -274,7 +274,7 @@ describe('Crawler Integration', () => {
 
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://www.yewsearch.com/a',
+        url: 'https://www.canknowpy.com/a',
         depth: 0,
       } as any),
     );

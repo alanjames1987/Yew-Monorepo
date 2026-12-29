@@ -65,4 +65,4 @@ Every page in Canknowpy is in the sidebar, grouped the same way as these docs:
 | Admin | [Users](/homelab/admin/users), [Organizations](/homelab/admin/organizations), [Teams](/homelab/admin/teams) |
 | Account | [Settings](/homelab/account/settings), [Profile](/homelab/account/profile), [Sessions](/homelab/account/sessions), [API Keys](/homelab/account/api-keys), [OAuth Tokens](/homelab/account/oauth-tokens) |
 
-At the bottom of the sidebar, **Stuck? Ask about Canknowpy** opens [answers.yewsearch.com](https://answers.yewsearch.com) in a new tab, **Dark Mode** / **Light Mode** switches the theme and **Logout** ends your session. The button at the top collapses the sidebar to icons.
+At the bottom of the sidebar, **Stuck? Ask about Canknowpy** opens [answers.canknowpy.com](https://answers.canknowpy.com) in a new tab, **Dark Mode** / **Light Mode** switches the theme and **Logout** ends your session. The button at the top collapses the sidebar to icons.

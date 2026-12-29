@@ -81,4 +81,4 @@ How often a sync runs is set separately, on the integration's **Sync Settings** 
 | `NT_STATUS_OBJECT_NAME_NOT_FOUND` | The base directory doesn't exist |
 | `Connection to ... failed` | The server's address or port is wrong, or a firewall blocks it |
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

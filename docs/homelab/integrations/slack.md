@@ -84,4 +84,4 @@ An edit to a reply only shows up when something else in its thread changes. Clic
 
 **The error says "missing_scope".** The app was created without one of the scopes above. Add it under **OAuth & Permissions**, reinstall the app, and paste the new token.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

@@ -1,6 +1,6 @@
 # Website
 
-The Canknowpy marketing site at https://www.yewsearch.com, built with
+The Canknowpy marketing site at https://www.canknowpy.com, built with
 [Astro](https://astro.build/) and Tailwind.
 
 ## Layout
@@ -39,9 +39,9 @@ list they loaded, or a "can't be loaded" message.
 
 | Var                       | Default                                           |
 | ------------------------- | ------------------------------------------------- |
-| `PUBLIC_GET_STARTED_URL`  | `https://docs.yewsearch.com/homelab/getting-started/` |
-| `PUBLIC_DOCS_URL`         | `https://docs.yewsearch.com`                      |
-| `PUBLIC_API_DOCS_URL`     | `https://api.yewsearch.com/docs`                  |
+| `PUBLIC_GET_STARTED_URL`  | `https://docs.canknowpy.com/homelab/getting-started/` |
+| `PUBLIC_DOCS_URL`         | `https://docs.canknowpy.com`                      |
+| `PUBLIC_API_DOCS_URL`     | `https://api.canknowpy.com/docs`                  |
 | `PUBLIC_GITHUB_URL`       | empty (not used by any page yet)                  |
 | `PUBLIC_DISCORD_URL`      | empty (not used by any page yet)                  |
 
@@ -49,7 +49,7 @@ The Integrations pages also read this one when they render, not at build time:
 
 | Var           | Default                     |
 | ------------- | --------------------------- |
-| `YEW_API_URL` | `https://api.yewsearch.com` |
+| `YEW_API_URL` | `https://api.canknowpy.com` |
 
 ## Docker
 

@@ -8,18 +8,18 @@ On top of search it can write a summary of your top results with links to its so
 
 ![A search in Canknowpy: the summary streams in above the results and cites the page it used](docs/static/img/search-demo.gif)
 
-The [docs](https://docs.yewsearch.com/homelab/getting-started/) have a short video for each setup step, from creating the first user to connecting Claude over MCP.
+The [docs](https://docs.canknowpy.com/homelab/getting-started/) have a short video for each setup step, from creating the first user to connecting Claude over MCP.
 
 ## Install
 
-Canknowpy runs with Docker Compose. Follow [Install With Docker](https://docs.yewsearch.com/homelab/installation/docker), then [First-Time Setup](https://docs.yewsearch.com/homelab/installation/first-time-setup) to create your first user.
+Canknowpy runs with Docker Compose. Follow [Install With Docker](https://docs.canknowpy.com/homelab/installation/docker), then [First-Time Setup](https://docs.canknowpy.com/homelab/installation/first-time-setup) to create your first user.
 
 ## Documentation
 
-Docs site: **https://docs.yewsearch.com**
+Docs site: **https://docs.canknowpy.com**
 
-- [Homelab docs](https://docs.yewsearch.com/homelab/getting-started/): installing and using Canknowpy
-- [Developer docs](https://docs.yewsearch.com/dev/getting-started/architecture): architecture, backend and frontend standards, integrations, testing and the roadmap
+- [Homelab docs](https://docs.canknowpy.com/homelab/getting-started/): installing and using Canknowpy
+- [Developer docs](https://docs.canknowpy.com/dev/getting-started/architecture): architecture, backend and frontend standards, integrations, testing and the roadmap
 
 The source is in `docs/`: `docs/homelab` and `docs/developer-docs`. To run the docs site locally:
 
@@ -31,13 +31,13 @@ npm run start
 
 It opens at `http://localhost:3000`.
 
-To run Canknowpy itself for development, see [Local Deployment](https://docs.yewsearch.com/dev/getting-started/local-deployment).
+To run Canknowpy itself for development, see [Local Deployment](https://docs.canknowpy.com/dev/getting-started/local-deployment).
 
 ## Project Status
 
 Canknowpy is in **alpha**. Expect changes between releases, and back up your data before you upgrade.
 
-The self-hosted homelab version and the knowledge engine features (summaries, the agent and MCP) have shipped. Organizations, teams, invitations and permissions have shipped. The hosted business tier, and API keys with narrower permissions than their owner, are in progress. See the [roadmap](https://docs.yewsearch.com/dev/roadmap).
+The self-hosted homelab version and the knowledge engine features (summaries, the agent and MCP) have shipped. Organizations, teams, invitations and permissions have shipped. The hosted business tier, and API keys with narrower permissions than their owner, are in progress. See the [roadmap](https://docs.canknowpy.com/dev/roadmap).
 
 ## Monorepo Structure
 
@@ -47,7 +47,7 @@ The self-hosted homelab version and the knowledge engine features (summaries, th
 - `proxy`: Tor proxy for the optional web crawler add-on
 - `docs`: documentation site (Docusaurus)
 - `website`: marketing website (Astro)
-- `answers`: answers.yewsearch.com, Canknowpy answering questions from its own docs
+- `answers`: answers.canknowpy.com, Canknowpy answering questions from its own docs
 - `observability`: Grafana dashboards and data sources, and the scripts that upload them
 - `ai`: instructions and skills for AI coding agents (`CLAUDE.md`, `AGENTS.md` and `GEMINI.md` point here)
 - `lab`: scripted tests and experiments against a running system
@@ -64,7 +64,7 @@ Deployment code (homelab, AWS and Hetzner) lives in a separate repository.
 - Optional add-ons: the agent, and the web crawler (a headless browser plus a Tor proxy).
 - Observability: structured logs, Prometheus metrics and OpenTelemetry traces.
 
-A basic homelab install is five containers: Postgres, OpenSearch, Hatchet, the backend and the frontend. See [Install With Docker](https://docs.yewsearch.com/homelab/installation/docker).
+A basic homelab install is five containers: Postgres, OpenSearch, Hatchet, the backend and the frontend. See [Install With Docker](https://docs.canknowpy.com/homelab/installation/docker).
 
 ## License
 
@@ -72,16 +72,16 @@ Canknowpy uses a fair-code licensing model. See:
 
 - `LICENSE.md`
 - `LICENSE_COMMERCIAL.md`
-- [License FAQ](https://docs.yewsearch.com/homelab/license/faq)
+- [License FAQ](https://docs.canknowpy.com/homelab/license/faq)
 
 ## Quick Links
 
-- Docs: https://docs.yewsearch.com
-- Getting started: https://docs.yewsearch.com/homelab/getting-started/
-- Installation: https://docs.yewsearch.com/homelab/installation/docker
-- Architecture: https://docs.yewsearch.com/dev/getting-started/architecture
-- Roadmap: https://docs.yewsearch.com/dev/roadmap
-- Try it on the docs: https://answers.yewsearch.com
+- Docs: https://docs.canknowpy.com
+- Getting started: https://docs.canknowpy.com/homelab/getting-started/
+- Installation: https://docs.canknowpy.com/homelab/installation/docker
+- Architecture: https://docs.canknowpy.com/dev/getting-started/architecture
+- Roadmap: https://docs.canknowpy.com/dev/roadmap
+- Try it on the docs: https://answers.canknowpy.com
 
 <!--
 

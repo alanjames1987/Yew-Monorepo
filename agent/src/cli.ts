@@ -9,7 +9,7 @@ import { AgentBootstrapRequest, AgentStreamEvent } from "./types";
 // Thin HTTP client only - no agent logic lives here. Talks directly to
 // a running agent server (local or remote), bypassing the backend's
 // search/agent route entirely. For local/isolated testing: e.g. run
-// MCP_SERVER_URL=https://api.yewsearch.com/mcp pnpm run start:dev in one
+// MCP_SERVER_URL=https://api.canknowpy.com/mcp pnpm run start:dev in one
 // terminal, then this CLI in another, to exercise real agent reasoning
 // against real data without deploying anything. See Trello card
 // uiO3yWuw for the full design history.

@@ -164,7 +164,7 @@ The browser won't start until the proxy is healthy, so a proxy stuck connecting 
 
 **Pages fail with 429 or 503.** The site is limiting requests. The crawler asks the proxy for a new address and retries on its own. The proxy log shows `Identity rotated (on-demand)` each time. If a site keeps refusing, it may block Tor entirely.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
 
 ## Removing the Crawler
 

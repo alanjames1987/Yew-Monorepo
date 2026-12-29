@@ -5,12 +5,12 @@
  */
 
 // Read when the page renders, not when the site is built
-const apiUrl = (process.env.YEW_API_URL || 'https://api.yewsearch.com').replace(
+const apiUrl = (process.env.YEW_API_URL || 'https://api.canknowpy.com').replace(
   /\/+$/,
   '',
 );
 const docsUrl = (
-  process.env.PUBLIC_DOCS_URL || 'https://docs.yewsearch.com'
+  process.env.PUBLIC_DOCS_URL || 'https://docs.canknowpy.com'
 ).replace(/\/+$/, '');
 
 // Enough to keep the API from seeing every visit, short enough that a release

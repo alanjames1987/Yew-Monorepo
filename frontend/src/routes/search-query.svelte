@@ -51,7 +51,7 @@
     query: Record<string, unknown>;
     source: string;
     // Where the search came from - for searches made through
-    // answers.yewsearch.com, the visitor. Null for older searches.
+    // answers.canknowpy.com, the visitor. Null for older searches.
     ipAddress: string | null;
     createdAt: string;
   }

@@ -8,12 +8,12 @@ import node from "@astrojs/node";
 
 // https://astro.build/config
 export default defineConfig({
-  site: "https://www.yewsearch.com",
+  site: "https://www.canknowpy.com",
   integrations: [
     mdx(),
     // The Integrations page renders on each request, so the sitemap has to
     // be told about it
-    sitemap({ customPages: ["https://www.yewsearch.com/integrations"] }),
+    sitemap({ customPages: ["https://www.canknowpy.com/integrations"] }),
     icon(),
   ],
   // Static, except pages that say `prerender = false` (the Integrations
@@ -32,6 +32,6 @@ export default defineConfig({
     port: 8443,
     // The production container serves the site with `astro preview`, which
     // (since Astro 6) answers 403 to any hostname not listed here.
-    allowedHosts: ['yewsearch.com', 'www.yewsearch.com'],
+    allowedHosts: ['canknowpy.com', 'www.canknowpy.com'],
   }
 });

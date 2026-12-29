@@ -412,11 +412,11 @@
       Canknowpy is a self-hosted search engine for your own email, files and
       sites.
       <a
-        href="https://docs.yewsearch.com/homelab/getting-started/"
+        href="https://docs.canknowpy.com/homelab/getting-started/"
         class="text-primary hover:underline">Run your own</a
       >
       or
-      <a href="https://yewsearch.com" class="text-primary hover:underline"
+      <a href="https://canknowpy.com" class="text-primary hover:underline"
         >learn more</a
       >.
     </footer>

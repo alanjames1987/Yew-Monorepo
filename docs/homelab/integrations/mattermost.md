@@ -53,4 +53,4 @@ Direct messages are off by default. Turn on **Include direct messages** to add t
 
 **Adding it fails.** Check the address, including `http` or `https`. If both run in Docker, `localhost` means Canknowpy's own container, so use the server's name or IP address.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

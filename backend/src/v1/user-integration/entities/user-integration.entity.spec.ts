@@ -52,7 +52,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create a test user first
     const user = new UserEntity();
     user.name = 'Test User';
-    user.email = `${uuidv7()}@yewsearch.com`;
+    user.email = `${uuidv7()}@canknowpy.com`;
     user.password = 'password123';
     await userRepo.save(user);
 
@@ -99,7 +99,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create a test user first
     const user = new UserEntity();
     user.name = 'Test User';
-    user.email = `${uuidv7()}@yewsearch.com`;
+    user.email = `${uuidv7()}@canknowpy.com`;
     user.password = 'password123';
     await userRepo.save(user);
 
@@ -140,7 +140,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     const user = new UserEntity();
     user.name = 'Test User';
-    user.email = `${uuidv7()}@yewsearch.com`;
+    user.email = `${uuidv7()}@canknowpy.com`;
     user.password = 'password123';
     await userRepo.save(user);
 

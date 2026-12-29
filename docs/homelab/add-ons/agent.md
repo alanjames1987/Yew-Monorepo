@@ -90,7 +90,7 @@ The page checks again at most every 30 seconds, so reload it after the agent is 
 
 **The Agent tab shows an error.** Read the agent's log as above. If the agent can't reach the backend, the log shows connection errors to `yew-backend:8443/mcp`.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
 
 ## Removing the Agent
 

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.yewsearch.com/sitemap-index.xml
+Sitemap: https://www.canknowpy.com/sitemap-index.xml

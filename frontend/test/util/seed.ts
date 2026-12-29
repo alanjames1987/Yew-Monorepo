@@ -110,7 +110,7 @@ export async function seedOAuthConsent(
     [
       clientId,
       clientName,
-      JSON.stringify(['https://app.yewsearch.com/#/oauth-register']),
+      JSON.stringify(['https://app.canknowpy.com/#/oauth-register']),
     ],
   );
   const { rows } = await db.query<{ id: string }>(

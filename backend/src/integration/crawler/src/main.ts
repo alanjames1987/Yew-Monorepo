@@ -559,7 +559,7 @@ export class CrawlerIntegration extends BaseIntegration {
       // client-rendered SPA does afterward (e.g. a router setting
       // document.title once hydration finishes). That race is invisible
       // on a single uncontended request but shows up under concurrent
-      // crawl load: confirmed live against docs.yewsearch.com, where
+      // crawl load: confirmed live against docs.canknowpy.com, where
       // most pages under crawl load came back with the generic shell
       // title instead of their real one. networkidle2 (allow up to 2
       // in-flight connections, not 0) avoids hanging forever on pages

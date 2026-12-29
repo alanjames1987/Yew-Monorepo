@@ -95,7 +95,7 @@ export class SearchQueryEntity {
 
   // Address the search came from (req.ip). Behind Traefik that's the
   // client's real address (main.ts trusts one proxy hop); for a server
-  // calling on its visitors' behalf with an API key (answers.yewsearch.com)
+  // calling on its visitors' behalf with an API key (answers.canknowpy.com)
   // it's the visitor address that server forwards in X-Forwarded-For. Only
   // the search's owner sees it (the API is user-scoped). Null for rows from
   // before this column.

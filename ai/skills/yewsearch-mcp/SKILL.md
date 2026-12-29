@@ -1,6 +1,6 @@
 ---
 name: yewsearch-mcp
-description: Use when querying a user's indexed Canknowpy content through the deployed MCP endpoint at api.yewsearch.com, including search and reading matching records.
+description: Use when querying a user's indexed Canknowpy content through the deployed MCP endpoint at api.canknowpy.com, including search and reading matching records.
 ---
 
 # Skill: Canknowpy MCP
@@ -26,7 +26,7 @@ other `.env-services` value.
 Send JSON-RPC 2.0 `POST` requests to:
 
 ```text
-https://api.yewsearch.com/mcp
+https://api.canknowpy.com/mcp
 ```
 
 Use `Content-Type: application/json` and

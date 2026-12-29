@@ -520,7 +520,7 @@ export class OauthFlowController {
 
   // Builds redirectUri + params. When redirectUri already has a hash
   // fragment (true for every frontend-route redirect_uri we hand out
-  // ourselves, e.g. "https://app.yewsearch.com/#/oauth-register" or our own
+  // ourselves, e.g. "https://app.canknowpy.com/#/oauth-register" or our own
   // "#/oauth-approve"), the params are merged into that hash's own query
   // string (#/route?params) rather than placed ahead of the hash
   // (?params#/route). svelte-spa-router only avoids a full page reload

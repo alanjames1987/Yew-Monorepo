@@ -9,7 +9,7 @@
 
   // No authGuard on this route - see Trello card bkKiPFVY. The backend's
   // /oauth/authorize and /oauth/consent redirect here via a registered
-  // client's redirect_uri ("https://app.yewsearch.com/#/oauth-register"),
+  // client's redirect_uri ("https://app.canknowpy.com/#/oauth-register"),
   // with ?code=...&state=... merged into the hash's own query string
   // (#/oauth-register?code=...) rather than ahead of the hash - see
   // OauthFlowController.buildRedirectUrl. That landing can happen before

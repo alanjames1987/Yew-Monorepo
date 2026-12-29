@@ -55,4 +55,4 @@ Everyone you share this integration with can find every issue it indexed, includ
 
 **The error says "answered 404".** One of the names in the list is misspelled, or the token can't see it.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

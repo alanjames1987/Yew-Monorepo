@@ -1,11 +1,11 @@
 # Answers
 
-The public page at answers.yewsearch.com: ask anything about Canknowpy,
+The public page at answers.canknowpy.com: ask anything about Canknowpy,
 answered from Canknowpy's own docs.
 
 It's a small SvelteKit app in front of the normal Canknowpy API. The server holds
-the API key of one Canknowpy account (`answers@yewsearch.com`), whose only source
-is a Crawler integration over docs.yewsearch.com. Visitors never log in, and
+the API key of one Canknowpy account (`answers@canknowpy.com`), whose only source
+is a Crawler integration over docs.canknowpy.com. Visitors never log in, and
 the key, the account and the config ids stay on the server (see
 `.env.example`).
 

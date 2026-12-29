@@ -71,4 +71,4 @@ It indexes your whole Dropbox, including folders others shared with you that you
 
 **A sync stops with "too_many_requests".** Dropbox limits how fast an app can read. Canknowpy waits and tries again.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

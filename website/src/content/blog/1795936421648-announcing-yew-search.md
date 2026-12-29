@@ -100,9 +100,9 @@ If you want the details on where we stand, read the [license](/licensing) and th
 
 Over the next few weeks I'll be writing about what makes Canknowpy different and why I think it can surpass the competition, how Canknowpy's indexers and hybrid search work under the hood, and how you can use Canknowpy to make managing your digital life better.
 
-For now, try it. The [installation instructions](https://docs.yewsearch.com/homelab/installation/docker) are [here](https://docs.yewsearch.com/homelab/installation/docker).
+For now, try it. The [installation instructions](https://docs.canknowpy.com/homelab/installation/docker) are [here](https://docs.canknowpy.com/homelab/installation/docker).
 
-If you want to know where Canknowpy is going and why, check out the [roadmap](https://docs.yewsearch.com/dev/roadmap/), the [license](/licensing) and the [our principles](/principles).
+If you want to know where Canknowpy is going and why, check out the [roadmap](https://docs.canknowpy.com/dev/roadmap/), the [license](/licensing) and the [our principles](/principles).
 
 I built Canknowpy because I was tired of hunting for my own data. I hope it means you never have to again.
 

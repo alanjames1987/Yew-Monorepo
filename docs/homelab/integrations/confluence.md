@@ -63,4 +63,4 @@ Everyone you share this integration with can find every page it indexed.
 
 **The error says "has no space".** The key in **Spaces** is misspelled, or you can't see that space. A space's key is in its address, after `/spaces/`.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

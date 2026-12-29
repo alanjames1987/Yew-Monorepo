@@ -36,7 +36,7 @@ as due for a refresh, not as more authoritative than reality.
    things live: `backend/` (NestJS/TypeORM/Postgres, plugin-based
    integration architecture under `backend/src/integration/`), `frontend/`
    (Svelte), `website/`, `docs/` (Docusaurus), `agent/` (the optional
-   agent service), `answers/` (answers.yewsearch.com), `proxy/` (the
+   agent service), `answers/` (answers.canknowpy.com), `proxy/` (the
    crawler's Tor proxy), `ai/` (this skill tree, plus
    `ai/policies/core.md` and `ai/workflows/`), `lab/alan/` (personal scratch
    tools, not product code). Code comments sometimes cite a file under

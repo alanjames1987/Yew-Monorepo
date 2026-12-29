@@ -16,10 +16,10 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: ['app-dev.yewsearch.com', 'localhost'],
+    allowedHosts: ['app-dev.canknowpy.com', 'localhost'],
     proxy: {
       '/api': {
-        target: 'https://api.yewsearch.com',
+        target: 'https://api.canknowpy.com',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

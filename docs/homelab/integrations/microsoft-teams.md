@@ -18,7 +18,7 @@ Microsoft Teams needs a work or school account on Microsoft 365, such as `you@yo
 :::
 
 :::note New
-This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.yewsearch.com](https://answers.yewsearch.com).
+This integration is in early testing and should not be used in a production environment. If something doesn't work, tell us at [answers.canknowpy.com](https://answers.canknowpy.com).
 :::
 
 :::tip Already set up Microsoft Outlook?
@@ -84,4 +84,4 @@ Everyone you share this integration with can find every conversation it indexed,
 
 **The integration shows ⚠ Needs re-auth.** The client secret expired, or access was revoked. Create a new secret, reconfigure, and click **Connect to Microsoft Teams** again.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

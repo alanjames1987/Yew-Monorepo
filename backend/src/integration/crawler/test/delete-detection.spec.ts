@@ -18,7 +18,7 @@ describe('CrawlerIntegration delete detection', () => {
   const makeIntegration = (knownIds: Set<string>, refreshMode = 'always') =>
     new CrawlerIntegration(
       new CrawlerAuthCredentials({
-        seedUrl: 'https://yewsearch.com',
+        seedUrl: 'https://canknowpy.com',
         maxDepth: 2,
         refreshMode,
       } as any),
@@ -56,33 +56,33 @@ describe('CrawlerIntegration delete detection', () => {
   });
 
   it('emits a delete output for a previously-known URL now returning 404', async () => {
-    mockFetch({ status: 404, url: 'https://yewsearch.com/gone' });
+    mockFetch({ status: 404, url: 'https://canknowpy.com/gone' });
 
     const integration = makeIntegration(
-      new Set(['https://yewsearch.com/gone']),
+      new Set(['https://canknowpy.com/gone']),
     );
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com/gone',
+        url: 'https://canknowpy.com/gone',
         depth: 0,
       } as any),
     );
 
     expect(result.output).toHaveLength(1);
     expect(result.output[0].deleted).toBe(true);
-    expect(result.output[0].id).toBe('https://yewsearch.com/gone');
+    expect(result.output[0].id).toBe('https://canknowpy.com/gone');
     expect(result.tasks).toEqual([]);
   });
 
   it('does not emit a delete for a previously-known URL still returning 200', async () => {
-    mockFetch({ status: 200, url: 'https://yewsearch.com/kept' });
+    mockFetch({ status: 200, url: 'https://canknowpy.com/kept' });
 
     const integration = makeIntegration(
-      new Set(['https://yewsearch.com/kept']),
+      new Set(['https://canknowpy.com/kept']),
     );
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com/kept',
+        url: 'https://canknowpy.com/kept',
         depth: 0,
       } as any),
     );
@@ -91,12 +91,12 @@ describe('CrawlerIntegration delete detection', () => {
   });
 
   it('does not emit a delete for a URL discovered for the first time that 404s', async () => {
-    mockFetch({ status: 404, url: 'https://yewsearch.com/never-existed' });
+    mockFetch({ status: 404, url: 'https://canknowpy.com/never-existed' });
 
     const integration = makeIntegration(new Set());
     const result = await integration.runTask(
       new CrawlerTask('crawlPage', {
-        url: 'https://yewsearch.com/never-existed',
+        url: 'https://canknowpy.com/never-existed',
         depth: 0,
       } as any),
     );

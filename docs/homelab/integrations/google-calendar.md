@@ -106,4 +106,4 @@ Clicking a result opens the event in Google Calendar. Cancelled events are remov
 
 **Canknowpy shows "OAuth session expired. Please try again."** The sign-in took more than 5 minutes. Start again from **Add Integration**.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

@@ -52,7 +52,7 @@ describe('UserEntity (Postgres Integration)', () => {
     const user = new UserEntity();
     user.name = 'Test User';
     // this intentionally has a space at the beginning and end to test the trim function
-    user.email = ` ${uuidv7()}@yewsearch.com `;
+    user.email = ` ${uuidv7()}@canknowpy.com `;
     user.password = passwordRaw;
 
     await repo.save(user);
@@ -87,7 +87,7 @@ describe('UserEntity (Postgres Integration)', () => {
 
     const user = new UserEntity();
     user.name = 'Test User';
-    user.email = ` ${uuidv7()}@yewsearch.com `;
+    user.email = ` ${uuidv7()}@canknowpy.com `;
     user.password = 'mySuperSecretPassword123';
 
     await repo.save(user);

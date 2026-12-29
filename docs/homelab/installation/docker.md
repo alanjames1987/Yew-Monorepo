@@ -408,7 +408,7 @@ If a container won't start, read its log, replacing `backend` with the container
 docker compose logs backend --tail 100
 ```
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
 
 ## Next Steps
 

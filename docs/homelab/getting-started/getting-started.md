@@ -25,7 +25,7 @@ Canknowpy ranks results in up to three stages:
 
 ## See It Working
 
-[answers.yewsearch.com](https://answers.yewsearch.com) is Canknowpy running over these docs. Ask it a question and you get results, a summary with its sources, and the agent, the same way your own install works on your data. Nothing to install, and no account needed.
+[answers.canknowpy.com](https://answers.canknowpy.com) is Canknowpy running over these docs. Ask it a question and you get results, a summary with its sources, and the agent, the same way your own install works on your data. Nothing to install, and no account needed.
 
 ## How It Fits Together
 

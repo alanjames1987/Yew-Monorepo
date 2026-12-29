@@ -49,4 +49,4 @@ Everyone you share this integration with can find every task it indexed.
 
 **The integration shows ⚠ Needs re-auth.** The token was deleted. Create a new one and update the integration's settings.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

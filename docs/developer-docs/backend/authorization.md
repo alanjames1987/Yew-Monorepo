@@ -97,7 +97,7 @@ cookie: {
 }
 ```
 
-`sessionCookieDomain` (`src/common/config/deployment.ts`) gives `SESSION_DOMAIN` only in production, and only when it's set. With no domain the cookie belongs to the backend's own host, which works on any domain, IP or `localhost`. The hosted service sets `SESSION_DOMAIN=yewsearch.com` to share the cookie across its subdomains. There's no `yewsearch.com` fallback, so a self-hosted install can run with `NODE_ENV=production`.
+`sessionCookieDomain` (`src/common/config/deployment.ts`) gives `SESSION_DOMAIN` only in production, and only when it's set. With no domain the cookie belongs to the backend's own host, which works on any domain, IP or `localhost`. The hosted service sets `SESSION_DOMAIN=canknowpy.com` to share the cookie across its subdomains. There's no `canknowpy.com` fallback, so a self-hosted install can run with `NODE_ENV=production`.
 
 Note this is **not** `secure: true` / `sameSite: 'strict'`. `secure: true` would break cookies entirely behind Traefik's HTTP-to-the-backend forwarding, and `sameSite: 'lax'` (not `'strict'`) is what is deployed.
 
@@ -179,7 +179,7 @@ The MCP endpoint (`/mcp`, `src/mcp/mcp-http.controller.ts`) uses its own guard, 
 2. Otherwise, the same bearer token as an API key (`ApiKeyAuthService.resolveUserId()`), so the agent can call back in with whichever credential started the run.
 3. With no bearer token, the session cookie (`request.session.userId`).
 
-On failure it returns 401 with a `WWW-Authenticate: Bearer resource_metadata="https://api.yewsearch.com/.well-known/oauth-protected-resource"` header (plus `error="invalid_token"` when a bearer token was rejected), which is how an MCP client discovers where to authenticate.
+On failure it returns 401 with a `WWW-Authenticate: Bearer resource_metadata="https://api.canknowpy.com/.well-known/oauth-protected-resource"` header (plus `error="invalid_token"` when a bearer token was rejected), which is how an MCP client discovers where to authenticate.
 
 The guard also handles MCP auditing. It prefixes `request.requestId` with `mcp-`, so every log line for the request is marked as MCP traffic, and it logs one line per request with the user, the JSON-RPC method, and for `tools/call`, the tool name and arguments.
 
@@ -187,7 +187,7 @@ The guard also handles MCP auditing. It prefixes `request.requestId` with `mcp-`
 
 `src/v1/oauth-flow/oauth-flow.controller.ts` implements the OAuth 2.1 authorization-code flow that MCP clients use. These routes are not versioned (`@Controller()` with no `version`):
 
-- `GET /.well-known/oauth-protected-resource` - protected resource metadata (`resource` is `https://api.yewsearch.com/mcp`).
+- `GET /.well-known/oauth-protected-resource` - protected resource metadata (`resource` is `https://api.canknowpy.com/mcp`).
 - `GET /.well-known/oauth-authorization-server` - authorization server metadata. It advertises `response_types_supported: ['code']`, `grant_types_supported: ['authorization_code', 'refresh_token']`, `code_challenge_methods_supported: ['S256']`, and `token_endpoint_auth_methods_supported: ['none']` (public clients only).
 - `POST /register` - dynamic client registration. Requires `redirect_uris`.
 - `GET /oauth/authorize` - validates the request and redirects to the frontend consent screen (`#/oauth-approve`). If the user already consented to this client, it issues a code and redirects straight back to the client.
@@ -206,7 +206,7 @@ PKCE is required and only `S256` is accepted. Lifetimes:
 
 Codes and tokens are random 32-byte base64url strings. Codes are rows in `oauth_code`, deleted as they're redeemed. Access and refresh tokens are one row per issued token, which is both what the guard checks (not revoked, not expired) and the record used for management. Users can list and revoke clients, consents, and tokens through the `/v1/oauth-client`, `/v1/oauth-consent`, `/v1/oauth-access-token`, and `/v1/oauth-refresh-token` endpoints.
 
-The issuer and resource URIs are currently fixed to `https://api.yewsearch.com` in `src/v1/oauth-flow/oauth-flow.constants.ts` (`OAUTH_ISSUER`, `MCP_CANONICAL_RESOURCE_URI`, `PROTECTED_RESOURCE_METADATA_URL`). They are not read from configuration, so a self-hosted deployment on another domain advertises the wrong URLs.
+The issuer and resource URIs are currently fixed to `https://api.canknowpy.com` in `src/v1/oauth-flow/oauth-flow.constants.ts` (`OAUTH_ISSUER`, `MCP_CANONICAL_RESOURCE_URI`, `PROTECTED_RESOURCE_METADATA_URL`). They are not read from configuration, so a self-hosted deployment on another domain advertises the wrong URLs.
 
 OAuth consents have a `scope` column, but there is no scope system. An OAuth token acts as its owning user, like an API key.
 

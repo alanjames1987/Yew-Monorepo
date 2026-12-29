@@ -57,4 +57,4 @@ Everyone you share this integration with can find every issue it indexed, includ
 
 **The first sync pauses.** GitHub allows 5,000 requests an hour. Canknowpy waits for the limit to reset and carries on.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.

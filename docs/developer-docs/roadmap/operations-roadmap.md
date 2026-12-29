@@ -14,7 +14,7 @@ What production receives today is structured logs (with `requestId` and, for bac
 
 ## Website and Docs Traffic Analytics (Matomo)
 
-**Resolved.** A Matomo instance runs on the production homelab server at `analytics.yewsearch.com`. The tracker endpoints are public, and the admin UI is guarded by Matomo's own login. Each site has its own Matomo site ID: the marketing website is site 1 (snippet in `website/src/layouts/Layout.astro`), the docs are site 2 (snippet in `docs/docusaurus.config.ts`, with `docs/src/clientModules/matomo.ts` tracking client-side page changes), and answers.yewsearch.com is site 3 (snippet in `answers/src/app.html`).
+**Resolved.** A Matomo instance runs on the production homelab server at `analytics.canknowpy.com`. The tracker endpoints are public, and the admin UI is guarded by Matomo's own login. Each site has its own Matomo site ID: the marketing website is site 1 (snippet in `website/src/layouts/Layout.astro`), the docs are site 2 (snippet in `docs/docusaurus.config.ts`, with `docs/src/clientModules/matomo.ts` tracking client-side page changes), and answers.canknowpy.com is site 3 (snippet in `answers/src/app.html`).
 
 Docker image pull counts are visible without extra tracking. Releases go to the GitLab container registry (internal, no pull counts), and also to Docker Hub (`alanjames1987/yewsearch-<service>`) and GitHub's registry (GHCR), which are public and both show pull counts.
 

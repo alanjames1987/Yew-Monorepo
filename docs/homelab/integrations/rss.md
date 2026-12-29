@@ -46,4 +46,4 @@ If a feed asks for a username and password, put them in the address: `https://us
 
 **The error says "answered 403" or "answered 404".** The site blocks feed readers, or the feed has moved. Open the address in your browser to check.
 
-**Still stuck?** Ask at [answers.yewsearch.com](https://answers.yewsearch.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
+**Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
