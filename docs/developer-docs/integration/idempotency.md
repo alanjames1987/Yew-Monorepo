@@ -60,7 +60,7 @@ Crawler, FTP and SMB use `getContentState()` to decide by age, following their `
 | `stale_only` | Also fetch ids whose copy is older than `refreshIntervalMinutes` (default 1440) |
 | `always` | Fetch everything on every sync |
 
-Jellyfin compares the Etag it stored with each item's current Etag and re-downloads only changed items.
+Jellyfin compares the Etag it stored with each item's current Etag and re-downloads only changed items. It also stores a hash of each item's description: when only that differs, it rebuilds the record from the stored dialogue instead of downloading the subtitle again.
 
 ### Detect Removed Items
 
@@ -73,7 +73,7 @@ A user can force a full re-pull from the integration's page, which calls `POST /
 - Gmail ignores the stored `historyId` and walks the whole mailbox, without the `contentExists` filter.
 - Google Calendar ignores the stored sync token.
 - Crawler, FTP and SMB re-fetch everything the run reaches, ignoring `refreshMode`.
-- Jellyfin ignores stored Etags.
+- Jellyfin ignores stored Etags and description hashes.
 
 `forceRefetch` is never saved to `sync_state`, so the next normal poll goes back to skipping. There is no per-id force. The storage rules above still apply during a forced re-sync, so unchanged rows are not rewritten.
 

@@ -608,7 +608,7 @@ See `crawler/src/availability.ts` for a full example.
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |
 | `immich` | `start`, `listAssets` | `immich:<assetId>` | Known ids that weren't listed with a caption on any page, carried in the task payload |
-| `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` | Removed subtitle streams per item, and removed items (skipped if more than 10% of known items would go at once) |
+| `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `describeSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` (subtitles), `jellyfin:<itemId>:info` (description-only) | Removed subtitle streams and description-only records per item, and removed items (skipped if more than 10% of known items would go at once) |
 | `microsoft-teams` | `start`, `readChannel` | `microsoft-teams:<team>\|<channel>:<postId>`, `microsoft-teams:chat\|<chat>:<day>` | Threads and chat days missing from a channel's full read |
 | `nextcloud-calendar-password` | `start`, `listEvents`, `readEvents` | `nextcloud-calendar:<event path>` | Known events missing from their calendar's etag listing; every event of a calendar no longer listed |
 | `nextcloud-notes-password` | `start`, `readNotes` | `nextcloud-notes:<noteId>` | Known notes missing from the list, and notes that answer 404 |

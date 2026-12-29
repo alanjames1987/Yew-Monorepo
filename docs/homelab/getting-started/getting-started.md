@@ -5,7 +5,7 @@ sidebar_label: What Is Yew Search
 
 # What Is Yew Search
 
-Yew Search is a search engine for your own data. It copies content from the places you keep it (your Gmail, your calendar, an FTP server, websites, your Jellyfin library's subtitles) into one index on your own hardware, and lets you search all of it from one search box.
+Yew Search is a search engine for your own data. It copies content from the places you keep it (your Gmail, your calendar, an FTP server, websites, your Jellyfin library) into one index on your own hardware, and lets you search all of it from one search box.
 
 Everything runs on your machine. Your content is stored in your own Postgres and OpenSearch containers. The AI models Yew Search uses can be your own, self-hosted on [Ollama](https://ollama.com/) or a similar server, so nothing has to leave your network. You can also use a hosted provider instead, such as Anthropic or OpenAI for summaries and the agent, OpenAI or Voyage AI for embeddings, and Cohere, Jina or Voyage AI for reranking and citations.
 
