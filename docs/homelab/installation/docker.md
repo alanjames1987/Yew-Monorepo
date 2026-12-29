@@ -36,10 +36,10 @@ Make a folder for Canknowpy, and save the file below in it as `docker-compose.ya
 The file holds no passwords or keys. Those go in a separate `.env` file in step 2, which Docker Compose reads from the same folder. That way you can keep `docker-compose.yaml` in Git without publishing your secrets.
 
 ```yaml title="docker-compose.yaml"
-name: yew
+name: canknowpy
 
 networks:
-  yew:
+  canknowpy:
 
 volumes:
   postgres:
@@ -57,23 +57,23 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: yew
+      POSTGRES_USER: canknowpy
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: yew
+      POSTGRES_DB: canknowpy
     configs:
       - source: create-hatchet-database
         target: /docker-entrypoint-initdb.d/10-create-hatchet-database.sql
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U yew']
+      test: ['CMD-SHELL', 'pg_isready -U canknowpy']
       interval: 5s
       timeout: 5s
       retries: 20
     networks:
-      yew:
+      canknowpy:
         aliases:
-          - yew-postgres
+          - canknowpy-postgres
 
   opensearch:
     image: opensearchproject/opensearch:3.5.0
@@ -101,9 +101,9 @@ services:
       retries: 30
       start_period: 30s
     networks:
-      yew:
+      canknowpy:
         aliases:
-          - yew-opensearch
+          - canknowpy-opensearch
 
   hatchet:
     image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.114.2
@@ -112,21 +112,21 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://yew:${POSTGRES_PASSWORD}@yew-postgres:5432/hatchet?sslmode=disable
+      DATABASE_URL: postgresql://canknowpy:${POSTGRES_PASSWORD}@canknowpy-postgres:5432/hatchet?sslmode=disable
       SERVER_URL: http://localhost:8888
       SERVER_AUTH_COOKIE_DOMAIN: localhost
       SERVER_AUTH_SET_EMAIL_VERIFIED: 't'
       SERVER_GRPC_BIND_ADDRESS: 0.0.0.0
       SERVER_GRPC_PORT: 7077
       SERVER_GRPC_INSECURE: 't'
-      SERVER_GRPC_BROADCAST_ADDRESS: yew-hatchet:7077
-      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: yew-hatchet:7077
+      SERVER_GRPC_BROADCAST_ADDRESS: canknowpy-hatchet:7077
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: canknowpy-hatchet:7077
     volumes:
       - hatchet-config:/config
     networks:
-      yew:
+      canknowpy:
         aliases:
-          - yew-hatchet
+          - canknowpy-hatchet
 
   backend:
     image: alanjames1987/yewsearch-backend:latest
@@ -140,7 +140,7 @@ services:
         condition: service_started
     environment:
       NODE_ENV: production
-      SERVICE_NAME: yew-backend
+      SERVICE_NAME: canknowpy-backend
       HTTP_PORT: 8443
       INTEGRATIONS_ENABLED: 'true'
 
@@ -151,19 +151,19 @@ services:
       # Where Google sends you back after you connect Gmail or Calendar.
       OAUTH_REDIRECT_BASE_URL: http://localhost:8443
 
-      POSTGRES_URL: yew-postgres
+      POSTGRES_URL: canknowpy-postgres
       POSTGRES_PORT: 5432
-      POSTGRES_USERNAME: yew
+      POSTGRES_USERNAME: canknowpy
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: yew
+      POSTGRES_DB: canknowpy
 
-      OPENSEARCH_HOST: yew-opensearch
+      OPENSEARCH_HOST: canknowpy-opensearch
       OPENSEARCH_PORT: 9200
 
       HATCHET_CLIENT_TOKEN: ${HATCHET_CLIENT_TOKEN}
-      HATCHET_CLIENT_HOST_PORT: yew-hatchet:7077
+      HATCHET_CLIENT_HOST_PORT: canknowpy-hatchet:7077
       HATCHET_CLIENT_TLS_STRATEGY: none
-      HATCHET_CLIENT_API_URL: http://yew-hatchet:8888
+      HATCHET_CLIENT_API_URL: http://canknowpy-hatchet:8888
 
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
 
@@ -173,9 +173,9 @@ services:
     ports:
       - '8443:8443'
     networks:
-      yew:
+      canknowpy:
         aliases:
-          - yew-backend
+          - canknowpy-backend
 
   frontend:
     image: alanjames1987/yewsearch-frontend:latest
@@ -189,7 +189,7 @@ services:
     ports:
       - '3000:3000'
     networks:
-      - yew
+      - canknowpy
 ```
 
 ## 2. Create the `.env` File
@@ -239,7 +239,7 @@ Its status should be `Up`. Then create the token and save it in `.env`:
 
 ```bash
 TOKEN=$(docker compose exec -T hatchet /hatchet-admin token create \
-  --config /config --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52 --name yew) \
+  --config /config --tenant-id 707d0855-80ab-4e1f-a156-f1c4546cbf52 --name canknowpy) \
   && sed -i.bak "s/^HATCHET_CLIENT_TOKEN=.*/HATCHET_CLIENT_TOKEN=$TOKEN/" .env \
   && rm .env.bak
 ```
@@ -298,9 +298,9 @@ To publish on different host ports, change the left side of the `ports` entries 
 
 **Objective:** serve Canknowpy over HTTPS on your own host names, through a Traefik you already run.
 
-**Done when:** `https://yew.example.home` opens Canknowpy, and you're still logged in after reloading the page.
+**Done when:** `https://canknowpy.example.home` opens Canknowpy, and you're still logged in after reloading the page.
 
-The web app and the backend are separate addresses, so Traefik needs two host names: one for the web app, such as `yew.example.home`, and one for the backend, such as `api.yew.example.home`. Both must be under the same domain (here `example.home`). The login cookie belongs to the backend's host name, and the browser only sends it with the web app's requests when the two share a domain.
+The web app and the backend are separate addresses, so Traefik needs two host names: one for the web app, such as `canknowpy.example.home`, and one for the backend, such as `api.canknowpy.example.home`. Both must be under the same domain (here `example.home`). The login cookie belongs to the backend's host name, and the browser only sends it with the web app's requests when the two share a domain.
 
 This assumes Traefik runs in Docker with an HTTPS entrypoint named `websecure`, a certificate resolver named `letsencrypt`, and a Docker network named `traefik` that it routes through. Change those names below if yours are different. You also need Docker Compose 2.24.4 or newer here, for `!reset`.
 
@@ -314,17 +314,17 @@ This assumes Traefik runs in Docker with an HTTPS entrypoint named `websecure`, 
    services:
      backend:
        environment:
-         BACKEND_URL: https://api.yew.example.home
-         OAUTH_REDIRECT_BASE_URL: https://api.yew.example.home
-         FRONTEND_URL: https://yew.example.home
-         CORS_ORIGINS: https://yew.example.home
+         BACKEND_URL: https://api.canknowpy.example.home
+         OAUTH_REDIRECT_BASE_URL: https://api.canknowpy.example.home
+         FRONTEND_URL: https://canknowpy.example.home
+         CORS_ORIGINS: https://canknowpy.example.home
        labels:
          - traefik.enable=true
          - traefik.docker.network=traefik
-         - traefik.http.routers.yew-backend.rule=Host(`api.yew.example.home`)
-         - traefik.http.routers.yew-backend.entrypoints=websecure
-         - traefik.http.routers.yew-backend.tls.certresolver=letsencrypt
-         - traefik.http.services.yew-backend.loadbalancer.server.port=8443
+         - traefik.http.routers.canknowpy-backend.rule=Host(`api.canknowpy.example.home`)
+         - traefik.http.routers.canknowpy-backend.entrypoints=websecure
+         - traefik.http.routers.canknowpy-backend.tls.certresolver=letsencrypt
+         - traefik.http.services.canknowpy-backend.loadbalancer.server.port=8443
        # Only reachable through Traefik
        ports: !reset []
        networks:
@@ -332,20 +332,20 @@ This assumes Traefik runs in Docker with an HTTPS entrypoint named `websecure`, 
 
      frontend:
        environment:
-         BACKEND_URL: https://api.yew.example.home
+         BACKEND_URL: https://api.canknowpy.example.home
        labels:
          - traefik.enable=true
          - traefik.docker.network=traefik
-         - traefik.http.routers.yew-frontend.rule=Host(`yew.example.home`)
-         - traefik.http.routers.yew-frontend.entrypoints=websecure
-         - traefik.http.routers.yew-frontend.tls.certresolver=letsencrypt
-         - traefik.http.services.yew-frontend.loadbalancer.server.port=3000
+         - traefik.http.routers.canknowpy-frontend.rule=Host(`canknowpy.example.home`)
+         - traefik.http.routers.canknowpy-frontend.entrypoints=websecure
+         - traefik.http.routers.canknowpy-frontend.tls.certresolver=letsencrypt
+         - traefik.http.services.canknowpy-frontend.loadbalancer.server.port=3000
        ports: !reset []
        networks:
          - traefik
    ```
 
-   It changes the five addresses from [Reaching Canknowpy From Another Machine](#reaching-yew-search-from-another-machine) to the HTTPS ones, joins both containers to Traefik's network, and stops publishing ports `3000` and `8443` on the host, so Canknowpy is only reachable through Traefik.
+   It changes the five addresses from [Reaching Canknowpy From Another Machine](#reaching-canknowpy-from-another-machine) to the HTTPS ones, joins both containers to Traefik's network, and stops publishing ports `3000` and `8443` on the host, so Canknowpy is only reachable through Traefik.
 
 2. Start Canknowpy with both files:
 
@@ -355,22 +355,22 @@ This assumes Traefik runs in Docker with an HTTPS entrypoint named `websecure`, 
 
    From now on, pass both `-f` flags to every command, including `pull`, `logs` and `down`. If you use the [agent](/homelab/add-ons/agent) or the [web crawler](/homelab/add-ons/web-crawler), add their files too.
 
-3. Open `https://yew.example.home`, log in, and reload the page. You should stay logged in.
+3. Open `https://canknowpy.example.home`, log in, and reload the page. You should stay logged in.
 
 If you're logged out on every reload, the two host names aren't under the same domain, or `BACKEND_URL` doesn't match the backend's host name.
 
-With an `https` backend address, Gmail and Google Calendar work from any device. Use `https://api.yew.example.home` as the base of the redirect URI in your Google client.
+With an `https` backend address, Gmail and Google Calendar work from any device. Use `https://api.canknowpy.example.home` as the base of the redirect URI in your Google client.
 
 ### Caddy, nginx and Other Proxies
 
 Other proxies need the same two host names and the same five addresses. Keep the `ports` entries so the proxy can reach the containers, and point one host name at port `3000` and the other at `8443`. For example, with Caddy running on the same machine:
 
 ```text title="Caddyfile"
-yew.example.home {
+canknowpy.example.home {
     reverse_proxy localhost:3000
 }
 
-api.yew.example.home {
+api.canknowpy.example.home {
     reverse_proxy localhost:8443
 }
 ```

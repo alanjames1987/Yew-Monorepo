@@ -22,7 +22,7 @@ This integration is in early testing and should not be used in a production envi
 :::
 
 :::tip Already set up Microsoft Outlook?
-You can reuse its app: add the Teams permissions from [step 1](#1-register-an-app-in-microsoft-entra) and the Microsoft Teams redirect URI to the same app, then continue from [step 2](#2-configure-microsoft-teams-in-yew-search) with the same IDs and secret.
+You can reuse its app: add the Teams permissions from [step 1](#1-register-an-app-in-microsoft-entra) and the Microsoft Teams redirect URI to the same app, then continue from [step 2](#2-configure-microsoft-teams-in-canknowpy) with the same IDs and secret.
 :::
 
 ## Before You Start
@@ -30,7 +30,7 @@ You can reuse its app: add the Teams permissions from [step 1](#1-register-an-ap
 Decide the address of your backend, because Microsoft needs it now and only accepts an `https` address or `localhost`:
 
 - **Using Canknowpy only on the machine it runs on:** the default `http://localhost:8443` works.
-- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
+- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-canknowpy-from-another-machine).
 
 In the steps below, `<BACKEND_URL>` means that value.
 

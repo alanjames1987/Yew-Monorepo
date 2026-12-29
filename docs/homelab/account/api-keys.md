@@ -40,7 +40,7 @@ Authorization: Bearer <key>
 Canknowpy's MCP server is at `<BACKEND_URL>/mcp`, for example `http://localhost:8443/mcp`. Add it to your AI tool as a remote (HTTP) MCP server with the header above. For example, in Claude Code:
 
 ```bash
-claude mcp add --transport http yew http://localhost:8443/mcp \
+claude mcp add --transport http canknowpy http://localhost:8443/mcp \
   --header "Authorization: Bearer <key>"
 ```
 

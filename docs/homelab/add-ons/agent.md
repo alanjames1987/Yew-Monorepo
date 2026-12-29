@@ -31,16 +31,16 @@ services:
     environment:
       HTTP_PORT: 8600
       # The backend's MCP server, on the internal network.
-      MCP_SERVER_URL: http://yew-backend:8443/mcp
+      MCP_SERVER_URL: http://canknowpy-backend:8443/mcp
     networks:
-      yew:
+      canknowpy:
         aliases:
-          - yew-agent
+          - canknowpy-agent
 
   backend:
     environment:
       # Setting this turns the agent on.
-      AGENT_SERVICE_URL: http://yew-agent:8600
+      AGENT_SERVICE_URL: http://canknowpy-agent:8600
 ```
 
 ## 2. Start the Agent
@@ -88,7 +88,7 @@ docker compose -f docker-compose.yaml -f agent.yaml logs agent --tail 50
 
 The page checks again at most every 30 seconds, so reload it after the agent is back.
 
-**The Agent tab shows an error.** Read the agent's log as above. If the agent can't reach the backend, the log shows connection errors to `yew-backend:8443/mcp`.
+**The Agent tab shows an error.** Read the agent's log as above. If the agent can't reach the backend, the log shows connection errors to `canknowpy-backend:8443/mcp`.
 
 **Still stuck?** Ask at [answers.canknowpy.com](https://answers.canknowpy.com). It searches these docs with Canknowpy and writes an answer with links to the pages it used.
 

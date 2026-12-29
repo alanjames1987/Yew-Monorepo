@@ -4,8 +4,13 @@ const http = require('http');
 
 const { rotateIdentity, getBootstrapPercent } = require('./rotate');
 
-const HTTP_PORT = Number(process.env.YEW_PROXY_HTTP_PORT || 8080);
-const TOKEN = process.env.YEW_PROXY_TOKEN || '';
+// The YEW_ names are read as a fallback, so installs set up before the
+// Canknowpy rename keep working without changing their env.
+const HTTP_PORT = Number(
+  process.env.CANKNOWPY_PROXY_HTTP_PORT || process.env.YEW_PROXY_HTTP_PORT || 8080,
+);
+const TOKEN =
+  process.env.CANKNOWPY_PROXY_TOKEN || process.env.YEW_PROXY_TOKEN || '';
 const INTERVAL_MINUTES = Number(process.env.NEW_IDENTITY_INTERVAL_MINUTES || 10);
 
 function isAuthorized(req) {
@@ -49,7 +54,7 @@ const server = http.createServer((req, res) => {
       sendJson(res, TOKEN ? 401 : 503, {
         error: TOKEN
           ? 'Unauthorized'
-          : 'YEW_PROXY_TOKEN is not configured; on-demand rotation is disabled',
+          : 'CANKNOWPY_PROXY_TOKEN is not configured; on-demand rotation is disabled',
       });
       return;
     }

@@ -108,7 +108,7 @@ jobs:
 
       - name: Tor connects
         run: |
-          docker run -d --name proxy -p 8080:8080 -e YEW_PROXY_TOKEN=arm64-check yew-proxy:arm64
+          docker run -d --name proxy -p 8080:8080 -e CANKNOWPY_PROXY_TOKEN=arm64-check yew-proxy:arm64
           docker exec proxy tor --version
           docker exec proxy uname -m | grep -q aarch64
           # Healthy once Tor has fully connected, which takes 60-90 seconds

@@ -67,7 +67,7 @@ services:
     restart: unless-stopped
     environment:
       NEW_IDENTITY_INTERVAL_MINUTES: ${NEW_IDENTITY_INTERVAL_MINUTES:-10}
-      YEW_PROXY_TOKEN: ${YEW_PROXY_TOKEN:-}
+      CANKNOWPY_PROXY_TOKEN: ${CANKNOWPY_PROXY_TOKEN:-${YEW_PROXY_TOKEN:-}}
     healthcheck:
       # /healthz checks Tor's own reported bootstrap percentage (not just
       # whether the SOCKS port accepts a TCP connection - confirmed live

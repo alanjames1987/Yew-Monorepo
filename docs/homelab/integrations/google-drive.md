@@ -14,7 +14,7 @@ Indexes your Google Docs, Sheets and Slides, and the documents and text files yo
 Canknowpy asks Google for read-only access to your files. It can't create, change or delete them.
 
 :::tip Already set up Gmail or Google Calendar?
-You can reuse its Google Cloud project and OAuth client. Enable the **Google Drive API** in the same project ([step 1](#1-create-a-google-cloud-project)), add the Google Drive redirect URI to the same client ([step 3](#3-create-the-oauth-client)), then continue from [step 4](#4-configure-google-drive-in-yew-search) with the same Client ID and Client Secret.
+You can reuse its Google Cloud project and OAuth client. Enable the **Google Drive API** in the same project ([step 1](#1-create-a-google-cloud-project)), add the Google Drive redirect URI to the same client ([step 3](#3-create-the-oauth-client)), then continue from [step 4](#4-configure-google-drive-in-canknowpy) with the same Client ID and Client Secret.
 :::
 
 ## Why This Needs Setup
@@ -28,7 +28,7 @@ You do this once per install. The same Google client works for Google Drive, [Gm
 Decide the address of your backend, because Google needs it now and only accepts an `https` address or `localhost`:
 
 - **Using Canknowpy only on the machine it runs on:** the default `http://localhost:8443` works.
-- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
+- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-canknowpy-from-another-machine).
 
 In the steps below, `<BACKEND_URL>` means that value. Canknowpy builds the redirect address from `OAUTH_REDIRECT_BASE_URL`, so keep it the same as the backend's `BACKEND_URL`.
 

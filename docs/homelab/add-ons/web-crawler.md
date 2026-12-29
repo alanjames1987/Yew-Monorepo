@@ -51,9 +51,9 @@ services:
           cpus: '2.0'
           memory: 2G
     networks:
-      yew:
+      canknowpy:
         aliases:
-          - yew-headless-crawler
+          - canknowpy-headless-crawler
 
   crawler-proxy:
     image: alanjames1987/yewsearch-proxy:latest
@@ -63,7 +63,7 @@ services:
       # off; the crawler still asks for a new address when a site answers
       # 429 or 503.
       NEW_IDENTITY_INTERVAL_MINUTES: 10
-      YEW_PROXY_TOKEN: ${CRAWLER_PROXY_TOKEN:?Set CRAWLER_PROXY_TOKEN in .env}
+      CANKNOWPY_PROXY_TOKEN: ${CRAWLER_PROXY_TOKEN:?Set CRAWLER_PROXY_TOKEN in .env}
     healthcheck:
       # Healthy once Tor has fully connected, which takes 60-90 seconds.
       test:
@@ -78,17 +78,17 @@ services:
       retries: 40
       start_period: 90s
     networks:
-      yew:
+      canknowpy:
         aliases:
-          - yew-proxy
+          - canknowpy-proxy
 
   backend:
     environment:
       # Setting HEADLESS_CRAWLER_URL turns the crawler on.
-      HEADLESS_CRAWLER_URL: http://yew-headless-crawler:3000
+      HEADLESS_CRAWLER_URL: http://canknowpy-headless-crawler:3000
       HEADLESS_CRAWLER_TOKEN: ${CRAWLER_TOKEN}
-      HEADLESS_CRAWLER_PROXY_SERVER: socks5://yew-proxy:9050
-      HEADLESS_CRAWLER_PROXY_ROTATE_URL: http://yew-proxy:8080/rotate-identity
+      HEADLESS_CRAWLER_PROXY_SERVER: socks5://canknowpy-proxy:9050
+      HEADLESS_CRAWLER_PROXY_ROTATE_URL: http://canknowpy-proxy:8080/rotate-identity
       HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN: ${CRAWLER_PROXY_TOKEN}
       HEADLESS_CRAWLER_ROTATE_ON_STATUS: '429,503'
 ```

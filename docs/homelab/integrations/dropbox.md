@@ -18,7 +18,7 @@ Canknowpy asks Dropbox for read-only access to your files. It can't create, chan
 Decide the address of your backend, because Dropbox needs it now and only accepts an `https` address or `localhost`:
 
 - **Using Canknowpy only on the machine it runs on:** the default `http://localhost:8443` works.
-- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-yew-search-from-another-machine).
+- **Using Canknowpy from other devices:** put the backend behind HTTPS first, and set `BACKEND_URL` and `OAUTH_REDIRECT_BASE_URL` in `docker-compose.yaml` to that address. A plain LAN address such as `http://192.168.1.50:8443` doesn't work. See [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-canknowpy-from-another-machine).
 
 In the steps below, `<BACKEND_URL>` means that value.
 

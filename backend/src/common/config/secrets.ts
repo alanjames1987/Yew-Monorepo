@@ -85,7 +85,7 @@ let HEADLESS_CRAWLER_PROXY_SERVER: string = '';
 
 // Optional (N7LUdqgv). yew-proxy's on-demand rotation endpoint (e.g.
 // http://yew-proxy:8080/rotate-identity) and its Bearer token
-// (YEW_PROXY_TOKEN on yew-proxy). When a rendered page comes back with a
+// (CANKNOWPY_PROXY_TOKEN on yew-proxy). When a rendered page comes back with a
 // status in HEADLESS_CRAWLER_ROTATE_ON_STATUS, the crawler asks the proxy
 // for a fresh Tor identity, then the task retries. Unset URL = retry
 // without rotating.

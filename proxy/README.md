@@ -23,8 +23,8 @@ backend's Crawler integration calls `/rotate-identity` (see below).
     port opens (which happens much earlier and does not mean Tor can
     actually route traffic yet).
   - `POST /rotate-identity` - authenticates to the control port and sends
-    `SIGNAL NEWNYM`. Requires `Authorization: Bearer $YEW_PROXY_TOKEN`;
-    returns 503 if `YEW_PROXY_TOKEN` isn't set at all (on-demand rotation
+    `SIGNAL NEWNYM`. Requires `Authorization: Bearer $CANKNOWPY_PROXY_TOKEN`;
+    returns 503 if `CANKNOWPY_PROXY_TOKEN` isn't set at all (on-demand rotation
     disabled rather than left open).
 - A timer (`NEW_IDENTITY_INTERVAL_MINUTES`, default 10) calling the same
   rotation logic on a schedule. Set to `0` to disable and rely solely on
@@ -39,7 +39,7 @@ The Crawler integration. When a rendered page comes back with a
 status in the backend's `HEADLESS_CRAWLER_ROTATE_ON_STATUS` (default
 `429,503`), the crawler POSTs to `HEADLESS_CRAWLER_PROXY_ROTATE_URL`
 (e.g. `http://yew-proxy:8080/rotate-identity`) with
-`HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN` (the same value as `YEW_PROXY_TOKEN`),
+`HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN` (the same value as `CANKNOWPY_PROXY_TOKEN`),
 then fails the task as retryable so it re-runs through the new exit.
 `SIGNAL NEWNYM` only changes circuits for new connections; every
 headless-crawler render launches a fresh browser, so the retry gets one.
@@ -49,8 +49,8 @@ headless-crawler render launches a fresh browser, so the retry gets one.
 | Var | Default | Purpose |
 | --- | --- | --- |
 | `NEW_IDENTITY_INTERVAL_MINUTES` | `10` | Scheduled rotation interval. `0` disables the timer. |
-| `YEW_PROXY_TOKEN` | (unset) | Bearer token required for `/rotate-identity`. Unset = endpoint disabled. |
-| `YEW_PROXY_HTTP_PORT` | `8080` | Port for the control HTTP server. |
+| `CANKNOWPY_PROXY_TOKEN` | (unset) | Bearer token required for `/rotate-identity`. Unset = endpoint disabled. The old name `YEW_PROXY_TOKEN` still works. |
+| `CANKNOWPY_PROXY_HTTP_PORT` | `8080` | Port for the control HTTP server. The old name `YEW_PROXY_HTTP_PORT` still works. |
 | `TOR_CONTROL_PORT` | `9051` | Control port the server connects to. Must match `torrc`. |
 | `TOR_COOKIE_PATH` | `/var/lib/tor/control_auth_cookie` | Control-port auth cookie. |
 | `LOKI_URL` | (unset) | If set, logs the running version to Loki on startup. |
