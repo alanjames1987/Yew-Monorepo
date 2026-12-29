@@ -1,11 +1,11 @@
 {
   "manifest": "1.0.0",
   "domain": "jellyfin",
-  "name": "Jellyfin Subtitles",
-  "version": "1.0.0",
-  "description": "The subtitles in your Jellyfin movies and shows, so you can find a scene by what's said",
+  "name": "Jellyfin",
+  "version": "1.1.0",
+  "description": "Your Jellyfin movies and shows: their descriptions, cast and crew, and subtitles, so you can find a title by what it's about, who's in it or what's said",
   "category": "media",
-  "keywords": ["media server", "movies", "tv", "captions"],
+  "keywords": ["media server", "movies", "tv", "captions", "subtitles", "cast"],
   "author": "Yew Search",
   "authType": "credentials",
   "display": "external",
@@ -37,8 +37,8 @@
       "label": "Item Types",
       "type": "text",
       "required": false,
-      "placeholder": "Movie,Episode",
-      "helpText": "Comma-separated Jellyfin item types to scan for subtitles. Defaults to Movie,Episode."
+      "placeholder": "Movie,Episode,Series,Season",
+      "helpText": "Comma-separated Jellyfin item types to index. Defaults to Movie,Episode,Series,Season. Add Video for home videos."
     },
     {
       "name": "pageSize",
@@ -63,6 +63,14 @@
       "required": false,
       "default": true,
       "helpText": "OCR and index image-based subtitles (DVD/Blu-ray: DVDSUB, PGS). This runs OCR on the server and is CPU-heavy. Turn off to index only text subtitles."
+    },
+    {
+      "name": "indexDescriptions",
+      "label": "Index Descriptions",
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "helpText": "Index each title's description, cast and crew, genres and studios, so you can find it by what it's about or who's in it. Titles without subtitles are found this way too. Turn off to index subtitles only."
     }
   ],
   "credentials": {
@@ -85,8 +93,8 @@
     "itemTypes": {
       "type": "string",
       "required": false,
-      "default": "Movie,Episode",
-      "description": "Comma-separated Jellyfin item types to scan"
+      "default": "Movie,Episode,Series,Season",
+      "description": "Comma-separated Jellyfin item types to index"
     },
     "pageSize": {
       "type": "number",
@@ -105,6 +113,12 @@
       "required": false,
       "default": true,
       "description": "When false, image-based subtitle tracks are skipped (not OCR'd/indexed); text subtitles are unaffected"
+    },
+    "indexDescriptions": {
+      "type": "boolean",
+      "required": false,
+      "default": true,
+      "description": "When false, descriptions (overview, cast, genres...) are left out and only subtitles are indexed"
     }
   }
 }

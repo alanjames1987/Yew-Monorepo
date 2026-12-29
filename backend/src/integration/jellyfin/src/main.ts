@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import manifest from '../manifest.json';
 import {
   BaseIntegration,
@@ -36,9 +37,28 @@ import { imageSubtitleToSrt } from './image-subtitle-ocr';
  * pull, so a library with tens of thousands of episodes stays responsive and
  * the per-track subtitle extraction (a cheap ffmpeg text conversion on the
  * Jellyfin side) is spread across many small Bull jobs.
+ *
+ * Descriptions: each subtitle record starts with its item's description
+ * (overview, cast, genres...) so one record holds both what a title is about
+ * and what's said in it. An item with no subtitles gets a description-only
+ * record instead (`jellyfin:<itemId>:info`), so every movie, episode, series
+ * and described season is findable. When only the description changed,
+ * describeSubtitle rebuilds the record from what's stored - no re-download,
+ * no OCR.
  */
 export type JellyfinTaskType =
-  'start' | 'listItems' | 'downloadSubtitle' | 'detectRemovedItems';
+  | 'start'
+  | 'listItems'
+  | 'downloadSubtitle'
+  | 'describeSubtitle'
+  | 'detectRemovedItems';
+
+// Item types scanned when the integration doesn't set its own. Home videos
+// ("Video") are left out: Jellyfin gives a movie's extras the movie's own
+// overview, so they'd repeat it.
+const DEFAULT_ITEM_TYPES = 'Movie,Episode,Series,Season';
+// Most cast members kept in a description; long ensemble lists add noise.
+const MAX_CAST = 50;
 
 // detectRemovedItems (XDOa1gnW): abort without deleting if more than this
 // share of the items Yew knows about would disappear in one run - a NAS
@@ -72,6 +92,12 @@ export class JellyfinTaskPayload {
   // stream and OCR'd to text, rather than downloaded as SRT. See
   // handleDownloadSubtitle + image-subtitle-ocr.ts.
   isImage?: boolean;
+  // The item's description, put at the start of the record's body (empty
+  // when descriptions are off), its hash for change detection, and the
+  // display-only details (runtime, rating...) kept in metadata.
+  info?: string;
+  infoHash?: string;
+  details?: Record<string, unknown>;
 
   constructor(config: Partial<JellyfinTaskPayload> = {}) {
     this.startIndex = config.startIndex ?? 0;
@@ -89,6 +115,9 @@ export class JellyfinTaskPayload {
     this.isHearingImpaired = config.isHearingImpaired ?? false;
     this.itemEtag = config.itemEtag ?? null;
     this.isImage = config.isImage ?? false;
+    this.info = config.info ?? '';
+    this.infoHash = config.infoHash ?? '';
+    this.details = config.details ?? {};
   }
 }
 
@@ -140,6 +169,16 @@ export interface JellyfinRawSubtitle {
   itemEtag?: string | null;
   text: string; // cleaned subtitle dialogue (no cue numbers/timestamps)
   cues: SubtitleCue[]; // same dialogue, with original SRT/VTT timestamps
+  info?: string; // the item's description, put before the dialogue
+  infoHash?: string;
+  details?: Record<string, unknown>; // display-only: runtime, rating...
+}
+
+/** An item's description, as text for the body and display-only details. */
+interface ItemInfo {
+  text: string;
+  hash: string;
+  details: Record<string, unknown>;
 }
 
 /**
@@ -200,16 +239,36 @@ interface JellyfinItemsPage {
   TotalRecordCount?: number;
 }
 
-/** A movie or episode. */
+/** A movie, episode, series, season or other library item. */
 interface JellyfinItem {
   Id?: string;
   Name?: string;
   Type?: string;
+  IsFolder?: boolean;
   SeriesName?: string | null;
   ParentIndexNumber?: number | null;
   IndexNumber?: number | null;
   Etag?: string | null;
+  Overview?: string | null;
+  Taglines?: string[] | null;
+  Genres?: string[] | null;
+  Tags?: string[] | null;
+  Studios?: { Name?: string | null }[] | null;
+  People?: JellyfinPerson[] | null;
+  OriginalTitle?: string | null;
+  ProductionYear?: number | null;
+  PremiereDate?: string | null;
+  RunTimeTicks?: number | null;
+  CommunityRating?: number | null;
+  OfficialRating?: string | null;
   MediaSources?: { Id?: string; MediaStreams?: JellyfinMediaStream[] }[];
+}
+
+/** Someone in an item's cast or crew. */
+interface JellyfinPerson {
+  Name?: string | null;
+  Role?: string | null;
+  Type?: string | null; // Actor, GuestStar, Director, Writer, Producer...
 }
 
 /** An audio, video or subtitle track. */
@@ -218,6 +277,7 @@ interface JellyfinMediaStream {
   Type?: string;
   Codec?: string | null;
   Language?: string | null;
+  Height?: number | null;
   IsForced?: boolean;
   IsHearingImpaired?: boolean;
   IsTextSubtitleStream?: boolean;
@@ -242,7 +302,7 @@ export class JellyfinAuthCredentials extends BaseAuthCredentials {
     this.serverUrl = credentials.serverUrl || '';
     this.apiKey = credentials.apiKey || '';
     this.userId = credentials.userId || '';
-    this.itemTypes = credentials.itemTypes || 'Movie,Episode';
+    this.itemTypes = credentials.itemTypes || DEFAULT_ITEM_TYPES;
     this.pageSize = Number.isFinite(Number(credentials.pageSize))
       ? Number(credentials.pageSize)
       : 200;
@@ -264,10 +324,25 @@ function normalizeOcrThreads(value: unknown): number {
 // image tracks are left un-indexed but NOT deleted (see handleListItems) -
 // text subtitles are unaffected. Config value: manifest `indexImageSubtitles`.
 function normalizeIndexImageSubtitles(value: unknown): boolean {
-  if (value === false || value === 'false' || value === 0 || value === '0') {
-    return false;
-  }
-  return true;
+  return !isExplicitlyOff(value);
+}
+
+// Whether to index item descriptions (overview, cast, genres...). Defaults ON;
+// only an explicit false turns it off. Config value: manifest
+// `indexDescriptions`.
+function normalizeIndexDescriptions(value: unknown): boolean {
+  return !isExplicitlyOff(value);
+}
+
+function isExplicitlyOff(value: unknown): boolean {
+  return value === false || value === 'false' || value === 0 || value === '0';
+}
+
+// The description hash a record was saved with; '' for one saved before
+// descriptions existed or with them off.
+function storedInfoHash(state: ContentState | undefined): string {
+  const hash = contentStateMetadata(state).infoHash;
+  return typeof hash === 'string' ? hash : '';
 }
 
 // =============================================================================
@@ -282,6 +357,7 @@ export class JellyfinIntegration extends BaseIntegration {
   private pageSize: number;
   private ocrThreads: number;
   private indexImageSubtitles: boolean;
+  private indexDescriptions: boolean;
 
   constructor(
     credentials: IntegrationCredentials,
@@ -309,7 +385,7 @@ export class JellyfinIntegration extends BaseIntegration {
     );
     this.apiKey = stringValue(credentials.apiKey) ?? '';
     this.userId = stringValue(credentials.userId) || '';
-    this.itemTypes = stringValue(credentials.itemTypes) || 'Movie,Episode';
+    this.itemTypes = stringValue(credentials.itemTypes) || DEFAULT_ITEM_TYPES;
     const parsedPageSize = Number(credentials.pageSize);
     this.pageSize =
       Number.isFinite(parsedPageSize) && parsedPageSize > 0
@@ -319,6 +395,9 @@ export class JellyfinIntegration extends BaseIntegration {
     // A boolean, so not on the string|number-typed JellyfinAuthCredentials
     this.indexImageSubtitles = normalizeIndexImageSubtitles(
       credentials.indexImageSubtitles,
+    );
+    this.indexDescriptions = normalizeIndexDescriptions(
+      credentials.indexDescriptions,
     );
   }
 
@@ -395,6 +474,8 @@ export class JellyfinIntegration extends BaseIntegration {
       return await this.handleListItems(task);
     } else if (task.type === 'downloadSubtitle') {
       return await this.handleDownloadSubtitle(task);
+    } else if (task.type === 'describeSubtitle') {
+      return await this.handleDescribeSubtitle(task);
     } else if (task.type === 'detectRemovedItems') {
       return await this.handleDetectRemovedItems();
     }
@@ -417,17 +498,22 @@ export class JellyfinIntegration extends BaseIntegration {
   /**
    * Map a raw subtitle track into the consistent BaseContent shape.
    *
-   * The dialogue text goes in `body` (and therefore into searchableText) -
-   * never only in metadata, which is stored but not indexed. The series/show
-   * name is folded into `title` so a subtitle stays discoverable by the thing
-   * people actually search for, even though the body is raw dialogue.
+   * The item's description, then the dialogue, go in `body` (and therefore
+   * into searchableText) - never only in metadata, which is stored but not
+   * indexed. One record holding both means a search can match who's in an
+   * episode and what's said in it together, and chunking keeps the
+   * description as its own passage. The series/show name is folded into
+   * `title` so a subtitle stays discoverable by the thing people actually
+   * search for.
    */
   public toContent(raw: JellyfinRawSubtitle): BaseContent {
+    const { body, infoChars } = this.composeBody(raw.info, raw.text);
     return {
       title: this.buildTitle(raw),
-      body: raw.text || '',
+      body,
       source: this.buildSourceUrl(raw.itemId),
       metadata: {
+        ...(raw.details ?? {}),
         itemId: raw.itemId,
         mediaSourceId: raw.mediaSourceId,
         streamIndex: raw.streamIndex,
@@ -440,12 +526,56 @@ export class JellyfinIntegration extends BaseIntegration {
         isForced: raw.isForced ?? false,
         isHearingImpaired: raw.isHearingImpaired ?? false,
         itemEtag: raw.itemEtag ?? null,
+        infoHash: raw.infoHash ?? '',
+        // Where the dialogue starts in body, so describeSubtitle can swap the
+        // description without downloading the subtitle again.
+        infoChars,
         // Timestamped cues - stored for timing retrieval, kept out of body so
         // they don't pollute the embeddings or searchableText.
         cues: raw.cues ?? [],
       },
       identities: [], // no sender/recipient concept for a subtitle
     };
+  }
+
+  /**
+   * The description-only record for an item with no subtitles: a movie or
+   * episode without any, or a series or season (which never have them).
+   */
+  public toInfoContent(payload: JellyfinTaskPayload): BaseContent {
+    const itemId = payload.itemId || '';
+    return {
+      title: this.buildTitle({
+        ...payload,
+        itemName: payload.itemName || '',
+        language: null,
+      }),
+      body: payload.info || '',
+      source: this.buildSourceUrl(itemId),
+      metadata: {
+        ...(payload.details ?? {}),
+        itemId,
+        itemType: payload.itemType || '',
+        seriesName: payload.seriesName ?? null,
+        seasonNumber: payload.seasonNumber ?? null,
+        episodeNumber: payload.episodeNumber ?? null,
+        itemEtag: payload.itemEtag ?? null,
+        infoHash: payload.infoHash ?? '',
+      },
+      identities: [],
+    };
+  }
+
+  /** Description, a blank line, then dialogue; and where the dialogue starts. */
+  private composeBody(
+    info: string | undefined,
+    dialogue: string,
+  ): { body: string; infoChars: number } {
+    if (!info) {
+      return { body: dialogue || '', infoChars: 0 };
+    }
+    const prefix = `${info}\n\n`;
+    return { body: `${prefix}${dialogue || ''}`, infoChars: prefix.length };
   }
 
   /**
@@ -508,11 +638,29 @@ export class JellyfinIntegration extends BaseIntegration {
         : [];
       const total = Number(data?.TotalRecordCount ?? 0);
 
-      // Collect every candidate track id across the page so change-detection
+      // Each item's description, built once and shared by its tracks.
+      const infos = new Map<string, ItemInfo>();
+      for (const item of items) {
+        if (item?.Id) {
+          infos.set(item.Id, this.buildItemInfo(item));
+        }
+      }
+
+      // Collect every candidate track id - and every item's possible
+      // description-only record - across the page so change-detection
       // (getContentState) is a single batched lookup rather than per-track.
-      const candidates = this.collectSubtitleCandidates(items);
-      const existingStates = await this.getContentState(
-        candidates.map((candidate) => candidate.id),
+      const candidates = this.collectSubtitleCandidates(items, infos);
+      const existingStates = await this.getContentState([
+        ...candidates.map((candidate) => candidate.id),
+        ...items
+          .filter((item) => item?.Id)
+          .map((item) => this.buildInfoId(item.Id as string)),
+      ]);
+      const infoRecords = this.collectInfoRecords(
+        items,
+        infos,
+        candidates,
+        existingStates,
       );
 
       // Per-item delete detection: a subtitle id previously saved under an
@@ -527,7 +675,7 @@ export class JellyfinIntegration extends BaseIntegration {
           continue;
         }
         const currentIds = new Set(
-          candidates
+          [...candidates, ...infoRecords]
             .filter((candidate) => candidate.itemId === itemId)
             .map((candidate) => candidate.id),
         );
@@ -551,6 +699,7 @@ export class JellyfinIntegration extends BaseIntegration {
       // counted in the page summary - so the logs show exactly which tracks
       // a sync re-fetched (and re-OCR'd) and which it left alone.
       let downloadCount = 0;
+      let describeCount = 0;
       let unchangedCount = 0;
       let imageDisabledCount = 0;
       for (const candidate of candidates) {
@@ -560,6 +709,14 @@ export class JellyfinIntegration extends BaseIntegration {
         );
         if (!reason) {
           unchangedCount++;
+          continue;
+        }
+        // Only the description changed: rebuild the record from what's
+        // stored, with no download and no OCR (so image tracks too, even
+        // with OCR off).
+        if (reason === 'description') {
+          tasks.push(new JellyfinTask('describeSubtitle', candidate.payload));
+          describeCount++;
           continue;
         }
         // Image-subtitle OCR is opt-out (manifest `indexImageSubtitles`). When
@@ -587,6 +744,26 @@ export class JellyfinIntegration extends BaseIntegration {
         );
       }
 
+      // Description-only records need no download, so they're saved here.
+      let infoCount = 0;
+      for (const record of infoRecords) {
+        if (!this.infoRecordChanged(existingStates.get(record.id), record)) {
+          unchangedCount++;
+          continue;
+        }
+        const content = this.toInfoContent(record.payload);
+        output.push(
+          new JellyfinTaskOutput({
+            code: 200,
+            id: record.id,
+            timestamp: null,
+            content,
+            searchableText: this.toSearchableText(content),
+          }),
+        );
+        infoCount++;
+      }
+
       // Enqueue the next page if the library extends beyond this one.
       const hasNext = startIndex + items.length < total && items.length > 0;
       if (hasNext) {
@@ -612,6 +789,8 @@ export class JellyfinIntegration extends BaseIntegration {
             startIndex,
             total,
             downloadCount,
+            describeCount,
+            infoCount,
             deleteCount,
             unchangedCount,
             imageDisabledCount,
@@ -625,6 +804,8 @@ export class JellyfinIntegration extends BaseIntegration {
             itemCount: items.length,
             total,
             downloadCount,
+            describeCount,
+            infoCount,
             deleteCount,
             hasNext,
           },
@@ -655,15 +836,16 @@ export class JellyfinIntegration extends BaseIntegration {
 
   /**
    * Whole-item removal (XDOa1gnW): runs once per sync, after the last
-   * listItems page. Compares every video item still in Jellyfin with every
-   * item Yew holds subtitles for, and emits deletes for all subtitle ids of
-   * items that are gone. The pipeline then soft-deletes them and removes
-   * them from OpenSearch.
+   * listItems page. Compares every item still in Jellyfin with every item
+   * Yew holds records for, and emits deletes for all record ids of items
+   * that are gone. The pipeline then soft-deletes them and removes them from
+   * OpenSearch.
    *
-   * Compares against ALL video items (MediaTypes=Video), not just the
-   * configured itemTypes: Yew's ids don't record an item's type, and an item
-   * whose type was removed from the settings is still in Jellyfin - so
-   * changing settings never deletes content.
+   * Compares against ALL video items (MediaTypes=Video) plus every series,
+   * season and collection, not just the configured itemTypes: Yew's ids
+   * don't record an item's type, and an item whose type was removed from the
+   * settings is still in Jellyfin - so changing settings never deletes
+   * content.
    *
    * Fails safe - nothing is deleted when the listing errors, returns no
    * items, or would remove more than MAX_REMOVED_ITEM_FRACTION of the known
@@ -678,7 +860,7 @@ export class JellyfinIntegration extends BaseIntegration {
 
     let currentItemIds: Set<string>;
     try {
-      currentItemIds = await this.fetchAllVideoItemIds();
+      currentItemIds = await this.fetchAllItemIds();
     } catch (error) {
       this.logger?.errorWithContext(
         jellyfinLogs.errorDetectingRemovedItems.replace({
@@ -698,7 +880,8 @@ export class JellyfinIntegration extends BaseIntegration {
       return new JellyfinTaskResult({ output: [], tasks: [] });
     }
 
-    // Known subtitle ids are `jellyfin:<itemId>:<mediaSourceId>:<stream>`.
+    // Known ids are `jellyfin:<itemId>:<mediaSourceId>:<stream>` (subtitles)
+    // and `jellyfin:<itemId>:info` (descriptions).
     const knownIdsByItem = new Map<string, string[]>();
     for (const id of await this.getKnownExternalIds('jellyfin:')) {
       const itemId = id.split(':')[1];
@@ -750,13 +933,29 @@ export class JellyfinIntegration extends BaseIntegration {
     return new JellyfinTaskResult({ output, tasks: [] });
   }
 
-  /** Every video item id in the library, via paged id-only /Items calls. */
-  private async fetchAllVideoItemIds(): Promise<Set<string>> {
+  /**
+   * Every item id in the library that can have a record: video items, plus
+   * the series, seasons and collections that hold them (folders, so not
+   * MediaTypes=Video).
+   */
+  private async fetchAllItemIds(): Promise<Set<string>> {
     const ids = new Set<string>();
+    await this.collectItemIds(ids, { MediaTypes: 'Video' });
+    await this.collectItemIds(ids, {
+      IncludeItemTypes: 'Series,Season,BoxSet',
+    });
+    return ids;
+  }
+
+  /** Adds the ids of every item matching filter, via paged id-only /Items. */
+  private async collectItemIds(
+    ids: Set<string>,
+    filter: Record<string, string>,
+  ): Promise<void> {
     for (let startIndex = 0; ; startIndex += ITEM_ID_PAGE_SIZE) {
       const params = new URLSearchParams({
         Recursive: 'true',
-        MediaTypes: 'Video',
+        ...filter,
         StartIndex: String(startIndex),
         Limit: String(ITEM_ID_PAGE_SIZE),
         EnableTotalRecordCount: 'true',
@@ -783,7 +982,7 @@ export class JellyfinIntegration extends BaseIntegration {
       }
       const total = Number(data?.TotalRecordCount ?? 0);
       if (items.length === 0 || startIndex + items.length >= total) {
-        return ids;
+        return;
       }
     }
   }
@@ -934,25 +1133,7 @@ export class JellyfinIntegration extends BaseIntegration {
       const text = this.cleanSubtitleText(srt);
       const cues = this.parseSubtitleCues(srt);
 
-      const raw: JellyfinRawSubtitle = {
-        itemId: payload.itemId,
-        mediaSourceId: payload.mediaSourceId,
-        streamIndex: payload.streamIndex,
-        itemName: payload.itemName || '',
-        itemType: payload.itemType || '',
-        seriesName: payload.seriesName ?? null,
-        seasonNumber: payload.seasonNumber ?? null,
-        episodeNumber: payload.episodeNumber ?? null,
-        language: payload.language ?? null,
-        codec: payload.codec ?? null,
-        isForced: payload.isForced ?? false,
-        isHearingImpaired: payload.isHearingImpaired ?? false,
-        itemEtag: payload.itemEtag ?? null,
-        text,
-        cues,
-      };
-
-      const content = this.toContent(raw);
+      const content = this.toContent(this.rawFromPayload(payload, text, cues));
 
       output.push(
         new JellyfinTaskOutput({
@@ -1004,9 +1185,309 @@ export class JellyfinIntegration extends BaseIntegration {
     return new JellyfinTaskResult({ output, tasks });
   }
 
+  /**
+   * Swap the description at the start of an already-indexed subtitle record,
+   * keeping its dialogue and cues: no download, no OCR. Falls back to a full
+   * download when nothing is stored to rebuild from.
+   */
+  private async handleDescribeSubtitle(
+    task: JellyfinTask,
+  ): Promise<JellyfinTaskResult> {
+    const payload = task.payload;
+    if (
+      !payload.itemId ||
+      !payload.mediaSourceId ||
+      payload.streamIndex === undefined ||
+      payload.streamIndex === null
+    ) {
+      this.logger?.warnWithContext(
+        jellyfinLogs.downloadSubtitleInvalidPayload,
+        {
+          module: 'JellyfinIntegration',
+          method: 'handleDescribeSubtitle',
+          userIntegrationId: this.userIntegrationId,
+          itemId: payload.itemId,
+        },
+      );
+      return new JellyfinTaskResult({ output: [], tasks: [] });
+    }
+
+    const id = this.buildSubtitleId(
+      payload.itemId,
+      payload.mediaSourceId,
+      payload.streamIndex,
+    );
+    const state = (await this.getContentState([id])).get(id);
+    const storedBody = state?.content?.body;
+    if (typeof storedBody !== 'string') {
+      return await this.handleDownloadSubtitle(task);
+    }
+
+    const metadata = contentStateMetadata(state);
+    const infoChars =
+      typeof metadata.infoChars === 'number' ? metadata.infoChars : 0;
+    const cues = Array.isArray(metadata.cues)
+      ? (metadata.cues as SubtitleCue[])
+      : [];
+    const content = this.toContent(
+      this.rawFromPayload(payload, storedBody.slice(infoChars), cues),
+    );
+
+    this.logger?.logWithContext(
+      jellyfinLogs.describedSubtitle.replace({ subtitleId: id }),
+      {
+        module: 'JellyfinIntegration',
+        method: 'handleDescribeSubtitle',
+        userIntegrationId: this.userIntegrationId,
+        subtitleId: id,
+      },
+    );
+
+    return new JellyfinTaskResult({
+      output: [
+        new JellyfinTaskOutput({
+          code: 200,
+          id,
+          timestamp: null,
+          content,
+          searchableText: this.toSearchableText(content),
+        }),
+      ],
+      tasks: [],
+    });
+  }
+
   // =============================================================================
   // Helper Methods
   // =============================================================================
+
+  /** A subtitle track's raw fields, from its task payload plus its dialogue. */
+  private rawFromPayload(
+    payload: JellyfinTaskPayload,
+    text: string,
+    cues: SubtitleCue[],
+  ): JellyfinRawSubtitle {
+    return {
+      itemId: payload.itemId || '',
+      mediaSourceId: payload.mediaSourceId || '',
+      streamIndex: payload.streamIndex ?? 0,
+      itemName: payload.itemName || '',
+      itemType: payload.itemType || '',
+      seriesName: payload.seriesName ?? null,
+      seasonNumber: payload.seasonNumber ?? null,
+      episodeNumber: payload.episodeNumber ?? null,
+      language: payload.language ?? null,
+      codec: payload.codec ?? null,
+      isForced: payload.isForced ?? false,
+      isHearingImpaired: payload.isHearingImpaired ?? false,
+      itemEtag: payload.itemEtag ?? null,
+      text,
+      cues,
+      info: payload.info ?? '',
+      infoHash: payload.infoHash ?? '',
+      details: payload.details ?? {},
+    };
+  }
+
+  /**
+   * An item's description: the text that starts its records' bodies
+   * (searchable) and details only shown (runtime, rating, resolution...).
+   * Empty when descriptions are off. Watched/favourite state and file paths
+   * are left out on purpose.
+   */
+  private buildItemInfo(item: JellyfinItem): ItemInfo {
+    if (!this.indexDescriptions) {
+      return { text: '', hash: '', details: {} };
+    }
+    const clean = (value: unknown): string =>
+      typeof value === 'string' ? value.trim() : '';
+    const list = (values: unknown): string[] =>
+      Array.from(
+        new Set(
+          (Array.isArray(values) ? values : []).map(clean).filter(Boolean),
+        ),
+      );
+    const people = Array.isArray(item.People) ? item.People : [];
+    // Each person once, with their role for cast (a character name); crew
+    // roles just repeat the job ("Director").
+    const credits = (
+      type: string,
+      { withRole = false, limit = Infinity } = {},
+    ): string[] => {
+      const byName = new Map<string, string>();
+      for (const person of people) {
+        const name = clean(person?.Name);
+        if (!name || clean(person?.Type) !== type || byName.has(name)) {
+          continue;
+        }
+        const role = withRole ? clean(person?.Role) : '';
+        byName.set(name, role ? `${name} (${role})` : name);
+      }
+      return Array.from(byName.values()).slice(0, limit);
+    };
+
+    const year =
+      typeof item.ProductionYear === 'number' ? item.ProductionYear : null;
+    const heading = this.buildTitle({
+      itemName: item.Name || '',
+      seriesName: item.SeriesName ?? null,
+      seasonNumber: item.ParentIndexNumber ?? null,
+      episodeNumber: item.IndexNumber ?? null,
+    });
+    const originalTitle = clean(item.OriginalTitle);
+    const lines = [
+      year && heading ? `${heading} (${year})` : heading,
+      clean(item.Overview),
+      ...list(item.Taglines).map((tagline) => `Tagline: ${tagline}`),
+    ];
+    const labelled: Array<[string, string[]]> = [
+      ['Genres', list(item.Genres)],
+      ['Cast', credits('Actor', { withRole: true, limit: MAX_CAST })],
+      [
+        'Guest stars',
+        credits('GuestStar', { withRole: true, limit: MAX_CAST }),
+      ],
+      ['Directed by', credits('Director')],
+      ['Written by', credits('Writer')],
+      ['Studios', list((item.Studios ?? []).map((studio) => studio?.Name))],
+      ['Tags', list(item.Tags)],
+      [
+        'Original title',
+        originalTitle && originalTitle !== clean(item.Name)
+          ? [originalTitle]
+          : [],
+      ],
+    ];
+    for (const [label, values] of labelled) {
+      if (values.length > 0) {
+        lines.push(`${label}: ${values.join(', ')}`);
+      }
+    }
+    const text = lines.filter(Boolean).join('\n');
+
+    const streams = (item.MediaSources ?? []).flatMap((source) =>
+      Array.isArray(source?.MediaStreams) ? source.MediaStreams : [],
+    );
+    const height = Math.max(
+      0,
+      ...streams
+        .filter((stream) => stream?.Type === 'Video')
+        .map((stream) => Number(stream?.Height) || 0),
+    );
+    const audioLanguages = list(
+      streams
+        .filter((stream) => stream?.Type === 'Audio')
+        .map((stream) => stream?.Language),
+    );
+    const details: Record<string, unknown> = {};
+    if (typeof item.RunTimeTicks === 'number' && item.RunTimeTicks > 0) {
+      // Jellyfin ticks are 100ns
+      details.runtimeMinutes = Math.round(item.RunTimeTicks / 600_000_000);
+    }
+    if (clean(item.OfficialRating)) {
+      details.officialRating = clean(item.OfficialRating);
+    }
+    if (typeof item.CommunityRating === 'number') {
+      details.communityRating = item.CommunityRating;
+    }
+    if (clean(item.PremiereDate)) {
+      details.premiereDate = clean(item.PremiereDate);
+    }
+    if (year) {
+      details.productionYear = year;
+    }
+    if (height > 0) {
+      details.resolution = height >= 2000 ? '4K' : `${height}p`;
+    }
+    if (audioLanguages.length > 0) {
+      details.audioLanguages = audioLanguages;
+    }
+
+    const hash = createHash('sha256')
+      .update(JSON.stringify([text, details]))
+      .digest('hex');
+    return { text, hash, details };
+  }
+
+  /**
+   * Items that get a description-only record: those with no subtitle track
+   * that is, or will be, indexed. A series always gets one; a season or other
+   * folder only when it has its own overview (most seasons have none, and an
+   * empty "Season 3" record would be noise).
+   */
+  private collectInfoRecords(
+    items: JellyfinItem[],
+    infos: Map<string, ItemInfo>,
+    candidates: Array<{
+      id: string;
+      itemId: string;
+      payload: JellyfinTaskPayload;
+    }>,
+    existingStates: Map<string, ContentState>,
+  ): Array<{ id: string; itemId: string; payload: JellyfinTaskPayload }> {
+    if (!this.indexDescriptions) {
+      return [];
+    }
+    const records: Array<{
+      id: string;
+      itemId: string;
+      payload: JellyfinTaskPayload;
+    }> = [];
+    for (const item of items) {
+      const itemId = item?.Id;
+      const info = itemId ? infos.get(itemId) : undefined;
+      if (!itemId || !info?.text) {
+        continue;
+      }
+      const hasSubtitleRecords = candidates.some(
+        (candidate) =>
+          candidate.itemId === itemId &&
+          (!candidate.payload.isImage ||
+            this.indexImageSubtitles ||
+            existingStates.has(candidate.id)),
+      );
+      if (hasSubtitleRecords) {
+        continue;
+      }
+      const needsOverview = item.IsFolder === true && item.Type !== 'Series';
+      if (needsOverview && !(item.Overview ?? '').trim()) {
+        continue;
+      }
+      records.push({
+        id: this.buildInfoId(itemId),
+        itemId,
+        payload: new JellyfinTaskPayload({
+          itemId,
+          itemName: item.Name || '',
+          itemType: item.Type || '',
+          seriesName: item.SeriesName ?? null,
+          // A season's own number is its IndexNumber
+          seasonNumber:
+            item.Type === 'Season'
+              ? (item.IndexNumber ?? null)
+              : (item.ParentIndexNumber ?? null),
+          episodeNumber:
+            item.Type === 'Season' ? null : (item.IndexNumber ?? null),
+          itemEtag: item.Etag ?? null,
+          info: info.text,
+          infoHash: info.hash,
+          details: info.details,
+        }),
+      });
+    }
+    return records;
+  }
+
+  /** Whether a description-only record is new or its description changed. */
+  private infoRecordChanged(
+    existingState: ContentState | undefined,
+    record: { payload: JellyfinTaskPayload },
+  ): boolean {
+    if (this.forceRefetch || !existingState) {
+      return true;
+    }
+    return storedInfoHash(existingState) !== (record.payload.infoHash ?? '');
+  }
 
   /**
    * Flatten a page of items into one candidate per readable subtitle track:
@@ -1015,7 +1496,10 @@ export class JellyfinIntegration extends BaseIntegration {
    * image-subtitle-ocr.ts). Tracks in formats we can read neither way are
    * skipped.
    */
-  private collectSubtitleCandidates(items: JellyfinItem[]): Array<{
+  private collectSubtitleCandidates(
+    items: JellyfinItem[],
+    infos: Map<string, ItemInfo>,
+  ): Array<{
     id: string;
     itemId: string;
     payload: JellyfinTaskPayload;
@@ -1031,6 +1515,7 @@ export class JellyfinIntegration extends BaseIntegration {
       if (!itemId) {
         continue;
       }
+      const info = infos.get(itemId);
       const mediaSources = Array.isArray(item?.MediaSources)
         ? item.MediaSources
         : [];
@@ -1066,6 +1551,9 @@ export class JellyfinIntegration extends BaseIntegration {
               isHearingImpaired: Boolean(stream?.IsHearingImpaired),
               itemEtag: item?.Etag ?? null,
               isImage,
+              info: info?.text ?? '',
+              infoHash: info?.hash ?? '',
+              details: info?.details ?? {},
             }),
           });
         }
@@ -1140,7 +1628,7 @@ export class JellyfinIntegration extends BaseIntegration {
   private downloadReason(
     existingState: ContentState | undefined,
     candidate: { payload: JellyfinTaskPayload },
-  ): 'forced' | 'new' | 'changed' | null {
+  ): 'forced' | 'new' | 'changed' | 'description' | null {
     // Force re-sync: re-download every track regardless of stored Etag. This
     // is the path that backfills data the ingest shape didn't capture before
     // (e.g. subtitle cue timestamps added in Auz1hq17) - a normal poll skips
@@ -1157,6 +1645,11 @@ export class JellyfinIntegration extends BaseIntegration {
     const currentEtag = candidate.payload.itemEtag ?? null;
     if (currentEtag && storedEtag && currentEtag !== storedEtag) {
       return 'changed';
+    }
+    // Same subtitle, new description (or one indexed before descriptions):
+    // only the start of the body needs rebuilding.
+    if (storedInfoHash(existingState) !== (candidate.payload.infoHash ?? '')) {
+      return 'description';
     }
     return null;
   }
@@ -1252,7 +1745,13 @@ export class JellyfinIntegration extends BaseIntegration {
     return cues;
   }
 
-  private buildTitle(raw: JellyfinRawSubtitle): string {
+  private buildTitle(raw: {
+    itemName: string;
+    seriesName?: string | null;
+    seasonNumber?: number | null;
+    episodeNumber?: number | null;
+    language?: string | null;
+  }): string {
     const parts: string[] = [];
     if (raw.seriesName) {
       parts.push(raw.seriesName);
@@ -1271,7 +1770,7 @@ export class JellyfinIntegration extends BaseIntegration {
     if (raw.language) {
       title = `${title} [${raw.language}]`;
     }
-    return title || 'Subtitle';
+    return title || 'Untitled';
   }
 
   private formatEpisodeCode(
@@ -1294,6 +1793,10 @@ export class JellyfinIntegration extends BaseIntegration {
     return `${this.baseUrl}/web/#/details?id=${encodeURIComponent(itemId)}`;
   }
 
+  private buildInfoId(itemId: string): string {
+    return `jellyfin:${itemId}:info`;
+  }
+
   private buildSubtitleId(
     itemId: string,
     mediaSourceId: string,
@@ -1306,7 +1809,8 @@ export class JellyfinIntegration extends BaseIntegration {
     const params = new URLSearchParams({
       Recursive: 'true',
       IncludeItemTypes: this.itemTypes,
-      Fields: 'MediaSources',
+      Fields:
+        'MediaSources,Etag,Overview,Taglines,Genres,Studios,People,Tags,OriginalTitle',
       StartIndex: String(startIndex),
       Limit: String(this.pageSize),
       EnableTotalRecordCount: 'true',

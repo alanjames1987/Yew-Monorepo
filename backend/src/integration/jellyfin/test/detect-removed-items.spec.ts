@@ -30,21 +30,28 @@ const makeIntegration = (knownIds: string[]) =>
       new Set(knownIds.filter((id) => id.startsWith(prefix))),
   );
 
-// Jellyfin /Items returning these item ids (paged by Limit/StartIndex).
-const mockLibrary = (itemIds: string[], opts: { status?: number } = {}) =>
+// Jellyfin /Items returning these video item ids, and these folder ids
+// (series, seasons) for the folder listing (paged by Limit/StartIndex).
+const mockLibrary = (
+  itemIds: string[],
+  opts: { status?: number; folderIds?: string[] } = {},
+) =>
   jest.fn(async (url: string) => {
     if (opts.status && opts.status !== 200) {
       return { ok: false, status: opts.status, json: async () => ({}) } as any;
     }
     const params = new URL(url).searchParams;
+    const ids = params.get('IncludeItemTypes')
+      ? (opts.folderIds ?? [])
+      : itemIds;
     const start = Number(params.get('StartIndex') || 0);
     const limit = Number(params.get('Limit') || 1000);
     return {
       ok: true,
       status: 200,
       json: async () => ({
-        Items: itemIds.slice(start, start + limit).map((Id) => ({ Id })),
-        TotalRecordCount: itemIds.length,
+        Items: ids.slice(start, start + limit).map((Id) => ({ Id })),
+        TotalRecordCount: ids.length,
       }),
     } as any;
   });
@@ -88,14 +95,37 @@ describe('JellyfinIntegration detectRemovedItems', () => {
     expect(result.output).toEqual([]);
   });
 
-  it('asks Jellyfin for all video items (not just configured types)', async () => {
+  it('asks Jellyfin for all video items and all series, seasons and collections (not just configured types)', async () => {
     const fetchMock = mockLibrary(library);
     global.fetch = fetchMock as any;
     await makeIntegration(knownFor(library)).runTask(detectTask());
 
-    const params = new URL(fetchMock.mock.calls[0][0]).searchParams;
-    expect(params.get('MediaTypes')).toBe('Video');
-    expect(params.get('IncludeItemTypes')).toBeNull();
+    const videos = new URL(fetchMock.mock.calls[0][0]).searchParams;
+    expect(videos.get('MediaTypes')).toBe('Video');
+    expect(videos.get('IncludeItemTypes')).toBeNull();
+    const folders = new URL(fetchMock.mock.calls[1][0]).searchParams;
+    expect(folders.get('IncludeItemTypes')).toBe('Series,Season,BoxSet');
+    expect(folders.get('MediaTypes')).toBeNull();
+  });
+
+  it("keeps a series' description record: series are listed as folders, not videos", async () => {
+    global.fetch = mockLibrary(library, { folderIds: ['series1'] }) as any;
+    const known = [...knownFor(library), 'jellyfin:series1:info'];
+
+    const result = await makeIntegration(known).runTask(detectTask());
+
+    expect(result.output).toEqual([]);
+  });
+
+  it('deletes the description record of an item no longer in Jellyfin', async () => {
+    global.fetch = mockLibrary(library) as any;
+    const known = [...knownFor(library), 'jellyfin:gone:info'];
+
+    const result = await makeIntegration(known).runTask(detectTask());
+
+    expect(result.output.map((o) => [o.id, o.deleted])).toEqual([
+      ['jellyfin:gone:info', true],
+    ]);
   });
 
   it('pages through a large library', async () => {
@@ -105,7 +135,10 @@ describe('JellyfinIntegration detectRemovedItems', () => {
 
     const result = await makeIntegration(knownFor(big)).runTask(detectTask());
 
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const videoCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes('MediaTypes=Video'),
+    );
+    expect(videoCalls).toHaveLength(3);
     expect(result.output).toEqual([]);
   });
 

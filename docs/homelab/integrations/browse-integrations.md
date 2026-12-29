@@ -39,7 +39,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Gmail](/homelab/integrations/gmail) | Your email | A Google Cloud project and OAuth client |
 | [Google Calendar](/homelab/integrations/google-calendar) | The events on your primary calendar | A Google Cloud project and OAuth client |
 | [Google Drive](/homelab/integrations/google-drive) | Google Docs, Sheets and Slides, documents and text files | A Google Cloud project and OAuth client |
-| [Jellyfin Subtitles](/homelab/integrations/jellyfin) | The subtitles in your movies and shows | A Jellyfin API key |
+| [Jellyfin](/homelab/integrations/jellyfin) | The descriptions, cast and subtitles of your movies and shows | A Jellyfin API key |
 | [Jira](/homelab/integrations/jira) | Issues and comments in your projects | An Atlassian API token |
 | [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
 | [Microsoft Outlook](/homelab/integrations/outlook) | Your email in Outlook and Microsoft 365 | An app you register in Microsoft Entra |

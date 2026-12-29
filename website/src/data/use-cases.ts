@@ -93,7 +93,7 @@ export const useCases: UseCase[] = [
     id: "media",
     tab: "Answer a Question About Your Media Library",
     integration: "jellyfin",
-    integrationName: "Jellyfin Subtitles",
+    integrationName: "Jellyfin",
     query: "which Bluey does she meet her friend again when she's grown up?",
     mode: "agent",
     steps: [
