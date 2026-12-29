@@ -3,7 +3,7 @@
   "domain": "jellyfin",
   "name": "Jellyfin",
   "version": "1.1.0",
-  "description": "Your Jellyfin movies and shows: their descriptions, cast and crew, and subtitles, so you can find a title by what it's about, who's in it or what's said",
+  "description": "Your Jellyfin movies and shows, found by what they're about, who's in them or what's said",
   "category": "media",
   "keywords": ["media server", "movies", "tv", "captions", "subtitles", "cast"],
   "author": "Yew Search",
