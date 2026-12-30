@@ -13,7 +13,6 @@ until done, then hand back for review.
 - `ai/skills/tail-logs/SKILL.md` - watching backend output while iterating
 - `ai/skills/client-cli/SKILL.md` - driving the API to create integrations
   and inspect synced content
-- `ai/skills/backend-admin-cli/SKILL.md` - user bootstrapping and db-reset
 - `docs/developer-docs/integration/writing-integrations.md` - `authType` field
   convention if the task touches an integration
 - Standing precedence for all code changes: `ai/policies/core.md` →

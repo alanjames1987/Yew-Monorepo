@@ -31,13 +31,6 @@ const sidebars: SidebarsConfig = {
         'backend/service',
         'backend/search-architecture',
         'backend/data-storage/entity',
-        {
-          type: 'category',
-          label: 'CLI',
-          items: [
-            'backend/cli/writing-commands',
-          ],
-        },
       ],
     },
 

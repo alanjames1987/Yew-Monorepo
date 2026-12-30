@@ -5,20 +5,6 @@ An AWS-CLI-style dev tool for authenticating and issuing commands against a
 whole API from a terminal instead of the frontend. It's optimized for
 dev/test speed and automation, not consumer polish.
 
-This is different from the backend's own CLI, run with `pnpm run cli <command>`
-from `backend/` (the `cli` script in `backend/package.json`; `cli:prod` runs the
-built copy). Its commands live in `backend/src/v1/*/commands/` and
-`backend/src/common/opensearch/commands/`: `user:create`,
-`user:update-password`, `user-integration:create`, `organization:set-owner`
-and `opensearch:ping`.
-
-| | Backend CLI | `client-cli` (this tool) |
-|---|---|---|
-| Runs | Inside the backend container/process | On your machine, anywhere |
-| Talks to | Postgres/services directly | HTTP API only |
-| Auth | None (has DB access) | Uses a real session, like a browser would |
-| Purpose | Admin/ops on a live system | Simulating a real API client for dev/testing |
-
 See `plans/cli.md` for the original design. Every command below is a thin
 wrapper around one backend endpoint; the source of truth is the controller
 and DTOs under `backend/src/` (or `<baseUrl>/docs-json`). The backend rejects
@@ -114,8 +100,8 @@ accepting an invitation.
 ### `yew user-update-one --id=<id> --name=<name> [--url=<baseUrl>]`
 
 `PATCH /v1/user/:id`. Requires a saved session. You can only update your
-own account. Only `name` is updatable through the API - password updates go
-through the backend CLI's `user:update-password` command.
+own account. Only `name` is updatable through the API; there's no way to
+change a password yet.
 
 ### `yew user-delete-one --id=<id> [--url=<baseUrl>]`
 

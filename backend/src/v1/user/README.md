@@ -27,8 +27,6 @@ One way to sign up, one way to join (Trello BKWs6MvD). Every account owns at lea
 1. **Signing up.** `POST /v1/user/sign-up` takes `name`, `email`, `password` and `organizationName`, and creates the account and an organization it owns (with its Main team) in one transaction, under a Postgres advisory lock so "is this the first account?" has one answer. It logs the account straight in. On first run the organization becomes the install's default (`OrganizationService.createForSignUp`). After that, sign-up needs `ALLOW_SIGNUP=true` (`isSignUpAllowed()` in `common/config/secrets.ts`, read on every call); otherwise it throws `UserSignUpClosedError`. `GET /v1/user/sign-up-status` returns `{ firstRun, canSignUp }`.
 2. **From an invitation.** `InvitationService.signUpOne` calls `createOneForInvitation(values, manager)` inside its own transaction. That creates the account with the invited email and an organization it owns (`Personal` unless named). Joining the inviting organization is a separate yes, `InvitationService.acceptOne`.
 
-There's also the `user:create` CLI command (`commands/user-create.ts`) for server admin recovery. It calls `createOneInDefault`, which puts the account in the default organization (`OrganizationService.addUserToDefault`) and, unless that made it the default organization's owner, gives it an organization of its own too.
-
 Nobody can create an account for someone else: there's no `POST /v1/user`, and no `user.create` permission.
 
 ## Endpoints
@@ -53,14 +51,12 @@ Rules are in `user.permission.ts`. Every caller-facing method takes a `Caller`.
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `signUp({ name, email, password, organizationName })` | Open. Throws `UserSignUpClosedError` and `UserAlreadyExistsError`                      |
 | `readSignUpStatus()`                        | Open                                                                                                 |
-| `createOneInDefault({ name, email, password })` | System only; the `user:create` CLI command. Joins the default organization and owns one of its own |
 | `createOneForInvitation(values, manager)`   | Internal; only `InvitationService.signUpOne` calls it                                                |
 | `readMany({ caller, … })`                   | `user.read`: yourself, and with `user.read.others` everyone in those organizations (the people directory) |
 | `readOne({ caller, id?, email? })`          | `user.read`, same scope. Throws `UserNotFoundError`                                               |
 | `readOneMe({ caller })`                     | Your own row, no grant needed                                                                        |
 | `updateOne({ caller, id, name? })`          | `user.update`: yourself, or members of an organization where you hold `.others`                  |
 | `deleteOne({ caller, id })`                 | `user.delete`, your own account only (no `.others`)                                               |
-| `updatePassword({ id? \| email? \| user?, password })` | System only; used by the `user:update-password` CLI command                               |
 
 A row the caller can't reach is "not found", not forbidden.
 
@@ -74,7 +70,6 @@ From `user.error.ts`: `UserNotFoundError` (404), `UserSignUpClosedError` (403), 
 
 ## Related Files
 
-- `commands/user-create.ts`, `commands/user-update-password.ts`
 - `../organization/`, `../organization-user/`, `../invitation/`
 - `../user-session/` for login
 - `docs/developer-docs/backend/permission-recipes.md`

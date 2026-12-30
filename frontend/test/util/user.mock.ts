@@ -16,8 +16,8 @@ export const userMock = {
 };
 
 // Insert a user exactly like the backend's UserEntity hashPassword hook
-// (argon2.hash of the plaintext). id / timestamps take column defaults. Like
-// the user:create command, the account joins the default organization and
+// (argon2.hash of the plaintext). id / timestamps take column defaults. The
+// account joins the default organization and
 // its Main team, creating them (as their owner) if this is the first one,
 // and gets `*` there. Returns the new account's id.
 export async function seedUser(

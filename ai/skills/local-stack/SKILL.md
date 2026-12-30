@@ -1,6 +1,6 @@
 ---
 name: local-stack
-description: Use when you need to bring up the Canknowpy stack locally to work on a task - start Postgres/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the containerized repo-root compose flow.
+description: Use when you need to bring up the Canknowpy stack locally to work on a task - start Postgres/backend/frontend, confirm everything is actually healthy, and know which flow to use. Covers both the native dev flow and the containerized repo-root compose flow, and wiping the local database to start clean.
 ---
 
 # Skill: Local Stack
@@ -80,6 +80,39 @@ usually say exactly which host/port failed.
 
 ## Tearing down / resetting
 
-See `ai/skills/backend-admin-cli/SKILL.md`'s `db-reset` section - same
-`docker compose down -v` recipe applies to both flows, run from the repo
-root.
+Wipe the local Postgres volume and start clean. Both flows use the
+repo-root compose file, so run this from the repo root:
+
+```bash
+# Native dev flow (Postgres only)
+docker compose down -v
+docker compose up -d postgres
+
+# Containerized flow
+docker compose down -v
+docker compose up -d
+```
+
+`down -v` removes the named volume (`postgres`) -
+**this deletes all synced content and user accounts**. TypeORM
+`synchronize` is off in every environment (`backend/src/app.module.ts`), so
+nothing recreates the tables for you. In the native flow, run the migrations
+again from `backend/`:
+
+```bash
+pnpm run migration-pg:run
+pnpm run migration-opensearch:run
+```
+
+The backend container runs both itself on start (the `CMD` in
+`backend/Dockerfile`, unless `SKIP_MIGRATIONS=true`). Then sign up again on
+the app's first-run sign-up page and re-add integrations.
+
+Other migration commands:
+
+```bash
+pnpm run migration-pg:show    # list applied/pending migrations
+pnpm run migration-pg:revert  # roll back the last migration
+pnpm run migration-opensearch:show
+pnpm run migration-opensearch:revert
+```

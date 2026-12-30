@@ -351,19 +351,6 @@ export class MyService {
 }
 ```
 
-## CLI Commands
-
-All observability features are automatically disabled when running CLI commands. This is configured in `backend/src/cli/cli.ts`:
-
-```typescript
-// Disable observability for CLI commands
-process.env.LOGGING_ENABLED = 'false';
-process.env.TRACING_ENABLED = 'false';
-process.env.METRICS_ENABLED = 'false';
-```
-
-This prevents unnecessary noise during administrative tasks and ensures CLI commands run without dependency on external services.
-
 ## Interceptors
 
 The application uses interceptors to automatically collect observability data from HTTP requests:

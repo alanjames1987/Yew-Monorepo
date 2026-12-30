@@ -9,12 +9,6 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
   resource: 'user',
   entity: UserEntity,
   methods: {
-    // No restriction for workers, which see every row. A user calling this is
-    // refused before any query runs.
-    createOneInDefault: {
-      system:
-        'the user:create command; the account joins the default organization',
-    },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
     createOneForInvitation: {
@@ -60,8 +54,5 @@ export const userRecipe = defineRecipe<UserEntity, UserService>({
     deleteOne: {
       rows: { field: 'id', is: 'self' },
     },
-    // No restriction for workers, which see every row. A user calling this is
-    // refused before any query runs.
-    updatePassword: { system: 'the user:update-password command' },
   },
 });

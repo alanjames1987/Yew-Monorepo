@@ -8,8 +8,6 @@ Most modules under `backend/src/v1/` follow this structure:
 
 ```
 module-name/
-├── commands/                    (optional - CLI commands, see cli/writing-commands.md)
-│   └── module-name-action.ts
 ├── dto/
 │   ├── request.dto.ts
 │   └── response.dto.ts

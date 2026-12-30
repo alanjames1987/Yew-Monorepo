@@ -88,15 +88,6 @@ export interface UserDeleteOneInput {
   id: string;
 }
 
-// user is optional because this is currently only used by the CLI
-// the CLI can pass either an id or an email to update the password
-export interface UserUpdatePasswordInput {
-  user?: User;
-  id?: string;
-  email?: string;
-  password: string;
-}
-
 // outputs
 
 export interface UserReadManyOutput {
@@ -144,103 +135,6 @@ export class UserService {
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
-  }
-
-  /**
-   * Create an account in the default organization, with an organization of
-   * its own unless it is the one creating the default organization. Only the
-   * user:create command calls this, to let a server admin back in.
-   * @throws {UserAlreadyExistsError} When a user with the email already exists
-   */
-  async createOneInDefault(values: UserAccountValues): Promise<User> {
-    return this.create(
-      values,
-      'createOneInDefault',
-      async (userId, manager) => {
-        await this.organizationService.addUserToDefault(userId, manager);
-        // Every account owns an organization (Trello BKWs6MvD)
-        if (!(await this.organizationService.ownsAny(userId, manager))) {
-          await this.organizationService.createForSignUp(
-            { userId, name: values.name || values.email },
-            manager,
-          );
-        }
-      },
-    );
-  }
-
-  // The account and its place in an organization are created together, so an
-  // account never exists outside every organization
-  private async create(
-    values: UserAccountValues,
-    method: string,
-    join: (userId: string, manager: EntityManager) => Promise<void>,
-  ): Promise<User> {
-    const context = {
-      module: 'UserService',
-      method,
-      ...this.contextService.getLoggingContext(),
-      email: values.email,
-    };
-
-    this.logger.logWithContext(
-      userLogs.createOneStarting.replace({ email: values.email }),
-      context,
-    );
-
-    try {
-      // Check if user already exists
-      const existingUser = await this.userRepository.findOne({
-        where: { email: values.email },
-      });
-
-      if (existingUser) {
-        this.logger.errorWithContext(
-          userLogs.createOneAlreadyExistsError.replace({
-            email: values.email,
-          }),
-          '',
-          context,
-        );
-        throw new UserAlreadyExistsError(values.email);
-      }
-
-      const user = this.userRepository.create({
-        name: values.name || '',
-        email: values.email,
-        password: values.password,
-      });
-
-      const savedUser = await this.userRepository.manager.transaction(
-        async (manager) => {
-          const saved = await manager.getRepository(UserEntity).save(user);
-          await join(saved.id, manager);
-          return saved;
-        },
-      );
-
-      this.logger.logWithContext(
-        userLogs.createOneComplete.replace({
-          id: savedUser.id,
-          email: savedUser.email,
-        }),
-        { ...context, id: savedUser.id },
-      );
-
-      return this.toUser(savedUser);
-    } catch (error) {
-      if (!(error instanceof UserAlreadyExistsError)) {
-        this.logger.errorWithContext(
-          userLogs.createOneUnexpectedError.replace({
-            email: values.email,
-            error: error instanceof Error ? error.message : String(error),
-          }),
-          error instanceof Error ? error.stack || '' : String(error),
-          context,
-        );
-      }
-      throw error;
-    }
   }
 
   /**
@@ -758,86 +652,6 @@ export class UserService {
         this.logger.errorWithContext(
           userLogs.deleteOneUnexpectedError.replace({
             id: values.id,
-            error: error instanceof Error ? error.message : String(error),
-          }),
-          error instanceof Error ? error.stack || '' : String(error),
-          context,
-        );
-      }
-      throw error;
-    }
-  }
-
-  /**
-   * Update a user's password by ID or email
-   * NOTE: this is currently only used by the CLI and not by the controller
-   * @param values - Input containing the user identifier (id or email) and new password
-   * @returns The updated user domain object
-   * @throws {UserNotFoundError} When user is not found
-   */
-  async updatePassword(values: UserUpdatePasswordInput): Promise<User> {
-    const context = {
-      module: 'UserService',
-      method: 'updatePassword',
-      ...this.contextService.getLoggingContext(),
-      id: values.id || 'N/A',
-      email: values.email || 'N/A',
-    };
-
-    // a user can send an id or email to update the password
-    this.logger.logWithContext(
-      userLogs.updatePasswordStarting.replace({
-        id: values.id || 'N/A',
-        email: values.email || 'N/A',
-      }),
-      context,
-    );
-
-    try {
-      let entity: UserEntity | null = null;
-
-      if (values.id) {
-        entity = await this.userRepository.findOne({
-          where: { id: values.id },
-        });
-      } else if (values.email) {
-        entity = await this.userRepository.findOne({
-          where: { email: values.email },
-        });
-      }
-
-      if (!entity) {
-        const identifier = values.id || values.email || 'unknown';
-        this.logger.errorWithContext(
-          userLogs.updatePasswordNotFoundError.replace({
-            id: values.id || 'N/A',
-            email: values.email || 'N/A',
-          }),
-          '',
-          context,
-        );
-        throw new UserNotFoundError(identifier);
-      }
-
-      entity.password = values.password;
-
-      const savedUser = await this.userRepository.save(entity);
-
-      this.logger.logWithContext(
-        userLogs.updatePasswordComplete.replace({
-          id: savedUser.id,
-          email: savedUser.email,
-        }),
-        { ...context, id: savedUser.id, email: savedUser.email },
-      );
-
-      return this.toUser(savedUser);
-    } catch (error) {
-      if (!(error instanceof UserNotFoundError)) {
-        this.logger.errorWithContext(
-          userLogs.updatePasswordUnexpectedError.replace({
-            id: values.id || 'N/A',
-            email: values.email || 'N/A',
             error: error instanceof Error ? error.message : String(error),
           }),
           error instanceof Error ? error.stack || '' : String(error),

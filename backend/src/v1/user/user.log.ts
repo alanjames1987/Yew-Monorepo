@@ -8,12 +8,7 @@ import { createLogs } from '../../common/logger/create-logs.helper';
  */
 export const userLogs = createLogs('userLogs', {
   // createOne method
-  createOneStarting: 'User creation process initiated for email: $EMAIL',
   createOneComplete: 'User successfully created with id: $ID and email: $EMAIL',
-  createOneAlreadyExistsError:
-    'User creation failed - user with email: $EMAIL already exists',
-  createOneUnexpectedError:
-    'Unexpected error during user creation for email: $EMAIL with error: $ERROR',
 
   // signUp method
   signUpStarting: 'Sign-up initiated for email: $EMAIL',
@@ -65,13 +60,4 @@ export const userLogs = createLogs('userLogs', {
     'Unexpected error during user deletion for id: $ID with error: $ERROR',
   deleteOneCascadingToUserIntegrations:
     'Cascading user deletion for id: $ID to $COUNT user-integration(s)',
-
-  // updatePassword method
-  updatePasswordStarting:
-    'User password update process initiated for id: $ID or email: $EMAIL',
-  updatePasswordComplete:
-    'User password successfully updated for id: $ID and email: $EMAIL',
-  updatePasswordNotFoundError: 'User not found for id: $ID or email: $EMAIL',
-  updatePasswordUnexpectedError:
-    'Unexpected error during user password update for id: $ID or email: $EMAIL with error: $ERROR',
 });

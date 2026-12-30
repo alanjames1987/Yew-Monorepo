@@ -1,7 +1,5 @@
 // CLI entry point, invoked via `ts-node -r tsconfig-paths/register` (see
-// package.json's migration-es:* scripts) - same invocation mechanism the
-// existing `cli`/`cli:prod` scripts already use, kept deliberately
-// separate from that nest-commander-based CLI (src/cli/cli.ts) since
+// package.json's migration-opensearch:* scripts), outside Nest DI, since
 // migrations need to run standalone, before the app's module graph
 // exists, the same reason typeorm.config.ts doesn't go through Nest DI.
 import * as dotenv from 'dotenv';

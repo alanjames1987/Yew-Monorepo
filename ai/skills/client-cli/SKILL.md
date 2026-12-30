@@ -63,10 +63,6 @@ npm link   # puts `yew` on PATH; without it, use `node bin/yew.js <command>`
 
 ## Notes
 
-- This is a separate tool from the backend's built-in admin CLI
-  (`pnpm run cli ...`) - see `ai/skills/backend-admin-cli/SKILL.md` for
-  that one. `client-cli` talks HTTP with a real session; the backend CLI
-  talks to Postgres directly with no auth.
 - `user-integration-delete-one` and `user-delete-one` are destructive -
   confirm before running them against data you care about.
 - `session.json` holds live session cookies. Never print its contents or

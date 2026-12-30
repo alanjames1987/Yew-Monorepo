@@ -73,7 +73,7 @@ There's one way to sign up and one way to join (Trello BKWs6MvD):
 
 Every account owns at least one organization, so nobody is ever in none. Transferring the last one you own is refused (409 `LAST_OWNED_ORGANIZATION`).
 
-There's no route to create an account for someone else, add an existing account to an organization directly, or delete someone else's account. The `user:create` CLI command is the server admin's way back in: the account joins the default organization and gets its own organization too.
+There's no route to create an account for someone else, add an existing account to an organization directly, or delete someone else's account.
 
 ### Logout: `DELETE /v1/user-session/me`
 

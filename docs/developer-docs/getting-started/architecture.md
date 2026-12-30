@@ -188,7 +188,7 @@ The backend is a NestJS monolith that handles all API requests, authentication, 
 - Cookie-based sessions
 
 **User Module** (`src/v1/user/`)
-- Signing up (an account plus the organization it owns), accounts from invitations, and the `user:create` CLI
+- Signing up (an account plus the organization it owns) and accounts from invitations
 - Password hashing with Argon2
 - User profile management
 - Active session management

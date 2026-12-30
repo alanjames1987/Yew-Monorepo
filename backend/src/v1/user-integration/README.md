@@ -103,7 +103,6 @@ From `user-integration.error.ts`, the ones the controller maps: `UserIntegration
 ## Related Files
 
 - `credential-visibility.ts` and its spec
-- `commands/user-integration-create.ts`, the `user-integration:create` CLI command
 - `../user-integration-content/` for the synced content
 - `../team-user-integration/` for sharing a connection with a team
 - `backend/src/integration/_base/LANGUAGE.md` for manifest field rules

@@ -3,9 +3,8 @@ const { request } = require("../http-client");
 const { resolveTarget } = require("../target");
 const { CliError } = require("../errors");
 
-// PATCH /v1/user/:id only accepts `name` today - password updates aren't
-// exposed over the API, only through the backend's built-in
-// user:update-password CLI command.
+// PATCH /v1/user/:id only accepts `name` today; there's no way to change a
+// password yet.
 async function run(argv) {
   const args = parseArgs(argv);
 

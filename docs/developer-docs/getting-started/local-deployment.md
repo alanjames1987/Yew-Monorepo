@@ -35,11 +35,11 @@ Five things run locally. Three are backing services, two run natively via Node.
 
 **Docker Compose** (the `postgres` service in the repo-root `docker-compose.yaml`) starts and manages PostgreSQL. Data is persisted in a named Docker volume so it survives container restarts.
 
-> **Known gap:** the repo-root `docker-compose.yaml` does not include OpenSearch or Hatchet, and there is no documented local recipe for them yet. Without OpenSearch the OpenSearch migrations in Step 4 fail and search returns errors. Without Hatchet the backend starts but logs `Task runner worker failed to start`, and no integration tasks run, so Step 10 produces no content. The compose file in [Install With Docker](/homelab/installation/docker) shows how both services are configured, and that page walks through the one-time `HATCHET_CLIENT_TOKEN` step.
+> **Known gap:** the repo-root `docker-compose.yaml` does not include OpenSearch or Hatchet, and there is no documented local recipe for them yet. Without OpenSearch the OpenSearch migrations in Step 4 fail and search returns errors. Without Hatchet the backend starts but logs `Task runner worker failed to start`, and no integration tasks run, so Step 9 produces no content. The compose file in [Install With Docker](/homelab/installation/docker) shows how both services are configured, and that page walks through the one-time `HATCHET_CLIENT_TOKEN` step.
 
 **The backend** runs natively (not in Docker) so you get fast TypeScript watch-mode reloading. It connects to PostgreSQL, OpenSearch and Hatchet using the settings in `backend/.env`. The schema is created by migrations, see Step 4.
 
-**The frontend** is a Svelte SPA served by Vite's dev server. It talks directly to the backend at `http://localhost:8443`. The backend URL is set in `frontend/public/config.js`, which you create in Step 7.
+**The frontend** is a Svelte SPA served by Vite's dev server. It talks directly to the backend at `http://localhost:8443`. The backend URL is set in `frontend/public/config.js`, which you create in Step 6.
 
 **The hello-world integration** is what stands in for OAuth integrations locally. It runs inside the backend process, generates dummy content every polling cycle, and proves the full pipeline works: scheduler → Hatchet → worker → PostgreSQL → OpenSearch → search.
 
@@ -165,28 +165,7 @@ Then open `http://localhost:8443/docs` in your browser to confirm the Swagger UI
 
 ---
 
-## Step 6 - Create Your User Account
-
-Create your user through the CLI. Run this from inside the `backend/` directory:
-
-```bash
-pnpm run cli user:create --email="you@example.com" --name="Your Name"
-```
-
-The CLI will prompt you for a password. Type it (nothing will appear on screen, that is normal) and press Enter.
-
-You should see:
-
-```
-✓ User created successfully
-  ID: ...
-  Email: you@example.com
-  Name: Your Name
-```
-
----
-
-## Step 7 - Set up the Frontend
+## Step 6 - Set up the Frontend
 
 Open a new terminal, go to the frontend, install dependencies, and create the runtime config file from the example:
 
@@ -208,46 +187,29 @@ Vite serves files from `public/` during development.
 
 ---
 
-## Step 8 - Start the Frontend
+## Step 7 - Start the Frontend
 
 ```bash
 pnpm run dev
 ```
 
-Vite will start on port 5173. Open `http://localhost:5173` in your browser. You should see the login page.
+Vite will start on port 5173. Open `http://localhost:5173` in your browser. On a new install there's no account yet, so the app opens the sign-up page.
 
 ---
 
-## Step 9 - Log In
+## Step 8 - Create Your Account
 
-On the login page at `http://localhost:5173`, enter the email and password you used in Step 6.
+On the sign-up page, enter your name, email, password and a name for your organization. The first account on a server can always sign up: it creates your account and the organization you own, and logs you in.
 
-After a successful login you will be redirected to the search page. The search bar will be empty because no content has been synced yet. That is expected, you will fix that in the next step.
+After that you will be on the search page. The search bar will be empty because no content has been synced yet. That is expected, you will fix that in the next step.
 
 ---
 
-## Step 10 - Connect an Integration (No OAuth Required)
+## Step 9 - Connect an Integration (No OAuth Required)
 
-The app ships with a `hello-world` integration. It requires no credentials, no OAuth, and no external services. It generates small text records every time the polling system runs, which confirms that the full pipeline (scheduling, task queue, content storage, and search) works.
+The app ships with a `hello-world` integration. It needs no real credentials, no OAuth and no external services. It generates small text records every time the polling system runs, which confirms that the full pipeline (scheduling, task queue, content storage, and search) works.
 
-Link it to your user account using the CLI. From the `backend/` directory:
-
-```bash
-pnpm run cli user-integration:create \
-  --email="you@example.com" \
-  --domain="hello-world"
-```
-
-You should see:
-
-```
-✓ User integration created successfully
-  Integration ID: ...
-  User: you@example.com (...)
-  Domain: hello-world
-  Sync Status: active
-  Next Sync: <timestamp>
-```
+Open **Integrations** in the sidebar, find **Hello World** and click **Add Integration**. Its form asks for a username, email and API key, but it never reads them, so any placeholder values will do.
 
 **What happens next:**
 
@@ -277,8 +239,8 @@ After about a minute, go to the search page and search for `hello`. You should s
 
 ### Login Fails With "Invalid Credentials"
 
-- Re-run the `user:create` CLI command, it will tell you if the user already exists
-- Use `pnpm run cli user:update-password --email="you@example.com"` to reset your password
+- Check the email and password you signed up with in Step 8
+- There's no password reset yet. On a local install, the quickest fix is to reset the database (see below) and sign up again
 
 ### No Search Results After Connecting Hello-World
 
@@ -312,7 +274,7 @@ docker compose down -v
 docker compose up -d postgres
 ```
 
-See also the `db-reset` recipe in `ai/skills/backend-admin-cli/SKILL.md`.
+See also the reset recipe in `ai/skills/local-stack/SKILL.md`.
 
 ---
 
@@ -344,7 +306,7 @@ Note: the ngrok URL changes every time you restart ngrok (unless you have a paid
 
 **Option B - Skip OAuth for Local Dev**
 
-Use the `hello-world` integration (Step 10) to verify the full pipeline works. Use the real OAuth integrations only in a deployed environment where you have a stable public URL.
+Use the `hello-world` integration (Step 9) to verify the full pipeline works. Use the real OAuth integrations only in a deployed environment where you have a stable public URL.
 
 ### Observability (Loki, Tempo, Prometheus)
 

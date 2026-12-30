@@ -261,7 +261,7 @@ Because each parent already carries its own ancestor ids, a child only ever need
 
 ## Migrations
 
-`synchronize: false` is set in `backend/src/app.module.ts`, `backend/src/cli/cli.module.ts`, and `backend/src/config/typeorm.config.ts`, so schema changes go through migrations:
+`synchronize: false` is set in `backend/src/app.module.ts` and `backend/src/config/typeorm.config.ts`, so schema changes go through migrations:
 
 - **Postgres** migrations live in `backend/src/migrations/pg/`, one class per file implementing `MigrationInterface` with `up` and `down`. Generate one from your entity changes with `pnpm run migration-pg:generate`, or create an empty one with `pnpm run migration-pg:create`. Run them with `pnpm run migration-pg:run` (and `migration-pg:revert`, `migration-pg:show`). Production uses the `:prod` variants against `dist/`.
 - **OpenSearch** index mappings have their own migrations in `backend/src/migrations/opensearch/`, run with `pnpm run migration-opensearch:run` (plus `revert`, `show`, `create`, and `:prod` variants).

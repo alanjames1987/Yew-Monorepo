@@ -65,11 +65,6 @@ export interface OrganizationTransferOneInput {
   ownerUserId: string;
 }
 
-export interface OrganizationSetOwnerInput {
-  id: string;
-  ownerUserId: string;
-}
-
 export interface OrganizationUpdateOneInput {
   caller: Caller;
   id: string;
@@ -88,9 +83,6 @@ const CREATOR_JOINS = systemCaller(
 );
 const JOIN_DEFAULT = systemCaller(
   'OrganizationService.addUserToDefault, adding a new account',
-);
-const SET_OWNER = systemCaller(
-  'the organization:set-owner command, adding the new owner first',
 );
 
 @Injectable()
@@ -265,13 +257,6 @@ export class OrganizationService {
     return saved;
   }
 
-  // Whether the user owns any organization, in the caller's transaction
-  async ownsAny(userId: string, manager: EntityManager): Promise<boolean> {
-    return manager
-      .getRepository(OrganizationEntity)
-      .exists({ where: { ownerUserId: userId } });
-  }
-
   // How many organizations the user owns
   async countOwnedBy(userId: string): Promise<number> {
     return this.organizationRepository.count({
@@ -394,57 +379,6 @@ export class OrganizationService {
         userId: saved.ownerUserId,
       }),
       this.logContext('transferOne'),
-    );
-
-    return this.toOrganization(saved);
-  }
-
-  /**
-   * Recovery only, from the server's CLI (organization:set-owner): make an
-   * account the owner without the current owner, adding them as a member
-   * first if needed. The API's transfer is owner-only.
-   */
-  async setOwner(values: OrganizationSetOwnerInput): Promise<Organization> {
-    const saved = await this.organizationRepository.manager.transaction(
-      async (manager) => {
-        const repository = manager.getRepository(OrganizationEntity);
-        const entity = await repository
-          .createQueryBuilder('organization')
-          .setLock('pessimistic_write')
-          .where('organization.id = :id', { id: values.id })
-          .getOne();
-        if (!entity) {
-          throw new OrganizationNotFoundError(values.id);
-        }
-
-        const isMember = await manager
-          .getRepository(OrganizationUserEntity)
-          .exists({
-            where: { organizationId: values.id, userId: values.ownerUserId },
-          });
-        if (!isMember) {
-          await this.organizationUserService.createOne(
-            {
-              caller: SET_OWNER,
-              organizationId: values.id,
-              userId: values.ownerUserId,
-            },
-            manager,
-          );
-        }
-
-        // Owning it gives them `*`, so they can run it again
-        entity.ownerUserId = values.ownerUserId;
-        return repository.save(entity);
-      },
-    );
-
-    this.logger.logWithContext(
-      organizationLogs.setOwnerComplete.replace({
-        id: saved.id,
-        userId: saved.ownerUserId,
-      }),
-      this.logContext('setOwner'),
     );
 
     return this.toOrganization(saved);

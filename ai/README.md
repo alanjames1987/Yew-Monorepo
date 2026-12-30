@@ -23,9 +23,8 @@ on Canknowpy.
 | -------------------- | ----------------------------------------------------------------- |
 | `bootstrap-context`  | Get oriented at the start of a conversation                       |
 | `bootstrap-tooling`  | Check the CLI tools needed for infra and CI work                  |
-| `local-stack`        | Bring up the stack locally and confirm it's healthy               |
+| `local-stack`        | Bring up the stack locally, confirm it's healthy, or reset it     |
 | `tail-logs`          | Watch the backend's output while iterating                        |
-| `backend-admin-cli`  | Create users and test integrations, or reset the local database   |
 | `client-cli`         | Drive a running backend over its HTTP API                         |
 | `integrations`       | Create or change an integration under `backend/src/integration`   |
 | `trello`             | Read and manage cards on the Yew Search Trello board              |

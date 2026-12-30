@@ -20,11 +20,6 @@ export const organizationRecipe = defineRecipe<
     },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
-    ownsAny: {
-      internal: 'UserService.createOneInDefault, the user:create command',
-    },
-    // No restriction here: only another service calls this, and that service
-    // has already restricted the request (see the reason).
     createForSignUp: {
       internal:
         'UserService, in the transaction that creates the account signing up',
@@ -32,7 +27,8 @@ export const organizationRecipe = defineRecipe<
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
     addUserToDefault: {
-      internal: 'UserService.createOneInDefault, the user:create command',
+      internal:
+        'test setup only (test/util/app.module.ts), adding a test account',
     },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
@@ -61,8 +57,5 @@ export const organizationRecipe = defineRecipe<
     // filter, so a row outside it is "not found".
     // Only the owner; no grant opens it
     transferOne: { own: 'ownerUserId' },
-    // No restriction for workers, which see every row. A user calling this is
-    // refused before any query runs.
-    setOwner: { system: 'the organization:set-owner command, for recovery' },
   },
 });
