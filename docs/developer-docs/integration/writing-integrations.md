@@ -602,11 +602,13 @@ See `crawler/src/availability.ts` for a full example.
 | `dropbox` | `start`, `listDirectory`, `downloadFile` | Full path in the Dropbox | Same as `ftp` |
 | `ftp` | `start`, `listDirectory`, `downloadFile` | Full remote file path | Known ids under a listed directory whose file or subdirectory is no longer in the listing (`getKnownExternalIds`) |
 | `asana` | `start`, `listIssues`, `removeMissingIssues` | `asana:<projectGid>#<taskGid>` | Same as `jira` |
+| `caldav` | `start`, `listEvents`, `readEvents` | `caldav:<event path>` | Same as `nextcloud-calendar-password`, whose sync it shares (`_base/caldav-calendar.ts`) |
 | `confluence` | `start`, `listPages`, `readPages`, `removeMissingPages` | `confluence:<spaceId>:<pages\|blogposts>:<id>` | Ids listed again after each sync, and spaces no longer listed |
 | `gitea-issues`, `forgejo-issues`, `github-issues`, `gitlab-issues`, `jira` | `start`, `listIssues`, `removeMissingIssues` | `<domain>:<project>#<number>` | A full listing once a week, and projects no longer listed |
 | `gmail` | `start`, `getEmailList`, `downloadEmail`, `checkChanges` | Gmail message id | History API: `messagesDeleted`, or `TRASH`/`SPAM` label added |
 | `google-calendar` | `start`, `listEvents`, `listChanges`, `extendWindow` | `primary:<eventId>` | Cancelled events in the sync-token changes |
 | `google-drive` | `start`, `listFiles`, `listChanges`, `removeMissingFiles`, `downloadFile` | `google-drive:<driveId or my-drive>:<fileId>` | Removed or trashed files in the changes feed, and a full listing once a day |
+| `imap` | `start`, `listFolder`, `readMessages` | `imap:<folder>:<UIDVALIDITY>:<UID>` | Known ids of a folder missing from its `UID SEARCH ALL` (a new `UIDVALIDITY` makes them all missing); every message of a folder no longer listed |
 | `immich` | `start`, `listAssets` | `immich:<assetId>` | Known ids that weren't listed with a caption on any page, carried in the task payload |
 | `jellyfin` | `start`, `listItems`, `downloadSubtitle`, `describeSubtitle`, `detectRemovedItems` | `jellyfin:<itemId>:<mediaSourceId>:<streamIndex>` (subtitles), `jellyfin:<itemId>:info` (description-only) | Removed subtitle streams and description-only records per item, and removed items (skipped if more than 10% of known items would go at once) |
 | `microsoft-teams` | `start`, `readChannel` | `microsoft-teams:<team>\|<channel>:<postId>`, `microsoft-teams:chat\|<chat>:<day>` | Threads and chat days missing from a channel's full read |
@@ -616,6 +618,7 @@ See `crawler/src/availability.ts` for a full example.
 | `mattermost`, `slack` | `start`, `readChannel`, `readThreads` | `<domain>:<channelId>:<threadId>` | Mattermost lists changes since a time. Slack rereads 30 days, everything weekly, and removes saved threads missing from a page |
 | `notion` | `start`, `readPages` | `notion:<pageId>` | Known pages missing from the search for shared pages, and pages that answer 404 |
 | `outlook` | `start`, `listMessages` | `outlook:<folderId>:<messageId>` | Graph delta queries report deleted messages; every message of a folder no longer listed |
+| `outlook-calendar` | `start`, `listEvents` | `outlook-calendar:<eventId>` | Graph `calendarView` delta reports deleted events; cancelled meetings are deleted too |
 | `paperless-ngx` | `start`, `readDocuments` | `paperless-ngx:<documentId>` | Known ids missing from the full list, each confirmed by id |
 | `rss` | `start`, `readFeed` | `rss:<feedHash>:<articleHash>` | Feeds taken off the list. Articles that leave a feed stay |
 | `s3` | `start`, `listDirectory`, `downloadFile` | Full key, with a leading slash | Same as `ftp` |

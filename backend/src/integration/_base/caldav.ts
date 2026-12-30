@@ -1,6 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 
-import { ApiClient } from '../../_base/http';
+import { ApiClient } from './http';
 
 const parser = new XMLParser({
   removeNSPrefix: true,
@@ -28,6 +28,85 @@ export interface CalendarObject {
 interface DavResponse {
   href: string;
   propstat?: { prop: Record<string, unknown>; status: string }[];
+}
+
+/**
+ * Where the user's calendars live (RFC 6764): the principal of the given
+ * address, or of /.well-known/caldav, then its calendar-home-set. The home
+ * can be on another server (iCloud), so it comes as a full URL.
+ */
+export async function findCalendarHome(
+  client: ApiClient,
+  startPath: string,
+): Promise<string> {
+  for (const path of [startPath, '/.well-known/caldav']) {
+    const found = await homeFrom(client, path).catch(() => {
+      return null;
+    });
+    if (found) {
+      return found;
+    }
+  }
+  throw new Error(
+    `${client.baseUrl}${startPath} doesn't say where your calendars are. Check the CalDAV address.`,
+  );
+}
+
+async function homeFrom(
+  client: ApiClient,
+  path: string,
+): Promise<string | null> {
+  const props = '<d:current-user-principal/><c:calendar-home-set/>';
+  const start = await propfindAt(client, path, props);
+  const home = hrefIn(start.prop['calendar-home-set']);
+  if (home) {
+    return new URL(home, start.url).toString();
+  }
+  const principal = hrefIn(start.prop['current-user-principal']);
+  if (!principal) {
+    return null;
+  }
+  const principalUrl = new URL(principal, start.url);
+  const found = await propfindAt(
+    new ApiClient(client.service, principalUrl.origin, client.headers),
+    decodeHref(principalUrl.pathname),
+    '<c:calendar-home-set/>',
+  );
+  const homeHref = hrefIn(found.prop['calendar-home-set']);
+  return homeHref ? new URL(homeHref, found.url).toString() : null;
+}
+
+/** One resource's properties, and the URL that answered after redirects. */
+async function propfindAt(
+  client: ApiClient,
+  path: string,
+  props: string,
+): Promise<{ url: string; prop: Record<string, unknown> }> {
+  const response = await client.request(encodeHref(path), {
+    method: 'PROPFIND',
+    headers: { Depth: '0', 'Content-Type': 'application/xml; charset=utf-8' },
+    body:
+      '<?xml version="1.0" encoding="utf-8"?>' +
+      '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
+      `<d:prop>${props}</d:prop></d:propfind>`,
+  });
+  const xml = parser.parse(await response.text()) as {
+    multistatus?: { response?: DavResponse[] };
+  };
+  const first = xml.multistatus?.response?.[0];
+  return {
+    url: response.url || `${client.baseUrl}${encodeHref(path)}`,
+    prop: first ? foundProp(first) : {},
+  };
+}
+
+function hrefIn(value: unknown): string | null {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const href = (value as { href?: unknown }).href;
+  const text = textOf(Array.isArray(href) ? href[0] : href).trim();
+  return text || null;
 }
 
 /** The user's calendars that hold events, shared ones included. */

@@ -15,8 +15,10 @@ start -> listEvents (one per calendar) -> readEvents (50 per task)
   the changed ones and removes the missing ones.
 - **readEvents** reads them with a `calendar-multiget` `REPORT`.
 
-`src/caldav.ts` speaks the XML (fast-xml-parser, namespaces dropped, hrefs
-compared decoded). `src/ical.ts` reads the few fields worth searching from the
+The sync is shared with the CalDAV integration (`_base/caldav-calendar.ts`);
+this integration only says where the calendars are and where results open.
+`_base/caldav.ts` speaks the XML (fast-xml-parser, namespaces dropped, hrefs
+compared decoded). `_base/ical.ts` reads the few fields worth searching from the
 main `VEVENT`, ignoring alarms and changed occurrences; times with a `TZID` are
 turned into UTC with `Intl`. A repeating event is one result, at its first
 occurrence.
@@ -27,7 +29,7 @@ event.
 
 ## Tests
 
-`test/ical.spec.ts` covers the iCalendar reader; `test/test.spec.ts` runs
+`_base/ical.spec.ts` covers the iCalendar reader; `test/test.spec.ts` runs
 syncs against a fake CalDAV server. The sync was also run against a real
 Nextcloud 35.0.4: new, edited and deleted events, a deleted calendar, a task
 list (skipped), the birthdays calendar, time zones, all-day and repeating

@@ -1,4 +1,4 @@
-import { parseEvent } from '../src/ical';
+import { parseEvent } from './ical';
 
 describe('parseEvent', () => {
   it('reads text, times in a time zone, people and repeats', () => {

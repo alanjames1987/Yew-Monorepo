@@ -1,0 +1,97 @@
+{
+  "manifest": "1.0.0",
+  "domain": "imap",
+  "name": "IMAP Email",
+  "version": "1.0.0",
+  "description": "Your email from any IMAP mailbox, such as Fastmail, iCloud or your own mail server",
+  "category": "email",
+  "keywords": ["mail", "fastmail", "icloud", "yahoo", "dovecot", "self-hosted"],
+  "author": "Canknowpy",
+  "authType": "credentials",
+  "display": "external",
+  "notice": {
+    "title": "Beta",
+    "message": "IMAP Email has been tested against a Dovecot mail server, not yet against every provider. It only reads your mail: it never sends, moves, flags or deletes anything."
+  },
+  "controlFlow": [
+    {
+      "name": "host",
+      "label": "IMAP Server",
+      "type": "text",
+      "required": true,
+      "placeholder": "imap.fastmail.com",
+      "helpText": "Your provider's incoming (IMAP) mail server, such as imap.fastmail.com, imap.mail.me.com or imap.gmail.com."
+    },
+    {
+      "name": "port",
+      "label": "Port",
+      "type": "text",
+      "required": false,
+      "placeholder": "993",
+      "helpText": "Optional. Defaults to 993, which uses TLS. Any other port, such as 143, uses STARTTLS."
+    },
+    {
+      "name": "username",
+      "label": "Username",
+      "type": "text",
+      "required": true,
+      "placeholder": "you@example.com",
+      "helpText": "Usually your full email address."
+    },
+    {
+      "name": "password",
+      "label": "App Password",
+      "type": "password",
+      "required": true,
+      "helpText": "Most providers need an app password for IMAP rather than your normal password, especially with two-factor sign-in. Create one in your provider's security settings."
+    },
+    {
+      "name": "folders",
+      "label": "Folders",
+      "type": "text",
+      "required": false,
+      "placeholder": "INBOX, Archive",
+      "helpText": "Optional. Comma-separated folder names. Leave empty to index every folder except Trash, Junk and Drafts (on Gmail, All Mail)."
+    },
+    {
+      "name": "webmailUrl",
+      "label": "Webmail Address",
+      "type": "url",
+      "required": false,
+      "placeholder": "https://app.fastmail.com",
+      "helpText": "Optional. Where results open. Leave empty to link them as IMAP addresses, which mail apps can open."
+    }
+  ],
+  "credentials": {
+    "host": {
+      "type": "string",
+      "required": true,
+      "description": "IMAP server host name"
+    },
+    "port": {
+      "type": "string",
+      "required": false,
+      "description": "IMAP port, 993 by default"
+    },
+    "username": {
+      "type": "string",
+      "required": true,
+      "description": "IMAP login name"
+    },
+    "password": {
+      "type": "string",
+      "required": true,
+      "description": "IMAP password or app password"
+    },
+    "folders": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated folder names"
+    },
+    "webmailUrl": {
+      "type": "string",
+      "required": false,
+      "description": "Webmail address that results open"
+    }
+  }
+}

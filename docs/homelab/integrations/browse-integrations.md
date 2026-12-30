@@ -14,7 +14,7 @@ An integration connects Canknowpy to one place where you keep data. Canknowpy sy
 1. Open **Browse Integrations** in the sidebar.
 2. Click **Add Integration** next to the one you want.
 3. Optionally, give it a **Name**, such as "Work email" or "Family photos FTP". Leave it blank to use the integration's own name.
-4. Fill in the integration's fields, then click **Add Integration**. For integrations that sign in with your account, such as Gmail, Google Calendar, Google Drive, Dropbox, Microsoft Outlook and Microsoft Teams, click the **Connect** button instead, such as **Connect to Gmail**. Each integration's page lists its fields.
+4. Fill in the integration's fields, then click **Add Integration**. For integrations that sign in with your account, such as Gmail, Google Calendar, Google Drive, Dropbox, Microsoft Outlook, Microsoft Outlook Calendar and Microsoft Teams, click the **Connect** button instead, such as **Connect to Gmail**. Each integration's page lists its fields.
 
 The new integration appears in [My Integrations](/homelab/integrations/my-integrations), and its first sync starts in the background. You can add the same integration more than once, for example two Gmail accounts or several websites.
 
@@ -28,6 +28,7 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 |---|---|---|
 | [Amazon S3](/homelab/integrations/s3) | Documents and text files in a bucket, on AWS or S3-compatible storage | An access key |
 | [Asana](/homelab/integrations/asana) | Tasks and comments in your projects | An Asana personal access token |
+| [CalDAV Calendar](/homelab/integrations/caldav) | The events in your calendars, such as iCloud, Fastmail or your own server | Your CalDAV address and an app password |
 | [Confluence](/homelab/integrations/confluence) | Pages and blog posts in your spaces | An Atlassian API token |
 | [Crawler](/homelab/integrations/crawler) | The pages of a website | Needs the [web crawler add-on](/homelab/add-ons/web-crawler) |
 | [Dropbox](/homelab/integrations/dropbox) | Documents and text files in your Dropbox | A Dropbox app you create |
@@ -39,10 +40,12 @@ Some integrations need setup before you can add them, such as a Google OAuth cli
 | [Gmail](/homelab/integrations/gmail) | Your email | A Google Cloud project and OAuth client |
 | [Google Calendar](/homelab/integrations/google-calendar) | The events on your primary calendar | A Google Cloud project and OAuth client |
 | [Google Drive](/homelab/integrations/google-drive) | Google Docs, Sheets and Slides, documents and text files | A Google Cloud project and OAuth client |
+| [IMAP Email](/homelab/integrations/imap) | Your email, such as Fastmail, iCloud Mail or your own mail server | Your IMAP server and an app password |
 | [Jellyfin](/homelab/integrations/jellyfin) | The descriptions, cast and subtitles of your movies and shows | A Jellyfin API key |
 | [Jira](/homelab/integrations/jira) | Issues and comments in your projects | An Atlassian API token |
 | [Mattermost](/homelab/integrations/mattermost) | Messages in your channels, with their replies | A personal access token |
 | [Microsoft Outlook](/homelab/integrations/outlook) | Your email in Outlook and Microsoft 365 | An app you register in Microsoft Entra |
+| [Microsoft Outlook Calendar](/homelab/integrations/outlook-calendar) | The events on your Outlook and Microsoft 365 calendar | An app you register in Microsoft Entra |
 | [Microsoft Teams](/homelab/integrations/microsoft-teams) | Channel conversations and chats | A Microsoft 365 work or school account, and an app you register in Microsoft Entra |
 | [Network Share (SMB)](/homelab/integrations/smb) | Documents and text files on a NAS or a Windows share | The server's address, and a login unless guests are allowed |
 | [Nextcloud Calendar](/homelab/integrations/nextcloud-calendar) | The events in your calendars | A Nextcloud app password |

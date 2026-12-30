@@ -1,0 +1,91 @@
+{
+  "manifest": "1.0.0",
+  "domain": "caldav",
+  "name": "CalDAV Calendar",
+  "version": "1.0.0",
+  "description": "The events in any CalDAV calendar, such as iCloud, Fastmail or your own server",
+  "category": "calendar",
+  "keywords": [
+    "icloud",
+    "fastmail",
+    "radicale",
+    "baikal",
+    "self-hosted",
+    "schedule"
+  ],
+  "author": "Canknowpy",
+  "authType": "credentials",
+  "display": "external",
+  "notice": {
+    "title": "Beta",
+    "message": "CalDAV Calendar has been tested against a Radicale server, not yet against every provider. It only reads your calendars: it never adds, changes or deletes anything."
+  },
+  "controlFlow": [
+    {
+      "name": "serverUrl",
+      "label": "CalDAV Server URL",
+      "type": "url",
+      "required": true,
+      "placeholder": "https://caldav.fastmail.com",
+      "helpText": "Your provider's CalDAV address, such as https://caldav.icloud.com or https://caldav.fastmail.com. For your own server, its address is enough; the calendars are found from there."
+    },
+    {
+      "name": "username",
+      "label": "Username",
+      "type": "text",
+      "required": true,
+      "placeholder": "you@example.com",
+      "helpText": "Usually your email address or login name."
+    },
+    {
+      "name": "password",
+      "label": "App Password",
+      "type": "password",
+      "required": true,
+      "helpText": "Most providers need an app password rather than your normal password, especially with two-factor sign-in. Create one in your provider's security settings."
+    },
+    {
+      "name": "calendars",
+      "label": "Calendars",
+      "type": "text",
+      "required": false,
+      "placeholder": "Personal, Work",
+      "helpText": "Optional. Comma-separated calendar names. Leave empty to index every calendar you can see."
+    },
+    {
+      "name": "webUrl",
+      "label": "Calendar Web Address",
+      "type": "url",
+      "required": false,
+      "placeholder": "https://www.icloud.com/calendar",
+      "helpText": "Optional. Where results open. Leave empty to link them to the CalDAV server."
+    }
+  ],
+  "credentials": {
+    "serverUrl": {
+      "type": "string",
+      "required": true,
+      "description": "CalDAV server address"
+    },
+    "username": {
+      "type": "string",
+      "required": true,
+      "description": "CalDAV login name"
+    },
+    "password": {
+      "type": "string",
+      "required": true,
+      "description": "CalDAV password or app password"
+    },
+    "calendars": {
+      "type": "string",
+      "required": false,
+      "description": "Comma-separated calendar names"
+    },
+    "webUrl": {
+      "type": "string",
+      "required": false,
+      "description": "Calendar web address that results open"
+    }
+  }
+}

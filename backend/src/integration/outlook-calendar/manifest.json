@@ -1,0 +1,85 @@
+{
+  "manifest": "1.0.0",
+  "domain": "outlook-calendar",
+  "name": "Microsoft Outlook Calendar",
+  "version": "1.0.0",
+  "description": "The events on your Outlook and Microsoft 365 calendar",
+  "category": "calendar",
+  "keywords": ["microsoft 365", "office 365", "exchange", "schedule"],
+  "author": "Canknowpy",
+  "authType": "oauth",
+  "display": "external",
+  "edition": "enterprise",
+  "notice": {
+    "title": "Beta",
+    "message": "Microsoft Outlook Calendar has only been tested against made-up answers that follow Microsoft Graph's API reference. It asks for read-only access to your calendar, so it can't add, change or delete anything."
+  },
+  "configFlow": [
+    {
+      "type": "text",
+      "name": "clientId",
+      "label": "Application (Client) ID",
+      "required": true,
+      "placeholder": "00000000-0000-0000-0000-000000000000",
+      "helpText": "From the app you register in Microsoft Entra ID. You must configure this before connecting Microsoft Outlook Calendar."
+    },
+    {
+      "type": "password",
+      "name": "clientSecret",
+      "label": "Client Secret",
+      "required": true,
+      "helpText": "A client secret's value from the same app. Stored securely and never shown again after saving."
+    },
+    {
+      "type": "text",
+      "name": "tenantId",
+      "label": "Directory (Tenant) ID",
+      "required": false,
+      "placeholder": "00000000-0000-0000-0000-000000000000",
+      "helpText": "Needed when the app is registered for your organization only, which is the default. Leave empty for an app open to any account."
+    }
+  ],
+  "controlFlow": [
+    {
+      "type": "link",
+      "name": "oauth_link",
+      "label": "Authorize Microsoft Outlook Calendar Access",
+      "url": "{{BACKEND_URL}}/v1/user-integration/oauth/outlook-calendar/authorize",
+      "buttonText": "Connect to Microsoft Outlook Calendar",
+      "helpText": "Click the button above to sign in with Microsoft and allow read-only access to your calendar",
+      "openInNewTab": true
+    }
+  ],
+  "credentials": {
+    "clientId": {
+      "type": "string",
+      "required": true,
+      "description": "Microsoft Entra application (client) ID"
+    },
+    "clientSecret": {
+      "type": "string",
+      "required": true,
+      "description": "Microsoft Entra client secret"
+    },
+    "tenantId": {
+      "type": "string",
+      "required": false,
+      "description": "Microsoft Entra directory (tenant) ID"
+    },
+    "refreshToken": {
+      "type": "string",
+      "required": false,
+      "description": "OAuth refresh token"
+    }
+  },
+  "config": {
+    "maxFutureDays": {
+      "type": "number",
+      "label": "Days ahead to index",
+      "required": false,
+      "default": 180,
+      "min": 1,
+      "description": "How many days into the future events are indexed, including occurrences of recurring events. Events starting further out are picked up as they come within range."
+    }
+  }
+}

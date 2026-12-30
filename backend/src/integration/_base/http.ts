@@ -41,9 +41,9 @@ export interface ApiRequester {
 
 /** A service that's called with the same headers every time. */
 export class ApiClient implements ApiRequester {
-  private readonly service: string;
+  readonly service: string;
   readonly baseUrl: string;
-  private readonly headers: Record<string, string>;
+  readonly headers: Record<string, string>;
 
   constructor(
     service: string,
