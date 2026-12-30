@@ -12,6 +12,7 @@
     updateRouteQuery,
   } from '$lib/url';
   import { apiRequest, readAll, type ApiMany } from '$lib/resource';
+  import { loadMemberships } from '$lib/active-organization';
   import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
   import {
@@ -120,13 +121,30 @@
     updateRouteQuery({ page: newPage > 1 ? newPage : null });
   }
 
-  // Who can be added: for an organization, every account that isn't in it.
-  // For a team, everyone in its organization who isn't on it.
+  // Everyone you can see in any of your organizations. A request runs in one
+  // organization (Trello ejNdM3Ei), so ask each of them
+  async function peopleAcrossOrganizations(): Promise<UserResult[]> {
+    const memberships = await loadMemberships();
+    const lists = await Promise.all(
+      memberships.map((o) =>
+        readAll<UserResult>('user', { organizationId: o.id }),
+      ),
+    );
+    const byId = new Map<string, UserResult>();
+    for (const user of lists.flat()) {
+      byId.set(user.id, user);
+    }
+    return [...byId.values()];
+  }
+
+  // Who can be added: for an organization, everyone in your other
+  // organizations who isn't in it. For a team, everyone in its organization
+  // who isn't on it.
   async function fetchCandidates() {
     isLoadingCandidates = true;
     try {
       const [allUsers, current, inOrganization] = await Promise.all([
-        readAll<UserResult>('user'),
+        teamId ? readAll<UserResult>('user') : peopleAcrossOrganizations(),
         readAll<Membership>(resource, owner),
         teamId
           ? readAll<Membership>('organization-user', { organizationId })
@@ -349,7 +367,7 @@
         {:else if candidates.length === 0}
           {teamId
             ? "Everyone in this team's organization is already on it."
-            : 'Every account is already in this organization.'}
+            : 'Everyone in your other organizations is already in this one.'}
         {:else}
           Choose who to add to this {place}.
         {/if}

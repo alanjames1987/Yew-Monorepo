@@ -11,6 +11,7 @@
   } from '$lib/components/ui/select';
   import {
     activeOrganizationId,
+    chooseOrganization,
     loadMemberships,
     switchOrganization,
     type OrganizationChoice,
@@ -29,7 +30,10 @@
           Number(b.isDefault) - Number(a.isDefault) ||
           a.name.localeCompare(b.name),
       );
-    value = activeOrganizationId() ?? '';
+    // The same choice the route guard makes, whichever of them gets here
+    // first: the organization in the address if they're in it, else the
+    // last one used, else the default
+    value = chooseOrganization(organizations) ?? '';
   });
 
   function onChange(next: string) {

@@ -141,6 +141,10 @@ export function chooseOrganization(
     rememberLastUsed(named);
     return named;
   }
+  // The address named one they aren't in (a shared link): say so once
+  if (named && organizations.length > 0) {
+    refused = named;
+  }
   const remembered = lastUsed();
   const chosen =
     organizations.find((o) => o.id === remembered) ??
@@ -163,7 +167,12 @@ export function chooseOrganization(
 
 // Goes to a route in another organization with a full page load, so
 // nothing loaded for the old one (permissions, lists, picks) carries over
-function reloadInto(route: string, organizationId: string): void {
+// With `addToHistory`, Back returns to the organization before
+function reloadInto(
+  route: string,
+  organizationId: string,
+  addToHistory = false,
+): void {
   current = organizationId;
   rememberLastUsed(organizationId);
   const [path, query = ''] = route.split('?');
@@ -172,7 +181,11 @@ function reloadInto(route: string, organizationId: string): void {
   const url = new URL(window.location.href);
   url.search = '';
   url.hash = `${path}?${params.toString()}`;
-  window.history.replaceState(window.history.state, '', url);
+  if (addToHistory) {
+    window.history.pushState({}, '', url);
+  } else {
+    window.history.replaceState(window.history.state, '', url);
+  }
   window.location.reload();
 }
 
@@ -185,7 +198,7 @@ export function switchOrganization(organizationId: string): void {
   const path = window.location.hash.replace(/^#/, '').split('?')[0] || '/';
   // A page about one record of the old organization has nothing to show
   const top = `/${path.split('/').filter(Boolean)[0] ?? ''}`;
-  reloadInto(top === '/' ? '/search' : top, organizationId);
+  reloadInto(top === '/' ? '/search' : top, organizationId, true);
 }
 
 /**
@@ -209,6 +222,10 @@ export async function enterOrganization(
   reloadInto(route, organizationId);
   return false;
 }
+
+// An organization the address named that the person isn't in, replaced by
+// one they are in, until the page has said so
+let refused: string | null = null;
 
 // The organizations someone belongs to, loaded once per page load
 let memberships: Promise<OrganizationChoice[]> | null = null;
@@ -248,11 +265,12 @@ export function loadMemberships(): Promise<OrganizationChoice[]> {
 export async function ensureActiveOrganization(): Promise<
   'ok' | 'not-a-member' | 'none'
 > {
-  const named = hashParams(window.location.hash).get(PARAMETER);
   const organizations = await loadMemberships();
   const chosen = chooseOrganization(organizations);
   if (!chosen) {
     return 'none';
   }
-  return named && named !== chosen ? 'not-a-member' : 'ok';
+  const wasRefused = refused !== null;
+  refused = null;
+  return wasRefused ? 'not-a-member' : 'ok';
 }
