@@ -6,6 +6,7 @@
 // via MCP, but a direct HTTP rerank to a user-configured endpoint is fine).
 // Keep in sync by hand with build-reranker.ts if the wire shape changes.
 
+import { checkModelAddress } from "./llm/check-model-address";
 import type { ProviderConfig, ProviderCredentials } from "./types";
 
 export class UnsupportedRerankProviderError extends Error {
@@ -108,6 +109,11 @@ export async function rerank(
       `baseUrl is required for the '${provider}' rerank provider`,
     );
   }
+
+  // Refuses private addresses when ALLOW_PRIVATE_ADDRESSES is off. The
+  // providers' own defaults are public, so only a configured baseUrl is
+  // checked.
+  await checkModelAddress(config.baseUrl);
 
   const apiKey = credentials?.apiKey;
   if (spec.requiresAuth && !apiKey) {

@@ -1,5 +1,10 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 
+import {
+  checkModelAddress,
+  OLLAMA_DEFAULT_BASE_URL,
+} from './check-model-address';
+
 export class UnsupportedChatModelProviderError extends Error {
   constructor(public provider: string) {
     super(`Unsupported chat model provider '${provider}'`);
@@ -49,6 +54,14 @@ export async function buildChatModel(
   if (!config?.model) {
     throw new Error('config.model is required');
   }
+
+  // Refuses private addresses when ALLOW_PRIVATE_ADDRESSES is off - runs on
+  // save (validateChatModel) and before every use (check-model-address.ts)
+  await checkModelAddress(
+    provider === 'ollama'
+      ? config.baseUrl || OLLAMA_DEFAULT_BASE_URL
+      : config.baseUrl,
+  );
 
   switch (provider) {
     case 'openai': {

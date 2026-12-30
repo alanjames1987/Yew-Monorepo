@@ -33,6 +33,24 @@ function isSignUpAllowed(): boolean {
   return String(value ?? '').toLowerCase() === 'true';
 }
 
+// Whether model configs (embedding, summary, citation, rerank, agent) may
+// point at private network addresses - a homelab's Ollama on the LAN or on
+// localhost. On unless set to false: the hosted service turns it off so
+// users can't reach its internal network (Trello B46wRySx, see
+// common/llm/check-model-address.ts). Read on every call, like
+// isSignUpAllowed(), so a test can switch it.
+function isPrivateAddressAllowed(): boolean {
+  let value: unknown = process.env.ALLOW_PRIVATE_ADDRESSES;
+  try {
+    value =
+      JSON.parse(process.env.YEW_SECRETS ?? '').ALLOW_PRIVATE_ADDRESSES ??
+      value;
+  } catch {
+    // No YEW_SECRETS: the environment decides
+  }
+  return String(value ?? '').toLowerCase() !== 'false';
+}
+
 // How many integration tasks this process's task-runner worker runs at once
 // (its Hatchet worker slots - see integration/_polling/task-runner.service.ts).
 // The heavy case is image-subtitle OCR (Jellyfin), which is CPU-bound, so
@@ -358,6 +376,7 @@ if (!WORKER_API_TOKEN && PURPOSE === '') {
 
 export {
   isSignUpAllowed,
+  isPrivateAddressAllowed,
   NODE_ENV,
   SERVICE_NAME,
   HOSTNAME,

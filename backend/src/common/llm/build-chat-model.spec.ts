@@ -4,6 +4,7 @@ import {
   UnsupportedChatModelProviderError,
   validateChatModel,
 } from './build-chat-model';
+import { PrivateModelAddressError } from './check-model-address';
 
 import {
   FAKE_LLM_API_KEY,
@@ -63,36 +64,36 @@ describe('buildChatModel', () => {
     const model: any = await buildChatModel(
       'openai',
       { apiKey: 'sk-test' },
-      { model: 'gpt-5', baseUrl: 'http://vllm.local/v1' },
+      { model: 'gpt-5', baseUrl: 'http://203.0.113.10/v1' },
     );
 
     expect(model.constructor.name).toBe('ChatOpenAI');
     expect(model.model).toBe('gpt-5');
-    expect(model.clientConfig.baseURL).toBe('http://vllm.local/v1');
+    expect(model.clientConfig.baseURL).toBe('http://203.0.113.10/v1');
   });
 
   it('builds an Anthropic model, with baseUrl as the API URL', async () => {
     const model: any = await buildChatModel(
       'anthropic',
       { apiKey: 'sk-ant-test' },
-      { model: 'claude-sonnet-5-5', baseUrl: 'http://proxy.local' },
+      { model: 'claude-sonnet-5-5', baseUrl: 'http://203.0.113.11' },
     );
 
     expect(model.constructor.name).toBe('ChatAnthropic');
     expect(model.model).toBe('claude-sonnet-5-5');
-    expect(model.apiUrl).toBe('http://proxy.local');
+    expect(model.apiUrl).toBe('http://203.0.113.11');
   });
 
   it('builds an Ollama model without credentials', async () => {
     const model: any = await buildChatModel(
       'ollama',
       {},
-      { model: 'qwen3:8b', baseUrl: 'http://ollama.local:11434' },
+      { model: 'qwen3:8b', baseUrl: 'http://203.0.113.12:11434' },
     );
 
     expect(model.constructor.name).toBe('ChatOllama');
     expect(model.model).toBe('qwen3:8b');
-    expect(model.baseUrl).toBe('http://ollama.local:11434');
+    expect(model.baseUrl).toBe('http://203.0.113.12:11434');
   });
 
   it('builds a Google GenAI model', async () => {
@@ -110,13 +111,13 @@ describe('buildChatModel', () => {
     const model: any = await buildChatModel(
       'mistralai',
       { apiKey: 'm-test' },
-      { model: 'mistral-large-latest', baseUrl: 'http://mistral.local' },
+      { model: 'mistral-large-latest', baseUrl: 'http://203.0.113.13' },
     );
 
     expect(model._mock).toBe('ChatMistralAI');
     expect(model.apiKey).toBe('m-test');
     expect(model.model).toBe('mistral-large-latest');
-    expect(model.serverURL).toBe('http://mistral.local');
+    expect(model.serverURL).toBe('http://203.0.113.13');
   });
 
   it('leaves out baseUrl options when no baseUrl is set', async () => {
@@ -256,5 +257,43 @@ describe('validateChatModel', () => {
     ).rejects.toBeInstanceOf(UnsupportedChatModelProviderError);
 
     expect(server.requests.length).toBe(before);
+  });
+
+  describe('with ALLOW_PRIVATE_ADDRESSES=false', () => {
+    const saved = process.env.ALLOW_PRIVATE_ADDRESSES;
+
+    beforeEach(() => {
+      process.env.ALLOW_PRIVATE_ADDRESSES = 'false';
+    });
+
+    afterEach(() => {
+      if (saved === undefined) {
+        delete process.env.ALLOW_PRIVATE_ADDRESSES;
+      } else {
+        process.env.ALLOW_PRIVATE_ADDRESSES = saved;
+      }
+    });
+
+    it.each(['openai', 'anthropic', 'ollama'])(
+      '%s refuses a localhost base URL without sending a request',
+      async (provider) => {
+        const before = server.requests.length;
+
+        await expect(
+          validateChatModel(provider, credentialsFor(provider), {
+            model: FAKE_LLM_MODEL,
+            baseUrl: baseUrlFor(provider),
+          }),
+        ).rejects.toBeInstanceOf(PrivateModelAddressError);
+
+        expect(server.requests.length).toBe(before);
+      },
+    );
+
+    it("refuses Ollama with no base URL, since Ollama's default is localhost", async () => {
+      await expect(
+        buildChatModel('ollama', {}, { model: FAKE_LLM_MODEL }),
+      ).rejects.toBeInstanceOf(PrivateModelAddressError);
+    });
   });
 });

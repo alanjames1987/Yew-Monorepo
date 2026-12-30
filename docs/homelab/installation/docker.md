@@ -278,6 +278,8 @@ After the first account, nobody can sign up on their own: people join by [invita
 
 To let anyone who can reach Canknowpy sign up, add `ALLOW_SIGNUP: 'true'` to the `backend` service's `environment` and run `docker compose up -d` again. Each person who signs up gets an account and an organization of their own, and sees nothing in yours until you invite them and they accept. The login page shows a **Sign up** link while it's on. Leave it unset (or `'false'`) to keep sign-up closed.
 
+Model configs (embedding, summary, citation, rerank and agent) can point at any address, including ones on your own network, such as an Ollama server on the LAN or on the same machine. If you open sign-up to people you don't fully trust, also add `ALLOW_PRIVATE_ADDRESSES: 'false'` to the `backend` service (and to `agent` if you run it), so nobody can use a model config to reach other machines and services on your network. Those configs can then only use public addresses. Link-local addresses (`169.254.x.x`, where cloud servers keep their metadata service) are refused either way.
+
 ## Reaching Canknowpy From Another Machine
 
 The web app runs in your browser and calls the backend directly, so the addresses in the Compose file must be ones your browser can reach. They're set in five places:

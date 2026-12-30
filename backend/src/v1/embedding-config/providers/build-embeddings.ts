@@ -1,5 +1,10 @@
 import { Embeddings } from '@langchain/core/embeddings';
 
+import {
+  checkModelAddress,
+  OLLAMA_DEFAULT_BASE_URL,
+} from '../../../common/llm/check-model-address';
+
 import { UnsupportedEmbeddingProviderError } from '../embedding-config.error';
 
 // Provider routing keys buildEmbeddings() supports - exported so the
@@ -37,6 +42,14 @@ export async function buildEmbeddings(
   credentials: Record<string, any>,
   config: Record<string, any>,
 ): Promise<Embeddings> {
+  // Refuses private addresses when ALLOW_PRIVATE_ADDRESSES is off - runs on
+  // save and before every use (see check-model-address.ts)
+  await checkModelAddress(
+    provider === 'ollama'
+      ? config.baseUrl || OLLAMA_DEFAULT_BASE_URL
+      : config.baseUrl,
+  );
+
   switch (provider) {
     case 'openai': {
       const { OpenAIEmbeddings } = await import('@langchain/openai');

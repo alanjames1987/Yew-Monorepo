@@ -1,3 +1,5 @@
+import { checkModelAddress } from './check-model-address';
+
 export class UnsupportedRerankProviderError extends Error {
   constructor(public provider: string) {
     super(`Unsupported rerank provider '${provider}'`);
@@ -125,6 +127,11 @@ export async function rerank(
       `baseUrl is required for the '${provider}' rerank provider`,
     );
   }
+
+  // Refuses private addresses when ALLOW_PRIVATE_ADDRESSES is off - runs on
+  // save (validateReranker) and before every use. The providers' own
+  // defaults are public, so only a configured baseUrl is checked.
+  await checkModelAddress(config.baseUrl);
 
   const apiKey = credentials?.apiKey;
   if (spec.requiresAuth && !apiKey) {

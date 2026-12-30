@@ -8,6 +8,10 @@
 
 import type { AIMessage, BaseMessage } from "@langchain/core/messages";
 import type { ProviderConfig, ProviderCredentials } from "../types";
+import {
+  checkModelAddress,
+  OLLAMA_DEFAULT_BASE_URL,
+} from "./check-model-address";
 
 // A tool in the provider-agnostic function-calling shape bindTools() takes
 export interface FunctionTool {
@@ -79,6 +83,14 @@ export async function buildChatModel(
   if (!config?.model) {
     throw new Error("config.model is required");
   }
+
+  // Refuses private addresses when ALLOW_PRIVATE_ADDRESSES is off
+  // (check-model-address.ts)
+  await checkModelAddress(
+    provider === "ollama"
+      ? config.baseUrl || OLLAMA_DEFAULT_BASE_URL
+      : config.baseUrl,
+  );
 
   switch (provider) {
     case "openai": {
