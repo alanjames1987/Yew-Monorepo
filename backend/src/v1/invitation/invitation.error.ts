@@ -5,14 +5,32 @@ export class InvitationNotFoundError extends Error {
   }
 }
 
-// Someone with this email already has an account: add them to the team
-// instead
-export class InvitationUserAlreadyExistsError extends Error {
+// They're already in the organization: put them on the team instead
+export class InvitationAlreadyMemberError extends Error {
   constructor(public email: string) {
     super(
-      `${email} already has an account. Add them to the team instead of inviting them.`,
+      `${email} is already in this organization. Add them to the team instead of inviting them.`,
     );
-    this.name = 'invitation.userAlreadyExists';
+    this.name = 'invitation.alreadyMember';
+  }
+}
+
+// Links last a week, so an old one found later doesn't still let someone in
+export class InvitationExpiredError extends Error {
+  constructor(public id: string) {
+    super('This invitation has expired. Ask for a new one.');
+    this.name = 'invitation.expired';
+  }
+}
+
+// Only the person invited can accept: the account's email has to be the one
+// the invitation was sent to
+export class InvitationEmailMismatchError extends Error {
+  constructor() {
+    super(
+      "This invitation is for a different email address than the one you're logged in with.",
+    );
+    this.name = 'invitation.emailMismatch';
   }
 }
 

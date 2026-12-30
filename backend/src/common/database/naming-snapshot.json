@@ -289,6 +289,7 @@
       "createdAt": "created_at",
       "createdByUserId": "created_by_user_id",
       "email": "email",
+      "expiresAt": "expires_at",
       "id": "id",
       "organizationId": "organization_id",
       "teamId": "team_id",

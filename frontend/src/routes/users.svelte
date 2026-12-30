@@ -11,7 +11,6 @@
   import { Button } from '$lib/components/ui/button';
   import IconButton from '$lib/components/IconButton.svelte';
   import { Input } from '$lib/components/ui/input';
-  import { PasswordInput } from '$lib/components/ui/password-input';
   import { Label } from '$lib/components/ui/label';
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { Toaster } from '$lib/components/ui/sonner';
@@ -19,10 +18,6 @@
   import * as Pagination from '$lib/components/ui/pagination';
   import { Tabs, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
   import InviteForm from '$lib/components/InviteForm.svelte';
-  import OrganizationTeamSelect, {
-    type Team,
-  } from '$lib/components/OrganizationTeamSelect.svelte';
-  import type { Organization } from '$lib/organizations.svelte';
   import PendingInvitations from '$lib/components/PendingInvitations.svelte';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
@@ -50,10 +45,9 @@
   let totalItems = $state(0);
   const itemsPerPage = 10;
 
-  // What the signed-in person may do here: create accounts directly, invite
-  // people with a link, or both
+  // What the signed-in person may do here. People join only by accepting an
+  // invitation: nobody's account is made, or added, for them.
   let permissions = $state<string[] | null>(null);
-  const canCreateUser = $derived(canAny(permissions, ['user.create']));
   const canInvite = $derived(canAny(permissions, ['invitation.create']));
   const canSeeInvitations = $derived(canAny(permissions, ['invitation.read']));
 
@@ -70,23 +64,8 @@
     });
   }
 
-  // Create dialog state
+  // Invite dialog state
   let isCreateOpen = $state(false);
-  // Which tab of the New User dialog: make the account, or invite them
-  let createMode = $state<'user' | 'invitation'>('user');
-
-  function openCreate() {
-    createMode = canCreateUser ? 'user' : 'invitation';
-    isCreateOpen = true;
-  }
-  let isCreating = $state(false);
-  let createName = $state('');
-  let createEmail = $state('');
-  let createPassword = $state('');
-  let createConfirmPassword = $state('');
-  // Where the account goes, as with an invitation
-  let createOrganization = $state<Organization | undefined>();
-  let createTeam = $state<Team | undefined>();
 
   // Edit dialog state - API only supports updating `name` today (see
   // UserUpdateOneBodyDTO), so that's all this form offers.
@@ -136,82 +115,6 @@
     currentPage = newPage;
     updateRouteQuery({ page: newPage > 1 ? newPage : null });
     fetchUsers();
-  }
-
-  // Create handlers
-
-  function resetCreateForm() {
-    createName = '';
-    createEmail = '';
-    createPassword = '';
-    createConfirmPassword = '';
-  }
-
-  async function handleCreateSubmit() {
-    if (!createEmail.trim() || !createPassword.trim()) {
-      toast.error('Error', {
-        description: 'Email and password are required.',
-      });
-      return;
-    }
-
-    if (createPassword.length < 8) {
-      toast.error('Error', {
-        description: 'Password must be at least 8 characters.',
-      });
-      return;
-    }
-
-    if (createPassword !== createConfirmPassword) {
-      toast.error('Error', {
-        description: 'Passwords do not match.',
-      });
-      return;
-    }
-
-    if (!createOrganization || !createTeam) {
-      toast.error('Error', {
-        description: 'Choose an organization and a team.',
-      });
-      return;
-    }
-
-    isCreating = true;
-    try {
-      const response = await authenticatedFetch(
-        `${config.BACKEND_URL}/v1/user`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: createName.trim() || undefined,
-            email: createEmail.trim(),
-            password: createPassword,
-            teamId: createTeam.id,
-          }),
-        },
-      );
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.message || 'Failed to create user');
-      }
-
-      toast.success('Success', { description: 'User created.' });
-
-      isCreateOpen = false;
-      resetCreateForm();
-      currentPage = 1;
-      await fetchUsers();
-    } catch (error) {
-      console.error('Failed to create user:', error);
-      toast.error('Error', {
-        description:
-          error instanceof Error ? error.message : 'Failed to create user.',
-      });
-    } finally {
-      isCreating = false;
-    }
   }
 
   // Edit handlers
@@ -300,12 +203,16 @@
       <div>
         <h1 class="text-3xl font-bold tracking-tight md:text-4xl">Users</h1>
         <p class="text-muted-foreground mt-2">
-          Everyone in your organizations. Create an account directly, or invite
-          someone with a link they use to sign up.
+          Everyone in this organization. To add someone, invite them: they join
+          once they accept.
         </p>
       </div>
-      {#if canCreateUser || canInvite}
-        <IconButton label="New User" class="shrink-0" onclick={openCreate}>
+      {#if canInvite}
+        <IconButton
+          label="Invite Someone"
+          class="shrink-0"
+          onclick={() => (isCreateOpen = true)}
+        >
           <Plus class="h-4 w-4" />
         </IconButton>
       {/if}
@@ -417,98 +324,21 @@
   </div>
 </div>
 
-<!-- Create Dialog -->
+<!-- Invite Dialog -->
 <Dialog.Root bind:open={isCreateOpen}>
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>New User</Dialog.Title>
+      <Dialog.Title>Invite Someone</Dialog.Title>
       <Dialog.Description>
-        {createMode === 'user'
-          ? 'Creates the account now, in the organization and team you pick. No email is sent: share the password with them yourself.'
-          : 'Makes a link they open to choose a password and sign up. No email is sent: share the link yourself.'}
+        Makes a link they open to accept, signing up first if they're new. No
+        email is sent: share the link yourself.
       </Dialog.Description>
     </Dialog.Header>
 
-    {#if canCreateUser && canInvite}
-      <Tabs
-        value={createMode}
-        onValueChange={(value) => (createMode = value as 'user' | 'invitation')}
-      >
-        <TabsList class="w-full">
-          <TabsTrigger value="user" class="flex-1">Create User</TabsTrigger>
-          <TabsTrigger value="invitation" class="flex-1">
-            Create Invitation
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-    {/if}
-
-    {#if createMode === 'invitation'}
-      <InviteForm
-        onCancel={() => (isCreateOpen = false)}
-        onCreated={() => (invitationsVersion += 1)}
-      />
-    {:else}
-      <div class="space-y-4">
-        <div class="space-y-1.5">
-          <Label for="user-name">Name (optional)</Label>
-          <Input
-            id="user-name"
-            bind:value={createName}
-            placeholder="Jane Doe"
-          />
-        </div>
-
-        <div class="space-y-1.5">
-          <Label for="user-email">Email</Label>
-          <Input
-            id="user-email"
-            type="email"
-            bind:value={createEmail}
-            placeholder="jane@example.com"
-          />
-        </div>
-
-        <div class="space-y-1.5">
-          <Label for="user-password">Password</Label>
-          <PasswordInput
-            id="user-password"
-            bind:value={createPassword}
-            placeholder="At least 8 characters"
-          />
-        </div>
-
-        <div class="space-y-1.5">
-          <Label for="user-confirm-password">Confirm Password</Label>
-          <PasswordInput
-            id="user-confirm-password"
-            bind:value={createConfirmPassword}
-            placeholder="Re-enter password"
-          />
-        </div>
-
-        <OrganizationTeamSelect
-          idPrefix="user"
-          bind:organization={createOrganization}
-          bind:team={createTeam}
-        />
-      </div>
-
-      <Dialog.Footer>
-        <Button
-          variant="outline"
-          onclick={() => {
-            isCreateOpen = false;
-            resetCreateForm();
-          }}
-        >
-          Cancel
-        </Button>
-        <Button onclick={handleCreateSubmit} disabled={isCreating}>
-          {isCreating ? 'Creating...' : 'Create'}
-        </Button>
-      </Dialog.Footer>
-    {/if}
+    <InviteForm
+      onCancel={() => (isCreateOpen = false)}
+      onCreated={() => (invitationsVersion += 1)}
+    />
   </Dialog.Content>
 </Dialog.Root>
 

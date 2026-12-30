@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -23,7 +24,8 @@ export class InvitationCreateOneBodyDTO {
 
 export class InvitationReadManyQueryDTO extends BaseReadManyQueryDTO {}
 
-export class InvitationAcceptOneBodyDTO {
+// Signing up from the link: the email is the invitation's
+export class InvitationSignUpOneBodyDTO {
   @ApiPropertyOptional({ type: String, example: 'Jane Doe' })
   @IsOptional()
   @IsString()
@@ -33,4 +35,14 @@ export class InvitationAcceptOneBodyDTO {
   @IsString()
   @MinLength(8)
   public password: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: "The new account's own organization. Defaults to 'Personal'.",
+    example: 'Personal',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  public organizationName?: string;
 }

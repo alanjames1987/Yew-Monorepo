@@ -5,18 +5,18 @@ const { resolveUrl } = require("../target");
 const { setSession } = require("../session-store");
 const { CliError } = require("../errors");
 
-// POST /v1/user/bootstrap has no AuthorizationGuard by design - it only
-// succeeds once, when no users exist yet on the target server at all
-// (throws UserFirstUserAlreadyCreatedError otherwise). Check
-// user-bootstrap-status-read-one first if you're unsure. The backend logs the
-// new user in on the same request, so the returned cookie is saved like
+// POST /v1/user/sign-up has no AuthorizationGuard by design: it makes an
+// account plus an organization it owns. It works on first run (no accounts
+// yet) and, after that, only when the server sets ALLOW_SIGNUP. Check
+// user-sign-up-status-read-one if you're unsure. The backend logs the new
+// account in on the same request, so the returned cookie is saved like
 // `yew auth` would.
 async function run(argv) {
   const args = parseArgs(argv);
 
-  if (!args.email) {
+  if (!args.email || !args.organization) {
     throw new CliError(
-      "Usage: yew user-bootstrap-create-one --email=<email> [--name=<name>] [--url=<baseUrl>]",
+      "Usage: yew user-sign-up --email=<email> --organization=<name> [--name=<name>] [--url=<baseUrl>]",
     );
   }
 
@@ -26,8 +26,13 @@ async function run(argv) {
   const { data, cookie } = await request({
     url,
     method: "POST",
-    path: "/v1/user/bootstrap",
-    body: { email: args.email, password, name: args.name },
+    path: "/v1/user/sign-up",
+    body: {
+      email: args.email,
+      password,
+      name: args.name,
+      organizationName: args.organization,
+    },
   });
 
   if (cookie) {

@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Creates an invitation and shows its link to copy. Yew
-  // sends no email: whoever creates it shares the link.
+  // Creates an invitation and shows its link to copy. Canknowpy
+  // sends no email: whoever creates it shares the link. The person joins
+  // only when they accept, whether they're new or already have an account.
   import { toast } from 'svelte-sonner';
   import { Check, Copy } from 'lucide-svelte';
 
@@ -86,8 +87,8 @@
   <div class="space-y-4">
     <p class="text-muted-foreground text-sm">
       Send this link to <span class="text-foreground font-medium">{email}</span
-      >. It works once: opening it lets them choose a password and join
-      {organization?.name} on the {team?.name} team.
+      >. It works once, for 7 days: opening it lets them accept and join
+      {organization?.name} on the {team?.name} team, signing up first if they're new.
     </p>
     <div class="flex items-center gap-2">
       <Input

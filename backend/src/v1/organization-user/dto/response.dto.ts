@@ -23,16 +23,6 @@ export class OrganizationUserResult {
   public updatedAt: Date;
 }
 
-export class OrganizationUserCreateOneResponseDTO extends BaseCreateOneResponseDTO {
-  constructor(value: any) {
-    super(value);
-    this.operation = 'organizationUser.createOne';
-  }
-
-  @ApiProperty({ type: OrganizationUserResult })
-  public result: OrganizationUserResult;
-}
-
 export class OrganizationUserReadOneResponseDTO extends BaseReadOneResponseDTO {
   constructor(value: any) {
     super(value);

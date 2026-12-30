@@ -41,7 +41,6 @@ const MANAGE_PEOPLE = new Set([
   'team.delete',
   'teamUser.create',
   'teamUser.delete',
-  'user.create',
 ]);
 
 // Order matters: the first match wins, and "use" catches the rest
@@ -57,14 +56,14 @@ export const BUNDLES: Bundle[] = [
     key: 'invitations',
     label: 'Invite people',
     description:
-      "Make sign-up links that put someone in the organization and on a team, and see or revoke anyone's. Inviting also needs Manage members and teams.",
+      "Make links that let someone join the organization and a team once they accept, and see or revoke anyone's. Inviting also needs Manage members and teams.",
     matches: (p) => resourceOf(p) === 'invitation',
   },
   {
     key: 'accounts',
     label: "Manage other people's accounts",
     description:
-      'Edit and delete the accounts, API keys, sessions and app connections of everyone in the organization.',
+      'Edit the accounts, and remove the API keys, sessions and app connections, of everyone in the organization.',
     matches: (p) => isOthers(p) && resourceOf(p) !== 'userSetting',
   },
   {

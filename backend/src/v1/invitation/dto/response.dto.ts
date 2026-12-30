@@ -31,6 +31,9 @@ export class InvitationResult {
   @ApiProperty({ type: String })
   public createdByName: string;
 
+  @ApiProperty({ type: Date, description: 'The link stops working then' })
+  public expiresAt: Date;
+
   @ApiProperty({ type: Date })
   public createdAt: Date;
 
@@ -38,7 +41,7 @@ export class InvitationResult {
   public updatedAt: Date;
 }
 
-// What the invite page shows before someone signs up
+// What the invite page shows, before the invitee logs in or signs up
 export class InvitationForSignUpResult {
   @ApiProperty({ type: String })
   public id: string;
@@ -51,14 +54,41 @@ export class InvitationForSignUpResult {
 
   @ApiProperty({ type: String })
   public teamName: string;
+
+  @ApiProperty({ type: String, description: 'Who sent it' })
+  public createdByName: string;
+
+  @ApiProperty({ type: Date })
+  public expiresAt: Date;
+
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'Whether the invited email already has an account to log in with',
+  })
+  public hasAccount: boolean;
 }
 
-export class InvitationAcceptedResult {
+export class InvitationSignedUpResult {
   @ApiProperty({ type: String })
   public userId: string;
 
   @ApiProperty({ type: String })
   public email: string;
+
+  @ApiProperty({
+    type: String,
+    description: 'The organization the new account owns',
+  })
+  public organizationId: string;
+}
+
+export class InvitationAcceptedResult {
+  @ApiProperty({ type: String, description: 'The organization just joined' })
+  public organizationId: string;
+
+  @ApiProperty({ type: String })
+  public teamId: string;
 }
 
 export class InvitationCreateOneResponseDTO extends BaseCreateOneResponseDTO {
@@ -99,6 +129,16 @@ export class InvitationReadOneForSignUpResponseDTO extends BaseReadOneResponseDT
 
   @ApiProperty({ type: InvitationForSignUpResult })
   public result: InvitationForSignUpResult;
+}
+
+export class InvitationSignUpOneResponseDTO extends BaseCreateOneResponseDTO {
+  constructor(value: any) {
+    super(value);
+    this.operation = 'invitation.signUpOne';
+  }
+
+  @ApiProperty({ type: InvitationSignedUpResult })
+  public result: InvitationSignedUpResult;
 }
 
 export class InvitationAcceptOneResponseDTO extends BaseCreateOneResponseDTO {

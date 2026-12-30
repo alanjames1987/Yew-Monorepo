@@ -5,9 +5,10 @@ import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 import { onlyPermissions } from '../../util/as-member';
 
-// Invitations: an admin makes a link, the invitee opens it,
-// signs up and joins the invitation's organization and team. Yew sends no
-// email.
+// Invitations, the only way into an organization (Trello BKWs6MvD): an
+// admin makes a link, the invitee opens it, signs up (getting an organization
+// of their own) or logs in, and accepts. Nobody joins without saying yes.
+// Canknowpy sends no email.
 describe('Invitations (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
@@ -80,8 +81,34 @@ describe('Invitations (e2e)', () => {
     await App.clearDatabase();
   });
 
+  // Logged in, the invitee says yes
+  function accept(id: string, cookie: string) {
+    return request(server())
+      .post(`/v1/invitation/${id}/accept`)
+      .set('Cookie', cookie);
+  }
+
+  function teamsOf(userId: string): Promise<string[]> {
+    return options.dataSource
+      .query('SELECT team_id FROM team_user WHERE user_id = $1', [userId])
+      .then((rows) => rows.map((row) => row.team_id).sort());
+  }
+
+  // An account that's in no organization but its own, as after signing up
+  async function outsider(email = 'outside@example.com') {
+    const person = await createUserAndSessionCookie({
+      options,
+      user: { name: 'Outside', email, password: 'password' },
+    });
+    await options.dataSource.query(
+      'DELETE FROM organization_user WHERE user_id = $1',
+      [person.user.id],
+    );
+    return person;
+  }
+
   describe('signing up from a link', () => {
-    it('shows the invitation, signs up, joins the team and signs in', async () => {
+    it('shows the invitation, signs up with an organization of their own, and joins only once they accept', async () => {
       const created = await invite(adminCookie).expect(201);
       const id = created.body.result.id;
       expect(created.body.result).toMatchObject({
@@ -89,7 +116,14 @@ describe('Invitations (e2e)', () => {
         organizationId,
         teamId: otherTeamId,
         teamName: 'Support',
+        expiresAt: expect.any(String),
       });
+      // A week to use it
+      const days =
+        (new Date(created.body.result.expiresAt).getTime() - Date.now()) /
+        86_400_000;
+      expect(days).toBeGreaterThan(6.9);
+      expect(days).toBeLessThanOrEqual(7);
 
       // No login needed to see it
       const shown = await request(server())
@@ -100,6 +134,9 @@ describe('Invitations (e2e)', () => {
         email: 'new@example.com',
         organizationName: expect.any(String),
         teamName: 'Support',
+        createdByName: userMock.user.name,
+        expiresAt: created.body.result.expiresAt,
+        hasAccount: false,
       });
 
       const signedUp = await request(server())
@@ -107,9 +144,9 @@ describe('Invitations (e2e)', () => {
         .send({ name: 'New Person', password: 'password123' })
         .expect(201);
       const cookie = signedUp.headers['set-cookie'][0];
-      const userId = signedUp.body.result.userId;
+      const { userId, organizationId: ownId } = signedUp.body.result;
 
-      // Signed in as the invited email
+      // Logged in as the invited email
       const me = await request(server())
         .get('/v1/user/me')
         .set('Cookie', cookie)
@@ -120,21 +157,62 @@ describe('Invitations (e2e)', () => {
         email: 'new@example.com',
       });
 
-      // In the organization, on Main and the invitation's team
-      const teams = await options.dataSource.query(
-        'SELECT team_id FROM team_user WHERE user_id = $1',
+      // Owning an organization called Personal, and not in the inviting one
+      const [own] = await options.dataSource.query(
+        'SELECT name, owner_user_id, is_default FROM organization WHERE id = $1',
+        [ownId],
+      );
+      expect(own).toEqual({
+        name: 'Personal',
+        owner_user_id: userId,
+        is_default: false,
+      });
+      const memberships = await options.dataSource.query(
+        'SELECT organization_id FROM organization_user WHERE user_id = $1',
         [userId],
       );
-      expect(teams.map((row) => row.team_id).sort()).toEqual(
-        [mainTeamId, otherTeamId].sort(),
+      expect(memberships.map((row) => row.organization_id)).toEqual([ownId]);
+
+      // The link still works, now saying there's an account
+      const again = await request(server())
+        .get(`/v1/invitation/${id}/sign-up`)
+        .expect(200);
+      expect(again.body.result.hasAccount).toBe(true);
+      await request(server())
+        .post(`/v1/invitation/${id}/sign-up`)
+        .send({ password: 'password123' })
+        .expect(409);
+
+      // Yes: in the organization, on Main and the invitation's team
+      const accepted = await accept(id, cookie).expect(201);
+      expect(accepted.body.result).toEqual({
+        organizationId,
+        teamId: otherTeamId,
+      });
+      const [main] = await options.dataSource.query(
+        'SELECT id FROM team WHERE organization_id = $1 AND is_default',
+        [ownId],
+      );
+      expect(await teamsOf(userId)).toEqual(
+        [main.id, mainTeamId, otherTeamId].sort(),
       );
 
       // Used up
       await request(server()).get(`/v1/invitation/${id}/sign-up`).expect(404);
-      await request(server())
-        .post(`/v1/invitation/${id}/sign-up`)
-        .send({ password: 'password123' })
-        .expect(404);
+      await accept(id, cookie).expect(404);
+    });
+
+    it('names the new organization when asked', async () => {
+      const created = await invite(adminCookie).expect(201);
+      const signedUp = await request(server())
+        .post(`/v1/invitation/${created.body.result.id}/sign-up`)
+        .send({ password: 'password123', organizationName: '  Home  ' })
+        .expect(201);
+      const [own] = await options.dataSource.query(
+        'SELECT name FROM organization WHERE id = $1',
+        [signedUp.body.result.organizationId],
+      );
+      expect(own.name).toBe('Home');
     });
 
     it('an invitation to Main puts them on Main once', async () => {
@@ -145,12 +223,16 @@ describe('Invitations (e2e)', () => {
         .post(`/v1/invitation/${created.body.result.id}/sign-up`)
         .send({ password: 'password123' })
         .expect(201);
+      await accept(
+        created.body.result.id,
+        signedUp.headers['set-cookie'][0],
+      ).expect(201);
 
-      const teams = await options.dataSource.query(
-        'SELECT team_id FROM team_user WHERE user_id = $1',
-        [signedUp.body.result.userId],
+      const inDefault = await options.dataSource.query(
+        'SELECT team_id FROM team_user WHERE user_id = $1 AND organization_id = $2',
+        [signedUp.body.result.userId, organizationId],
       );
-      expect(teams.map((row) => row.team_id)).toEqual([mainTeamId]);
+      expect(inDefault.map((row) => row.team_id)).toEqual([mainTeamId]);
     });
 
     it('an unknown or malformed id is not found', async () => {
@@ -176,12 +258,129 @@ describe('Invitations (e2e)', () => {
     });
   });
 
+  describe('someone who already has an account', () => {
+    it('logs in and accepts: in the organization and its team, the link used up', async () => {
+      const person = await outsider();
+      const created = await invite(adminCookie, {
+        email: 'outside@example.com',
+      }).expect(201);
+      const id = created.body.result.id;
+
+      const shown = await request(server())
+        .get(`/v1/invitation/${id}/sign-up`)
+        .expect(200);
+      expect(shown.body.result.hasAccount).toBe(true);
+      // Not signing up a second time
+      await request(server())
+        .post(`/v1/invitation/${id}/sign-up`)
+        .send({ password: 'password123' })
+        .expect(409);
+
+      await accept(id, person.cookie).expect(201);
+      expect(await teamsOf(person.user.id)).toEqual(
+        [mainTeamId, otherTeamId].sort(),
+      );
+      await request(server()).get(`/v1/invitation/${id}/sign-up`).expect(404);
+    });
+
+    it('accepting needs a login', async () => {
+      const created = await invite(adminCookie).expect(201);
+      await request(server())
+        .post(`/v1/invitation/${created.body.result.id}/accept`)
+        .expect(403);
+    });
+
+    it("only the invited email can accept or decline, and the link survives someone else's try", async () => {
+      await outsider();
+      const someoneElse = await outsider('else@example.com');
+      const created = await invite(adminCookie, {
+        email: 'outside@example.com',
+      }).expect(201);
+      const id = created.body.result.id;
+
+      const refused = await accept(id, someoneElse.cookie).expect(403);
+      expect(refused.body.code).toBe('INVITATION_EMAIL_MISMATCH');
+      await request(server())
+        .post(`/v1/invitation/${id}/decline`)
+        .set('Cookie', someoneElse.cookie)
+        .expect(403);
+      expect(await teamsOf(someoneElse.user.id)).toEqual([]);
+      await request(server()).get(`/v1/invitation/${id}/sign-up`).expect(200);
+    });
+
+    it('declining uses the link up and joins nothing', async () => {
+      const person = await outsider();
+      const created = await invite(adminCookie, {
+        email: 'outside@example.com',
+      }).expect(201);
+      const id = created.body.result.id;
+
+      await request(server())
+        .post(`/v1/invitation/${id}/decline`)
+        .set('Cookie', person.cookie)
+        .expect(204);
+      expect(await teamsOf(person.user.id)).toEqual([]);
+      await request(server()).get(`/v1/invitation/${id}/sign-up`).expect(404);
+      await accept(id, person.cookie).expect(404);
+    });
+
+    it('an expired link is gone for reading, signing up and accepting, but can be declined', async () => {
+      const person = await outsider();
+      const created = await invite(adminCookie, {
+        email: 'outside@example.com',
+      }).expect(201);
+      const id = created.body.result.id;
+      await options.dataSource.query(
+        "UPDATE invitation SET expires_at = now() - interval '1 minute' WHERE id = $1",
+        [id],
+      );
+
+      const shown = await request(server())
+        .get(`/v1/invitation/${id}/sign-up`)
+        .expect(410);
+      expect(shown.body.code).toBe('INVITATION_EXPIRED');
+      await request(server())
+        .post(`/v1/invitation/${id}/sign-up`)
+        .send({ password: 'password123' })
+        .expect(410);
+      await accept(id, person.cookie).expect(410);
+      expect(await teamsOf(person.user.id)).toEqual([]);
+
+      await request(server())
+        .post(`/v1/invitation/${id}/decline`)
+        .set('Cookie', person.cookie)
+        .expect(204);
+    });
+
+    it('someone who joined meanwhile is told so, and the link stays', async () => {
+      const person = await outsider();
+      const first = await invite(adminCookie, {
+        email: 'outside@example.com',
+      }).expect(201);
+      const second = await invite(adminCookie, {
+        email: 'outside@example.com',
+      }).expect(201);
+
+      await accept(first.body.result.id, person.cookie).expect(201);
+      const refused = await accept(second.body.result.id, person.cookie).expect(
+        409,
+      );
+      expect(refused.body.code).toBe('ALREADY_MEMBER');
+    });
+  });
+
   describe('creating one', () => {
-    it('refuses an email that already has an account', async () => {
+    it('refuses someone already in the organization', async () => {
       const response = await invite(adminCookie, {
         email: userMock.user2.email,
       }).expect(409);
-      expect(response.body.message).toContain('already has an account');
+      expect(response.body.code).toBe('ALREADY_MEMBER');
+      expect(response.body.message).toContain('already in this organization');
+    });
+
+    it('invites an account that is in a different organization', async () => {
+      await outsider();
+      await invite(adminCookie, { email: 'outside@example.com' }).expect(201);
     });
 
     it('refuses a team that is not in the organization', async () => {

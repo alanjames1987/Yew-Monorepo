@@ -38,7 +38,7 @@ Under `/v1/user-session`. Grants are on resource `userSession`. Note that `:id` 
 | DELETE | `/me`  | login, no grant            | Logs out: deletes this session and destroys the express session. Returns `{ success: true }`   |
 | DELETE | `/:id` | login, `userSession.delete` | Ends another session by `session_id` (e.g. logging out a different browser). 204           |
 
-`POST /v1/user/bootstrap` also calls `createOne` so the first user is logged in straight away.
+`POST /v1/user/sign-up` and `POST /v1/invitation/:id/sign-up` also call `createOne`, so a new account is logged in straight away.
 
 ## Service Methods
 

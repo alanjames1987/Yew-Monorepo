@@ -32,7 +32,7 @@ import {
 import { BaseRequest } from '../../common/dto/requests';
 
 import {
-  OrganizationFirstOrganizationAlreadyCreatedError,
+  OrganizationLastOwnedError,
   OrganizationNotFoundError,
   OrganizationNotOwnerError,
   OrganizationOwnerNotMemberError,
@@ -48,10 +48,8 @@ import {
 } from './dto/request.dto';
 
 import {
-  OrganizationCreateBootstrapResponseDTO,
   OrganizationCreateOneResponseDTO,
   OrganizationReadManyResponseDTO,
-  OrganizationReadBootstrapStatusResponseDTO,
   OrganizationReadOneResponseDTO,
   OrganizationTransferOneResponseDTO,
   OrganizationUpdateOneResponseDTO,
@@ -63,18 +61,12 @@ import { AnyOrganization } from '../../common/organization/organization-scope';
 // permission recipe decides which organizations they reach: only rows in an
 // organization where the caller holds the grant are found (Trello RF4uCiqn).
 //
-// The bootstrap routes work during first run only. Anyone logged in can
-// create an organization and gets `*` in it. Listing them shows the ones
+// Anyone logged in can create an organization and gets `*` in it (signing
+// up makes the first one, Trello BKWs6MvD). Listing them shows the ones
 // where the caller holds organization.read.
 @ApiTags('Organization')
 @HasGrantResource('organization', {
-  exclude: [
-    'readBootstrapStatus',
-    'createBootstrap',
-    'createOne',
-    'readMany',
-    'transferOne',
-  ],
+  exclude: ['createOne', 'readMany', 'transferOne'],
 })
 // Organizations themselves: listing yours, creating one, managing one by
 // its id. None of it runs inside one organization (Trello ejNdM3Ei).
@@ -85,43 +77,6 @@ import { AnyOrganization } from '../../common/organization/organization-scope';
 })
 export class OrganizationController {
   constructor(private readonly organizationService: OrganizationService) {}
-
-  // First run only: the first account (POST /v1/user/bootstrap logs it in)
-  // names the organization. Refused once any organization exists. No grant
-  // is needed, since nobody has any yet.
-  @Get('bootstrap-status')
-  @ApiOkResponse({ type: OrganizationReadBootstrapStatusResponseDTO })
-  async readBootstrapStatus(): Promise<OrganizationReadBootstrapStatusResponseDTO> {
-    const result = await this.organizationService.readBootstrapStatus();
-
-    return new OrganizationReadBootstrapStatusResponseDTO({ result });
-  }
-
-  @Post('bootstrap')
-  @UseGuards(AuthorizationGuard)
-  @ApiBody({ type: OrganizationCreateOneBodyDTO })
-  @ApiCreatedResponse({ type: OrganizationCreateBootstrapResponseDTO })
-  async createBootstrap(
-    @Req() req: BaseRequest,
-    @Body() body: OrganizationCreateOneBodyDTO,
-  ): Promise<OrganizationCreateBootstrapResponseDTO> {
-    try {
-      const result = await this.organizationService.createBootstrap({
-        userId: req.user.id,
-        name: body.name,
-      });
-
-      return new OrganizationCreateBootstrapResponseDTO({ result });
-    } catch (error) {
-      if (error instanceof OrganizationFirstOrganizationAlreadyCreatedError) {
-        throw new ConflictException({
-          message: error.message,
-          code: 'FIRST_ORGANIZATION_ALREADY_CREATED',
-        });
-      }
-      throw error;
-    }
-  }
 
   @Post()
   @UseGuards(AuthorizationGuard)
@@ -233,6 +188,12 @@ export class OrganizationController {
       }
       if (error instanceof OrganizationOwnerNotMemberError) {
         throw new UnprocessableEntityException(error.message);
+      }
+      if (error instanceof OrganizationLastOwnedError) {
+        throw new ConflictException({
+          message: error.message,
+          code: 'LAST_OWNED_ORGANIZATION',
+        });
       }
       throw error;
     }

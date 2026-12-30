@@ -188,7 +188,7 @@ The backend is a NestJS monolith that handles all API requests, authentication, 
 - Cookie-based sessions
 
 **User Module** (`src/v1/user/`)
-- User creation (first-user bootstrap, the Users page, invitations, and the CLI)
+- Signing up (an account plus the organization it owns), accounts from invitations, and the `user:create` CLI
 - Password hashing with Argon2
 - User profile management
 - Active session management
@@ -232,8 +232,8 @@ Client-side Svelte single-page application (not server-side rendered) for the us
 
 - `/` - Home
 - `/login` - Authentication
-- `/bootstrap` - Creates the first user on a new install
-- `/invite/:id` - Accept an invitation and set up an account
+- `/sign-up` - Sign up: the first account on a new install, or anyone when `ALLOW_SIGNUP` is on (`/bootstrap` redirects here)
+- `/invite/:id` - An invitation: sign up or log in, then accept or decline
 - `/search` - Main search interface
 - `/search-query` - Search history
 - `/integration`, `/user-integration`, `/user-integration/:id` - Browse integrations and manage connected services (OAuth and credential-based)
@@ -243,7 +243,7 @@ Client-side Svelte single-page application (not server-side rendered) for the us
 - `/api-key` - API keys
 - `/user-session` - Active session management
 - `/user` - The user's own profile
-- `/users` - User management: create accounts directly, or send invitations
+- `/users` - People in the organization, and inviting more
 - `/organization`, `/organization/:id` - Organizations, their members and permissions
 - `/team`, `/team/:id` - Teams inside an organization
 - `/oauth-consent`, `/oauth-register`, `/oauth-approve` - OAuth flows for MCP clients

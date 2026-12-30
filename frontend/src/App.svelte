@@ -39,7 +39,7 @@
   import ApiKey from './routes/api-key.svelte';
   import Task from './routes/task.svelte';
   import SearchQueryHistory from './routes/search-query.svelte';
-  import Bootstrap from './routes/bootstrap.svelte';
+  import SignUp from './routes/sign-up.svelte';
   import Invite from './routes/invite.svelte';
 
   // Auth guard function that checks authentication before allowing route
@@ -60,7 +60,7 @@
       });
     } else if (organization === 'none') {
       toast.error("You aren't in an organization", {
-        description: 'Ask an administrator to add you to one.',
+        description: 'Ask someone in one for an invitation.',
       });
     }
 
@@ -80,8 +80,18 @@
       conditions: [authGuard],
     }),
     '/login': page(Login),
-    '/bootstrap': page(Bootstrap),
-    // Unguarded: signing up from an invitation link, before any account
+    '/sign-up': page(SignUp),
+    // First-run setup's old address, from before it became sign-up
+    '/bootstrap': wrap({
+      component: page(SignUp),
+      conditions: [
+        () => {
+          push('/sign-up');
+          return false;
+        },
+      ],
+    }),
+    // Unguarded: an invitation link works signed in or out
     '/invite/:id': page(Invite),
     '/user': wrap({ component: page(User), conditions: [authGuard] }),
     '/users': wrap({ component: page(Users), conditions: [authGuard] }),
@@ -158,6 +168,7 @@
   $: isAuthFreePage =
     $location === '/login' ||
     $location === '/bootstrap' ||
+    $location === '/sign-up' ||
     $location.startsWith('/invite/');
 
   const tutorialAdapter = createTutorialAdapter(tutorialRegistry);

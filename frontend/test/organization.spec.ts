@@ -47,25 +47,13 @@ async function post(page: Page, path: string, data: object): Promise<any> {
 const seedOrganization = (page: Page, name = 'Acme') =>
   post(page, 'organization', { name });
 
-// Into the default organization and its Main team
+// Into the default organization and its Main team. Nobody can be added to
+// an organization without accepting, so the account is seeded directly.
 async function seedPerson(
-  page: Page,
   name = 'Jane Doe',
   email = 'jane@example.com',
-): Promise<any> {
-  const organizationId = await defaultOrganizationId(page);
-  const res = await page.request.get(
-    `${BACKEND_URL}/v1/team?organizationId=${organizationId}`,
-  );
-  const { results } = await res.json();
-  const teamId = results.find((team: any) => team.isDefault).id;
-  return post(page, 'user', {
-    name,
-    email,
-    password: 'Passw0rd!23',
-    organizationId,
-    teamId,
-  });
+): Promise<{ id: string }> {
+  return { id: await seedUser(db, email, 'Passw0rd!23', name) };
 }
 
 test('creates and renames an organization, which has no Delete', async ({
@@ -98,7 +86,7 @@ test('creates and renames an organization, which has no Delete', async ({
 test("the default organization and its Main team can't be deleted", async ({
   page,
 }) => {
-  await seedPerson(page);
+  await seedPerson();
   await page.goto('/#/organization');
 
   await expect(
@@ -130,15 +118,16 @@ test('creates and deletes a team', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Finance/ })).toHaveCount(0);
 });
 
-test('adds someone to an organization and a team, then removes them', async ({
+test('invites someone to an organization, puts them on a team once they accept, then removes them', async ({
   page,
+  browser,
 }) => {
   const { id } = await seedOrganization(page);
   const team = await post(page, 'team', {
     organizationId: id,
     name: 'Finance',
   });
-  await seedPerson(page);
+  await seedPerson();
 
   // not in the organization yet, so can't be put on its team
   await page.goto(`/#/team/${team.id}?organizationId=${id}`);
@@ -147,12 +136,26 @@ test('adds someone to an organization and a team, then removes them', async ({
   await expect(page.getByRole('option')).toHaveCount(1);
   await expect(page.getByRole('option', { name: /Jane/ })).toHaveCount(0);
 
+  // An organization invites: nobody joins without saying yes
   await page.goto(`/#/organization/${id}`);
   await page.getByRole('tab', { name: 'Members' }).click();
-  await page.getByRole('button', { name: 'Add Member' }).click();
-  await page.locator('#member-user').click();
-  await page.getByRole('option', { name: /Jane Doe/ }).click();
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Invite Someone' }).click();
+  await page.locator('#invite-email').fill('jane@example.com');
+  await page.getByRole('button', { name: 'Create Invitation' }).click();
+  const link = await page.getByTestId('invitation-link').inputValue();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('jane@example.com')).toHaveCount(0);
+
+  // Jane already has an account: she logs in and accepts
+  const context = await browser.newContext();
+  const jane = await context.newPage();
+  await login(jane, 'jane@example.com', 'Passw0rd!23');
+  await jane.goto(link);
+  await jane.getByRole('button', { name: 'Accept Invitation' }).click();
+  await expect(jane).toHaveURL(new RegExp(`organizationId=${id}`));
+  await context.close();
+
+  await page.reload();
   await expect(page.getByText('jane@example.com')).toBeVisible();
 
   await page.goto(`/#/team/${team.id}?organizationId=${id}`);
@@ -193,9 +196,11 @@ test('a reload keeps the tab, the page and the open modal', async ({
 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('tab', { name: 'Members' }).click();
-  await page.getByRole('button', { name: 'Add Member' }).click();
+  await page.getByRole('button', { name: 'Invite Someone' }).click();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Add Member' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Invite Someone' }),
+  ).toBeVisible();
 });
 
 // JdxZUjj2: back and forward undo and redo the page, the modal and the tab,
@@ -214,7 +219,7 @@ test('back and forward follow the page, the modal and the tab', async ({
   const team11 = page.getByRole('link', { name: /Team 11/ });
   const nameField = page.locator('#named-list-name');
   const membersTab = page.getByRole('tab', { name: 'Members' });
-  const addMember = page.getByRole('heading', { name: 'Add Member' });
+  const addMember = page.getByRole('heading', { name: 'Invite Someone' });
 
   await page.goto(`/#/organization/${id}`);
   await expect(team01).toBeVisible();
@@ -235,7 +240,7 @@ test('back and forward follow the page, the modal and the tab', async ({
 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await membersTab.click();
-  await page.getByRole('button', { name: 'Add Member' }).click();
+  await page.getByRole('button', { name: 'Invite Someone' }).click();
   await expect(addMember).toBeVisible();
   await page.goBack();
   await expect(addMember).toBeHidden();
@@ -346,7 +351,7 @@ test('an admin chooses the configs someone searches with', async ({ page }) => {
   const ragConfig = await createConfigViaApi(page, 'rag-config', {
     name: 'Family summary',
   });
-  const jane = await seedPerson(page);
+  const jane = await seedPerson();
   const [{ id: organizationId }] = (
     await db.query('SELECT id FROM organization WHERE is_default')
   ).rows;

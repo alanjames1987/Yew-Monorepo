@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { Client } from 'pg';
 import { seedUser as seedInstalledUser } from './util/user.mock';
 
@@ -7,9 +7,9 @@ import { seedUser as seedInstalledUser } from './util/user.mock';
 // Postgres, the same way the backend e2e tests use App.clearDatabase().
 //
 // Atomicity: beforeEach TRUNCATEs so every test starts from an empty DB,
-// and each test sets up exactly the data it needs. The backend is always in
-// 'homelab' deployment mode, so with no users it reports canCreateFirstUser
-// = true and login.svelte redirects /#/login -> /#/bootstrap.
+// and each test sets up exactly the data it needs. With no users the backend
+// reports firstRun, and login.svelte redirects /#/login -> /#/sign-up. The
+// test backend runs without ALLOW_SIGNUP, so after that sign-up is closed.
 
 // Login test's user. Email is pre-normalized (lowercase, no whitespace) to
 // match UserEntity's email transformer, since a direct INSERT bypasses it.
@@ -17,10 +17,10 @@ import { seedUser as seedInstalledUser } from './util/user.mock';
 const LOGIN_EMAIL = 'playwright-login@example.com';
 const LOGIN_PASSWORD = 'Passw0rd!23';
 
-// A distinct user created through the bootstrap UI - deliberately NOT the
+// A distinct user created through the sign-up UI - deliberately NOT the
 // login user, so that test stays self-contained.
-const BOOTSTRAP_EMAIL = 'playwright-bootstrap@example.com';
-const BOOTSTRAP_PASSWORD = 'Boot5trap!23';
+const SIGN_UP_EMAIL = 'playwright-sign-up@example.com';
+const SIGN_UP_PASSWORD = 'S1gnUp!2345';
 
 // Same connection env the backend reads (see the frontend-tests workflow).
 function createDbClient(): Client {
@@ -36,8 +36,7 @@ function createDbClient(): Client {
 let db: Client;
 
 // A user the way a finished install has one: in the default organization,
-// which they own. A user with no organization means first-run setup
-// stopped halfway, and logging in sends them back to finish it.
+// which they own.
 async function seedUser(email: string, plainPassword: string): Promise<void> {
   await seedInstalledUser(db, email, plainPassword);
 }
@@ -59,18 +58,20 @@ test.beforeEach(async () => {
   );
 });
 
-test('login page redirects to bootstrap when no users exist', async ({
-  page,
-}) => {
+test('login page sends a new install to sign up', async ({ page }) => {
   await page.goto('/#/login');
 
-  // No users -> canCreateFirstUser, so login.svelte sends us to bootstrap,
-  // which starts with the first account
-  await expect(page).toHaveURL(/#\/bootstrap/);
-  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 1 of 2');
-  await expect(
-    page.getByRole('button', { name: 'Create First User' }),
-  ).toBeVisible();
+  // No users -> firstRun, so login.svelte sends us to sign up
+  await expect(page).toHaveURL(/#\/sign-up/);
+  await expect(page.getByTestId('sign-up-intro')).toContainText(
+    'first account on this server',
+  );
+  await expect(page.getByRole('button', { name: 'Sign Up' })).toBeVisible();
+});
+
+test('the old first-run address goes to sign up', async ({ page }) => {
+  await page.goto('/#/bootstrap');
+  await expect(page).toHaveURL(/#\/sign-up/);
 });
 
 test('a seeded user can log in', async ({ page }) => {
@@ -89,72 +90,60 @@ test('a seeded user can log in', async ({ page }) => {
   ).toBeVisible();
 });
 
-async function fillFirstUser(page: Page) {
-  await page.getByPlaceholder('Name (optional)').fill('Playwright Bootstrap');
-  await page.getByPlaceholder('Email').fill(BOOTSTRAP_EMAIL);
-  await page
-    .getByPlaceholder('Password', { exact: true })
-    .fill(BOOTSTRAP_PASSWORD);
-  await page.getByPlaceholder('Confirm Password').fill(BOOTSTRAP_PASSWORD);
-  await page.getByRole('button', { name: 'Create First User' }).click();
-}
-
 async function expectOwns(organization: string) {
-  // The first account owns the organization it named, which is what lets
-  // it do everything (Trello pdbQfza6)
+  // The account owns the organization it named, which is what lets it do
+  // everything (Trello pdbQfza6)
   const owned = await db.query(
-    `SELECT o.name AS organization FROM "organization" o
+    `SELECT o.name AS organization, o.is_default FROM "organization" o
      JOIN "user" u ON u.id = o.owner_user_id
      WHERE u.email = $1`,
-    [BOOTSTRAP_EMAIL],
+    [SIGN_UP_EMAIL],
   );
-  expect(owned.rows).toEqual([{ organization }]);
+  expect(owned.rows).toEqual([{ organization, is_default: true }]);
 }
 
-test('the bootstrap page creates the first user, then their organization', async ({
+test('signing up makes the first account and its organization in one step', async ({
   page,
 }) => {
-  await page.goto('/#/bootstrap');
+  await page.goto('/#/sign-up');
 
-  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 1 of 2');
-  await fillFirstUser(page);
+  await page.locator('#sign-up-name').fill('Playwright Sign Up');
+  await page.locator('#sign-up-email').fill(SIGN_UP_EMAIL);
+  await page.locator('#sign-up-password').fill(SIGN_UP_PASSWORD);
+  await page.locator('#sign-up-confirm-password').fill(SIGN_UP_PASSWORD);
+  await page.locator('#sign-up-organization').fill('Playwright Org');
+  await page.getByRole('button', { name: 'Sign Up' }).click();
 
-  // Creating the account logs it in, so naming the organization comes next
-  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
-  await page.getByPlaceholder('Organization name').fill('Playwright Org');
-  await page.getByRole('button', { name: 'Create Organization' }).click();
-
-  // Done: straight into the app, logged in
-  await expect(page).toHaveURL(/#\/search/);
+  // Straight into the app, logged in, inside the new organization
+  await expect(page).toHaveURL(/#\/search\?.*organizationId=/);
   await expect(
     page.locator('a[data-sidebar="menu-button"][href="/#/search"]'),
   ).toBeVisible();
   await expectOwns('Playwright Org');
 });
 
-test('a first user who stopped before naming the organization finishes after logging in', async ({
+test('once an account exists, sign-up is closed without ALLOW_SIGNUP', async ({
   page,
 }) => {
-  await page.goto('/#/bootstrap');
-  await fillFirstUser(page);
-  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
+  await seedUser(LOGIN_EMAIL, LOGIN_PASSWORD);
 
-  // They leave before naming it, and come back later, logged out: a fresh
-  // page load, not a hash change in the same page
-  await page.context().clearCookies();
-  await page.goto('about:blank');
-  await page.goto('/#/bootstrap');
+  await page.goto('/#/login');
+  await expect(page.getByRole('link', { name: 'Sign up' })).toHaveCount(0);
+
+  await page.goto('/#/sign-up');
   await expect(page).toHaveURL(/#\/login/);
 
-  await page.getByPlaceholder('Email').fill(BOOTSTRAP_EMAIL);
-  await page.getByPlaceholder('Password').fill(BOOTSTRAP_PASSWORD);
-  await page.getByRole('button', { name: 'Log In' }).click();
-
-  await expect(page).toHaveURL(/#\/bootstrap/);
-  await expect(page.getByTestId('bootstrap-step')).toHaveText('Step 2 of 2');
-  await page.getByPlaceholder('Organization name').fill('Later Org');
-  await page.getByRole('button', { name: 'Create Organization' }).click();
-
-  await expect(page).toHaveURL(/#\/search/);
-  await expectOwns('Later Org');
+  const res = await page.request.post(
+    `${process.env.BACKEND_URL ?? 'http://localhost:3000'}/v1/user/sign-up`,
+    {
+      data: {
+        name: 'Stranger',
+        email: 'stranger@example.com',
+        password: SIGN_UP_PASSWORD,
+        organizationName: 'Stranger Org',
+      },
+    },
+  );
+  expect(res.status()).toBe(403);
+  expect((await res.json()).code).toBe('SIGN_UP_CLOSED');
 });

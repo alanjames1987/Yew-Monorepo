@@ -310,9 +310,9 @@ describe('Organization permissions (e2e)', () => {
       await onlyPermissions(options.dataSource, adminId, ['*']);
       await setPermissions(adminCookie, memberId, [
         '*',
-        'user.delete.others',
+        'user.update.others',
       ]).expect(200);
-      expect(await grantsOf(memberId)).toEqual(['*', 'user.delete.others']);
+      expect(await grantsOf(memberId)).toEqual(['*', 'user.update.others']);
     });
 
     it('an API key follows the same limits as its owner', async () => {

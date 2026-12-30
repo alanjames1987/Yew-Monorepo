@@ -9,7 +9,5 @@ export const organizationLogs = createLogs('organizationLogs', {
   setOwnerComplete:
     'Organization $ID owner set to $USER_ID from the command line',
   defaultCreated: 'Default organization $ID created',
-  createBootstrapComplete: 'First organization $ID created',
-  readBootstrapStatusComplete:
-    'Organization bootstrap status read with existing organization count: $COUNT',
+  createForSignUpComplete: 'Organization $ID created for an account signing up',
 });

@@ -19,7 +19,7 @@ A few things apply to all of them:
 | `*`                                      | Everything in this organization, except giving it to someone else, which only the owner can do. The owner always has it; turning it on is the **Admin** switch. |
 | `organization.read`                      | See the organization.                                                                                                                                           |
 | `organization.update`                    | Rename the organization.                                                                                                                                        |
-| `organizationUser.create`                | Add a person to the organization.                                                                                                                               |
+| `organizationUser.create`                | Let people into the organization. Invitations need it, since nobody is added without accepting one.                                                             |
 | `organizationUser.read`                  | See the people in the organization.                                                                                                                             |
 | `organizationUser.delete`                | Remove a person from the organization. The owner can't be removed.                                                                                              |
 | `team.create`                            | Create a team.                                                                                                                                                  |
@@ -34,7 +34,7 @@ A few things apply to all of them:
 | `teamUserIntegration.create`             | Share an integration with a team. Only the integration's owner can share it.                                                                                    |
 | `teamUserIntegration.read`               | See which teams an integration is shared with.                                                                                                                  |
 | `teamUserIntegration.delete`             | Stop sharing an integration with a team. Only the integration's owner can.                                                                                      |
-| `invitation.create`                      | Make a sign-up link that puts someone in the organization and on a team. Also needs `organizationUser.create` and `teamUser.create`.                            |
+| `invitation.create`                      | Make an invitation link that brings someone into the organization and onto a team once they accept. Also needs `organizationUser.create` and `teamUser.create`. |
 | `invitation.create.others`               | The same as `invitation.create`. An invitation is always made by you, so there is nothing more to reach.                                                        |
 | `invitation.read`                        | See the invitations you made, and copy a link again.                                                                                                            |
 | `invitation.read.others`                 | See the invitations anyone in the organization made.                                                                                                            |
@@ -68,15 +68,13 @@ A few things apply to all of them:
 | `integrationConfig.read`                 | See your integration type setups. Secrets are never shown.                                                                                                      |
 | `integrationConfig.update`               | Change one of your integration type setups.                                                                                                                     |
 | `integrationConfig.delete`               | Delete one of your integration type setups.                                                                                                                     |
-| `oauthClient.read`                       | See the apps registered to connect to Canknowpy over OAuth, like Claude.                                                                                       |
+| `oauthClient.read`                       | See the apps registered to connect to Canknowpy over OAuth, like Claude.                                                                                        |
 | `oauthClient.delete`                     | Remove a registered app, so it can no longer connect.                                                                                                           |
-| `user.create`                            | Create an account in the organization without an invitation. Also needs `organizationUser.create`, and `teamUser.create` for a team other than Main.            |
 | `user.read`                              | See your own account.                                                                                                                                           |
 | `user.read.others`                       | See the accounts of everyone in the organization.                                                                                                               |
 | `user.update`                            | Change your own name.                                                                                                                                           |
 | `user.update.others`                     | Change the name of anyone in the organization.                                                                                                                  |
-| `user.delete`                            | Delete your own account.                                                                                                                                        |
-| `user.delete.others`                     | Delete the account of anyone in the organization.                                                                                                               |
+| `user.delete`                            | Delete your own account. Refused while you own an organization.                                                                                                 |
 | `userIntegration.create`                 | Connect an integration of your own.                                                                                                                             |
 | `userIntegration.read`                   | See your integrations and those shared with your teams.                                                                                                         |
 | `userIntegration.update`                 | Change an integration you own. Shared ones are read-only.                                                                                                       |

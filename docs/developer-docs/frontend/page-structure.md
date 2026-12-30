@@ -18,7 +18,7 @@ Pages are self-contained `.svelte` files in `src/routes/`, with script and marku
 ## Adding a Page
 
 1. Create `src/routes/my-page.svelte`.
-2. Import it in `src/App.svelte` and add it to the `routes` map. Wrap it with `authGuard` unless the page must work signed out (only `/login`, `/bootstrap`, `/oauth-register` and `/oauth-approve` are unguarded):
+2. Import it in `src/App.svelte` and add it to the `routes` map. Wrap it with `authGuard` unless the page must work signed out (only `/login`, `/sign-up`, `/bootstrap` (a redirect to `/sign-up`), `/invite/:id`, `/oauth-register` and `/oauth-approve` are unguarded):
 
 ```typescript
 import MyPage from './routes/my-page.svelte';

@@ -44,7 +44,7 @@ The web crawler and the agent are optional add-ons, each with its own Compose fi
 ## Where to Start
 
 1. [Install Canknowpy with Docker](/homelab/installation/docker).
-2. [Create your first user](/homelab/installation/first-time-setup).
+2. [Sign up as the first account](/homelab/installation/first-time-setup).
 3. [Connect your first integration](/homelab/integrations/browse-integrations).
 
 **Canknowpy is in alpha.** Expect changes between releases, and back up your data before you upgrade.

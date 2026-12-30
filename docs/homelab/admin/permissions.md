@@ -46,10 +46,10 @@ Open the organization, choose **Members**, and select the key button next to a p
 | **API keys and app connections** | Make API keys and connect apps like Claude with OAuth |
 | **See and choose configs** | See the organization's configs and pick which ones a search uses |
 | **See other people's search history** | See the searches of everyone in the organization |
-| **Manage other people's accounts** | Edit and delete everyone's accounts, API keys, sessions and app connections. Only through the API for now: the web app has no screens for it yet. |
+| **Manage other people's accounts** | Edit everyone's accounts, and manage their API keys, sessions and app connections. Only through the API for now: the web app has no screens for it yet. Nobody can delete someone else's account. |
 | **Manage configs** | Create, change and delete the organization's configs, and choose the configs each person searches with |
-| **Manage members and teams** | Add and remove people, and create, rename and delete teams |
-| **Invite people** | Make sign-up links that put someone in the organization and on a team, and see or revoke anyone's |
+| **Manage members and teams** | Remove people, put members on teams, and create, rename and delete teams |
+| **Invite people** | Make invitation links that bring someone into the organization and onto a team once they accept, and see or revoke anyone's |
 | **Change permissions** | Change what other people in the organization can do, within the limits below |
 
 **Use Canknowpy for themselves** is on for everyone and can't be turned off. Everything else starts off.
@@ -82,13 +82,13 @@ Everyone has exactly one set of settings, so someone in several organizations al
 
 ## Inviting People
 
-Nobody can sign up on their own: after the first account, people join by invitation. On **Users**, click **New User** and choose **Create Invitation**. Enter their email, pick the organization and team, and copy the link. Canknowpy doesn't send an email, so send the link yourself.
+An invitation is the only way into an organization. After the first account, nobody can sign up on their own unless the server turns on [`ALLOW_SIGNUP`](/homelab/installation/docker#letting-people-sign-up), and even then they only get an organization of their own. On **Users**, click **Invite Someone**, enter their email, pick the team, and copy the link. Canknowpy doesn't send email yet, so send the link yourself.
 
-Opening the link shows their email and where they're joining. They choose a name and password and are signed in, in the organization, on its Main team and on the team you picked. Each link works once.
+Opening the link shows their email, where they're joining, and what the owner and admins will be able to see. Someone new signs up first, which gives them an organization of their own; someone with an account logs in with the invited email. Either way they join only when they click **Accept Invitation**: in the organization, on its Main team and on the team you picked. Each link works once and lasts 7 days. See [Inviting Someone](./users.md#inviting-someone).
 
 **Pending Invitations** on **Users** lists the links nobody has used yet, so you can copy one again or revoke it. Revoking stops the link working.
 
-Inviting needs **Invite people** and **Manage members and teams**, since an invitation can only put someone where you could add them yourself. To let someone invite without creating accounts directly, open **Advanced** and turn off `user.create`. You can't invite an email that already has an account: add that person to the team instead.
+Inviting needs **Invite people** and **Manage members and teams**, since an invitation can only put someone where you could put them yourself. You can't invite someone who's already in the organization: put them on the team instead.
 
 ## Sharing Integrations
 

@@ -14,28 +14,25 @@ import { UserEntity } from './entities/user.entity';
 
 import {
   UserAlreadyExistsError,
-  UserFirstUserAlreadyCreatedError,
   UserNotFoundError,
   UserOwnsOrganizationError,
-  UserTeamNotFoundError,
+  UserSignUpClosedError,
 } from './user.error';
 import { userLogs } from './user.log';
 
 import { UserIntegrationService } from '../user-integration/user-integration.service';
-import { OrganizationService } from '../organization/organization.service';
+import {
+  Organization,
+  OrganizationService,
+} from '../organization/organization.service';
 import { OrganizationUserService } from '../organization-user/organization-user.service';
-import { TeamUserService } from '../team-user/team-user.service';
-import { TeamEntity } from '../team/entities/team.entity';
+import { isSignUpAllowed } from '../../common/config/secrets';
 import {
   systemCaller,
   Caller,
   callerLabel,
 } from '../../common/permission/caller';
-import {
-  SecureRefusedError,
-  assertWrite,
-  secure,
-} from '../../common/permission/secure';
+import { secure } from '../../common/permission/secure';
 import { userRecipe } from './user.permission';
 
 // Domain Types
@@ -56,10 +53,12 @@ export interface UserAccountValues {
   password: string;
 }
 
-export interface UserCreateOneInput extends UserAccountValues {
-  caller: Caller;
-  organizationId: string;
-  teamId: string;
+export interface UserSignUpInput extends UserAccountValues {
+  organizationName: string;
+}
+
+export interface UserForInvitationValues extends UserAccountValues {
+  organizationName: string;
 }
 
 export interface UserReadManyInput extends BaseReadManyInput {
@@ -105,12 +104,18 @@ export interface UserReadManyOutput {
   results: User[];
 }
 
-export interface UserBootstrapStatus {
-  deploymentMode: 'homelab' | 'cloud';
-  canCreateFirstUser: boolean;
+export interface UserSignUpStatus {
+  firstRun: boolean;
+  canSignUp: boolean;
 }
 
-const USER_BOOTSTRAP_ADVISORY_LOCK_KEY = 424242;
+export interface UserSignUpOutput {
+  user: User;
+  organization: Organization;
+}
+
+// Taken by every sign-up, so "is this the first account?" has one answer
+const USER_SIGN_UP_ADVISORY_LOCK_KEY = 424242;
 
 // Service
 
@@ -124,7 +129,6 @@ export class UserService {
     private readonly userIntegrationService: UserIntegrationService,
     private readonly organizationService: OrganizationService,
     private readonly organizationUserService: OrganizationUserService,
-    private readonly teamUserService: TeamUserService,
   ) {}
 
   /**
@@ -143,57 +147,25 @@ export class UserService {
   }
 
   /**
-   * Create an account in the organization and team the caller chooses, like
-   * an invitation does
-   * @param values - Input parameters including email, password, organization and team
-   * @returns The created user domain object
-   * @throws {UserTeamNotFoundError} When the team isn't in that organization
-   * @throws {UserAlreadyExistsError} When a user with the email already exists
-   */
-  async createOne(values: UserCreateOneInput): Promise<User> {
-    const { organizationId, teamId } = values;
-
-    // Needs user.create in the organization the account joins
-    await assertWrite(
-      this.userRepository.manager,
-      userRecipe,
-      'createOne',
-      values.caller,
-      { organizationId },
-    );
-
-    // Read-only: teams are TeamService's
-    const team = await this.userRepository.manager
-      .getRepository(TeamEntity)
-      .findOne({ where: { id: teamId, organizationId } });
-    if (!team) {
-      throw new UserTeamNotFoundError(teamId);
-    }
-
-    return this.create(values, 'createOne', async (userId, manager) => {
-      // Also puts them on its Main team. The caller's own grants are checked,
-      // so an account can't land where they couldn't add someone themselves.
-      await this.organizationUserService.createOne(
-        { caller: values.caller, organizationId, userId },
-        manager,
-      );
-      if (!team.isDefault) {
-        await this.teamUserService.createOne(
-          { caller: values.caller, teamId, userId },
-          manager,
-        );
-      }
-    });
-  }
-
-  /**
-   * Create an account in the default organization. Only the user:create
-   * command calls this, to let a server admin back in.
+   * Create an account in the default organization, with an organization of
+   * its own unless it is the one creating the default organization. Only the
+   * user:create command calls this, to let a server admin back in.
    * @throws {UserAlreadyExistsError} When a user with the email already exists
    */
   async createOneInDefault(values: UserAccountValues): Promise<User> {
-    return this.create(values, 'createOneInDefault', (userId, manager) =>
-      this.organizationService.addUserToDefault(userId, manager),
+    return this.create(
+      values,
+      'createOneInDefault',
+      async (userId, manager) => {
+        await this.organizationService.addUserToDefault(userId, manager);
+        // Every account owns an organization (Trello BKWs6MvD)
+        if (!(await this.organizationService.ownsAny(userId, manager))) {
+          await this.organizationService.createForSignUp(
+            { userId, name: values.name || values.email },
+            manager,
+          );
+        }
+      },
     );
   }
 
@@ -257,10 +229,7 @@ export class UserService {
 
       return this.toUser(savedUser);
     } catch (error) {
-      if (
-        !(error instanceof UserAlreadyExistsError) &&
-        !(error instanceof SecureRefusedError)
-      ) {
+      if (!(error instanceof UserAlreadyExistsError)) {
         this.logger.errorWithContext(
           userLogs.createOneUnexpectedError.replace({
             email: values.email,
@@ -275,14 +244,15 @@ export class UserService {
   }
 
   /**
-   * The account for someone accepting an invitation, in the invitation's
-   * transaction. InvitationService puts them in the organization and team.
+   * The account for someone signing up from an invitation, in the
+   * invitation's transaction, with the organization it owns. Joining the
+   * inviting organization is a separate yes (InvitationService.acceptOne).
    * @throws {UserAlreadyExistsError} When a user with the email already exists
    */
   async createOneForInvitation(
-    values: UserAccountValues,
+    values: UserForInvitationValues,
     manager: EntityManager,
-  ): Promise<User> {
+  ): Promise<UserSignUpOutput> {
     const repository = manager.getRepository(UserEntity);
 
     if (await repository.exists({ where: { email: values.email } })) {
@@ -310,130 +280,112 @@ export class UserService {
       },
     );
 
-    return this.toUser(saved);
+    const organization = await this.organizationService.createForSignUp(
+      { userId: saved.id, name: values.organizationName },
+      manager,
+    );
+
+    return { user: this.toUser(saved), organization };
   }
 
   /**
-   * Create the first bootstrap user if and only if no users exist.
-   * Uses a transaction-scoped advisory lock to prevent race conditions.
-   * @param values - Input parameters including email and password
-   * @returns The created user domain object
-   * @throws {UserFirstUserAlreadyCreatedError} When any user already exists
+   * Sign up: an account and the organization it owns, in one transaction
+   * (Trello BKWs6MvD). The first account on an install always can, and its
+   * organization becomes the default one. After that only with ALLOW_SIGNUP;
+   * otherwise people join by invitation.
+   * @throws {UserSignUpClosedError} When it isn't first run and sign-up is off
+   * @throws {UserAlreadyExistsError} When a user with the email already exists
    */
-  async createBootstrap(values: UserAccountValues): Promise<User> {
+  async signUp(values: UserSignUpInput): Promise<UserSignUpOutput> {
     const context = {
       module: 'UserService',
-      method: 'createBootstrap',
+      method: 'signUp',
       ...this.contextService.getLoggingContext(),
       email: values.email,
     };
 
     this.logger.logWithContext(
-      userLogs.createBootstrapStarting.replace({ email: values.email }),
+      userLogs.signUpStarting.replace({ email: values.email }),
       context,
     );
 
-    try {
-      let createdUser: User | null = null;
+    const result = await this.userRepository.manager.transaction(
+      async (manager) => {
+        await manager.query('SELECT pg_advisory_xact_lock($1)', [
+          USER_SIGN_UP_ADVISORY_LOCK_KEY,
+        ]);
 
-      await this.userRepository.manager.transaction(
-        async (transactionalEntityManager) => {
-          await transactionalEntityManager.query(
-            'SELECT pg_advisory_xact_lock($1)',
-            [USER_BOOTSTRAP_ADVISORY_LOCK_KEY],
+        const firstRun = (await this.countUsers(manager)) === 0;
+        if (!firstRun && !isSignUpAllowed()) {
+          this.logger.errorWithContext(
+            userLogs.signUpClosedError.replace({ email: values.email }),
+            '',
+            context,
           );
+          throw new UserSignUpClosedError();
+        }
 
-          const rawCountResult = await transactionalEntityManager.query(
-            'SELECT COUNT(*)::int AS count FROM "user"',
-          );
-          const existingUserCount = Number(rawCountResult?.[0]?.count || 0);
+        const repository = manager.getRepository(UserEntity);
+        if (await repository.exists({ where: { email: values.email } })) {
+          throw new UserAlreadyExistsError(values.email);
+        }
 
-          if (existingUserCount > 0) {
-            this.logger.errorWithContext(
-              userLogs.createBootstrapFirstUserAlreadyCreatedError,
-              '',
-              context,
-            );
-            throw new UserFirstUserAlreadyCreatedError();
-          }
-
-          const transactionalUserRepository =
-            transactionalEntityManager.getRepository(UserEntity);
-
-          const entity = transactionalUserRepository.create({
+        const saved = await repository.save(
+          repository.create({
             name: values.name || '',
             email: values.email,
             password: values.password,
-          });
-
-          // In no organization yet: the first organization is created next,
-          // by this account (POST /v1/organization/bootstrap)
-          const savedUser = await transactionalUserRepository.save(entity);
-          createdUser = this.toUser(savedUser);
-        },
-      );
-
-      if (!createdUser) {
-        throw new Error('Failed to create bootstrap user');
-      }
-
-      this.logger.logWithContext(
-        userLogs.createBootstrapComplete.replace({
-          id: createdUser.id,
-          email: createdUser.email,
-        }),
-        {
-          ...context,
-          id: createdUser.id,
-        },
-      );
-
-      return createdUser;
-    } catch (error) {
-      if (!(error instanceof UserFirstUserAlreadyCreatedError)) {
-        this.logger.errorWithContext(
-          userLogs.createBootstrapUnexpectedError.replace({
-            email: values.email,
-            error: error instanceof Error ? error.message : String(error),
           }),
-          error instanceof Error ? error.stack || '' : String(error),
-          context,
         );
-      }
-      throw error;
-    }
+        const organization = await this.organizationService.createForSignUp(
+          { userId: saved.id, name: values.organizationName },
+          manager,
+        );
+
+        return { user: this.toUser(saved), organization };
+      },
+    );
+
+    this.logger.logWithContext(
+      userLogs.signUpComplete.replace({
+        id: result.user.id,
+        email: result.user.email,
+        organizationId: result.organization.id,
+      }),
+      { ...context, id: result.user.id },
+    );
+
+    return result;
   }
 
   /**
-   * Read bootstrap status used by frontend first-run flow.
-   * @returns deployment mode and first-user availability
+   * Whether this is first run, and whether anyone can sign up now
    */
-  async readBootstrapStatus(): Promise<UserBootstrapStatus> {
-    const context = {
-      module: 'UserService',
-      method: 'readBootstrapStatus',
-      ...this.contextService.getLoggingContext(),
-    };
-
-    const existingUserCountResult = await this.userRepository.manager.query(
-      'SELECT COUNT(*)::int AS count FROM "user"',
-    );
-    const existingUserCount = Number(existingUserCountResult?.[0]?.count || 0);
+  async readSignUpStatus(): Promise<UserSignUpStatus> {
+    const count = await this.countUsers(this.userRepository.manager);
 
     this.logger.logWithContext(
-      userLogs.readBootstrapStatusComplete.replace({
-        count: existingUserCount.toString(),
-      }),
+      userLogs.readSignUpStatusComplete.replace({ count: count.toString() }),
       {
-        ...context,
-        count: existingUserCount,
+        module: 'UserService',
+        method: 'readSignUpStatus',
+        ...this.contextService.getLoggingContext(),
+        count,
       },
     );
 
     return {
-      deploymentMode: 'homelab',
-      canCreateFirstUser: existingUserCount === 0,
+      firstRun: count === 0,
+      canSignUp: count === 0 || isSignUpAllowed(),
     };
+  }
+
+  // Deleted accounts count: an install that once had one is past first run
+  private async countUsers(manager: EntityManager): Promise<number> {
+    const [row] = await manager.query(
+      'SELECT COUNT(*)::int AS count FROM "user"',
+    );
+    return Number(row?.count || 0);
   }
 
   /**

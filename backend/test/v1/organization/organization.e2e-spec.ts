@@ -6,6 +6,11 @@ import { App } from '../../util/app.module';
 import { createUserAndSessionCookie, userMock } from '../../util/user.mock';
 import { defaultOrganizationId } from '../../util/default-organization';
 import { inOrganization } from '../../util/in-organization';
+import { addMember } from '../../util/membership';
+import {
+  OrganizationUserAlreadyExistsError,
+  OrganizationUserInvalidError,
+} from '../../../src/v1/organization-user/organization-user.error';
 
 // organization, organization-user, team and team-user together: none of them
 // means anything without the others (Trello j6DdErcE).
@@ -41,20 +46,16 @@ describe('Organizations and teams (e2e)', () => {
   const list = async (path: string) =>
     (await http('get', path).expect(200)).body.results;
 
-  // Into the default organization and its Main team
+  // Into the default organization and its Main team, as the test
+  // repositories put every account
   const createUser = async (email = 'new@test.com') => {
-    const organizationId = await defaultOrganizationId(options.dataSource);
-    const [main] = await options.dataSource.query(
-      'SELECT id FROM team WHERE organization_id = $1 AND is_default',
-      [organizationId],
+    return options.REPOSITORIES.user.save(
+      options.REPOSITORIES.user.create({
+        name: 'New',
+        email,
+        password: 'password',
+      }),
     );
-    return create('user', {
-      name: 'New',
-      email,
-      password: 'password',
-      organizationId,
-      teamId: main.id,
-    });
   };
 
   const mainTeamOf = async (organizationId: string) =>
@@ -116,7 +117,9 @@ describe('Organizations and teams (e2e)', () => {
 
       const second = await createUser('second@test.com');
 
-      const memberships = await list(`organization-user?userId=${second.id}`);
+      const memberships = await list(
+        `organization-user?userId=${second.id}&organizationId=${organization.id}`,
+      );
       expect(memberships).toHaveLength(1);
       expect(memberships[0].organizationId).toBe(organization.id);
     });
@@ -132,20 +135,15 @@ describe('Organizations and teams (e2e)', () => {
       expect(await list('team-user')).toHaveLength(5);
     });
 
-    it('the bootstrap account joins the first organization', async () => {
+    it('the first account to sign up owns the first organization', async () => {
       await App.clearDatabase();
 
-      // Logged in by bootstrap, then names the organization
+      // One step: the account, its organization, and a login
       const first = await request(options.app.getHttpServer())
-        .post('/v1/user/bootstrap')
-        .send(userMock.user)
+        .post('/v1/user/sign-up')
+        .send({ ...userMock.user, organizationName: 'Acme' })
         .expect(201);
       cookie = first.headers['set-cookie'][0];
-      await request(options.app.getHttpServer())
-        .post('/v1/organization/bootstrap')
-        .set('Cookie', cookie)
-        .send({ name: 'Acme' })
-        .expect(201);
 
       // on Main; owning it is what makes them an admin
       expect(await list('organization')).toHaveLength(1);
@@ -162,13 +160,12 @@ describe('Organizations and teams (e2e)', () => {
         options,
         user: userMock.user2,
       });
-      await create('organization-user', {
-        organizationId: a.id,
-        userId: other.user.id,
-      });
+      await addMember(options, a.id, other.user.id);
       // the default organization's Main, and A's Main; a list only shows
       // the organization the request runs in (Trello ejNdM3Ei)
-      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(1);
+      expect(
+        await list(`team-user?userId=${other.user.id}&organizationId=${a.id}`),
+      ).toHaveLength(1);
       const [{ teams }] = await options.dataSource.query(
         'SELECT count(*) AS teams FROM team_user WHERE user_id = $1',
         [other.user.id],
@@ -199,10 +196,9 @@ describe('Organizations and teams (e2e)', () => {
       );
       await options.REPOSITORIES.user.softRemove(other);
 
-      await http('post', 'organization-user', {
-        organizationId: organization.id,
-        userId: other.id,
-      }).expect(422);
+      await expect(
+        addMember(options, organization.id, other.id),
+      ).rejects.toBeInstanceOf(OrganizationUserInvalidError);
     });
   });
 
@@ -277,16 +273,40 @@ describe('Organizations and teams (e2e)', () => {
   });
 
   describe('ownership', () => {
+    it("can't hand over the only organization you own (Trello BKWs6MvD)", async () => {
+      const a = await create('organization', { name: 'A' });
+      const other = await createUserAndSessionCookie({
+        options,
+        user: userMock.user2,
+      });
+      await addMember(options, a.id, other.user.id);
+
+      // The owner still has the default organization, so A can go
+      await http('post', `organization/${a.id}/transfer`, {
+        ownerUserId: other.user.id,
+      }).expect(200);
+
+      // A is the only one the new owner has, so it stays theirs
+      const refused = await request(options.app.getHttpServer())
+        .post(`/v1/organization/${a.id}/transfer`)
+        .set('Cookie', other.cookie)
+        .send({ ownerUserId: user.id })
+        .expect(409);
+      expect(refused.body.code).toBe('LAST_OWNED_ORGANIZATION');
+      const [row] = await options.dataSource.query(
+        'SELECT owner_user_id FROM organization WHERE id = $1',
+        [a.id],
+      );
+      expect(row.owner_user_id).toBe(other.user.id);
+    });
+
     it('the owner hands it to another member, who can then be the one kept', async () => {
       const a = await create('organization', { name: 'A' });
       const other = await createUserAndSessionCookie({
         options,
         user: userMock.user2,
       });
-      await create('organization-user', {
-        organizationId: a.id,
-        userId: other.user.id,
-      });
+      await addMember(options, a.id, other.user.id);
 
       const res = await http('post', `organization/${a.id}/transfer`, {
         ownerUserId: other.user.id,
@@ -319,10 +339,7 @@ describe('Organizations and teams (e2e)', () => {
         options,
         user: userMock.user2,
       });
-      await create('organization-user', {
-        organizationId: a.id,
-        userId: other.user.id,
-      });
+      await addMember(options, a.id, other.user.id);
 
       await request(options.app.getHttpServer())
         .post(`/v1/organization/${a.id}/transfer`)
@@ -371,10 +388,7 @@ describe('Organizations and teams (e2e)', () => {
       const organization = await create('organization', { name: 'A' });
       const other = await createUser();
 
-      await create('organization-user', {
-        organizationId: organization.id,
-        userId: other.id,
-      });
+      await addMember(options, organization.id, other.id);
 
       const team = await mainTeamOf(organization.id);
       const onTeam = await list(
@@ -397,7 +411,7 @@ describe('Organizations and teams (e2e)', () => {
       // someone who isn't the owner, in both
       const other = await createUser();
       for (const organizationId of [a.id, b.id]) {
-        await create('organization-user', { organizationId, userId: other.id });
+        await addMember(options, organizationId, other.id);
       }
       const [membership] = await list(
         `organization-user?organizationId=${a.id}&userId=${other.id}`,
@@ -420,10 +434,7 @@ describe('Organizations and teams (e2e)', () => {
       const a = await create('organization', { name: 'A' });
       // someone else is in it too, so it isn't about being the last one
       const other = await createUser();
-      await create('organization-user', {
-        organizationId: a.id,
-        userId: other.id,
-      });
+      await addMember(options, a.id, other.id);
       const [membership] = await list(
         `organization-user?organizationId=${a.id}&userId=${user.id}`,
       );
@@ -438,18 +449,12 @@ describe('Organizations and teams (e2e)', () => {
       ).toHaveLength(2);
     });
 
-    it('rejects a duplicate and an unknown organization', async () => {
+    it('rejects a duplicate', async () => {
       const organization = await create('organization', { name: 'A' });
 
-      await http('post', 'organization-user', {
-        organizationId: organization.id,
-        userId: user.id,
-      }).expect(409);
-      await http('post', 'organization-user', {
-        organizationId: user.id,
-        userId: user.id,
-        // an unknown organization looks the same as one you can't reach
-      }).expect(403);
+      await expect(
+        addMember(options, organization.id, user.id),
+      ).rejects.toBeInstanceOf(OrganizationUserAlreadyExistsError);
     });
   });
 

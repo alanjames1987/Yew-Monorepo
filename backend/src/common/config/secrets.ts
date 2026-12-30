@@ -14,6 +14,25 @@ let FRONTEND_URL: string = '';
 
 let INTEGRATIONS_ENABLED: boolean = true; // Default to true for production
 
+// ============================================================================
+// Sign-Up
+// ============================================================================
+
+// Whether anyone can sign up (an account plus their own organization) after
+// first run. Off unless set to true: a homelab doesn't want strangers creating
+// organizations; the hosted service turns it on. First run and invitations
+// work either way. Read on every call, from YEW_SECRETS or the environment,
+// so a test can switch it.
+function isSignUpAllowed(): boolean {
+  let value: unknown = process.env.ALLOW_SIGNUP;
+  try {
+    value = JSON.parse(process.env.YEW_SECRETS ?? '').ALLOW_SIGNUP ?? value;
+  } catch {
+    // No YEW_SECRETS: the environment decides
+  }
+  return String(value ?? '').toLowerCase() === 'true';
+}
+
 // How many integration tasks this process's task-runner worker runs at once
 // (its Hatchet worker slots - see integration/_polling/task-runner.service.ts).
 // The heavy case is image-subtitle OCR (Jellyfin), which is CPU-bound, so
@@ -338,6 +357,7 @@ if (!WORKER_API_TOKEN && PURPOSE === '') {
 }
 
 export {
+  isSignUpAllowed,
   NODE_ENV,
   SERVICE_NAME,
   HOSTNAME,

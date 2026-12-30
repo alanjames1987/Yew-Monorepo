@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Delete,
   Get,
@@ -7,22 +6,14 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
-  Post,
   Query,
   UseGuards,
   ConflictException,
   NotFoundException,
-  UnprocessableEntityException,
   Req,
 } from '@nestjs/common';
 
-import {
-  ApiBody,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { AuthorizationGuard } from '../../common/auth/authorization.guard';
 import {
@@ -31,26 +22,20 @@ import {
 } from '../../common/auth/grant.decorator';
 
 import {
-  OrganizationUserAlreadyExistsError,
-  OrganizationUserInvalidError,
   OrganizationUserNotFoundError,
   OrganizationUserOwnerError,
 } from './organization-user.error';
 
 import { OrganizationUserService } from './organization-user.service';
 
-import {
-  OrganizationUserCreateOneBodyDTO,
-  OrganizationUserReadManyQueryDTO,
-} from './dto/request.dto';
+import { OrganizationUserReadManyQueryDTO } from './dto/request.dto';
 
 import {
-  OrganizationUserCreateOneResponseDTO,
   OrganizationUserReadManyResponseDTO,
   OrganizationUserReadOneResponseDTO,
 } from './dto/response.dto';
 import { BaseRequest } from '../../common/dto/requests';
-import { activeOrganizationId, callerOf } from '../../common/permission/caller';
+import { callerOf } from '../../common/permission/caller';
 
 // Grants decide which actions can be called (the guard), and the service's
 // permission recipe decides which organizations they reach: only rows in an
@@ -67,32 +52,9 @@ export class OrganizationUserController {
     private readonly organizationUserService: OrganizationUserService,
   ) {}
 
-  @Post()
-  @ApiBody({ type: OrganizationUserCreateOneBodyDTO })
-  @ApiCreatedResponse({ type: OrganizationUserCreateOneResponseDTO })
-  @HasGrantAction('create')
-  async createOne(
-    @Req() req: BaseRequest,
-    @Body() body: OrganizationUserCreateOneBodyDTO,
-  ): Promise<OrganizationUserCreateOneResponseDTO> {
-    try {
-      const result = await this.organizationUserService.createOne({
-        caller: callerOf(req),
-        organizationId: activeOrganizationId(callerOf(req)),
-        ...body,
-      });
-
-      return new OrganizationUserCreateOneResponseDTO({ result });
-    } catch (error) {
-      if (error instanceof OrganizationUserAlreadyExistsError) {
-        throw new ConflictException(error.message);
-      }
-      if (error instanceof OrganizationUserInvalidError) {
-        throw new UnprocessableEntityException(error.message);
-      }
-      throw error;
-    }
-  }
+  // No route adds someone directly: people join by accepting an invitation
+  // (Trello BKWs6MvD). The service's createOne is for invitations, sign-up
+  // and the CLI.
 
   @Get()
   @ApiOkResponse({ type: OrganizationUserReadManyResponseDTO })

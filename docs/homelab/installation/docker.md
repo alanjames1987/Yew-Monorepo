@@ -270,7 +270,13 @@ docker compose logs backend --tail 100
 
 ## 6. Open Canknowpy
 
-Go to `http://localhost:3000`. On a new install, Canknowpy takes you to a page to create your first user. Continue with [First-Time Setup](/homelab/installation/first-time-setup).
+Go to `http://localhost:3000`. On a new install, Canknowpy takes you to **Sign Up** to create the first account and its organization. Continue with [First-Time Setup](/homelab/installation/first-time-setup).
+
+## Letting People Sign Up
+
+After the first account, nobody can sign up on their own: people join by [invitation](/homelab/admin/users#inviting-someone). That's what most homelabs want, since anyone who can reach the page could otherwise make an account.
+
+To let anyone who can reach Canknowpy sign up, add `ALLOW_SIGNUP: 'true'` to the `backend` service's `environment` and run `docker compose up -d` again. Each person who signs up gets an account and an organization of their own, and sees nothing in yours until you invite them and they accept. The login page shows a **Sign up** link while it's on. Leave it unset (or `'false'`) to keep sign-up closed.
 
 ## Reaching Canknowpy From Another Machine
 

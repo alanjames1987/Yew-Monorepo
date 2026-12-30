@@ -13,26 +13,25 @@ import DocVideo from '@site/src/components/DocVideo';
 
 <DocVideo src="/video/first-time-setup.mp4" title="Creating the first user, naming the organization and following the welcome tour" />
 
-## 1. Create Your First User
+## 1. Sign Up
 
-On a new install, opening `http://localhost:3000` takes you to **Create Your First User** (step 1 of 2). This page only appears while the install has no users at all.
+On a new install, opening `http://localhost:3000` takes you to **Sign Up**. The first account on the server can always sign up; after that, people join by [invitation](/homelab/admin/users#inviting-someone) unless you [turn sign-up on](/homelab/installation/docker#letting-people-sign-up).
 
 Fill in:
 
-- **Name (optional)**
+- **Name** (optional)
 - **Email**: you log in with this.
 - **Password**: at least 8 characters.
 - **Confirm Password**
+- **Organization Name**: your household or company, for example.
 
-Click **Create First User**. Canknowpy creates the account, logs you in, and moves on to step 2.
+Click **Sign Up**. Canknowpy creates your account and the organization in one step, logs you in, and opens the **Search** page. You own the organization, so you can do everything in it, and it's the install's default organization. People you invite join it once they accept.
 
-If you see "Initial setup is already complete. Please log in.", a user already exists. Log in with that account.
+If Canknowpy says sign-up is closed, an account already exists. Log in with that account.
 
-## 2. Name Your Organization
+## 2. Invite the Others
 
-Enter an **Organization name**, such as your household or company, and click **Create Organization**. You own the organization, so you can do everything in it, and everyone you add later joins it. Canknowpy shows "Setup complete." and opens the **Search** page.
-
-If you stopped after step 1, Canknowpy asks you to log in, then brings you back to name the organization.
+Anyone else, family or colleagues, joins by invitation: see [Inviting Someone](/homelab/admin/users#inviting-someone). Each person gets an organization of their own too, and joins yours when they accept.
 
 ## 3. Follow the Welcome Tour
 

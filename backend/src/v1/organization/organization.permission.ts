@@ -18,12 +18,17 @@ export const organizationRecipe = defineRecipe<
     createOne: {
       open: 'any logged-in user can create one and becomes its owner',
     },
-    // No restriction: this runs without a caller (see the reason).
-    createBootstrap: {
-      open: 'first run only; refused once any organization exists',
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
+    ownsAny: {
+      internal: 'UserService.createOneInDefault, the user:create command',
     },
-    // No restriction: this runs without a caller (see the reason).
-    readBootstrapStatus: { open: 'first run, before anyone exists' },
+    // No restriction here: only another service calls this, and that service
+    // has already restricted the request (see the reason).
+    createForSignUp: {
+      internal:
+        'UserService, in the transaction that creates the account signing up',
+    },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
     addUserToDefault: {

@@ -146,17 +146,22 @@ describe('Grant guard on endpoints (e2e)', () => {
         .expect(200);
     });
 
-    it('needs no grant for the first-run routes', async () => {
+    it('needs no grant to sign up', async () => {
       await grantOnly();
       await request(app.getHttpServer())
-        .get('/v1/organization/bootstrap-status')
+        .get('/v1/user/sign-up-status')
         .expect(200);
-      // Refused because an organization exists, not for lack of a grant
-      await request(app.getHttpServer())
-        .post('/v1/organization/bootstrap')
+      // Refused because it isn't first run, not for lack of a grant
+      const refused = await request(app.getHttpServer())
+        .post('/v1/user/sign-up')
         .set('Cookie', cookie)
-        .send({ name: 'Second' })
-        .expect(409);
+        .send({
+          email: 'second@example.com',
+          password: 'password123',
+          organizationName: 'Second',
+        })
+        .expect(403);
+      expect(refused.body.code).toBe('SIGN_UP_CLOSED');
     });
   });
 
@@ -195,7 +200,7 @@ describe('Grant guard on endpoints (e2e)', () => {
 
       await get('/v1/user/me').expect(200);
       await get('/v1/user-session/me').expect(200);
-      await get('/v1/user/bootstrap-status').expect(200);
+      await get('/v1/user/sign-up-status').expect(200);
       await request(app.getHttpServer())
         .post('/v1/user-session')
         .send({ email: userMock.user.email, password: userMock.user.password })

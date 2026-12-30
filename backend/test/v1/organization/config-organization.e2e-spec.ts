@@ -55,9 +55,12 @@ describe('Configs in an organization other than the default (e2e)', () => {
       .set('Cookie', cookie)
       .send({ ...embeddingBody, ...body });
 
-  const createIntegration = async (cookie: string): Promise<string> => {
+  const createIntegration = async (
+    cookie: string,
+    organizationId?: string,
+  ): Promise<string> => {
     const response = await request(server())
-      .post('/v1/user-integration')
+      .post(inOrganization('/v1/user-integration', organizationId))
       .set('Cookie', cookie)
       .send({ integrationDomain: 'hello-world', credentials: {} })
       .expect(201);
@@ -157,6 +160,11 @@ describe('Configs in an organization other than the default (e2e)', () => {
       .expect(201);
     acmeOwnerCookie = signedUp.headers['set-cookie'][0];
     acmeOwnerId = signedUp.body.result.userId;
+    // Joining is a yes of its own (Trello BKWs6MvD)
+    await request(server())
+      .post(`/v1/invitation/${invitation.body.result.id}/accept`)
+      .set('Cookie', acmeOwnerCookie)
+      .expect(201);
 
     // ...and given Acme, so they hold every grant in it
     await request(server())
@@ -175,7 +183,14 @@ describe('Configs in an organization other than the default (e2e)', () => {
       'SELECT organization_id FROM organization_user WHERE user_id = $1',
       [acmeOwnerId],
     );
-    expect(rows.map((row: any) => row.organization_id)).toEqual([acmeId]);
+    // Acme and the organization they got when signing up, not the default
+    const ids = rows.map((row: any) => row.organization_id);
+    expect(ids).toHaveLength(2);
+    expect(ids).toContain(acmeId);
+    const [{ id: defaultId }] = await options.dataSource.query(
+      'SELECT id FROM organization WHERE is_default',
+    );
+    expect(ids).not.toContain(defaultId);
     const [acme] = await options.dataSource.query(
       'SELECT owner_user_id FROM organization WHERE id = $1',
       [acmeId],
@@ -211,11 +226,6 @@ describe('Configs in an organization other than the default (e2e)', () => {
     );
   });
 
-  it('without an organizationId, someone in one organization creates in it', async () => {
-    const response = await createRagConfig(acmeOwnerCookie).expect(201);
-    expect(response.body.result.organizationId).toBe(acmeId);
-  });
-
   it('(error) 400 without an organizationId for someone in two', async () => {
     const response = await createRagConfig(adminCookie).expect(400);
     expect(JSON.stringify(response.body)).toContain('organization.required');
@@ -246,7 +256,7 @@ describe('Configs in an organization other than the default (e2e)', () => {
       alwaysApply: true,
     }).expect(201);
 
-    const acmeIntegrationId = await createIntegration(acmeOwnerCookie);
+    const acmeIntegrationId = await createIntegration(acmeOwnerCookie, acmeId);
     expect(await attachedConfigIds(acmeIntegrationId)).toEqual([
       config.body.result.id,
     ]);

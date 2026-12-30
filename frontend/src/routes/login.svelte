@@ -11,49 +11,16 @@
 
   import { config } from '$lib/config';
   import { authStore } from '$lib/stores/auth';
+  import { readSignUpStatus } from '$lib/sign-up';
 
-  interface BootstrapStatus {
-    deploymentMode: string;
-    canCreateFirstUser: boolean;
-  }
-
-  // Accepts the endpoint's body with or without the { result } wrapper
-  function parseBootstrapStatus(data: unknown): BootstrapStatus | null {
-    const body = data as { result?: unknown } | null;
-    const payload = (body?.result ?? body) as Partial<BootstrapStatus> | null;
-
-    if (
-      typeof payload?.deploymentMode === 'string' &&
-      typeof payload?.canCreateFirstUser === 'boolean'
-    ) {
-      return {
-        deploymentMode: payload.deploymentMode,
-        canCreateFirstUser: payload.canCreateFirstUser,
-      };
-    }
-
-    return null;
-  }
-
-  async function getBootstrapStatus(): Promise<BootstrapStatus | null> {
-    try {
-      const response = await fetch(
-        config.BACKEND_URL + '/v1/user/bootstrap-status',
-        {
-          method: 'GET',
-          credentials: 'include',
-        },
-      );
-
-      if (!response.ok) {
-        return null;
-      }
-
-      const data = await response.json();
-      return parseBootstrapStatus(data);
-    } catch {
-      return null;
-    }
+  // Where to go after logging in: an invitation link sends people here to
+  // log in and come back to accept it. Only an address inside the app.
+  function nextRoute(): string {
+    const query = window.location.hash.split('?')[1] ?? '';
+    const next = new URLSearchParams(query).get('next');
+    return next && next.startsWith('/') && !next.startsWith('//')
+      ? next
+      : '/search';
   }
 
   // Email validation regex
@@ -67,13 +34,16 @@
   let emailError = $state('');
   let passwordError = $state('');
   let isSubmitting = $state(false);
+  let canSignUp = $state(false);
 
   onMount(async () => {
-    const status = await getBootstrapStatus();
-
-    if (status?.deploymentMode === 'homelab' && status?.canCreateFirstUser) {
-      push('/bootstrap');
+    const status = await readSignUpStatus();
+    // A new install: the first account is made by signing up
+    if (status?.firstRun) {
+      push('/sign-up');
+      return;
     }
+    canSignUp = status?.canSignUp ?? false;
   });
 
   // handlers
@@ -137,22 +107,8 @@
           authStore.setAuthenticated(userData.result);
         }
 
-        // The first account goes back to naming the organization if setup
-        // stopped before that step
-        const organizationStatus = await fetch(
-          config.BACKEND_URL + '/v1/organization/bootstrap-status',
-          { method: 'GET', credentials: 'include' },
-        )
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null);
-        if (organizationStatus?.result?.canCreateFirstOrganization === true) {
-          push('/bootstrap');
-          return;
-        }
-
-        // Redirect to search page
         toast('Login successful. Redirecting.');
-        push('/search');
+        push(nextRoute());
       } else {
         // Handle error response
         const error = await response.json();
@@ -217,6 +173,13 @@
           {isSubmitting ? 'Logging In...' : 'Log In'}
         </Button>
       </form>
+
+      {#if canSignUp}
+        <p class="text-muted-foreground text-center text-sm">
+          New here?
+          <a class="text-foreground underline" href="/#/sign-up">Sign up</a>
+        </p>
+      {/if}
 
       <div class="mt-6 flex justify-center">
         <StuckLink />

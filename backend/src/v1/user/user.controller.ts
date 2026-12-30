@@ -36,17 +36,15 @@ import { UserService } from './user.service';
 
 import {
   UserAlreadyExistsError,
-  UserFirstUserAlreadyCreatedError,
   UserNotFoundError,
   UserOwnsOrganizationError,
-  UserTeamNotFoundError,
+  UserSignUpClosedError,
 } from './user.error';
 import { UserSessionService } from '../user-session/user-session.service';
 
 import {
   UserReadManyQueryDTO,
-  UserCreateBootstrapBodyDTO,
-  UserCreateOneBodyDTO,
+  UserSignUpBodyDTO,
   UserUpdateOneBodyDTO,
 } from './dto/request.dto';
 
@@ -54,22 +52,17 @@ import {
   UserReadManyResponseDTO,
   UserReadOneResponseDTO,
   UserReadOneMeResponseDTO,
-  UserCreateOneResponseDTO,
-  UserCreateBootstrapResponseDTO,
-  UserReadBootstrapStatusResponseDTO,
+  UserReadSignUpStatusResponseDTO,
+  UserSignUpResponseDTO,
   UserUpdateOneResponseDTO,
 } from './dto/response.dto';
-import {
-  activeOrganizationId,
-  callerOf,
-  permissionsOf,
-} from '../../common/permission/caller';
+import { callerOf, permissionsOf } from '../../common/permission/caller';
 import { OptionalOrganization } from '../../common/organization/organization-scope';
 
 @ApiTags('User')
-// First run and your own account (me) need no grant
+// Signing up and your own account (me) need no grant
 @HasGrantResource('user', {
-  exclude: ['readBootstrapStatus', 'createBootstrap', 'readOneMe'],
+  exclude: ['readSignUpStatus', 'signUp', 'readOneMe'],
 })
 @Controller({
   version: '1',
@@ -81,32 +74,35 @@ export class UserController {
     private readonly userSessionService: UserSessionService,
   ) {}
 
-  @Get('bootstrap-status')
-  @ApiOkResponse({ type: UserReadBootstrapStatusResponseDTO })
-  async readBootstrapStatus(): Promise<UserReadBootstrapStatusResponseDTO> {
-    const result = await this.userService.readBootstrapStatus();
+  // For the login and sign-up pages, before anyone is logged in
+  @Get('sign-up-status')
+  @ApiOkResponse({ type: UserReadSignUpStatusResponseDTO })
+  async readSignUpStatus(): Promise<UserReadSignUpStatusResponseDTO> {
+    const result = await this.userService.readSignUpStatus();
 
-    return new UserReadBootstrapStatusResponseDTO({
-      result,
-    });
+    return new UserReadSignUpStatusResponseDTO({ result });
   }
 
-  @Post('bootstrap')
-  @ApiBody({ type: UserCreateBootstrapBodyDTO })
-  @ApiCreatedResponse({ type: UserCreateBootstrapResponseDTO })
-  async createBootstrap(
+  // The one way to sign up (Trello BKWs6MvD): an account and the
+  // organization it owns. Open on first run; after that only with
+  // ALLOW_SIGNUP, since everyone else joins by invitation. There is no
+  // creating an account for someone else.
+  @Post('sign-up')
+  @ApiBody({ type: UserSignUpBodyDTO })
+  @ApiCreatedResponse({ type: UserSignUpResponseDTO })
+  async signUp(
     @Req() req: BaseRequest,
-    @Body() body: UserCreateBootstrapBodyDTO,
-  ): Promise<UserCreateBootstrapResponseDTO> {
+    @Body() body: UserSignUpBodyDTO,
+  ): Promise<UserSignUpResponseDTO> {
     try {
-      const result = await this.userService.createBootstrap({
-        name: body.name,
+      const result = await this.userService.signUp({
+        name: body.name ?? '',
         email: body.email,
         password: body.password,
+        organizationName: body.organizationName,
       });
 
-      // Logged in straight away, the same way POST /v1/user-session does it,
-      // so first run goes on to naming the organization without a login
+      // Logged in straight away, the same way POST /v1/user-session does it
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
       const session = await this.userSessionService.createOne({
@@ -119,56 +115,19 @@ export class UserController {
       });
       req.session.userId = session.userId;
 
-      return new UserCreateBootstrapResponseDTO({
-        result,
-      });
+      return new UserSignUpResponseDTO({ result });
     } catch (error) {
-      if (error instanceof UserFirstUserAlreadyCreatedError) {
-        throw new ConflictException({
+      if (error instanceof UserSignUpClosedError) {
+        throw new ForbiddenException({
           message: error.message,
-          code: 'FIRST_USER_ALREADY_CREATED',
+          code: 'SIGN_UP_CLOSED',
         });
       }
       if (error instanceof UserAlreadyExistsError) {
-        throw new ConflictException(error.message);
-      }
-      throw error;
-    }
-  }
-
-  // Accounts are created by a logged-in user (the /users page); the very
-  // first one goes through POST /bootstrap, which refuses once any user
-  // exists. This route had no guard at all until 2026-11-19 - anyone could
-  // create an account (Trello 5QC2s7Lu). The account joins the organization
-  // and team in the body, like an invitation (Trello knf4qkWY).
-  @Post()
-  @UseGuards(AuthorizationGuard)
-  @ApiBody({ type: UserCreateOneBodyDTO })
-  @ApiCreatedResponse({ type: UserCreateOneResponseDTO })
-  @HasGrantAction('create')
-  async createOne(
-    @Req() req: BaseRequest,
-    @Body() body: UserCreateOneBodyDTO,
-  ): Promise<UserCreateOneResponseDTO> {
-    try {
-      const result = await this.userService.createOne({
-        caller: callerOf(req),
-        name: body.name,
-        email: body.email,
-        password: body.password,
-        organizationId: activeOrganizationId(callerOf(req)),
-        teamId: body.teamId,
-      });
-
-      return new UserCreateOneResponseDTO({
-        result,
-      });
-    } catch (error) {
-      if (error instanceof UserAlreadyExistsError) {
-        throw new ConflictException(error.message);
-      }
-      if (error instanceof UserTeamNotFoundError) {
-        throw new NotFoundException(error.message);
+        throw new ConflictException({
+          message: 'This email already has an account. Log in instead.',
+          code: 'USER_ALREADY_EXISTS',
+        });
       }
       throw error;
     }

@@ -37,6 +37,10 @@ export class InvitationEntity {
   @Column({ type: 'uuid' })
   public createdByUserId: string;
 
+  // A week after it's made; an expired link is refused
+  @Column({ type: 'timestamptz' })
+  public expiresAt: Date;
+
   @CreateDateColumn({ type: 'timestamptz' })
   public createdAt: Date;
 

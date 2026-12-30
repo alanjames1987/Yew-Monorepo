@@ -64,7 +64,16 @@ There is no `lastAccessedAt` or `metadata` field. This row isn't touched on ever
 2. `UserSessionService.createOne()` either inserts a new `user_session` row keyed by the current `req.session.id`, or, if a row for that `sessionId` already exists (the same browser session logging in again), updates it in place instead of inserting a duplicate, since `sessionId` is a unique column.
 3. Sets `req.session.userId` on the express-session session. This is the actual authentication state.
 
-There is **no registration endpoint**. Users are created through the first-user bootstrap page (`POST /v1/user/bootstrap`, only while no users exist), by a logged-in user on the Users page (`POST /v1/user`, into the organization and team they pick), by invitation, or with the `user:create` CLI command (into the default organization).
+### Signing Up and Joining
+
+There's one way to sign up and one way to join (Trello BKWs6MvD):
+
+- **Sign up:** `POST /v1/user/sign-up` creates an account and an organization it owns, in one transaction, and logs it in. It's open on first run (no account exists yet), and that organization becomes the install's default. After that it needs `ALLOW_SIGNUP=true` on the backend, otherwise it's a 403 with code `SIGN_UP_CLOSED`. `GET /v1/user/sign-up-status` returns `{ firstRun, canSignUp }` for the login and sign-up pages.
+- **Join:** only by accepting an invitation. `POST /v1/invitation/:id/sign-up` creates an account for the invited email, with its own organization (named `Personal` unless given), and logs it in, without joining. `POST /v1/invitation/:id/accept` joins, and needs a login whose email is the invited one (403 `INVITATION_EMAIL_MISMATCH` otherwise). `POST /v1/invitation/:id/decline` uses the link up. Links last 7 days (410 `INVITATION_EXPIRED`) and work once. Canknowpy sends no email yet, so holding the link is the proof.
+
+Every account owns at least one organization, so nobody is ever in none. Transferring the last one you own is refused (409 `LAST_OWNED_ORGANIZATION`).
+
+There's no route to create an account for someone else, add an existing account to an organization directly, or delete someone else's account. The `user:create` CLI command is the server admin's way back in: the account joins the default organization and gets its own organization too.
 
 ### Logout: `DELETE /v1/user-session/me`
 

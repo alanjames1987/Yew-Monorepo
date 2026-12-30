@@ -3,9 +3,8 @@ import { defineRecipe } from '../../common/permission/recipe';
 import { InvitationEntity } from './entities/invitation.entity';
 import type { InvitationService } from './invitation.service';
 
-// Invitations to sign up. A permission of their own, apart
-// from user.create: inviting someone is less than making their account,
-// since they choose their own password.
+// Invitations: the only way into an organization. The invitee says yes,
+// signing up first if they have no account (Trello BKWs6MvD).
 export const invitationRecipe = defineRecipe<
   InvitationEntity,
   InvitationService
@@ -60,11 +59,19 @@ export const invitationRecipe = defineRecipe<
     },
     // No restriction: this runs without a caller (see the reason).
     readOneForSignUp: {
-      open: 'the invite page, before the invitee has an account; the unguessable id is the credential',
+      open: 'the invite page, before the invitee logs in; the unguessable id is the credential',
+    },
+    // No restriction: this runs without a caller (see the reason).
+    signUpOne: {
+      open: 'signing up from an invite link; the unguessable id is the credential',
     },
     // No restriction: this runs without a caller (see the reason).
     acceptOne: {
-      open: 'signing up from an invite link; the unguessable id is the credential',
+      open: 'the invitee saying yes: the unguessable id, plus being logged in as the invited email, which the service checks',
+    },
+    // No restriction: this runs without a caller (see the reason).
+    declineOne: {
+      open: 'the invitee saying no: the unguessable id, plus being logged in as the invited email, which the service checks',
     },
   },
 });

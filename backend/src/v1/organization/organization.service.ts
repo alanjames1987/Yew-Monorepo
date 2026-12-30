@@ -17,7 +17,7 @@ import { OrganizationUserService } from '../organization-user/organization-user.
 import { TeamService } from '../team/team.service';
 
 import {
-  OrganizationFirstOrganizationAlreadyCreatedError,
+  OrganizationLastOwnedError,
   OrganizationNotFoundError,
   OrganizationNotOwnerError,
   OrganizationOwnerNotMemberError,
@@ -51,14 +51,10 @@ export interface OrganizationCreateOneInput {
   name: string;
 }
 
-export interface OrganizationCreateBootstrapInput {
-  // the first account, who becomes its first member
+export interface OrganizationCreateForSignUpInput {
+  // the new account, who owns it
   userId: string;
   name: string;
-}
-
-export interface OrganizationBootstrapStatus {
-  canCreateFirstOrganization: boolean;
 }
 
 export interface OrganizationTransferOneInput {
@@ -161,65 +157,43 @@ export class OrganizationService {
   }
 
   /**
-   * First run: the first account creates the first organization, as the
-   * default one, with its "Main" team, and joins it as its owner. Refused once
-   * any organization exists. Shares the lock that creating the default
-   * organization takes, so the two can't both create one.
+   * The organization an account gets when it signs up, in the transaction
+   * that creates the account, so an account never exists owning nothing
+   * (Trello BKWs6MvD). On first run, when there is no default organization
+   * yet, it becomes the default one. Shares the lock that creating the
+   * default organization takes, so two can't both become it.
    */
-  async createBootstrap(
-    values: OrganizationCreateBootstrapInput,
+  async createForSignUp(
+    values: OrganizationCreateForSignUpInput,
+    manager: EntityManager,
   ): Promise<Organization> {
-    const entity = await this.organizationRepository.manager.transaction(
-      async (manager) => {
-        await manager.query('SELECT pg_advisory_xact_lock($1)', [
-          DEFAULT_ORGANIZATION_ADVISORY_LOCK_KEY,
-        ]);
+    await manager.query('SELECT pg_advisory_xact_lock($1)', [
+      DEFAULT_ORGANIZATION_ADVISORY_LOCK_KEY,
+    ]);
+    const isDefault = !(await manager
+      .getRepository(OrganizationEntity)
+      .exists({ where: { isDefault: true } }));
 
-        const existing = await manager
-          .getRepository(OrganizationEntity)
-          .count();
-        if (existing > 0) {
-          throw new OrganizationFirstOrganizationAlreadyCreatedError();
-        }
+    const saved = await this.insertWithMainTeam(
+      { name: values.name, isDefault, ownerUserId: values.userId },
+      manager,
+    );
 
-        const saved = await this.insertWithMainTeam(
-          { name: values.name, isDefault: true, ownerUserId: values.userId },
-          manager,
-        );
-
-        await this.organizationUserService.createOne(
-          {
-            caller: CREATOR_JOINS,
-            organizationId: saved.id,
-            userId: values.userId,
-          },
-          manager,
-        );
-
-        return saved;
+    await this.organizationUserService.createOne(
+      {
+        caller: CREATOR_JOINS,
+        organizationId: saved.id,
+        userId: values.userId,
       },
+      manager,
     );
 
     this.logger.logWithContext(
-      organizationLogs.createBootstrapComplete.replace({ id: entity.id }),
-      this.logContext('createBootstrap'),
+      organizationLogs.createForSignUpComplete.replace({ id: saved.id }),
+      this.logContext('createForSignUp'),
     );
 
-    return this.toOrganization(entity);
-  }
-
-  // First run: whether the first organization can still be created
-  async readBootstrapStatus(): Promise<OrganizationBootstrapStatus> {
-    const count = await this.organizationRepository.count();
-
-    this.logger.logWithContext(
-      organizationLogs.readBootstrapStatusComplete.replace({
-        count: count.toString(),
-      }),
-      this.logContext('readBootstrapStatus'),
-    );
-
-    return { canCreateFirstOrganization: count === 0 };
+    return this.toOrganization(saved);
   }
 
   /**
@@ -289,6 +263,13 @@ export class OrganizationService {
     await this.teamService.createDefaultOne(saved.id, manager);
 
     return saved;
+  }
+
+  // Whether the user owns any organization, in the caller's transaction
+  async ownsAny(userId: string, manager: EntityManager): Promise<boolean> {
+    return manager
+      .getRepository(OrganizationEntity)
+      .exists({ where: { ownerUserId: userId } });
   }
 
   // How many organizations the user owns
@@ -391,6 +372,14 @@ export class OrganizationService {
           });
         if (!isMember) {
           throw new OrganizationOwnerNotMemberError();
+        }
+
+        // The current owner must still own one afterwards (Trello BKWs6MvD)
+        const ownedByCurrent = await repository.count({
+          where: { ownerUserId: entity.ownerUserId },
+        });
+        if (entity.ownerUserId !== values.ownerUserId && ownedByCurrent <= 1) {
+          throw new OrganizationLastOwnedError();
         }
 
         entity.ownerUserId = values.ownerUserId;

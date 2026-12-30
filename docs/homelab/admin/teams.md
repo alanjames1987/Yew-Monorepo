@@ -30,7 +30,7 @@ Click a team to open it. It has two tabs.
 
 **Members** lists the people on it:
 
-- **Add Member** adds someone who's already in the team's organization. To add someone new, add them to the [organization](./organizations.md) first, or [invite them](./users.md#inviting-someone) straight onto the team.
+- **Add Member** adds someone who's already in the team's organization. To bring in someone who isn't, [invite them](./users.md#inviting-someone) straight onto the team; they join once they accept.
 - The key and settings buttons work the same as on the organization. See [What Someone Can Do](./permissions.md#what-someone-can-do) and [Choosing Someone's Configs](./permissions.md#choosing-someones-configs).
 - The remove button takes them off this team. They stay in the organization and on its other teams.
 

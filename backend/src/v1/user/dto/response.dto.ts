@@ -6,6 +6,7 @@ import {
 } from '../../../common/dto/responses';
 
 import { UserReadManyQueryDTO } from './request.dto';
+import { OrganizationResult } from '../../organization/dto/response.dto';
 
 export class UserResult {
   @ApiProperty({
@@ -99,32 +100,26 @@ export class UserReadOneMeResponseDTO extends BaseReadOneResponseDTO {
   public permissions: string[];
 }
 
-export class UserCreateOneResponseDTO extends BaseReadOneResponseDTO {
-  constructor(value: any) {
-    super(value);
-    this.operation = 'user.createOne';
-    Object.assign(this, value);
-  }
+export class UserSignUpResult {
+  @ApiProperty({ type: UserResult })
+  public user: UserResult;
 
   @ApiProperty({
-    type: UserResult,
-    description: 'Created user details',
+    type: OrganizationResult,
+    description: 'The organization the new account owns',
   })
-  public result: UserResult;
+  public organization: OrganizationResult;
 }
 
-export class UserCreateBootstrapResponseDTO extends BaseReadOneResponseDTO {
+export class UserSignUpResponseDTO extends BaseReadOneResponseDTO {
   constructor(value: any) {
     super(value);
-    this.operation = 'user.createBootstrap';
+    this.operation = 'user.signUp';
     Object.assign(this, value);
   }
 
-  @ApiProperty({
-    type: UserResult,
-    description: 'Created bootstrap user details',
-  })
-  public result: UserResult;
+  @ApiProperty({ type: UserSignUpResult })
+  public result: UserSignUpResult;
 }
 
 export class UserUpdateOneResponseDTO extends BaseReadOneResponseDTO {
@@ -141,32 +136,28 @@ export class UserUpdateOneResponseDTO extends BaseReadOneResponseDTO {
   public result: UserResult;
 }
 
-export class UserBootstrapStatusResult {
+export class UserSignUpStatusResult {
   @ApiProperty({
-    type: String,
-    example: 'homelab',
-    description: 'Deployment mode for signup behavior',
+    type: Boolean,
+    description: 'No account exists yet: the first one sets up the install',
   })
-  public deploymentMode: string;
+  public firstRun: boolean;
 
   @ApiProperty({
     type: Boolean,
-    example: true,
-    description: 'Whether first user can be created from bootstrap endpoint',
+    description:
+      'Whether anyone can sign up now: on first run, or with ALLOW_SIGNUP',
   })
-  public canCreateFirstUser: boolean;
+  public canSignUp: boolean;
 }
 
-export class UserReadBootstrapStatusResponseDTO extends BaseReadOneResponseDTO {
+export class UserReadSignUpStatusResponseDTO extends BaseReadOneResponseDTO {
   constructor(value: any) {
     super(value);
-    this.operation = 'user.readBootstrapStatus';
+    this.operation = 'user.readSignUpStatus';
     Object.assign(this, value);
   }
 
-  @ApiProperty({
-    type: UserBootstrapStatusResult,
-    description: 'Bootstrap status',
-  })
-  public result: UserBootstrapStatusResult;
+  @ApiProperty({ type: UserSignUpStatusResult })
+  public result: UserSignUpStatusResult;
 }

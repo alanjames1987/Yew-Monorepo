@@ -1,6 +1,8 @@
 <script lang="ts">
   // The people in an organization or on a team: list, add and remove. The
-  // page and any open modal live in the URL.
+  // page and any open modal live in the URL. Nobody is put in an
+  // organization without saying yes, so an organization's list invites
+  // people; a team's list adds people already in its organization.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
   import { KeyRound, Plus, SlidersHorizontal, UserMinus } from 'lucide-svelte';
@@ -12,7 +14,6 @@
     updateRouteQuery,
   } from '$lib/url';
   import { apiRequest, readAll, type ApiMany } from '$lib/resource';
-  import { loadMemberships } from '$lib/active-organization';
   import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
   import {
@@ -27,6 +28,7 @@
   import IconButton from '$lib/components/IconButton.svelte';
   import ListSkeleton from '$lib/components/ListSkeleton.svelte';
   import MemberPermissions from '$lib/components/MemberPermissions.svelte';
+  import InviteForm from '$lib/components/InviteForm.svelte';
   import { canAny, permissionsStore } from '$lib/stores/permissions';
 
   interface Membership {
@@ -58,7 +60,7 @@
   let page = $state(1);
   let isLoading = $state(true);
 
-  let modal = $state<'add' | 'remove' | 'permissions' | null>(null);
+  let modal = $state<'add' | 'invite' | 'remove' | 'permissions' | null>(null);
   let target = $state<Membership | null>(null);
   let candidates = $state<UserResult[]>([]);
   let isLoadingCandidates = $state(false);
@@ -121,42 +123,20 @@
     updateRouteQuery({ page: newPage > 1 ? newPage : null });
   }
 
-  // Everyone you can see in any of your organizations. A request runs in one
-  // organization (Trello ejNdM3Ei), so ask each of them
-  async function peopleAcrossOrganizations(): Promise<UserResult[]> {
-    const memberships = await loadMemberships();
-    const lists = await Promise.all(
-      memberships.map((o) =>
-        readAll<UserResult>('user', { organizationId: o.id }),
-      ),
-    );
-    const byId = new Map<string, UserResult>();
-    for (const user of lists.flat()) {
-      byId.set(user.id, user);
-    }
-    return [...byId.values()];
-  }
-
-  // Who can be added: for an organization, everyone in your other
-  // organizations who isn't in it. For a team, everyone in its organization
-  // who isn't on it.
+  // Who can be put on a team: everyone in its organization who isn't on it
   async function fetchCandidates() {
     isLoadingCandidates = true;
     try {
       const [allUsers, current, inOrganization] = await Promise.all([
-        teamId ? readAll<UserResult>('user') : peopleAcrossOrganizations(),
+        readAll<UserResult>('user'),
         readAll<Membership>(resource, owner),
-        teamId
-          ? readAll<Membership>('organization-user', { organizationId })
-          : null,
+        readAll<Membership>('organization-user', { organizationId }),
       ]);
       const taken = new Set(current.map((m) => m.userId));
-      const allowed = inOrganization
-        ? new Set(inOrganization.map((m) => m.userId))
-        : null;
+      const allowed = new Set(inOrganization.map((m) => m.userId));
 
       candidates = allUsers
-        .filter((u) => !taken.has(u.id) && (!allowed || allowed.has(u.id)))
+        .filter((u) => !taken.has(u.id) && allowed.has(u.id))
         .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     } catch (error) {
       showError(error);
@@ -166,6 +146,11 @@
   }
 
   function openAdd() {
+    if (!teamId) {
+      modal = 'invite';
+      updateRouteQuery({ modal: 'invite', modalId: null });
+      return;
+    }
     modal = 'add';
     selectedUserId = '';
     updateRouteQuery({ modal: 'add', modalId: null });
@@ -198,11 +183,7 @@
   async function handleAdd() {
     isSaving = true;
     try {
-      // An organization membership goes in the organization this tab is in
-      await apiRequest(resource, 'POST', {
-        ...(teamId ? { teamId } : {}),
-        userId: selectedUserId,
-      });
+      await apiRequest(resource, 'POST', { teamId, userId: selectedUserId });
       toast.success('Success', { description: `Added to the ${place}.` });
       closeModal();
       await fetchMembers();
@@ -242,7 +223,9 @@
     const modalParam = getLiveRouteParam('modal');
     const modalId = getLiveRouteParam('modalId');
 
-    if (modalParam === 'add') {
+    if (modalParam === 'invite' && !teamId) {
+      modal = 'invite';
+    } else if (modalParam === 'add' && teamId) {
       if (modal !== 'add') {
         modal = 'add';
         selectedUserId = '';
@@ -276,10 +259,14 @@
     <p class="text-muted-foreground mt-2">
       {teamId
         ? "The people on this team. They have to be in the team's organization first."
-        : 'The people in this organization. Adding someone also puts them on its default team.'}
+        : 'The people in this organization. Invite someone and they join, on its default team too, once they accept.'}
     </p>
   </div>
-  <IconButton label="Add Member" class="shrink-0" onclick={openAdd}>
+  <IconButton
+    label={teamId ? 'Add Member' : 'Invite Someone'}
+    class="shrink-0"
+    onclick={openAdd}
+  >
     <Plus class="h-4 w-4" />
   </IconButton>
 </header>
@@ -365,11 +352,9 @@
         {#if isLoadingCandidates}
           Loading people...
         {:else if candidates.length === 0}
-          {teamId
-            ? "Everyone in this team's organization is already on it."
-            : 'Everyone in your other organizations is already in this one.'}
+          Everyone in this team's organization is already on it.
         {:else}
-          Choose who to add to this {place}.
+          Choose who to add to this team.
         {/if}
       </Dialog.Description>
     </Dialog.Header>
@@ -403,6 +388,25 @@
         {isSaving ? 'Adding...' : 'Add'}
       </Button>
     </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<!-- Invite someone to this organization -->
+<Dialog.Root
+  open={modal === 'invite'}
+  onOpenChange={(open) => {
+    if (!open) closeModal();
+  }}
+>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Invite Someone</Dialog.Title>
+      <Dialog.Description>
+        Makes a link they open to accept, signing up first if they're new. No
+        email is sent: share the link yourself.
+      </Dialog.Description>
+    </Dialog.Header>
+    <InviteForm onCancel={closeModal} />
   </Dialog.Content>
 </Dialog.Root>
 

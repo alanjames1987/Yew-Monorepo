@@ -51,8 +51,8 @@ export const PERMISSIONS = [
   'teamUserIntegration.read',
   'teamUserIntegration.delete',
 
-  // Invitations to sign up, apart from user.create
-  // since the invitee chooses their own password. Creating one also needs
+  // Invitations: the only way into an organization (Trello BKWs6MvD), and
+  // only once the invitee accepts. Creating one also needs
   // organizationUser.create and teamUser.create where it's for. You
   // can revoke your own; `.others` reaches those made by anyone in the
   // organizations where you hold it.
@@ -105,13 +105,11 @@ export const PERMISSIONS = [
   'oauthClient.delete',
 
   // Owned by a user
-  'user.create',
   'user.read',
   'user.read.others',
   'user.update',
   'user.update.others',
   'user.delete',
-  'user.delete.others',
 
   // Integrations and their content: your own, plus those shared with a team
   // you're on (read-only). There's no `.others`: teams are the only way to
@@ -189,7 +187,6 @@ export const ADMIN_ONLY_PERMISSIONS: readonly Permission[] = [
   'teamUser.delete',
   'organizationGrant.read',
   'organizationGrant.update',
-  'user.create',
   'invitation.create',
   'invitation.read',
   'invitation.delete',

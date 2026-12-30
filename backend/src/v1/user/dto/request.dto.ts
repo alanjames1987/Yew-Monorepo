@@ -3,15 +3,15 @@ import {
   IsString,
   IsEmail,
   IsOptional,
-  IsUUID,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 import { BaseReadManyQueryDTO } from '../../../common/dto/requests';
 
-// First run: the account comes before any organization
-export class UserCreateBootstrapBodyDTO {
+// Signing up: an account and the organization it owns (Trello BKWs6MvD)
+export class UserSignUpBodyDTO {
   @ApiPropertyOptional({
     type: String,
     description: 'User full name',
@@ -38,14 +38,19 @@ export class UserCreateBootstrapBodyDTO {
   @IsString()
   @MinLength(8)
   public password: string;
-}
 
-// An admin's new account joins the organization and team they choose, like an
-// invitation
-export class UserCreateOneBodyDTO extends UserCreateBootstrapBodyDTO {
-  @ApiProperty({ type: String })
-  @IsUUID()
-  public teamId: string;
+  @ApiProperty({
+    type: String,
+    description: 'Name of the organization the new account owns',
+    example: 'Doe Family',
+  })
+  @IsString()
+  @Transform((prop) =>
+    typeof prop.value === 'string' ? prop.value.trim() : prop.value,
+  )
+  @MinLength(1)
+  @MaxLength(255)
+  public organizationName: string;
 }
 
 export class UserUpdateOneBodyDTO {

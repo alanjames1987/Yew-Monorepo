@@ -15,7 +15,9 @@ If you're in more than one, the menu at the top of the sidebar shows the one you
 
 Connecting an integration puts it in the organization you're in, and you can only share it with that organization's teams. An API key works in the organization it was made in, and an app connected over MCP works in the organization you picked when you allowed it. To use one in another organization, make a key or connect the app again there.
 
-The organization made during [first-time setup](/homelab/installation/first-time-setup) has a **Default** badge. Accounts created on [Users](./users.md), and people you invite, join the organization you're in.
+The organization made during [first-time setup](/homelab/installation/first-time-setup) has a **Default** badge. People you [invite](./users.md#inviting-someone) join the organization you're in once they accept.
+
+Every account owns at least one organization. Signing up always makes one, and someone who signs up from an invitation names their own (it starts as **Personal**) before accepting. That way nobody is ever left in no organization.
 
 {/* Screenshot: the Organizations page. */}
 
@@ -40,11 +42,11 @@ Click an organization to open it. It has two tabs.
 
 **Members** lists the people in it:
 
-- **Add Member** adds an existing account. They're also put on the Main team. To bring in someone who doesn't have an account yet, [invite them](./users.md#inviting-someone).
+- **Invite Someone** makes an [invitation](./users.md#inviting-someone) link. That's the only way in, for new and existing accounts alike: nobody is added without accepting. Accepting puts them on the Main team too.
 - The key button sets what they can do. See [What Someone Can Do](./permissions.md#what-someone-can-do).
 - The settings button chooses the configs they search with. See [Choosing Someone's Configs](./permissions.md#choosing-someones-configs).
 - The remove button takes them out of the organization and all its teams. Their account isn't deleted.
 
 ## Transferring an Organization
 
-The owner can always do everything, and their permissions can't be changed. Handing the organization to someone else is only possible through the API for now, with `POST /v1/organization/{id}/transfer`. Only the owner can do it, and the new owner must already be a member.
+The owner can always do everything, and their permissions can't be changed. Handing the organization to someone else is only possible through the API for now, with `POST /v1/organization/{id}/transfer`. Only the owner can do it, and the new owner must already be a member. You can't hand over the only organization you own: create another one first.

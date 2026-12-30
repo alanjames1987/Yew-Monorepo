@@ -125,7 +125,7 @@ Each method gets exactly one kind of rule:
 | `all` | Any row, as long as the caller holds the grant in some organization | Nothing, or `1 = 0` without the grant |
 | `internal` | Only called by a service that has already been secured | Nothing |
 | `system` | Only workers call it | Nothing for a system caller; a user is refused |
-| `open` | Needs no caller (login, first run, the OAuth flow) | Nothing |
+| `open` | Needs no caller (login, signing up, invitation links, the OAuth flow) | Nothing |
 
 `internal`, `system` and `open` all require a written reason. That is
 deliberate: about half the methods in the codebase aren't user actions,

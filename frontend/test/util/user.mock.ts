@@ -16,22 +16,23 @@ export const userMock = {
 };
 
 // Insert a user exactly like the backend's UserEntity hashPassword hook
-// (argon2.hash of the plaintext). id / name / timestamps take column
-// defaults. Like UserService.createOne, the account joins the default
-// organization and its Main team, creating them (as their owner) if this is
-// the first one, and gets `*` there.
+// (argon2.hash of the plaintext). id / timestamps take column defaults. Like
+// the user:create command, the account joins the default organization and
+// its Main team, creating them (as their owner) if this is the first one,
+// and gets `*` there. Returns the new account's id.
 export async function seedUser(
   db: Client,
   email: string = userMock.email,
   password: string = userMock.password,
-): Promise<void> {
+  name: string = '',
+): Promise<string> {
   const hashedPassword = await argon2.hash(password);
   // One transaction: a new organization's owner must be a member, which
   // the database checks at commit
   await db.query('BEGIN');
   const { rows } = await db.query<{ id: string }>(
-    'INSERT INTO "user" (email, password) VALUES ($1, $2) RETURNING id',
-    [email, hashedPassword],
+    'INSERT INTO "user" (email, password, name) VALUES ($1, $2, $3) RETURNING id',
+    [email, hashedPassword, name],
   );
   const userId = rows[0].id;
   await db.query(
@@ -68,6 +69,7 @@ export async function seedUser(
     [userId],
   );
   await db.query('COMMIT');
+  return userId;
 }
 
 // Log in over the API. page.request shares the browser context's cookie

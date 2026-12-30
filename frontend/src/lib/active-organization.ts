@@ -100,7 +100,10 @@ function keepOrganizationInAddress(): void {
   }
   const path = hash.replace(/^#/, '').split('?')[0] || '/';
   // Pages that come before there is an organization to be in
-  if (['/login', '/bootstrap'].includes(path) || path.startsWith('/invite/')) {
+  if (
+    ['/login', '/bootstrap', '/sign-up'].includes(path) ||
+    path.startsWith('/invite/')
+  ) {
     return;
   }
   params.set(PARAMETER, current);
@@ -207,6 +210,16 @@ export function switchOrganization(organizationId: string): void {
  * read in the organization the request runs in. Returns false when the page
  * is about to reload into it.
  */
+// Into an organization the person has only just joined or created (signing
+// up, accepting an invitation): a full load, so memberships, permissions
+// and the signed-in user are all read again
+export function openOrganization(
+  organizationId: string,
+  route: string = '/search',
+): void {
+  reloadInto(route, organizationId, true);
+}
+
 export async function enterOrganization(
   organizationId: string,
 ): Promise<boolean> {

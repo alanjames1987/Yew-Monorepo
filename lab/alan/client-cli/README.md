@@ -81,24 +81,23 @@ YEW_ORGANIZATION_ID=<organization id> node bin/yew.js user-integration-read-many
 
 ## User
 
-### `yew user-bootstrap-status-read-one [--url=<baseUrl>]`
+### `yew user-sign-up-status-read-one [--url=<baseUrl>]`
 
-`GET /v1/user/bootstrap-status`. No auth. Tells you whether the target server
-still allows creating its first user via bootstrap.
+`GET /v1/user/sign-up-status`. No auth. `firstRun` is true while the server
+has no accounts; `canSignUp` says whether `user-sign-up` would work now (first
+run, or the server sets `ALLOW_SIGNUP`).
 
-### `yew user-bootstrap-create-one --email=<email> [--name=<name>] [--url=<baseUrl>]`
+### `yew user-sign-up --email=<email> --organization=<name> [--name=<name>] [--url=<baseUrl>]`
 
-`POST /v1/user/bootstrap`. No auth. Prompts for a password. Only succeeds
-once, when no users exist yet on the target server at all - fails with a 409
-afterward. Check `user-bootstrap-status-read-one` first if you're unsure.
-The backend logs the new user in on the same request, so the CLI saves the
-returned cookie to `session.json` as `yew auth` would.
+`POST /v1/user/sign-up`. No auth. Prompts for a password. Makes an account and
+an organization it owns; on first run that organization is the server's
+default one. Fails with a 403 (`SIGN_UP_CLOSED`) after first run unless the
+server sets `ALLOW_SIGNUP`. The backend logs the new account in on the same
+request, so the CLI saves the returned cookie to `session.json` as `yew auth`
+would.
 
-### `yew user-create-one --email=<email> [--name=<name>] [--url=<baseUrl>]`
-
-`POST /v1/user`. Requires a saved session whose user holds the
-`user.createOne` grant. Prompts for the new user's password. The first user
-on an empty server goes through `user-bootstrap-create-one` instead.
+There's no command to make an account for someone else: people join by
+accepting an invitation.
 
 ### `yew user-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 

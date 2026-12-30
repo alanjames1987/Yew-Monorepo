@@ -26,10 +26,12 @@ export class UserAlreadyExistsError extends Error {
   }
 }
 
-export class UserFirstUserAlreadyCreatedError extends Error {
+// After first run, sign-up is closed unless ALLOW_SIGNUP is on: joining is
+// by invitation (Trello BKWs6MvD)
+export class UserSignUpClosedError extends Error {
   constructor() {
-    super('First user has already been created');
-    this.name = 'user.firstUserAlreadyCreatedError';
+    super('Sign-up is closed on this server. Ask for an invitation.');
+    this.name = 'user.signUpClosed';
   }
 }
 
@@ -47,13 +49,5 @@ export class UserOwnsOrganizationError extends Error {
       'This account owns an organization. Transfer ownership before deleting it.',
     );
     this.name = 'user.ownsOrganization';
-  }
-}
-
-// The team isn't in the organization the account is for
-export class UserTeamNotFoundError extends Error {
-  constructor(public teamId: string) {
-    super(`Team with id '${teamId}' not found in that organization`);
-    this.name = 'user.teamNotFound';
   }
 }

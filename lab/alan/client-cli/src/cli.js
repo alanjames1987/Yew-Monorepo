@@ -3,9 +3,8 @@ const commands = {
   auth: require("./commands/auth"),
 
   // user
-  "user-bootstrap-status-read-one": require("./commands/user-bootstrap-status-read-one"),
-  "user-bootstrap-create-one": require("./commands/user-bootstrap-create-one"),
-  "user-create-one": require("./commands/user-create-one"),
+  "user-sign-up-status-read-one": require("./commands/user-sign-up-status-read-one"),
+  "user-sign-up": require("./commands/user-sign-up"),
   "user-read-many": require("./commands/user-read-many"),
   "user-read-current": require("./commands/user-read-current"),
   "user-read-one": require("./commands/user-read-one"),
@@ -53,9 +52,8 @@ Auth:
   auth                                            Log in, save session.json
 
 User:
-  user-bootstrap-status-read-one                  Check if a first user can be bootstrapped
-  user-bootstrap-create-one                       Create the first user and save its session (only works once)
-  user-create-one                                 Create a user account (needs user.createOne)
+  user-sign-up-status-read-one                    Check whether this is first run and whether sign-up is open
+  user-sign-up                                    Sign up (an account and its organization) and save its session
   user-read-many                                  List user accounts
   user-read-current                               Read the logged-in user
   user-read-one                                   Read a user by id
