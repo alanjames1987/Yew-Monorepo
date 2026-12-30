@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { default as request } from 'supertest';
 import { Repository } from 'typeorm';
 
-import { App } from './util/app.module';
+import { App, firstOrganizationOf } from './util/app.module';
 import {
   createUser,
   createUserAndSessionCookie,
@@ -52,6 +52,7 @@ describe('State kept in Postgres (e2e)', () => {
     });
     const consent = await repository(OauthConsentEntity).save({
       userId: user.id,
+      organizationId: await firstOrganizationOf(options.dataSource, user.id),
       oauthClientId: client.id,
       scope: [],
     });
@@ -272,7 +273,11 @@ describe('State kept in Postgres (e2e)', () => {
       const service = get(OauthAccessTokenService);
       const { grant, access } = await issue();
 
-      expect(await service.validateOne(access.token)).toEqual(grant);
+      // With the organization its consent was given for (Trello ejNdM3Ei)
+      expect(await service.validateOne(access.token)).toEqual({
+        ...grant,
+        organizationId: expect.any(String),
+      });
       await service.revokeOne(systemCaller('test'), access.accessToken.id);
       expect(await service.validateOne(access.token)).toBeNull();
       expect(await service.validateOne('never-issued')).toBeNull();

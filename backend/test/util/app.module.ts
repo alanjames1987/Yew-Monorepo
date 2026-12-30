@@ -114,6 +114,51 @@ function fillOrganizationOnSave(app: NestExpressApplication) {
         );
       }),
   );
+
+  // Every integration belongs to one organization (Trello ejNdM3Ei). One
+  // saved here without one goes in the organization its owner joined first,
+  // the same rule the migration used for existing rows.
+  REPOSITORIES.userIntegration = wrap(
+    REPOSITORIES.userIntegration,
+    async (integration) => {
+      if (integration.organizationId || !integration.userId) {
+        return;
+      }
+      integration.organizationId = await firstOrganizationOf(
+        dataSource,
+        integration.userId,
+      );
+    },
+  );
+}
+
+/** The organization someone joined first, as the migration chose it. */
+export async function firstOrganizationOf(
+  dataSource: DataSource,
+  userId: string,
+): Promise<string> {
+  const [row] = await dataSource.query(
+    `SELECT organization_user.organization_id AS id
+     FROM organization_user
+     JOIN organization ON organization.id = organization_user.organization_id
+     WHERE organization_user.user_id = $1
+     ORDER BY organization_user.created_at, organization.is_default DESC,
+       organization.created_at, organization.id
+     LIMIT 1`,
+    [userId],
+  );
+  if (row) {
+    return row.id;
+  }
+  // Someone a test took out of every organization: their rows stay in the
+  // default one, as if they had left it
+  const [fallback] = await dataSource.query(
+    'SELECT id FROM organization WHERE is_default',
+  );
+  if (!fallback) {
+    throw new Error(`${userId} is in no organization, and there is no default`);
+  }
+  return fallback.id;
 }
 
 class NoopLogger implements LoggerService {

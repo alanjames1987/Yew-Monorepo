@@ -122,10 +122,8 @@
     isSaving = true;
     try {
       if (isCreate) {
-        await apiRequest(resource, 'POST', {
-          name: name.trim(),
-          ...(organizationId ? { organizationId } : {}),
-        });
+        // A team goes in the organization this tab is in (Trello ejNdM3Ei)
+        await apiRequest(resource, 'POST', { name: name.trim() });
       } else {
         await apiRequest(`${resource}/${target?.id}`, 'PATCH', {
           name: name.trim(),

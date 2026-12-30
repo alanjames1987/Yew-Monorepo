@@ -5,6 +5,8 @@
   import { onMount, type Component, type ComponentType } from 'svelte';
   import { themeStore } from '$lib/stores/theme';
   import { authStore } from '$lib/stores/auth';
+  import { ensureActiveOrganization } from '$lib/active-organization';
+  import { toast } from 'svelte-sonner';
   import { sidebarOpenStore } from '$lib/stores/sidebar';
   import { SidebarProvider, SidebarTrigger } from '$lib/components/ui/sidebar';
   import Sidebar from '$lib/components/Sidebar.svelte';
@@ -40,13 +42,26 @@
   import Bootstrap from './routes/bootstrap.svelte';
   import Invite from './routes/invite.svelte';
 
-  // Auth guard function that checks authentication before allowing route access
+  // Auth guard function that checks authentication before allowing route
+  // access, and that the address names an organization the person is in
+  // (Trello ejNdM3Ei), so every page loads inside one
   async function authGuard(): Promise<boolean> {
     const isAuthenticated = await authStore.checkAuth();
 
     if (!isAuthenticated) {
       push('/login');
       return false;
+    }
+
+    const organization = await ensureActiveOrganization();
+    if (organization === 'not-a-member') {
+      toast.error("You're not a member of that organization", {
+        description: 'Showing one you are in instead.',
+      });
+    } else if (organization === 'none') {
+      toast.error("You aren't in an organization", {
+        description: 'Ask an administrator to add you to one.',
+      });
     }
 
     return true;

@@ -7,6 +7,7 @@ import {
   seedUserIntegration,
   shareWithMain,
   skipFirstRunTutorial,
+  FIRST_ORGANIZATION,
 } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
 
@@ -44,8 +45,9 @@ test('user-integration page lists a seeded integration', async ({ page }) => {
     [userMock.email],
   );
   await db.query(
-    `INSERT INTO "user_integration" (user_id, integration_domain, name)
-     VALUES ($1, 'crawler', 'My Crawler')`,
+    `INSERT INTO "user_integration"
+       (user_id, organization_id, integration_domain, name)
+     VALUES ($1, ${FIRST_ORGANIZATION}, 'crawler', 'My Crawler')`,
     [rows[0].id],
   );
 
@@ -161,7 +163,9 @@ test('View Details stays available when an integration needs re-authentication',
     page.getByRole('button', { name: 'Re-authenticate' }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'View Details' }).click();
-  await expect(page).toHaveURL(new RegExp(`#/user-integration/${id}$`));
+  await expect(page).toHaveURL(
+    new RegExp(`#/user-integration/${id}(\\?organizationId=[^&]+)?$`),
+  );
 });
 
 test('only the owner can re-authenticate an integration', async ({ page }) => {
@@ -271,7 +275,7 @@ test('lists by name, follows page= in the address, and searches', async ({
   // Search goes back to the first page and is kept in the address
   await page.getByLabel('Search integrations').fill('07');
   await expect(names).toHaveText(['Integration 07']);
-  await expect(page).toHaveURL(/#\/user-integration\?q=07$/);
+  await expect(page).toHaveURL(/#\/user-integration\?(.*&)?q=07$/);
 
   await page.reload();
   await expect(names).toHaveText(['Integration 07']);

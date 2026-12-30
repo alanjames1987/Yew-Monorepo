@@ -12,6 +12,9 @@ export const organizationGrantRecipe = defineRecipe<
 >({
   resource: 'organizationGrant',
   entity: OrganizationGrantEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // Includes rows whose organizationId is an organization where you hold
     // organizationGrant.read. Every other row is left out, and without

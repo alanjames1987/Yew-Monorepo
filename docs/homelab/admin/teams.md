@@ -5,9 +5,9 @@ sidebar_label: Teams
 
 # Teams
 
-**Teams** lists the teams in one organization at a time. A team is a group of people inside an organization, and it decides whose integrations they see: everyone on a team can read and search what's shared with it. Teams don't decide what people can do. [Permissions](./permissions.md) explains how it all fits together.
+**Teams** lists the teams in the organization you're in. A team is a group of people inside an organization, and it decides whose integrations they see: everyone on a team can read and search what's shared with it. Teams don't decide what people can do. [Permissions](./permissions.md) explains how it all fits together.
 
-Choose the **Organization** at the top to see its teams. Each organization's Main team has a **Default** badge, and everyone who joins the organization is put on it.
+To see another organization's teams, switch to it from the sidebar. Each organization's Main team has a **Default** badge, and everyone who joins the organization is put on it.
 
 {/* Screenshot: the Teams page. */}
 

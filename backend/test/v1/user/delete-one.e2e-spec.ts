@@ -150,8 +150,11 @@ describe('UserController (e2e)', () => {
         .expect(201);
       expect(organization.body.result.ownerUserId).toBe(user.id);
 
+      // In two organizations now, so the request names one
       const response = await request(app.getHttpServer())
-        .delete(`/v1/user/${user.id}`)
+        .delete(
+          `/v1/user/${user.id}?organizationId=${organization.body.result.id}`,
+        )
         .set('Cookie', cookie)
         .expect(409);
       expect(response.body.code).toBe('ORGANIZATION_OWNER');

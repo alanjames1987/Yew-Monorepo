@@ -27,12 +27,24 @@ import {
 // company-level equivalent sits alongside this and the "effective config"
 // resolution gains a company tier; this table stays user-scoped.
 @Entity('user_setting')
+@Index('IDX_user_setting_organization_id', ['organizationId'])
+@Index(
+  'UQ_user_setting_user_id_organization_id',
+  ['userId', 'organizationId'],
+  {
+    unique: true,
+  },
+)
 export class UserSettingEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
 
-  // Whose settings these are. Unique - exactly one settings row per user.
-  @Index({ unique: true })
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
+
+  // Whose settings these are: one row per user in each organization they're
+  // in, since the defaults point at that organization's configs
   @Column({ type: 'uuid' })
   public userId: string;
 

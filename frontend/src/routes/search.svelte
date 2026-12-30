@@ -46,6 +46,7 @@
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
   import { UserOrganizations } from '$lib/organizations.svelte';
+  import { withActiveOrganization } from '$lib/active-organization';
 
   // Types
   interface SearchResult {
@@ -782,9 +783,12 @@
     const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/rag`);
     apiUrl.searchParams.set('searchQueryId', currentSearchQueryId);
 
-    summaryEventSource = new EventSource(apiUrl.toString(), {
-      withCredentials: true,
-    });
+    summaryEventSource = new EventSource(
+      withActiveOrganization(apiUrl.toString()),
+      {
+        withCredentials: true,
+      },
+    );
 
     summaryEventSource.onmessage = (raw) => {
       const event = JSON.parse(raw.data);
@@ -849,9 +853,12 @@
     const apiUrl = new URL(`${config.BACKEND_URL}/v1/search/agent`);
     apiUrl.searchParams.set('searchQueryId', currentSearchQueryId!);
 
-    agentEventSource = new EventSource(apiUrl.toString(), {
-      withCredentials: true,
-    });
+    agentEventSource = new EventSource(
+      withActiveOrganization(apiUrl.toString()),
+      {
+        withCredentials: true,
+      },
+    );
 
     agentEventSource.onmessage = (raw) => {
       const event: AgentStreamEvent = JSON.parse(raw.data);

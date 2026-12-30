@@ -32,8 +32,14 @@ test.beforeEach(async ({ page }) => {
   await skipFirstRunTutorial(db, await getUserId(db, userMock.email));
 });
 
+// An organizationId in the data goes in the address instead: every request
+// runs in the one it names, never one from the body (Trello ejNdM3Ei)
 async function post(page: Page, path: string, data: object): Promise<any> {
-  const res = await page.request.post(`${BACKEND_URL}/v1/${path}`, { data });
+  const { organizationId, ...fields } = data as Record<string, unknown>;
+  const url = organizationId
+    ? `${BACKEND_URL}/v1/${path}?organizationId=${organizationId}`
+    : `${BACKEND_URL}/v1/${path}`;
+  const res = await page.request.post(url, { data: fields });
   expect(res.status(), await res.text()).toBe(201);
   return (await res.json()).result;
 }
@@ -135,7 +141,7 @@ test('adds someone to an organization and a team, then removes them', async ({
   await seedPerson(page);
 
   // not in the organization yet, so can't be put on its team
-  await page.goto(`/#/team/${team.id}`);
+  await page.goto(`/#/team/${team.id}?organizationId=${id}`);
   await page.getByRole('button', { name: 'Add Member' }).click();
   await page.locator('#member-user').click();
   await expect(page.getByRole('option')).toHaveCount(1);
@@ -149,7 +155,7 @@ test('adds someone to an organization and a team, then removes them', async ({
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('jane@example.com')).toBeVisible();
 
-  await page.goto(`/#/team/${team.id}`);
+  await page.goto(`/#/team/${team.id}?organizationId=${id}`);
   await page.getByRole('button', { name: 'Add Member' }).click();
   await page.locator('#member-user').click();
   await page.getByRole('option', { name: /Jane Doe/ }).click();
@@ -163,7 +169,7 @@ test('adds someone to an organization and a team, then removes them', async ({
   await expect(page.getByText('jane@example.com')).toHaveCount(0);
 
   // gone from the organization's teams too
-  await page.goto(`/#/team/${team.id}`);
+  await page.goto(`/#/team/${team.id}?organizationId=${id}`);
   await expect(page.getByText('No members yet')).toBeVisible();
 });
 

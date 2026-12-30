@@ -12,6 +12,9 @@ export const searchRecipe = defineRecipe<
 >({
   resource: 'search',
   entity: UserIntegrationContentEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: { through: 'userIntegrationId', table: 'user_integration' },
   methods: {
     // Includes rows whose userId is you, if you hold search.results in any
     // organization. Also rows of integrations shared with a team you're on.

@@ -55,15 +55,16 @@ export class SearchTool {
   @Tool({
     name: 'search',
     description:
-      "Search the user's own indexed content across all connected integrations.",
+      'Search the indexed content of the organization this connection is ' +
+      'for: your own integrations there and the ones shared with your teams.',
     parameters: z.object({
       q: z
         .string()
         .min(1)
         .max(500)
         .describe(
-          'The search query string to match against the content of the ' +
-            "user's indexed documents across all connected integrations.",
+          'The search query string to match against the indexed ' +
+            'documents in the organization this connection is for.',
         ),
       // Mirrors BaseReadManyQueryDTO's bounds (common/dto/requests.ts) -
       // same pagination the REST API uses. .default() rather than

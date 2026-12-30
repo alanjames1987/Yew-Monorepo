@@ -187,7 +187,6 @@
             name: createName.trim() || undefined,
             email: createEmail.trim(),
             password: createPassword,
-            organizationId: createOrganization.id,
             teamId: createTeam.id,
           }),
         },

@@ -13,7 +13,8 @@ import {
 import { EmbeddingOpenSearchService } from '../../../src/v1/embedding-config/embedding-opensearch.service';
 import { EmbeddingReindexQueue } from '../../../src/v1/user-integration-embedding-config/embedding-reindex.queue';
 
-// Configs belong to an organization, and the request names it. These check
+// Configs belong to an organization: the one the request runs in, named by
+// its organizationId query parameter (Trello ejNdM3Ei). These check
 // an organization other than the default one: someone is invited into it
 // and made its owner, so every grant there is theirs. Embedding index calls
 // and the reindex queue are stubbed, as in the embedding config specs.
@@ -35,11 +36,14 @@ describe('Configs in an organization other than the default (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
+  const inOrganization = (path: string, organizationId?: string) =>
+    organizationId ? `${path}?organizationId=${organizationId}` : path;
+
   const createRagConfig = (cookie: string, organizationId?: string) =>
     request(server())
-      .post('/v1/rag-config')
+      .post(inOrganization('/v1/rag-config', organizationId))
       .set('Cookie', cookie)
-      .send({ ...ragBody, organizationId });
+      .send(ragBody);
 
   const createEmbeddingConfig = (
     cookie: string,
@@ -47,9 +51,9 @@ describe('Configs in an organization other than the default (e2e)', () => {
     body: object = {},
   ) =>
     request(server())
-      .post('/v1/embedding-config')
+      .post(inOrganization('/v1/embedding-config', organizationId))
       .set('Cookie', cookie)
-      .send({ ...embeddingBody, organizationId, ...body });
+      .send({ ...embeddingBody, ...body });
 
   const createIntegration = async (cookie: string): Promise<string> => {
     const response = await request(server())
@@ -143,13 +147,9 @@ describe('Configs in an organization other than the default (e2e)', () => {
 
     // Someone new, invited into Acme only
     const invitation = await request(server())
-      .post('/v1/invitation')
+      .post(inOrganization('/v1/invitation', acmeId))
       .set('Cookie', adminCookie)
-      .send({
-        email: 'acme@example.com',
-        organizationId: acmeId,
-        teamId: acmeMain.id,
-      })
+      .send({ email: 'acme@example.com', teamId: acmeMain.id })
       .expect(201);
     const signedUp = await request(server())
       .post(`/v1/invitation/${invitation.body.result.id}/sign-up`)
@@ -211,12 +211,18 @@ describe('Configs in an organization other than the default (e2e)', () => {
     );
   });
 
-  it('(error) 400 without an organizationId', async () => {
-    await createRagConfig(acmeOwnerCookie).expect(400);
+  it('without an organizationId, someone in one organization creates in it', async () => {
+    const response = await createRagConfig(acmeOwnerCookie).expect(201);
+    expect(response.body.result.organizationId).toBe(acmeId);
+  });
+
+  it('(error) 400 without an organizationId for someone in two', async () => {
+    const response = await createRagConfig(adminCookie).expect(400);
+    expect(JSON.stringify(response.body)).toContain('organization.required');
     expect(await ragConfigOrganizationIds()).toEqual([]);
   });
 
-  it('(error) 403 and nothing saved in an organization where the caller holds no grant', async () => {
+  it('(error) 403 and nothing saved in an organization the caller is not in', async () => {
     await createRagConfig(acmeOwnerCookie, defaultOrganizationId).expect(403);
     expect(await ragConfigOrganizationIds()).toEqual([]);
   });

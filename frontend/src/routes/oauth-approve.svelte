@@ -9,6 +9,17 @@
   import { Skeleton } from '$lib/components/ui/skeleton';
   import { config } from '$lib/config';
   import { authenticatedFetch } from '$lib/api';
+  import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+  } from '$lib/components/ui/select';
+  import {
+    chooseOrganization,
+    loadMemberships,
+    type OrganizationChoice,
+  } from '$lib/active-organization';
 
   // No authGuard on this route, same reasoning as oauth-register.svelte -
   // see Trello card 3JpaUeMf. OauthFlowController's GET /oauth/authorize
@@ -43,6 +54,30 @@
   let isLoadingClient = $state(!missingParams);
   let clientLabel = $state('');
   let isSubmitting = $state(false);
+
+  // The organization the app is connected to (Trello ejNdM3Ei): it only
+  // ever sees that organization's data. Starts on the one last used.
+  let organizations = $state<OrganizationChoice[]>([]);
+  let organizationId = $state('');
+  let isLoadingOrganizations = $state(!missingParams);
+  const selectedOrganization = $derived(
+    organizations.find((o) => o.id === organizationId),
+  );
+
+  async function fetchOrganizations() {
+    try {
+      organizations = (await loadMemberships())
+        .slice()
+        .sort(
+          (a, b) =>
+            Number(b.isDefault) - Number(a.isDefault) ||
+            a.name.localeCompare(b.name),
+        );
+      organizationId = chooseOrganization(organizations) ?? '';
+    } finally {
+      isLoadingOrganizations = false;
+    }
+  }
 
   async function fetchClientInfo() {
     if (!clientId) return;
@@ -81,13 +116,18 @@
             code_challenge: codeChallenge,
             code_challenge_method: codeChallengeMethod,
             resource,
+            organizationId,
           }),
         },
       );
 
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(body?.error || 'Failed to complete authorization');
+        throw new Error(
+          body?.error === 'organization.not_member'
+            ? "You're not a member of that organization."
+            : body?.error || 'Failed to complete authorization',
+        );
       }
 
       const { redirectUrl } = await response.json();
@@ -106,6 +146,9 @@
 
   onMount(() => {
     fetchClientInfo();
+    if (!missingParams) {
+      void fetchOrganizations();
+    }
   });
 </script>
 
@@ -131,10 +174,44 @@
         {:else}
           <p class="text-muted-foreground">
             <strong class="text-foreground">{clientLabel}</strong> wants to access
-            your Canknowpy data via MCP.
+            your Canknowpy data in one organization via MCP.
           </p>
         {/if}
       </header>
+
+      <div class="space-y-1.5 text-left">
+        <p class="text-sm font-medium" id="oauth-organization-label">
+          Organization
+        </p>
+        {#if isLoadingOrganizations}
+          <Skeleton class="h-9 w-full" />
+        {:else if organizations.length === 0}
+          <p class="text-muted-foreground text-sm">
+            You aren't in an organization, so there is nothing to connect.
+          </p>
+        {:else}
+          <Select type="single" bind:value={organizationId}>
+            <SelectTrigger
+              class="w-full"
+              aria-labelledby="oauth-organization-label"
+              data-testid="oauth-organization-select"
+            >
+              <span class="truncate">
+                {selectedOrganization?.name ?? 'Choose an organization'}
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              {#each organizations as organization (organization.id)}
+                <SelectItem value={organization.id} label={organization.name} />
+              {/each}
+            </SelectContent>
+          </Select>
+          <p class="text-muted-foreground text-xs">
+            It can only search and read this organization's content. Connect it
+            again to use it in another one.
+          </p>
+        {/if}
+      </div>
 
       <div class="flex justify-center gap-2">
         <Button
@@ -145,7 +222,10 @@
           Deny
         </Button>
         <Button
-          disabled={isSubmitting || isLoadingClient}
+          disabled={isSubmitting ||
+            isLoadingClient ||
+            isLoadingOrganizations ||
+            !organizationId}
           onclick={() => respond(true)}
         >
           {isSubmitting ? 'Allowing...' : 'Allow'}

@@ -51,11 +51,21 @@ export interface SearchQueryTopResult {
 }
 
 @Entity('search_query')
+@Index('IDX_search_query_organization_id', ['organizationId'])
+@Index('IDX_search_query_organization_id_created_at', [
+  'organizationId',
+  'createdAt',
+])
+@Index('IDX_search_query_organization_id_user_id', ['organizationId', 'userId'])
 @Index(['userId'])
 @Index(['createdAt'])
 export class SearchQueryEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   @Column({
     type: 'uuid',

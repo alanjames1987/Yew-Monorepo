@@ -27,13 +27,6 @@ export class AgentConfigCreateOneBodyDTO {
 
   @ApiProperty({
     type: String,
-    description: 'The organization the config belongs to',
-  })
-  @IsUUID()
-  public organizationId: string;
-
-  @ApiProperty({
-    type: String,
     description:
       'Provider routing key. openai also covers OpenAI-compatible servers via baseUrl.',
     enum: CHAT_MODEL_PROVIDERS,

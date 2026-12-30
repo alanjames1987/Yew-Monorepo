@@ -11,6 +11,9 @@ export const organizationUserRecipe = defineRecipe<
 >({
   resource: 'organizationUser',
   entity: OrganizationUserEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
     // organizationUser.create in some organization. The new row's

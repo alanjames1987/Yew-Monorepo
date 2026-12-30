@@ -41,7 +41,11 @@ import {
 
 import { userIntegrationLogs } from './user-integration.log';
 import { userIntegrationRecipe } from './user-integration.permission';
-import { Caller, systemCaller } from '../../common/permission/caller';
+import {
+  Caller,
+  organizationFor,
+  systemCaller,
+} from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
 
 // Domain Types
@@ -49,6 +53,8 @@ import { assertWrite, secure } from '../../common/permission/secure';
 export interface UserIntegration {
   id: string;
   userId: string;
+  // The organization it's in (Trello ejNdM3Ei)
+  organizationId: string;
   integrationDomain: string;
   name: string | null;
   // Full credentials on the internal/polling path (includeCredentials).
@@ -73,6 +79,9 @@ export interface UserIntegration {
 export interface UserIntegrationCreateOneInput {
   caller: Caller;
   userId: string;
+  // The organization it goes in. A user caller's is the one the request
+  // runs in; system callers (the OAuth callback, the CLI) name it.
+  organizationId?: string;
   integrationDomain: string;
   name?: string;
   credentials: Record<string, any>;
@@ -212,6 +221,7 @@ export class UserIntegrationService {
     const domainObject: UserIntegration = {
       id: entity.id,
       userId: entity.userId,
+      organizationId: entity.organizationId,
       integrationDomain: entity.integrationDomain,
       name: entity.name,
       config: entity.config,
@@ -311,12 +321,17 @@ export class UserIntegrationService {
       throw new UserIntegrationDomainNotFoundError(values.integrationDomain);
     }
 
+    const organizationId = organizationFor(
+      values.caller,
+      values.organizationId,
+    );
+
     await assertWrite(
       this.userIntegrationRepository.manager,
       userIntegrationRecipe,
       'createOne',
       values.caller,
-      { userId: values.userId },
+      { userId: values.userId, organizationId },
     );
 
     try {
@@ -327,6 +342,7 @@ export class UserIntegrationService {
 
       const userIntegration = this.userIntegrationRepository.create({
         userId: values.userId,
+        organizationId,
         integrationDomain: values.integrationDomain,
         name: values.name || null,
         credentials: extracted.credentials,
@@ -381,6 +397,7 @@ export class UserIntegrationService {
     try {
       await this.userIntegrationEmbeddingConfigService.attachAlwaysApplyConfigs(
         userIntegration.userId,
+        userIntegration.organizationId,
         userIntegration.id,
       );
     } catch (error) {
@@ -1014,13 +1031,15 @@ export class UserIntegrationService {
     name?: string,
   ): Promise<string> {
     // Starting OAuth creates an integration for userId once it completes, so
-    // it needs the same grant and owner check as createOne
+    // it needs the same grant and owner check as createOne. It lands in the
+    // organization this request runs in (Trello ejNdM3Ei).
+    const organizationId = organizationFor(caller);
     await assertWrite(
       this.userIntegrationRepository.manager,
       userIntegrationRecipe,
       'authorize',
       caller,
-      { userId },
+      { userId, organizationId },
     );
 
     // Load integration class
@@ -1052,6 +1071,9 @@ export class UserIntegrationService {
       state,
       integration: integrationDomain,
       userId,
+      // The provider's redirect URI is fixed, so the session is the only
+      // way the callback knows which organization this was started in
+      organizationId,
       // Optional user-supplied name, applied to the new integration in the
       // callback (see createOne below).
       name: name || null,
@@ -1065,6 +1087,7 @@ export class UserIntegrationService {
     const integrationConfig =
       await this.integrationConfigService.getCredentialsForInjection(
         userId,
+        organizationId,
         integrationDomain,
       );
 
@@ -1103,6 +1126,18 @@ export class UserIntegrationService {
    * @returns result.redirectUrl - The URL to redirect the user to (success or error page)
    * @returns result.error - Optional error message if success is false
    */
+  // Whether someone is (still) a member of an organization
+  private async isMember(
+    userId: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    const [row] = await this.userIntegrationRepository.manager.query(
+      'SELECT 1 FROM organization_user WHERE user_id = $1 AND organization_id = $2',
+      [userId, organizationId],
+    );
+    return !!row;
+  }
+
   async callback(
     integrationDomain: string,
     code: string,
@@ -1110,13 +1145,18 @@ export class UserIntegrationService {
     session: any,
   ): Promise<{ success: boolean; redirectUrl: string; error?: string }> {
     const frontendUrl = FRONTEND_URL;
+    // Back to the page in the organization the flow started in (Trello
+    // ejNdM3Ei), when the session still says which one that was
+    const organizationId: string | undefined = session.oauth?.organizationId;
+    const inOrganization = (route: string) =>
+      organizationId ? `${route}?organizationId=${organizationId}` : route;
 
     try {
       // Validate session has OAuth data
       if (!session.oauth) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('OAuth session expired. Please try again.')}#/integration`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('OAuth session expired. Please try again.')}#${inOrganization('/integration')}`,
           error: 'OAuth session not found',
         };
       }
@@ -1125,7 +1165,7 @@ export class UserIntegrationService {
       if (session.oauth.state !== state) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Invalid OAuth state. Please try again.')}#/integration`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Invalid OAuth state. Please try again.')}#${inOrganization('/integration')}`,
           error: 'State validation failed',
         };
       }
@@ -1134,7 +1174,7 @@ export class UserIntegrationService {
       if (Date.now() > session.oauth.expiresAt) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('OAuth session expired. Please try again.')}#/integration`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('OAuth session expired. Please try again.')}#${inOrganization('/integration')}`,
           error: 'OAuth session expired',
         };
       }
@@ -1143,7 +1183,7 @@ export class UserIntegrationService {
       if (session.oauth.integration !== integrationDomain) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Integration mismatch. Please try again.')}#/integration`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Integration mismatch. Please try again.')}#${inOrganization('/integration')}`,
           error: 'Integration mismatch',
         };
       }
@@ -1155,7 +1195,7 @@ export class UserIntegrationService {
       if (!integrationData) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Integration not found. Please contact support.')}#/integration`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Integration not found. Please contact support.')}#${inOrganization('/integration')}`,
           error: `Integration "${integrationDomain}" not found`,
         };
       }
@@ -1170,7 +1210,7 @@ export class UserIntegrationService {
       ) {
         return {
           success: false,
-          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('This integration does not support OAuth.')}#/integration`,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('This integration does not support OAuth.')}#${inOrganization('/integration')}`,
           error: `Integration "${integrationDomain}" does not support OAuth`,
         };
       }
@@ -1182,9 +1222,22 @@ export class UserIntegrationService {
       // integration's static token exchange can use it (Gmail reads its Google
       // OAuth clientId/clientSecret from here; legacy env-based integrations
       // ignore the extra argument).
+      // Still a member of the organization the flow started in
+      if (
+        !organizationId ||
+        !(await this.isMember(session.oauth.userId, organizationId))
+      ) {
+        return {
+          success: false,
+          redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent("You're not a member of this organization.")}#/integration`,
+          error: 'Not a member of the organization the flow started in',
+        };
+      }
+
       const integrationConfig =
         await this.integrationConfigService.getCredentialsForInjection(
           session.oauth.userId,
+          organizationId,
           integrationDomain,
         );
 
@@ -1210,10 +1263,13 @@ export class UserIntegrationService {
           id: userIntegrationId,
         });
 
-        if (existingIntegration.userId !== session.oauth.userId) {
+        if (
+          existingIntegration.userId !== session.oauth.userId ||
+          existingIntegration.organizationId !== organizationId
+        ) {
           return {
             success: false,
-            redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Unauthorized: You do not own this integration.')}#/integration`,
+            redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Unauthorized: You do not own this integration.')}#${inOrganization('/integration')}`,
             error: 'User does not own this integration',
           };
         }
@@ -1231,7 +1287,7 @@ export class UserIntegrationService {
 
         return {
           success: true,
-          redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration re-authenticated successfully`)}#/user-integration/${userIntegrationId}`,
+          redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration re-authenticated successfully`)}#${inOrganization(`/user-integration/${userIntegrationId}`)}`,
         };
       } else {
         // NEW INTEGRATION FLOW: Create new integration
@@ -1240,6 +1296,7 @@ export class UserIntegrationService {
         const userIntegration = await this.createOne({
           caller: OAUTH_CALLBACK,
           userId: session.oauth.userId,
+          organizationId,
           integrationDomain: manifest.domain,
           credentials,
           // Optional name captured in the Add dialog and threaded through the
@@ -1252,7 +1309,7 @@ export class UserIntegrationService {
 
         return {
           success: true,
-          redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration added successfully`)}#/user-integration/${userIntegration.id}`,
+          redirectUrl: `${frontendUrl}/?success=true&message=${encodeURIComponent(`${integrationDomain} integration added successfully`)}#${inOrganization(`/user-integration/${userIntegration.id}`)}`,
         };
       }
     } catch (error: any) {
@@ -1277,7 +1334,7 @@ export class UserIntegrationService {
 
       return {
         success: false,
-        redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Authorization failed. Please try again.')}#/integration`,
+        redirectUrl: `${frontendUrl}/?error=true&message=${encodeURIComponent('Authorization failed. Please try again.')}#${inOrganization('/integration')}`,
         error: error.message || 'Token exchange failed',
       };
     }

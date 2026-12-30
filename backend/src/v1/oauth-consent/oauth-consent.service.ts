@@ -29,6 +29,8 @@ import { oauthConsentRecipe } from './oauth-consent.permission';
 export interface OauthConsent {
   id: string;
   userId: string;
+  // The organization the app was connected to (Trello ejNdM3Ei)
+  organizationId: string;
   oauthClientId: string;
   scope: string[];
   createdAt: Date;
@@ -38,6 +40,7 @@ export interface OauthConsent {
 export interface OauthConsentCreateOneInput {
   userId: string;
   oauthClientId: string;
+  organizationId: string;
 }
 
 export interface OauthConsentReadManyInput extends BaseReadManyInput {
@@ -68,6 +71,7 @@ export class OauthConsentService {
     return {
       id: entity.id,
       userId: entity.userId,
+      organizationId: entity.organizationId,
       oauthClientId: entity.oauthClientId,
       scope: entity.scope,
       createdAt: entity.createdAt,
@@ -94,6 +98,7 @@ export class OauthConsentService {
     const entity = this.oauthConsentRepository.create({
       userId: values.userId,
       oauthClientId: values.oauthClientId,
+      organizationId: values.organizationId,
       scope: [],
     });
 
@@ -160,18 +165,29 @@ export class OauthConsentService {
     return this.toOauthConsent(entity);
   }
 
-  // Internal-only: used by the authorize flow to decide whether to show the
-  // consent page or skip straight to issuing a code. Not ownership-checked
-  // against a specific id since there's exactly one row per (user, client).
-  async readOneForUserAndClient(
+  // Internal-only: the consent flow reuses a live consent for the same app
+  // and organization rather than making a second one. Not ownership-checked
+  // against a specific id since there's at most one row per (user, client,
+  // organization).
+  async readOneForUserClientAndOrganization(
     userId: string,
     oauthClientId: string,
+    organizationId: string,
   ): Promise<OauthConsent | null> {
     const entity = await this.oauthConsentRepository.findOne({
-      where: { userId, oauthClientId },
+      where: { userId, oauthClientId, organizationId },
     });
 
     return entity ? this.toOauthConsent(entity) : null;
+  }
+
+  // Internal-only: whether the user may connect an app to an organization
+  async isMember(userId: string, organizationId: string): Promise<boolean> {
+    const [row] = await this.oauthConsentRepository.manager.query(
+      'SELECT 1 FROM organization_user WHERE user_id = $1 AND organization_id = $2',
+      [userId, organizationId],
+    );
+    return !!row;
   }
 
   // Revoking consent is a full, immediate cutoff - cascades to soft-delete

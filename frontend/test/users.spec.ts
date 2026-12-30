@@ -51,9 +51,7 @@ test('creates a user through the UI', async ({ page }) => {
   await page.locator('#user-confirm-password').fill('Passw0rd!23');
   // Like an invitation, it names an organization and team: the default
   // organization and its Main team to start with
-  await expect(page.getByTestId('user-organization-select')).toContainText(
-    'Default',
-  );
+  await expect(page.getByTestId('user-organization')).toContainText('Default');
   await expect(page.getByTestId('user-team-select')).toContainText('Main');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
 
@@ -113,7 +111,7 @@ test('invites someone who signs up from the link', async ({
   await page.getByRole('button', { name: 'New User' }).click();
   await page.getByRole('tab', { name: 'Create Invitation' }).click();
   await page.locator('#invite-email').fill('invited@example.com');
-  await expect(page.getByTestId('invite-organization-select')).toContainText(
+  await expect(page.getByTestId('invite-organization')).toContainText(
     'Default',
   );
   await expect(page.getByTestId('invite-team-select')).toContainText('Main');

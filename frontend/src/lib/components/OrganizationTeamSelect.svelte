@@ -7,10 +7,11 @@
 </script>
 
 <script lang="ts">
-  // Where someone new goes: an organization and one of its teams. Used by
-  // invitations and by accounts made directly; both also join the
-  // organization's Main team. Starts on the default organization and its
-  // Main team, or keeps what was already picked.
+  // Where someone new goes: one of the teams of the organization this tab
+  // is in (Trello ejNdM3Ei: they join the organization the request runs
+  // in). Used by invitations and by accounts made directly; both also join
+  // the organization's Main team. Starts on its Main team, or keeps what was
+  // already picked.
   import { onMount } from 'svelte';
   import { toast } from 'svelte-sonner';
 
@@ -22,6 +23,7 @@
     SelectTrigger,
   } from '$lib/components/ui/select';
   import { readAll } from '$lib/resource';
+  import { activeOrganizationId } from '$lib/active-organization';
   import {
     loadOrganizations,
     type Organization,
@@ -68,7 +70,7 @@
     }
   }
 
-  function handleOrganizationChange(value: string, keepTeamId?: string) {
+  function selectOrganization(value: string, keepTeamId?: string) {
     organization = organizations.find((o) => o.id === value);
     void loadTeams(value, keepTeamId);
   }
@@ -79,11 +81,14 @@
 
   onMount(async () => {
     try {
-      organizations = await loadOrganizations();
+      const active = activeOrganizationId();
+      organizations = (await loadOrganizations()).filter(
+        (o) => o.id === active,
+      );
       const picked = organizations.find((o) => o.id === organization?.id);
       const first = picked?.id ?? organizations[0]?.id;
       if (first) {
-        handleOrganizationChange(first, picked ? team?.id : undefined);
+        selectOrganization(first, picked ? team?.id : undefined);
       }
     } catch (error) {
       console.error(error);
@@ -94,26 +99,13 @@
 
 <div class="space-y-1.5">
   <Label id={`${idPrefix}-organization-label`}>Organization</Label>
-  <Select
-    type="single"
-    value={organization?.id ?? ''}
-    onValueChange={(value) => handleOrganizationChange(value)}
+  <p
+    class="text-sm"
+    aria-labelledby={`${idPrefix}-organization-label`}
+    data-testid={`${idPrefix}-organization`}
   >
-    <SelectTrigger
-      class="w-full"
-      aria-labelledby={`${idPrefix}-organization-label`}
-      data-testid={`${idPrefix}-organization-select`}
-    >
-      <span class="truncate">
-        {organization?.name ?? 'Choose an organization'}
-      </span>
-    </SelectTrigger>
-    <SelectContent>
-      {#each organizations as option (option.id)}
-        <SelectItem value={option.id} label={option.name} />
-      {/each}
-    </SelectContent>
-  </Select>
+    {organization?.name ?? ''}
+  </p>
 </div>
 
 <div class="space-y-1.5">

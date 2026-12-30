@@ -48,6 +48,7 @@
 
   import { config } from '$lib/config';
   import { onMount } from 'svelte';
+  import OrganizationSwitcher from '$lib/components/OrganizationSwitcher.svelte';
 
   // Get sidebar context
   const sidebar = useSidebar();
@@ -269,6 +270,9 @@
       >
         <img src="/images/logo-long.png" alt="Canknowpy" class="h-7 w-auto" />
       </a>
+    </div>
+    <div class="group-data-[collapsible=icon]:hidden">
+      <OrganizationSwitcher />
     </div>
   </SidebarHeader>
 

@@ -78,11 +78,31 @@ type MethodsOf<Service> = {
   ]: true;
 };
 
+// Which organization a row belongs to (Trello ejNdM3Ei). Every user caller
+// runs in one organization, and every query on a table that has one is
+// narrowed to it, whatever the method's rule.
+//
+// - a column: the row's own organization id
+// - { through, table }: the row belongs to a row of another table, and is
+//   in that row's organization: content, tasks, attached configs and team
+//   shares through their integration (so the big tables don't repeat it),
+//   OAuth tokens through their consent
+export type OrganizationRule<Entity> =
+  | (keyof Entity & string)
+  | {
+      through: keyof Entity & string;
+      table: 'user_integration' | 'oauth_consent';
+    };
+
 export interface Recipe<Entity, Service> {
   // The grant resource its methods are checked against. Services that
   // aren't a grant resource (only internal, system and open methods) leave
   // it out.
   resource?: GrantResource;
+  // How a row says which organization it's in. Left out for tables that
+  // belong to no single organization: users, sessions, organizations
+  // themselves, registered OAuth apps.
+  organization?: OrganizationRule<Entity>;
   // The table it protects, for column checks and references
   entity?: new (...args: any[]) => Entity;
   // Every public method of the service needs an entry, or it won't compile

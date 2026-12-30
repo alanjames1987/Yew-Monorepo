@@ -10,10 +10,6 @@ export class OrganizationGrantReadManyQueryDTO {
 
   @ApiProperty({ type: String })
   @IsUUID()
-  public organizationId: string;
-
-  @ApiProperty({ type: String })
-  @IsUUID()
   public userId: string;
 }
 
@@ -21,10 +17,6 @@ export class OrganizationGrantUpdateManyBodyDTO {
   constructor(value: any) {
     Object.assign(this, value);
   }
-
-  @ApiProperty({ type: String })
-  @IsUUID()
-  public organizationId: string;
 
   @ApiProperty({ type: String })
   @IsUUID()

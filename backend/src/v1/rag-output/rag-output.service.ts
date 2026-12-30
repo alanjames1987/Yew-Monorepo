@@ -9,7 +9,11 @@ import {
   RagOutputSearchQueryNotFoundError,
   RagOutputAlreadyExistsError,
 } from './rag-output.error';
-import { Caller, actingUserId } from '../../common/permission/caller';
+import {
+  Caller,
+  actingUserId,
+  organizationFor,
+} from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { ragOutputRecipe } from './rag-output.permission';
 import type { CitedSource } from '../search/search-rag.service';
@@ -53,6 +57,9 @@ export class RagOutputService {
   async claim(input: ClaimRagOutputInput): Promise<RagOutputEntity> {
     // Only for yourself: the new row's userId is the caller
     const userId = actingUserId(input.caller);
+    // In the organization the request runs in, which is the search's
+    // (Trello ejNdM3Ei)
+    const organizationId = organizationFor(input.caller);
     await assertWrite(
       this.ragOutputRepository.manager,
       ragOutputRecipe,
@@ -60,12 +67,13 @@ export class RagOutputService {
       input.caller,
       {
         userId,
+        organizationId,
       },
     );
 
     // (a) The search being summarized must exist.
     const searchQueryCount = await this.searchQueryRepository.count({
-      where: { id: input.searchQueryId },
+      where: { id: input.searchQueryId, organizationId },
     });
 
     if (searchQueryCount === 0) {
@@ -84,6 +92,7 @@ export class RagOutputService {
     // (c) Insert the claim row with output = null.
     const ragOutput = this.ragOutputRepository.create({
       userId,
+      organizationId,
       searchQueryId: input.searchQueryId,
       ragConfigId: input.ragConfigId,
       output: null,

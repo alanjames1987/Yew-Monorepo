@@ -17,10 +17,15 @@ import {
 // digest still can't be reversed. There is no permissions/scope - the key
 // authenticates as its owning user with the same access a session would grant.
 @Entity('api_key')
+@Index('IDX_api_key_organization_id', ['organizationId'])
 @Index(['userId'])
 export class ApiKeyEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   @Column({ type: 'uuid' })
   public userId: string;

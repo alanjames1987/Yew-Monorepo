@@ -25,13 +25,6 @@ export class RerankConfigCreateOneBodyDTO {
 
   @ApiProperty({
     type: String,
-    description: 'The organization the config belongs to',
-  })
-  @IsUUID()
-  public organizationId: string;
-
-  @ApiProperty({
-    type: String,
     description:
       'Provider routing key. infinity is the self-hosted cross-encoder server; cohere/jina/voyage are hosted rerank APIs.',
     enum: RERANK_PROVIDERS,

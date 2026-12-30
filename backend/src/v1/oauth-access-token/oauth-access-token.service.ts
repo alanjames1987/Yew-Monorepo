@@ -46,6 +46,9 @@ export interface OauthAccessTokenValidation {
   oauthClientId: string;
   userId: string;
   oauthConsentId: string;
+  // The organization the user connected the app to: the token only works
+  // there (Trello ejNdM3Ei)
+  organizationId: string;
 }
 
 export interface OauthAccessTokenReadManyInput extends BaseReadManyInput {
@@ -132,10 +135,22 @@ export class OauthAccessTokenService {
       return null;
     }
 
+    // The token's organization is its consent's (a revoked consent revokes
+    // its tokens, so a live token's consent is live)
+    const [consent]: { organization_id: string }[] =
+      await this.oauthAccessTokenRepository.manager.query(
+        'SELECT organization_id FROM oauth_consent WHERE id = $1',
+        [entity.oauthConsentId],
+      );
+    if (!consent) {
+      return null;
+    }
+
     return {
       oauthClientId: entity.oauthClientId,
       userId: entity.userId,
       oauthConsentId: entity.oauthConsentId,
+      organizationId: consent.organization_id,
     };
   }
 

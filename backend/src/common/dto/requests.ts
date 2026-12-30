@@ -40,6 +40,10 @@ export interface BaseRequest extends Request {
   // AuthorizationGuard and McpAuthorizationGuard (Trello RF4uCiqn)
   caller?: UserCaller;
 
+  // the organization the request asked to run in, from the organizationId
+  // query parameter (OrganizationQueryMiddleware, Trello ejNdM3Ei)
+  organizationId?: string;
+
   // these properties are attached by TracingInterceptor for distributed tracing
   traceId?: string;
   spanId?: string;

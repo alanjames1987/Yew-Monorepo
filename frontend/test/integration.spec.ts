@@ -70,7 +70,7 @@ test('searches integrations and keeps the search in the address', async ({
 
   await expect(names).toHaveCount(1);
   await expect(names.first()).toHaveText('Hello World');
-  await expect(page).toHaveURL(/#\/integration\?q=hello$/);
+  await expect(page).toHaveURL(/#\/integration\?(.*&)?q=hello$/);
 
   // A reload shows the same search
   await page.reload();

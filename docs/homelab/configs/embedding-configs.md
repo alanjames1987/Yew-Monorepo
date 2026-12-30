@@ -33,7 +33,6 @@ You need one of these:
 
 | Field | What to enter |
 |---|---|
-| Organization | Only shown if you're in more than one. The organization the config belongs to: everyone in it can use the config. You need permission to create configs there. |
 | Name (optional) | A label for the dropdowns, such as "Qwen3 on Ollama" |
 | Provider | `ollama`, `openai`, `voyage`, `google-genai` or `mistralai` |
 | Model | The model name, such as `qwen3-embedding:0.6b` |

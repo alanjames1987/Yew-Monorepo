@@ -3,7 +3,11 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { DataSource, EntityMetadata } from 'typeorm';
 
-import { loadCaller, UserCaller } from '../../src/common/permission/caller';
+import {
+  loadCaller,
+  OrganizationRequiredError,
+  UserCaller,
+} from '../../src/common/permission/caller';
 import {
   MethodRule,
   Recipe,
@@ -69,6 +73,11 @@ export const MEMBERS: Record<OrganizationName | TeamName, UserName[]> = {
   Sales: ['carol', 'dave', 'erin'],
   Ops: ['erin', 'gina'],
 };
+
+// The first organization someone is in: where their own rows are seeded,
+// and where their caller runs unless a test names another. null for zoe.
+export const homeOrganization = (user: UserName): OrganizationName | null =>
+  ORGANIZATIONS.find((name) => MEMBERS[name].includes(user)) ?? null;
 
 export const TEAM_ORGANIZATION: Record<TeamName, OrganizationName> = {
   Finance: 'Default',
@@ -214,13 +223,20 @@ export class World {
     await this.seedProtectedTables();
 
     // Every team's members share their integrations with it, so being on
-    // Finance reaches alice's, bob's and erin's integrations
+    // Finance reaches alice's, bob's and erin's integrations. Only those in
+    // the team's organization can be (Trello ejNdM3Ei): erin's is in
+    // Default, so Ops in Acme gets only gina's.
     for (const team of TEAMS) {
       await query(
         `INSERT INTO team_user_integration (team_id, user_integration_id)
          SELECT $1, user_integration.id FROM user_integration
-         WHERE user_integration.user_id = ANY($2)`,
-        [this.id(team), MEMBERS[team].map((member) => this.id(member))],
+         WHERE user_integration.user_id = ANY($2)
+           AND user_integration.organization_id = $3`,
+        [
+          this.id(team),
+          MEMBERS[team].map((member) => this.id(member)),
+          this.id(TEAM_ORGANIZATION[team]),
+        ],
       );
     }
 
@@ -526,12 +542,20 @@ export class World {
     }
   }
 
-  // Without the baseline unless a test asks for it, so grants are explicit
+  // Without the baseline unless a test asks for it, so grants are explicit.
+  // In one organization (Trello ejNdM3Ei): the one asked for, else the
+  // first they're in, else none (zoe, who is in none).
   caller(
     user: UserName,
     baseline: readonly string[] = [],
+    organization: OrganizationName | null = homeOrganization(user),
   ): Promise<UserCaller> {
-    return loadCaller(this.dataSource, this.id(user), baseline);
+    return loadCaller(
+      this.dataSource,
+      this.id(user),
+      baseline,
+      organization ? this.id(organization) : null,
+    );
   }
 
   // Who owns the rows a caller gets from a method, by name, sorted and
@@ -549,7 +573,15 @@ export class World {
     const qb = this.dataSource
       .getRepository(recipe.entity!)
       .createQueryBuilder('secured');
-    secure(qb, recipe, method, caller);
+    try {
+      secure(qb, recipe, method, caller);
+    } catch (error) {
+      // Someone in no organization reaches nothing in one
+      if (error instanceof OrganizationRequiredError) {
+        return [];
+      }
+      throw error;
+    }
     const rows = await qb.getMany();
     const owners = rows.map((row) =>
       field ? this.name((row as Record<string, unknown>)[field]) : 'row',

@@ -4,6 +4,7 @@ import { HealthService } from './health.service';
 import { AuthorizationGuard } from '../auth/authorization.guard';
 import { FullStatusResponseDTO, HealthResponseDTO } from './dto/response.dto';
 import { GrantPublic } from '../auth/grant.decorator';
+import { AnyOrganization } from '../organization/organization-scope';
 
 @ApiTags('Health')
 @GrantPublic('Health checks run before anyone logs in')
@@ -18,6 +19,8 @@ export class HealthController {
    */
   @Get('status')
   @UseGuards(AuthorizationGuard)
+  // About the server, not any organization
+  @AnyOrganization()
   @ApiOkResponse({
     description: 'Full application status',
     type: FullStatusResponseDTO,

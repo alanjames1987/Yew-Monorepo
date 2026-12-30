@@ -117,17 +117,11 @@ describe('MCP userIntegrationContent.readOne / userIntegration.readOne tools (e2
       // tool actually passes it rather than silently reading any row.
       expect(integrationItem.credentials).toBeUndefined();
 
-      const otherClientResult = await connectClient({ Cookie: other.cookie });
-      try {
-        await expect(
-          otherClientResult.client.callTool({
-            name: 'userIntegrationContent.readOne',
-            arguments: { userIntegrationContentId: content.id },
-          }),
-        ).resolves.toMatchObject({ isError: true });
-      } finally {
-        await otherClientResult.transport.close();
-      }
+      // Someone in no organization can't connect at all: every request
+      // runs in one (Trello ejNdM3Ei)
+      await expect(connectClient({ Cookie: other.cookie })).rejects.toThrow(
+        'organization.not_member',
+      );
     } finally {
       await transport.close();
     }

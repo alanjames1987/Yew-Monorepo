@@ -32,15 +32,17 @@ describe('Invitations (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
-  function invite(cookie: string, body: object = {}) {
+  // Into the organization the request runs in (Trello ejNdM3Ei): the
+  // default one, unless the body names another
+  function invite(cookie: string, body: Record<string, unknown> = {}) {
+    const { organizationId: inOrganization = organizationId, ...rest } = body;
     return request(server())
-      .post('/v1/invitation')
+      .post(`/v1/invitation?organizationId=${inOrganization}`)
       .set('Cookie', cookie)
       .send({
         email: 'new@example.com',
-        organizationId,
         teamId: otherTeamId,
-        ...body,
+        ...rest,
       });
   }
 

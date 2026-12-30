@@ -43,6 +43,13 @@ export class WorkerIntegrationConfigDTO {
   @IsUUID()
   public userId: string;
 
+  // The integration the task runs for: its organization picks the config
+  // (Trello ejNdM3Ei). Optional only so a worker from before that change
+  // keeps working until it's updated.
+  @IsOptional()
+  @IsUUID()
+  public userIntegrationId?: string;
+
   @IsString()
   @IsNotEmpty()
   public integrationDomain: string;

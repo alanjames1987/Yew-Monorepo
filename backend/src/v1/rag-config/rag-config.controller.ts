@@ -49,7 +49,7 @@ import {
   RagConfigReadOneResponseDTO,
   RagConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
-import { callerOf } from '../../common/permission/caller';
+import { activeOrganizationId, callerOf } from '../../common/permission/caller';
 import { OrganizationNotFoundError } from '../organization/organization.error';
 
 @ApiTags('RAG Config')
@@ -73,7 +73,7 @@ export class RagConfigController {
     try {
       const result = await this.ragConfigService.createOne({
         caller: callerOf(req),
-        organizationId: body.organizationId,
+        organizationId: activeOrganizationId(callerOf(req)),
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,

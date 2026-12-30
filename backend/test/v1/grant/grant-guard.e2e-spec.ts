@@ -112,9 +112,9 @@ describe('Grant guard on endpoints (e2e)', () => {
       // Seeing teams is in the baseline; changing them isn't
       await get('/v1/team').expect(200);
       await request(app.getHttpServer())
-        .post('/v1/team')
+        .post(`/v1/team?organizationId=${organizationId}`)
         .set('Cookie', cookie)
-        .send({ organizationId, name: 'Nope' })
+        .send({ name: 'Nope' })
         .expect(403);
       await request(app.getHttpServer())
         .post('/v1/team-user')

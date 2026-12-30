@@ -20,8 +20,9 @@ import {
 import { integrationConfigLogs } from './integration-config.log';
 import {
   Caller,
-  callerLabel,
   actingUserId,
+  callerLabel,
+  organizationFor,
 } from '../../common/permission/caller';
 import { secure, assertWrite } from '../../common/permission/secure';
 import { integrationConfigRecipe } from './integration-config.permission';
@@ -100,6 +101,8 @@ export class IntegrationConfigService {
     values: IntegrationConfigCreateOneInput,
   ): Promise<IntegrationConfig> {
     const userId = actingUserId(values.caller);
+    // In the organization the request runs in (Trello ejNdM3Ei)
+    const organizationId = organizationFor(values.caller);
     const context = {
       module: 'IntegrationConfigService',
       method: 'createOne',
@@ -122,14 +125,16 @@ export class IntegrationConfigService {
       integrationConfigRecipe,
       'createOne',
       values.caller,
-      { userId },
+      { userId, organizationId },
     );
 
-    // (userId, integrationDomain) is unique - reject rather than let the DB
-    // throw, so the caller gets a clean 409 and knows to update instead.
+    // (userId, organizationId, integrationDomain) is unique - reject rather
+    // than let the DB throw, so the caller gets a clean 409 and knows to
+    // update instead.
     const existing = await this.integrationConfigRepository.findOne({
       where: {
         userId: userId,
+        organizationId,
         integrationDomain: values.integrationDomain,
       },
     });
@@ -146,6 +151,7 @@ export class IntegrationConfigService {
 
     const entity = this.integrationConfigRepository.create({
       userId: userId,
+      organizationId,
       integrationDomain: values.integrationDomain,
       credentials: values.credentials || {},
     });
@@ -271,18 +277,24 @@ export class IntegrationConfigService {
   /**
    * Black-box accessor for runtime injection (PollingProcessor builds the
    * plugin's `__integrationConfig` bag from this). Returns the stored config
-   * bag for an integration type for a user, or {} when the user hasn't
-   * configured it. The data source behind this call is deliberately opaque to
+   * bag for an integration type for a user in an organization, or {} when
+   * they haven't configured it there. The data source behind this call is deliberately opaque to
    * the caller - a caching layer (TTL, invalidate-on-write, etc.) can be added
    * here later and no call site changes. Looked up fresh on every call by
    * design; the caller must never snapshot it.
    */
   async getCredentialsForInjection(
     userId: string,
+    // Null only for a worker from before organizations were per request,
+    // which gets the oldest config for the domain
+    organizationId: string | null,
     integrationDomain: string,
   ): Promise<Record<string, any>> {
     const entity = await this.integrationConfigRepository.findOne({
-      where: { userId, integrationDomain },
+      where: organizationId
+        ? { userId, organizationId, integrationDomain }
+        : { userId, integrationDomain },
+      order: { createdAt: 'ASC' },
     });
     return entity?.credentials || {};
   }

@@ -1,6 +1,7 @@
 import { authStore } from '$lib/stores/auth';
 import { push } from 'svelte-spa-router';
 import { config } from '$lib/config';
+import { withActiveOrganization } from '$lib/active-organization';
 
 /**
  * Re-validate the current session by calling /v1/user-session/me
@@ -40,7 +41,8 @@ export async function authenticatedFetch(
     credentials: 'include',
   };
 
-  const response = await fetch(url, fetchOptions);
+  // Every call runs in the organization this tab is in (Trello ejNdM3Ei)
+  const response = await fetch(withActiveOrganization(url), fetchOptions);
 
   // Intercept 401/403 responses
   if (response.status === 401 || response.status === 403) {

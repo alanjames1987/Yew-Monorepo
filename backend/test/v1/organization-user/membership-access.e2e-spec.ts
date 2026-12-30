@@ -6,7 +6,6 @@ import { systemCaller } from '../../../src/common/permission/caller';
 
 import { App } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
-import { defaultOrganizationId } from '../../util/default-organization';
 import {
   FAKE_LLM_API_KEY,
   FakeLlmServer,
@@ -104,7 +103,8 @@ describe('Organization membership access (e2e)', () => {
   it("lists another member's integration until they leave", async () => {
     const before = await get('/v1/user-integration').expect(200);
     expect(before.body.results.map((r) => r.id)).toContain(theirIntegrationId);
-    expect(before.body.results[0].organizationId).toBeUndefined();
+    // Every integration says which organization it's in (Trello ejNdM3Ei)
+    expect(before.body.results[0].organizationId).toEqual(expect.any(String));
 
     await leaveOrganization(theirUserId);
 
@@ -146,7 +146,6 @@ describe('Organization membership access (e2e)', () => {
       .post('/v1/embedding-config')
       .set('Cookie', myCookie)
       .send({
-        organizationId: await defaultOrganizationId(options.dataSource),
         provider: 'openai',
         apiKey: FAKE_LLM_API_KEY,
         model: 'fake-embedding',

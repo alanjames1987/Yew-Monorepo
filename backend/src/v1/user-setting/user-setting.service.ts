@@ -22,7 +22,11 @@ import {
   UserSettingUserNotFoundError,
 } from './user-setting.error';
 import { userSettingLogs } from './user-setting.log';
-import { Caller, actingUserId } from '../../common/permission/caller';
+import {
+  Caller,
+  actingUserId,
+  organizationFor,
+} from '../../common/permission/caller';
 import { reachableUserIds, secure } from '../../common/permission/secure';
 import { userSettingRecipe } from './user-setting.permission';
 
@@ -127,8 +131,11 @@ export class UserSettingService {
       return existing;
     }
 
+    // Settings are per organization (Trello ejNdM3Ei): their defaults point
+    // at that organization's configs
     const created = this.userSettingRepository.create({
       userId,
+      organizationId: organizationFor(caller),
       defaultSearchEmbeddingConfigId: null,
       defaultRagConfigId: null,
       defaultAgentConfigId: null,
@@ -136,7 +143,7 @@ export class UserSettingService {
       defaultCitationConfigId: null,
     });
 
-    // The unique constraint on user_id makes this race-safe: if two
+    // The unique constraint on (user_id, organization_id) makes this race-safe: if two
     // concurrent requests both insert, one wins and the other hits a unique
     // violation - re-read and use the winner's row.
     try {
@@ -274,7 +281,11 @@ export class UserSettingService {
     // Someone else's configs must also be in an organization they're in,
     // or they couldn't use them
     if (forSomeoneElse) {
-      await this.assertInTheirOrganizations(userId, values);
+      await this.assertInTheirOrganizations(
+        userId,
+        entity.organizationId,
+        values,
+      );
     }
 
     if (values.defaultSearchEmbeddingConfigId !== undefined) {
@@ -304,8 +315,11 @@ export class UserSettingService {
     return this.toUserSetting(saved);
   }
 
+  // A default has to be a config of the organization these settings are in,
+  // which the person is a member of
   private async assertInTheirOrganizations(
     userId: string,
+    organizationId: string,
     values: UserSettingUpdateOneInput,
   ): Promise<void> {
     const chosen: [string, string | null | undefined][] = [
@@ -323,8 +337,9 @@ export class UserSettingService {
         `SELECT 1 FROM ${kind}_config config
          JOIN organization_user
            ON organization_user.organization_id = config.organization_id
-         WHERE config.id = $1 AND organization_user.user_id = $2`,
-        [id, userId],
+         WHERE config.id = $1 AND organization_user.user_id = $2
+           AND config.organization_id = $3`,
+        [id, userId, organizationId],
       );
       if (!found) {
         throw new UserSettingConfigNotFoundError(kind, id);

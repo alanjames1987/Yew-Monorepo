@@ -10,6 +10,9 @@ export const teamUserIntegrationRecipe = defineRecipe<
 >({
   resource: 'teamUserIntegration',
   entity: TeamUserIntegrationEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: { through: 'userIntegrationId', table: 'user_integration' },
   methods: {
     // Refused unless you hold teamUserIntegration.create somewhere. The
     // service then only lets you share your own integration, with a team in

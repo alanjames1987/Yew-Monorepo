@@ -9,6 +9,9 @@ export const tutorialStatusRecipe = defineRecipe<
   TutorialStatusService
 >({
   entity: TutorialStatusEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // Only for yourself, with no grant needed: the new row's userId must be
     // you, or the write is refused.

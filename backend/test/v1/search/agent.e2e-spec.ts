@@ -9,7 +9,6 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
-import { defaultOrganizationId } from '../../util/default-organization';
 
 import {
   FAKE_LLM_API_KEY,
@@ -76,7 +75,6 @@ describe('SearchController agent (e2e)', () => {
       .post('/v1/agent-config')
       .set('Cookie', cookie)
       .send({
-        organizationId: await defaultOrganizationId(options.dataSource),
         provider: 'anthropic',
         apiKey: FAKE_LLM_API_KEY,
         model: FAKE_LLM_MODEL,
@@ -306,8 +304,8 @@ describe('SearchController agent (e2e)', () => {
     const agentConfigId = await createAgentConfigId();
     const searchQueryId = await createSearch({ q: 'gary', agentConfigId });
     await options.dataSource.query(
-      `INSERT INTO agent_output (user_id, search_query_id, agent_config_id, output)
-       VALUES ($1, $2, $3, NULL)`,
+      `INSERT INTO agent_output (user_id, organization_id, search_query_id, agent_config_id, output)
+       SELECT $1, organization_id, $2, $3, NULL FROM search_query WHERE id = $2`,
       [user.id, searchQueryId, agentConfigId],
     );
     global.fetch = jest.fn() as any;

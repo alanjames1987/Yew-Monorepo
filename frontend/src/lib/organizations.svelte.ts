@@ -1,11 +1,14 @@
 import { toast } from 'svelte-sonner';
 
 import { readAll } from '$lib/resource';
+import { activeOrganizationId } from '$lib/active-organization';
 
 // The organizations the signed-in person belongs to, for pages that make or
-// list configs. A config belongs to one organization: creating one needs
-// its id, and with more than one organization a config's organization is
-// shown so same-named configs can be told apart.
+// list configs. A config belongs to one organization.
+//
+// Every page now runs in one organization (Trello ejNdM3Ei): UserOrganizations
+// holds only the one this tab is in, so a config page shows no organization
+// picker or names, and a new config goes in that organization.
 
 export interface Organization {
   id: string;
@@ -43,7 +46,8 @@ export class UserOrganizations {
    */
   async load({ quiet = false }: { quiet?: boolean } = {}): Promise<void> {
     try {
-      this.list = await loadOrganizations();
+      const active = activeOrganizationId();
+      this.list = (await loadOrganizations()).filter((o) => o.id === active);
     } catch (error) {
       console.error('Failed to load organizations:', error);
       this.hasFailed = true;

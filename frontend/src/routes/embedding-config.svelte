@@ -330,8 +330,8 @@
       toast.error('Error', { description: 'Model is required.' });
       return;
     }
-    const organizationId = organizations.forCreate(createOrganizationId);
-    if (!organizationId) {
+    // It goes in the organization this tab is in (Trello ejNdM3Ei)
+    if (!organizations.forCreate(createOrganizationId)) {
       toast.error('Error', {
         description: organizations.cannotCreateReason,
       });
@@ -349,9 +349,7 @@
         apiKey?: string;
         chunkSize?: number;
         chunkOverlap?: number;
-        organizationId: string;
       } = {
-        organizationId,
         provider: createProvider,
         model: createModel.trim(),
         name: createName.trim() || undefined,

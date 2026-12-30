@@ -11,6 +11,8 @@ import {
 const caller = {
   kind: 'user' as const,
   userId: 'user-1',
+  organizationId: 'org-1',
+  memberships: ['org-1'],
   grants: [{ permission: '*', organizationId: 'org-1' }],
 };
 

@@ -48,7 +48,7 @@ import {
   TeamUpdateOneResponseDTO,
 } from './dto/response.dto';
 import { BaseRequest } from '../../common/dto/requests';
-import { callerOf } from '../../common/permission/caller';
+import { activeOrganizationId, callerOf } from '../../common/permission/caller';
 
 // Grants decide which actions can be called (the guard), and the service's
 // permission recipe decides which organizations they reach: only rows in an
@@ -74,6 +74,7 @@ export class TeamController {
     try {
       const result = await this.teamService.createOne({
         caller: callerOf(req),
+        organizationId: activeOrganizationId(callerOf(req)),
         ...body,
       });
 

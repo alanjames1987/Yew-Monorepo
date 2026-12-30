@@ -45,10 +45,6 @@ export class UserCreateBootstrapBodyDTO {
 export class UserCreateOneBodyDTO extends UserCreateBootstrapBodyDTO {
   @ApiProperty({ type: String })
   @IsUUID()
-  public organizationId: string;
-
-  @ApiProperty({ type: String })
-  @IsUUID()
   public teamId: string;
 }
 

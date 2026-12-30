@@ -69,6 +69,16 @@ URL's entry from `session.json` (or run `yew auth` again to overwrite it).
 `user-session-delete-current` (below) is a different thing: a real
 server-side session revocation via the API itself.
 
+## Organization
+
+Every request runs in one organization. If the account is in only one,
+nothing is needed. If it's in more, name one, or requests fail with
+`organization.required`:
+
+```bash
+YEW_ORGANIZATION_ID=<organization id> node bin/yew.js user-integration-read-many
+```
+
 ## User
 
 ### `yew user-bootstrap-status-read-one [--url=<baseUrl>]`

@@ -86,7 +86,10 @@ const EXEMPT: Record<string, Record<string, string>> = {
       'the OAuth protocol (authorization code + PKCE) proves who the token is for',
     createOne:
       'records the consent the signed-in user just gave, for themselves',
-    readOneForUserAndClient: "looks up the signed-in user's own consent",
+    readOneForUserClientAndOrganization:
+      "looks up the signed-in user's own consent, to reuse it",
+    isMember:
+      'checks the signed-in user is in the organization they picked on consent',
   },
   'user-integration-resync.controller.ts': {
     readOnePolling:

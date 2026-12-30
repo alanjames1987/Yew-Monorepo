@@ -1,9 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { default as request } from 'supertest';
 
-import { App } from '../../util/app.module';
+import { App, firstOrganizationOf } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
-import { defaultOrganizationId } from '../../util/default-organization';
 import { onlyPermissions } from '../../util/as-member';
 import {
   FAKE_LLM_API_KEY,
@@ -55,7 +54,6 @@ describe('Settings chosen by an admin (e2e)', () => {
       .post('/v1/rag-config')
       .set('Cookie', adminCookie)
       .send({
-        organizationId: await defaultOrganizationId(options.dataSource),
         provider: 'anthropic',
         apiKey: FAKE_LLM_API_KEY,
         model: FAKE_LLM_MODEL,
@@ -185,7 +183,13 @@ describe('Settings chosen by an admin (e2e)', () => {
 
     it('the config in their settings can be used, and no other', async () => {
       const service = options.app.get(RagConfigService);
-      const caller = await loadCaller(options.dataSource, memberId);
+      // In the organization their settings are in (Trello ejNdM3Ei)
+      const caller = await loadCaller(
+        options.dataSource,
+        memberId,
+        [],
+        await firstOrganizationOf(options.dataSource, memberId),
+      );
 
       const config = await service.readOneWithCredentialsForUser(
         caller,

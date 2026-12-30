@@ -292,6 +292,7 @@ export class PollingProcessor implements OnModuleInit {
       // the plugin's input bag as a reserved `__`-prefixed key, exactly like
       // `__config`/`__syncState`.
       const integrationConfig = await this.backendClient.getIntegrationConfig(
+        userIntegrationId,
         userId,
         integrationDomain,
       );

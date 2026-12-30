@@ -20,6 +20,13 @@ function buildUrl(baseUrl, apiPath, query) {
     }
   }
 
+  // Every request runs in one organization (Trello ejNdM3Ei). Someone in
+  // only one needs nothing; someone in more names theirs with
+  // YEW_ORGANIZATION_ID.
+  if (process.env.YEW_ORGANIZATION_ID && !url.searchParams.has("organizationId")) {
+    url.searchParams.set("organizationId", process.env.YEW_ORGANIZATION_ID);
+  }
+
   return url.toString();
 }
 

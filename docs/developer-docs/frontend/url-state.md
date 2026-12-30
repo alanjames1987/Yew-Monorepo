@@ -35,6 +35,15 @@ This app uses hash-based routing (svelte-spa-router, see [`what-we-picked/why-ha
 
 State must **not** go in the document's pre-hash query string (`/?page=2#/search-query`). That's a different, wrong location: it isn't tied to the route, and because the part of the URL before the `#` changes, it forces a full page reload on every navigation away from the page (see [`why-hash-routing.md`](../what-we-picked/why-hash-routing.md), Trello `pWV3oebq`).
 
+### The Organization Is in Every Address
+
+Every page runs in one organization, named by the `organizationId` parameter of the hash querystring (`#/search?organizationId=…&q=…`). `$lib/active-organization.ts` owns it:
+
+- It's put into any address that lacks it as soon as the address changes, before the router sees it, so `push('/search')` and plain `/#/search` links stay in the organization without naming it.
+- `authenticatedFetch` adds it to every backend call. Code that calls the backend without it (an `EventSource`, a URL the browser goes to) wraps the URL in `withActiveOrganization()`.
+- Switching organization (the sidebar menu) reloads the page into the other one, at the top of the section, with no other state carried over. Back or forward across a switch reloads too.
+- Pages never write `organizationId` themselves, and `updateRouteQuery` must never clear it.
+
 > **Common mistake:** `new URLSearchParams(window.location.search)` reads the **pre-hash** query string, which is empty for hash routes. Read the **hash** querystring instead, through the helpers below.
 
 ---

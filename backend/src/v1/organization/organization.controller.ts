@@ -57,6 +57,7 @@ import {
   OrganizationUpdateOneResponseDTO,
 } from './dto/response.dto';
 import { callerOf } from '../../common/permission/caller';
+import { AnyOrganization } from '../../common/organization/organization-scope';
 
 // Grants decide which actions can be called (the guard), and the service's
 // permission recipe decides which organizations they reach: only rows in an
@@ -75,6 +76,9 @@ import { callerOf } from '../../common/permission/caller';
     'transferOne',
   ],
 })
+// Organizations themselves: listing yours, creating one, managing one by
+// its id. None of it runs inside one organization (Trello ejNdM3Ei).
+@AnyOrganization()
 @Controller({
   version: '1',
   path: 'organization',

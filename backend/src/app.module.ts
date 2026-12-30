@@ -1,9 +1,10 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 
 import { ScheduleModule } from '@nestjs/schedule';
 
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SnakeNamingStrategy } from './common/database/snake-naming.strategy';
+import { OrganizationQueryMiddleware } from './common/organization/organization-query.middleware';
 
 // integrations
 
@@ -195,8 +196,12 @@ import { RootController } from './app.controller';
   ],
   controllers: [RootController],
 })
-export class AppModule {
+export class AppModule implements NestModule {
   constructor(private readonly integrations: IntegrationLoaderService) {}
+
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(OrganizationQueryMiddleware).forRoutes('{*path}');
+  }
 
   onApplicationBootstrap() {
     this.integrations.registerAll();

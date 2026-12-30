@@ -122,7 +122,6 @@
     isSaving = true;
     try {
       const data = await apiRequest<GrantList>('organization-grant', 'PUT', {
-        organizationId,
         userId,
         permissions: [...held],
       });

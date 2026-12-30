@@ -7,6 +7,9 @@ import type { RagConfigService } from './rag-config.service';
 export const ragConfigRecipe = defineRecipe<RagConfigEntity, RagConfigService>({
   resource: 'ragConfig',
   entity: RagConfigEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
     // ragConfig.create in some organization. The new row's organizationId

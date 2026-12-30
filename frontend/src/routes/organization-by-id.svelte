@@ -9,6 +9,7 @@
     updateRouteQuery,
   } from '$lib/url';
   import { apiRequest, type ApiOne } from '$lib/resource';
+  import { enterOrganization } from '$lib/active-organization';
   import IconButton from '$lib/components/IconButton.svelte';
   import { Card } from '$lib/components/ui/card';
   import { Skeleton } from '$lib/components/ui/skeleton';
@@ -43,6 +44,10 @@
   $effect(() => followRouteQuery(applyRouteTab));
 
   onMount(async () => {
+    // Its teams and members are read in the organization the tab is in
+    if (!(await enterOrganization(params.id))) {
+      return;
+    }
     applyRouteTab();
     try {
       organization = (

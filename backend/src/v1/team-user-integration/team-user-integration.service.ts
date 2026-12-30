@@ -8,7 +8,11 @@ import {
 } from '../../common/logger/logger.service';
 import { ContextService } from '../../common/context/context.service';
 import { isUniqueViolation } from '../../common/database/postgres-error';
-import { Caller, actingUserId } from '../../common/permission/caller';
+import {
+  Caller,
+  actingUserId,
+  organizationFor,
+} from '../../common/permission/caller';
 import { secure } from '../../common/permission/secure';
 
 import { TeamUserIntegrationEntity } from './entities/team-user-integration.entity';
@@ -88,12 +92,14 @@ export class TeamUserIntegrationService {
 
   /**
    * Share an integration with a team. Only its owner can, and only with a
-   * team in an organization they're in.
+   * team in the integration's own organization, which is the one the
+   * request runs in (Trello ejNdM3Ei).
    */
   async createOne(
     values: TeamUserIntegrationCreateOneInput,
   ): Promise<TeamUserIntegration> {
     const userId = actingUserId(values.caller);
+    const organizationId = organizationFor(values.caller);
     const manager = this.repository.manager;
 
     const [allowed] = await manager.query(
@@ -102,10 +108,12 @@ export class TeamUserIntegrationService {
        WHERE user_integration.id = $1
          AND user_integration.user_id = $3
          AND user_integration.deleted_at IS NULL
+         AND user_integration.organization_id = $4
          AND team.id = $2
+         AND team.organization_id = $4
          AND organization_user.organization_id = team.organization_id
          AND organization_user.user_id = $3`,
-      [values.userIntegrationId, values.teamId, userId],
+      [values.userIntegrationId, values.teamId, userId, organizationId],
     );
     if (!allowed) {
       throw new TeamUserIntegrationInvalidError();

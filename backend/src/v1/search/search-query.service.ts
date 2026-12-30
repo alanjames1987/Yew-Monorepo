@@ -8,8 +8,16 @@ import {
   SearchQueryTopResult,
   StoredSearchQuery,
 } from './entities/search-query.entity';
-import { Caller, actingUserId } from '../../common/permission/caller';
-import { assertWrite, secure } from '../../common/permission/secure';
+import {
+  Caller,
+  actingUserId,
+  organizationFor,
+} from '../../common/permission/caller';
+import {
+  SecureRefusedError,
+  assertWrite,
+  secure,
+} from '../../common/permission/secure';
 import {
   CONFIG_KINDS,
   canPickConfigs,
@@ -60,18 +68,31 @@ export class SearchQueryService {
    * @returns The created search query record
    */
   async createOne(values: CreateSearchQueryInput): Promise<SearchQueryEntity> {
-    // Only for yourself: the new row's userId is the caller
+    // Only for yourself: the new row's userId is the caller, in the
+    // organization the request runs in (Trello ejNdM3Ei)
     const userId = actingUserId(values.caller);
+    const organizationId = organizationFor(values.caller);
     await assertWrite(
       this.searchQueryRepository.manager,
       searchQueryRecipe,
       'createOne',
       values.caller,
-      { userId },
+      { userId, organizationId },
     );
+
+    // A follow-up search continues one in the same organization
+    if (values.parentSearchQueryId) {
+      const parent = await this.searchQueryRepository.count({
+        where: { id: values.parentSearchQueryId, organizationId },
+      });
+      if (!parent) {
+        throw new SecureRefusedError('parentSearchQueryId was not found');
+      }
+    }
 
     const searchQuery = this.searchQueryRepository.create({
       userId,
+      organizationId,
       query: await this.withSettings(values.caller, values.query),
       source: values.source,
       topResults: values.topResults ?? null,
@@ -102,6 +123,7 @@ export class SearchQueryService {
     const defaults = await settingConfigIds(
       this.searchQueryRepository.manager,
       caller.userId,
+      organizationFor(caller),
     );
     const filled = { ...query };
     for (const kind of missing) {

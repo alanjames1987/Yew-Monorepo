@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
 
 import { INestApplication } from '@nestjs/common';
 import { AddressInfo } from 'net';
@@ -8,6 +8,7 @@ import { default as request } from 'supertest';
 import { Client } from '@modelcontextprotocol/sdk/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
+import { defaultOrganizationId } from './util/default-organization';
 import { App } from './util/app.module';
 import { userMock, createUser } from './util/user.mock';
 
@@ -255,17 +256,28 @@ describe('MCP OAuth flow (e2e)', () => {
         'omp-harness',
       );
 
+      // The app is connected to one organization, picked on the consent
+      // screen (Trello ejNdM3Ei); one the user isn't in is refused
+      const organizationId = await defaultOrganizationId(options.dataSource);
+      const consentBody = {
+        approve: true,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        state: 'xyz',
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        resource: MCP_CANONICAL_RESOURCE_URI,
+      };
+      const notMember = await agent
+        .post('/oauth/consent')
+        .send({ ...consentBody, organizationId: randomUUID() })
+        .expect(403);
+      expect(JSON.parse(notMember.text).error).toBe('organization.not_member');
+      await agent.post('/oauth/consent').send(consentBody).expect(403);
+
       const consentResponse = await agent
         .post('/oauth/consent')
-        .send({
-          approve: true,
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          state: 'xyz',
-          code_challenge: challenge,
-          code_challenge_method: 'S256',
-          resource: MCP_CANONICAL_RESOURCE_URI,
-        })
+        .send({ ...consentBody, organizationId })
         .expect(200);
 
       const { redirectUrl } = JSON.parse(consentResponse.text);
@@ -290,14 +302,19 @@ describe('MCP OAuth flow (e2e)', () => {
       );
 
       // The code is single-use even on a failed exchange (redeemOne
-      // deletes before verifying PKCE) - get a fresh one. Consent already
-      // exists now, so this GET issues a code directly without a consent
-      // page.
-      const skipConsentRedirect = await agent
+      // deletes before verifying PKCE) - get a fresh one. Authorizing again
+      // still shows the consent page, since it may be for another
+      // organization, and approving the same one reuses the consent.
+      const againRedirect = await agent
         .get(`/oauth/authorize?${query}`)
         .expect(302);
+      expect(againRedirect.headers.location).toContain('#/oauth-approve');
+      const secondConsent = await agent
+        .post('/oauth/consent')
+        .send({ ...consentBody, organizationId })
+        .expect(200);
       const secondCode = extractCodeFromLocation(
-        skipConsentRedirect.headers.location as string,
+        JSON.parse(secondConsent.text).redirectUrl,
       );
 
       const tokenResponse = await request(app.getHttpServer())

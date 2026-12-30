@@ -18,19 +18,10 @@ export class InvitationCreateOneBodyDTO {
 
   @ApiProperty({ type: String })
   @IsUUID()
-  public organizationId: string;
-
-  @ApiProperty({ type: String })
-  @IsUUID()
   public teamId: string;
 }
 
-export class InvitationReadManyQueryDTO extends BaseReadManyQueryDTO {
-  @ApiPropertyOptional({ type: String })
-  @IsOptional()
-  @IsUUID()
-  public organizationId?: string;
-}
+export class InvitationReadManyQueryDTO extends BaseReadManyQueryDTO {}
 
 export class InvitationAcceptOneBodyDTO {
   @ApiPropertyOptional({ type: String, example: 'Jane Doe' })

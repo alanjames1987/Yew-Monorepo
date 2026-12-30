@@ -7,7 +7,15 @@ sidebar_label: Organizations
 
 **Organizations** lists the organizations you can see. An organization is the top-level group, like a household or a company. Everyone in it shares its configs, and its teams decide whose integrations people see. [Permissions](./permissions.md) explains how it all fits together.
 
-The organization made during [first-time setup](/homelab/installation/first-time-setup) has a **Default** badge. Accounts created on [Users](./users.md) join the organization you pick there.
+## Working in One Organization at a Time
+
+Everything you see and do happens in one organization at a time: your integrations, searches and search history, configs, settings, API keys and teams all belong to the organization you're in. Nothing from another organization shows up, even one you're also a member of.
+
+If you're in more than one, the menu at the top of the sidebar shows the one you're in and switches to another. Each browser tab keeps its own, so two tabs can be in two organizations. A link someone shares opens in the organization it was made in, if you're a member.
+
+Connecting an integration puts it in the organization you're in, and you can only share it with that organization's teams. An API key works in the organization it was made in, and an app connected over MCP works in the organization you picked when you allowed it. To use one in another organization, make a key or connect the app again there.
+
+The organization made during [first-time setup](/homelab/installation/first-time-setup) has a **Default** badge. Accounts created on [Users](./users.md), and people you invite, join the organization you're in.
 
 {/* Screenshot: the Organizations page. */}
 

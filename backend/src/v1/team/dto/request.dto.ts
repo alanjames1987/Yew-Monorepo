@@ -15,10 +15,6 @@ export class TeamCreateOneBodyDTO {
     Object.assign(this, value);
   }
 
-  @ApiProperty({ type: String })
-  @IsUUID()
-  public organizationId: string;
-
   @ApiProperty({ type: String, example: 'Main', maxLength: 255 })
   @Trim()
   @IsString()
@@ -45,9 +41,4 @@ export class TeamReadManyQueryDTO extends BaseReadManyQueryDTO {
     super(value);
     Object.assign(this, value);
   }
-
-  @ApiPropertyOptional({ type: String })
-  @IsOptional()
-  @IsUUID()
-  public organizationId?: string;
 }

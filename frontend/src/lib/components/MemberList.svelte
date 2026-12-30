@@ -180,7 +180,11 @@
   async function handleAdd() {
     isSaving = true;
     try {
-      await apiRequest(resource, 'POST', { ...owner, userId: selectedUserId });
+      // An organization membership goes in the organization this tab is in
+      await apiRequest(resource, 'POST', {
+        ...(teamId ? { teamId } : {}),
+        userId: selectedUserId,
+      });
       toast.success('Success', { description: `Added to the ${place}.` });
       closeModal();
       await fetchMembers();

@@ -51,7 +51,10 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     readKnownExternalIdsByPrefix: jest.fn(),
   };
   const integrationConfigService = { getCredentialsForInjection: jest.fn() };
-  const userIntegrationService = { updateOne: jest.fn() };
+  const userIntegrationService = {
+    updateOne: jest.fn(),
+    readOnePolling: jest.fn(),
+  };
   const credentialService = {
     tryAcquireRefreshLock: jest.fn(),
     completeRefresh: jest.fn(),
@@ -284,10 +287,17 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
     integrationConfigService.getCredentialsForInjection.mockResolvedValue({
       clientId: 'c',
     });
+    userIntegrationService.readOnePolling.mockResolvedValue({
+      organizationId: 'org-1',
+    });
 
     await expect(
-      client.getIntegrationConfig(USER_ID, 'gmail'),
+      client.getIntegrationConfig(UI_ID, USER_ID, 'gmail'),
     ).resolves.toEqual({ clientId: 'c' });
+    // The config of the integration's own organization (Trello ejNdM3Ei)
+    expect(
+      integrationConfigService.getCredentialsForInjection,
+    ).toHaveBeenCalledWith(USER_ID, 'org-1', 'gmail');
     await client.setSyncStatus(UI_ID, 'reauth_required');
     expect(userIntegrationService.updateOne).toHaveBeenCalledWith({
       caller: expect.objectContaining({ kind: 'system' }),

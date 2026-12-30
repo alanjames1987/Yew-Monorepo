@@ -18,7 +18,7 @@ import {
   HasGrantResource,
 } from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
-import { callerOf } from '../../common/permission/caller';
+import { activeOrganizationId, callerOf } from '../../common/permission/caller';
 
 import {
   OrganizationGrants,
@@ -104,7 +104,7 @@ export class OrganizationGrantController {
       return this.toResponse(
         await this.organizationGrantService.readMany(
           callerOf(req),
-          query.organizationId,
+          activeOrganizationId(callerOf(req)),
           query.userId,
         ),
       );
@@ -125,7 +125,7 @@ export class OrganizationGrantController {
       return this.toResponse(
         await this.organizationGrantService.updateMany({
           caller: callerOf(req),
-          organizationId: body.organizationId,
+          organizationId: activeOrganizationId(callerOf(req)),
           userId: body.userId,
           permissions: body.permissions,
         }),

@@ -49,7 +49,6 @@
         'POST',
         {
           email: email.trim(),
-          organizationId: organization.id,
           teamId: team.id,
         },
       );

@@ -11,6 +11,9 @@ export const userSettingRecipe = defineRecipe<
 >({
   resource: 'userSetting',
   entity: UserSettingEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // Only your own rows, with no grant needed: includes rows whose userId is
     // you and nothing else.

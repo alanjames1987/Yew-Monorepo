@@ -29,7 +29,7 @@ import {
   HasGrantResource,
 } from '../../common/auth/grant.decorator';
 import { BaseRequest } from '../../common/dto/requests';
-import { callerOf } from '../../common/permission/caller';
+import { activeOrganizationId, callerOf } from '../../common/permission/caller';
 
 import { UserAlreadyExistsError } from '../user/user.error';
 import { UserSessionService } from '../user-session/user-session.service';
@@ -93,7 +93,7 @@ export class InvitationController {
       const result = await this.invitationService.createOne({
         caller: callerOf(req),
         email: body.email,
-        organizationId: body.organizationId,
+        organizationId: activeOrganizationId(callerOf(req)),
         teamId: body.teamId,
       });
 

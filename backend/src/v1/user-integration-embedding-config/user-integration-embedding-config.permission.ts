@@ -13,6 +13,9 @@ export const userIntegrationEmbeddingConfigRecipe = defineRecipe<
 >({
   resource: 'userIntegrationEmbeddingConfig',
   entity: UserIntegrationEmbeddingConfigEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: { through: 'userIntegrationId', table: 'user_integration' },
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
     // userIntegrationEmbeddingConfig.create in some organization.

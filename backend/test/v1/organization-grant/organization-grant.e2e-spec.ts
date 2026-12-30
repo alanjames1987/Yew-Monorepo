@@ -71,9 +71,9 @@ describe('Organization permissions (e2e)', () => {
     permissions: string[],
   ) {
     return request(server())
-      .put('/v1/organization-grant')
+      .put(`/v1/organization-grant?organizationId=${organizationId}`)
       .set('Cookie', cookie)
-      .send({ organizationId, userId, permissions });
+      .send({ userId, permissions });
   }
 
   it("lists someone's grants, the baseline and every permission", async () => {
@@ -328,9 +328,9 @@ describe('Organization permissions (e2e)', () => {
       const token = key.body.result.key;
 
       const response = await request(server())
-        .put('/v1/organization-grant')
+        .put(`/v1/organization-grant?organizationId=${organizationId}`)
         .set('Authorization', `Bearer ${token}`)
-        .send({ organizationId, userId: memberId, permissions: ['*'] })
+        .send({ userId: memberId, permissions: ['*'] })
         .expect(403);
       expect(response.body.code).toBe('GRANT_NOT_HELD');
     });

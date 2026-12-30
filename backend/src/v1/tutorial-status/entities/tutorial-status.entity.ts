@@ -18,10 +18,19 @@ export enum TutorialProgressStatus {
 // append-only log. No separate completedAt column: when status is
 // 'completed', updatedAt IS the completion time.
 @Entity('tutorial_status')
-@Index(['userId', 'tutorialName'], { unique: true })
+@Index('IDX_tutorial_status_organization_id', ['organizationId'])
+@Index(
+  'UQ_tutorial_status_user_id_organization_id_tutorial_name',
+  ['userId', 'organizationId', 'tutorialName'],
+  { unique: true },
+)
 export class TutorialStatusEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   @Column({ type: 'uuid' })
   @Index()

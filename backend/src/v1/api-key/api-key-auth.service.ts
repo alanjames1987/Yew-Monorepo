@@ -19,13 +19,18 @@ export class ApiKeyAuthService {
     private readonly apiKeyRepository: Repository<ApiKeyEntity>,
   ) {}
 
-  // Resolves a raw key to its owning userId via the indexed SHA-256 digest, or
-  // null if no live key matches. Soft-deleted (revoked) keys are excluded
-  // automatically, so a revoked key never authenticates.
-  async resolveUserId(rawKey: string): Promise<string | null> {
+  // Resolves a raw key to its owning user, and the organization it was made
+  // in (a key only ever works there, Trello ejNdM3Ei), via the indexed
+  // SHA-256 digest, or null if no live key matches. Soft-deleted (revoked)
+  // keys are excluded automatically, so a revoked key never authenticates.
+  async resolve(
+    rawKey: string,
+  ): Promise<{ userId: string; organizationId: string } | null> {
     const apiKey = await this.apiKeyRepository.findOne({
       where: { keyHash: hashApiKey(rawKey) },
     });
-    return apiKey?.userId ?? null;
+    return apiKey
+      ? { userId: apiKey.userId, organizationId: apiKey.organizationId }
+      : null;
   }
 }

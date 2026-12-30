@@ -5,6 +5,7 @@ import { App } from '../../util/app.module';
 
 import { createUserAndSessionCookie, userMock } from '../../util/user.mock';
 import { defaultOrganizationId } from '../../util/default-organization';
+import { inOrganization } from '../../util/in-organization';
 
 // organization, organization-user, team and team-user together: none of them
 // means anything without the others (Trello j6DdErcE).
@@ -14,11 +15,25 @@ describe('Organizations and teams (e2e)', () => {
   let user: any;
   let cookie: string;
 
-  const http = (method: string, path: string, body?: object) =>
-    (request(options.app.getHttpServer()) as any)
-      [method](`/v1/${path}`)
+  // Like a browser tab (Trello ejNdM3Ei): a request runs in the
+  // organization it names, in the address or the body, and one naming none
+  // runs in the last one named. Each test starts in none.
+  let current: string | undefined;
+  const http = (method: string, path: string, body?: object) => {
+    const moved = inOrganization(`/v1/${path}`, body);
+    const named = /[?&]organizationId=([^&]+)/.exec(moved.path)?.[1];
+    if (named) {
+      current = named;
+    }
+    const url =
+      named || !current
+        ? moved.path
+        : `${moved.path}${moved.path.includes('?') ? '&' : '?'}organizationId=${current}`;
+    return (request(options.app.getHttpServer()) as any)
+      [method](url)
       .set('Cookie', cookie)
-      .send(body);
+      .send(moved.body);
+  };
 
   const create = async (path: string, body: object) =>
     (await http('post', path, body).expect(201)).body.result;
@@ -53,6 +68,7 @@ describe('Organizations and teams (e2e)', () => {
   });
 
   beforeEach(async () => {
+    current = undefined;
     ({ user, cookie } = await createUserAndSessionCookie({
       options,
       user: userMock.user,
@@ -150,11 +166,17 @@ describe('Organizations and teams (e2e)', () => {
         organizationId: a.id,
         userId: other.user.id,
       });
-      // the default organization's Main, and A's Main
-      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(2);
+      // the default organization's Main, and A's Main; a list only shows
+      // the organization the request runs in (Trello ejNdM3Ei)
+      expect(await list(`team-user?userId=${other.user.id}`)).toHaveLength(1);
+      const [{ teams }] = await options.dataSource.query(
+        'SELECT count(*) AS teams FROM team_user WHERE user_id = $1',
+        [other.user.id],
+      );
+      expect(Number(teams)).toBe(2);
 
       await request(options.app.getHttpServer())
-        .delete(`/v1/user/${other.user.id}`)
+        .delete(`/v1/user/${other.user.id}?organizationId=${a.id}`)
         .set('Cookie', other.cookie)
         .expect(204);
 
@@ -279,13 +301,14 @@ describe('Organizations and teams (e2e)', () => {
       );
       const mine = memberships.find((m: any) => m.userId === user.id);
       const theirs = memberships.find((m: any) => m.userId === other.user.id);
-      await http('delete', `organization-user/${theirs.id}`).expect(404);
+      // In A the old owner holds only the baseline now
+      await http('delete', `organization-user/${theirs.id}`).expect(403);
       await request(options.app.getHttpServer())
-        .delete(`/v1/organization-user/${theirs.id}`)
+        .delete(`/v1/organization-user/${theirs.id}?organizationId=${a.id}`)
         .set('Cookie', other.cookie)
         .expect(409);
       await request(options.app.getHttpServer())
-        .delete(`/v1/organization-user/${mine.id}`)
+        .delete(`/v1/organization-user/${mine.id}?organizationId=${a.id}`)
         .set('Cookie', other.cookie)
         .expect(204);
     });
@@ -359,9 +382,13 @@ describe('Organizations and teams (e2e)', () => {
       );
       expect(onTeam).toHaveLength(1);
 
-      // the default organization and this one
-      const memberships = await list(`organization-user?userId=${other.id}`);
-      expect(memberships).toHaveLength(2);
+      // the default organization and this one (a list only shows the
+      // organization the request runs in, Trello ejNdM3Ei)
+      const [{ memberships }] = await options.dataSource.query(
+        'SELECT count(*) AS memberships FROM organization_user WHERE user_id = $1',
+        [other.id],
+      );
+      expect(Number(memberships)).toBe(2);
     });
 
     it('removing someone removes them from its teams only', async () => {
@@ -382,7 +409,11 @@ describe('Organizations and teams (e2e)', () => {
         await list(`team-user?organizationId=${a.id}&userId=${other.id}`),
       ).toHaveLength(0);
       // still on the default organization's Main team and B's
-      expect(await list(`team-user?userId=${other.id}`)).toHaveLength(2);
+      const [{ teams }] = await options.dataSource.query(
+        'SELECT count(*) AS teams FROM team_user WHERE user_id = $1',
+        [other.id],
+      );
+      expect(Number(teams)).toBe(2);
     });
 
     it("can't remove the owner", async () => {
@@ -443,10 +474,17 @@ describe('Organizations and teams (e2e)', () => {
       const b = await create('organization', { name: 'B' });
       const team = await create('team', { organizationId: a.id, name: 'T' });
 
+      // Naming B runs the request in B, where A's team isn't found
       await http('patch', `team/${team.id}`, {
         name: 'T',
         organizationId: b.id,
-      }).expect(400);
+      }).expect(404);
+      // And organizationId isn't a field of a team to change
+      await (request(options.app.getHttpServer()) as any)
+        .patch(`/v1/team/${team.id}?organizationId=${a.id}`)
+        .set('Cookie', cookie)
+        .send({ name: 'T', organizationId: b.id })
+        .expect(400);
     });
 
     it("the Main team can't be deleted, even after a rename", async () => {
@@ -482,7 +520,7 @@ describe('Organizations and teams (e2e)', () => {
       await http('delete', `team-user/${member.id}`).expect(204);
       expect(await list(`team-user?teamId=${team.id}`)).toHaveLength(0);
       // still in the default organization and A
-      expect(await list('organization-user')).toHaveLength(2);
+      expect(await list('organization')).toHaveLength(2);
     });
 
     it("rejects someone who isn't in the organization, and an unknown team", async () => {

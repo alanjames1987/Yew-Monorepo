@@ -32,7 +32,16 @@ There are two entry points, both in `backend/src/common/permission/`:
 
 ```ts
 type Caller =
-  | { kind: 'user'; userId: string; grants: CallerGrant[] }
+  | {
+      kind: 'user';
+      userId: string;
+      // The organization the request runs in; null only on routes that
+      // run in none (@AnyOrganization)
+      organizationId: string | null;
+      grants: CallerGrant[];
+      // Every organization they're in
+      memberships: string[];
+    }
   | { kind: 'system'; reason: string };
 ```
 
@@ -49,6 +58,18 @@ Each grant is tied to its organization. Teams hold no permissions: they only
 decide which shared integrations someone reads (see `withOthers: 'shared'`).
 When grants move somewhere else (SpiceDB, say), `loadCaller` is what
 changes.
+
+Every request runs in one organization (Trello ejNdM3Ei, see
+[Authorization](./authorization.md#one-organization-per-request)). The guard
+narrows the caller to it with `inOrganization()`, keeping only the grants held
+there. A recipe whose rows belong to organizations says how, in its
+`organization` field: a column (`organization: 'organizationId'`), or through
+the row that owns it (`{ through: 'userIntegrationId', table:
+'user_integration' }`). `secure()` then always adds `organization_id = <the
+request's>` for a user caller, whatever their grants, and `assertWrite()`
+refuses a row in another organization. A service that creates such a row
+takes the organization from `organizationFor(caller)`, never from the
+request body.
 
 A grant covers a required permission if it is `*`, the same permission, or
 that permission's `.others` form. `user.read.others` therefore also covers

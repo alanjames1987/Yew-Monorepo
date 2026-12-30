@@ -148,41 +148,24 @@ export class OauthFlowController {
       return;
     }
 
-    const consent = await this.oauthConsentService.readOneForUserAndClient(
-      req.session.userId,
-      client.id,
+    // Always to the consent screen (Trello ejNdM3Ei): connecting an app
+    // means picking the organization it works in, so even an app approved
+    // before is asked again, since this time may be for another
+    // organization. Rendered on the frontend (see Trello card 3JpaUeMf) - the
+    // backend only validates and hands off via redirect. buildRedirectUrl
+    // embeds these params inside the #/oauth-approve hash itself (see its
+    // own comment) so the SPA router sees a normal #/route?query shape.
+    res.redirect(
+      302,
+      this.buildRedirectUrl(`${FRONTEND_URL}/#/oauth-approve`, {
+        client_id: query.client_id,
+        redirect_uri: query.redirect_uri,
+        state: query.state,
+        code_challenge: query.code_challenge,
+        code_challenge_method: query.code_challenge_method,
+        resource: query.resource,
+      }),
     );
-
-    if (!consent) {
-      // Rendered on the frontend now (see Trello card 3JpaUeMf) - the
-      // backend only validates and hands off via redirect. buildRedirectUrl
-      // embeds these params inside the #/oauth-approve hash itself (see its
-      // own comment) so the SPA router sees a normal #/route?query shape.
-      res.redirect(
-        302,
-        this.buildRedirectUrl(`${FRONTEND_URL}/#/oauth-approve`, {
-          client_id: query.client_id,
-          redirect_uri: query.redirect_uri,
-          state: query.state,
-          code_challenge: query.code_challenge,
-          code_challenge_method: query.code_challenge_method,
-          resource: query.resource,
-        }),
-      );
-      return;
-    }
-
-    const code = await this.oauthCodeService.issueOne({
-      oauthClientId: client.id,
-      userId: req.session.userId,
-      oauthConsentId: consent.id,
-      redirectUri: query.redirect_uri!,
-      codeChallenge: query.code_challenge!,
-      codeChallengeMethod: query.code_challenge_method!,
-      resource: query.resource!,
-    });
-
-    this.redirectWithCode(res, query.redirect_uri!, code, query.state);
   }
 
   // Display-only lookup for the frontend consent screen (oauth-approve.svelte)
@@ -278,6 +261,9 @@ export class OauthFlowController {
       code_challenge?: string;
       code_challenge_method?: string;
       resource?: string;
+      // The organization the app is connected to: its tokens only ever
+      // work there (Trello ejNdM3Ei)
+      organizationId?: string;
     },
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
@@ -311,10 +297,29 @@ export class OauthFlowController {
       return JSON.stringify({ redirectUrl });
     }
 
-    const consent = await this.oauthConsentService.createOne({
-      userId: req.session.userId,
-      oauthClientId: client.id,
-    });
+    if (
+      !body.organizationId ||
+      !(await this.oauthConsentService.isMember(
+        req.session.userId,
+        body.organizationId,
+      ))
+    ) {
+      res.status(403);
+      return JSON.stringify({ error: 'organization.not_member' });
+    }
+
+    // One consent per app and organization: approving again reuses it
+    const consent =
+      (await this.oauthConsentService.readOneForUserClientAndOrganization(
+        req.session.userId,
+        client.id,
+        body.organizationId,
+      )) ??
+      (await this.oauthConsentService.createOne({
+        userId: req.session.userId,
+        oauthClientId: client.id,
+        organizationId: body.organizationId,
+      }));
 
     const code = await this.oauthCodeService.issueOne({
       oauthClientId: client.id,

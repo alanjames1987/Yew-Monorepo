@@ -160,7 +160,7 @@ describe('InternalWorkerController', () => {
     ).resolves.toEqual({ config: { k: 'v' } });
     expect(
       integrationConfigService.getCredentialsForInjection,
-    ).toHaveBeenCalledWith('u-1', 'gmail');
+    ).toHaveBeenCalledWith('u-1', null, 'gmail');
 
     await controller.syncStatus({
       userIntegrationId: 'ui-1',

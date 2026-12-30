@@ -23,11 +23,20 @@ import {
 // at rest is a later pass - but redacted by toJSON() and never mapped into API
 // responses (see integration-config.service.ts toIntegrationConfig()).
 @Entity('integration_config')
+@Index('IDX_integration_config_organization_id', ['organizationId'])
 @Index(['userId'])
-@Index(['userId', 'integrationDomain'], { unique: true })
+@Index(
+  'UQ_integration_config_user_id_organization_id_integration_domain',
+  ['userId', 'organizationId', 'integrationDomain'],
+  { unique: true },
+)
 export class IntegrationConfigEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   // Whose config this is (and whose secret material it holds).
   @Column({ type: 'uuid' })

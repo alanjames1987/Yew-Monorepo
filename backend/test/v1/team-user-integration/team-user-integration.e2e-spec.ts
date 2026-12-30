@@ -165,6 +165,26 @@ describe('Sharing integrations with teams (e2e)', () => {
     await share(ownerCookie, sharedId, team.id).expect(422);
   });
 
+  it("can't share an integration with a team in another of your organizations", async () => {
+    // Acme is the owner's own, so they're in both; the integration is in
+    // Default, so it can only be shared with Default's teams (Trello
+    // ejNdM3Ei), whichever organization the request names
+    const acme = await options.app
+      .get(OrganizationService)
+      .createOne({ userId: ownerId, name: 'Acme' });
+    const [team] = await query(
+      'SELECT id FROM team WHERE organization_id = $1 AND is_default',
+      [acme.id],
+    );
+    for (const organization of [organizationId, acme.id]) {
+      await request(server())
+        .post(`/v1/team-user-integration?organizationId=${organization}`)
+        .set('Cookie', ownerCookie)
+        .send({ teamId: team.id, userIntegrationId: sharedId })
+        .expect(422);
+    }
+  });
+
   it('lists shares on the team page and the integration page', async () => {
     await share(ownerCookie, sharedId).expect(201);
 

@@ -26,11 +26,6 @@ export class TeamUserReadManyQueryDTO extends BaseReadManyQueryDTO {
   @ApiPropertyOptional({ type: String })
   @IsOptional()
   @IsUUID()
-  public organizationId?: string;
-
-  @ApiPropertyOptional({ type: String })
-  @IsOptional()
-  @IsUUID()
   public teamId?: string;
 
   @ApiPropertyOptional({ type: String })

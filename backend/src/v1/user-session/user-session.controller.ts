@@ -48,6 +48,7 @@ import {
   UserSessionDeleteResponseDTO,
 } from './dto/response.dto';
 import { callerOf, systemCaller } from '../../common/permission/caller';
+import { AnyOrganization } from '../../common/organization/organization-scope';
 
 // Reading or ending the session the request came in on
 const CURRENT_SESSION = systemCaller(
@@ -122,6 +123,8 @@ export class UserSessionController {
 
   @Get('me')
   @UseGuards(AuthorizationGuard)
+  // Your own session, in whichever organization (Trello ejNdM3Ei)
+  @AnyOrganization()
   @ApiOkResponse({ type: UserSessionReadOneResponseDTO })
   async readCurrent(
     @Req() req: BaseRequest,
@@ -176,6 +179,8 @@ export class UserSessionController {
 
   @Delete('me')
   @UseGuards(AuthorizationGuard)
+  // Your own session, in whichever organization (Trello ejNdM3Ei)
+  @AnyOrganization()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: UserSessionDeleteResponseDTO })
   async deleteCurrent(

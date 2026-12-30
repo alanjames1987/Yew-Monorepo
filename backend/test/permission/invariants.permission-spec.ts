@@ -2,12 +2,16 @@ import { App } from '../util/app.module';
 import { SecureRefusedError, secure } from '../../src/common/permission/secure';
 import {
   MEMBERS,
+  ORGANIZATIONS,
+  OrganizationName,
   RecipeMethod,
+  TEAM_ORGANIZATION,
   TEAMS,
   USERS,
   UserName,
   World,
   allMethods,
+  homeOrganization,
   sorted,
 } from './world';
 
@@ -88,17 +92,45 @@ describe('Permission invariants', () => {
   const teamsOf = (user: UserName) =>
     TEAMS.filter((team) => MEMBERS[team].includes(user));
 
+  // Every request runs in one organization (Trello ejNdM3Ei). In a table
+  // that belongs to organizations, only rows of the one the caller is in
+  // are reached; each person's own rows are seeded in their first one.
+  const inOrganization = (
+    m: RecipeMethod,
+    users: readonly UserName[],
+    organization: OrganizationName,
+  ) =>
+    sorted(
+      m.recipe.organization
+        ? users.filter((user) => homeOrganization(user) === organization)
+        : users,
+    );
+
   // What a plain grant reaches: your own rows, or the organization's rows.
-  // Where integrations are shared, also those of everyone on your teams,
-  // since sharing an integration with a team shares it with all of them.
-  const plain = (m: RecipeMethod, user: UserName, organization: string) => {
+  // Where integrations are shared, also those of everyone on your teams in
+  // the organization, since sharing an integration with a team shares it
+  // with all of them.
+  const plain = (
+    m: RecipeMethod,
+    user: UserName,
+    organization: OrganizationName,
+  ) => {
     if (m.rule.rows!.is !== 'self') {
       return [organization];
     }
     if (m.rule.rows!.withOthers === 'shared') {
-      return sorted([user, ...teamsOf(user).flatMap((team) => MEMBERS[team])]);
+      return inOrganization(
+        m,
+        [
+          user,
+          ...teamsOf(user)
+            .filter((team) => TEAM_ORGANIZATION[team] === organization)
+            .flatMap((team) => MEMBERS[team]),
+        ],
+        organization,
+      );
     }
-    return [user];
+    return inOrganization(m, [user], organization);
   };
 
   // Teams only give read access (Trello pdbQfza6)
@@ -137,7 +169,7 @@ describe('Permission invariants', () => {
       await world.setGrants({ alice: [`${others(m)} @ Default`] });
       const expected =
         m.rule.rows!.withOthers === 'organization'
-          ? sorted(MEMBERS.Default)
+          ? inOrganization(m, MEMBERS.Default, 'Default')
           : plain(m, 'alice', 'Default');
       expect(
         await world.visible(m.recipe, m.method, await world.caller('alice')),
@@ -149,7 +181,7 @@ describe('Permission invariants', () => {
       await world.setGrants({ gina: [`${others(m)} @ Acme`] });
       const expected =
         m.rule.rows!.withOthers === 'organization'
-          ? sorted(MEMBERS.Acme)
+          ? inOrganization(m, MEMBERS.Acme, 'Acme')
           : plain(m, 'gina', 'Acme');
       expect(
         await world.visible(m.recipe, m.method, await world.caller('gina')),
@@ -174,24 +206,44 @@ describe('Permission invariants', () => {
 
     // olivia owns both organizations, so she holds `*` in each (Trello
     // pdbQfza6): the organizations' things, but other people's integrations
-    // only through her teams, and she's on none.
-    it("an owner reaches their organizations' things, but integrations only through teams", async () => {
+    // only through her teams, and she's on none. Only ever in the one
+    // organization the request runs in (Trello ejNdM3Ei).
+    it.each(ORGANIZATIONS.map((o) => [o]))(
+      "an owner reaches their organization's things in %s, but integrations only through teams",
+      async (organization) => {
+        requireSeeded(m);
+        // Someone else holds something in each, so grant tables have rows
+        await world.setGrants({
+          frank: ['team.read @ Default'],
+          gina: ['team.read @ Acme'],
+        });
+        // The people directory reaches everyone in the organization
+        const expected =
+          m.rule.rows!.is !== 'self'
+            ? [organization]
+            : m.rule.rows!.withOthers === 'organization'
+              ? inOrganization(m, MEMBERS[organization], organization)
+              : inOrganization(m, ['olivia'], organization);
+        expect(
+          await world.visible(
+            m.recipe,
+            m.method,
+            await world.caller('olivia', [], organization),
+          ),
+        ).toEqual(expected);
+      },
+    );
+
+    it("the same grant in Default doesn't reach Acme for someone in both", async () => {
       requireSeeded(m);
-      // Someone else holds something in each, so grant tables have rows
-      await world.setGrants({
-        frank: ['team.read @ Default'],
-        gina: ['team.read @ Acme'],
-      });
-      // The people directory reaches everyone in her organizations
-      const expected =
-        m.rule.rows!.is !== 'self'
-          ? ['Acme', 'Default']
-          : m.rule.rows!.withOthers === 'organization'
-            ? sorted([...MEMBERS.Default, ...MEMBERS.Acme])
-            : ['olivia'];
+      await world.setGrants({ erin: [`${others(m)} @ Default`] });
       expect(
-        await world.visible(m.recipe, m.method, await world.caller('olivia')),
-      ).toEqual(expected);
+        await world.visible(
+          m.recipe,
+          m.method,
+          await world.caller('erin', [], 'Acme'),
+        ),
+      ).toEqual([]);
     });
 
     it("no grant in Default reaches zoe's rows or Acme's rows", async () => {
@@ -247,7 +299,15 @@ describe('Permission invariants', () => {
             m.method,
             await world.caller(user),
           ),
-        }).toEqual({ user, sees: (await ownsRows(user)) ? [user] : [] });
+        }).toEqual({
+          user,
+          // Someone in no organization can't make a request in one
+          sees:
+            (await ownsRows(user)) &&
+            (homeOrganization(user) || !m.recipe.organization)
+              ? [user]
+              : [],
+        });
       }
     });
 

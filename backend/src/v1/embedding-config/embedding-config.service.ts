@@ -29,7 +29,6 @@ import { embeddingConfigLogs } from './embedding-config.log';
 // FlattenConfigTables migration).
 const DEFAULT_VECTOR_SIMILARITY = 'cosine';
 
-import { OrganizationUserService } from '../organization-user/organization-user.service';
 import { isForeignKeyViolation } from '../../common/database/postgres-error';
 import { OrganizationNotFoundError } from '../organization/organization.error';
 import {
@@ -105,7 +104,6 @@ export class EmbeddingConfigService {
     private readonly embeddingOpenSearchService: EmbeddingOpenSearchService,
     private readonly logger: CustomLoggerService,
     private readonly contextService: ContextService,
-    private readonly organizationUserService: OrganizationUserService,
   ) {}
 
   // A config this caller's grants reach with this method, or null, so one
@@ -311,20 +309,16 @@ export class EmbeddingConfigService {
   }
 
   /**
-   * Every config marked Always Apply in any organization this user is in,
-   * unpaginated - the set
+   * Every config marked Always Apply in one organization (the new
+   * integration's), unpaginated - the set
    * UserIntegrationEmbeddingConfigService.attachAlwaysApplyConfigs attaches
    * to a newly created integration.
    */
-  async readManyAlwaysApply(userId: string): Promise<EmbeddingConfig[]> {
-    const organizationIds =
-      await this.organizationUserService.readOrganizationIdsForUser(userId);
-    if (!organizationIds.length) {
-      return [];
-    }
-
+  async readManyAlwaysApply(
+    organizationId: string,
+  ): Promise<EmbeddingConfig[]> {
     const entities = await this.embeddingConfigRepository.find({
-      where: { organizationId: In(organizationIds), alwaysApply: true },
+      where: { organizationId, alwaysApply: true },
       order: { createdAt: 'ASC' },
     });
 

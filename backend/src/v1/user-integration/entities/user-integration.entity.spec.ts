@@ -59,6 +59,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create user integration
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
+    userIntegration.organizationId = '00000000-0000-4000-8000-000000000001';
     userIntegration.integrationDomain = 'slack';
     userIntegration.credentials = {
       accessToken: 'xoxb-test-token',
@@ -106,6 +107,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
     // Create user integration
     const userIntegration = new UserIntegrationEntity();
     userIntegration.userId = user.id;
+    userIntegration.organizationId = '00000000-0000-4000-8000-000000000001';
     userIntegration.integrationDomain = 'notion';
     userIntegration.credentials = {
       apiKey: 'secret-api-key',
@@ -146,6 +148,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     const userIntegration1 = new UserIntegrationEntity();
     userIntegration1.userId = user.id;
+    userIntegration1.organizationId = '00000000-0000-4000-8000-000000000001';
     userIntegration1.integrationDomain = 'gmail';
     userIntegration1.credentials = { token: 'test1' };
     userIntegration1.config = {};
@@ -154,6 +157,7 @@ describe('UserIntegrationEntity (Postgres Integration)', () => {
 
     const userIntegration2 = new UserIntegrationEntity();
     userIntegration2.userId = user.id;
+    userIntegration2.organizationId = '00000000-0000-4000-8000-000000000001';
     userIntegration2.integrationDomain = 'gmail';
     userIntegration2.credentials = { token: 'test2' };
     userIntegration2.config = {};

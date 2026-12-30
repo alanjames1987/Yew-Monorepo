@@ -28,12 +28,15 @@ describe('RagConfigController (e2e)', () => {
 
   const NON_EXISTENT_ID = '00000000-0000-0000-0000-000000000000';
 
-  // Into the default organization, unless the body says otherwise
+  // In the default organization, unless the body names another: the
+  // request's organization goes in the address, never the body (Trello
+  // ejNdM3Ei)
   function createConfig(body: any = validBody, as = cookie) {
+    const { organizationId: inOrganization = organizationId, ...rest } = body;
     return request(app.getHttpServer())
-      .post('/v1/rag-config')
+      .post(`/v1/rag-config?organizationId=${inOrganization}`)
       .set('Cookie', as)
-      .send({ organizationId, ...body });
+      .send(rest);
   }
 
   // A config made by another member of the organization. Configs belong
@@ -192,10 +195,12 @@ describe('RagConfigController (e2e)', () => {
       await createConfig({ provider: 'ollama' }).expect(400);
     });
 
-    it('(error) 400 when organizationId is missing', async () => {
-      await createConfig({ ...validBody, organizationId: undefined }).expect(
-        400,
-      );
+    it('(error) 400 when organizationId is in the body', async () => {
+      await request(app.getHttpServer())
+        .post('/v1/rag-config')
+        .set('Cookie', cookie)
+        .send({ ...validBody, organizationId })
+        .expect(400);
     });
 
     it('(error) 400 when organizationId is not a UUID', async () => {

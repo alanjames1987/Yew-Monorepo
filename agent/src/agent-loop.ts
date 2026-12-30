@@ -151,6 +151,19 @@ function toLangchainTools(mcpTools: McpTool[]): {
   return { tools, nameMap };
 }
 
+// The MCP endpoint, in the organization the search runs in
+export function withOrganization(
+  mcpServerUrl: string,
+  organizationId?: string,
+): string {
+  if (!organizationId) {
+    return mcpServerUrl;
+  }
+  const url = new URL(mcpServerUrl);
+  url.searchParams.set("organizationId", organizationId);
+  return url.toString();
+}
+
 export async function runAgent(
   request: AgentBootstrapRequest,
   options: RunAgentOptions,
@@ -170,7 +183,7 @@ export async function runAgent(
   const { onEvent, mcpServerUrl, watchdogTimeoutMs } = options;
   const watchdog = new Watchdog(watchdogTimeoutMs);
   const mcp = new McpClient(
-    mcpServerUrl,
+    withOrganization(mcpServerUrl, request.organizationId),
     cookie,
     authorization,
     parentSearchQueryId,

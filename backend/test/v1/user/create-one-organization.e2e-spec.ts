@@ -5,6 +5,7 @@ import { App } from '../../util/app.module';
 import { createUserAndSessionCookie, userMock } from '../../util/user.mock';
 import { defaultOrganizationId } from '../../util/default-organization';
 import { onlyPermissions } from '../../util/as-member';
+import { inOrganization } from '../../util/in-organization';
 
 // A new account joins the organization and team the request names, like an
 // invitation (Trello knf4qkWY). Acme is set up as in
@@ -34,11 +35,20 @@ describe('POST /v1/user in an organization (e2e)', () => {
     return main.id;
   };
 
-  const createUser = (cookie: string, body: object) =>
-    request(server())
-      .post('/v1/user')
+  // In the organization the body names, moved to the address (Trello
+  // ejNdM3Ei)
+  const createUser = (cookie: string, body: object) => {
+    const moved = inOrganization('/v1/user', {
+      name: 'New',
+      email: NEW_EMAIL,
+      password: 'password',
+      ...body,
+    });
+    return request(server())
+      .post(moved.path)
       .set('Cookie', cookie)
-      .send({ name: 'New', email: NEW_EMAIL, password: 'password', ...body });
+      .send(moved.body);
+  };
 
   const userRow = async () =>
     (
@@ -95,13 +105,9 @@ describe('POST /v1/user in an organization (e2e)', () => {
 
     // Someone invited into Acme only, then given it
     const invitation = await request(server())
-      .post('/v1/invitation')
+      .post(`/v1/invitation?organizationId=${acmeId}`)
       .set('Cookie', adminCookie)
-      .send({
-        email: 'acme@example.com',
-        organizationId: acmeId,
-        teamId: acmeMainId,
-      })
+      .send({ email: 'acme@example.com', teamId: acmeMainId })
       .expect(201);
     const signedUp = await request(server())
       .post(`/v1/invitation/${invitation.body.result.id}/sign-up`)
@@ -122,9 +128,9 @@ describe('POST /v1/user in an organization (e2e)', () => {
   it('puts the account in the named organization, its Main team and the chosen team, and not the default organization', async () => {
     // Acme's owner makes a second team there
     const sales = await request(server())
-      .post('/v1/team')
+      .post(`/v1/team?organizationId=${acmeId}`)
       .set('Cookie', acmeOwnerCookie)
-      .send({ organizationId: acmeId, name: 'Sales' })
+      .send({ name: 'Sales' })
       .expect(201);
     const salesId = sales.body.result.id;
 
@@ -191,7 +197,7 @@ describe('POST /v1/user in an organization (e2e)', () => {
     expect(await userRow()).toBeUndefined();
   });
 
-  it('requires organizationId and teamId', async () => {
+  it('requires an organization and teamId', async () => {
     await createUser(adminCookie, { teamId: defaultMainId }).expect(400);
     await createUser(adminCookie, { organizationId: defaultId }).expect(400);
 

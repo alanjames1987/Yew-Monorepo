@@ -59,8 +59,8 @@ export class UserIntegrationReadManyTool {
     @Payload() { skip, limit }: { skip: number; limit: number },
     @McpRawRequest() req: BaseRequest,
   ) {
-    // Passing `user` scopes this to the caller's organization's
-    // integrations (see UserIntegrationReadOneTool).
+    // The caller runs in the one organization this connection is for
+    // (Trello ejNdM3Ei), so only integrations there are listed
     const { total, results } = await this.userIntegrationService.readMany({
       caller: callerOf(req),
       skip,

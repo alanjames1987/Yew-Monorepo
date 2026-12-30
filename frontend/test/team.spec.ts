@@ -38,27 +38,26 @@ async function seedOrganization(page: Page, name: string): Promise<any> {
 test('the sidebar links to Teams', async ({ page }) => {
   await page.goto('/#/search');
   await page.getByRole('link', { name: 'Teams', exact: true }).click();
-  await expect(page).toHaveURL(/#\/team$/);
+  await expect(page).toHaveURL(/#\/team(\?|$)/);
   await expect(
     page.getByRole('heading', { name: 'Teams', level: 1 }),
   ).toBeVisible();
 });
 
-test('picks an organization and manages its teams', async ({ page }) => {
+test("manages the teams of the organization you're in", async ({ page }) => {
   const acme = await seedOrganization(page, 'Acme');
 
   await page.goto('/#/team');
 
-  // Starts on the default organization
-  const picker = page.getByTestId('team-organization-select');
-  await expect(picker).toHaveText('Default');
-  await expect(page.getByText('Teams in Default')).toBeVisible();
-
-  // Switch to Acme
-  await picker.click();
+  // Starts in the default organization (Trello ejNdM3Ei); the sidebar
+  // switches to another
+  const switcher = page.getByTestId('organization-switcher');
+  await expect(switcher).toHaveText('Default');
+  await expect(page.getByRole('link', { name: /Main/ })).toBeVisible();
+  await switcher.click();
   await page.getByRole('option', { name: 'Acme' }).click();
-  await expect(page.getByText('Teams in Acme')).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`organizationId=${acme.id}`));
+  await expect(switcher).toHaveText('Acme');
 
   // Create a team there
   await page.getByRole('button', { name: 'New Team' }).click();
@@ -68,35 +67,35 @@ test('picks an organization and manages its teams', async ({ page }) => {
 
   // A reload keeps the organization
   await page.reload();
-  await expect(page.getByTestId('team-organization-select')).toHaveText('Acme');
+  await expect(switcher).toHaveText('Acme');
   await expect(page.getByRole('link', { name: /Finance/ })).toBeVisible();
 
   // The team belongs to Acme, not Default
-  await page.getByTestId('team-organization-select').click();
+  await switcher.click();
   await page.getByRole('option', { name: 'Default' }).click();
-  await expect(page.getByText('Teams in Default')).toBeVisible();
+  await expect(switcher).toHaveText('Default');
+  await expect(page.getByRole('link', { name: /Main/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Finance/ })).toHaveCount(0);
 });
 
-// JdxZUjj2: back and forward follow the organization picked, and an old
-// ?organization= link still opens it
+// Back and forward over a switch reload into that organization
 test('back and forward follow the organization', async ({ page }) => {
   const acme = await seedOrganization(page, 'Acme');
-  const picker = page.getByTestId('team-organization-select');
+  await page.request.post(`${BACKEND_URL}/v1/team?organizationId=${acme.id}`, {
+    data: { name: 'Only In Acme' },
+  });
+  const switcher = page.getByTestId('organization-switcher');
 
   await page.goto('/#/team');
-  await expect(page.getByText('Teams in Default')).toBeVisible();
-  await picker.click();
+  await expect(switcher).toHaveText('Default');
+  await switcher.click();
   await page.getByRole('option', { name: 'Acme' }).click();
-  await expect(page.getByText('Teams in Acme')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Only In Acme/ })).toBeVisible();
 
   await page.goBack();
-  await expect(page.getByText('Teams in Default')).toBeVisible();
-  await expect(picker).toHaveText('Default');
+  await expect(switcher).toHaveText('Default');
+  await expect(page.getByRole('link', { name: /Only In Acme/ })).toHaveCount(0);
   await page.goForward();
-  await expect(page.getByText('Teams in Acme')).toBeVisible();
-
-  await page.goto(`/#/team?organization=${acme.id}`);
-  await page.reload();
-  await expect(page.getByText('Teams in Acme')).toBeVisible();
+  await expect(switcher).toHaveText('Acme');
+  await expect(page.getByRole('link', { name: /Only In Acme/ })).toBeVisible();
 });

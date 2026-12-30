@@ -18,13 +18,6 @@ export class EmbeddingConfigCreateOneBodyDTO {
 
   @ApiProperty({
     type: String,
-    description: 'The organization the config belongs to',
-  })
-  @IsUUID()
-  public organizationId: string;
-
-  @ApiProperty({
-    type: String,
     description:
       'Provider routing key, e.g. openai, ollama, voyage, google-genai, mistralai',
     enum: EMBEDDING_PROVIDERS,

@@ -20,8 +20,9 @@ import { apiKeyLogs } from './api-key.log';
 import { hashApiKey } from './api-key.hash';
 import {
   Caller,
-  callerLabel,
   actingUserId,
+  callerLabel,
+  organizationFor,
 } from '../../common/permission/caller';
 import { secure, assertWrite } from '../../common/permission/secure';
 import { apiKeyRecipe } from './api-key.permission';
@@ -108,14 +109,16 @@ export class ApiKeyService {
     // The raw key is a UUID - high entropy, shown to the user exactly once, and
     // never stored. We persist only its SHA-256 digest (for lookup) and its last
     // segment (for a masked display).
-    // Only for yourself: the key's owner is the caller
+    // Only for yourself: the key's owner is the caller. A key only ever
+    // works in the organization it's made in (Trello ejNdM3Ei).
     const userId = actingUserId(values.caller);
+    const organizationId = organizationFor(values.caller);
     await assertWrite(
       this.apiKeyRepository.manager,
       apiKeyRecipe,
       'createOne',
       values.caller,
-      { userId },
+      { userId, organizationId },
     );
 
     const rawKey = randomUUID();
@@ -123,6 +126,7 @@ export class ApiKeyService {
 
     const entity = this.apiKeyRepository.create({
       userId,
+      organizationId,
       keyHash: hashApiKey(rawKey),
       lastSegment,
       name: values.name ?? null,

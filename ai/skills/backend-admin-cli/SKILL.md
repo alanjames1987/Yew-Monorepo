@@ -67,7 +67,9 @@ you have the user ID.
 pnpm run cli user-integration:create --email="you@example.com" --domain="hello-world"
 ```
 
-Needs `--email` or `--user-id`, plus `--domain`. It saves empty credentials
+Needs `--email` or `--user-id`, plus `--domain`. The integration goes in the
+organization given by `--organization=<id>`, or else the one the user joined
+first. It saves empty credentials
 and config, so it only suits integrations that need none, like
 `hello-world`. For linking
 `crawler` or `ftp` with real credentials, prefer

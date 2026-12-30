@@ -20,6 +20,14 @@ import { systemCaller } from '../common/permission/caller';
 
 const MCP_REQUEST_ID_PREFIX = 'mcp-';
 
+// MCP routes are registered on the HTTP adapter by the MCP transport, not
+// through Nest's router, so OrganizationQueryMiddleware may not have run:
+// read the parameter from either place
+function requestedOrganizationId(request: any): string | undefined {
+  const value = request.organizationId ?? request.query?.organizationId;
+  return typeof value === 'string' && value ? value : undefined;
+}
+
 // MCP-only, scoped specifically to McpHttpController - does NOT replace or
 // modify the shared AuthorizationGuard used everywhere else (see
 // plans/mcp-oauth-authorization.md's isolation requirement - this file
@@ -68,29 +76,42 @@ export class McpAuthorizationGuard implements CanActivate {
       ? authHeader.slice('Bearer '.length)
       : undefined;
 
+    // The organization asked for, on the cookie path (Trello ejNdM3Ei): the
+    // agent sends the search's organizationId when it calls back in with
+    // the browser's cookie. A token already names its own.
+    const requested = requestedOrganizationId(request);
+
     if (bearerToken) {
       // A bearer token can be either an OAuth access token (the MCP OAuth flow)
       // or a long-lived API key (Trello TcetCGoM). Try OAuth first, then fall
       // back to an API-key lookup, so the agent can call back in with whichever
-      // credential started the run.
+      // credential started the run. Either one only works in the organization
+      // it was made for.
       const validation =
         await this.oauthAccessTokenService.validateOne(bearerToken);
 
-      const userId =
-        validation?.userId ??
-        (await this.apiKeyAuthService.resolveUserId(bearerToken));
+      const credential = validation
+        ? {
+            userId: validation.userId,
+            organizationId: validation.organizationId,
+          }
+        : await this.apiKeyAuthService.resolve(bearerToken);
 
-      if (!userId) {
+      if (!credential) {
         this.unauthorized(request, response, 'invalid_token');
       }
 
       const user = await this.userService.readOne({
         caller: SIGNING_IN,
-        id: userId!,
+        id: credential!.userId,
       });
 
       request.user = user;
-      request.caller = await this.grantAuthService.readCaller(user.id);
+      request.caller = await this.grantAuthService.readCaller(user.id, {
+        scope: 'one',
+        requested,
+        bound: credential!.organizationId,
+      });
       this.logMcpRequest(request, user.id);
       return true;
     }
@@ -107,7 +128,10 @@ export class McpAuthorizationGuard implements CanActivate {
     });
 
     request.user = user;
-    request.caller = await this.grantAuthService.readCaller(user.id);
+    request.caller = await this.grantAuthService.readCaller(user.id, {
+      scope: 'one',
+      requested,
+    });
     this.logMcpRequest(request, user.id);
     return true;
   }

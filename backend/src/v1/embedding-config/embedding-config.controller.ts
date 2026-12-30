@@ -49,7 +49,7 @@ import {
   EmbeddingConfigReadOneResponseDTO,
   EmbeddingConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
-import { callerOf } from '../../common/permission/caller';
+import { activeOrganizationId, callerOf } from '../../common/permission/caller';
 import { OrganizationNotFoundError } from '../organization/organization.error';
 
 // Scoped to embedding_config itself - create/validate/provision, list,
@@ -79,7 +79,7 @@ export class EmbeddingConfigController {
     try {
       const result = await this.embeddingConfigService.createOne({
         caller: callerOf(req),
-        organizationId: body.organizationId,
+        organizationId: activeOrganizationId(callerOf(req)),
         provider: body.provider,
         model: body.model,
         baseUrl: body.baseUrl,

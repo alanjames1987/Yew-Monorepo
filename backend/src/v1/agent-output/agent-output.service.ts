@@ -10,7 +10,11 @@ import {
   AgentOutputSearchQueryNotFoundError,
   AgentOutputAlreadyExistsError,
 } from './agent-output.error';
-import { Caller, actingUserId } from '../../common/permission/caller';
+import {
+  Caller,
+  actingUserId,
+  organizationFor,
+} from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { agentOutputRecipe } from './agent-output.permission';
 
@@ -58,6 +62,9 @@ export class AgentOutputService {
   async claim(input: ClaimAgentOutputInput): Promise<AgentOutputEntity> {
     // Only for yourself: the new row's userId is the caller
     const userId = actingUserId(input.caller);
+    // In the organization the request runs in, which is the search's
+    // (Trello ejNdM3Ei)
+    const organizationId = organizationFor(input.caller);
     await assertWrite(
       this.agentOutputRepository.manager,
       agentOutputRecipe,
@@ -65,12 +72,13 @@ export class AgentOutputService {
       input.caller,
       {
         userId,
+        organizationId,
       },
     );
 
     // (a) The target search must exist.
     const searchQueryCount = await this.searchQueryRepository.count({
-      where: { id: input.searchQueryId },
+      where: { id: input.searchQueryId, organizationId },
     });
 
     if (searchQueryCount === 0) {
@@ -89,6 +97,7 @@ export class AgentOutputService {
     // (c) Insert the claim row (output null) and return it.
     const claim = this.agentOutputRepository.create({
       userId,
+      organizationId,
       searchQueryId: input.searchQueryId,
       agentConfigId: input.agentConfigId,
       output: null,

@@ -23,12 +23,17 @@ import { AgentConfigEntity } from '../../agent-config/entities/agent-config.enti
 // search_query - or the agent_config this answer was produced with - cascades
 // and removes the agent_output (ON DELETE CASCADE, see the migration).
 @Entity('agent_output')
+@Index('IDX_agent_output_organization_id', ['organizationId'])
 @Index(['userId'])
 // One agent_output per search_query - the claim/guard backstop.
 @Index(['searchQueryId'], { unique: true })
 export class AgentOutputEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   // Whose search (and whose agent answer) this is.
   @Column({ type: 'uuid' })

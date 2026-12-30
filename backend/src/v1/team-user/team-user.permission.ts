@@ -8,6 +8,9 @@ import type { TeamUserService } from './team-user.service';
 export const teamUserRecipe = defineRecipe<TeamUserEntity, TeamUserService>({
   resource: 'teamUser',
   entity: TeamUserEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
     // teamUser.create in some organization. The new row's organizationId

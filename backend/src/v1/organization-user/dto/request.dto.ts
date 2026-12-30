@@ -10,10 +10,6 @@ export class OrganizationUserCreateOneBodyDTO {
 
   @ApiProperty({ type: String })
   @IsUUID()
-  public organizationId: string;
-
-  @ApiProperty({ type: String })
-  @IsUUID()
   public userId: string;
 }
 
@@ -22,11 +18,6 @@ export class OrganizationUserReadManyQueryDTO extends BaseReadManyQueryDTO {
     super(value);
     Object.assign(this, value);
   }
-
-  @ApiPropertyOptional({ type: String })
-  @IsOptional()
-  @IsUUID()
-  public organizationId?: string;
 
   @ApiPropertyOptional({ type: String })
   @IsOptional()

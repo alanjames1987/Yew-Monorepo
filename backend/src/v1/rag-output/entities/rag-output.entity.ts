@@ -22,10 +22,15 @@ import type { CitedSource } from '../../search/search-rag.service';
 // ON DELETE CASCADE, so a deleted search or config takes its summary with it.
 // user_id is carried down from the parent search_query (cascade-FK rule).
 @Entity('rag_output')
+@Index('IDX_rag_output_organization_id', ['organizationId'])
 @Index(['userId'])
 export class RagOutputEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   // Whose summary this is - carried down from the parent search_query.
   @Column({ type: 'uuid' })

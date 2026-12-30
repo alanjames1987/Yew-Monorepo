@@ -27,7 +27,7 @@ Alex installed Canknowpy and signed up first, so Alex owns the organization. Sam
 
 ## Organizations and Teams
 
-An **organization** is the top-level group, like a household or a company. Configs (embedding, summary, agent, rerank and citation) belong to an organization and are shared by everyone in it. If you're in more than one organization, you choose which one when you create a config.
+An **organization** is the top-level group, like a household or a company. Configs (embedding, summary, agent, rerank and citation) belong to an organization and are shared by everyone in it. A config goes in the organization you're in when you create it. If you're in more than one, you work in one at a time and switch from the sidebar (see [Working in One Organization at a Time](./organizations.md#working-in-one-organization-at-a-time)).
 
 A **team** is a group of people inside an organization. A person can be on many teams and in many organizations. Every organization starts with a **Main** team, and everyone who joins is put on it.
 

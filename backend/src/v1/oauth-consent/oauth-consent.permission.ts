@@ -10,6 +10,9 @@ export const oauthConsentRecipe = defineRecipe<
 >({
   resource: 'oauthConsent',
   entity: OauthConsentEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
@@ -30,8 +33,11 @@ export const oauthConsentRecipe = defineRecipe<
     },
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).
-    readOneForUserAndClient: {
+    readOneForUserClientAndOrganization: {
       internal: 'the OAuth flow, for the signed-in user',
+    },
+    isMember: {
+      internal: 'the OAuth flow, checking the organization picked on consent',
     },
     // Includes rows whose userId is you, if you hold oauthConsent.delete in
     // any organization. With oauthConsent.delete.others in an organization,

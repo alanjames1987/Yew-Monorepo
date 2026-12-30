@@ -5,7 +5,11 @@ import { BACKEND_URL, createDbClient, clearDatabase } from './util/database';
 import { seedAndLogin } from './util/user.mock';
 import { createConfigViaApi } from './util/seed';
 import { expectGuardedRouteRendered } from './util/render';
-import { FAKE_LLM_MODEL, FAKE_LLM_BASE_URL, FAKE_LLM_API_KEY } from './util/fake-llm-server';
+import {
+  FAKE_LLM_MODEL,
+  FAKE_LLM_BASE_URL,
+  FAKE_LLM_API_KEY,
+} from './util/fake-llm-server';
 
 let db: Client;
 
@@ -52,7 +56,9 @@ test('creates a rag config through the UI', async ({ page }) => {
   await expect(page.getByTestId('config-organization-name')).toHaveCount(0);
 });
 
-test('creates a rag config in a chosen organization', async ({ page }) => {
+test('creates a rag config in the organization the sidebar switches to', async ({
+  page,
+}) => {
   await seedAndLogin(db, page);
   const res = await page.request.post(`${BACKEND_URL}/v1/organization`, {
     data: { name: 'Acme' },
@@ -61,14 +67,18 @@ test('creates a rag config in a chosen organization', async ({ page }) => {
   const acme = (await res.json()).result;
   await page.goto('/#/rag-config');
 
-  // In more than one organization, the default is picked to start with
-  await page.getByRole('button', { name: 'New Config' }).click();
-  const picker = page.getByTestId('config-organization-select');
-  await expect(picker).toHaveText('Default');
-  await picker.click();
+  // Everything is in one organization at a time (Trello ejNdM3Ei): the
+  // default one to start with, then whichever the sidebar switches to
+  const switcher = page.getByTestId('organization-switcher');
+  await expect(switcher).toHaveText('Default');
+  await switcher.click();
   await page.getByRole('option', { name: 'Acme' }).click();
-  await expect(picker).toHaveText('Acme');
+  await expect(page).toHaveURL(new RegExp(`organizationId=${acme.id}`));
+  await expect(switcher).toHaveText('Acme');
 
+  // No organization to pick on the form: it goes in the one you're in
+  await page.getByRole('button', { name: 'New Config' }).click();
+  await expect(page.getByTestId('config-organization-select')).toHaveCount(0);
   await page.locator('#cm-name').fill('Acme rag');
   await page.locator('#cm-provider').click();
   await page.getByRole('option', { name: 'openai' }).click();
@@ -77,20 +87,18 @@ test('creates a rag config in a chosen organization', async ({ page }) => {
   await page.locator('#cm-api-key').fill(FAKE_LLM_API_KEY);
   await page.getByRole('button', { name: 'Create' }).click();
 
-  // The card says which organization it's in
   await expect(page.getByText('Acme rag')).toBeVisible();
-  await expect(page.getByTestId('config-organization-name')).toHaveText(
-    'Organization: Acme',
-  );
   const { rows } = await db.query(
     `SELECT organization_id FROM rag_config WHERE name = 'Acme rag'`,
   );
   expect(rows).toEqual([{ organization_id: acme.id }]);
 
-  // Editing doesn't offer to move it
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await expect(page.locator('#cm-name')).toBeVisible();
-  await expect(picker).toHaveCount(0);
+  // Back in Default it isn't there
+  await switcher.click();
+  await page.getByRole('option', { name: 'Default' }).click();
+  await expect(switcher).toHaveText('Default');
+  await expect(page.getByRole('button', { name: 'New Config' })).toBeVisible();
+  await expect(page.getByText('Acme rag')).toHaveCount(0);
 });
 
 test('updates a rag config through the UI', async ({ page }) => {

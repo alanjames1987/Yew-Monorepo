@@ -70,6 +70,11 @@ export interface AgentBootstrapRequest {
   // the PARENT_SEARCH_QUERY_ID_HEADER header so the backend records each
   // search the agent makes as a child of it. Absent for CLI runs.
   parentSearchQueryId?: string;
+
+  // The organization the search runs in. Sent on every MCP call as the
+  // organizationId query parameter, so a run on the browser's cookie stays
+  // in that organization. An API key or OAuth token is already tied to one.
+  organizationId?: string;
 }
 
 export interface AgentStreamEventBase {

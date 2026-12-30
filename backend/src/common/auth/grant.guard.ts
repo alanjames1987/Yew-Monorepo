@@ -19,8 +19,8 @@ import {
 } from './grant.constants';
 
 // Checks the grants named by HasGrantResource and HasGrantAction (Trello
-// jvDLQgTu). All of the user's grants count, in any organization;
-// which records they reach is decided by the services.
+// jvDLQgTu). Only grants in the organization the request runs in count
+// (Trello ejNdM3Ei); which records they reach is decided by the services.
 //
 // It signs the request in itself (extending AuthorizationGuard) rather than
 // relying on guard order, since some controllers put AuthorizationGuard on
@@ -31,9 +31,9 @@ export class GrantGuard extends AuthorizationGuard {
     userService: UserService,
     apiKeyAuthService: ApiKeyAuthService,
     grantAuthService: GrantAuthService,
-    private readonly reflector: Reflector,
+    reflector: Reflector,
   ) {
-    super(userService, apiKeyAuthService, grantAuthService);
+    super(userService, apiKeyAuthService, grantAuthService, reflector);
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

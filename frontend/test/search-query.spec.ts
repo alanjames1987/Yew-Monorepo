@@ -3,7 +3,11 @@ import type { Client } from 'pg';
 
 import { createDbClient, clearDatabase, getUserId } from './util/database';
 import { seedAndLogin, userMock } from './util/user.mock';
-import { createConfigViaApi, skipFirstRunTutorial } from './util/seed';
+import {
+  createConfigViaApi,
+  skipFirstRunTutorial,
+  FIRST_ORGANIZATION,
+} from './util/seed';
 
 let db: Client;
 
@@ -22,8 +26,8 @@ test.beforeEach(async () => {
 
 async function seedSearchQuery(userId: string, q: string): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO search_query (user_id, query, source)
-     VALUES ($1, $2, 'api') RETURNING id`,
+    `INSERT INTO search_query (user_id, organization_id, query, source)
+     VALUES ($1, ${FIRST_ORGANIZATION}, $2, 'api') RETURNING id`,
     [userId, JSON.stringify({ q })],
   );
   return rows[0].id;
@@ -70,13 +74,15 @@ test('search history detail shows the generated summary and agent answer', async
 
   const withBoth = await seedSearchQuery(userId, 'gary runs away');
   await db.query(
-    `INSERT INTO rag_output (user_id, search_query_id, rag_config_id, output)
-     VALUES ($1, $2, $3, $4)`,
+    `INSERT INTO rag_output
+       (user_id, organization_id, search_query_id, rag_config_id, output)
+     VALUES ($1, ${FIRST_ORGANIZATION}, $2, $3, $4)`,
     [userId, withBoth, ragConfig.id, 'Gary leaves for **Rock Bottom**.'],
   );
   await db.query(
-    `INSERT INTO agent_output (user_id, search_query_id, agent_config_id, output)
-     VALUES ($1, $2, $3, $4)`,
+    `INSERT INTO agent_output
+       (user_id, organization_id, search_query_id, agent_config_id, output)
+     VALUES ($1, ${FIRST_ORGANIZATION}, $2, $3, $4)`,
     [userId, withBoth, agentConfig.id, 'That is Have You Seen This Snail?'],
   );
   const withNeither = await seedSearchQuery(userId, 'nothing generated here');
@@ -135,8 +141,8 @@ test('back and forward follow the source filter and the detail', async ({
   await skipFirstRunTutorial(db, userId);
   await seedSearchQuery(userId, 'searched in the app');
   await db.query(
-    `INSERT INTO search_query (user_id, query, source)
-     VALUES ($1, $2, 'mcp')`,
+    `INSERT INTO search_query (user_id, organization_id, query, source)
+     VALUES ($1, ${FIRST_ORGANIZATION}, $2, 'mcp')`,
     [userId, JSON.stringify({ q: 'searched by an agent' })],
   );
   const fromApp = page.getByRole('cell', { name: 'searched in the app' });

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { default as request } from 'supertest';
 import { shareWithMain } from '../../util/as-member';
 
-import { App } from '../../util/app.module';
+import { App, firstOrganizationOf } from '../../util/app.module';
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
 
 import { UserIntegrationSyncStatus } from '../../../src/v1/user-integration/entities/user-integration.entity';
@@ -65,6 +65,10 @@ describe('UserIntegration OAuth Reauth (e2e)', () => {
       await integrationConfigRepository.save(
         integrationConfigRepository.create({
           userId: user.id,
+          organizationId: await firstOrganizationOf(
+            options.dataSource,
+            user.id,
+          ),
           integrationDomain: 'gmail',
           credentials: {
             clientId: 'test-google-client-id',

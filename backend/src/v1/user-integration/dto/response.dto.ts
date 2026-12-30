@@ -24,6 +24,13 @@ export class UserIntegrationResult {
   public userId: string;
 
   @ApiProperty({
+    description:
+      'The organization it belongs to; it is only reached there (Trello ejNdM3Ei)',
+    format: 'uuid',
+  })
+  public organizationId: string;
+
+  @ApiProperty({
     type: String,
     example: 'slack',
     description:

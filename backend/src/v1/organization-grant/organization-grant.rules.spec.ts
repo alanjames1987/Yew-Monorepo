@@ -17,6 +17,8 @@ describe('assertCanChangeGrants', () => {
   ): UserCaller => ({
     kind: 'user',
     userId: 'sam',
+    organizationId: null,
+    memberships: [home, other],
     grants: grants.map(([permission, organizationId = home]) => ({
       permission,
       organizationId,

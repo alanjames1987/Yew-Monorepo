@@ -158,6 +158,15 @@ export class AuthorizationGuard implements CanActivate {
 
 If a bearer token is present, it must be a valid API key. A missing or unknown key is rejected outright, with no fallback to the session, so a bad key never turns into an anonymous or cookie-authenticated request. Without a bearer token, the guard checks the `request.session.userId` set at login. Either way it loads the user and attaches it to `request.user`. It then loads the user's grants once, as a `Caller`, onto `request.caller`: their active organization grants, the baseline every member holds, and `*` where they own the organization. The grant guard checks `@HasGrantAction` against it, and controllers pass it to services with `callerOf(req)` (see [Permission Recipes](./permission-recipes.md)).
 
+### One Organization per Request
+
+Every request runs in one organization (Trello ejNdM3Ei), and every row a user makes belongs to exactly one: integrations, search history, outputs, configs, settings, tutorial status, API keys and MCP consents carry `organization_id`, and content, tasks and team shares get theirs through their integration. The guard narrows the caller to that organization before anything runs, so `caller.grants` only holds grants there and `secure()` only reaches rows there.
+
+- **Where it comes from.** The `organizationId` query parameter, on every route. `OrganizationQueryMiddleware` (`src/common/organization/`) takes it out of `req.query` before validation, checks it's a UUID and puts it on `req.organizationId`, so no DTO declares it. The frontend copies it from its own address onto every call. It is never read from the session.
+- **Membership.** Naming an organization you aren't in is a 403 with `organization.not_member`. Naming none is a 400 with `organization.required`, unless you're in exactly one, which is then used. Request bodies and list filters no longer take an `organizationId`: what's created or listed is in the request's organization.
+- **Credentials tied to one.** An API key works only in the organization it was made in, and an OAuth token only in the one picked on the consent screen. A request naming another is refused.
+- **Routes outside any.** `@AnyOrganization()` (from `src/common/organization/organization-scope.ts`) keeps the caller's grants in all their organizations, for routes about organizations themselves, your session, and server status. `@OptionalOrganization()` (`GET /v1/user/me`) uses the organization if one is named or you have only one, and none otherwise.
+
 `AuthorizationModule` (`src/common/auth/authorization.module.ts`) provides the guard and re-exports `UserModule`. `ApiKeyAuthService` comes from the `@Global` `ApiKeyAuthModule` (`src/v1/api-key/api-key-auth.module.ts`), not from `AuthorizationModule`. The guard is instantiated separately in each module that uses it, so any new dependency of the guard must come from a `@Global` module. Re-exporting a `TypeOrmModule.forFeature` from `AuthorizationModule` does not make the repository available in those modules.
 
 ## API Keys
@@ -167,7 +176,8 @@ API keys (`src/v1/api-key/`) let scripts and the agent call the API without a se
 - **Create and manage**: `POST /v1/api-key` creates a key, and `GET`, `PATCH` (name only), and `DELETE /v1/api-key/:id` manage the caller's own keys. All routes use `AuthorizationGuard` and the `apiKey` recipe, so they reach the caller's own keys, plus everyone's in an organization where they hold `apiKey.<action>.others`. Making and seeing keys needs the `apiKey` permissions, which are opt-in: not every member has them.
 - **The key**: the raw key is a random UUID (`randomUUID()`). It is returned once, in the `key` field of the create response, and can't be read again. Every other response shows only `maskedKey` (`########-####-####-####-<last segment>`).
 - **Storage**: only the SHA-256 hex digest is stored, in `api_key.key_hash` (unique, indexed), plus the last segment for display. `hashApiKey()` in `api-key.hash.ts` is shared by creation and authentication so both hash the same way. SHA-256 is used instead of Argon2 because the key is high-entropy and machine-generated, and authentication needs a single indexed lookup, which a salted hash can't support.
-- **Authentication**: send `Authorization: Bearer <key>`. `ApiKeyAuthService.resolveUserId()` hashes the presented key and looks up the row by `keyHash`.
+- **Authentication**: send `Authorization: Bearer <key>`. `ApiKeyAuthService.resolve()` hashes the presented key and looks up the row by `keyHash`, returning its user and organization.
+- **One organization**: a key belongs to the organization it was made in and only works there.
 - **No scopes**: a key acts as its owning user, with exactly that user's permissions. There is no per-key permission or scope.
 - **Revocation**: `DELETE /v1/api-key/:id` soft-deletes the row (`deletedAt`). Soft-deleted rows are excluded from the lookup, so a revoked key stops working on the next request.
 
@@ -176,8 +186,10 @@ API keys (`src/v1/api-key/`) let scripts and the agent call the API without a se
 The MCP endpoint (`/mcp`, `src/mcp/mcp-http.controller.ts`) uses its own guard, `src/mcp/mcp-authorization.guard.ts`, instead of `AuthorizationGuard`. It accepts three credentials, checked in this order:
 
 1. A bearer token that is a valid OAuth access token (`OauthAccessTokenService.validateOne()`).
-2. Otherwise, the same bearer token as an API key (`ApiKeyAuthService.resolveUserId()`), so the agent can call back in with whichever credential started the run.
+2. Otherwise, the same bearer token as an API key (`ApiKeyAuthService.resolve()`), so the agent can call back in with whichever credential started the run.
 3. With no bearer token, the session cookie (`request.session.userId`).
+
+Each runs in one organization: an OAuth token in the one its consent was given for, an API key in its own, and the cookie in the `organizationId` query parameter of the MCP URL. The agent adds that parameter when it calls back on a browser's cookie, so its searches stay in the organization the search was made in.
 
 On failure it returns 401 with a `WWW-Authenticate: Bearer resource_metadata="https://api.canknowpy.com/.well-known/oauth-protected-resource"` header (plus `error="invalid_token"` when a bearer token was rejected), which is how an MCP client discovers where to authenticate.
 
@@ -190,10 +202,10 @@ The guard also handles MCP auditing. It prefixes `request.requestId` with `mcp-`
 - `GET /.well-known/oauth-protected-resource` - protected resource metadata (`resource` is `https://api.canknowpy.com/mcp`).
 - `GET /.well-known/oauth-authorization-server` - authorization server metadata. It advertises `response_types_supported: ['code']`, `grant_types_supported: ['authorization_code', 'refresh_token']`, `code_challenge_methods_supported: ['S256']`, and `token_endpoint_auth_methods_supported: ['none']` (public clients only).
 - `POST /register` - dynamic client registration. Requires `redirect_uris`.
-- `GET /oauth/authorize` - validates the request and redirects to the frontend consent screen (`#/oauth-approve`). If the user already consented to this client, it issues a code and redirects straight back to the client.
+- `GET /oauth/authorize` - validates the request and redirects to the frontend consent screen (`#/oauth-approve`), every time: the user picks the organization the app works in there, so an app approved before is still asked.
 - `GET /oauth/client-info` - display-only client lookup for the consent screen.
 - `POST /oauth/login` - logs in from the consent screen and creates a normal session.
-- `POST /oauth/consent` - records consent (session required) and returns the redirect URL with the code.
+- `POST /oauth/consent` - records consent (session required) for the organization in its `organizationId` (which the user must be in; one consent per user, app and organization, reused when approved again) and returns the redirect URL with the code. Codes and tokens get their organization through the consent.
 - `POST /oauth/token` - exchanges a code (`grant_type=authorization_code`, with the PKCE verifier) or a refresh token (`grant_type=refresh_token`) for tokens.
 
 PKCE is required and only `S256` is accepted. Lifetimes:

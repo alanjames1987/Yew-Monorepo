@@ -8,6 +8,12 @@ import {
   FAKE_LLM_API_KEY,
 } from './fake-llm-server';
 
+// The organization a user joined first, as SQL for their id in $1: where
+// their seeded rows go, since every row of theirs belongs to one (Trello
+// ejNdM3Ei), and where the app opens for them.
+export const FIRST_ORGANIZATION = `(SELECT organization_id FROM organization_user
+  WHERE user_id = $1 ORDER BY created_at, organization_id LIMIT 1)`;
+
 // Data-setup helpers for UI tests. These create preconditions (via direct
 // Postgres or the API) so a test can then exercise and assert the UI. They
 // are NOT the thing under test.
@@ -21,8 +27,9 @@ export async function seedUserIntegration(
   opts: { domain?: string; name?: string } = {},
 ): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO "user_integration" (user_id, integration_domain, name)
-     VALUES ($1, $2, $3)
+    `INSERT INTO "user_integration"
+       (user_id, organization_id, integration_domain, name)
+     VALUES ($1, ${FIRST_ORGANIZATION}, $2, $3)
      RETURNING id`,
     [userId, opts.domain ?? 'crawler', opts.name ?? 'My Crawler'],
   );
@@ -89,8 +96,9 @@ export async function skipFirstRunTutorial(
   userId: string,
 ): Promise<void> {
   await db.query(
-    `INSERT INTO "tutorial_status" (user_id, tutorial_name, status)
-     VALUES ($1, 'firstTimeSetup', 'skipped')`,
+    `INSERT INTO "tutorial_status"
+       (user_id, organization_id, tutorial_name, status)
+     VALUES ($1, ${FIRST_ORGANIZATION}, 'firstTimeSetup', 'skipped')`,
     [userId],
   );
 }
@@ -114,8 +122,9 @@ export async function seedOAuthConsent(
     ],
   );
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO "oauth_consent" (user_id, oauth_client_id, scope)
-     VALUES ($1, $2, $3) RETURNING id`,
+    `INSERT INTO "oauth_consent"
+       (user_id, organization_id, oauth_client_id, scope)
+     VALUES ($1, ${FIRST_ORGANIZATION}, $2, $3) RETURNING id`,
     [userId, clientRows[0].id, JSON.stringify([])],
   );
   return rows[0].id;
@@ -144,18 +153,21 @@ export async function createConfigViaApi(
   kind: 'agent-config' | 'rag-config' | 'embedding-config',
   overrides: Record<string, unknown> = {},
 ): Promise<any> {
-  const organizationId =
-    overrides.organizationId ?? (await defaultOrganizationId(page));
-  const res = await page.request.post(`${BACKEND_URL}/v1/${kind}`, {
-    data: {
-      organizationId,
-      provider: 'openai',
-      model: FAKE_LLM_MODEL,
-      baseUrl: FAKE_LLM_BASE_URL,
-      apiKey: FAKE_LLM_API_KEY,
-      ...overrides,
+  const { organizationId = await defaultOrganizationId(page), ...fields } =
+    overrides;
+  // The organization goes in the address, never the body (Trello ejNdM3Ei)
+  const res = await page.request.post(
+    `${BACKEND_URL}/v1/${kind}?organizationId=${organizationId}`,
+    {
+      data: {
+        provider: 'openai',
+        model: FAKE_LLM_MODEL,
+        baseUrl: FAKE_LLM_BASE_URL,
+        apiKey: FAKE_LLM_API_KEY,
+        ...fields,
+      },
     },
-  });
+  );
   if (res.status() !== 201) {
     throw new Error(`seed ${kind} failed: ${res.status()} ${await res.text()}`);
   }

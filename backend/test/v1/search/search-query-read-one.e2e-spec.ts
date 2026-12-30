@@ -30,8 +30,10 @@ describe('SearchQueryController readOne (e2e)', () => {
 
   async function insertSearchQuery(userId: string): Promise<string> {
     const rows = await options.dataSource.query(
-      `INSERT INTO search_query (user_id, query, source)
-       VALUES ($1, $2, 'api') RETURNING id`,
+      `INSERT INTO search_query (user_id, organization_id, query, source)
+       VALUES ($1, (SELECT organization_id FROM organization_user
+         WHERE user_id = $1 ORDER BY created_at LIMIT 1), $2, 'api')
+       RETURNING id`,
       [userId, JSON.stringify({ q: 'gary run away' })],
     );
     return rows[0].id;

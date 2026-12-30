@@ -51,7 +51,7 @@ import {
   AgentConfigServiceStatusResponseDTO,
   AgentConfigUpdateOneResponseDTO,
 } from './dto/response.dto';
-import { callerOf } from '../../common/permission/caller';
+import { activeOrganizationId, callerOf } from '../../common/permission/caller';
 import { OrganizationNotFoundError } from '../organization/organization.error';
 
 @ApiTags('Agent Config')
@@ -75,7 +75,7 @@ export class AgentConfigController {
     try {
       const result = await this.agentConfigService.createOne({
         caller: callerOf(req),
-        organizationId: body.organizationId,
+        organizationId: activeOrganizationId(callerOf(req)),
         provider: body.provider,
         apiKey: body.apiKey,
         model: body.model,

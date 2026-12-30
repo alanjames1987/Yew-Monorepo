@@ -179,9 +179,20 @@ export class InternalWorkerController {
   async integrationConfig(
     @Body() body: WorkerIntegrationConfigDTO,
   ): Promise<{ config: Record<string, any> }> {
+    // The integration's organization (Trello ejNdM3Ei). A worker from before
+    // that sends no integration, and gets the owner's oldest config for the
+    // domain instead.
+    const organizationId = body.userIntegrationId
+      ? (
+          await this.userIntegrationService.readOnePolling(
+            body.userIntegrationId,
+          )
+        ).organizationId
+      : null;
     const config =
       await this.integrationConfigService.getCredentialsForInjection(
         body.userId,
+        organizationId,
         body.integrationDomain,
       );
     return { config: config || {} };

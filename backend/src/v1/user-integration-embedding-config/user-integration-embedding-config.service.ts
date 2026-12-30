@@ -243,6 +243,10 @@ export class UserIntegrationEmbeddingConfigService {
    */
   async attachAlwaysApplyConfigs(
     userId: string,
+    // The integration's organization: only its configs are attached (Trello
+    // ejNdM3Ei), so content is never embedded with another organization's
+    // key or into its index
+    organizationId: string,
     userIntegrationId: string,
   ): Promise<UserIntegrationEmbeddingConfig[]> {
     const context = {
@@ -254,7 +258,7 @@ export class UserIntegrationEmbeddingConfigService {
     };
 
     const configs =
-      await this.embeddingConfigService.readManyAlwaysApply(userId);
+      await this.embeddingConfigService.readManyAlwaysApply(organizationId);
 
     this.logger.logWithContext(
       userIntegrationEmbeddingConfigLogs.attachAlwaysApplyConfigsStarting.replace(

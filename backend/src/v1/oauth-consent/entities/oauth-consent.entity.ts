@@ -14,10 +14,19 @@ import {
 // Soft-deleting this row (revoking consent) cascades to soft-delete every
 // access/refresh token issued under it - see OauthConsentService.deleteOne.
 @Entity('oauth_consent')
-@Index(['userId', 'oauthClientId'], { unique: true })
+@Index('IDX_oauth_consent_organization_id', ['organizationId'])
+@Index(
+  'UQ_oauth_consent_user_id_oauth_client_id_organization_id',
+  ['userId', 'oauthClientId', 'organizationId'],
+  { unique: true, where: '"deleted_at" IS NULL' },
+)
 export class OauthConsentEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   @Column({ type: 'uuid' })
   @Index()

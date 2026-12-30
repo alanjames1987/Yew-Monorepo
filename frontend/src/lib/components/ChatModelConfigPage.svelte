@@ -250,7 +250,6 @@
       name?: string | null;
       prompt?: string | null;
       maxSteps?: number;
-      organizationId?: string;
     } = {
       provider: formProvider,
       model: formModel.trim(),
@@ -267,14 +266,13 @@
 
     const isEdit = editingId !== null;
     if (!isEdit) {
-      const organizationId = organizations.forCreate(formOrganizationId);
-      if (!organizationId) {
+      // It goes in the organization this tab is in (Trello ejNdM3Ei)
+      if (!organizations.forCreate(formOrganizationId)) {
         toast.error('Error', {
           description: organizations.cannotCreateReason,
         });
         return;
       }
-      body.organizationId = organizationId;
     }
     if (isEdit) {
       // null clears name/prompt on update

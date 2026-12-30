@@ -1,4 +1,5 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
 // schemas
 
@@ -7,6 +8,7 @@ import { UserService } from '../../v1/user/user.service';
 import { ApiKeyAuthService } from '../../v1/api-key/api-key-auth.service';
 import { GrantAuthService } from '../../v1/grant/grant-auth.service';
 import { systemCaller } from '../permission/caller';
+import { organizationScopeOf } from '../organization/organization-scope';
 
 // Loading who a credential belongs to happens before there is a caller
 const SIGNING_IN = systemCaller(
@@ -20,6 +22,7 @@ export class AuthorizationGuard implements CanActivate {
     private readonly apiKeyAuthService: ApiKeyAuthService,
     // From the @Global GrantAuthModule, like ApiKeyAuthService
     protected readonly grantAuthService: GrantAuthService,
+    protected readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -41,16 +44,21 @@ export class AuthorizationGuard implements CanActivate {
         return false;
       }
 
-      const userId = await this.apiKeyAuthService.resolveUserId(rawKey);
-      if (!userId) {
+      const apiKey = await this.apiKeyAuthService.resolve(rawKey);
+      if (!apiKey) {
         return false;
       }
 
       request.user = await this.userService.readOne({
         caller: SIGNING_IN,
-        id: userId,
+        id: apiKey.userId,
       });
-      request.caller = await this.grantAuthService.readCaller(userId);
+      // A key only ever works in the organization it was made in
+      request.caller = await this.grantAuthService.readCaller(apiKey.userId, {
+        scope: organizationScopeOf(this.reflector, context),
+        requested: request.organizationId,
+        bound: apiKey.organizationId,
+      });
 
       return true;
     }
@@ -70,8 +78,12 @@ export class AuthorizationGuard implements CanActivate {
 
     request.user = user;
     // Who services act for: every query they run is narrowed to what this
-    // caller's grants reach (Trello RF4uCiqn)
-    request.caller = await this.grantAuthService.readCaller(user.id);
+    // caller's grants reach (Trello RF4uCiqn), in the organization the
+    // request runs in (Trello ejNdM3Ei)
+    request.caller = await this.grantAuthService.readCaller(user.id, {
+      scope: organizationScopeOf(this.reflector, context),
+      requested: request.organizationId,
+    });
 
     return true;
   }

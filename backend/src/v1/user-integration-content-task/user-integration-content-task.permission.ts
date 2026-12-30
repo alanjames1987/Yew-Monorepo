@@ -11,6 +11,9 @@ export const userIntegrationContentTaskRecipe = defineRecipe<
 >({
   resource: 'userIntegrationContentTask',
   entity: UserIntegrationContentTaskEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: { through: 'userIntegrationId', table: 'user_integration' },
   methods: {
     // Includes rows whose userId is you, if you hold
     // userIntegrationContentTask.read in any organization. Also rows of

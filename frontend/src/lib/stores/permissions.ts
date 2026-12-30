@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 
 import { config } from '$lib/config';
 import { authStore } from '$lib/stores/auth';
+import { withActiveOrganization } from '$lib/active-organization';
 
 // What the signed-in user can do (Trello pdbQfza6), so the app
 // can hide what they can't use. Only a convenience: the backend checks
@@ -13,9 +14,14 @@ let loading: Promise<string[]> | null = null;
 
 async function fetchPermissions(): Promise<string[]> {
   try {
-    const response = await fetch(`${config.BACKEND_URL}/v1/user/me`, {
-      credentials: 'include',
-    });
+    // The permissions held in the organization this tab is in: switching
+    // organization reloads the page, so they're loaded again there
+    const response = await fetch(
+      withActiveOrganization(`${config.BACKEND_URL}/v1/user/me`),
+      {
+        credentials: 'include',
+      },
+    );
     if (!response.ok) {
       return [];
     }

@@ -131,13 +131,22 @@ describe('BackendClient', () => {
     });
     const client = new BackendClient();
 
-    await expect(client.getIntegrationConfig('u-1', 'gmail')).resolves.toEqual({
+    await expect(
+      client.getIntegrationConfig('ui-1', 'u-1', 'gmail'),
+    ).resolves.toEqual({
       clientId: 'c',
     });
     await client.setSyncStatus('ui-1', 'reauth_required');
 
     expect(calls.map((c) => [c.path, c.body])).toEqual([
-      ['integration-config', { userId: 'u-1', integrationDomain: 'gmail' }],
+      [
+        'integration-config',
+        {
+          userIntegrationId: 'ui-1',
+          userId: 'u-1',
+          integrationDomain: 'gmail',
+        },
+      ],
       [
         'sync-status',
         { userIntegrationId: 'ui-1', syncStatus: 'reauth_required' },

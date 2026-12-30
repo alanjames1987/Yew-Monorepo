@@ -10,6 +10,9 @@ export const oauthRefreshTokenRecipe = defineRecipe<
 >({
   resource: 'oauthRefreshToken',
   entity: OauthRefreshTokenEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: { through: 'oauthConsentId', table: 'oauth_consent' },
   methods: {
     // No restriction here: only another service calls this, and that service
     // has already restricted the request (see the reason).

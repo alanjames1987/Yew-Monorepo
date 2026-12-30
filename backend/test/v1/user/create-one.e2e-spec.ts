@@ -14,7 +14,9 @@ describe('UserController (e2e)', () => {
   // Creating a user requires a logged-in user (Trello 5QC2s7Lu).
   let cookie: string;
   // Where the new account goes: the default organization and its Main team
-  let place: { organizationId: string; teamId: string };
+  // The team a new account goes on; the account joins the organization
+  // the request runs in, the caller's only one here (Trello ejNdM3Ei)
+  let place: { teamId: string };
 
   beforeAll(async () => {
     options = await App.init();
@@ -55,7 +57,7 @@ describe('UserController (e2e)', () => {
         'SELECT id FROM team WHERE organization_id = $1 AND is_default',
         [organizationId],
       );
-      place = { organizationId, teamId: main.id };
+      place = { teamId: main.id };
     });
 
     afterEach(async () => {

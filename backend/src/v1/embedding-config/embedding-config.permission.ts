@@ -10,6 +10,9 @@ export const embeddingConfigRecipe = defineRecipe<
 >({
   resource: 'embeddingConfig',
   entity: EmbeddingConfigEntity,
+  // Rows are in one organization, and every query is narrowed to the one
+  // the request runs in (Trello ejNdM3Ei)
+  organization: 'organizationId',
   methods: {
     // A write, so nothing is filtered: it is refused unless you hold
     // embeddingConfig.create in some organization. The new row's

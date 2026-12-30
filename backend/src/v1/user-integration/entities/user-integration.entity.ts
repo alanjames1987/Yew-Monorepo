@@ -20,6 +20,11 @@ export enum UserIntegrationSyncStatus {
 }
 
 @Entity('user_integration')
+@Index('IDX_user_integration_organization_id', ['organizationId'])
+@Index('IDX_user_integration_organization_id_user_id', [
+  'organizationId',
+  'userId',
+])
 @Index(['userId'])
 // No uniqueness constraint on (userId, integrationDomain) - a user can have
 // multiple integrations of the same domain (e.g. several crawlers pointed
@@ -37,6 +42,10 @@ export class UserIntegrationEntity {
   // Unique identifier for this user integration record
   @PrimaryGeneratedColumn('uuid')
   public id: string;
+
+  // The organization this belongs to (Trello ejNdM3Ei)
+  @Column({ type: 'uuid' })
+  public organizationId: string;
 
   // Foreign key reference to the user who owns this integration
   @Column({ type: 'uuid' })

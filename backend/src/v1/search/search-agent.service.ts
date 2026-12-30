@@ -8,7 +8,11 @@ import { AgentConfigService } from '../agent-config/agent-config.service';
 import { CitationConfigService } from '../citation-config/citation-config.service';
 
 import { AgentBootstrapRequest } from './search-agent.types';
-import { Caller, callerLabel } from '../../common/permission/caller';
+import {
+  Caller,
+  callerLabel,
+  organizationFor,
+} from '../../common/permission/caller';
 
 export interface SearchAgentInput {
   caller: Caller;
@@ -123,6 +127,7 @@ export class SearchAgentService {
       ninUserIntegrationIds: input.ninUserIntegrationIds,
       embeddingConfigId: input.embeddingConfigId,
       parentSearchQueryId: input.parentSearchQueryId,
+      organizationId: organizationFor(input.caller),
     };
 
     this.logger.logWithContext(

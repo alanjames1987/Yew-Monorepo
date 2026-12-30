@@ -1,7 +1,12 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Brackets, EntityManager, SelectQueryBuilder } from 'typeorm';
 
-import { Caller, UserCaller, grantCovers } from './caller';
+import {
+  Caller,
+  OrganizationRequiredError,
+  UserCaller,
+  grantCovers,
+} from './caller';
 import { MethodRule, Recipe, actionOfMethod } from './recipe';
 
 // The one place permission rules are enforced (Trello RF4uCiqn). Services
@@ -72,11 +77,48 @@ function assertSharedIsRead(permission: string, method: string) {
   }
 }
 
-// The integrations shared with a team the user is on
+// The integrations shared with a team the user is on, in the organization
+// the request runs in. Followed by the user and organization parameters.
 const SHARED_WITH_CALLER = `SELECT secure_shared.user_integration_id
   FROM team_user_integration secure_shared
   JOIN team_user secure_shared_member ON secure_shared_member.team_id = secure_shared.team_id
+  JOIN team secure_shared_team ON secure_shared_team.id = secure_shared.team_id
   WHERE secure_shared_member.user_id = `;
+const SHARED_IN_ORGANIZATION = ' AND secure_shared_team.organization_id = ';
+
+// The organization a user caller runs in, for a recipe whose rows belong to
+// one (Trello ejNdM3Ei). Refused when the request named none.
+function activeOrganization(user: UserCaller): string {
+  if (!user.organizationId) {
+    throw new OrganizationRequiredError();
+  }
+  return user.organizationId;
+}
+
+// Narrows a query to rows in the caller's organization, when the recipe's
+// table has one
+function narrowToOrganization<Entity>(
+  qb: SelectQueryBuilder<Entity>,
+  recipe: Recipe<Entity, any>,
+  user: UserCaller,
+): void {
+  if (!recipe.organization) {
+    return;
+  }
+  const organization = parameterName('organization');
+  const organizationId = activeOrganization(user);
+  if (typeof recipe.organization === 'string') {
+    qb.andWhere(`${qb.alias}.${recipe.organization} = :${organization}`, {
+      [organization]: organizationId,
+    });
+    return;
+  }
+  const { through, table } = recipe.organization;
+  qb.andWhere(
+    `${qb.alias}.${through} IN (SELECT secure_organization_owner.id FROM ${table} secure_organization_owner WHERE secure_organization_owner.organization_id = :${organization})`,
+    { [organization]: organizationId },
+  );
+}
 
 // Returns true when nothing more needs checking: open methods, internal
 // ones and system callers. Throws when a user calls a system-only method.
@@ -109,6 +151,8 @@ export function secure<Entity>(
     return qb;
   }
   const user = caller as UserCaller;
+
+  narrowToOrganization(qb, recipe, user);
 
   if (rule.own) {
     const own = parameterName('own');
@@ -163,9 +207,10 @@ export function secure<Entity>(
       throw new Error(`${method} shares by integration but names no field`);
     }
     const self = parameterName('shared_user');
+    const organization = parameterName('shared_organization');
     conditions.push([
-      `${qb.alias}.${rule.rows.integration} IN (${SHARED_WITH_CALLER}:${self})`,
-      { [self]: user.userId },
+      `${qb.alias}.${rule.rows.integration} IN (${SHARED_WITH_CALLER}:${self}${SHARED_IN_ORGANIZATION}:${organization})`,
+      { [self]: user.userId, [organization]: activeOrganization(user) },
     ]);
   }
 
@@ -200,6 +245,8 @@ export async function assertWrite(
     return;
   }
   const user = caller as UserCaller;
+
+  await assertInOrganization(manager, recipe, method, user, values);
 
   if (rule.own) {
     if (rule.own in values && values[rule.own] !== user.userId) {
@@ -264,6 +311,46 @@ export async function assertWrite(
       // The same answer whether it doesn't exist or is out of reach
       throw new SecureRefusedError(`${key} was not found`);
     }
+  }
+}
+
+// A write to a table whose rows belong to an organization has to land in
+// the one the request runs in (Trello ejNdM3Ei): the organization column
+// is the active one, or the integration the row belongs to is in it.
+async function assertInOrganization(
+  manager: EntityManager,
+  recipe: Recipe<any, any>,
+  method: string,
+  user: UserCaller,
+  values: Record<string, unknown>,
+): Promise<void> {
+  if (!recipe.organization) {
+    return;
+  }
+  const organizationId = activeOrganization(user);
+  if (typeof recipe.organization === 'string') {
+    if (
+      recipe.organization in values &&
+      values[recipe.organization] !== organizationId
+    ) {
+      throw new SecureRefusedError(
+        `${recipe.organization} has to be the organization you're in`,
+      );
+    }
+    return;
+  }
+  const { through, table } = recipe.organization;
+  const ownerId = values[through];
+  if (ownerId === undefined || ownerId === null) {
+    return;
+  }
+  const [row] = await manager.query(
+    `SELECT 1 FROM ${table} WHERE id = $1 AND organization_id = $2`,
+    [ownerId, organizationId],
+  );
+  if (!row) {
+    // The same answer whether it doesn't exist or is somewhere else
+    throw new SecureRefusedError(`${through} was not found (${method})`);
   }
 }
 
@@ -344,18 +431,24 @@ export async function reachableUserIntegrationIds(
     return [];
   }
 
+  // Only integrations in the organization the request runs in (Trello
+  // ejNdM3Ei): this is the scope search, summaries and agents filter
+  // OpenSearch on
+  const organizationId = activeOrganization(caller);
   const ids = new Set<string>();
   const own: { id: string }[] = await manager.query(
-    'SELECT id FROM user_integration WHERE user_id = $1 AND deleted_at IS NULL',
-    [caller.userId],
+    'SELECT id FROM user_integration WHERE user_id = $1 AND organization_id = $2 AND deleted_at IS NULL',
+    [caller.userId, organizationId],
   );
   own.forEach((row) => ids.add(row.id));
 
   if (rule.rows.withOthers === 'shared') {
     assertSharedIsRead(permission, method);
     const shared: { user_integration_id: string }[] = await manager.query(
-      `${SHARED_WITH_CALLER}$1`,
-      [caller.userId],
+      `SELECT shared.user_integration_id FROM (${SHARED_WITH_CALLER}$1${SHARED_IN_ORGANIZATION}$2) shared
+       JOIN user_integration ON user_integration.id = shared.user_integration_id
+       WHERE user_integration.organization_id = $2 AND user_integration.deleted_at IS NULL`,
+      [caller.userId, organizationId],
     );
     shared.forEach((row) => ids.add(row.user_integration_id));
   }

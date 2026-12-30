@@ -59,7 +59,12 @@ import {
   UserReadBootstrapStatusResponseDTO,
   UserUpdateOneResponseDTO,
 } from './dto/response.dto';
-import { callerOf, permissionsOf } from '../../common/permission/caller';
+import {
+  activeOrganizationId,
+  callerOf,
+  permissionsOf,
+} from '../../common/permission/caller';
+import { OptionalOrganization } from '../../common/organization/organization-scope';
 
 @ApiTags('User')
 // First run and your own account (me) need no grant
@@ -151,7 +156,7 @@ export class UserController {
         name: body.name,
         email: body.email,
         password: body.password,
-        organizationId: body.organizationId,
+        organizationId: activeOrganizationId(callerOf(req)),
         teamId: body.teamId,
       });
 
@@ -191,6 +196,9 @@ export class UserController {
 
   @Get('me')
   @UseGuards(AuthorizationGuard)
+  // Your permissions in the organization asked for, or everywhere when the
+  // frontend doesn't know your organizations yet (Trello ejNdM3Ei)
+  @OptionalOrganization()
   @ApiOkResponse({ type: UserReadOneMeResponseDTO })
   async readOneMe(@Req() req: BaseRequest): Promise<UserReadOneMeResponseDTO> {
     try {

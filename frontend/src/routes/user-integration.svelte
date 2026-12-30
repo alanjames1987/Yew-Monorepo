@@ -149,18 +149,10 @@
       : `${names[0]} and ${names.length - 1} others`;
   });
 
-  // Members of the caller's organization, with "You" first
+  // Members of the organization this tab is in, with "You" first
   async function fetchPeople() {
-    const organizations = await readAll<{ id: string; isDefault: boolean }>(
-      'organization',
-    );
-    const organization =
-      organizations.find((o) => o.isDefault) ?? organizations[0];
-    if (!organization) return;
     const [memberships, users] = await Promise.all([
-      readAll<{ userId: string }>('organization-user', {
-        organizationId: organization.id,
-      }),
+      readAll<{ userId: string }>('organization-user'),
       readAll<Person>('user'),
     ]);
     const memberIds = new Set(memberships.map((m) => m.userId));

@@ -61,6 +61,7 @@ import {
 
 import { UserIntegrationSyncStatus } from './entities/user-integration.entity';
 import { callerOf } from '../../common/permission/caller';
+import { AnyOrganization } from '../../common/organization/organization-scope';
 
 @ApiTags('User Integration')
 @UseGuards(AuthorizationGuard)
@@ -308,13 +309,19 @@ export class UserIntegrationController {
     } catch (error: any) {
       // On error, redirect to frontend error page
       const frontendUrl = FRONTEND_URL;
+      const organization = req.organizationId
+        ? `&organizationId=${req.organizationId}`
+        : '';
       return res.redirect(
-        `${frontendUrl}/#/integration?error=true&reason=authorization_failed&message=${encodeURIComponent(error.message)}`,
+        `${frontendUrl}/#/integration?error=true&reason=authorization_failed&message=${encodeURIComponent(error.message)}${organization}`,
       );
     }
   }
 
+  // The provider redirects here with no organizationId: the flow's
+  // organization is in the session (Trello ejNdM3Ei)
   @Get('oauth/:integration/callback')
+  @AnyOrganization()
   async callback(
     @Param('integration') integration: string,
     @Query('code') code: string,
@@ -323,11 +330,16 @@ export class UserIntegrationController {
     @Req() req: any,
     @Res() res: Response,
   ) {
+    // Back to the organization the flow started in
+    const organization = req.session?.oauth?.organizationId
+      ? `&organizationId=${req.session.oauth.organizationId}`
+      : '';
+
     // Handle user denial or OAuth errors
     if (error) {
       const frontendUrl = FRONTEND_URL;
       return res.redirect(
-        `${frontendUrl}/#/integration?error=true&reason=${error === 'access_denied' ? 'access_denied' : 'oauth_error'}`,
+        `${frontendUrl}/#/integration?error=true&reason=${error === 'access_denied' ? 'access_denied' : 'oauth_error'}${organization}`,
       );
     }
 
@@ -335,7 +347,7 @@ export class UserIntegrationController {
     if (!code || !state) {
       const frontendUrl = FRONTEND_URL;
       return res.redirect(
-        `${frontendUrl}/#/integration?error=true&reason=missing_parameters`,
+        `${frontendUrl}/#/integration?error=true&reason=missing_parameters${organization}`,
       );
     }
 

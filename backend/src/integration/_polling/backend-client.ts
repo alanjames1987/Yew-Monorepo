@@ -148,13 +148,17 @@ export class BackendClient {
     };
   }
 
+  // The config of the integration's owner in the integration's
+  // organization (Trello ejNdM3Ei): the backend looks the organization up
+  // from the integration, so queued jobs carry nothing new
   async getIntegrationConfig(
+    userIntegrationId: string,
     userId: string,
     integrationDomain: string,
   ): Promise<Record<string, unknown>> {
     const { config } = await this.post<{ config: Record<string, unknown> }>(
       'integration-config',
-      { userId, integrationDomain },
+      { userIntegrationId, userId, integrationDomain },
     );
     return config || {};
   }

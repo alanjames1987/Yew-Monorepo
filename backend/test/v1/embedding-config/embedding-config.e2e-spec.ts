@@ -33,12 +33,15 @@ describe('EmbeddingConfigController (e2e)', () => {
 
   const NON_EXISTENT_ID = '00000000-0000-0000-0000-000000000000';
 
-  // Into the default organization, unless the body says otherwise
+  // In the default organization, unless the body names another: the
+  // request's organization goes in the address, never the body (Trello
+  // ejNdM3Ei)
   function createConfig(body: any = validBody, as = cookie) {
+    const { organizationId: inOrganization = organizationId, ...rest } = body;
     return request(app.getHttpServer())
-      .post('/v1/embedding-config')
+      .post(`/v1/embedding-config?organizationId=${inOrganization}`)
       .set('Cookie', as)
-      .send({ organizationId, ...body });
+      .send(rest);
   }
 
   async function createConfigId(as = cookie): Promise<string> {
@@ -130,12 +133,14 @@ describe('EmbeddingConfigController (e2e)', () => {
       expect(provisionIndex).not.toHaveBeenCalled();
     });
 
-    it('(error) 400 when organizationId is missing, without calling anything', async () => {
+    it('(error) 400 when organizationId is in the body, without calling anything', async () => {
       const before = llm.requests.length;
 
-      await createConfig({ ...validBody, organizationId: undefined }).expect(
-        400,
-      );
+      await request(app.getHttpServer())
+        .post('/v1/embedding-config')
+        .set('Cookie', cookie)
+        .send({ ...validBody, organizationId })
+        .expect(400);
 
       expect(llm.requests.length).toBe(before);
       expect(provisionIndex).not.toHaveBeenCalled();
