@@ -24,7 +24,7 @@ Save the file below as `agent.yaml`, in the same folder as `docker-compose.yaml`
 ```yaml title="agent.yaml"
 services:
   agent:
-    image: alanjames1987/yewsearch-agent:latest
+    image: canknowpy/agent:latest
     restart: unless-stopped
     depends_on:
       - backend

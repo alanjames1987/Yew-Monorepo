@@ -1,12 +1,12 @@
 # Search Tuning
 
 Eval harness for tuning OpenSearch hybrid (text + vector) search ranking
-against `api.yewsearch.com`.
+against `api.canknowpy.com`.
 
 ## Files
 
 - `eval-queries.json` - fixed set of 53 queries: 17 against crawled
-  docs.yewsearch.com pages and 36 against Wikipedia pages, each with a
+  docs.canknowpy.com pages and 36 against Wikipedia pages, each with a
   human-picked expected top result (`expectedSource`) and a one-line
   `rationale`.
 - `current-config.json` - the embedding config under test: its id, the

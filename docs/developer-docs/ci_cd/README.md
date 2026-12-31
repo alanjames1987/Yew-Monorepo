@@ -1,12 +1,12 @@
 # CI/CD Build and Release Process
 
-Canknowpy images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry, and public releases also go to Docker Hub and GHCR. The current build path is the `build-and-push.sh` script in the separate, private Yew-Infra repo, run on a build machine. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
+Canknowpy images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry, and public releases also go to Docker Hub and GHCR. The current build path is the `build-and-push.sh` script in the separate, private Canknowpy-Infra repo, run on a build machine. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
 
 ## Overview
 
 | What | Where | Status |
 |---|---|---|
-| Build and push images | `build-and-push.sh` in the Yew-Infra repo | Current build path |
+| Build and push images | `build-and-push.sh` in the Canknowpy-Infra repo | Current build path |
 | Build and push images | GitLab CI `manual-build-*` jobs (`.gitlab-ci.yml`) | Exist, not the current path (gitlab.com CI minutes are used up) |
 | Lint + unit + e2e tests, frontend Playwright tests | GitHub Actions `push->*->*.yaml` | Run automatically on every push |
 | Build images to ghcr.io | GitHub Actions `manual->build-*.yaml` | Exist, manual |
@@ -15,11 +15,11 @@ Canknowpy images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to th
 
 | Registry | Images | Used for |
 |---|---|---|
-| GitLab, `registry.gitlab.com/alanjames1987/yew-monorepo/<service>` | Every image | Internal: the homelab server's deploys, experiments, backups |
-| Docker Hub, `alanjames1987/yewsearch-<service>` | backend, frontend, agent, proxy | Public. The homelab install docs pull from here |
-| GitHub, `ghcr.io/alanjames1987/yewsearch-<service>` | backend, frontend, agent, proxy | Public mirror next to the repository |
+| GitLab, `registry.gitlab.com/canknowpy/canknowpy/<service>` | Every image | Internal: the homelab server's deploys, experiments, backups |
+| Docker Hub, `canknowpy/<service>` | Every image | Public. The homelab install docs pull from here |
+| GitHub, `ghcr.io/canknowpy/<service>` | Every image | Public mirror next to the repository |
 
-Releases of the four public images go to all three registries. Docker Hub and GitHub only get `latest` and the version, never experiments. Both show download counts, which GitLab doesn't. The build script reads the logins saved by `docker login` (Docker Hub access token with read & write) and `docker login ghcr.io` (GitHub classic token with `write:packages`). A new GitHub package starts private, so make it public once in its package settings.
+Every release goes to all three registries. Docker Hub and GitHub only get `latest` and the version, never experiments. Both show download counts, which GitLab doesn't. The build script reads the logins saved by `docker login` (Docker Hub access token with read & write) and `docker login ghcr.io` (GitHub classic token with `write:packages`). A new GitHub package starts private, so make it public once in its package settings.
 
 Every image build produces three tags:
 1. **Commit SHA** - the full commit SHA of the build
@@ -28,7 +28,7 @@ Every image build produces three tags:
 
 ## Building Images Locally (Current Path)
 
-`build-and-push.sh` (in the Yew-Infra repo, not this one) builds an image on your machine and pushes it to the GitLab registry with the same image names and tags the GitLab CI `manual-build-*` jobs produce. Registry pushes don't use CI minutes.
+`build-and-push.sh` (in the Canknowpy-Infra repo, not this one) builds an image on your machine and pushes it to the GitLab registry with the same image names and tags the GitLab CI `manual-build-*` jobs produce. Registry pushes don't use CI minutes.
 
 ```bash
 build-and-push.sh <service> <version>
@@ -102,9 +102,9 @@ Every build job checks `VERSION_TAG` against `^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-
 All jobs in that pipeline use the same `VERSION_TAG`, so you can start several build jobs from one pipeline to give them the same version.
 
 **Result:**
-- `registry.gitlab.com/<namespace>/yew-monorepo/backend:<commit-sha>`
-- `registry.gitlab.com/<namespace>/yew-monorepo/backend:latest`
-- `registry.gitlab.com/<namespace>/yew-monorepo/backend:2026.11.05.0`
+- `registry.gitlab.com/canknowpy/canknowpy/backend:<commit-sha>`
+- `registry.gitlab.com/canknowpy/canknowpy/backend:latest`
+- `registry.gitlab.com/canknowpy/canknowpy/backend:2026.11.05.0`
 
 ## GitHub Actions
 
@@ -184,14 +184,14 @@ git push origin 2025.01.27.0
 To run an exact build, reference the SHA tag:
 
 ```yaml
-image: registry.gitlab.com/<namespace>/yew-monorepo/backend:<commit-sha>
+image: registry.gitlab.com/canknowpy/canknowpy/backend:<commit-sha>
 ```
 
 ## Image Registries
 
 ### GitLab Container Registry
 
-**Location:** `registry.gitlab.com/<namespace>/yew-monorepo/` (the exact path is `REGISTRY_IMAGE` in Yew-Infra's `build-and-push.sh`)
+**Location:** `registry.gitlab.com/canknowpy/canknowpy/` (the exact path is `REGISTRY_IMAGE` in Canknowpy-Infra's `build-and-push.sh`)
 
 **Images:** `backend`, `frontend`, `agent`, `website`, `docs`, `api-docs`, `proxy`, `answers`
 

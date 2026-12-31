@@ -1,6 +1,6 @@
 <h1 align="center">
 
-  [Yew](https://github.com/alanjames1987/Yew-Monorepo)
+  [Canknowpy](https://github.com/Canknowpy/Canknowpy)
 
 </h1>
 

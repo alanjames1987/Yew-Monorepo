@@ -1,5 +1,5 @@
 ---
-name: yewsearch-mcp
+name: canknowpy-mcp
 description: Use when querying a user's indexed Canknowpy content through the deployed MCP endpoint at api.canknowpy.com, including search and reading matching records.
 ---
 

@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const BASE_URL = 'https://api.yewsearch.com';
+const BASE_URL = 'https://api.canknowpy.com';
 const SESSION_FILE = path.join(__dirname, '..', 'client-cli', 'session.json');
 const QUERIES_FILE = path.join(__dirname, 'eval-queries.json');
 const CONFIG_FILE = path.join(__dirname, 'current-config.json');

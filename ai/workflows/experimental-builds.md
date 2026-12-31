@@ -24,11 +24,11 @@ This is a stopgap until staging and experimental environments exist
 
 1. Commit on the `experimental/<topic>` branch and push it to every remote
    (`git remote -v`).
-2. Build with the Yew-Infra build script's experimental mode:
+2. Build with the Canknowpy-Infra build script's experimental mode:
    `homelab/build-and-push.sh <service> <yyyy.mm.dd.N> --experimental`.
 3. Deploy the `-experimental` tag to the dev instance. Ask Alan where dev
    runs and how to reach it; it isn't written down in this repo.
-4. Ask Alan to refresh dev's data with Yew-Infra's
+4. Ask Alan to refresh dev's data with Canknowpy-Infra's
    `homelab/copy-prod-to-dev.sh` if needed. Don't run it yourself.
    It pauses every integration on dev so dev and production don't both
    sync the same accounts, and the backend migrates the copy on its next

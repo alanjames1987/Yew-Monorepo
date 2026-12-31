@@ -28,7 +28,7 @@ on Canknowpy.
 | `client-cli`         | Drive a running backend over its HTTP API                         |
 | `integrations`       | Create or change an integration under `backend/src/integration`   |
 | `trello`             | Read and manage cards on the Yew Search Trello board              |
-| `yewsearch-mcp`      | Query indexed content through the deployed MCP endpoint           |
+| `canknowpy-mcp`      | Query indexed content through the deployed MCP endpoint           |
 
 ## Provider Mapping
 

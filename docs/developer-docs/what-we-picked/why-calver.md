@@ -159,16 +159,16 @@ The homelab compose file in [Install With Docker](/homelab/installation/docker) 
 
 ```yaml
 backend:
-  image: alanjames1987/yewsearch-backend:latest
+  image: canknowpy/backend:latest
 ```
 
 To pin a release (recommended for production), edit the compose file and replace `latest` with the version on both the `backend` and `frontend` images:
 
 ```yaml
 backend:
-  image: alanjames1987/yewsearch-backend:2026.11.05.0
+  image: canknowpy/backend:2026.11.05.0
 frontend:
-  image: alanjames1987/yewsearch-frontend:2026.11.05.0
+  image: canknowpy/frontend:2026.11.05.0
 ```
 
 **Why pin to CalVer in production?**

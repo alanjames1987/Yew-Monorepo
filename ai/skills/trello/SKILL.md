@@ -67,7 +67,7 @@ added (e.g. `Chore` didn't exist until 2026-11-13).
 - **Don't label from the title alone for anything beyond that exact
   prefix match.** Deciding `Frontend`/`Backend`/`Research`/`Epic`/etc.
   needs real evidence - cross-reference `git log --all --grep=<shortLink>`
-  in the Yew-Monorepo repo and read the actual commit diffs, not just the
+  in the Canknowpy repo and read the actual commit diffs, not just the
   card text. Many commit messages cite the card's `shortLink` directly.
 - **"AI Generated" is both a list and a label** - they're independent.
   The list is where agent-created cards get filed; the label is a
