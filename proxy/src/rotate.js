@@ -59,7 +59,7 @@ async function withControlConnection(fn) {
 /**
  * Authenticates to Tor's control port using cookie auth and sends
  * SIGNAL NEWNYM, which tells Tor to stop reusing existing circuits for new
- * connections - the mechanism behind both yew-proxy's scheduled rotation
+ * connections - the mechanism behind both the proxy's scheduled rotation
  * and its on-demand /rotate-identity endpoint.
  */
 async function rotateIdentity() {

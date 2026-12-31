@@ -477,7 +477,7 @@ export class NextcloudTalkIntegration extends BaseIntegration {
       );
     }
 
-    // Every message Yew has, grouped by conversation, to find ones that went away
+    // Every message Canknowpy has, grouped by conversation, to find ones that went away
     const output: NextcloudTalkTaskOutput[] = [];
     const syncState: Record<string, RoomSyncState | null> = {};
     const known = await this.getKnownExternalIds(EXTERNAL_ID_PREFIX);

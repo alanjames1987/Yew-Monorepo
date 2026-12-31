@@ -16,7 +16,7 @@ export interface PollingJobData {
   syncState: Record<string, unknown>;
   pollIntervalMinutes: number;
   task: PollingJobTask;
-  // Yew priority, 1 (highest) .. 10, one step lower per follow-up generation
+  // Canknowpy priority, 1 (highest) .. 10, one step lower per follow-up generation
   currentPriority: number;
   retryCount: number;
   // A user-triggered re-sync: every task in the chain re-pulls from source

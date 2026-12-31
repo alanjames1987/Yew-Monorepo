@@ -36,7 +36,7 @@ Optional overrides:
 - **`toSearchableText(content)`**: the default joins `title` and `body`;
   integrations add the URL, path, addresses or names they want searchable.
 - **`static checkAvailability()`**: returns `IntegrationAvailability` when
-  the integration needs something outside Yew (the crawler's headless
+  the integration needs something outside Canknowpy (the crawler's headless
   browser). Reported with `GET /v1/integration`.
 
 OAuth integrations also add the static `generateAuthorizationUrl()`,

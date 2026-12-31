@@ -1,7 +1,7 @@
 # Integrations
 
 Each directory here is one integration: a plugin that pulls content from an
-outside system (a mailbox, a website, an FTP server) and returns it in Yew's
+outside system (a mailbox, a website, an FTP server) and returns it in Canknowpy's
 common content shape. The guide to writing one is
 [docs/developer-docs/integration/writing-integrations.md](../../../docs/developer-docs/integration/writing-integrations.md);
 this file covers how the directory is laid out and loaded.
@@ -72,13 +72,13 @@ The loader types the manifest as `IntegrationManifest`:
 | `configFlow` | no | Array of field objects for the per-user, per-integration config modal (Gmail and Google Calendar use it for the Google OAuth client) |
 | `authType` | no | `"oauth"` or `"credentials"` (default) |
 | `credentials` | no | Map of credential keys to `{ type, required, default, description }`. `getCredentialWithManifestDefault()` reads `default` from here |
-| `display` | no | `"external"` (default) opens `content.source` as a link; `"internal"` opens the content in Yew's own panel (FTP, Hello World) |
+| `display` | no | `"external"` (default) opens `content.source` as a link; `"internal"` opens the content in Canknowpy's own panel (FTP, Hello World) |
 | `notice` | no | `{ title, message }` shown when adding or viewing the integration (Hello World) |
 
 Google Calendar's manifest also carries a `config` block with the default
 for `maxFutureDays`, read by that integration itself.
 
-An integration that needs something outside Yew to run (the crawler's
+An integration that needs something outside Canknowpy to run (the crawler's
 headless browser) adds a static `checkAvailability()` to its class; see
 `IntegrationAvailability` in `_base/main.ts`.
 

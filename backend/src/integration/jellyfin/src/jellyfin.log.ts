@@ -14,7 +14,7 @@ export const jellyfinLogs = createLogs('jellyfinLogs', {
     'Skipped subtitle download - task payload is missing itemId/mediaSourceId/streamIndex',
   errorListingItems: 'Error listing items with error: $ERROR',
   detectRemovedItemsComplete:
-    'Removed-item check: $CURRENT_COUNT items in Jellyfin, $KNOWN_COUNT known in Yew, $REMOVED_COUNT removed ($DELETE_COUNT record deletes)',
+    'Removed-item check: $CURRENT_COUNT items in Jellyfin, $KNOWN_COUNT known in Canknowpy, $REMOVED_COUNT removed ($DELETE_COUNT record deletes)',
   detectRemovedItemsSkippedEmpty:
     'Removed-item check skipped: Jellyfin returned no items (server or library unavailable?) - nothing deleted',
   detectRemovedItemsGuardTripped:

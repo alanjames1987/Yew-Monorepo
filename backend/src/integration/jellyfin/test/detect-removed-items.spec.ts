@@ -1,6 +1,6 @@
 // Unit tests for Jellyfin's whole-item removal check (XDOa1gnW): after the
 // last listItems page, detectRemovedItems compares every video item still in
-// Jellyfin with the items Yew holds subtitles for and deletes the gone ones -
+// Jellyfin with the items Canknowpy holds subtitles for and deletes the gone ones -
 // failing safe when the listing is empty, errors, or would remove too much.
 // global.fetch is mocked - no real Jellyfin server.
 
@@ -59,7 +59,7 @@ const mockLibrary = (
 const detectTask = () =>
   new JellyfinTask('detectRemovedItems', new JellyfinTaskPayload());
 
-// 20 items in Jellyfin, each with one known subtitle in Yew.
+// 20 items in Jellyfin, each with one known subtitle in Canknowpy.
 const library = Array.from({ length: 20 }, (_, i) => `item${i}`);
 const knownFor = (itemIds: string[]) =>
   itemIds.map((id) => `jellyfin:${id}:${id}:2`);

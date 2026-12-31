@@ -103,7 +103,7 @@ describe('ZendeskIntegration', () => {
   const zendesk = (clientSecret = 'secret') => {
     return new ZendeskIntegration({
       siteUrl: 'http://acme.zendesk.com/agent/tickets/1',
-      clientId: 'yew_search',
+      clientId: 'canknowpy',
       clientSecret,
     });
   };
@@ -121,7 +121,7 @@ describe('ZendeskIntegration', () => {
     expect(requests[0].method).toBe('POST');
     expect(JSON.parse(await requests[0].text())).toEqual({
       grant_type: 'client_credentials',
-      client_id: 'yew_search',
+      client_id: 'canknowpy',
       client_secret: 'secret',
       scope: 'read',
     });

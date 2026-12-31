@@ -129,7 +129,7 @@ function pushVersionToLoki() {
 }
 
 server.listen(HTTP_PORT, () => {
-  console.log(`yew-proxy HTTP server listening on :${HTTP_PORT}`);
+  console.log(`Proxy HTTP server listening on :${HTTP_PORT}`);
   // Push the running version to Loki (filter event="service.version").
   // Trello card 3D7Vh00s.
   pushVersionToLoki();

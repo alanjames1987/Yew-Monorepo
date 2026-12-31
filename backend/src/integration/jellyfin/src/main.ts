@@ -61,7 +61,7 @@ const DEFAULT_ITEM_TYPES = 'Movie,Episode,Series,Season';
 const MAX_CAST = 50;
 
 // detectRemovedItems (XDOa1gnW): abort without deleting if more than this
-// share of the items Yew knows about would disappear in one run - a NAS
+// share of the items Canknowpy knows about would disappear in one run - a NAS
 // share offline or a half-loaded library must never wipe the index.
 const MAX_REMOVED_ITEM_FRACTION = 0.1;
 // /Items page size for the id-only listing the removed-item check uses.
@@ -837,12 +837,12 @@ export class JellyfinIntegration extends BaseIntegration {
   /**
    * Whole-item removal (XDOa1gnW): runs once per sync, after the last
    * listItems page. Compares every item still in Jellyfin with every item
-   * Yew holds records for, and emits deletes for all record ids of items
+   * Canknowpy holds records for, and emits deletes for all record ids of items
    * that are gone. The pipeline then soft-deletes them and removes them from
    * OpenSearch.
    *
    * Compares against ALL video items (MediaTypes=Video) plus every series,
-   * season and collection, not just the configured itemTypes: Yew's ids
+   * season and collection, not just the configured itemTypes: Canknowpy's ids
    * don't record an item's type, and an item whose type was removed from the
    * settings is still in Jellyfin - so changing settings never deletes
    * content.

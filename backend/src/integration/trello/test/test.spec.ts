@@ -14,8 +14,8 @@ import {
 
 const BOARD = {
   id: 'b1',
-  name: 'Yew Search',
-  url: 'https://trello.com/b/eeXNaXff/yew-search',
+  name: 'Canknowpy',
+  url: 'https://trello.com/b/eeXNaXff/canknowpy',
   shortLink: 'eeXNaXff',
   dateLastActivity: '2026-12-09T00:00:00.000Z',
 };
@@ -131,7 +131,7 @@ const syncBoardTask = () =>
     'syncBoard',
     new TrelloTaskPayload({
       boardId: 'b1',
-      boardName: 'Yew Search',
+      boardName: 'Canknowpy',
       boardActivity: BOARD.dateLastActivity,
     }),
   );
@@ -139,13 +139,13 @@ const syncBoardTask = () =>
 describe('Trello helpers', () => {
   it('reads board links, short links and names from the Boards field', () => {
     expect(
-      parseBoardFilter(' https://trello.com/b/eeXNaXff/yew-search , House,, '),
+      parseBoardFilter(' https://trello.com/b/eeXNaXff/canknowpy , House,, '),
     ).toEqual(['eexnaxff', 'house']);
   });
 
   it('matches a board by id, short link or name, and everything when empty', () => {
     expect(boardMatches(BOARD, ['eexnaxff'])).toBe(true);
-    expect(boardMatches(BOARD, ['yew search'])).toBe(true);
+    expect(boardMatches(BOARD, ['canknowpy'])).toBe(true);
     expect(boardMatches(BOARD, ['b1'])).toBe(true);
     expect(boardMatches(BOARD, ['house'])).toBe(false);
     expect(boardMatches(BOARD, [])).toBe(true);
@@ -207,7 +207,7 @@ describe('TrelloIntegration', () => {
   it('start only syncs the boards named in the Boards field', async () => {
     global.fetch = mockFetch(boardRoutes()) as any;
     const result = await makeIntegration({
-      boards: 'https://trello.com/b/eeXNaXff/yew-search',
+      boards: 'https://trello.com/b/eeXNaXff/canknowpy',
     }).runTask(new TrelloTask('start', new TrelloTaskPayload()));
 
     expect(result.tasks?.map((task) => task.payload.boardId)).toEqual(['b1']);
@@ -229,7 +229,7 @@ describe('TrelloIntegration', () => {
   it('start reads a quiet board again once a day', async () => {
     global.fetch = mockFetch(boardRoutes()) as any;
     const result = await makeIntegration({
-      boards: 'Yew Search',
+      boards: 'Canknowpy',
       syncState: {
         'board:b1': {
           activity: BOARD.dateLastActivity,
@@ -261,7 +261,7 @@ describe('TrelloIntegration', () => {
   it('start removes the cards of boards no longer indexed', async () => {
     global.fetch = mockFetch(boardRoutes()) as any;
     const result = await makeIntegration({
-      boards: 'Yew Search',
+      boards: 'Canknowpy',
       known: [cardExternalId('b1', 'c1'), cardExternalId('b2', 'c2')],
     }).runTask(new TrelloTask('start', new TrelloTaskPayload()));
 
@@ -284,7 +284,7 @@ describe('TrelloIntegration', () => {
     expect(output.content.source).toBe(CARD.url);
     expect(output.content.body).toBe(
       [
-        'Board: Yew Search · List: Do Next',
+        'Board: Canknowpy · List: Do Next',
         'Labels: Backend',
         'Due: 2026-12-20',
         'People need to reset a forgotten password.',

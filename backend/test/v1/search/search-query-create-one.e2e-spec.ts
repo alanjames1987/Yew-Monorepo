@@ -81,7 +81,7 @@ describe('SearchQueryController createOne (e2e)', () => {
       .post('/v1/search-query')
       .set('Cookie', cookie)
       .set('X-Forwarded-For', '203.0.113.7')
-      .send({ q: 'install yew' })
+      .send({ q: 'install canknowpy' })
       .expect(201);
 
     expect(response.body.result.ipAddress).toBe('203.0.113.7');
@@ -100,7 +100,7 @@ describe('SearchQueryController createOne (e2e)', () => {
       .post('/v1/search-query')
       .set('Cookie', cookie)
       .set('X-Forwarded-For', '198.51.100.1, 203.0.113.9')
-      .send({ q: 'install yew' })
+      .send({ q: 'install canknowpy' })
       .expect(201);
 
     const rows = await options.dataSource.query(
@@ -114,7 +114,7 @@ describe('SearchQueryController createOne (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/v1/search-query')
       .set('Cookie', cookie)
-      .send({ q: 'install yew' })
+      .send({ q: 'install canknowpy' })
       .expect(201);
 
     const rows = await options.dataSource.query(

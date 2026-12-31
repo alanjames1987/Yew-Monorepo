@@ -2,7 +2,7 @@
 // the backend's src/common/llm/build-reranker.ts, not imported - the agent
 // project shares no code with the backend (same rule as types.ts). The agent
 // uses this to score the sources it retrieved against its final answer for
-// citation, so it needs the call locally (it has no DB and reaches Yew only
+// citation, so it needs the call locally (it has no DB and reaches Canknowpy only
 // via MCP, but a direct HTTP rerank to a user-configured endpoint is fine).
 // Keep in sync by hand with build-reranker.ts if the wire shape changes.
 

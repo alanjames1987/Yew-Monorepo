@@ -441,7 +441,7 @@ export class CrawlerIntegration extends BaseIntegration {
   }
 
   /**
-   * Asks yew-proxy for a new Tor identity (POST /rotate-identity). Never
+   * Asks the proxy for a new Tor identity (POST /rotate-identity). Never
    * throws: a failed rotation still lets the task retry, just through the
    * same exit (or the next scheduled rotation's).
    */
@@ -471,7 +471,7 @@ export class CrawlerIntegration extends BaseIntegration {
       });
       if (!response.ok) {
         throw new Error(
-          `yew-proxy returned ${response.status}: ${await response.text()}`,
+          `Proxy returned ${response.status}: ${await response.text()}`,
         );
       }
       this.logger?.logWithContext(

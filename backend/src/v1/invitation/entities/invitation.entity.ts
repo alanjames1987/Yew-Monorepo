@@ -16,7 +16,7 @@ import { UserEntity } from '../../user/entities/user.entity';
 // An invitation to join Canknowpy: whoever opens its link signs up as
 // `email` and joins the organization and team. The link is the only
 // credential, so the id is a random (v4) UUID that can't be guessed. Used
-// once: accepting it, or revoking it, deletes the row. Yew sends no email;
+// once: accepting it, or revoking it, deletes the row. Canknowpy sends no email;
 // whoever created it shares the link.
 @Entity('invitation')
 @Index(['organizationId'])

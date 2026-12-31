@@ -77,7 +77,7 @@ export async function downloadFile(
     return null;
   }
 
-  const temporaryDirectory = await mkdtemp(join(tmpdir(), 'yew-smb-'));
+  const temporaryDirectory = await mkdtemp(join(tmpdir(), 'canknowpy-smb-'));
   try {
     const target = join(temporaryDirectory, 'file');
     await runCommand(connection, `get ${quote(path)} ${quote(target)}`);

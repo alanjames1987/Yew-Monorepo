@@ -4,7 +4,7 @@ import * as privateEnv from '$app/env/private';
 const env = privateEnv as unknown as Record<string, string | undefined>;
 
 // Per-visitor limits, kept in memory - enough for the single answers
-// container. The Yew backend only ever sees this server (one API key), so it
+// container. The Canknowpy backend only ever sees this server (one API key), so it
 // can't tell visitors apart; limiting has to happen here.
 
 interface Limit {

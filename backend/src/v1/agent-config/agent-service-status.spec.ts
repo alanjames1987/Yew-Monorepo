@@ -1,4 +1,4 @@
-const mockSecrets = { AGENT_SERVICE_URL: 'http://yew-agent:8600' };
+const mockSecrets = { AGENT_SERVICE_URL: 'http://agent:8600' };
 jest.mock('../../common/config/secrets', () => mockSecrets);
 
 import { readAgentServiceStatus } from './agent-service-status';
@@ -8,7 +8,7 @@ describe('readAgentServiceStatus', () => {
   const fetchMock = jest.fn();
 
   beforeEach(() => {
-    mockSecrets.AGENT_SERVICE_URL = 'http://yew-agent:8600';
+    mockSecrets.AGENT_SERVICE_URL = 'http://agent:8600';
     resetServiceProbeCache();
     fetchMock.mockReset();
     global.fetch = fetchMock as any;
@@ -32,7 +32,7 @@ describe('readAgentServiceStatus', () => {
       reachable: true,
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://yew-agent:8600/health',
+      'http://agent:8600/health',
       expect.objectContaining({ signal: expect.anything() }),
     );
   });

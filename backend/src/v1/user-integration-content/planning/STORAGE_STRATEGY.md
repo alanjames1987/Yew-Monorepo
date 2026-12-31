@@ -197,7 +197,7 @@ They make it configurable per deployment. Small installations use database, larg
 
 ---
 
-## Recommendation for Yew
+## Recommendation for Canknowpy
 
 I recommend **Option 3: Hybrid with smart defaults**
 
@@ -396,7 +396,7 @@ When this query shows significant numbers, it's time for Phase 2.
 
 ## Summary
 
-**For Yew V1: Start with everything inline**
+**For Canknowpy V1: Start with everything inline**
 - Add `contentSize` field to track growth
 - Add external storage fields (nullable, unused)
 - Log warnings for large content

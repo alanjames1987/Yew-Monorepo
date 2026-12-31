@@ -2,7 +2,7 @@
   "manifest": "1.0.0",
   "name": "Base",
   "version": "1.0.0",
-  "description": "Base integration provider for Yew-Monorepo",
+  "description": "Base integration provider for Canknowpy",
   "author": "Alan James",
   "credentials": {}
 }

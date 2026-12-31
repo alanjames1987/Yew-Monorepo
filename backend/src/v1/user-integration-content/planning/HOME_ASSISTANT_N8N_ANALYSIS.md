@@ -216,7 +216,7 @@ This is a combination of:
 
 ---
 
-## Recommendations for Yew user-integration-content
+## Recommendations for Canknowpy user-integration-content
 
 Based on this analysis, here's what we should adopt:
 

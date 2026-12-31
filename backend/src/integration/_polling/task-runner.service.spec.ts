@@ -117,7 +117,7 @@ describe('task-runner concurrency (fairness + shared resources)', () => {
 });
 
 describe('toHatchetPriority', () => {
-  it('maps Yew 1..10 onto Hatchet HIGH/MEDIUM/LOW', () => {
+  it('maps Canknowpy 1..10 onto Hatchet HIGH/MEDIUM/LOW', () => {
     expect(toHatchetPriority(1)).toBe(Priority.HIGH);
     expect(toHatchetPriority(2)).toBe(Priority.MEDIUM);
     expect(toHatchetPriority(3)).toBe(Priority.MEDIUM);
@@ -140,7 +140,7 @@ describe('TaskRunnerService', () => {
     });
   });
 
-  it('add: runs now with the Yew job id in metadata and emits waiting', async () => {
+  it('add: runs now with the Canknowpy job id in metadata and emits waiting', async () => {
     const service = buildService();
     const waiting = jest.fn();
     service.on('waiting', waiting);
@@ -196,7 +196,7 @@ describe('TaskRunnerService', () => {
     expect(a.id).not.toBe(b.id);
   });
 
-  it('run: hands the handler the Yew job id, data and attempt count, then emits active and completed', async () => {
+  it('run: hands the handler the Canknowpy job id, data and attempt count, then emits active and completed', async () => {
     const service = buildService();
     const handler = jest.fn().mockResolvedValue({ outputCount: 1 });
     service.process(handler);
@@ -262,7 +262,7 @@ describe('TaskRunnerService', () => {
     });
   });
 
-  it('run: falls back to the Hatchet run id when metadata has no Yew job id', async () => {
+  it('run: falls back to the Hatchet run id when metadata has no Canknowpy job id', async () => {
     const service = buildService();
     const handler = jest.fn().mockResolvedValue({});
     service.process(handler);
@@ -273,7 +273,7 @@ describe('TaskRunnerService', () => {
     expect(handler.mock.calls[0][0].id).toBe('hatchet-run-1');
   });
 
-  it('getLiveJobIds: pages through queued and running runs and returns their Yew job ids', async () => {
+  it('getLiveJobIds: pages through queued and running runs and returns their Canknowpy job ids', async () => {
     const service = buildService();
     const fullPage = Array.from({ length: 1000 }, (_, i) => ({
       additionalMetadata: { yewJobId: `j${i}` },

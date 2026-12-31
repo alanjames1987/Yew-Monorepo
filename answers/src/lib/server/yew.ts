@@ -4,7 +4,7 @@ import * as privateEnv from '$app/env/private';
 const env = privateEnv as unknown as Record<string, string | undefined>;
 import { error } from '@sveltejs/kit';
 
-// The only place this app talks to Yew. Every call goes to the normal Yew
+// The only place this app talks to Canknowpy. Every call goes to the normal Canknowpy
 // API (api.canknowpy.com) as the answers account, using its API key - the
 // visitor's browser never sees the key, the account, or which sources and
 // configs are used. Those all come from this server's environment, so the
@@ -166,7 +166,7 @@ function stripPrivateFields(): TransformStream<Uint8Array, Uint8Array> {
 
 // The summary and agent answers are server-sent event streams. Relay the
 // backend's stream through, minus the private fields above, so the page
-// reads the same events the main Yew frontend does.
+// reads the same events the main Canknowpy frontend does.
 export async function relayStream(
   path: '/v1/search/rag' | '/v1/search/agent',
   searchQueryId: string,

@@ -616,7 +616,7 @@ export class UserIntegrationContentService {
 
 ## Recommendation
 
-**For Yew, I recommend Option 2: Single Table with Type-Specific JSONB Extensions**
+**For Canknowpy, I recommend Option 2: Single Table with Type-Specific JSONB Extensions**
 
 ### Why?
 

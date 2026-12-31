@@ -136,7 +136,7 @@ describe('Trello update/delete reconciliation (e2e)', () => {
       return [
         {
           id: 'b1',
-          name: 'Yew Search',
+          name: 'Canknowpy',
           url: 'https://trello.com/b/eeXNaXff',
           shortLink: 'eeXNaXff',
           dateLastActivity: trello.boardActivity,

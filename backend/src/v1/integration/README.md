@@ -1,6 +1,6 @@
 # Integration
 
-This module is the read-only catalog of integration types: what Yew can connect to, what each one asks for, and whether it can run on this install. It has no database table. Everything comes from the integration plugins in `backend/src/integration/`, loaded at boot by `IntegrationLoaderService` (`backend/src/common/integration-loader/`).
+This module is the read-only catalog of integration types: what Canknowpy can connect to, what each one asks for, and whether it can run on this install. It has no database table. Everything comes from the integration plugins in `backend/src/integration/`, loaded at boot by `IntegrationLoaderService` (`backend/src/common/integration-loader/`).
 
 A user's actual connection to one of these (their Gmail account, a crawler pointed at a site) is a user integration; see `../user-integration/`.
 
@@ -27,7 +27,7 @@ The fields the loader knows about (`IntegrationManifest` in `integration-loader.
 | `controlFlow` | yes      | Fields the user fills in when connecting. Saved into `user_integration.credentials`                        |
 | `configFlow`  | no       | Fields for the per-integration-type config, shared by all of a user's connections of that type (Gmail and Google Calendar use it for the Google OAuth client id and secret) |
 | `authType`    | no       | `oauth` or `credentials` (default)                                                                         |
-| `display`     | no       | `external` (default): results link to `content.source`. `internal`: open in Yew's own view (FTP, Hello World) |
+| `display`     | no       | `external` (default): results link to `content.source`. `internal`: open in Canknowpy's own view (FTP, Hello World) |
 | `notice`      | no       | `{ title, message? }` shown when someone adds or views it. Hello World uses it to say it's for testing     |
 | `credentials` | no       | Describes the stored credential keys (`type`, `required`, `default`, `description`)                        |
 

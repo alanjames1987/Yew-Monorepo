@@ -8,8 +8,8 @@ describe("buildMcpHeaders", () => {
   });
 
   it("prefers the Authorization header over the cookie", () => {
-    expect(buildMcpHeaders("connect.sid=abc", "Bearer yew_key")).toEqual({
-      Authorization: "Bearer yew_key",
+    expect(buildMcpHeaders("connect.sid=abc", "Bearer test_key")).toEqual({
+      Authorization: "Bearer test_key",
     });
   });
 

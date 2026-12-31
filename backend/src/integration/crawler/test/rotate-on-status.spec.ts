@@ -1,5 +1,5 @@
 // N7LUdqgv: a target page returning a configured status (default 429/503)
-// rotates the yew-proxy Tor identity and fails the task as retryable,
+// rotates the proxy's Tor identity and fails the task as retryable,
 // instead of saving the error page as content. headless-crawler's own
 // errors (e.g. its 429 when its queue is full) keep their status so the
 // poller retries them too. Config is mocked so each case can set the
@@ -7,8 +7,8 @@
 const mockSecrets = {
   HEADLESS_CRAWLER_URL: 'http://headless-crawler:3000',
   HEADLESS_CRAWLER_TOKEN: '',
-  HEADLESS_CRAWLER_PROXY_SERVER: 'socks5://yew-proxy:9050',
-  HEADLESS_CRAWLER_PROXY_ROTATE_URL: 'http://yew-proxy:8080/rotate-identity',
+  HEADLESS_CRAWLER_PROXY_SERVER: 'socks5://proxy:9050',
+  HEADLESS_CRAWLER_PROXY_ROTATE_URL: 'http://proxy:8080/rotate-identity',
   HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN: 'test-token',
   HEADLESS_CRAWLER_ROTATE_ON_STATUS: [429, 503],
 };
@@ -20,7 +20,7 @@ import {
   CrawlerTask,
 } from '../src/main';
 
-const ROTATE_URL = 'http://yew-proxy:8080/rotate-identity';
+const ROTATE_URL = 'http://proxy:8080/rotate-identity';
 
 // headless-crawler answers 200 with the target's status in X-Response-Code.
 const renderResponse = (status: number) => ({

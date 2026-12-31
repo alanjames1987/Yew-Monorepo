@@ -35,8 +35,8 @@ describe('deployment settings', () => {
   describe('defaultCorsOrigins', () => {
     it('allows the web app in production', () => {
       expect(
-        defaultCorsOrigins('production', 'https://yew.example.home'),
-      ).toEqual(['https://yew.example.home']);
+        defaultCorsOrigins('production', 'https://canknowpy.example.home'),
+      ).toEqual(['https://canknowpy.example.home']);
     });
 
     it('never defaults to canknowpy.com', () => {

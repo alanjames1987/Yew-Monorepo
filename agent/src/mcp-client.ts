@@ -35,7 +35,7 @@ export function buildMcpHeaders(
 
 // One instance per run, scoped to exactly one user's forwarded credential -
 // the agent is stateless between calls, so nothing here is reused across
-// requests. This is the ONLY way the agent is allowed to reach Yew's
+// requests. This is the ONLY way the agent is allowed to reach Canknowpy's
 // data - no direct Postgres/OpenSearch access anywhere in this project.
 export class McpClient {
   private client!: Client;
@@ -76,7 +76,7 @@ export class McpClient {
       this.parentSearchQueryId,
     );
 
-    this.client = new Client({ name: "yew-agent", version: "0.0.1" });
+    this.client = new Client({ name: "canknowpy-agent", version: "0.0.1" });
     this.transport = new StreamableHTTPClientTransport(
       new URL(this.mcpServerUrl),
       { requestInit: { headers: authHeaders } },

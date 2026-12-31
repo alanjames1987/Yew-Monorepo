@@ -114,15 +114,15 @@ let HEADLESS_CRAWLER_TOKEN: string = '';
 // relaying its SSE response back to the caller.
 let AGENT_SERVICE_URL: string = '';
 
-// Optional. A SOCKS5/HTTP proxy URL (e.g. socks5://yew-proxy:9050) appended
+// Optional. A SOCKS5/HTTP proxy URL (e.g. socks5://proxy:9050) appended
 // to every headless-crawler request as a Chrome --proxy-server launch flag.
 // Unset means headless-crawler renders pages directly, no proxy at all -
 // this is never required just to use headless-crawler.
 let HEADLESS_CRAWLER_PROXY_SERVER: string = '';
 
-// Optional (N7LUdqgv). yew-proxy's on-demand rotation endpoint (e.g.
-// http://yew-proxy:8080/rotate-identity) and its Bearer token
-// (CANKNOWPY_PROXY_TOKEN on yew-proxy). When a rendered page comes back with a
+// Optional (N7LUdqgv). The proxy's on-demand rotation endpoint (e.g.
+// http://proxy:8080/rotate-identity) and its Bearer token
+// (CANKNOWPY_PROXY_TOKEN on the proxy). When a rendered page comes back with a
 // status in HEADLESS_CRAWLER_ROTATE_ON_STATUS, the crawler asks the proxy
 // for a fresh Tor identity, then the task retries. Unset URL = retry
 // without rotating.

@@ -12,8 +12,8 @@ import { FtpSrv, GeneralError } from 'ftp-srv';
 // directory on disk; write/delete them directly to simulate a source
 // changing between polls. Mirrors fake-llm-server.ts's shape/conventions.
 
-export const FAKE_FTP_USERNAME = 'yew-test';
-export const FAKE_FTP_PASSWORD = 'yew-test-password';
+export const FAKE_FTP_USERNAME = 'canknowpy-test';
+export const FAKE_FTP_PASSWORD = 'canknowpy-test-password';
 
 export interface FakeFtpServer {
   host: string;
@@ -29,7 +29,7 @@ export interface FakeFtpServer {
 
 export async function startFakeFtpServer(): Promise<FakeFtpServer> {
   const rootDir = await fs.promises.mkdtemp(
-    path.join(os.tmpdir(), 'yew-ftp-test-'),
+    path.join(os.tmpdir(), 'canknowpy-ftp-test-'),
   );
 
   const server = new FtpSrv({

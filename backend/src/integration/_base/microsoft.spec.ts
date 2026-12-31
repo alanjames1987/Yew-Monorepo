@@ -11,13 +11,13 @@ describe('microsoftProvider', () => {
 
   it('signs in at the tenant given, or at "common"', () => {
     const own = new URL(
-      authorizationUrl(provider, 'https://yew/callback', 'state', {
+      authorizationUrl(provider, 'https://canknowpy/callback', 'state', {
         ...config,
         tenantId: ' contoso-id ',
       }),
     );
     const any = new URL(
-      authorizationUrl(provider, 'https://yew/callback', 'state', config),
+      authorizationUrl(provider, 'https://canknowpy/callback', 'state', config),
     );
 
     expect(own.pathname).toBe('/contoso-id/oauth2/v2.0/authorize');
@@ -34,7 +34,7 @@ describe('microsoftProvider', () => {
         Response.json({ access_token: 'a', refresh_token: 'r' }),
       );
 
-    await exchangeCode(provider, 'code', 'https://yew/callback', {
+    await exchangeCode(provider, 'code', 'https://canknowpy/callback', {
       ...config,
       tenantId: 'contoso-id',
     });

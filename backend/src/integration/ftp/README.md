@@ -2,7 +2,7 @@
 
 Walks an FTP server from a base directory and indexes its documents and text files. One
 file is one result. FTP paths aren't browsable URLs, so the manifest sets
-`display: "internal"` and results open in Yew's own panel.
+`display: "internal"` and results open in Canknowpy's own panel.
 
 The walking, refresh, delete detection and text reading described here live in
 `FileServerIntegration` (`_base/file-server.ts`), shared with SMB. This folder only

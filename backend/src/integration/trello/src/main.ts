@@ -219,7 +219,7 @@ export function trelloIdTimestamp(id: string): Date | null {
 
 /**
  * The user's Boards field split into lowercase entries. A board link becomes
- * its short link, so "https://trello.com/b/eeXNaXff/yew-search" matches.
+ * its short link, so "https://trello.com/b/eeXNaXff/canknowpy" matches.
  */
 export function parseBoardFilter(value: string): string[] {
   return String(value || '')
@@ -374,7 +374,7 @@ export class TrelloIntegration extends BaseIntegration {
       );
     }
 
-    // Every card Yew has, grouped by board, to find boards that went away
+    // Every card Canknowpy has, grouped by board, to find boards that went away
     const output: TrelloTaskOutput[] = [];
     const syncState: Record<string, BoardSyncState | null> = {};
     const known = await this.getKnownExternalIds(EXTERNAL_ID_PREFIX);
@@ -469,7 +469,7 @@ export class TrelloIntegration extends BaseIntegration {
       contents.set(cardExternalId(boardId, card.id), { content, card });
     }
 
-    // Skip cards whose text hasn't changed since Yew saved them
+    // Skip cards whose text hasn't changed since Canknowpy saved them
     const states = this.forceRefetch
       ? new Map()
       : await this.getContentState(Array.from(contents.keys()));
@@ -494,7 +494,7 @@ export class TrelloIntegration extends BaseIntegration {
       );
     }
 
-    // Cards Yew has for this board that Trello no longer shows
+    // Cards Canknowpy has for this board that Trello no longer shows
     const known = await this.getKnownExternalIds(
       `${EXTERNAL_ID_PREFIX}${boardId}:`,
     );

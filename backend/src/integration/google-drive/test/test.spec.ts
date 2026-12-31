@@ -418,7 +418,7 @@ describe('GoogleDriveIntegration', () => {
   it('builds the sign-in URL from the user’s own client', () => {
     const url = new URL(
       GoogleDriveIntegration.generateAuthorizationUrl(
-        'https://yew.example.com/callback',
+        'https://canknowpy.example.com/callback',
         'state-1',
         integrationConfig,
       ),
@@ -430,7 +430,7 @@ describe('GoogleDriveIntegration', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       response_type: 'code',
       client_id: 'client',
-      redirect_uri: 'https://yew.example.com/callback',
+      redirect_uri: 'https://canknowpy.example.com/callback',
       scope: 'https://www.googleapis.com/auth/drive.readonly',
       state: 'state-1',
       access_type: 'offline',

@@ -33,7 +33,7 @@ The `IntegrationManifest` fields:
 | `configFlow` | No | Field schema for the integration-type config, such as Gmail's OAuth client ID and secret |
 | `authType` | No | `oauth` or `credentials` (the default); OAuth integrations need an externally reachable redirect URL |
 | `credentials` | No | Credential fields, each with optional `type`, `required`, `default` and `description` |
-| `display` | No | How search results open: `external` (the default) links to `content.source`, `internal` opens the content in Yew's own view |
+| `display` | No | How search results open: `external` (the default) links to `content.source`, `internal` opens the content in Canknowpy's own view |
 | `notice` | No | A `{ title, message? }` note the frontend shows when someone adds or views the integration |
 
 ## Usage

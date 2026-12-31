@@ -9,7 +9,7 @@ export interface RequestContext {
   userId?: string;
   traceId?: string;
   spanId?: string;
-  // Background work (Epic Ur41rC5J): the Yew job id of the task / result
+  // Background work (Epic Ur41rC5J): the Canknowpy job id of the task / result
   // ingest / reindex page being processed, so every log line it causes -
   // integration, save, OpenSearch, embeddings, follow-ups - can be tied
   // back to it. requestId is then the Hatchet run id of that attempt.

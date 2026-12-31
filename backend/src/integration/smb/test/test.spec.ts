@@ -21,7 +21,7 @@ describe('SmbIntegration', () => {
   let root: string;
 
   beforeEach(() => {
-    workDirectory = mkdtempSync(join(tmpdir(), 'yew-smb-test-'));
+    workDirectory = mkdtempSync(join(tmpdir(), 'canknowpy-smb-test-'));
     root = join(workDirectory, 'share');
     mkdirSync(root);
     const client = join(workDirectory, 'smbclient');
@@ -50,7 +50,7 @@ describe('SmbIntegration', () => {
       {
         host: 'nas',
         share: 'docs',
-        username: 'yew',
+        username: 'canknowpy',
         password: 'p"a s$',
         ...credentials,
       },
@@ -225,7 +225,7 @@ describe('SmbIntegration', () => {
       '--workgroup',
       'OFFICE',
       '--user',
-      'yew',
+      'canknowpy',
     ]);
   });
 });

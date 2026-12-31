@@ -3,7 +3,7 @@
 For testing only: it indexes no real data. Adding it checks that the
 scheduler, the task worker and result ingest are running end to end. The
 manifest's `notice` says so in the UI, and `display: "internal"` opens its
-results in Yew's own panel.
+results in Canknowpy's own panel.
 
 ## Task Flow
 

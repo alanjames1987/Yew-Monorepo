@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-/* The Yew font: the visitor's own system UI font (San Francisco on macOS,
+/* The Canknowpy font: the visitor's own system UI font (San Francisco on macOS,
    Segoe UI on Windows, Noto Sans/Cantarell on Linux). The app sets the
    standard; answers, the docs and the website use exactly these stacks.
    Spelled out instead of relying on Tailwind's defaults, which changed

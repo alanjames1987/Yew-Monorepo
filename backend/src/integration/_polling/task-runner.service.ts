@@ -37,7 +37,7 @@ import {
  *   events     -> 'waiting' (job), 'active' (job), 'completed' (job, result),
  *                 'failed' (job, error) - emitted from this process
  *
- * Job identity: every run carries Yew's own job id in Hatchet's
+ * Job identity: every run carries Canknowpy's own job id in Hatchet's
  * additionalMetadata (`yewJobId`). For producer-deduped tasks that is the
  * content-derived id from PollingProducer.generateJobId, so the task ledger
  * (bull_job_id column) keeps the same ids as under Bull. Retries get a fresh
@@ -52,7 +52,7 @@ export const TASK_RUNNER_TASK_NAME = 'run-integration-task';
 
 const YEW_JOB_ID_KEY = 'yewJobId';
 
-// Hatchet's defaults would break Yew: a 60s execution timeout (image-subtitle
+// Hatchet's defaults would break Canknowpy: a 60s execution timeout (image-subtitle
 // OCR runs for minutes) and a 5m schedule timeout (a backfill of thousands of
 // tasks waits far longer than that in the queue, so most would be cancelled).
 const EXECUTION_TIMEOUT = '1h';
@@ -181,23 +181,23 @@ export type TaskRunnerHandler = (
 type TaskRunnerTask = TaskWorkflowDeclaration<JsonObject, JsonObject>;
 
 export interface TaskRunnerAddOptions {
-  // Yew job id; omitted for retries, which get a random one.
+  // Canknowpy job id; omitted for retries, which get a random one.
   jobId?: string;
-  // Yew priority, 1 (highest) .. 10 (lowest), as used by PollingProducer.
+  // Canknowpy priority, 1 (highest) .. 10 (lowest), as used by PollingProducer.
   priority?: number;
   // Run after this many ms instead of immediately.
   delayMs?: number;
 }
 
 /**
- * Hatchet has three priority levels (higher runs first); Yew's producer uses
+ * Hatchet has three priority levels (higher runs first); Canknowpy's producer uses
  * 1..10 (lower runs first, one step per follow-up generation). Fresh `start`
  * tasks stay highest, the first couple of generations middle, deep backfill
  * lowest.
  */
-export function toHatchetPriority(yewPriority: number): Priority {
-  if (yewPriority <= 1) return Priority.HIGH;
-  if (yewPriority <= 3) return Priority.MEDIUM;
+export function toHatchetPriority(priority: number): Priority {
+  if (priority <= 1) return Priority.HIGH;
+  if (priority <= 3) return Priority.MEDIUM;
   return Priority.LOW;
 }
 
@@ -335,7 +335,7 @@ export class TaskRunnerService
     return { id };
   }
 
-  /** Yew job ids of every queued or running task (for the ledger reconcile). */
+  /** Canknowpy job ids of every queued or running task (for the ledger reconcile). */
   async getLiveJobIds(): Promise<string[]> {
     const ids: string[] = [];
     const since = new Date(Date.now() - LIVE_RUN_LOOKBACK_MS);

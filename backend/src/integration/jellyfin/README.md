@@ -5,7 +5,7 @@ subtitles, so a title is searchable by what it's about, who's in it and
 what's said. Each subtitle track is one result, starting with its item's
 description; an item with no subtitles is one description-only result.
 Clicking a result opens the item in Jellyfin's web UI. Text tracks are
-downloaded as SRT; image tracks (DVD and Blu-ray) are OCR'd on the Yew
+downloaded as SRT; image tracks (DVD and Blu-ray) are OCR'd on the Canknowpy
 server.
 
 Talks to the Jellyfin HTTP API with the built-in `fetch`.

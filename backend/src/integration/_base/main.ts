@@ -175,7 +175,7 @@ export abstract class BaseAuthCredentials {
 /**
  * Whether an integration can run on this install. Most integrations can
  * always run and don't implement anything. One that needs something outside
- * Yew - its own container, like the crawler's headless browser - adds a
+ * Canknowpy - its own container, like the crawler's headless browser - adds a
  * static `checkAvailability(): Promise<IntegrationAvailability>` to its
  * class. The backend reports the result with the integration (GET
  * /v1/integration), and the frontend warns with this text when `available`
