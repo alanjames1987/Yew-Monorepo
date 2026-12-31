@@ -93,8 +93,8 @@ It makes you feel overwhelmed and triggers episodes of depression and anxiety.
 
 If only you had a buddy or friend to complete all these task with.
 
-You think this as you are carving a cute animal figure into a piece of yew wood.
+You think this as you are carving a cute animal figure into a piece of wood.
 
-As soon as you finish carving your cute little yew wood creature it comes to life. Now it's your responsibility to help Yew survive by completing the your everyday task together, helping each other along the way.
+As soon as you finish carving your cute little wooden creature it comes to life. Now it's your responsibility to help Canknowpy survive by completing the your everyday task together, helping each other along the way.
 
 -->

@@ -100,7 +100,7 @@ import { RootController } from './app.controller';
       port: parseInt(POSTGRES_PORT) || 5432,
       username: POSTGRES_USERNAME || 'postgres',
       password: POSTGRES_PASSWORD || 'postgres',
-      database: POSTGRES_DB || 'yew',
+      database: POSTGRES_DB || 'canknowpy',
       ssl: postgresSslOption(POSTGRES_SSL),
       autoLoadEntities: true,
       // Migrations are the only schema-management mechanism now, for

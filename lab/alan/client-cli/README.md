@@ -1,7 +1,7 @@
 # client-cli
 
 An AWS-CLI-style dev tool for authenticating and issuing commands against a
-**running Yew Search backend, over its HTTP API** - so you can drive the
+**running Canknowpy backend, over its HTTP API** - so you can drive the
 whole API from a terminal instead of the frontend. It's optimized for
 dev/test speed and automation, not consumer polish.
 
@@ -19,15 +19,15 @@ session gets you in, and the logged-in user also needs the matching grant
 ```bash
 cd lab/alan/client-cli
 npm install
-npm link   # optional: puts `yew` on your PATH
+npm link   # optional: puts `canknowpy` on your PATH
 ```
 
-Without `npm link`, run everything as `node bin/yew.js <command> ...` instead
-of `yew <command> ...`. Run `yew --help` any time for the full command list.
+Without `npm link`, run everything as `node bin/canknowpy.js <command> ...` instead
+of `canknowpy <command> ...`. Run `canknowpy --help` any time for the full command list.
 
 ## Auth
 
-### `yew auth --url=<baseUrl> --email=<email>`
+### `canknowpy auth --url=<baseUrl> --email=<email>`
 
 Prompts for your password (masked), logs in via `POST /v1/user-session`, and
 saves the session cookie to `session.json` at the project root (gitignored),
@@ -48,10 +48,10 @@ and a "prod" session are just two entries keyed by their base URLs. With
 exactly one saved session you can omit `--url` and it's inferred; with zero
 or several (dev and prod both saved), `--url` is required on every call.
 Sessions expire server-side, so if commands start failing with a 401, run
-`yew auth` again.
+`canknowpy auth` again.
 
-There's no `yew logout` convenience command - to log out locally, delete that
-URL's entry from `session.json` (or run `yew auth` again to overwrite it).
+There's no `canknowpy logout` convenience command - to log out locally, delete that
+URL's entry from `session.json` (or run `canknowpy auth` again to overwrite it).
 `user-session-delete-current` (below) is a different thing: a real
 server-side session revocation via the API itself.
 
@@ -62,76 +62,76 @@ nothing is needed. If it's in more, name one, or requests fail with
 `organization.required`:
 
 ```bash
-YEW_ORGANIZATION_ID=<organization id> node bin/yew.js user-integration-read-many
+CANKNOWPY_ORGANIZATION_ID=<organization id> node bin/canknowpy.js user-integration-read-many
 ```
 
 ## User
 
-### `yew user-sign-up-status-read-one [--url=<baseUrl>]`
+### `canknowpy user-sign-up-status-read-one [--url=<baseUrl>]`
 
 `GET /v1/user/sign-up-status`. No auth. `firstRun` is true while the server
 has no accounts; `canSignUp` says whether `user-sign-up` would work now (first
 run, or the server sets `ALLOW_SIGNUP`).
 
-### `yew user-sign-up --email=<email> --organization=<name> [--name=<name>] [--url=<baseUrl>]`
+### `canknowpy user-sign-up --email=<email> --organization=<name> [--name=<name>] [--url=<baseUrl>]`
 
 `POST /v1/user/sign-up`. No auth. Prompts for a password. Makes an account and
 an organization it owns; on first run that organization is the server's
 default one. Fails with a 403 (`SIGN_UP_CLOSED`) after first run unless the
 server sets `ALLOW_SIGNUP`. The backend logs the new account in on the same
-request, so the CLI saves the returned cookie to `session.json` as `yew auth`
+request, so the CLI saves the returned cookie to `session.json` as `canknowpy auth`
 would.
 
 There's no command to make an account for someone else: people join by
 accepting an invitation.
 
-### `yew user-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
+### `canknowpy user-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
 `GET /v1/user`. Requires a saved session.
 
-### `yew user-read-current [--url=<baseUrl>]`
+### `canknowpy user-read-current [--url=<baseUrl>]`
 
 `GET /v1/user/me`. Requires a saved session. Reads the logged-in user.
 
-### `yew user-read-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-read-one --id=<id> [--url=<baseUrl>]`
 
 `GET /v1/user/:id`. Requires a saved session.
 
-### `yew user-update-one --id=<id> --name=<name> [--url=<baseUrl>]`
+### `canknowpy user-update-one --id=<id> --name=<name> [--url=<baseUrl>]`
 
 `PATCH /v1/user/:id`. Requires a saved session. You can only update your
 own account. Only `name` is updatable through the API; there's no way to
 change a password yet.
 
-### `yew user-delete-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-delete-one --id=<id> [--url=<baseUrl>]`
 
 `DELETE /v1/user/:id`. Requires a saved session. You can only delete your
 own account. **Destructive and irreversible.**
 
 ## User Session
 
-### `yew user-session-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
+### `canknowpy user-session-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
 `GET /v1/user-session`. Requires a saved session. Lists the logged-in user's
 own sessions (server-scoped by `req.session.userId`) - useful for auditing
 active logins across devices before revoking one.
 
-### `yew user-session-read-current [--url=<baseUrl>]`
+### `canknowpy user-session-read-current [--url=<baseUrl>]`
 
 `GET /v1/user-session/me`. Requires a saved session.
 
-### `yew user-session-read-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-session-read-one --id=<id> [--url=<baseUrl>]`
 
 `GET /v1/user-session/:id`. Requires a saved session.
 
-### `yew user-session-delete-current [--url=<baseUrl>]`
+### `canknowpy user-session-delete-current [--url=<baseUrl>]`
 
 `DELETE /v1/user-session/me`. Requires a saved session. Destroys the session
 belonging to whichever cookie made the call - a real server-side logout.
 **Does not touch the local `session.json` entry** - it'll still hold the now
--invalid cookie until you run `yew auth` again or remove it by hand.
+-invalid cookie until you run `canknowpy auth` again or remove it by hand.
 
-### `yew user-session-delete-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-session-delete-one --id=<id> [--url=<baseUrl>]`
 
 `DELETE /v1/user-session/:id`. Requires a saved session. Revokes a specific
 session by id (e.g. one you saw in `user-session-read-many` from another
@@ -143,22 +143,22 @@ These list the *types* of integrations the server knows about (gmail,
 crawler, ftp, etc.) - not a specific user's connections (that's
 `user-integration-*` below).
 
-### `yew integration-read-many [--q=<term>] [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
+### `canknowpy integration-read-many [--q=<term>] [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
 `GET /v1/integration`. Requires a saved session.
 
-### `yew integration-read-one --domain=<domain> [--url=<baseUrl>]`
+### `canknowpy integration-read-one --domain=<domain> [--url=<baseUrl>]`
 
 `GET /v1/integration/:domain`. Requires a saved session.
 
-### `yew integration-icon-read-one --domain=<domain> [--out=<path>] [--url=<baseUrl>]`
+### `canknowpy integration-icon-read-one --domain=<domain> [--out=<path>] [--url=<baseUrl>]`
 
 `GET /v1/integration/:domain/icon.png`. Requires a saved session. Saves the
 PNG to disk (default `<domain>-icon.png` in the current directory).
 
 ## User Integration
 
-### `yew user-integration-create-one --domain=<domain> [--name=<name>] [--config=<json>] [--poll-interval-minutes=<n>] [--url=<baseUrl>]`
+### `canknowpy user-integration-create-one --domain=<domain> [--name=<name>] [--config=<json>] [--poll-interval-minutes=<n>] [--url=<baseUrl>]`
 
 `POST /v1/user-integration`. Requires a saved session. `--config` takes a raw
 JSON string.
@@ -172,7 +172,7 @@ JSON string.
 - Doesn't fit OAuth-based integrations (gmail) well, since there's nothing to
   hand-type - use `user-integration-authorize` for those instead.
 
-### `yew user-integration-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
+### `canknowpy user-integration-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
 `GET /v1/user-integration`. Requires a saved session. Lists the logged-in
 user's integrations with their sync status.
@@ -180,11 +180,11 @@ user's integrations with their sync status.
 The backend also supports filtering by `inUserIds`/`ninUserIds`,
 `integrationDomain` and `syncStatus` - not wired up as flags here yet.
 
-### `yew user-integration-read-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-integration-read-one --id=<id> [--url=<baseUrl>]`
 
 `GET /v1/user-integration/:id`. Requires a saved session.
 
-### `yew user-integration-update-one --id=<id> [--name=<name>] [--credentials=<json>] [--config=<json>] [--poll-interval-minutes=<n>] [--sync-status=active|paused] [--url=<baseUrl>]`
+### `canknowpy user-integration-update-one --id=<id> [--name=<name>] [--credentials=<json>] [--config=<json>] [--poll-interval-minutes=<n>] [--sync-status=active|paused] [--url=<baseUrl>]`
 
 `PATCH /v1/user-integration/:id`. Requires a saved session. Unlike
 `user-integration-create-one`'s manifest-driven interactive prompts, this is
@@ -193,20 +193,20 @@ JSON string (e.g. `--credentials='{"refreshToken":"..."}'`) instead of
 re-walking every manifest field, since you're usually only changing one
 thing.
 
-### `yew user-integration-delete-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-integration-delete-one --id=<id> [--url=<baseUrl>]`
 
 `DELETE /v1/user-integration/:id`. Requires a saved session. **Destructive**
 - disconnects the integration (does not delete previously synced content;
 see `user-integration-content-read-many` to check).
 
-### `yew user-integration-reauth-url-read-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-integration-reauth-url-read-one --id=<id> [--url=<baseUrl>]`
 
 `GET /v1/user-integration/:id/reauth-url`. Requires a saved session. For an
 *existing* user integration that needs re-authentication
 (`syncStatus: reauth_required`). Prints the OAuth URL - open it in a browser
 to finish; the CLI can't complete an OAuth consent flow itself.
 
-### `yew user-integration-authorize --domain=<domain> [--url=<baseUrl>]`
+### `canknowpy user-integration-authorize --domain=<domain> [--url=<baseUrl>]`
 
 `GET /v1/user-integration/oauth/:integration/authorize`. Requires a saved
 session. The entry point for connecting a *new* OAuth-based integration
@@ -219,7 +219,7 @@ Use the Hatchet dashboard or the backend logs to see what's queued.
 
 ## User Integration Content
 
-### `yew user-integration-content-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
+### `canknowpy user-integration-content-read-many [--skip=<n>] [--limit=<n>] [--sort-key=<key>] [--sort-value=<asc|desc>] [--url=<baseUrl>]`
 
 `GET /v1/user-integration-content`. Requires a saved session. Lists synced
 content (emails, messages, crawled pages, etc.) the logged-in user can see.
@@ -229,15 +229,15 @@ The backend also supports filtering by `inUserIds`/`ninUserIds`,
 `inIntegrationDomains`/`ninIntegrationDomains`, and
 `inExternalIds`/`ninExternalIds` - not wired up as flags here yet.
 
-### `yew user-integration-content-read-one --id=<id> [--url=<baseUrl>]`
+### `canknowpy user-integration-content-read-one --id=<id> [--url=<baseUrl>]`
 
 `GET /v1/user-integration-content/:id`. Requires a saved session.
 
 ## Search
 
-### `yew search --q=<query> [--limit=<n>] [--skip=<n>] [--created-at-from=<isoDate>] [--created-at-to=<isoDate>] [--in-user-integration-ids=<id1,id2>] [--nin-user-integration-ids=<id1,id2>] [--embedding-config-id=<id>] [--rerank-config-id=<id>] [--url=<baseUrl>]`
+### `canknowpy search --q=<query> [--limit=<n>] [--skip=<n>] [--created-at-from=<isoDate>] [--created-at-to=<isoDate>] [--in-user-integration-ids=<id1,id2>] [--nin-user-integration-ids=<id1,id2>] [--embedding-config-id=<id>] [--rerank-config-id=<id>] [--url=<baseUrl>]`
 
-### `yew search --search-query-id=<id> [--limit=<n>] [--skip=<n>] [--url=<baseUrl>]`
+### `canknowpy search --search-query-id=<id> [--limit=<n>] [--skip=<n>] [--url=<baseUrl>]`
 
 Requires a saved session. Searches the logged-in user's synced content (results are the same `UserIntegrationContent` shape
 as `user-integration-content-read-many`).
@@ -260,19 +260,19 @@ new history entry.
 
 Not versioned under `/v1`.
 
-### `yew health [--url=<baseUrl>]`
+### `canknowpy health [--url=<baseUrl>]`
 
 `GET /health`. No auth. Overall `healthy`/`unhealthy` status plus a check per
 component (Postgres, OpenSearch, ...), memory, uptime and version.
 
-### `yew health-status [--url=<baseUrl>]`
+### `canknowpy health-status [--url=<baseUrl>]`
 
 `GET /health/status`. Requires a saved session (no grant needed). Liveness,
 readiness, live database checks, registered integrations and argon2 *hashes*
 of configured secrets - never the secrets themselves. Hashes are salted, so
 they confirm a secret is set, not that two calls match.
 
-### `yew metrics [--url=<baseUrl>]`
+### `canknowpy metrics [--url=<baseUrl>]`
 
 `GET /metrics`. No auth. Prometheus metrics in plain-text exposition format.
 

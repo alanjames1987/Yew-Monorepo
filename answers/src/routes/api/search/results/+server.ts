@@ -4,7 +4,7 @@ import {
   createSearch,
   readResults,
   readSearchQueryId,
-} from '#lib/server/yew.js';
+} from '#lib/server/canknowpy.js';
 import type { RequestHandler } from './$types';
 
 const PER_PAGE = 10;

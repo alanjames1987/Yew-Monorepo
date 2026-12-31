@@ -8,7 +8,7 @@
   import { onMount } from 'svelte';
   import { Moon, Sun } from 'lucide-svelte';
 
-  const STORAGE_KEY = 'yew-theme-preference';
+  const STORAGE_KEY = 'canknowpy-theme-preference';
 
   let dark = $state(false);
 

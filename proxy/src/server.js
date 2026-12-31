@@ -4,13 +4,11 @@ const http = require('http');
 
 const { rotateIdentity, getBootstrapPercent } = require('./rotate');
 
-// The YEW_ names are read as a fallback, so installs set up before the
-// Canknowpy rename keep working without changing their env.
 const HTTP_PORT = Number(
-  process.env.CANKNOWPY_PROXY_HTTP_PORT || process.env.YEW_PROXY_HTTP_PORT || 8080,
+  process.env.CANKNOWPY_PROXY_HTTP_PORT || 8080,
 );
 const TOKEN =
-  process.env.CANKNOWPY_PROXY_TOKEN || process.env.YEW_PROXY_TOKEN || '';
+  process.env.CANKNOWPY_PROXY_TOKEN || '';
 const INTERVAL_MINUTES = Number(process.env.NEW_IDENTITY_INTERVAL_MINUTES || 10);
 
 function isAuthorized(req) {
@@ -106,7 +104,7 @@ function pushVersionToLoki() {
       streams: [
         {
           stream: {
-            service: process.env.SERVICE_NAME || 'yew-proxy',
+            service: process.env.SERVICE_NAME || 'canknowpy-proxy',
             environment,
             event: 'service.version',
             level: 'info',

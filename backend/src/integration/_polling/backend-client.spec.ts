@@ -54,7 +54,7 @@ describe('BackendClient', () => {
       body: { userIntegrationId: 'ui-1', externalIds: ['a', 'b'] },
       headers: {
         'Content-Type': 'application/json',
-        'x-yew-worker-token': 'worker-secret',
+        'x-canknowpy-worker-token': 'worker-secret',
       },
     });
   });

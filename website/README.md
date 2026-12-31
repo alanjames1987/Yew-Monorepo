@@ -49,7 +49,7 @@ The Integrations pages also read this one when they render, not at build time:
 
 | Var           | Default                     |
 | ------------- | --------------------------- |
-| `YEW_API_URL` | `https://api.canknowpy.com` |
+| `CANKNOWPY_API_URL` | `https://api.canknowpy.com` |
 
 ## Docker
 

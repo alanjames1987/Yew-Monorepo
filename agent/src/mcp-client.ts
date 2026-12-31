@@ -14,7 +14,7 @@ export interface McpTool {
 
 // Header naming the user search an agent run answers (qpjOXRxe). Must match
 // PARENT_SEARCH_QUERY_ID_HEADER in backend/src/mcp/tools/search.tool.ts.
-export const PARENT_SEARCH_QUERY_ID_HEADER = "x-yew-parent-search-query-id";
+export const PARENT_SEARCH_QUERY_ID_HEADER = "x-canknowpy-parent-search-query-id";
 
 // The headers every MCP call carries: whichever credential authenticated the
 // originating request (an API-key Authorization header when present,

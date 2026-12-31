@@ -7,7 +7,7 @@ async function run(argv) {
   const args = parseArgs(argv);
 
   if (!args.id) {
-    throw new CliError("Usage: yew user-delete-one --id=<id> [--url=<baseUrl>]");
+    throw new CliError("Usage: canknowpy user-delete-one --id=<id> [--url=<baseUrl>]");
   }
 
   const { url, cookie } = resolveTarget(args, { requireAuth: true });

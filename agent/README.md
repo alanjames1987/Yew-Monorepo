@@ -61,7 +61,7 @@ the person's own configs in Canknowpy; nothing is built in.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `MCP_SERVER_URL` | (required) | The backend's MCP endpoint, e.g. `http://yew-backend:8443/mcp`. The service won't start without it. |
+| `MCP_SERVER_URL` | (required) | The backend's MCP endpoint, e.g. `http://canknowpy-backend:8443/mcp`. The service won't start without it. |
 | `HTTP_PORT` | `8600` | Port for `/health` and `/run`. |
 | `WATCHDOG_TIMEOUT_MS` | `60000` | How long a run can go without progress before it ends with an error. |
 | `LOKI_URL` | (unset) | If set, the agent logs its version to Loki on startup. |

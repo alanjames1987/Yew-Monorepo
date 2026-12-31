@@ -8,8 +8,8 @@ import { z } from 'astro/zod';
 // The blog at /blog (src/pages/blog). One Markdown/MDX file per post, named
 // like a backend migration: <epoch ms>-<slug>.md (`date +%s%3N` for the
 // timestamp). The timestamp keeps the folder in creation order and is
-// stripped from the URL, so 1795936421648-announcing-yew-search.md is served
-// at /blog/announcing-yew-search. The build fails on a file without the
+// stripped from the URL, so 1795936421648-announcing-canknowpy.md is served
+// at /blog/announcing-canknowpy. The build fails on a file without the
 // prefix. Posts with draft: true or a future publishDate are left off the
 // site; publishDate, not the timestamp, decides the order on the page.
 const BLOG_FILE_NAME = /^(\d{13})-([a-z0-9-]+)\.mdx?$/;
@@ -22,7 +22,7 @@ const blogCollection = defineCollection({
       const match = BLOG_FILE_NAME.exec(entry);
       if (!match) {
         throw new Error(
-          `Blog post "${entry}" must be named <epoch ms>-<slug>.md, e.g. 1795936421648-announcing-yew-search.md`,
+          `Blog post "${entry}" must be named <epoch ms>-<slug>.md, e.g. 1795936421648-announcing-canknowpy.md`,
         );
       }
       return match[2];

@@ -92,7 +92,7 @@ Canknowpy runs on your own hardware:
                                                   └──────────────┘
 
 Optional: agent service (agent/), calls the backend's MCP server
-Optional: headless-crawler + yew-proxy, used by the Crawler integration
+Optional: headless-crawler + canknowpy-proxy, used by the Crawler integration
 ```
 
 The basic homelab install is five containers: postgres, opensearch, hatchet, backend, frontend (see [Install With Docker](/homelab/installation/docker)). The agent and the web crawler are add-ons with their own compose files (see [Agent](/homelab/add-ons/agent) and [Web Crawler](/homelab/add-ons/web-crawler)).

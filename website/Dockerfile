@@ -46,7 +46,7 @@ ENV VERSION=${VERSION_TAG}
 COPY push-version.js ./push-version.js
 
 # Astro's Node server: the built pages, plus the Integrations pages it renders
-# on each request from the live API (YEW_API_URL, https://api.canknowpy.com by
+# on each request from the live API (CANKNOWPY_API_URL, https://api.canknowpy.com by
 # default)
 ENV HOST=0.0.0.0
 ENV PORT=8443

@@ -31,7 +31,7 @@ import type { TaskEventMessage } from './task-event';
  * process, while workers still run inside the backend) and WORKER_API_TOKEN.
  */
 
-const TOKEN_HEADER = 'x-yew-worker-token';
+const TOKEN_HEADER = 'x-canknowpy-worker-token';
 const OAUTH_WAIT_INTERVAL_MS = 500;
 const OAUTH_WAIT_ATTEMPTS = 60; // 30s, same as CredentialService
 

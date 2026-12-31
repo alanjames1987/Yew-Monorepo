@@ -1,8 +1,8 @@
-# Yew Proxy
+# Canknowpy Proxy
 
 A Tor proxy for the web crawler add-on: a homelab privacy feature.
 
-When Yew crawls a website for you, the requests come from your own
+When Canknowpy crawls a website for you, the requests come from your own
 network, and every site you crawl would otherwise see your home IP
 address. Running the crawler's traffic through Tor keeps your home address
 private. This is what Tor is built for. It's free and legal, just slow,
@@ -30,7 +30,7 @@ backend's Crawler integration calls `/rotate-identity` (see below).
   rotation logic on a schedule. Set to `0` to disable and rely solely on
   `/rotate-identity`.
 - Every rotation logs `Identity rotated (scheduled)` or
-  `Identity rotated (on-demand)`, so `docker logs yew-proxy` shows the timer
+  `Identity rotated (on-demand)`, so `docker logs canknowpy-proxy` shows the timer
   is actually firing.
 
 ## Who Calls `/rotate-identity`
@@ -38,7 +38,7 @@ backend's Crawler integration calls `/rotate-identity` (see below).
 The Crawler integration. When a rendered page comes back with a
 status in the backend's `HEADLESS_CRAWLER_ROTATE_ON_STATUS` (default
 `429,503`), the crawler POSTs to `HEADLESS_CRAWLER_PROXY_ROTATE_URL`
-(e.g. `http://yew-proxy:8080/rotate-identity`) with
+(e.g. `http://canknowpy-proxy:8080/rotate-identity`) with
 `HEADLESS_CRAWLER_PROXY_ROTATE_TOKEN` (the same value as `CANKNOWPY_PROXY_TOKEN`),
 then fails the task as retryable so it re-runs through the new exit.
 `SIGNAL NEWNYM` only changes circuits for new connections; every
@@ -49,8 +49,8 @@ headless-crawler render launches a fresh browser, so the retry gets one.
 | Var | Default | Purpose |
 | --- | --- | --- |
 | `NEW_IDENTITY_INTERVAL_MINUTES` | `10` | Scheduled rotation interval. `0` disables the timer. |
-| `CANKNOWPY_PROXY_TOKEN` | (unset) | Bearer token required for `/rotate-identity`. Unset = endpoint disabled. The old name `YEW_PROXY_TOKEN` still works. |
-| `CANKNOWPY_PROXY_HTTP_PORT` | `8080` | Port for the control HTTP server. The old name `YEW_PROXY_HTTP_PORT` still works. |
+| `CANKNOWPY_PROXY_TOKEN` | (unset) | Bearer token required for `/rotate-identity`. Unset = endpoint disabled. |
+| `CANKNOWPY_PROXY_HTTP_PORT` | `8080` | Port for the control HTTP server. |
 | `TOR_CONTROL_PORT` | `9051` | Control port the server connects to. Must match `torrc`. |
 | `TOR_COOKIE_PATH` | `/var/lib/tor/control_auth_cookie` | Control-port auth cookie. |
 | `LOKI_URL` | (unset) | If set, logs the running version to Loki on startup. |
@@ -58,7 +58,7 @@ headless-crawler render launches a fresh browser, so the retry gets one.
 
 The SOCKS port (9050) isn't an env var: it's fixed in `torrc`. The backend
 points the headless browser at it with `HEADLESS_CRAWLER_PROXY_SERVER`
-(e.g. `socks5://yew-proxy:9050`).
+(e.g. `socks5://canknowpy-proxy:9050`).
 
 ## Notes From Building This
 

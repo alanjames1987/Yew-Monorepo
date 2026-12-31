@@ -5,7 +5,7 @@
  */
 
 // Read when the page renders, not when the site is built
-const apiUrl = (process.env.YEW_API_URL || 'https://api.canknowpy.com').replace(
+const apiUrl = (process.env.CANKNOWPY_API_URL || 'https://api.canknowpy.com').replace(
   /\/+$/,
   '',
 );

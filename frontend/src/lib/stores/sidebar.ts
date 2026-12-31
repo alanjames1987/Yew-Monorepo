@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 
-const STORAGE_KEY = 'yew-sidebar-open';
+const STORAGE_KEY = 'canknowpy-sidebar-open';
 
 // Storage access can throw (blocked site data, private windows), and the
 // sidebar must still work without it.

@@ -54,7 +54,7 @@ describe('IntegrationWorkerModule', () => {
 
     expect(app.get(PollingProcessor)).toBeDefined();
     expect(hatchet.worker).toHaveBeenCalledWith(
-      'yew-task-runner',
+      'canknowpy-task-runner',
       expect.objectContaining({
         workflows: [expect.objectContaining({ name: 'run-integration-task' })],
       }),

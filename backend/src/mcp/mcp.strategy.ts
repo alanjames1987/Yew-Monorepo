@@ -9,7 +9,7 @@ import { McpStrategy, StreamableHttpTransport } from '@rekog/mcp-nest';
 export const mcpTransport = new StreamableHttpTransport();
 
 export const mcpStrategy = new McpStrategy({
-  name: 'yew-search-mcp',
+  name: 'canknowpy-mcp',
   version: '0.0.1-experimental',
   transports: [mcpTransport],
 });

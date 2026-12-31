@@ -118,13 +118,13 @@ These run on every push to any branch:
 ### Manual Build Workflows
 
 Five manual workflows, named `Manual -> <Name>`:
-- **Manual -> Build Backend** - pushes `ghcr.io/<owner>/yew-backend`
-- **Manual -> Build Frontend** - pushes `ghcr.io/<owner>/yew-frontend`
-- **Manual -> Build Docs** - pushes `ghcr.io/<owner>/yew-docs`
-- **Manual -> Build Website** - pushes `ghcr.io/<owner>/yew-website`
+- **Manual -> Build Backend** - pushes `ghcr.io/<owner>/canknowpy-backend`
+- **Manual -> Build Frontend** - pushes `ghcr.io/<owner>/canknowpy-frontend`
+- **Manual -> Build Docs** - pushes `ghcr.io/<owner>/canknowpy-docs`
+- **Manual -> Build Website** - pushes `ghcr.io/<owner>/canknowpy-website`
 - **Manual -> Hello World** - builds the `hello-world` integration test image
 
-The image names have a `yew-` prefix, unlike the GitLab registry names.
+The image names have a `canknowpy-` prefix, unlike the GitLab registry names.
 
 Each workflow has one `tag` input (default `latest`) with no CalVer validation. Images are tagged with that value and with the commit SHA.
 
@@ -201,7 +201,7 @@ To see tags, go to **Deploy → Container Registry** in the GitLab project and o
 
 **Location:** `ghcr.io/<owner>/`
 
-**Images:** `yew-backend`, `yew-frontend`, `yew-docs`, `yew-website`
+**Images:** `canknowpy-backend`, `canknowpy-frontend`, `canknowpy-docs`, `canknowpy-website`
 
 To see tags, open **Packages** in the repository's right sidebar.
 

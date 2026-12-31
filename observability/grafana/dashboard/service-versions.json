@@ -1,6 +1,6 @@
 {
   "uid": "service-versions",
-  "title": "Yew Service Versions",
+  "title": "Canknowpy Service Versions",
   "tags": ["loki", "versions", "deploy"],
   "timezone": "browser",
   "schemaVersion": 39,

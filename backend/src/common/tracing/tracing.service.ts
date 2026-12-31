@@ -8,7 +8,7 @@ export class CustomTracingService implements OnModuleInit {
   private readonly tracer;
 
   constructor() {
-    this.tracer = trace.getTracer('yew-backend');
+    this.tracer = trace.getTracer('canknowpy-backend');
   }
 
   onModuleInit() {}

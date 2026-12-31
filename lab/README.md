@@ -6,7 +6,7 @@
 
 ## About
 
-This is the lab for the Yew Monorepo. It has two purposes:
+This is the lab for the Canknowpy Monorepo. It has two purposes:
 
 1. **Scripted testing** - reproducible scripts that exercise the running system (queue triggers, connection tests, API smoke tests). These are the approved alternative to manual UI testing.
 2. **Experimental code** - ideas, prototypes, and exploratory work that is not yet ready for the main project.

@@ -1,6 +1,6 @@
 ---
 name: trello
-description: Use when reading, creating, labeling, or moving cards on the Yew Search Trello board - ticket work, triage, or board organization.
+description: Use when reading, creating, labeling, or moving cards on the Canknowpy Trello board - ticket work, triage, or board organization.
 ---
 
 # Skill: Trello

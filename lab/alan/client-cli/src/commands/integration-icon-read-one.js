@@ -11,7 +11,7 @@ async function run(argv) {
 
   if (!args.domain) {
     throw new CliError(
-      "Usage: yew integration-icon-read-one --domain=<domain> [--out=<path>] [--url=<baseUrl>]",
+      "Usage: canknowpy integration-icon-read-one --domain=<domain> [--out=<path>] [--url=<baseUrl>]",
     );
   }
 

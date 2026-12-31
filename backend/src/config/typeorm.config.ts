@@ -69,7 +69,7 @@ export default new DataSource({
   port: parseInt(POSTGRES_PORT || '5432'),
   username: POSTGRES_USERNAME || 'postgres',
   password: POSTGRES_PASSWORD || 'postgres',
-  database: POSTGRES_DB || 'yew',
+  database: POSTGRES_DB || 'canknowpy',
   ssl: postgresSslOption(POSTGRES_SSL),
 
   // Explicitly list all entities

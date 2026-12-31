@@ -51,7 +51,7 @@ Backend serves on `http://localhost:8443`, frontend on `http://localhost:5173`.
 ```bash
 cp .env.example .env   # repo root, first time only
 docker compose up -d   # repo root
-docker compose ps      # expect postgres, yew-backend, yew-frontend
+docker compose ps      # expect postgres, canknowpy-backend, canknowpy-frontend
 ```
 
 Backend serves on `http://localhost:8443`, frontend on `http://localhost:3000`.
@@ -61,17 +61,17 @@ container runs the OpenSearch migrations before it starts, and there's no
 OpenSearch service in the root compose, so it fails. Use the native flow
 for real work.
 
-To watch logs in this flow: `docker compose logs -f yew-backend` (see
+To watch logs in this flow: `docker compose logs -f canknowpy-backend` (see
 `ai/skills/tail-logs/SKILL.md` for more on this).
 
 ## Confirming the stack is actually healthy
 
 Don't just trust that the processes started - verify, using
-`ai/skills/client-cli/SKILL.md`'s `yew` tool:
+`ai/skills/client-cli/SKILL.md`'s `canknowpy` tool:
 
 ```bash
-yew health --url=http://localhost:8443          # expect "status": "healthy"
-yew health-status --url=http://localhost:8443   # needs a session; Postgres and OpenSearch healthy
+canknowpy health --url=http://localhost:8443          # expect "status": "healthy"
+canknowpy health-status --url=http://localhost:8443   # needs a session; Postgres and OpenSearch healthy
 ```
 
 If either fails, check the backend's own stdout/logs first (see

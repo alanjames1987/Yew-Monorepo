@@ -13,7 +13,7 @@ function resolveUrl(args) {
   if (urls.length === 0) {
     throw new CliError(
       "No --url provided and no saved sessions found. Pass --url=<baseUrl>, " +
-        "or run `yew auth --url=<baseUrl> --email=<email>` first.",
+        "or run `canknowpy auth --url=<baseUrl> --email=<email>` first.",
     );
   }
 
@@ -29,7 +29,7 @@ function resolveTarget(args, { requireAuth = false } = {}) {
 
   if (requireAuth && (!session || !session.cookie)) {
     throw new CliError(
-      `No saved session for ${url}. Run: yew auth --url=${url} --email=<email>`,
+      `No saved session for ${url}. Run: canknowpy auth --url=${url} --email=<email>`,
     );
   }
 

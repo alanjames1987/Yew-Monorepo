@@ -21,12 +21,12 @@ async function run(argv) {
 
   if (!args.q && !args.searchQueryId) {
     throw new CliError(
-      "Usage: yew search --q=<query> [--limit=<n>] [--skip=<n>] " +
+      "Usage: canknowpy search --q=<query> [--limit=<n>] [--skip=<n>] " +
         "[--created-at-from=<isoDate>] [--created-at-to=<isoDate>] " +
         "[--in-user-integration-ids=<id1,id2>] [--nin-user-integration-ids=<id1,id2>] " +
         "[--embedding-config-id=<id>] [--rerank-config-id=<id>] " +
         "[--url=<baseUrl>]\n" +
-        "   or: yew search --search-query-id=<id> [--limit=<n>] [--skip=<n>] [--url=<baseUrl>]",
+        "   or: canknowpy search --search-query-id=<id> [--limit=<n>] [--skip=<n>] [--url=<baseUrl>]",
     );
   }
 

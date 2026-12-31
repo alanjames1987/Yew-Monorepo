@@ -36,7 +36,7 @@ export class CustomLoggerService extends NestLogger implements LoggerService {
 
     // Load configuration from secrets
     this.lokiUrl = LOKI_URL || '';
-    this.serviceName = SERVICE_NAME || 'yew-backend';
+    this.serviceName = SERVICE_NAME || 'canknowpy-backend';
     this.environment = NODE_ENV || 'development';
   }
 

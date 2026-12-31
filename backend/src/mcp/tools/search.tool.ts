@@ -20,7 +20,8 @@ import { callerOf, UserCaller } from '../../common/permission/caller';
 // Must match PARENT_SEARCH_QUERY_ID_HEADER in agent/src/mcp-client.ts.
 // Deliberately a header, not a tool argument: the model would otherwise have
 // to copy a UUID into every call.
-export const PARENT_SEARCH_QUERY_ID_HEADER = 'x-yew-parent-search-query-id';
+export const PARENT_SEARCH_QUERY_ID_HEADER =
+  'x-canknowpy-parent-search-query-id';
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

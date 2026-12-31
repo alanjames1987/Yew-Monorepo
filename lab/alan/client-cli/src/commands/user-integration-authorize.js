@@ -14,7 +14,7 @@ async function run(argv) {
   const args = parseArgs(argv);
 
   if (!args.domain) {
-    throw new CliError("Usage: yew user-integration-authorize --domain=<domain> [--url=<baseUrl>]");
+    throw new CliError("Usage: canknowpy user-integration-authorize --domain=<domain> [--url=<baseUrl>]");
   }
 
   const { url, cookie } = resolveTarget(args, { requireAuth: true });

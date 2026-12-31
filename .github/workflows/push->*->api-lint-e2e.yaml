@@ -22,7 +22,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: yew_test
+          POSTGRES_DB: canknowpy_test
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -89,7 +89,7 @@ jobs:
         run: pnpm exec tsc --noEmit -p tsconfig.json
 
       # run unit tests - two Jest workers, each with its own empty database
-      # (yew_test_w1, yew_test_w2) for the entity specs; see
+      # (canknowpy_test_w1, canknowpy_test_w2) for the entity specs; see
       # test/worker-databases.ts
       - name: Run unit tests
         working-directory: ./backend
@@ -100,7 +100,7 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_USERNAME: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: yew_test
+          POSTGRES_DB: canknowpy_test
           # Other required env vars
           LOGGER: 'TRUE'
           HTTP_PORT: 8443
@@ -120,7 +120,7 @@ jobs:
       # Safe here: this Postgres service container is single-purpose for
       # this one job, not a real persistent database.
       - name: Reset test database schema
-        run: PGPASSWORD=postgres psql -h localhost -U postgres -d yew_test -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d canknowpy_test -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
 
       # run pending migrations against the now-clean schema - e2e boots
       # the real AppModule (App.init()), which no longer has
@@ -135,7 +135,7 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_USERNAME: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: yew_test
+          POSTGRES_DB: canknowpy_test
 
       # run pending OpenSearch migrations against the fresh service
       # container - see src/migrations/opensearch/run-opensearch-migrations.ts;
@@ -150,7 +150,7 @@ jobs:
           OPENSEARCH_PORT: 9200
 
       # run e2e tests - two Jest workers, each with its own copy of the
-      # migrated yew_test database and its own OpenSearch indexes; see
+      # migrated canknowpy_test database and its own OpenSearch indexes; see
       # test/worker-databases.ts
       - name: Run e2e tests
         working-directory: ./backend
@@ -190,7 +190,7 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_USERNAME: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: yew_test
+          POSTGRES_DB: canknowpy_test
           # Other required env vars
           LOGGER: 'TRUE'
           HTTP_PORT: 8443

@@ -22,15 +22,15 @@ include:
   - backend/docker-compose.yaml
   - frontend/docker-compose.yaml
 
-# headless-crawler + yew-proxy: optional JS-rendering + Tor-proxying support
+# headless-crawler + canknowpy-proxy: optional JS-rendering + Tor-proxying support
 # for the Crawler integration. Local-development scope only.
 #
-# `yew` is redeclared here (not `external: true`) because Compose's
+# `canknowpy` is redeclared here (not `external: true`) because Compose's
 # `include:` can't reconcile an `external: true` network against one owned
 # elsewhere at plan time, but merges identically-declared non-external
 # networks across included files without issue.
 networks:
-  yew:
+  canknowpy:
     driver: bridge
 
 volumes:
@@ -58,16 +58,16 @@ services:
       timeout: 5s
       retries: 20
     networks:
-      - yew
+      - canknowpy
 
-  yew-proxy:
+  canknowpy-proxy:
     build:
       context: ./proxy
-    container_name: yew-proxy
+    container_name: canknowpy-proxy
     restart: unless-stopped
     environment:
       NEW_IDENTITY_INTERVAL_MINUTES: ${NEW_IDENTITY_INTERVAL_MINUTES:-10}
-      CANKNOWPY_PROXY_TOKEN: ${CANKNOWPY_PROXY_TOKEN:-${YEW_PROXY_TOKEN:-}}
+      CANKNOWPY_PROXY_TOKEN: ${CANKNOWPY_PROXY_TOKEN:-}
     healthcheck:
       # /healthz checks Tor's own reported bootstrap percentage (not just
       # whether the SOCKS port accepts a TCP connection - confirmed live
@@ -85,14 +85,14 @@ services:
       retries: 40
       start_period: 90s
     networks:
-      - yew
+      - canknowpy
 
   headless-crawler:
     image: ghcr.io/browserless/chromium:latest
     container_name: headless-crawler
     restart: unless-stopped
     depends_on:
-      yew-proxy:
+      canknowpy-proxy:
         condition: service_healthy
     environment:
       TOKEN: ${HEADLESS_CRAWLER_TOKEN:-}
@@ -100,8 +100,8 @@ services:
       # this browserless version (2.55.1) - verified live, no such env var
       # exists. Proxy routing has to be supplied per-request instead, via a
       # `launch` query-string JSON param on every call to /content. See
-      # HEADLESS_CRAWLER_PROXY_SERVER in the Yew backend's own env config.
+      # HEADLESS_CRAWLER_PROXY_SERVER in the Canknowpy backend's own env config.
     ports:
       - '${HEADLESS_CRAWLER_PORT:-3030}:3000'
     networks:
-      - yew
+      - canknowpy

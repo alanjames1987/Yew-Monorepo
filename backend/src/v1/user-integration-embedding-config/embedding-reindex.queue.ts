@@ -181,7 +181,7 @@ export class EmbeddingReindexQueue
       ...this.contextService.getLoggingContext(),
     };
     try {
-      this.worker = await this.hatchet.worker('yew-embedding-reindex', {
+      this.worker = await this.hatchet.worker('canknowpy-embedding-reindex', {
         workflows: [this.task],
         slots: WORKER_SLOTS,
       });

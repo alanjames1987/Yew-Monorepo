@@ -46,7 +46,7 @@ const commands = {
 };
 
 function printHelp() {
-  console.log(`yew <command> [flags]
+  console.log(`canknowpy <command> [flags]
 
 Auth:
   auth                                            Log in, save session.json

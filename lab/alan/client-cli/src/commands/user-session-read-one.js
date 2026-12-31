@@ -7,7 +7,7 @@ async function run(argv) {
   const args = parseArgs(argv);
 
   if (!args.id) {
-    throw new CliError("Usage: yew user-session-read-one --id=<id> [--url=<baseUrl>]");
+    throw new CliError("Usage: canknowpy user-session-read-one --id=<id> [--url=<baseUrl>]");
   }
 
   const { url, cookie } = resolveTarget(args, { requireAuth: true });

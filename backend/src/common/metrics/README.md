@@ -28,4 +28,4 @@ export class ExampleService {
 }
 ```
 
-Metrics, plus default Node process metrics prefixed `yew_backend_`, are exposed at `GET /metrics` for Prometheus to scrape. Per-request HTTP metrics are recorded only when `METRICS_ENABLED=true`.
+Metrics, plus default Node process metrics prefixed `canknowpy_backend_`, are exposed at `GET /metrics` for Prometheus to scrape. Per-request HTTP metrics are recorded only when `METRICS_ENABLED=true`.

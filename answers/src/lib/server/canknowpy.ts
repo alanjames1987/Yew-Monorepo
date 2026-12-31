@@ -23,7 +23,7 @@ function optional(name: string): string | undefined {
 }
 
 function apiUrl(path: string): URL {
-  return new URL(path, optional('YEW_API_URL') ?? 'https://api.canknowpy.com');
+  return new URL(path, optional('CANKNOWPY_API_URL') ?? 'https://api.canknowpy.com');
 }
 
 // The key, plus the visitor's address in X-Forwarded-For. The backend
@@ -31,7 +31,7 @@ function apiUrl(path: string): URL {
 // each search came from (search_query.ip_address).
 function authHeaders(clientIp: string): Record<string, string> {
   return {
-    Authorization: `Bearer ${required('YEW_API_KEY')}`,
+    Authorization: `Bearer ${required('CANKNOWPY_API_KEY')}`,
     'X-Forwarded-For': clientIp,
   };
 }
@@ -42,7 +42,7 @@ export async function createSearch(
   q: string,
   clientIp: string,
 ): Promise<string> {
-  const integrationIds = required('YEW_INTEGRATION_IDS')
+  const integrationIds = required('CANKNOWPY_INTEGRATION_IDS')
     .split(',')
     .map((id) => id.trim())
     .filter(Boolean);
@@ -52,11 +52,11 @@ export async function createSearch(
     inUserIntegrationIds: integrationIds,
   };
   const configs: Record<string, string> = {
-    embeddingConfigId: 'YEW_EMBEDDING_CONFIG_ID',
-    rerankConfigId: 'YEW_RERANK_CONFIG_ID',
-    ragConfigId: 'YEW_RAG_CONFIG_ID',
-    agentConfigId: 'YEW_AGENT_CONFIG_ID',
-    citationConfigId: 'YEW_CITATION_CONFIG_ID',
+    embeddingConfigId: 'CANKNOWPY_EMBEDDING_CONFIG_ID',
+    rerankConfigId: 'CANKNOWPY_RERANK_CONFIG_ID',
+    ragConfigId: 'CANKNOWPY_RAG_CONFIG_ID',
+    agentConfigId: 'CANKNOWPY_AGENT_CONFIG_ID',
+    citationConfigId: 'CANKNOWPY_CITATION_CONFIG_ID',
   };
   for (const [field, envName] of Object.entries(configs)) {
     const id = optional(envName);

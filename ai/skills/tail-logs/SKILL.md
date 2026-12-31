@@ -41,9 +41,9 @@ grep 'PollingScheduler\|PollingProcessor' /path/to/scratchpad/backend.log
 ## Fully containerized flow (repo-root `docker compose up`)
 
 ```bash
-docker compose logs -f yew-backend        # follow
-docker compose logs --tail=100 yew-backend  # last 100 lines, no follow
-docker compose logs yew-backend | grep 'req_abc123'
+docker compose logs -f canknowpy-backend        # follow
+docker compose logs --tail=100 canknowpy-backend  # last 100 lines, no follow
+docker compose logs canknowpy-backend | grep 'req_abc123'
 ```
 
 ## What to look for

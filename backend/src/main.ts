@@ -28,7 +28,7 @@ if (TRACING_ENABLED_CHECK) {
 
   sdk = new NodeSDK({
     resource: resourceFromAttributes({
-      [ATTR_SERVICE_NAME]: SERVICE_NAME_CONFIG || 'yew-backend',
+      [ATTR_SERVICE_NAME]: SERVICE_NAME_CONFIG || 'canknowpy-backend',
       environment: NODE_ENV_CONFIG || 'development',
       hostname: HOSTNAME || 'localhost',
     }),

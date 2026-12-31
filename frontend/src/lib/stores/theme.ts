@@ -2,7 +2,7 @@ import { writable } from 'svelte/store';
 
 export type Theme = 'light' | 'dark' | 'system';
 
-const STORAGE_KEY = 'yew-theme-preference';
+const STORAGE_KEY = 'canknowpy-theme-preference';
 
 // Get initial theme from localStorage or default to 'system'
 function getInitialTheme(): Theme {

@@ -86,7 +86,7 @@ const config: Config = {
     [
       'classic',
       {
-        // Homelab users' docs: installing, configuring and running Yew.
+        // Homelab users' docs: installing, configuring and running Canknowpy.
         // Developer docs are the separate 'developers' instance below.
         docs: {
           path: 'homelab',

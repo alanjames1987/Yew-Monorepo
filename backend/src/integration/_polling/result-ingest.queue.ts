@@ -136,7 +136,7 @@ export class ResultIngestQueue
       ...this.contextService.getLoggingContext(),
     };
     try {
-      this.worker = await this.hatchet.worker('yew-result-ingest', {
+      this.worker = await this.hatchet.worker('canknowpy-result-ingest', {
         workflows: [this.task],
         slots: WORKER_SLOTS,
       });

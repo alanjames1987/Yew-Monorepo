@@ -65,7 +65,7 @@ async function run(argv) {
 
   if (!args.domain) {
     throw new CliError(
-      "Usage: yew user-integration-create-one --domain=<domain> " +
+      "Usage: canknowpy user-integration-create-one --domain=<domain> " +
         "[--name=<name>] [--config=<json>] " +
         "[--poll-interval-minutes=<n>] [--url=<baseUrl>]",
     );

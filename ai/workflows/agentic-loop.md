@@ -34,8 +34,8 @@ until done, then hand back for review.
 1. Bring up the stack (`local-stack` skill) - native flow for active
    iteration, or the containerized flow if the task specifically needs
    the app running as containers (see that skill for its known issue).
-2. Confirm the stack is actually healthy (`yew health` and
-   `yew health-status` via `client-cli`) before starting work - don't assume a prior session left
+2. Confirm the stack is actually healthy (`canknowpy health` and
+   `canknowpy health-status` via `client-cli`) before starting work - don't assume a prior session left
    it running correctly.
 3. Implement the task, following existing architecture and the
    `docs/developer-docs/` standards for the layer being touched.
@@ -67,7 +67,7 @@ until done, then hand back for review.
 ## Validation checklist
 
 - Stack was confirmed healthy before and after the change
-  (`yew health`/`yew health-status`), not just assumed running.
+  (`canknowpy health`/`canknowpy health-status`), not just assumed running.
 - The change was exercised through the actual running stack - task
   scheduling observed in logs, or content/search results confirmed via
   `client-cli` - not verified by reading code alone.

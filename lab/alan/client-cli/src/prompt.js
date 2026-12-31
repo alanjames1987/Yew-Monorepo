@@ -7,7 +7,7 @@ const KEY_BACKSPACE_ALT = "\b";
 
 // Piped (non-TTY) stdin has no line-editing/echo to worry about, but a
 // single chunk can contain more lines than the current prompt needs (e.g.
-// `printf 'a\nb\nc\n' | yew ...` for scripted/automated use, which this
+// `printf 'a\nb\nc\n' | canknowpy ...` for scripted/automated use, which this
 // dev tool explicitly needs to support). Leftover bytes must persist across
 // calls in a module-level buffer instead of being dropped - a fresh
 // readline.Interface per call (the previous implementation) discards

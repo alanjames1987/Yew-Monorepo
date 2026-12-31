@@ -357,7 +357,7 @@ describe('MCP search tool (e2e)', () => {
   });
 
   // qpjOXRxe: the agent sends the user search it is answering as the
-  // x-yew-parent-search-query-id header; the MCP search row records it only
+  // x-canknowpy-parent-search-query-id header; the MCP search row records it only
   // when that search belongs to the same user.
   describe('parent search link', () => {
     async function mcpRowsFor(userId: string) {
@@ -395,7 +395,7 @@ describe('MCP search tool (e2e)', () => {
 
       await callSearch({
         Cookie: cookie,
-        'x-yew-parent-search-query-id': parentId,
+        'x-canknowpy-parent-search-query-id': parentId,
       });
 
       expect(await mcpRowsFor(user.id)).toEqual([
@@ -416,7 +416,7 @@ describe('MCP search tool (e2e)', () => {
 
       await callSearch({
         Cookie: cookie,
-        'x-yew-parent-search-query-id': otherSearchId,
+        'x-canknowpy-parent-search-query-id': otherSearchId,
       });
 
       expect(await mcpRowsFor(user.id)).toEqual([
@@ -432,7 +432,7 @@ describe('MCP search tool (e2e)', () => {
 
       await callSearch({
         Cookie: cookie,
-        'x-yew-parent-search-query-id': 'not-a-uuid',
+        'x-canknowpy-parent-search-query-id': 'not-a-uuid',
       });
       await callSearch({ Cookie: cookie });
 

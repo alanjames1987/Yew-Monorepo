@@ -10,7 +10,7 @@ async function run(argv) {
 
   if (!args.id) {
     throw new CliError(
-      "Usage: yew user-update-one --id=<id> --name=<name> [--url=<baseUrl>]",
+      "Usage: canknowpy user-update-one --id=<id> --name=<name> [--url=<baseUrl>]",
     );
   }
 

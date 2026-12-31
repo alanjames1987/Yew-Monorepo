@@ -27,7 +27,7 @@ on Canknowpy.
 | `tail-logs`          | Watch the backend's output while iterating                        |
 | `client-cli`         | Drive a running backend over its HTTP API                         |
 | `integrations`       | Create or change an integration under `backend/src/integration`   |
-| `trello`             | Read and manage cards on the Yew Search Trello board              |
+| `trello`             | Read and manage cards on the Canknowpy Trello board              |
 | `canknowpy-mcp`      | Query indexed content through the deployed MCP endpoint           |
 
 ## Provider Mapping

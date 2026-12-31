@@ -21,7 +21,7 @@ stages:
 #     - name: postgres:16
 #       alias: localhost
 #   variables:
-#     POSTGRES_DB: yew_test
+#     POSTGRES_DB: canknowpy_test
 #     POSTGRES_USER: postgres
 #     POSTGRES_PASSWORD: postgres
 #     POSTGRES_HOST_AUTH_METHOD: trust
@@ -206,7 +206,7 @@ manual-build-api-docs:
   variables:
     DOCKER_TLS_CERTDIR: ""
     IMAGE_NAME: "$CI_REGISTRY_IMAGE/api-docs"
-    POSTGRES_DB: yew_test
+    POSTGRES_DB: canknowpy_test
     POSTGRES_USER: postgres
     POSTGRES_PASSWORD: postgres
     POSTGRES_HOST_AUTH_METHOD: trust

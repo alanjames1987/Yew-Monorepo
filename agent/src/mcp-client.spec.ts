@@ -19,6 +19,6 @@ describe("buildMcpHeaders", () => {
       Cookie: "connect.sid=abc",
       [PARENT_SEARCH_QUERY_ID_HEADER]: id,
     });
-    expect(PARENT_SEARCH_QUERY_ID_HEADER).toBe("x-yew-parent-search-query-id");
+    expect(PARENT_SEARCH_QUERY_ID_HEADER).toBe("x-canknowpy-parent-search-query-id");
   });
 });

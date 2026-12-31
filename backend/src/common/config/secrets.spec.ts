@@ -4,7 +4,7 @@
 
 function load(env: Record<string, string | undefined>) {
   const saved = { ...process.env };
-  delete process.env.YEW_SECRETS;
+  delete process.env.CANKNOWPY_SECRETS;
   delete process.env.PURPOSE;
   delete process.env.WORKER_API_TOKEN;
   Object.assign(process.env, env);

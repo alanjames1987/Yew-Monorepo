@@ -8,11 +8,11 @@ import { timingSafeEqual } from 'node:crypto';
 
 import { WORKER_API_TOKEN } from '../../common/config/secrets';
 
-export const WORKER_TOKEN_HEADER = 'x-yew-worker-token';
+export const WORKER_TOKEN_HEADER = 'x-canknowpy-worker-token';
 
 /**
  * Guards the internal worker API (Epic Ur41rC5J, Phase 3 step 4): a request
- * must carry WORKER_API_TOKEN in the x-yew-worker-token header. Disabled
+ * must carry WORKER_API_TOKEN in the x-canknowpy-worker-token header. Disabled
  * entirely (every request refused) when WORKER_API_TOKEN is not configured,
  * so the API can't be open by accident.
  */

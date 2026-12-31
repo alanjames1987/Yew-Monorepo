@@ -70,7 +70,7 @@ What each flag actually controls:
 
 - `LOGGING_ENABLED` gates every `*WithContext` log call, not only the Loki push. With it set to `false`, `CustomLoggerService` writes nothing to the console either. Loki is a separate switch: logs are pushed to Loki only when `LOKI_URL` is also set, so `LOGGING_ENABLED=true` with an empty `LOKI_URL` gives console-only logging.
 - `TRACING_ENABLED` starts the OpenTelemetry SDK in `main.ts` and adds the `TracingInterceptor`. With it off, `CustomTracingService` methods return no-op spans.
-- `METRICS_ENABLED` only controls the HTTP `MetricsInterceptor`. The `/metrics` endpoint is always mounted, and the default Node.js process metrics (prefixed `yew_backend_`) are always collected, whatever this flag says.
+- `METRICS_ENABLED` only controls the HTTP `MetricsInterceptor`. The `/metrics` endpoint is always mounted, and the default Node.js process metrics (prefixed `canknowpy_backend_`) are always collected, whatever this flag says.
 
 The homelab compose file in [Install With Docker](/homelab/installation/docker) sets `LOGGING_ENABLED` to `true` and both `TRACING_ENABLED` and `METRICS_ENABLED` to `false`.
 
@@ -78,7 +78,7 @@ The homelab compose file in [Install With Docker](/homelab/installation/docker) 
 
 ```bash
 # Application metadata
-SERVICE_NAME=yew-backend
+SERVICE_NAME=canknowpy-backend
 NODE_ENV=development
 HOSTNAME=localhost
 ```
@@ -171,7 +171,7 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: 'yew-backend'
+  - job_name: 'canknowpy-backend'
     static_configs:
       - targets: ['host.docker.internal:8443']
     metrics_path: '/metrics'

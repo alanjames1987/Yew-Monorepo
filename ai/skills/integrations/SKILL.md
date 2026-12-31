@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: Use when creating or modifying Yew integration plugins under backend/src/integration, including manifest, credentials, task routing, lifecycle methods, and polling/idempotency compatibility.
+description: Use when creating or modifying Canknowpy integration plugins under backend/src/integration, including manifest, credentials, task routing, lifecycle methods, and polling/idempotency compatibility.
 ---
 
 # Skill: Integrations
@@ -30,7 +30,7 @@ Manifest guardrails:
 - Do not introduce unsupported wrapper types (for example, `type: "form"`) unless frontend support exists.
 - Set `authType` accurately: `"oauth"` for integrations requiring an external auth redirect, `"credentials"` (default) for integrations authenticated purely by user-supplied fields.
 
-If the integration needs a service outside Yew (its own container, like the
+If the integration needs a service outside Canknowpy (its own container, like the
 crawler's headless browser), add a static `checkAvailability()` returning
 `IntegrationAvailability` (`_base/main.ts`). The frontend then warns
 generically - never add integration-specific frontend code for this. See

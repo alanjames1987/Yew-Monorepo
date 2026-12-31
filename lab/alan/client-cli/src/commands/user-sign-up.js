@@ -10,13 +10,13 @@ const { CliError } = require("../errors");
 // yet) and, after that, only when the server sets ALLOW_SIGNUP. Check
 // user-sign-up-status-read-one if you're unsure. The backend logs the new
 // account in on the same request, so the returned cookie is saved like
-// `yew auth` would.
+// `canknowpy auth` would.
 async function run(argv) {
   const args = parseArgs(argv);
 
   if (!args.email || !args.organization) {
     throw new CliError(
-      "Usage: yew user-sign-up --email=<email> --organization=<name> [--name=<name>] [--url=<baseUrl>]",
+      "Usage: canknowpy user-sign-up --email=<email> --organization=<name> [--name=<name>] [--url=<baseUrl>]",
     );
   }
 

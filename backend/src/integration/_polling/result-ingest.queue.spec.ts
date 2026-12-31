@@ -132,7 +132,7 @@ describe('ResultIngestQueue', () => {
     const { queue } = build();
 
     await queue.onApplicationBootstrap();
-    expect(hatchet.worker).toHaveBeenCalledWith('yew-result-ingest', {
+    expect(hatchet.worker).toHaveBeenCalledWith('canknowpy-result-ingest', {
       workflows: [task],
       slots: 4,
     });

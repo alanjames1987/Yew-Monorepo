@@ -1,6 +1,6 @@
 # Coding Style Guide
 
-This document defines the coding style standards for the Yew backend codebase.
+This document defines the coding style standards for the Canknowpy backend codebase.
 
 ## General Rules
 

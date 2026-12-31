@@ -29,7 +29,7 @@ function createDbClient(): Client {
     port: Number(process.env.POSTGRES_PORT ?? 5432),
     user: process.env.POSTGRES_USERNAME ?? 'postgres',
     password: process.env.POSTGRES_PASSWORD ?? 'postgres',
-    database: process.env.POSTGRES_DB ?? 'yew_test',
+    database: process.env.POSTGRES_DB ?? 'canknowpy_test',
   });
 }
 

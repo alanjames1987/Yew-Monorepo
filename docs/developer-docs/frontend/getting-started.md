@@ -43,7 +43,7 @@ Vite serves the app on its default port, `http://localhost:5173`. Sign in with a
 
 The tests in `frontend/test/` drive the production build in Chromium. `pnpm test` builds the app and serves it with `vite preview` on port 4173, so the app uses the `BACKEND_URL` from `public/config.js`. The tests need a running backend and its Postgres and OpenSearch:
 
-- The tests talk to the backend at `BACKEND_URL` (default `http://localhost:3000`) and read Postgres directly (`POSTGRES_URL`, `POSTGRES_PORT`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, default database `yew_test`). Point both at the same backend `public/config.js` uses.
+- The tests talk to the backend at `BACKEND_URL` (default `http://localhost:3000`) and read Postgres directly (`POSTGRES_URL`, `POSTGRES_PORT`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, default database `canknowpy_test`). Point both at the same backend `public/config.js` uses.
 - Every test truncates every table except `migrations`, so never point them at a database you want to keep.
 - A fake OpenAI-compatible server starts on port 8091 for the config tests, and the backend must be able to reach it on `localhost`.
 - Tests run one at a time (`workers: 1`) because they share one database.

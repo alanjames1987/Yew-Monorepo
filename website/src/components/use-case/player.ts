@@ -175,7 +175,7 @@ async function play(demo: HTMLElement, signal: AbortSignal): Promise<void> {
   await wait(600, signal);
   show(one(demo, "[data-answer-skeleton]"), false);
 
-  const card = one(demo, ".yew-demo-card");
+  const card = one(demo, ".canknowpy-demo-card");
   for (const step of steps) {
     await seen(demo, "any", signal);
     show(step, true);
@@ -233,7 +233,7 @@ function start(root: HTMLElement): void {
     running = true;
     // Every tab takes up the same space, so switching never moves what's below.
     demos.forEach((demo) => demo.classList.add("playing"));
-    one(root, "[data-panels]").classList.add("yew-demo-stack");
+    one(root, "[data-panels]").classList.add("canknowpy-demo-stack");
     try {
       do {
         await play(demos[index], signal);
@@ -262,7 +262,7 @@ function start(root: HTMLElement): void {
   });
 
   const update = () => {
-    root.classList.toggle("yew-demo-paused", paused);
+    root.classList.toggle("canknowpy-demo-paused", paused);
     toggles.forEach((toggle) => {
       one(toggle, "[data-toggle-label]").textContent = paused ? "Play" : "Pause";
     });

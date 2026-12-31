@@ -25,7 +25,7 @@ describe('WorkerTokenGuard', () => {
   it('allows the configured token', () => {
     expect(
       new WorkerTokenGuard().canActivate(
-        contextWith({ 'x-yew-worker-token': 'worker-secret' }),
+        contextWith({ 'x-canknowpy-worker-token': 'worker-secret' }),
       ),
     ).toBe(true);
   });
@@ -33,7 +33,7 @@ describe('WorkerTokenGuard', () => {
   it('refuses a wrong or missing token', () => {
     const guard = new WorkerTokenGuard();
     expect(() =>
-      guard.canActivate(contextWith({ 'x-yew-worker-token': 'nope' })),
+      guard.canActivate(contextWith({ 'x-canknowpy-worker-token': 'nope' })),
     ).toThrow(ForbiddenException);
     expect(() => guard.canActivate(contextWith({}))).toThrow(
       ForbiddenException,
@@ -44,7 +44,7 @@ describe('WorkerTokenGuard', () => {
     mockToken = '';
     expect(() =>
       new WorkerTokenGuard().canActivate(
-        contextWith({ 'x-yew-worker-token': '' }),
+        contextWith({ 'x-canknowpy-worker-token': '' }),
       ),
     ).toThrow(ForbiddenException);
   });

@@ -22,7 +22,7 @@ async function run(argv) {
 
   if (!args.id) {
     throw new CliError(
-      "Usage: yew user-integration-update-one --id=<id> " +
+      "Usage: canknowpy user-integration-update-one --id=<id> " +
         "[--name=<name>] [--credentials=<json>] [--config=<json>] " +
         "[--poll-interval-minutes=<n>] [--sync-status=active|paused] [--url=<baseUrl>]",
     );

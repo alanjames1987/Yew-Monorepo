@@ -8,7 +8,7 @@ async function run(argv) {
   const args = parseArgs(argv);
 
   if (!args.url || !args.email) {
-    throw new CliError("Usage: yew auth --url=<baseUrl> --email=<email>");
+    throw new CliError("Usage: canknowpy auth --url=<baseUrl> --email=<email>");
   }
 
   const url = normalizeUrl(args.url);

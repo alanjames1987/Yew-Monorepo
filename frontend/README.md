@@ -58,7 +58,7 @@ The container also reads `VERSION` (served at `/version.json`) and `LOKI_URL`
 
 The tests are full-stack. They need a running backend, and they **truncate
 every table** in the Postgres database they're pointed at (the `POSTGRES_*`
-variables, default `yew_test` on `localhost:5432`), so never point them at a
+variables, default `canknowpy_test` on `localhost:5432`), so never point them at a
 database you want to keep. They also clear and write OpenSearch.
 `.github/workflows/push->*->frontend-tests.yaml` shows the whole setup.
 
@@ -67,7 +67,7 @@ database you want to keep. They also clear and write OpenSearch.
 The image builds from the repo root, because it needs `tsconfig.base.json`:
 
 ```bash
-docker build -f frontend/Dockerfile -t yew-frontend .
+docker build -f frontend/Dockerfile -t canknowpy-frontend .
 ```
 
 It serves the built files on port 3000.

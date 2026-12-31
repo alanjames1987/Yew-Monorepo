@@ -2,7 +2,7 @@
 
 Quantitative metrics to Prometheus using `CustomMetricsService`.
 
-**Current state:** the API below is available, but no service outside `backend/src/common/` calls it yet. What Prometheus can scrape today from `GET /metrics` (always mounted) is the default Node.js process metrics, prefixed `yew_backend_`, plus the HTTP metrics recorded by `MetricsInterceptor` (`http_requests_total`, `http_request_duration_seconds`) when `METRICS_ENABLED=true`. The shipped homelab compose file sets `METRICS_ENABLED` to `false`.
+**Current state:** the API below is available, but no service outside `backend/src/common/` calls it yet. What Prometheus can scrape today from `GET /metrics` (always mounted) is the default Node.js process metrics, prefixed `canknowpy_backend_`, plus the HTTP metrics recorded by `MetricsInterceptor` (`http_requests_total`, `http_request_duration_seconds`) when `METRICS_ENABLED=true`. The shipped homelab compose file sets `METRICS_ENABLED` to `false`.
 
 ## Metric Types
 

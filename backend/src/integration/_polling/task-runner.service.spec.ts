@@ -152,7 +152,7 @@ describe('TaskRunnerService', () => {
 
     expect(task.runNoWait).toHaveBeenCalledWith(
       { a: 1, limits: { perIntegration: 4, crawlerBrowser: 1, ocr: 2 } },
-      { priority: Priority.HIGH, additionalMetadata: { yewJobId: 'j1' } },
+      { priority: Priority.HIGH, additionalMetadata: { canknowpyJobId: 'j1' } },
     );
     expect(task.delay).not.toHaveBeenCalled();
     expect(result).toEqual({ id: 'j1' });
@@ -181,7 +181,7 @@ describe('TaskRunnerService', () => {
     expect(task.delay).toHaveBeenCalledWith(
       2,
       { a: 1, limits: { perIntegration: 4, crawlerBrowser: 1, ocr: 2 } },
-      { priority: Priority.LOW, additionalMetadata: { yewJobId: 'j1' } },
+      { priority: Priority.LOW, additionalMetadata: { canknowpyJobId: 'j1' } },
     );
     expect(task.runNoWait).not.toHaveBeenCalled();
   });
@@ -207,7 +207,10 @@ describe('TaskRunnerService', () => {
     );
     await service.add(job(), { jobId: 'x' }); // forces task declaration
 
-    const output = await taskOptions.fn({ a: 1 }, ctx({ yewJobId: 'j1' }, 2));
+    const output = await taskOptions.fn(
+      { a: 1 },
+      ctx({ canknowpyJobId: 'j1' }, 2),
+    );
 
     expect(handler).toHaveBeenCalledWith({
       id: 'j1',
@@ -223,9 +226,9 @@ describe('TaskRunnerService', () => {
     service.process(jest.fn().mockResolvedValue(null));
     await service.add(job(), { jobId: 'x' });
 
-    await expect(taskOptions.fn({}, ctx({ yewJobId: 'j1' }))).resolves.toEqual(
-      {},
-    );
+    await expect(
+      taskOptions.fn({}, ctx({ canknowpyJobId: 'j1' })),
+    ).resolves.toEqual({});
   });
 
   it('run: a thrown error emits failed and is rethrown so Hatchet retries', async () => {
@@ -235,9 +238,9 @@ describe('TaskRunnerService', () => {
     service.on('failed', failed);
     await service.add(job(), { jobId: 'x' });
 
-    await expect(taskOptions.fn({}, ctx({ yewJobId: 'j1' }))).rejects.toThrow(
-      'boom',
-    );
+    await expect(
+      taskOptions.fn({}, ctx({ canknowpyJobId: 'j1' })),
+    ).rejects.toThrow('boom');
     expect(failed).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'j1' }),
       expect.any(Error),
@@ -253,7 +256,7 @@ describe('TaskRunnerService', () => {
     });
     await service.add(job(), { jobId: 'x' });
 
-    await taskOptions.fn({ userId: 'user-1' }, ctx({ yewJobId: 'j1' }));
+    await taskOptions.fn({ userId: 'user-1' }, ctx({ canknowpyJobId: 'j1' }));
 
     expect(seen).toMatchObject({
       jobId: 'j1',
@@ -276,10 +279,10 @@ describe('TaskRunnerService', () => {
   it('getLiveJobIds: pages through queued and running runs and returns their Canknowpy job ids', async () => {
     const service = buildService();
     const fullPage = Array.from({ length: 1000 }, (_, i) => ({
-      additionalMetadata: { yewJobId: `j${i}` },
+      additionalMetadata: { canknowpyJobId: `j${i}` },
     }));
     runsList.mockResolvedValueOnce({ rows: fullPage }).mockResolvedValueOnce({
-      rows: [{ additionalMetadata: { yewJobId: 'last' } }, {}],
+      rows: [{ additionalMetadata: { canknowpyJobId: 'last' } }, {}],
     });
 
     const ids = await service.getLiveJobIds();
@@ -309,7 +312,7 @@ describe('TaskRunnerService', () => {
     service.process(jest.fn());
     await service.onApplicationBootstrap();
 
-    expect(hatchet.worker).toHaveBeenCalledWith('yew-task-runner', {
+    expect(hatchet.worker).toHaveBeenCalledWith('canknowpy-task-runner', {
       workflows: [task],
       slots: 6,
       labels: {},
@@ -359,7 +362,7 @@ describe('TaskRunnerService', () => {
     await service.onApplicationBootstrap();
 
     expect(hatchet.worker).toHaveBeenCalledWith(
-      'yew-task-runner',
+      'canknowpy-task-runner',
       expect.objectContaining({ labels: { 'run-crawler': 'yes' } }),
     );
   });

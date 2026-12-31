@@ -44,7 +44,7 @@ export interface AgentBootstrapRequest {
   ninUserIntegrationIds?: string[];
   embeddingConfigId?: string;
   // The user search this run answers (qpjOXRxe). The agent sends it on every
-  // MCP call as the x-yew-parent-search-query-id header, so each search the
+  // MCP call as the x-canknowpy-parent-search-query-id header, so each search the
   // agent makes is recorded as a child of this one.
   parentSearchQueryId?: string;
   // The organization the search runs in (Trello ejNdM3Ei): the agent sends

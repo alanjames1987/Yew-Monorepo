@@ -38,7 +38,7 @@ import {
  *                 'failed' (job, error) - emitted from this process
  *
  * Job identity: every run carries Canknowpy's own job id in Hatchet's
- * additionalMetadata (`yewJobId`). For producer-deduped tasks that is the
+ * additionalMetadata (`canknowpyJobId`). For producer-deduped tasks that is the
  * content-derived id from PollingProducer.generateJobId, so the task ledger
  * (bull_job_id column) keeps the same ids as under Bull. Retries get a fresh
  * random id, as they got a fresh Bull id before.
@@ -50,7 +50,7 @@ import {
 
 export const TASK_RUNNER_TASK_NAME = 'run-integration-task';
 
-const YEW_JOB_ID_KEY = 'yewJobId';
+const CANKNOWPY_JOB_ID_KEY = 'canknowpyJobId';
 
 // Hatchet's defaults would break Canknowpy: a 60s execution timeout (image-subtitle
 // OCR runs for minutes) and a 5m schedule timeout (a backfill of thousands of
@@ -255,7 +255,7 @@ export class TaskRunnerService
     // Everything on this queue was put there by add(), as PollingJobData
     const data = input as unknown as PollingJobData;
     const job: TaskRunnerJob = {
-      id: metadata[YEW_JOB_ID_KEY] ?? ctx.workflowRunId(),
+      id: metadata[CANKNOWPY_JOB_ID_KEY] ?? ctx.workflowRunId(),
       data,
       attemptsMade: ctx.retryCount(),
     };
@@ -306,7 +306,7 @@ export class TaskRunnerService
     const domain: string | undefined = data?.integrationDomain;
     const runOpts = {
       priority: toHatchetPriority(opts.priority ?? 10),
-      additionalMetadata: { [YEW_JOB_ID_KEY]: id },
+      additionalMetadata: { [CANKNOWPY_JOB_ID_KEY]: id },
       ...(domain
         ? {
             desiredWorkerLabels: {
@@ -350,7 +350,7 @@ export class TaskRunnerService
       });
       for (const row of page.rows ?? []) {
         const id = (row.additionalMetadata as Record<string, string>)?.[
-          YEW_JOB_ID_KEY
+          CANKNOWPY_JOB_ID_KEY
         ];
         if (id) ids.push(id);
       }
@@ -392,7 +392,7 @@ export class TaskRunnerService
     };
     try {
       const labels = this.labels?.() ?? {};
-      this.worker = await this.hatchet.worker('yew-task-runner', {
+      this.worker = await this.hatchet.worker('canknowpy-task-runner', {
         workflows: [this.task],
         slots: TASK_RUNNER_CONCURRENCY,
         labels,

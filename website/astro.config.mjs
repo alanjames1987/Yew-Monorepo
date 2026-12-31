@@ -9,6 +9,10 @@ import node from "@astrojs/node";
 // https://astro.build/config
 export default defineConfig({
   site: "https://www.canknowpy.com",
+  // The launch post was published as announcing-yew-search, before the rename
+  redirects: {
+    "/blog/announcing-yew-search": "/blog/announcing-canknowpy",
+  },
   integrations: [
     mdx(),
     // The Integrations page renders on each request, so the sitemap has to

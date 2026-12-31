@@ -18,7 +18,7 @@ Home Assistant) structure their own fair-code/open-core marketing sites.
   + MCP + a grounded assistant). The entry point has to carry the current
   pitch, not a pre-repositioning one.
 
-- **Product / How Yew Works** - A real explanation of what "knowledge
+- **Product / How Canknowpy Works** - A real explanation of what "knowledge
   engine" means in practice: hybrid search, summarization, MCP, the
   assistant. This is a multi-part idea that a hero section can't carry,
   and currently has nowhere to live at all.
@@ -31,7 +31,7 @@ Home Assistant) structure their own fair-code/open-core marketing sites.
   - which is exactly the kind of claim worth its own page for a technical
   evaluator deciding whether to self-host this.
 
-- **Integrations** - What can Yew actually index today (Gmail, your own
+- **Integrations** - What can Canknowpy actually index today (Gmail, your own
   websites via the crawler, FTP/SFTP) vs. what's planned (Slack, Drive,
   per the roadmap) - stated honestly as current vs. planned, not blurred
   together. Answers the first question any evaluator asks ("can it search
@@ -47,7 +47,7 @@ Home Assistant) structure their own fair-code/open-core marketing sites.
   ("privacy focused personal search engine") is currently unsubstantiated
   anywhere beyond the tagline itself. Needs to say concretely what stays
   on your own infrastructure, what (if anything) leaves it (e.g. an
-  optional hosted embedding provider), and what Yew never does. A claim
+  optional hosted embedding provider), and what Canknowpy never does. A claim
   this central to the brand needs backing or it's just a slogan.
 
 - **Fair-Code Licensing** - We already wrote a full FAQ for this
@@ -109,7 +109,7 @@ Home Assistant) structure their own fair-code/open-core marketing sites.
 - **Contact (as a full page)** - No sales motion or support team to
   justify a dedicated page yet; a contact method (e.g. security
   disclosure email) can live in the footer instead.
-- **Comparison pages ("Yew vs. X")** - Potentially valuable later, but
+- **Comparison pages ("Canknowpy vs. X")** - Potentially valuable later, but
   requires careful, factual claims about competitors that are worth
   getting right rather than rushing into this pass.
 - **Security** (as separate from Privacy) - Folded into the Privacy page
@@ -119,5 +119,5 @@ Home Assistant) structure their own fair-code/open-core marketing sites.
 - **Blog** - No content plan exists yet (the only roadmap mention is a
   bare bullet under V3's "Marketing Site" item), and the only existing
   posts (`src/content/blog/*.md`) are generic template filler unrelated
-  to Yew. Worth revisiting once there's an actual reason to write
+  to Canknowpy. Worth revisiting once there's an actual reason to write
   something, not before.

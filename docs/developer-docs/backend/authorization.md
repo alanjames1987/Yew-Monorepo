@@ -233,7 +233,7 @@ OAuth consents have a `scope` column, but there is no scope system. An OAuth tok
 
 ## Internal Worker API: `WorkerTokenGuard`
 
-`src/v1/internal-worker/worker-token.guard.ts` protects the internal worker API (`/v1/internal/worker/*`), which remote integration workers use to submit task events and results, check existing content, read integration config, report sync status, and coordinate OAuth refreshes. A request must send the shared `WORKER_API_TOKEN` in the `x-yew-worker-token` header. The comparison uses `timingSafeEqual`. If `WORKER_API_TOKEN` is not set, every request is refused with 403, so the API can't be left open by accident. This guard identifies a worker, not a user, and does not set `request.user`.
+`src/v1/internal-worker/worker-token.guard.ts` protects the internal worker API (`/v1/internal/worker/*`), which remote integration workers use to submit task events and results, check existing content, read integration config, report sync status, and coordinate OAuth refreshes. A request must send the shared `WORKER_API_TOKEN` in the `x-canknowpy-worker-token` header. The comparison uses `timingSafeEqual`. If `WORKER_API_TOKEN` is not set, every request is refused with 403, so the API can't be left open by accident. This guard identifies a worker, not a user, and does not set `request.user`.
 
 ## Password Storage
 

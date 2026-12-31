@@ -56,7 +56,7 @@ or enterprise agreement. Canknowpy LLC may terminate this license if you:
 - Violate any term of this license;
 - Attempt to circumvent usage limits or licensing controls.
 
-Upon termination, you must discontinue all commercial use of Yew
+Upon termination, you must discontinue all commercial use of Canknowpy
 Search and destroy all copies of commercial components.
 
 ----------------------------------------------------------------------
@@ -73,7 +73,7 @@ Nothing in this license grants ownership to you.
 Warranty and Liability
 ----------------------------------------------------------------------
 
-Except as expressly provided in a separate written agreement, Yew
+Except as expressly provided in a separate written agreement, Canknowpy
 Search is provided “as is” without warranties of any kind.
 
 Liability is limited to the amount you paid in the twelve (12)

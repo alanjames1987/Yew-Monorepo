@@ -5,7 +5,7 @@ description: Use when you need to drive a running Canknowpy backend over its HTT
 
 # Skill: client-cli
 
-Use `lab/alan/client-cli` (the `yew` command) to interact with a running
+Use `lab/alan/client-cli` (the `canknowpy` command) to interact with a running
 backend the same way a real API client would, instead of clicking through
 the frontend or querying Postgres directly.
 
@@ -19,7 +19,7 @@ inspecting content, debugging the queue).
 ```bash
 cd lab/alan/client-cli
 npm install
-npm link   # puts `yew` on PATH; without it, use `node bin/yew.js <command>`
+npm link   # puts `canknowpy` on PATH; without it, use `node bin/canknowpy.js <command>`
 ```
 
 ## Core flow for this loop
@@ -28,7 +28,7 @@ npm link   # puts `yew` on PATH; without it, use `node bin/yew.js <command>`
    `lab/alan/client-cli/session.json`, gitignored):
 
    ```bash
-   yew auth --url=http://localhost:8443 --email=you@example.com
+   canknowpy auth --url=http://localhost:8443 --email=you@example.com
    ```
 
    If exactly one session is saved, `--url` can be omitted on later
@@ -39,16 +39,16 @@ npm link   # puts `yew` on PATH; without it, use `node bin/yew.js <command>`
    integration's `manifest.json`:
 
    ```bash
-   yew user-integration-create-one --domain=crawler
-   yew user-integration-create-one --domain=ftp
+   canknowpy user-integration-create-one --domain=crawler
+   canknowpy user-integration-create-one --domain=ftp
    ```
 
 3. **Inspect synced content** once the polling scheduler has run (every
    ~60s):
 
    ```bash
-   yew user-integration-content-read-many --limit=20
-   yew search --q="<term>"
+   canknowpy user-integration-content-read-many --limit=20
+   canknowpy search --q="<term>"
    ```
 
 4. **If content isn't appearing**, check the backend's health and its sync
@@ -57,8 +57,8 @@ npm link   # puts `yew` on PATH; without it, use `node bin/yew.js <command>`
    and the backend's logs.
 
    ```bash
-   yew health          # GET /health: status, plus Postgres and OpenSearch checks
-   yew health-status   # GET /health/status (needs a session): databases, integrations, hashed secrets
+   canknowpy health          # GET /health: status, plus Postgres and OpenSearch checks
+   canknowpy health-status   # GET /health/status (needs a session): databases, integrations, hashed secrets
    ```
 
 ## Notes

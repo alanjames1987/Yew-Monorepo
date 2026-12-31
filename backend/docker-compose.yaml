@@ -1,8 +1,8 @@
 # Backend API container only. Requires Postgres to already be reachable
-# on the `yew` network at the host name `postgres` - use the repo-root
+# on the `canknowpy` network at the host name `postgres` - use the repo-root
 # docker-compose.yaml, which declares Postgres and includes this file.
 #
-# The `yew` network is declared here (not `external: true`) because Compose's
+# The `canknowpy` network is declared here (not `external: true`) because Compose's
 # `include:` directive does not reconcile an `external: true` network in one
 # included file against the same network owned (non-external) by another -
 # it fails plan-time validation ("declared as external, but could not be
@@ -12,19 +12,19 @@
 # via `include:` or classic `-f file1 -f file2`.
 
 networks:
-  yew:
+  canknowpy:
     driver: bridge
 
 services:
-  yew-backend:
+  canknowpy-backend:
     build:
       context: ..
       dockerfile: backend/Dockerfile
-    container_name: yew-backend
+    container_name: canknowpy-backend
     restart: unless-stopped
     env_file:
       - .env.docker-compose
     ports:
       - '${HTTP_PORT:-8443}:8443'
     networks:
-      - yew
+      - canknowpy

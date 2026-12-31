@@ -10,11 +10,11 @@ authenticated user's indexed content.
 
 ## Authentication
 
-The repository-root `.env-services` file contains `YEW_BACKEND_TOKEN`. The
+The repository-root `.env-services` file contains `CANKNOWPY_BACKEND_TOKEN`. The
 deployed endpoint accepts that value as the `connect.sid` session cookie:
 
 ```http
-Cookie: connect.sid=<YEW_BACKEND_TOKEN>
+Cookie: connect.sid=<CANKNOWPY_BACKEND_TOKEN>
 ```
 
 That value is a session, so it only works as the cookie, not as a Bearer
@@ -36,7 +36,7 @@ Use `Content-Type: application/json` and
 
 1. Call `initialize` when checking connectivity or starting a new MCP
    conversation. A successful response identifies the server as
-   `yew-search-mcp`.
+   `canknowpy-mcp`.
 2. Call `tools/list` before relying on a tool schema; the server can change
    independently of this checkout.
 3. Use `tools/call` with `search` to find relevant content. It accepts `q`

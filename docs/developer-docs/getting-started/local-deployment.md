@@ -348,14 +348,14 @@ docker compose up -d
 
 > **Known issue:** this stack currently does not start a working backend. It has no OpenSearch or Hatchet service, but `backend/.env.docker-compose` points `OPENSEARCH_HOST` at a host named `opensearch`, and the backend container runs the OpenSearch migrations before it starts (`backend/Dockerfile` `CMD`). The migration can't connect, so the backend doesn't start. Use the native flow above, or the [homelab install](/homelab/installation/docker) to run the full stack in containers.
 
-It defines these services on the shared `yew` Docker network:
+It defines these services on the shared `canknowpy` Docker network:
 
 | Service | Container | Port |
 |---|---|---|
 | PostgreSQL | `postgres` | 5432 |
-| Backend | `yew-backend` | 8443 |
-| Frontend | `yew-frontend` | 3000 |
-| Tor proxy for the crawler | `yew-proxy` | none published |
+| Backend | `canknowpy-backend` | 8443 |
+| Frontend | `canknowpy-frontend` | 3000 |
+| Tor proxy for the crawler | `canknowpy-proxy` | none published |
 | Headless browser for the crawler | `headless-crawler` | 3030 |
 
 Backend container config is in `backend/.env.docker-compose`, and frontend config is in `frontend/.env.docker-compose`. Edit those directly rather than the root `.env`, which only covers the Postgres credentials shared by the root compose invocation.

@@ -60,7 +60,7 @@ It's semantic first. It understands what your data means, so you can ask for wha
 
 Here is the leaf bug problem:
 
-![that Bluey with the leaf bug](./1795936421648-announcing-yew-search-bluey.png)
+![that Bluey with the leaf bug](./1795936421648-announcing-canknowpy-bluey.png)
 
 My niece's description. The exact episode. Found in the subtitles on our own NAS.
 

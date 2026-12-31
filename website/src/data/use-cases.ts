@@ -36,7 +36,7 @@ export interface UseCase {
     heading: string;
     traditionalName: string;
     traditional: string;
-    yew: string;
+    canknowpy: string;
     // What was asked for, and the words that actually answered it.
     matchesHeading: string;
     matches: { asked: string; found: string }[];
@@ -80,7 +80,7 @@ export const useCases: UseCase[] = [
       traditionalName: "Gmail Search",
       traditional:
         "Looks for the words you type. None of these three are in the email, so it can't match it, and the subject is only “Re: Saturday visit.”",
-      yew: "Searches by meaning. Water getting in is a leak, shingles are on a roof, and a price for the work is a quote.",
+      canknowpy: "Searches by meaning. Water getting in is a leak, shingles are on a roof, and a price for the work is a quote.",
       matchesHeading: "What You Typed, and What the Email Says",
       matches: [
         { asked: "leaky", found: "“Water is getting in”" },
@@ -131,7 +131,7 @@ export const useCases: UseCase[] = [
       traditionalName: "Media Library Search",
       traditional:
         "Looks at titles and descriptions. Nothing in “Camping” says friend, again or grown up, and the episode's description doesn't give away its ending.",
-      yew: "Reads the subtitles of every episode, so it can be asked about what happens in one. The agent searches a few different ways and reads the episode before it answers.",
+      canknowpy: "Reads the subtitles of every episode, so it can be asked about what happens in one. The agent searches a few different ways and reads the episode before it answers.",
       matchesHeading: "What You Asked, and What Answered It",
       matches: [
         { asked: "her friend", found: "Jean-Luc, from the campsite" },
@@ -192,7 +192,7 @@ export const useCases: UseCase[] = [
       traditionalName: "Calendar Search",
       traditional:
         "Looks for events with the word in them. These are all called “Dr. Okafor - cleaning,” so there is nothing to match. Even if there were, you'd get a list and work out the answer yourself.",
-      yew: "Knows a cleaning with a doctor and X-rays is a dentist. It finds every visit, rules out the one that hasn't happened yet, and gives you the date.",
+      canknowpy: "Knows a cleaning with a doctor and X-rays is a dentist. It finds every visit, rules out the one that hasn't happened yet, and gives you the date.",
       matchesHeading: "What You Asked, and What Answered It",
       matches: [
         { asked: "the dentist", found: "“Dr. Okafor - cleaning”" },

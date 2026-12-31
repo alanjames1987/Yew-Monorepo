@@ -7,7 +7,7 @@ The Canknowpy documentation site at https://docs.canknowpy.com, built with
 
 | Path                      | Route      | Sidebar                  | What it is                                          |
 | ------------------------- | ---------- | ------------------------ | --------------------------------------------------- |
-| `homelab/`                | `/homelab` | `sidebars.ts`            | For people running Yew: install, configure, use     |
+| `homelab/`                | `/homelab` | `sidebars.ts`            | For people running Canknowpy: install, configure, use     |
 | `developer-docs/`         | `/dev`     | `sidebars-developers.ts` | For contributors: backend, frontend, integrations   |
 | `src/pages/index.tsx`     | `/`        | none                     | The landing page                                    |
 

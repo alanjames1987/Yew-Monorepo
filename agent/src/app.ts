@@ -54,7 +54,7 @@ function pushVersionToLoki(): void {
       streams: [
         {
           stream: {
-            service: process.env.SERVICE_NAME || "yew-agent",
+            service: process.env.SERVICE_NAME || "canknowpy-agent",
             environment,
             event: "service.version",
             level: "info",

@@ -18,7 +18,7 @@ export class CustomMetricsService implements OnModuleInit {
     // Add default metrics (CPU, memory, etc.)
     promClient.collectDefaultMetrics({
       register: this.register,
-      prefix: 'yew_backend_',
+      prefix: 'canknowpy_backend_',
     });
   }
 

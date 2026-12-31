@@ -5,23 +5,23 @@
 # bring backend/docker-compose.yaml up first, or use the repo-root
 # docker-compose.yaml which includes both.
 #
-# The `yew` network is declared here (not `external: true`) - see the
+# The `canknowpy` network is declared here (not `external: true`) - see the
 # comment in backend/docker-compose.yaml for why.
 
 networks:
-  yew:
+  canknowpy:
     driver: bridge
 
 services:
-  yew-frontend:
+  canknowpy-frontend:
     build:
       context: ..
       dockerfile: frontend/Dockerfile
-    container_name: yew-frontend
+    container_name: canknowpy-frontend
     restart: unless-stopped
     env_file:
       - .env.docker-compose
     ports:
       - '3000:3000'
     networks:
-      - yew
+      - canknowpy

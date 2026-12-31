@@ -21,14 +21,15 @@ let INTEGRATIONS_ENABLED: boolean = true; // Default to true for production
 // Whether anyone can sign up (an account plus their own organization) after
 // first run. Off unless set to true: a homelab doesn't want strangers creating
 // organizations; the hosted service turns it on. First run and invitations
-// work either way. Read on every call, from YEW_SECRETS or the environment,
+// work either way. Read on every call, from CANKNOWPY_SECRETS or the environment,
 // so a test can switch it.
 function isSignUpAllowed(): boolean {
   let value: unknown = process.env.ALLOW_SIGNUP;
   try {
-    value = JSON.parse(process.env.YEW_SECRETS ?? '').ALLOW_SIGNUP ?? value;
+    value =
+      JSON.parse(process.env.CANKNOWPY_SECRETS ?? '').ALLOW_SIGNUP ?? value;
   } catch {
-    // No YEW_SECRETS: the environment decides
+    // No CANKNOWPY_SECRETS: the environment decides
   }
   return String(value ?? '').toLowerCase() === 'true';
 }
@@ -43,10 +44,10 @@ function isPrivateAddressAllowed(): boolean {
   let value: unknown = process.env.ALLOW_PRIVATE_ADDRESSES;
   try {
     value =
-      JSON.parse(process.env.YEW_SECRETS ?? '').ALLOW_PRIVATE_ADDRESSES ??
+      JSON.parse(process.env.CANKNOWPY_SECRETS ?? '').ALLOW_PRIVATE_ADDRESSES ??
       value;
   } catch {
-    // No YEW_SECRETS: the environment decides
+    // No CANKNOWPY_SECRETS: the environment decides
   }
   return String(value ?? '').toLowerCase() !== 'false';
 }
@@ -198,7 +199,7 @@ let TEMPO_URL: string = '';
 // parse from AWS Secrets Manager
 // this happens when running on AWS
 try {
-  const secrets = JSON.parse(process.env.YEW_SECRETS);
+  const secrets = JSON.parse(process.env.CANKNOWPY_SECRETS);
 
   NODE_ENV = secrets.NODE_ENV;
   SERVICE_NAME = secrets.SERVICE_NAME;

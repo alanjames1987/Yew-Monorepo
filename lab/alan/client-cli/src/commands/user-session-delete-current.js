@@ -5,7 +5,7 @@ const { resolveTarget } = require("../target");
 // DELETE /v1/user-session/me destroys the session belonging to whichever
 // cookie made this call - i.e. a real server-side logout. This does NOT
 // touch the local session.json entry, which will keep the now-invalid
-// cookie until you overwrite it with `yew auth` again or remove it by hand.
+// cookie until you overwrite it with `canknowpy auth` again or remove it by hand.
 async function run(argv) {
   const args = parseArgs(argv);
   const { url, cookie } = resolveTarget(args, { requireAuth: true });
@@ -14,7 +14,7 @@ async function run(argv) {
 
   console.log(
     `Current session on ${url} destroyed server-side. ` +
-      "session.json still has the old cookie - run `yew auth` again to refresh it.",
+      "session.json still has the old cookie - run `canknowpy auth` again to refresh it.",
   );
 }
 

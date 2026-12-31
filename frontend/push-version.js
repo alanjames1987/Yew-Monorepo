@@ -5,7 +5,7 @@
 // direct HTTP POST to /loki/api/v1/push with basic-auth taken from the
 // credentials embedded in LOKI_URL. No-ops if LOKI_URL is unset (local/
 // offline builds). Run fire-and-forget from the entrypoint. Trello 3D7Vh00s.
-const SERVICE = process.env.SERVICE_NAME || 'yew-frontend';
+const SERVICE = process.env.SERVICE_NAME || 'canknowpy-frontend';
 
 const lokiUrl = process.env.LOKI_URL || '';
 const version = process.env.VERSION || 'unknown';

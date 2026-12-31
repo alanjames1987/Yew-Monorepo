@@ -272,7 +272,7 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-yew-worker-token': 'roundtrip-secret',
+          'x-canknowpy-worker-token': 'roundtrip-secret',
         },
         body: JSON.stringify({
           userIntegrationId: UI_ID,
@@ -342,7 +342,7 @@ describe('BackendClient <-> InternalWorkerController round trip', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-yew-worker-token': 'wrong',
+          'x-canknowpy-worker-token': 'wrong',
         },
         body: JSON.stringify({ userIntegrationId: UI_ID, externalIds: ['a'] }),
       },

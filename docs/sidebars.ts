@@ -1,6 +1,6 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
-// Homelab users' docs (served at /homelab) - "how do I run and use Yew
+// Homelab users' docs (served at /homelab) - "how do I run and use Canknowpy
 // Search". After Installation, the groups follow the web app's own sidebar
 // (Search, Configs, Integrations, Admin, Account), so a page in the app and
 // its doc are found in the same place.
