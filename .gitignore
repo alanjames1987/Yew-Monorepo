@@ -42,8 +42,8 @@ lerna-debug.log*
 .env.test.local
 .env.production.local
 .env.local
-.env-services
-.env-ha
+# Local credential files: .env-services, .env-ha, .env-cloud and any others
+.env-*
 
 # temp directory
 .temp
