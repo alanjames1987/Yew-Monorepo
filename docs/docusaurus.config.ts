@@ -69,8 +69,8 @@ const config: Config = {
 
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
-  // organizationName: 'Canknowpy',
-  // projectName: 'Canknowpy',
+  // organizationName: 'canknowpy',
+  // projectName: 'canknowpy',
 
   onBrokenLinks: 'warn',
 
@@ -94,7 +94,7 @@ const config: Config = {
           sidebarPath: './sidebars.ts',
           // No editUrl while the GitHub repo is private - every "Edit this
           // page" link would 404 for readers. When it's public, restore:
-          //   editUrl: 'https://github.com/Canknowpy/Canknowpy/edit/main/docs/',
+          //   editUrl: 'https://github.com/canknowpy/canknowpy/edit/main/docs/',
         },
         // No blog for now: the sample posts the template shipped with are
         // gone. It comes back later as the releases page.

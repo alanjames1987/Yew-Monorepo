@@ -55,6 +55,6 @@ that requires the user's own interactive login.
 only a push-mirror remote for this repo (`origin`'s fetch remote, not where
 CI/CD runs - see `.gitlab-ci.yml` and `glab`'s role above), and `kubectl`
 would only matter for Kubernetes work, which lives in the separate, private
-Canknowpy-Infra repo, not this one. Matches the repo's instruction not to add speculative
+canknowpy-infra repo, not this one. Matches the repo's instruction not to add speculative
 infrastructure. If either becomes load-bearing for a real workflow, add it
 here explicitly rather than by default.

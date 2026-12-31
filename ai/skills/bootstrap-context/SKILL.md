@@ -45,7 +45,7 @@ as due for a refresh, not as more authoritative than reality.
    fresh clone. If it's there, start with `plans/README.md` and treat the
    notes as reasoning trails, not current ground truth. If it isn't, don't
    go looking for it. Hosting and deployment infrastructure is not in this
-   repo - it lives in the separate Canknowpy-Infra repo.
+   repo - it lives in the separate canknowpy-infra repo.
 2. **Documentation.** Recursively read every `*.md` under `docs/developer-docs/`
    (skip `_archive`/`_archived` directories), with particular attention to
    `docs/developer-docs/roadmap/README.md`,

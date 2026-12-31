@@ -1,6 +1,6 @@
 <h1 align="center">
 
-  [Canknowpy](https://github.com/Canknowpy/Canknowpy)
+  [Canknowpy](https://github.com/canknowpy/canknowpy)
 
 </h1>
 

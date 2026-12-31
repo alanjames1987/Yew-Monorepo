@@ -1,12 +1,12 @@
 # CI/CD Build and Release Process
 
-Canknowpy images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry, and public releases also go to Docker Hub and GHCR. The current build path is the `build-and-push.sh` script in the separate, private Canknowpy-Infra repo, run on a build machine. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
+Canknowpy images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to the GitLab container registry, and public releases also go to Docker Hub and GHCR. The current build path is the `build-and-push.sh` script in the separate, private canknowpy-infra repo, run on a build machine. GitLab CI build jobs and GitHub Actions build workflows also exist, and GitHub Actions runs the automatic test workflows on every push.
 
 ## Overview
 
 | What | Where | Status |
 |---|---|---|
-| Build and push images | `build-and-push.sh` in the Canknowpy-Infra repo | Current build path |
+| Build and push images | `build-and-push.sh` in the canknowpy-infra repo | Current build path |
 | Build and push images | GitLab CI `manual-build-*` jobs (`.gitlab-ci.yml`) | Exist, not the current path (gitlab.com CI minutes are used up) |
 | Lint + unit + e2e tests, frontend Playwright tests | GitHub Actions `push->*->*.yaml` | Run automatically on every push |
 | Build images to ghcr.io | GitHub Actions `manual->build-*.yaml` | Exist, manual |
@@ -28,7 +28,7 @@ Every image build produces three tags:
 
 ## Building Images Locally (Current Path)
 
-`build-and-push.sh` (in the Canknowpy-Infra repo, not this one) builds an image on your machine and pushes it to the GitLab registry with the same image names and tags the GitLab CI `manual-build-*` jobs produce. Registry pushes don't use CI minutes.
+`build-and-push.sh` (in the canknowpy-infra repo, not this one) builds an image on your machine and pushes it to the GitLab registry with the same image names and tags the GitLab CI `manual-build-*` jobs produce. Registry pushes don't use CI minutes.
 
 ```bash
 build-and-push.sh <service> <version>
@@ -191,7 +191,7 @@ image: registry.gitlab.com/canknowpy/canknowpy/backend:<commit-sha>
 
 ### GitLab Container Registry
 
-**Location:** `registry.gitlab.com/canknowpy/canknowpy/` (the exact path is `REGISTRY_IMAGE` in Canknowpy-Infra's `build-and-push.sh`)
+**Location:** `registry.gitlab.com/canknowpy/canknowpy/` (the exact path is `REGISTRY_IMAGE` in canknowpy-infra's `build-and-push.sh`)
 
 **Images:** `backend`, `frontend`, `agent`, `website`, `docs`, `api-docs`, `proxy`, `answers`
 
