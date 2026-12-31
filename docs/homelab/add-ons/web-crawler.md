@@ -56,7 +56,7 @@ services:
           - canknowpy-headless-crawler
 
   crawler-proxy:
-    image: canknowpy/proxy:latest
+    image: ghcr.io/canknowpy/proxy:latest
     restart: unless-stopped
     environment:
       # Minutes between scheduled Tor address changes. 0 turns the timer

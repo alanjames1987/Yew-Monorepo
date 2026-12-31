@@ -16,8 +16,8 @@ Canknowpy images are versioned with CalVer (`YYYY.MM.DD.patch`) and pushed to th
 | Registry | Images | Used for |
 |---|---|---|
 | GitLab, `registry.gitlab.com/canknowpy/canknowpy/<service>` | Every image | Internal: the homelab server's deploys, experiments, backups |
-| Docker Hub, `canknowpy/<service>` | Every image | Public. The homelab install docs pull from here |
-| GitHub, `ghcr.io/canknowpy/<service>` | Every image | Public mirror next to the repository |
+| Docker Hub, `canknowpy/<service>` | Every image | Public mirror |
+| GitHub, `ghcr.io/canknowpy/<service>` | Every image | Public, next to the repository. The homelab install docs pull from here |
 
 Every release goes to all three registries. Docker Hub and GitHub only get `latest` and the version, never experiments. Both show download counts, which GitLab doesn't. The build script reads the logins saved by `docker login` (Docker Hub access token with read & write) and `docker login ghcr.io` (GitHub classic token with `write:packages`). A new GitHub package starts private, so make it public once in its package settings.
 
