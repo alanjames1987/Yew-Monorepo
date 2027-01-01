@@ -6,7 +6,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
   title: 'Canknowpy',
-  tagline: 'Your privacy focused personal search engine.',
+  tagline: 'Self-hosted search for your scattered knowledge.',
   favicon: 'img/favicon.ico',
 
   headTags: [

@@ -14,7 +14,7 @@ export const config = {
   // Site metadata
   siteName: 'Canknowpy',
   siteUrl: 'https://www.canknowpy.com',
-  description: 'A self-hosted knowledge engine: one place for your knowledge, or your company\'s. Search, summaries, an agent and MCP across all your data.',
+  description: 'Self-hosted search for your scattered knowledge. Search, summaries, an agent and MCP across all your data, on your own hardware.',
 
   // Social (optional for V1)
   githubUrl: import.meta.env.PUBLIC_GITHUB_URL || '',
