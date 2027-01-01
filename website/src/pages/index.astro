@@ -3,7 +3,7 @@ import Layout from "@layouts/Layout.astro";
 import Container from "@components/container.astro";
 import Features from "@components/features.astro";
 import UseCases from "@components/use-case/use-cases.astro";
-import Flipboard from "@components/flipboard.astro";
+import Flipcard from "@components/flipcard.astro";
 
 import heroLogo from "assets/logo-square.svg";
 import { config } from "../config";
@@ -34,7 +34,7 @@ import { config } from "../config";
         <h1
           class="text-5xl lg:text-6xl xl:text-7xl font-bold lg:tracking-tight xl:tracking-tighter">
           <!-- The slogan (branding/SLOGAN.md), in sentence case on purpose. -->
-          Self-hosted search for your scattered <Flipboard
+          Self-hosted search for your scattered <Flipcard
             words={["knowledge", "email", "calendar", "files", "notes", "messages"]}
             suffix="."
           />

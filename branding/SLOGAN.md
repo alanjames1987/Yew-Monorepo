@@ -8,9 +8,9 @@ The one place the slogan is written down. Use it word for word, in sentence case
 
 This is the slogan everywhere today: the website, the docs, the READMEs, the GitHub organization page and anything else that needs one.
 
-## The Homepage Flip Board
+## The Homepage Flip Card
 
-The website's homepage hero is the one place the slogan moves. The word "knowledge" sits on a split-flap board, like a train station departure board, and flips through the kinds of things Canknowpy searches:
+The website's homepage hero is the one place the slogan moves. The word "knowledge" sits on a single green card that slowly turns over to show the kinds of things Canknowpy searches:
 
 1. knowledge
 2. email
@@ -20,6 +20,8 @@ The website's homepage hero is the one place the slogan moves. The word "knowled
 6. messages
 
 Then back to "knowledge", and around again. "Knowledge" is the home position: it's what screen readers, search engines and visitors without JavaScript get.
+
+One calm card, not a departure board of clacking tiles: the motion should feel like the rest of the forest and canopy branding.
 
 ## One Slogan per Audience
 

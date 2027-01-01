@@ -1,0 +1,111 @@
+---
+// The homepage slogan's flipping word (branding/SLOGAN.md): one card that
+// slowly turns over to show the next of `words`, and comes back to the first
+// one, which is what screen readers, search engines and visitors without
+// JavaScript get. Every word is shown with `suffix` after it (the slogan's
+// period), so the period turns with the word.
+interface Props {
+  words: string[];
+  suffix?: string;
+}
+
+const { words, suffix = "" } = Astro.props;
+const shown = words.map((word) => word + suffix);
+---
+
+<span class="flipcard" data-words={JSON.stringify(shown)}>
+  <span class="sr-only">{shown[0]}</span>
+  <span class="flipcard-stage" aria-hidden="true">
+    {
+      /* Every word sits in the same grid cell, invisible, so the card is as
+         wide as the longest one and the headline never shifts. */
+      shown.map((word) => <span class="flipcard-sizer">{word}</span>)
+    }
+    <span class="flipcard-face">{shown[0]}</span>
+  </span>
+</span>
+
+<style is:global>
+  /* Global, not scoped: the card's text is swapped by the script. */
+  .flipcard {
+    display: inline-block;
+    white-space: nowrap;
+    vertical-align: baseline;
+  }
+
+  .flipcard-stage {
+    display: inline-grid;
+    perspective: 8em;
+  }
+
+  .flipcard-sizer,
+  .flipcard-face {
+    grid-area: 1 / 1;
+    padding: 0 0.18em 0.06em;
+  }
+
+  .flipcard-sizer {
+    visibility: hidden;
+  }
+
+  .flipcard-face {
+    text-align: center;
+    border-radius: 0.18em;
+    background: #dcfce7; /* brand-100 */
+    color: #15803d; /* brand-700 */
+    transform-origin: center;
+    backface-visibility: hidden;
+  }
+
+  .dark .flipcard-face {
+    background: #14532d; /* brand-900 */
+    color: #4ade80; /* brand-400 */
+  }
+</style>
+
+<script>
+  const HALF_FLIP_MS = 450; // the card turns edge-on, then back with the new word
+  const HOLD_MS = 3000; // how long each word stays up
+  const HOME_HOLD_MS = 5000; // how long the first word stays up
+
+  function sleep(ms: number) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function flipTo(face: HTMLElement, word: string) {
+    await face.animate(
+      [{ transform: "rotateX(0deg)" }, { transform: "rotateX(90deg)" }],
+      { duration: HALF_FLIP_MS, easing: "ease-in", fill: "forwards" },
+    ).finished;
+    face.textContent = word;
+    await face.animate(
+      [{ transform: "rotateX(-90deg)" }, { transform: "rotateX(0deg)" }],
+      { duration: HALF_FLIP_MS, easing: "ease-out", fill: "forwards" },
+    ).finished;
+  }
+
+  async function run(card: HTMLElement) {
+    const words: string[] = JSON.parse(card.dataset.words ?? "[]");
+    const face = card.querySelector<HTMLElement>(".flipcard-face")!;
+    let current = 0;
+
+    while (true) {
+      await sleep(current === 0 ? HOME_HOLD_MS : HOLD_MS);
+      // Don't flip while the tab is hidden: browsers slow timers down there,
+      // and nobody is watching.
+      while (document.hidden) await sleep(500);
+      current = (current + 1) % words.length;
+      await flipTo(face, words[current]);
+    }
+  }
+
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
+  if (!reducedMotion) {
+    document
+      .querySelectorAll<HTMLElement>(".flipcard")
+      .forEach((card) => run(card));
+  }
+</script>
