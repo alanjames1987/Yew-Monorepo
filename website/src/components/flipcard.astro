@@ -4,29 +4,58 @@
 // one, which is what screen readers, search engines and visitors without
 // JavaScript get. Every word is shown with `suffix` after it (the slogan's
 // period), so the period turns with the word.
+//
+// Each word has its own card and text color, for light and dark mode. A word
+// without colors (the first one, "knowledge") has no card at all: it's the
+// headline's own color on a transparent background, so it reads as the
+// primary word.
+interface Colors {
+  card: string;
+  text: string;
+}
+
+interface Word {
+  word: string;
+  light?: Colors;
+  dark?: Colors;
+}
+
 interface Props {
-  words: string[];
+  words: Word[];
   suffix?: string;
 }
 
 const { words, suffix = "" } = Astro.props;
-const shown = words.map((word) => word + suffix);
+const shown = words.map((word) => ({ ...word, word: word.word + suffix }));
+
+// The card's colors, as custom properties the stylesheet reads.
+function colorStyle(word: Word) {
+  return [
+    word.light && `--card:${word.light.card};--text:${word.light.text}`,
+    word.dark && `--card-dark:${word.dark.card};--text-dark:${word.dark.text}`,
+  ]
+    .filter(Boolean)
+    .join(";");
+}
+
+const first = shown[0];
 ---
 
 <span class="flipcard" data-words={JSON.stringify(shown)}>
-  <span class="sr-only">{shown[0]}</span>
+  <span class="sr-only">{first.word}</span>
   <span class="flipcard-stage" aria-hidden="true">
     {
       /* Every word sits in the same grid cell, invisible, so the card is as
          wide as the longest one and the headline never shifts. */
-      shown.map((word) => <span class="flipcard-sizer">{word}</span>)
+      shown.map((word) => <span class="flipcard-sizer">{word.word}</span>)
     }
-    <span class="flipcard-face">{shown[0]}</span>
+    <span class="flipcard-face" style={colorStyle(first)}>{first.word}</span>
   </span>
 </span>
 
 <style is:global>
-  /* Global, not scoped: the card's text is swapped by the script. */
+  /* Global, not scoped: the card's text and colors are swapped by the
+     script. */
   .flipcard {
     display: inline-block;
     white-space: nowrap;
@@ -36,12 +65,17 @@ const shown = words.map((word) => word + suffix);
   .flipcard-stage {
     display: inline-grid;
     perspective: 8em;
+    /* Pull the card left by its padding, so every word's first letter lines
+       up with the headline above it; the colored cards stick out to the
+       left, like a highlight. */
+    margin-left: -0.18em;
   }
 
   .flipcard-sizer,
   .flipcard-face {
     grid-area: 1 / 1;
     padding: 0 0.18em 0.06em;
+    text-align: left;
   }
 
   .flipcard-sizer {
@@ -49,21 +83,32 @@ const shown = words.map((word) => word + suffix);
   }
 
   .flipcard-face {
-    text-align: center;
+    justify-self: start;
     border-radius: 0.18em;
-    background: #dcfce7; /* brand-100 */
-    color: #15803d; /* brand-700 */
+    background: var(--card, transparent);
+    color: var(--text, inherit);
     transform-origin: center;
     backface-visibility: hidden;
   }
 
   .dark .flipcard-face {
-    background: #14532d; /* brand-900 */
-    color: #4ade80; /* brand-400 */
+    background: var(--card-dark, transparent);
+    color: var(--text-dark, inherit);
   }
 </style>
 
 <script>
+  interface Colors {
+    card: string;
+    text: string;
+  }
+
+  interface Word {
+    word: string;
+    light?: Colors;
+    dark?: Colors;
+  }
+
   const HALF_FLIP_MS = 450; // the card turns edge-on, then back with the new word
   const HOLD_MS = 3000; // how long each word stays up
   const HOME_HOLD_MS = 5000; // how long the first word stays up
@@ -72,12 +117,26 @@ const shown = words.map((word) => word + suffix);
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  async function flipTo(face: HTMLElement, word: string) {
+  function setColors(face: HTMLElement, word: Word) {
+    const set = (name: string, value?: string) =>
+      value
+        ? face.style.setProperty(name, value)
+        : face.style.removeProperty(name);
+    set("--card", word.light?.card);
+    set("--text", word.light?.text);
+    set("--card-dark", word.dark?.card);
+    set("--text-dark", word.dark?.text);
+  }
+
+  // The new word and its colors appear while the card is edge-on, so the
+  // flip reveals both together.
+  async function flipTo(face: HTMLElement, word: Word) {
     await face.animate(
       [{ transform: "rotateX(0deg)" }, { transform: "rotateX(90deg)" }],
       { duration: HALF_FLIP_MS, easing: "ease-in", fill: "forwards" },
     ).finished;
-    face.textContent = word;
+    face.textContent = word.word;
+    setColors(face, word);
     await face.animate(
       [{ transform: "rotateX(-90deg)" }, { transform: "rotateX(0deg)" }],
       { duration: HALF_FLIP_MS, easing: "ease-out", fill: "forwards" },
@@ -85,7 +144,7 @@ const shown = words.map((word) => word + suffix);
   }
 
   async function run(card: HTMLElement) {
-    const words: string[] = JSON.parse(card.dataset.words ?? "[]");
+    const words: Word[] = JSON.parse(card.dataset.words ?? "[]");
     const face = card.querySelector<HTMLElement>(".flipcard-face")!;
     let current = 0;
 

@@ -7,6 +7,37 @@ import Flipcard from "@components/flipcard.astro";
 
 import heroLogo from "assets/logo-square.svg";
 import { config } from "../config";
+
+// The slogan's flipping word and its card colors (branding/SLOGAN.md).
+// "knowledge" has none: it's the headline's own color, with no card.
+const slogan = [
+  { word: "knowledge" },
+  {
+    word: "email",
+    light: { card: "#e0f2fe", text: "#0369a1" }, // sky-100 / sky-700
+    dark: { card: "#0c4a6e", text: "#7dd3fc" }, // sky-900 / sky-300
+  },
+  {
+    word: "calendar",
+    light: { card: "#fef9c3", text: "#eab308" }, // yellow-100 / yellow-500
+    dark: { card: "#ca8a04", text: "#fef08a" }, // yellow-600 / yellow-200
+  },
+  {
+    word: "files",
+    light: { card: "#ffedd5", text: "#9a3412" }, // orange-100 / orange-800
+    dark: { card: "#431407", text: "#b45309" }, // orange-950 / amber-700
+  },
+  {
+    word: "notes",
+    light: { card: "#ecfccb", text: "#3f6212" }, // lime-100 / lime-800
+    dark: { card: "#365314", text: "#bef264" }, // lime-900 / lime-300
+  },
+  {
+    word: "messages",
+    light: { card: "#ffe4e6", text: "#be123c" }, // rose-100 / rose-700
+    dark: { card: "#881337", text: "#fda4af" }, // rose-900 / rose-300
+  },
+];
 ---
 
 <Layout title="Canknowpy">
@@ -34,10 +65,7 @@ import { config } from "../config";
         <h1
           class="text-5xl lg:text-6xl xl:text-7xl font-bold lg:tracking-tight xl:tracking-tighter">
           <!-- The slogan (branding/SLOGAN.md), in sentence case on purpose. -->
-          Self-hosted search for your scattered <Flipcard
-            words={["knowledge", "email", "calendar", "files", "notes", "messages"]}
-            suffix="."
-          />
+          Self-hosted search for your scattered <Flipcard words={slogan} suffix="." />
         </h1>
         <p class="text-lg mt-6 text-zinc-600 dark:text-zinc-400 max-w-xl">
           Canknowpy pulls in your data from email, calendar, files, notes, messages, anything in your digital life, and puts it into one searchable interface. It runs on your own hardware, not someone else's cloud.
