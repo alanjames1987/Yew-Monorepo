@@ -209,7 +209,7 @@ After that you will be on the search page. The search bar will be empty because 
 
 The app ships with a `hello-world` integration. It needs no real credentials, no OAuth and no external services. It generates small text records every time the polling system runs, which confirms that the full pipeline (scheduling, task queue, content storage, and search) works.
 
-Open **Integrations** in the sidebar, find **Hello World** and click **Add Integration**. Its form asks for a username, email and API key, but it never reads them, so any placeholder values will do.
+Open **Browse Integrations** in the sidebar, find **Hello World** and click **Add Integration**. Its form asks for a username, email and API key, but it never reads them, so any placeholder values will do.
 
 **What happens next:**
 

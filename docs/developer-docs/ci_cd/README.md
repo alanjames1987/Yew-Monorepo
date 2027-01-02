@@ -118,23 +118,19 @@ These run on every push to any branch:
 ### Manual Build Workflows
 
 Five manual workflows, named `Manual -> <Name>`:
-- **Manual -> Build Backend** - pushes `ghcr.io/<owner>/canknowpy-backend`
-- **Manual -> Build Frontend** - pushes `ghcr.io/<owner>/canknowpy-frontend`
-- **Manual -> Build Docs** - pushes `ghcr.io/<owner>/canknowpy-docs`
-- **Manual -> Build Website** - pushes `ghcr.io/<owner>/canknowpy-website`
+- **Manual -> Build Backend** - pushes `ghcr.io/canknowpy/backend`
+- **Manual -> Build Frontend** - pushes `ghcr.io/canknowpy/frontend`
+- **Manual -> Build Docs** - pushes `ghcr.io/canknowpy/docs`
+- **Manual -> Build Website** - pushes `ghcr.io/canknowpy/website`
 - **Manual -> Hello World** - builds the `hello-world` integration test image
 
-The image names have a `canknowpy-` prefix, unlike the GitLab registry names.
+These are the same names every registry uses: `ghcr.io/canknowpy/<service>`.
 
 Each workflow has one `tag` input (default `latest`) with no CalVer validation. Images are tagged with that value and with the commit SHA.
 
 To run one: open the repository's **Actions** tab, pick the workflow in the left sidebar, click **Run workflow**, choose the branch, set `tag`, and click **Run workflow**.
 
-Log in to ghcr.io to pull these images:
-
-```bash
-echo $GITHUB_TOKEN | docker login ghcr.io -u your-username --password-stdin
-```
+The images are public, so pulling them needs no login.
 
 ## CalVer Version Format
 
@@ -199,11 +195,11 @@ To see tags, go to **Deploy → Container Registry** in the GitLab project and o
 
 ### GitHub Container Registry (ghcr.io)
 
-**Location:** `ghcr.io/<owner>/`
+**Location:** `ghcr.io/canknowpy/`
 
-**Images:** `canknowpy-backend`, `canknowpy-frontend`, `canknowpy-docs`, `canknowpy-website`
+**Images:** `backend`, `frontend`, `agent`, `website`, `docs`, `proxy`, `answers`
 
-To see tags, open **Packages** in the repository's right sidebar.
+To see tags, open **Packages** on the [canknowpy organization](https://github.com/orgs/canknowpy/packages).
 
 ## Troubleshooting
 

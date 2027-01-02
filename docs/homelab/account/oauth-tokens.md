@@ -9,4 +9,4 @@ sidebar_label: OAuth Tokens
 
 Each entry shows the app's name, the access it was granted and when. Click **Revoke**, then **Revoke Access**, to cut off an app's access immediately.
 
-On a homelab install, connect AI tools with an [API key](/homelab/account/api-keys). The OAuth sign-in flow currently only works with the hosted Canknowpy service at canknowpy.com.
+AI tools find the sign-in pages from `OAUTH_REDIRECT_BASE_URL` (or `BACKEND_URL` if that's empty), so it must be an address the AI tool can reach. A tool running in the cloud, such as Claude's connectors, needs your backend behind HTTPS on a public address; see [Reaching Canknowpy From Another Machine](/homelab/installation/docker#reaching-canknowpy-from-another-machine). If your backend isn't reachable that way, connect with an [API key](/homelab/account/api-keys) instead.

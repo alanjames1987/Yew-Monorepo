@@ -42,7 +42,7 @@ list they loaded, or a "can't be loaded" message.
 | `PUBLIC_GET_STARTED_URL`  | `https://docs.canknowpy.com/homelab/getting-started/` |
 | `PUBLIC_DOCS_URL`         | `https://docs.canknowpy.com`                      |
 | `PUBLIC_API_DOCS_URL`     | `https://api.canknowpy.com/docs`                  |
-| `PUBLIC_GITHUB_URL`       | empty (not used by any page yet)                  |
+| `PUBLIC_GITHUB_URL`       | `https://github.com/canknowpy/canknowpy` (top menu and footer) |
 | `PUBLIC_DISCORD_URL`      | empty (not used by any page yet)                  |
 
 The Integrations pages also read this one when they render, not at build time:

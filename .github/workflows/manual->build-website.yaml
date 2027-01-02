@@ -13,7 +13,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: yew-website
+  IMAGE_NAME: website
 
 jobs:
   build-and-push:

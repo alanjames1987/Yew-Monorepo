@@ -46,6 +46,7 @@ const linkClass =
           <Dropdown title="Product" children={productItems} />
           <li><a href="/privacy" class={linkClass}>Privacy</a></li>
           <li><a href="/blog" class={linkClass}>Blog</a></li>
+          <li><a href={config.githubUrl} class={linkClass}>GitHub</a></li>
           <Dropdown title="Docs" children={docsItems} lastItem />
         </ul>
         <div class="lg:hidden flex items-center mt-3 gap-4">

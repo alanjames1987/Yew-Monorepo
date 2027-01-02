@@ -6,20 +6,21 @@ import Sectionhead from "@components/sectionhead.astro";
 
 <Layout
   title="Privacy Policy"
-  description="Canknowpy's Privacy Policy: what data this website collects, and what the self-hosted software does and doesn't do with your data."
+  description="Canknowpy's Privacy Policy: what data this website collects, what the self-hosted software does and doesn't do with your data, and what the hosted service stores."
 >
   <Container>
     <Sectionhead>
       <Fragment slot="title">Privacy Policy</Fragment>
-      <Fragment slot="desc">Last updated November 2026</Fragment>
+      <Fragment slot="desc">Last updated January 2027</Fragment>
     </Sectionhead>
 
     <div class="flex flex-col gap-6 mx-auto max-w-4xl mt-16 mb-24">
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-        This policy covers two different things: this marketing website
-        (canknowpy.com and its subdomains), and the Canknowpy software you
-        self-host. They are not the same, and this policy treats them
-        separately.
+        This policy covers three different things: this website and the
+        docs (canknowpy.com and its subdomains), the Canknowpy software you
+        self-host, and the hosted service we run for you at
+        app.canknowpy.com. They are not the same, and this policy treats
+        them separately.
       </p>
 
       <h2 class="font-bold text-2xl text-brand-600 mt-6">
@@ -40,12 +41,12 @@ import Sectionhead from "@components/sectionhead.astro";
       </p>
 
       <h2 class="font-bold text-2xl text-brand-600 mt-6">
-        2. The Canknowpy Software
+        2. The Software You Self-Host
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-        Canknowpy is self-hosted software. When you run it, your data -
-        emails, crawled pages, files, and anything else you connect - lives
-        on infrastructure you control. We do not operate your instance, do
+        When you run Canknowpy yourself, your data - emails, crawled pages,
+        files, and anything else you connect - lives on infrastructure you
+        control. We do not operate your instance, do
         not have access to it, and the software does not report usage data,
         search queries, or content back to us.
       </p>
@@ -60,7 +61,38 @@ import Sectionhead from "@components/sectionhead.astro";
       </p>
 
       <h2 class="font-bold text-2xl text-brand-600 mt-6">
-        3. Changes to This Policy
+        3. The Hosted Service
+      </h2>
+      <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+        The hosted service at app.canknowpy.com is Canknowpy run by us,
+        Canknowpy LLC, so you don't have to run it yourself. It's in early
+        testing. Unlike a self-hosted install, your data lives on servers
+        we operate: Amazon Web Services in the United States (us-east-1),
+        with the database and the disks encrypted at rest.
+      </p>
+      <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+        It stores what you give it and what it needs to run: your account
+        (your name, your email address and your password, kept only as a
+        one-way hash), your organizations and invitations, the integrations
+        you connect along with their credentials, the content it copies from
+        them, your search history, and server logs. We use this only to run
+        the service for you. We don't sell it, share it with advertisers, or
+        use it to train AI models.
+      </p>
+      <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+        The hosted service doesn't come with AI models of its own. If you
+        add a hosted AI provider for embeddings, reranking, summaries,
+        citations or the agent, the relevant content is sent to that
+        provider, as on a self-hosted install. Review their privacy policy
+        before you do.
+      </p>
+      <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+        Deleting your account from the app isn't available yet. Until it
+        is, ask us to delete it, and we'll remove your account and
+        everything it stores.
+      </p>
+      <h2 class="font-bold text-2xl text-brand-600 mt-6">
+        4. Changes to This Policy
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         If this policy changes in a way that matters, we'll update this
@@ -68,7 +100,7 @@ import Sectionhead from "@components/sectionhead.astro";
       </p>
 
       <h2 class="font-bold text-2xl text-brand-600 mt-6">
-        4. Contact
+        5. Contact
       </h2>
       <p class="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
         Questions about this policy can be raised through our

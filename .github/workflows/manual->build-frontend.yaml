@@ -13,7 +13,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: yew-frontend
+  IMAGE_NAME: frontend
 
 jobs:
   build-and-push:

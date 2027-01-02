@@ -398,7 +398,7 @@ private async findOwned(caller: Caller, id: string, method: 'readOne' | 'updateO
 }
 ```
 
-### Workers, the CLI and Cascades: `systemCaller('why')`
+### Workers and Cascades: `systemCaller('why')`
 
 Code that doesn't act for a person passes a system caller with a reason.
 The reason is what shows up in logs, and it is what a reviewer reads:

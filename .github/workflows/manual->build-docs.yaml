@@ -13,7 +13,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: yew-docs
+  IMAGE_NAME: docs
 
 jobs:
   build-and-push:

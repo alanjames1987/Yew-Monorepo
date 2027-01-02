@@ -17,18 +17,17 @@ Use this to track where you are as you work through [Local Deployment Setup](loc
 - [ ] `http://localhost:8443` returns a response
 - [ ] `http://localhost:8443/docs` loads the Swagger UI
 
-### User Account
-- [ ] User created via the CLI
-- [ ] You can log in at `http://localhost:5173`
-
 ### Frontend
 - [ ] `pnpm install` completed in the `frontend/` directory
 - [ ] `frontend/public/config.js` created from `public/config.example.js`
 - [ ] `pnpm run dev` starts without errors
-- [ ] `http://localhost:5173` loads the login page
-- [ ] Login succeeds and you reach the search page
+- [ ] `http://localhost:5173` loads the sign-up page
+
+### Your Account
+- [ ] You signed up with your name, email, password and organization name
+- [ ] You reach the search page, logged in
 
 ### Integration (End-to-End Smoke Test)
-- [ ] `hello-world` integration linked to your user via the CLI
+- [ ] **Hello World** added from **Browse Integrations** in the web app
 - [ ] After ~1 minute, content appears in the database
 - [ ] Searching for "hello" returns results

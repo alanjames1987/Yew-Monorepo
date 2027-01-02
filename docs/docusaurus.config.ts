@@ -92,9 +92,8 @@ const config: Config = {
           path: 'homelab',
           routeBasePath: 'homelab',
           sidebarPath: './sidebars.ts',
-          // No editUrl while the GitHub repo is private - every "Edit this
-          // page" link would 404 for readers. When it's public, restore:
-          //   editUrl: 'https://github.com/canknowpy/canknowpy/edit/main/docs/',
+          // "Edit this page" on every doc, opening it on GitHub.
+          editUrl: 'https://github.com/canknowpy/canknowpy/edit/main/docs/',
         },
         // No blog for now: the sample posts the template shipped with are
         // gone. It comes back later as the releases page.
@@ -114,7 +113,7 @@ const config: Config = {
         path: 'developer-docs',
         routeBasePath: 'dev',
         sidebarPath: './sidebars-developers.ts',
-        // See the editUrl note on the homelab docs above.
+        editUrl: 'https://github.com/canknowpy/canknowpy/edit/main/docs/',
       },
     ],
   ],

@@ -17,6 +17,6 @@ export const config = {
   description: 'Self-hosted search for your scattered knowledge. Search, summaries, an agent and MCP across all your data, on your own hardware.',
 
   // Social (optional for V1)
-  githubUrl: import.meta.env.PUBLIC_GITHUB_URL || '',
+  githubUrl: import.meta.env.PUBLIC_GITHUB_URL || 'https://github.com/canknowpy/canknowpy',
   discordUrl: import.meta.env.PUBLIC_DISCORD_URL || '',
 };

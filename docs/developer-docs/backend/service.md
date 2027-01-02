@@ -14,7 +14,7 @@ Convert database entities to plain objects before returning. Services should not
 Don't throw HTTP exceptions. Throw custom domain errors that controllers convert to HTTP responses.
 
 **Scope every query to the caller**
-Every method that acts for someone takes a required `caller: Caller` (from the controller's `callerOf(req)`, or `systemCaller('why')` in workers and the CLI). Reads, and the lookup before an update or delete, go through `secure()` with the module's recipe; creates check their values with `assertWrite()`. Never filter on a `userId` from the request to decide access. See [Permission Recipes](./permission-recipes.md).
+Every method that acts for someone takes a required `caller: Caller` (from the controller's `callerOf(req)`, or `systemCaller('why')` in workers). Reads, and the lookup before an update or delete, go through `secure()` with the module's recipe; creates check their values with `assertWrite()`. Never filter on a `userId` from the request to decide access. See [Permission Recipes](./permission-recipes.md).
 
 **Use query builders for filtering**
 Extend `BaseReadManyInput` for list queries and use `applyBaseReadManyFilters()` plus custom `andWhere()` calls for filters.

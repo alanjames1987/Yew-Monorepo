@@ -1,6 +1,6 @@
 # Detailed Roadmap
 
-This page expands on the [simplified Roadmap](./README.md) with the reasoning, specifics, and open questions behind each item - grouped by version the same way. Nothing here is a separate plan; it's the "why" and "how" behind the simplified roadmap. Current status in short: V1 is done, V2's knowledge engine core has shipped on the homelab, and V3's organizations, teams and permissions have shipped, with per-key permissions and the hosted tier still to do.
+This page expands on the [simplified Roadmap](./README.md) with the reasoning, specifics, and open questions behind each item - grouped by version the same way. Nothing here is a separate plan; it's the "why" and "how" behind the simplified roadmap. Current status in short: V1 is done, V2's knowledge engine core has shipped on the homelab, and V3's organizations, teams, permissions, sign-up and invitations have shipped. The hosted service is running but not launched, and per-key permissions are still to do.
 
 ---
 
@@ -50,12 +50,12 @@ Shipped tool surface: `search`, `userIntegration.readMany`, `userIntegration.rea
 
 ### Two Consumers, One Surface
 
-1. **Canknowpy's own conversational assistant** - built as an MCP client against Canknowpy's own server, not a separate bespoke retrieval implementation. This is a deliberate dogfooding choice: one well-tested tool surface improves both consumers at once, instead of maintaining two retrieval code paths that can drift apart.
-2. **External AI assistants from other products** - for companies that want to plug their existing AI tooling (their own Claude/ChatGPT deployment, or other agents) directly into their Canknowpy knowledge base, without needing Canknowpy's own UI at all. This is what makes the MCP server valuable independent of whether anyone uses Canknowpy's search UI or conversational assistant - it's a standalone value delivery mechanism, not just plumbing for the assistant.
+1. **Canknowpy's own agent** - built as an MCP client against Canknowpy's own server, not a separate bespoke retrieval implementation. It answers one question at a time today; a multi-turn chat on top of it is parked while Canknowpy stays search first. This is a deliberate dogfooding choice: one well-tested tool surface improves both consumers at once, instead of maintaining two retrieval code paths that can drift apart.
+2. **External AI assistants from other products** - for companies that want to plug their existing AI tooling (their own Claude/ChatGPT deployment, or other agents) directly into their Canknowpy knowledge base, without needing Canknowpy's own UI at all. This is what makes the MCP server valuable independent of whether anyone uses Canknowpy's search UI or its agent - it's a standalone value delivery mechanism, not just plumbing for the assistant.
 
-### The Conversational Assistant Needs Grounding, Not Just Retrieval
+### The Agent Needs Grounding, Not Just Retrieval
 
-A chat interface over search results is not enough on its own for something positioned as a trustworthy knowledge engine - if the assistant can produce an answer that isn't traceable back to a real source document, wrong or hallucinated answers undermine the whole premise. Citations back to source documents are a requirement of the feature, not a nice-to-have polish item added later.
+An agent answering from search results is not enough on its own for something positioned as a trustworthy knowledge engine - if the agent can produce an answer that isn't traceable back to a real source document, wrong or hallucinated answers undermine the whole premise. Citations back to source documents are a requirement of the feature, not a nice-to-have polish item added later.
 
 ### Summarization Was the Smallest of the Three New Capabilities
 
@@ -67,7 +67,7 @@ Search result summarization reuses the provider-routing pattern already built fo
 
 ### What Shipped Before Permissions, and What Still Waits for Them
 
-The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Canknowpy's own agent connecting on behalf of one user. Access shared across people has since shipped: organizations, per-person permissions, and integrations shared with teams, which search follows. What still waits is a credential with less than its owner's access (per-key permissions) and multi-tenant hosting.
+The original plan put permissions before the MCP server, so the MCP server's auth would not need a throwaway model. In practice the MCP server shipped first, with the smallest auth story that works for a single-user or family homelab: user-scoped API keys and OAuth access tokens, each acting as its owning user. That covers external AI tools and Canknowpy's own agent connecting on behalf of one user. Access shared across people has since shipped: organizations, per-person permissions, and integrations shared with teams, which search follows. The hosted service has since shipped too, with sign-up creating a new organization for each account. What still waits is a credential with less than its owner's access (per-key permissions).
 
 ### API Keys Are First-Class Principals, Not Scoped Delegations
 
@@ -112,7 +112,7 @@ Whether Canknowpy should mirror a connected source's own ACLs (the way Glean doe
 
 These are named explicitly so they don't get silently assumed one way or the other later:
 
-- Whether summarization, the MCP server, and the conversational assistant stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today, and the [simplified roadmap](README.md#tiers) lists them in the self-hosted tier while noting that the long-term split is still open. MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Canknowpy's SaaS infrastructure at all.
+- Whether summarization, the MCP server, and the agent stay self-hosted-available or become business-tier-only. All three ship in the self-hosted build today, and the [simplified roadmap](README.md#tiers) lists them in the self-hosted tier while noting that the long-term split is still open. MCP in particular has an argument for staying available to self-hosters, since a big part of its value (letting a company's own AI tooling plug into their knowledge) doesn't require Canknowpy's SaaS infrastructure at all.
 - Which tools get added to the MCP surface beyond the shipped read-only set.
 - Whether permissions get named roles (bundles an admin assigns) on top of the flat list, and when.
 - Whether ACL sync (V5) gets built at all, versus staying a permanently

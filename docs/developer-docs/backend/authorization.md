@@ -200,7 +200,7 @@ The MCP endpoint (`/mcp`, `src/mcp/mcp-http.controller.ts`) uses its own guard, 
 
 Each runs in one organization: an OAuth token in the one its consent was given for, an API key in its own, and the cookie in the `organizationId` query parameter of the MCP URL. The agent adds that parameter when it calls back on a browser's cookie, so its searches stay in the organization the search was made in.
 
-On failure it returns 401 with a `WWW-Authenticate: Bearer resource_metadata="https://api.canknowpy.com/.well-known/oauth-protected-resource"` header (plus `error="invalid_token"` when a bearer token was rejected), which is how an MCP client discovers where to authenticate.
+On failure it returns 401 with a `WWW-Authenticate: Bearer resource_metadata="<backend address>/.well-known/oauth-protected-resource"` header (plus `error="invalid_token"` when a bearer token was rejected), which is how an MCP client discovers where to authenticate.
 
 The guard also handles MCP auditing. It prefixes `request.requestId` with `mcp-`, so every log line for the request is marked as MCP traffic, and it logs one line per request with the user, the JSON-RPC method, and for `tools/call`, the tool name and arguments.
 
@@ -208,7 +208,7 @@ The guard also handles MCP auditing. It prefixes `request.requestId` with `mcp-`
 
 `src/v1/oauth-flow/oauth-flow.controller.ts` implements the OAuth 2.1 authorization-code flow that MCP clients use. These routes are not versioned (`@Controller()` with no `version`):
 
-- `GET /.well-known/oauth-protected-resource` - protected resource metadata (`resource` is `https://api.canknowpy.com/mcp`).
+- `GET /.well-known/oauth-protected-resource` - protected resource metadata (`resource` is `<backend address>/mcp`, `https://api.canknowpy.com/mcp` on the hosted service).
 - `GET /.well-known/oauth-authorization-server` - authorization server metadata. It advertises `response_types_supported: ['code']`, `grant_types_supported: ['authorization_code', 'refresh_token']`, `code_challenge_methods_supported: ['S256']`, and `token_endpoint_auth_methods_supported: ['none']` (public clients only).
 - `POST /register` - dynamic client registration. Requires `redirect_uris`.
 - `GET /oauth/authorize` - validates the request and redirects to the frontend consent screen (`#/oauth-approve`), every time: the user picks the organization the app works in there, so an app approved before is still asked.
@@ -227,7 +227,7 @@ PKCE is required and only `S256` is accepted. Lifetimes:
 
 Codes and tokens are random 32-byte base64url strings. Codes are rows in `oauth_code`, deleted as they're redeemed. Access and refresh tokens are one row per issued token, which is both what the guard checks (not revoked, not expired) and the record used for management. Users can list and revoke clients, consents, and tokens through the `/v1/oauth-client`, `/v1/oauth-consent`, `/v1/oauth-access-token`, and `/v1/oauth-refresh-token` endpoints.
 
-The issuer and resource URIs are currently fixed to `https://api.canknowpy.com` in `src/v1/oauth-flow/oauth-flow.constants.ts` (`OAUTH_ISSUER`, `MCP_CANONICAL_RESOURCE_URI`, `PROTECTED_RESOURCE_METADATA_URL`). They are not read from configuration, so a self-hosted deployment on another domain advertises the wrong URLs.
+The issuer and resource URIs come from the backend's public address in `src/v1/oauth-flow/oauth-flow.constants.ts` (`OAUTH_ISSUER`, `MCP_CANONICAL_RESOURCE_URI`, `PROTECTED_RESOURCE_METADATA_URL`): `OAUTH_REDIRECT_BASE_URL`, or `BACKEND_URL` when that's empty. On the hosted service that's `https://api.canknowpy.com`; a self-hosted install advertises its own address, so AI clients are sent back to that server.
 
 OAuth consents have a `scope` column, but there is no scope system. An OAuth token acts as its owning user, like an API key.
 

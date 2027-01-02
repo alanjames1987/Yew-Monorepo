@@ -39,7 +39,7 @@ const FeatureList: FeatureItem[] = [
       <>
         Deploy with Docker Compose in minutes. Run Canknowpy on your own
         infrastructure with full control over versioning, updates, and data
-        retention. Production-ready with CalVer versioning.
+        retention. Every release has a CalVer version.
       </>
     ),
   },
@@ -121,11 +121,11 @@ function QuickLinks(): ReactNode {
           <div className="col col--4">
             <div className="card margin-bottom--md">
               <div className="card__header">
-                <Heading as="h3">👤 Create Users</Heading>
+                <Heading as="h3">👤 Sign Up</Heading>
               </div>
               <div className="card__body">
-                <p>Set up your first user account in the web app.</p>
-                <Link to="/homelab/installation/first-time-setup">Create a user →</Link>
+                <p>Create your account and your organization in the web app.</p>
+                <Link to="/homelab/installation/first-time-setup">Sign up →</Link>
               </div>
             </div>
           </div>
@@ -151,7 +151,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="Documentation"
-      description="Self-hosted, privacy-focused personal search engine. Search across Gmail and more with Canknowpy.">
+      description="Self-hosted search for your scattered knowledge. Search across Gmail and more with Canknowpy.">
       <HomepageHeader />
       <main>
         <HomepageFeatures />
