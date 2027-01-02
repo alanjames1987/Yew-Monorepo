@@ -13,7 +13,7 @@ This document explains the Canknowpy Fair-Code License in simple terms. It is me
 
 No. Canknowpy is not open source under the OSI definition.
 
-It is **Fair-Code**: you can use it, modify it, and run it yourself, but companies cannot take the project and resell it as their own service. The source code isn't public yet.
+It is **Fair-Code**: you can use it, modify it, and run it yourself, but companies cannot take the project and resell it as their own service.
 
 ---
 
@@ -21,7 +21,7 @@ It is **Fair-Code**: you can use it, modify it, and run it yourself, but compani
 
 Because we want to avoid the common situation where a large company, especially a cloud provider, takes an open-source project, rebrands it, sells it, and keeps all the revenue without contributing anything back.
 
-We want to protect the community’s work from being turned into someone else’s business.
+We want to protect the community’s work from being turned into someone else’s business. n8n and Elastic protect their projects the same way, each with its own license.
 
 Fair-Code keeps the project sustainable without limiting what individual users can do.
 
