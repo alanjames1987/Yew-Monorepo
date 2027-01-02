@@ -67,6 +67,31 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// A tutorial someone finished or skipped is remembered in this browser too,
+// so a page load doesn't have to ask the backend. Per person, like the
+// backend's record (the tutorial is the same in every organization): two
+// people sharing a browser each get their own.
+function doneKey(userId: string, tutorialId: string): string {
+  return `canknowpy.tutorial.${userId}.${tutorialId}`;
+}
+
+function rememberDone(userId: string | null, tutorialId: string): void {
+  if (!userId) return;
+  try {
+    localStorage.setItem(doneKey(userId, tutorialId), 'done');
+  } catch {
+    // Private browsing and the like: the backend still has it
+  }
+}
+
+function rememberedDone(userId: string, tutorialId: string): boolean {
+  try {
+    return localStorage.getItem(doneKey(userId, tutorialId)) === 'done';
+  } catch {
+    return false;
+  }
+}
+
 export interface TutorialPosition {
   x: number;
   y: number;
@@ -76,6 +101,8 @@ class TutorialAdapter {
   private engine: TutorialEngine;
   private cancelToken: { cancelled: boolean } | null = null;
   private floatingEl: HTMLElement | null = null;
+  // Whose tutorial this is, for remembering it as done in this browser
+  private userId: string | null = null;
 
   current = $state<TutorialEngineCurrent | null>(null);
   anchorEl = $state<HTMLElement | null>(null);
@@ -97,16 +124,22 @@ class TutorialAdapter {
   }
 
   /**
-   * Checks persisted status for this tutorial (GET /v1/tutorial-status/me)
-   * before starting - won't re-show a tutorial the user already completed
-   * or explicitly skipped. Fails open (starts anyway) on any fetch error,
-   * since this is purely an ambient onboarding aid, never something worth
-   * blocking or erroring over - worst case a finished tutorial shows once
-   * more.
+   * Starts a tutorial unless this person already completed or skipped it:
+   * remembered in this browser, or else in the backend (GET
+   * /v1/tutorial-status/me, per person, so it doesn't matter which
+   * organization the page is in). Fails open (starts anyway) on any fetch
+   * error, since this is purely an ambient onboarding aid, never something
+   * worth blocking or erroring over - worst case a finished tutorial shows
+   * once more.
    */
-  async startIfNotDone(tutorialId: string): Promise<void> {
+  async startIfNotDone(tutorialId: string, userId: string): Promise<void> {
+    this.userId = userId;
+    if (rememberedDone(userId, tutorialId)) {
+      return;
+    }
     const status = await this.fetchStatus(tutorialId);
     if (status === 'completed' || status === 'skipped') {
+      rememberDone(userId, tutorialId);
       return;
     }
     this.start(tutorialId);
@@ -159,6 +192,7 @@ class TutorialAdapter {
     if (!this.current) {
       // Reached the end naturally - the engine clears state once the
       // last step's Next is clicked.
+      rememberDone(this.userId, tutorialId);
       this.syncPatch(tutorialId, { status: 'completed' });
     } else {
       this.syncPatch(tutorialId, { lastStep: this.current.step.id });
@@ -182,6 +216,7 @@ class TutorialAdapter {
     this.sync();
 
     if (tutorialId) {
+      rememberDone(this.userId, tutorialId);
       this.syncPatch(tutorialId, { status: 'skipped' });
     }
   }

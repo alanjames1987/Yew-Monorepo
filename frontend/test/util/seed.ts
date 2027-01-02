@@ -96,9 +96,8 @@ export async function skipFirstRunTutorial(
   userId: string,
 ): Promise<void> {
   await db.query(
-    `INSERT INTO "tutorial_status"
-       (user_id, organization_id, tutorial_name, status)
-     VALUES ($1, ${FIRST_ORGANIZATION}, 'firstTimeSetup', 'skipped')`,
+    `INSERT INTO "tutorial_status" (user_id, tutorial_name, status)
+     VALUES ($1, 'firstTimeSetup', 'skipped')`,
     [userId],
   );
 }

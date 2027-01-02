@@ -173,15 +173,19 @@
 
   const tutorialAdapter = createTutorialAdapter(tutorialRegistry);
 
-  // Checks GET /v1/tutorial-status/me before starting - won't re-show a
-  // tutorial the user already completed or explicitly skipped (see
-  // TutorialAdapter.startIfNotDone). Still only attempted once per
-  // authenticated session, regardless of outcome.
+  // Won't re-show a tutorial the person already completed or explicitly
+  // skipped, in any organization (see TutorialAdapter.startIfNotDone).
+  // Still only attempted once per authenticated session, regardless of
+  // outcome.
   let tutorialStarted = false;
   authStore.subscribe((state) => {
-    if (state.isAuthenticated && !tutorialStarted) {
+    // Signed in at login, the store holds the user (its id); on a page
+    // load, the session (its userId, beside the session's own id)
+    const user = state.user as { id: string; userId?: string } | null;
+    const userId = user?.userId ?? user?.id;
+    if (state.isAuthenticated && userId && !tutorialStarted) {
       tutorialStarted = true;
-      tutorialAdapter.startIfNotDone('firstTimeSetup');
+      tutorialAdapter.startIfNotDone('firstTimeSetup', userId);
     }
   });
 

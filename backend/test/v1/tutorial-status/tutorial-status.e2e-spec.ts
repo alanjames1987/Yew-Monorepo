@@ -5,11 +5,14 @@ import { default as request } from 'supertest';
 import { App } from '../../util/app.module';
 
 import { userMock, createUserAndSessionCookie } from '../../util/user.mock';
+import { defaultOrganizationId } from '../../util/default-organization';
+import { OrganizationService } from '../../../src/v1/organization/organization.service';
 
 describe('TutorialStatusController (e2e)', () => {
   let options: Awaited<ReturnType<typeof App.init>>;
   let app: INestApplication;
   let cookie: string;
+  let userId: string;
 
   const NON_EXISTENT_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -37,6 +40,7 @@ describe('TutorialStatusController (e2e)', () => {
       user: userMock.user,
     });
     cookie = values.cookie;
+    userId = values.user.id;
   });
 
   afterEach(async () => {
@@ -342,6 +346,74 @@ describe('TutorialStatusController (e2e)', () => {
         .patch('/v1/tutorial-status/firstTimeSetup')
         .send({ status: 'completed' })
         .expect(403);
+    });
+  });
+
+  // Progress is the person's own, the same in every organization they're in
+  describe('per person, not per organization', () => {
+    it('(success) skipping in one organization counts in every other', async () => {
+      const defaultId = await defaultOrganizationId(options.dataSource);
+      const acme = await app
+        .get(OrganizationService)
+        .createOne({ userId, name: 'Acme' });
+
+      await request(app.getHttpServer())
+        .post(`/v1/tutorial-status?organizationId=${defaultId}`)
+        .set('Cookie', cookie)
+        .send({ tutorialName: 'firstTimeSetup' })
+        .expect(201);
+      await request(app.getHttpServer())
+        .patch(`/v1/tutorial-status/firstTimeSetup?organizationId=${defaultId}`)
+        .set('Cookie', cookie)
+        .send({ status: 'skipped' })
+        .expect(200);
+
+      const inAcme = await request(app.getHttpServer())
+        .get(`/v1/tutorial-status/me?organizationId=${acme.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(inAcme.body.results).toHaveLength(1);
+      expect(inAcme.body.results[0]).toMatchObject({
+        tutorialName: 'firstTimeSetup',
+        status: 'skipped',
+      });
+
+      // Starting it again in the other organization is the same row
+      await request(app.getHttpServer())
+        .post(`/v1/tutorial-status?organizationId=${acme.id}`)
+        .set('Cookie', cookie)
+        .send({ tutorialName: 'firstTimeSetup' })
+        .expect(409);
+    });
+
+    it('(success) reads with no organization named, for someone in several', async () => {
+      await app.get(OrganizationService).createOne({ userId, name: 'Acme' });
+      await create({
+        tutorialName: 'firstTimeSetup',
+        status: 'completed',
+      }).expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get('/v1/tutorial-status/me')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(response.body.results).toHaveLength(1);
+      expect(response.body.results[0].status).toBe('completed');
+    });
+
+    it("(success) ignores an organizationId the caller isn't in", async () => {
+      await create({
+        tutorialName: 'firstTimeSetup',
+        status: 'skipped',
+      }).expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get(
+          '/v1/tutorial-status/me?organizationId=00000000-0000-0000-0000-000000000000',
+        )
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(response.body.results[0].status).toBe('skipped');
     });
   });
 });

@@ -29,7 +29,6 @@ import {
   Caller,
   actingUserId,
   callerLabel,
-  organizationFor,
 } from '../../common/permission/caller';
 import { assertWrite, secure } from '../../common/permission/secure';
 import { tutorialStatusRecipe } from './tutorial-status.permission';
@@ -123,11 +122,10 @@ export class TutorialStatusService {
       context,
     );
 
-    // Progress is per organization (Trello ejNdM3Ei): the first-run
-    // tutorial sets up that organization's configs
+    // Progress is per person, not per organization: the tutorial is the
+    // same in every organization
     const entity = this.tutorialStatusRepository.create({
       userId: userId,
-      organizationId: organizationFor(values.caller),
       tutorialName: values.tutorialName,
       lastStep: values.lastStep ?? null,
       status: values.status ?? TutorialProgressStatus.IN_PROGRESS,

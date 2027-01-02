@@ -17,20 +17,17 @@ export enum TutorialProgressStatus {
 // frontend/src/lib/tutorial/). One row per (user, tutorial) - not an
 // append-only log. No separate completedAt column: when status is
 // 'completed', updatedAt IS the completion time.
+//
+// Per person, not per organization: the tutorial is the same in every
+// organization, so finishing or skipping it once is enough
+// (TutorialStatusPerPerson1795250000000).
 @Entity('tutorial_status')
-@Index('IDX_tutorial_status_organization_id', ['organizationId'])
-@Index(
-  'UQ_tutorial_status_user_id_organization_id_tutorial_name',
-  ['userId', 'organizationId', 'tutorialName'],
-  { unique: true },
-)
+@Index('UQ_tutorial_status_user_id_tutorial_name', ['userId', 'tutorialName'], {
+  unique: true,
+})
 export class TutorialStatusEntity {
   @PrimaryGeneratedColumn('uuid')
   public id: string;
-
-  // The organization this belongs to (Trello ejNdM3Ei)
-  @Column({ type: 'uuid' })
-  public organizationId: string;
 
   @Column({ type: 'uuid' })
   @Index()

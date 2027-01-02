@@ -45,10 +45,14 @@ import {
 } from './dto/response.dto';
 import { GrantPublic } from '../../common/auth/grant.decorator';
 import { callerOf } from '../../common/permission/caller';
+import { AnyOrganization } from '../../common/organization/organization-scope';
 
+// Progress is the person's own, the same in every organization, so no
+// route here runs in one: organizationId is ignored
 @ApiTags('Tutorial Status')
 @UseGuards(AuthorizationGuard)
 @GrantPublic('Only your own tutorial progress')
+@AnyOrganization()
 @Controller({
   version: '1',
   path: 'tutorial-status',
