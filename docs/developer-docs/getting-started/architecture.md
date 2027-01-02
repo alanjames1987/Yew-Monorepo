@@ -6,7 +6,7 @@ Welcome to Canknowpy! This document provides a high-level overview of how the sy
 
 ## What Is Canknowpy?
 
-Canknowpy is a **privacy-focused personal search engine** that aggregates data from your external services (Gmail, Google Calendar, Jellyfin, your own websites via a crawler, FTP servers, etc.) and makes it all searchable in one place. Think of it as "Google search for your personal data", but you own the data and control who can access it.
+Canknowpy is **self-hosted search for your scattered knowledge**. It aggregates data from your external services (Gmail, Google Calendar, Jellyfin, your own websites via a crawler, FTP servers, etc.) and makes it all searchable in one place. Think of it as "Google search for your personal data", but you own the data and control who can access it.
 
 **Key Features:**
 - Search across all your connected services simultaneously
@@ -393,23 +393,14 @@ See: [Writing Integrations](../integration/writing-integrations.md)
 - No recurring cloud costs
 - Compliance with data sovereignty requirements
 
-**Future Plans:**
+**Where It Runs:**
 
-Canknowpy will run in 3 different ways, similar to [Mattermost](https://mattermost.com/), [N8N](https://n8n.io/), or [GitLab](https://gitlab.com).
+Canknowpy runs in two ways today, from the same code, similar to [Mattermost](https://mattermost.com/), [n8n](https://n8n.io/) and [GitLab](https://gitlab.com):
 
-1. Local homelab deployment (for individuals)
-    - We like homelabs and we want to get this community to like us
-    - Homelabs give users a way try the software before buying with minimal work from us
-    - Not all features will be available to the self hosted option and not all can be
-2. Business (for companies)
-    - Most companies don't want to self host and this makes sense
-    - Self hosting for a company is usually more expensive than buying a subscription
-    - This also allows more advanced features like Soc2 compliance and other important features companies will use
-    - This is managed in our servers and all companies will be in a pool
-    - This is similar to how most hosted solutions work
-3. Enterprise (for large companies)
-    - When a company outgrows the Business plan the will move to the Enterprise plan
-    - This comes with dedicated hardware and more support from our team
+1. **Self-hosted** (homelabs, individuals and families): one Docker Compose install on your own hardware. See [Install With Docker](/homelab/installation/docker).
+2. **The hosted service** (canknowpy.com): the same containers on one AWS server with Docker Compose, with Postgres on a managed database. Anyone can sign up there, and each account gets its own organization. It's running but hasn't launched yet.
+
+Tiers and what comes next are on the [Roadmap](../roadmap/README.md).
 
 ## Data Privacy & Security
 
@@ -423,13 +414,13 @@ Canknowpy will run in 3 different ways, similar to [Mattermost](https://mattermo
 ### Integration Security
 
 - Integration credentials (OAuth tokens, passwords, API keys) are stored in Postgres as JSON in `user_integration.credentials` and are not encrypted by the application, so protect database access and backups accordingly
-- Integration plugins cannot access other users' data
-- Each user's integrations isolated by user ID
+- Every request runs in one organization, and all data belongs to exactly one organization
+- Integrations belong to the person who added them. Others in the organization search one only when it's shared with a team they're on
 
 ### Search Security
 
-- Search queries scoped to authenticated user
-- No cross-user data leakage
+- Search covers the caller's own integrations plus those shared with their teams, in the current organization
+- Nothing crosses organizations
 - Search queries are saved to search history (`/search-query`)
 - Search endpoints are `GET` requests, so the query text appears in the request URL
 
@@ -455,37 +446,31 @@ To run Canknowpy on your own server, see [Install With Docker](/homelab/installa
 
 ### Logging
 
-All logs are structured JSON with consistent fields:
-- `timestamp` - ISO 8601
-- `level` - debug, info, warn, error
-- `message` - Human-readable description
-- `module` - Which module emitted the log
-- `method` - Which method emitted the log
-- `requestId` - Request correlation ID
-- `userId` - User ID (if authenticated)
-- `traceId` - Distributed tracing ID
-- `spanId` - Current span ID
+Logs are structured JSON from `CustomLoggerService`, sent to Loki when `LOKI_URL` is set (`LOGGING_ENABLED=false` turns them off entirely). Each line has:
+- `timestamp`, `level`, `service` and `environment`
+- `logCode` and `message`, from the module's `createLogs` helper
+- `module` and `method` - where the log came from
+- `requestId` - one per HTTP request, set in `main.ts`
+- `userId` - when someone is signed in
+- `jobId` - for background jobs
+
+`traceId` is not attached to log lines today. Every service also logs one `service.version` line to Loki when it starts.
 
 See: [Logging Standards](../observability/log.md)
 
 ### Tracing
 
-OpenTelemetry distributed tracing for:
-- HTTP requests (automatic)
-- Database queries (automatic)
-- Business operations (manual instrumentation)
-
-Traces are exported to Tempo (OTLP), with Grafana for visualization.
+`CustomTracingService` exists, but no service outside `backend/src/common/` calls it yet. With `TRACING_ENABLED=true` (the homelab compose file sets it to `false`), the spans come from the automatic HTTP and NestJS instrumentation registered in `main.ts`, exported to Tempo over OTLP. There is no database or queue instrumentation.
 
 See: [Tracing Standards](../observability/trace.md)
 
 ### Metrics
 
-Automatic metrics collection:
-- HTTP request rate, duration, errors
-- Active sessions count
-- Integration sync success/failure rate
-- Search query performance
+`GET /metrics` is always mounted for Prometheus. Today it serves:
+- The default Node.js process metrics, prefixed `canknowpy_backend_`
+- `http_requests_total` and `http_request_duration_seconds` from `MetricsInterceptor`, when `METRICS_ENABLED=true` (the homelab compose file sets it to `false`)
+
+The custom metrics API is available, but no service outside `backend/src/common/` records custom metrics yet.
 
 See: [Metrics Standards](../observability/metric.md)
 
@@ -519,7 +504,6 @@ pnpm run test:cov
 ### Search Performance
 
 - OpenSearch is a dedicated search engine with explicit index mappings (not dynamic-mapped)
-- This moved up from the originally-planned V2 timing into the current default, see the [Roadmap](../roadmap/README.md) for why
 - Vector search is optional on top of text search, not a hard requirement
 - Large vector indexes need enough OpenSearch heap; the homelab compose defaults to 1 GB (`OPENSEARCH_JAVA_OPTS`)
 
@@ -532,27 +516,14 @@ pnpm run test:cov
 
 ## Scalability
 
-### Current Scale (V1)
+What runs today:
+- **Self-hosted:** one server running every container, sized for a person, a family or a small team
+- **The hosted service:** one AWS server running every container, with Postgres on a managed database, shared by every organization that signs up
 
-Designed for:
-- Single user or small family (< 10 users)
-- A single home server
-- < 100k documents per user
-- < 10 concurrent searches
-
-### Future Scale (V3+)
-
-Can scale to:
-- Small teams (< 100 users)
-- Cloud VPS or bare metal server
-- Millions of documents
-- Horizontal scaling with multiple backend instances
-
-**Scaling Strategy:**
-- OpenSearch is already in place for search
-- The backend can already run API and integration workers as separate containers (`PURPOSE=api` / `PURPOSE=integration`)
-- Add multiple backend instances behind load balancer
-- Keep PostgreSQL as single source of truth
+How it scales:
+- OpenSearch is the search engine, with separate indexes for content, keyword chunks and each embedding config
+- The backend can run the API and the integration workers as separate containers (`PURPOSE=api` / `PURPOSE=integration`), so workers can grow without the API
+- PostgreSQL is the single source of truth
 
 ## Common Patterns
 
